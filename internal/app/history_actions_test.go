@@ -7,7 +7,9 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -141,6 +143,80 @@ func TestReuseActionsPreserveRepresentations(t *testing.T) {
 	}
 	if writer.payload.Text != plain || writer.payload.HTML != "<b>rich text</b>" {
 		t.Errorf("copy preference changed paste formatting = %+v", writer.payload)
+	}
+}
+
+func TestPastePlainSourceAppForcesPlainText(t *testing.T) {
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	store, err := settings.Open(filepath.Join(root, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previousTrusted := inputTrusted
+	inputTrusted = func() bool { return true }
+	t.Cleanup(func() { inputTrusted = previousTrusted })
+	previousFrontmost := frontmostApp
+	frontmostApp = func() macos.AppInfo {
+		return macos.AppInfo{BundleID: "com.example.terminal", Name: "Terminal"}
+	}
+	t.Cleanup(func() { frontmostApp = previousFrontmost })
+
+	policy := sourceapp.NewPolicy()
+	policy.Replace([]sourceapp.Permission{{
+		AppID: "com.example.terminal", Mode: sourceapp.ModePastePlain, Origin: sourceapp.OriginUser,
+	}})
+	writer := &recordingWriter{}
+	model := &historyModel{
+		store: store,
+		runtime: &clipboardRuntime{
+			db:         db,
+			images:     storage.NewImageStore(filepath.Join(root, "resources")),
+			service:    &clipboard.Service{DB: db, Writer: writer},
+			sourceApps: policy,
+		},
+	}
+	ctx := context.Background()
+	plain := "rich text"
+	sub := database.SubHTML
+	htmlID, _, err := db.Upsert(ctx, &database.Item{
+		Kind:       database.KindText,
+		SubKind:    &sub,
+		Content:    "<b>rich text</b>",
+		SearchText: &plain,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := model.Activate(ctx, htmlID); err != nil {
+		t.Fatal(err)
+	}
+	if writer.payload.Text != plain || writer.payload.HTML != "" {
+		t.Errorf("paste into plain-text app = %+v", writer.payload)
+	}
+
+	writer.payload = clipboard.WritePayload{}
+	if _, err := model.Copy(ctx, htmlID); err != nil {
+		t.Fatal(err)
+	}
+	if writer.payload.HTML != "<b>rich text</b>" {
+		t.Errorf("copy action lost rich text = %+v", writer.payload)
+	}
+
+	frontmostApp = func() macos.AppInfo {
+		return macos.AppInfo{BundleID: "com.example.other", Name: "Other"}
+	}
+	writer.payload = clipboard.WritePayload{}
+	if _, _, err := model.Activate(ctx, htmlID); err != nil {
+		t.Fatal(err)
+	}
+	if writer.payload.HTML != "<b>rich text</b>" {
+		t.Errorf("paste into unrestricted app = %+v", writer.payload)
 	}
 }
 

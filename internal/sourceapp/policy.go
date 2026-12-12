@@ -93,3 +93,13 @@ func (p *Policy) BlocksWake(id string) bool {
 	mode := p.ModeFor(id)
 	return mode == ModeBlockWake || mode == ModeBlockCaptureAndWake
 }
+
+// CopyPlain reports whether copies from id are stored as plain text.
+func (p *Policy) CopyPlain(id string) bool {
+	return p.ModeFor(id) == ModeCopyPlain
+}
+
+// PastePlain reports whether pasting into id must drop rich text.
+func (p *Policy) PastePlain(id string) bool {
+	return p.ModeFor(id) == ModePastePlain
+}

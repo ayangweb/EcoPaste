@@ -356,6 +356,8 @@ const (
 	SettingsAppModeBlockCapture        = Key("settings.apps.mode.blockCapture")
 	SettingsAppModeBlockWake           = Key("settings.apps.mode.blockWake")
 	SettingsAppModeBlockCaptureAndWake = Key("settings.apps.mode.blockCaptureAndWake")
+	SettingsAppModeCopyPlain           = Key("settings.apps.mode.copyPlain")
+	SettingsAppModePastePlain          = Key("settings.apps.mode.pastePlain")
 	SettingsAppModeA11y                = Key("settings.apps.modeA11y")
 
 	SettingsInfoA11y          = Key("settings.info.a11y")

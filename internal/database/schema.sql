@@ -21,7 +21,7 @@ CREATE TABLE clipboard_app_permissions (
     origin     TEXT    NOT NULL,
     created_at TEXT    NOT NULL,
     updated_at TEXT    NOT NULL,
-    CHECK (mode IN ('allowed', 'blockCapture', 'blockWake', 'blockCaptureAndWake')),
+    CHECK (mode IN ('allowed', 'blockCapture', 'blockWake', 'blockCaptureAndWake', 'copyPlain', 'pastePlain')),
     CHECK (origin IN ('system', 'user'))
 );
 

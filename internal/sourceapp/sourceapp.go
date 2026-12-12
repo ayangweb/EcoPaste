@@ -20,12 +20,19 @@ const (
 	ModeBlockWake Mode = "blockWake"
 	// ModeBlockCaptureAndWake applies both restrictions at once.
 	ModeBlockCaptureAndWake Mode = "blockCaptureAndWake"
+	// ModeCopyPlain stores copies from the application as plain text, so
+	// formatted text loses its HTML and RTF representations.
+	ModeCopyPlain Mode = "copyPlain"
+	// ModePastePlain writes plain text when pasting into the application, so
+	// a rich item reaches it without HTML or RTF formatting.
+	ModePastePlain Mode = "pastePlain"
 )
 
-// IsMode reports whether mode is one of the four supported states.
+// IsMode reports whether mode is one of the supported states.
 func IsMode(mode Mode) bool {
 	switch mode {
-	case ModeAllowed, ModeBlockCapture, ModeBlockWake, ModeBlockCaptureAndWake:
+	case ModeAllowed, ModeBlockCapture, ModeBlockWake, ModeBlockCaptureAndWake,
+		ModeCopyPlain, ModePastePlain:
 		return true
 	}
 	return false

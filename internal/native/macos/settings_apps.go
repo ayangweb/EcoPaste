@@ -24,6 +24,8 @@ const (
 	settingsAppModeBlockCapture        = string(sourceapp.ModeBlockCapture)
 	settingsAppModeBlockWake           = string(sourceapp.ModeBlockWake)
 	settingsAppModeBlockCaptureAndWake = string(sourceapp.ModeBlockCaptureAndWake)
+	settingsAppModeCopyPlain           = string(sourceapp.ModeCopyPlain)
+	settingsAppModePastePlain          = string(sourceapp.ModePastePlain)
 )
 
 // settingsAppRowView is one ordinary settings row: an icon, the app name and
@@ -52,6 +54,8 @@ func settingsAppModeOptions() []settingsOption {
 		{Key: i18n.SettingsAppModeBlockCapture, Value: settingsAppModeBlockCapture},
 		{Key: i18n.SettingsAppModeBlockWake, Value: settingsAppModeBlockWake},
 		{Key: i18n.SettingsAppModeBlockCaptureAndWake, Value: settingsAppModeBlockCaptureAndWake},
+		{Key: i18n.SettingsAppModeCopyPlain, Value: settingsAppModeCopyPlain},
+		{Key: i18n.SettingsAppModePastePlain, Value: settingsAppModePastePlain},
 	}
 }
 

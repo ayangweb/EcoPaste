@@ -222,7 +222,7 @@
 ### 15 · 设置来源应用列表
 
 - `settingsAppsEqual`/`settingsAppsSameIdentity`/`settingsAppChangedRows` 改为 `presentation.SettingsApps*`，未来设置 renderer 可以直接复用“只换模式不重建行、身份变化才重建”的协调规则。
-- 原生模式常量改为绑定 `sourceapp.Mode` 的字符串值，不再在 macOS 设置页重复维护 `allowed`/`blockCapture`/`blockWake`/`blockCaptureAndWake` 字面量。
+- 原生模式常量改为绑定 `sourceapp.Mode` 的字符串值，不再在 macOS 设置页重复维护 `allowed`/`blockCapture`/`blockWake`/`blockCaptureAndWake`/`copyPlain`/`pastePlain` 字面量。
 - `go test ./internal/presentation ./internal/native/macos ./internal/app` 通过；来源应用选择、模式回调和结构变化重建测试保持原覆盖。
 
 ### 第二轮总体验证

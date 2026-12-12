@@ -132,12 +132,12 @@ internal/native/macos/
    - 图片 PNG 直通/重编码、原图与缩略图落盘。
    - 文件路径换行拼接与 `file_types`。
    - 来源应用同步抓取；首次遇到应用时取原生图标，降采样为 128px PNG 放入 `resources/app-icons/`，按内容哈希去重，启动时清理无引用文件。
-   - 敏感内容识别与来源应用处理模式（不收录 / 禁止唤醒 / 两者）。
+   - 敏感内容识别与来源应用处理模式（不收录 / 禁止唤醒 / 两者 / 复制为纯文本 / 粘贴为纯文本）。
    - 回环抑制：写回前登记所有实际写出的表示 hash（记录内容、plain fallback、HTML、RTF），2 秒 TTL。
 3. `internal/database`：
    - `modernc.org/sqlite`，WAL、foreign_keys、busy timeout。
    - 在空数据库中原子初始化基线 schema，用 SQLite `user_version` 标记版本。
-   - 来源应用权限表 `clipboard_app_permissions`（`mode` + `origin`）保存默认与用户选择；启动时只种子写入系统默认权限。1.x `filters.excludedAppIds` 由一次性导入写入用户记录，不迁移其他旧 settings 规则；设置列表按权限记录和运行状态过滤。
+   - 来源应用权限表 `clipboard_app_permissions`（`mode` + `origin`）保存默认与用户选择，`mode` 支持六种互斥处理方式；启动时只种子写入系统默认权限。1.x `filters.excludedAppIds` 由一次性导入写入用户记录，不迁移其他旧 settings 规则；设置列表按权限记录和运行状态过滤。
 4. `internal/keystroke`：
    - `CGEvent` 发送 ⌘V。
    - 粘贴前 hide 或 resign key；固定窗口粘贴后恢复 key。
@@ -156,7 +156,7 @@ internal/native/macos/
 | 重复复制同一内容 | 不新增记录，`use_count + 1`，`updated_at` 刷新 |
 | 点击历史项粘贴 | 目标 App 收到内容，不新增回环记录 |
 | 暂停监听 | 复制不入库，恢复后继续 |
-| 来源应用处理模式 | 不收录的不入库；禁止唤醒的前台不响应快捷键 |
+| 来源应用处理模式 | 不收录的不入库；禁止唤醒的前台不响应快捷键；复制为纯文本的只记录纯文本；粘贴为纯文本的目标只收到纯文本 |
 | 敏感内容 | 按设置跳过或脱敏，日志不出现原文 |
 
 ### 退出条件

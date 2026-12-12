@@ -43,6 +43,27 @@ func TestSourceAppPermissionsKeepUserChoiceOverSeededDefault(t *testing.T) {
 	}
 }
 
+func TestSourceAppPermissionsAcceptPlainTextModes(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	for _, mode := range []sourceapp.Mode{sourceapp.ModeCopyPlain, sourceapp.ModePastePlain} {
+		if err := db.SaveSourceAppPermission(ctx, "com.example.app", mode, sourceapp.OriginUser); err != nil {
+			t.Fatal(err)
+		}
+		permissions, err := db.ListSourceAppPermissions(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(permissions) != 1 || permissions[0].Mode != mode {
+			t.Fatalf("permissions = %+v, want mode %q", permissions, mode)
+		}
+	}
+}
+
 func TestResetSourceAppPermissionsRestoresDefaultsAndReturnsRemovedIDs(t *testing.T) {
 	db, err := Open(filepath.Join(t.TempDir(), "clipboard.db"))
 	if err != nil {

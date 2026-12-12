@@ -9,6 +9,26 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
+func TestSettingsSourceAppModeOptionsCoverEveryMode(t *testing.T) {
+	options := settingsAppModeOptions()
+	want := []string{
+		settingsAppModeAllowed,
+		settingsAppModeBlockCapture,
+		settingsAppModeBlockWake,
+		settingsAppModeBlockCaptureAndWake,
+		settingsAppModeCopyPlain,
+		settingsAppModePastePlain,
+	}
+	if len(options) != len(want) {
+		t.Fatalf("options = %+v", options)
+	}
+	for i, value := range want {
+		if options[i].Value != value {
+			t.Errorf("option %d = %q, want %q", i, options[i].Value, value)
+		}
+	}
+}
+
 func TestSettingsSourceAppRowShowsModeAndEmitsChange(t *testing.T) {
 	onMain(func() {
 		var changes []presentation.SettingsChange

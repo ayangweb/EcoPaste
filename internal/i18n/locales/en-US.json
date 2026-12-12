@@ -433,14 +433,16 @@
       "sourceA11y": "Open EcoPaste's GitHub page in your browser"
     },
     "apps": {
-      "intro": "“Don’t Capture” excludes copies from that app. “Disable Panel Shortcut” prevents the panel from opening with its global shortcut while the app is active. Both restrictions can apply. macOS password managers are excluded from capture by default; other apps are unrestricted.",
+      "intro": "“Don’t Capture” excludes copies from that app. “Disable Panel Shortcut” prevents the panel from opening with its global shortcut while the app is active. Both restrictions can apply. “Copy as Plain Text” records formatted copies from that app as plain text, and “Paste as Plain Text” pastes into it without rich formatting. macOS password managers are excluded from capture by default; other apps are unrestricted.",
       "mode": {
         "allowed": "Unrestricted",
         "blockCapture": "Don’t Capture",
         "blockWake": "Disable Panel Shortcut",
-        "blockCaptureAndWake": "Don’t Capture & Disable Shortcut"
+        "blockCaptureAndWake": "Don’t Capture & Disable Shortcut",
+        "copyPlain": "Copy as Plain Text",
+        "pastePlain": "Paste as Plain Text"
       },
-      "modeA11y": "Clipboard and shortcut settings for %s",
+      "modeA11y": "Clipboard and panel behavior for %s",
       "section": "Source Apps"
     },
     "capture": {

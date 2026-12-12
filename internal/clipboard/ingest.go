@@ -109,7 +109,11 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 	if !collectSecrets && ContainsSecret(plain) {
 		return nil, nil
 	}
-	for _, kind := range policy.order {
+	order := policy.order
+	if source.ID != "" && s.SourceApps != nil && s.SourceApps.CopyPlain(source.ID) {
+		order = plainTextOrder(order)
+	}
+	for _, kind := range order {
 		switch kind {
 		case capture.Files:
 			if item := filesItem(payload); item != nil {
@@ -141,6 +145,20 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 		}
 	}
 	return nil, nil
+}
+
+// plainTextOrder drops rich-text representations. Files and images keep their
+// place so applications that copy attachments still record them; formatted
+// text falls through to the plain representation.
+func plainTextOrder(order []capture.Kind) []capture.Kind {
+	plain := make([]capture.Kind, 0, len(order))
+	for _, kind := range order {
+		if kind == capture.HTML || kind == capture.RTF {
+			continue
+		}
+		plain = append(plain, kind)
+	}
+	return plain
 }
 
 func filesItem(payload Payload) *database.Item {

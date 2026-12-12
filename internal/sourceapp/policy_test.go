@@ -30,18 +30,24 @@ func TestPolicyBlocksCaptureAndWake(t *testing.T) {
 		{AppID: "wake", Mode: ModeBlockWake, Origin: OriginUser},
 		{AppID: "both", Mode: ModeBlockCaptureAndWake, Origin: OriginUser},
 		{AppID: "allowed", Mode: ModeAllowed, Origin: OriginUser},
+		{AppID: "copyPlain", Mode: ModeCopyPlain, Origin: OriginUser},
+		{AppID: "pastePlain", Mode: ModePastePlain, Origin: OriginUser},
 	})
 	cases := []struct {
 		id            string
 		blocksCapture bool
 		blocksWake    bool
+		copyPlain     bool
+		pastePlain    bool
 	}{
-		{"capture", true, false},
-		{"wake", false, true},
-		{"both", true, true},
-		{"allowed", false, false},
-		{"unknown", false, false},
-		{"", false, false},
+		{"capture", true, false, false, false},
+		{"wake", false, true, false, false},
+		{"both", true, true, false, false},
+		{"allowed", false, false, false, false},
+		{"copyPlain", false, false, true, false},
+		{"pastePlain", false, false, false, true},
+		{"unknown", false, false, false, false},
+		{"", false, false, false, false},
 	}
 	for _, tc := range cases {
 		if got := policy.BlocksCapture(tc.id); got != tc.blocksCapture {
@@ -49,6 +55,12 @@ func TestPolicyBlocksCaptureAndWake(t *testing.T) {
 		}
 		if got := policy.BlocksWake(tc.id); got != tc.blocksWake {
 			t.Errorf("%s blocks wake = %v", tc.id, got)
+		}
+		if got := policy.CopyPlain(tc.id); got != tc.copyPlain {
+			t.Errorf("%s copy plain = %v", tc.id, got)
+		}
+		if got := policy.PastePlain(tc.id); got != tc.pastePlain {
+			t.Errorf("%s paste plain = %v", tc.id, got)
 		}
 	}
 }

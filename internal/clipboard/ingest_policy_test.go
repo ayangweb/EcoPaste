@@ -14,6 +14,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -128,6 +129,40 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+func TestBuildItemCopyPlainSourceDropsRichText(t *testing.T) {
+	cfg := settings.Default().Clipboard
+	policy := sourceapp.NewPolicy()
+	policy.Replace([]sourceapp.Permission{{
+		AppID: "com.example.editor", Mode: sourceapp.ModeCopyPlain, Origin: sourceapp.OriginUser,
+	}})
+	service := &Service{Images: storage.NewImageStore(t.TempDir()), SourceApps: policy}
+	payload := Payload{Text: "plain body", HTML: "<b>plain body</b>", RTF: "{\\rtf1 plain body}"}
+
+	item, err := service.buildItem(payload, SourceApp{ID: "com.example.editor"}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item == nil || item.Kind != database.KindText || item.Content != "plain body" || item.SubKind != nil {
+		t.Fatalf("copy-plain item = %+v", item)
+	}
+
+	item, err = service.buildItem(payload, SourceApp{ID: "com.example.other"}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item == nil || item.SubKind == nil || *item.SubKind != database.SubHTML {
+		t.Fatalf("unrestricted item = %+v", item)
+	}
+
+	image, err := service.buildItem(Payload{PNG: ingestFixturePNG(t)}, SourceApp{ID: "com.example.editor"}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if image == nil || image.Kind != database.KindImage {
+		t.Fatalf("copy-plain image item = %+v", image)
 	}
 }
 

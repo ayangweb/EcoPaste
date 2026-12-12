@@ -23,6 +23,7 @@ type historyModel struct {
 var (
 	inputTrusted = macos.AccessibilityGranted
 	postPaste    = keystroke.SendPaste
+	frontmostApp = macos.FrontmostApp
 )
 
 func newHistoryModel(runtime *clipboardRuntime, store *settings.Store) *historyModel {
@@ -201,11 +202,28 @@ func (m *historyModel) activateItem(ctx context.Context, id string, paste bool) 
 	if paste && !inputTrusted() {
 		return false, false, keystroke.ErrPermission
 	}
-	plain := !paste && item.Kind == database.KindText && cfg.Content.CopyPlain
+	plain := false
+	if item.Kind == database.KindText {
+		if paste {
+			plain = m.pastePlainText()
+		} else {
+			plain = cfg.Content.CopyPlain
+		}
+	}
 	if err := m.write(ctx, item, plain); err != nil {
 		return false, false, err
 	}
 	return paste, paste || cfg.Content.CopyThenHideWindow, nil
+}
+
+// pastePlainText reports whether the application receiving this paste is
+// configured to receive plain text only. The panel is nonactivating, so the
+// frontmost application is still the paste target.
+func (m *historyModel) pastePlainText() bool {
+	if m.runtime == nil || m.runtime.sourceApps == nil {
+		return false
+	}
+	return m.runtime.sourceApps.PastePlain(frontmostApp().BundleID)
 }
 
 func (m *historyModel) SendPaste() error {
