@@ -1,0 +1,689 @@
+{
+  "backup": {
+    "autostartFailed": "登录时启动设置未生效：",
+    "exportFailed": "导出备份失败",
+    "exportPanel": "导出 EcoPaste 备份",
+    "exported": {
+      "body": "%s\n%d 条记录 · %s",
+      "title": "备份已导出"
+    },
+    "importFailed": "导入备份失败",
+    "importPanel": "导入 EcoPaste 备份",
+    "mergeFailed": "合并备份失败",
+    "mergeSummary": "已添加 %d 条记录，跳过 %d 条重复记录，补充 %d 个资源文件。",
+    "merged": {
+      "settingsNote": "当前设置未更新。",
+      "title": "备份已合并"
+    },
+    "mergedDone": {
+      "title": "备份已合并"
+    },
+    "mergedNoSettings": "备份已合并，设置应用失败",
+    "overwrite": {
+      "body": "当前剪贴板历史、设置和资源将被备份中的数据替换，然后重启 EcoPaste。",
+      "confirm": "导入并重启",
+      "title": "用备份替换当前数据？"
+    },
+    "password": {
+      "body": "输入备份密码。",
+      "required": "加密备份需要密码，请输入后重试。",
+      "title": "备份密码"
+    },
+    "shortcutFailed": "快捷键设置未生效：",
+    "unencrypted": {
+      "body": "未加密的备份包含剪贴板历史、设置和资源，任何持有该文件的人都可以读取。",
+      "confirm": "仍要导出",
+      "title": "导出未加密备份？"
+    }
+  },
+  "cleanCache": {
+    "body": "删除未被历史记录引用的图片、来源应用图标和文件图标。现有剪贴板记录不受影响。",
+    "confirm": "清理缓存",
+    "done": {
+      "body": "已删除 %d 个文件，释放 %s。",
+      "title": "缓存已清理"
+    },
+    "empty": {
+      "body": "没有未被历史记录引用的缓存文件。",
+      "title": "无需清理缓存"
+    },
+    "failed": "清理缓存失败",
+    "title": "清理未使用的缓存？"
+  },
+  "common": {
+    "cancel": "取消",
+    "confirm": "确定",
+    "delete": "删除",
+    "save": "保存"
+  },
+  "deleteItem": {
+    "detail": "删除后无法恢复。",
+    "title": "删除这条记录？"
+  },
+  "dialog": {
+    "backupExport": {
+      "body": "选择备份格式。加密备份需要密码；未加密备份可被任何持有文件的人读取。",
+      "encrypted": "加密备份",
+      "plain": "未加密备份",
+      "title": "导出 EcoPaste 备份"
+    },
+    "backupImport": {
+      "body": "合并会保留当前历史，添加缺失的记录与资源，并应用备份中的设置。覆盖会替换当前历史、设置和资源。",
+      "merge": "合并导入",
+      "overwrite": "覆盖导入",
+      "title": "导入 EcoPaste 备份"
+    },
+    "backupPassword": {
+      "field": "备份密码"
+    },
+    "clearHistory": {
+      "all": "清除全部",
+      "body": "清除后无法恢复。你可以保留收藏和置顶记录，或清除全部记录。",
+      "protected": "保留收藏和置顶",
+      "title": "清除剪贴板历史？"
+    }
+  },
+  "error": {
+    "appIdentifier": "无法读取应用标识",
+    "appMissing": "无法访问应用：%w",
+    "appPackage": "所选文件不是有效的应用程序包",
+    "autostartNotDisabled": "登录时启动仍处于开启状态。请在系统设置中检查 EcoPaste 的登录项，然后重试。",
+    "autostartNotEnabled": "登录时启动尚未开启。请将 EcoPaste 移到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
+    "backup": {
+      "choosePath": "请选择备份文件的保存位置",
+      "cleanImport": "无法清理导入目录：%w",
+      "cleanPending": "无法清理上次准备的导入数据：%w",
+      "cleanRollback": "无法清理上次导入的回滚目录：%w",
+      "closeFile": "无法关闭备份文件：%w",
+      "contentEscape": "备份包含超出允许范围的文件路径",
+      "createDirectory": "无法创建备份目录：%w",
+      "createFile": "无法创建备份文件：%w",
+      "createImportDirectory": "无法创建导入目录：%w",
+      "createImportTemp": "无法创建导入临时目录：%w",
+      "createPayload": "无法创建备份数据文件：%w",
+      "createResources": "无法创建资源目录：%w",
+      "createRollback": "无法创建回滚目录：%w",
+      "createTemp": "无法创建备份临时目录：%w",
+      "currentDatabase": "无法备份当前数据库：%w",
+      "currentResources": "无法备份当前资源：%w",
+      "currentSettings": "无法备份当前设置：%w",
+      "encodeHeader": "无法编码备份文件头：%w",
+      "encodeManifest": "无法编码备份清单：%w",
+      "extension": "备份文件扩展名必须为 .%s",
+      "finishPayload": "无法完成备份打包：%w",
+      "generateNonce": "无法生成备份加密随机数：%w",
+      "generateSalt": "无法生成备份加密盐值：%w",
+      "initDecrypt": "无法初始化备份解密：%w",
+      "initEncrypt": "无法初始化备份加密：%w",
+      "invalidFile": "所选文件不是有效的 EcoPaste 备份",
+      "invalidHeader": "加密备份的文件头无效",
+      "measureResources": "无法计算备份资源大小：%w",
+      "mergeResources": "无法合并备份资源：%w",
+      "missingCurrentDatabase": "当前剪贴板数据库不可用，无法合并备份",
+      "missingDatabase": "剪贴板数据库不可用，无法创建备份",
+      "missingEntry": "备份缺少文件 %s",
+      "missingHistory": "备份缺少剪贴板历史数据库",
+      "missingManifest": "备份缺少清单文件 manifest.json",
+      "missingSettings": "备份缺少设置文件",
+      "openDatabase": "无法打开备份数据库：%w",
+      "openSource": "无法打开备份源文件 %s：%w",
+      "parseHeader": "无法解析备份文件头：%w",
+      "parseManifest": "无法解析备份清单：%w",
+      "parseSettings": "无法解析备份设置：%w",
+      "passwordMissing": "请输入备份密码",
+      "pathEscape": "备份文件路径超出允许范围",
+      "pendingMissingHistory": "待导入的备份缺少剪贴板历史数据库",
+      "pendingMissingSettings": "待导入的备份缺少设置文件",
+      "readContents": "无法读取备份内容：%w",
+      "readEntry": "无法读取备份中的文件 %s：%w",
+      "readFile": "无法读取备份文件：%w",
+      "readManifest": "无法读取备份清单：%w",
+      "readPayload": "无法读取待加密的备份数据：%w",
+      "readPendingManifest": "无法读取待导入备份的清单：%w",
+      "readResources": "无法读取备份资源：%w",
+      "readSettings": "无法读取备份设置：%w",
+      "readSource": "无法读取备份源文件 %s：%w",
+      "resourcePath": "无法确定备份资源的相对路径：%w",
+      "saveFile": "无法保存备份文件：%w",
+      "settingsObject": "备份中的设置不是有效的 JSON 对象",
+      "sourceDirectory": "备份源文件 %s 实际为文件夹",
+      "stagePending": "无法准备备份导入数据：%w",
+      "syncFile": "无法将备份文件写入磁盘：%w",
+      "unknownMode": "无法识别备份模式 %q",
+      "unsupportedVersion": "不支持备份格式版本 %d",
+      "writeDatabase": "无法写入备份中的数据库：%w",
+      "writeEntry": "无法写入备份条目 %s：%w",
+      "writeFile": "无法写入备份文件：%w",
+      "writeManifest": "无法写入备份清单：%w",
+      "writeResources": "无法写入备份中的资源：%w",
+      "writeSettings": "无法写入备份中的设置：%w",
+      "wrongPassword": "备份密码不正确，或备份文件已损坏"
+    },
+    "backupDefaultDir": "无法备份默认数据目录：%w",
+    "backupUnavailable": "备份功能当前不可用",
+    "checkBackupDir": "无法检查备份目录：%w",
+    "checkTargetDir": "无法检查目标目录：%w",
+    "clipboardService": "剪贴板服务尚未启动",
+    "createDataDir": "无法创建数据目录 %s：%w",
+    "createTargetDir": "无法创建目标目录：%w",
+    "createTempDir": "无法创建临时目录：%w",
+    "dataDirChangeUnavailable": "当前无法更改数据目录",
+    "dataDirExists": "目标数据目录已存在：%s",
+    "dataDirInUse": "EcoPaste 已在使用该数据目录",
+    "dataDirNotSelected": "请选择数据目录",
+    "dataDirRestoreUnavailable": "当前无法恢复默认数据目录",
+    "dataPathNotDir": "数据路径 %s 指向的不是文件夹",
+    "database": {
+      "countBackup": "无法统计备份记录：%w",
+      "snapshot": "无法创建数据库快照：%w"
+    },
+    "databaseOpen": "无法打开剪贴板数据库",
+    "defaultDataDirInUse": "EcoPaste 已在使用默认数据目录",
+    "deleteFavorite": "收藏的记录需要先取消收藏才能删除",
+    "deleteImage": "无法删除图片文件：%w",
+    "deletePinned": "置顶的记录需要先取消置顶才能删除",
+    "fileMissing": "无法访问文件：%w",
+    "filesMissing": "找不到可访问的文件",
+    "fullDiskAccessPermission": "请在系统设置中为 EcoPaste 开启“完全磁盘访问”，以预览图片文件。",
+    "groupMissing": "找不到该分组",
+    "groupNameDuplicate": "已存在同名分组",
+    "groupNameEmpty": "分组名称不能为空",
+    "groupNameLong": "分组名称最多可包含 %d 个字符",
+    "historyItemMissing": "找不到这条剪贴板记录",
+    "invalidRetention": "无法识别保留时长 %q",
+    "invalidRetentionUnit": "无法识别保留时长单位 %q",
+    "invalidSourceApp": "来源应用的设置无效",
+    "notImage": "该记录不是图片",
+    "openFile": "无法打开文件",
+    "openLink": "无法打开链接",
+    "openLinkParse": "无法解析链接",
+    "openUnsupported": "该记录不支持打开",
+    "pasteEvent": "无法创建粘贴按键事件",
+    "pastePermission": "请在系统设置中为 EcoPaste 开启“辅助功能”权限，以使用自动粘贴。",
+    "pasteRelease": "无法创建粘贴按键释放事件",
+    "pasteboardFilesWrite": "无法将文件写入剪贴板",
+    "pasteboardTextWrite": "无法将文本内容写入剪贴板",
+    "permissionReset": "无法重置 EcoPaste 的权限，请稍后重试。",
+    "permissionSettings": "无法打开系统权限设置，请稍后重试。",
+    "permissionUnavailable": "此权限当前不可用，请稍后重试。",
+    "readApp": "无法读取来源应用：%w",
+    "readDataDir": "无法读取数据目录 %s：%w",
+    "readDataFile": "无法读取数据文件 %s：%w",
+    "readImage": "无法读取图片：%w",
+    "resetSettings": "无法恢复默认设置：%w",
+    "restoreDefaultDir": "无法恢复默认数据目录：%w",
+    "revealUnsupported": "该记录不支持在 Finder 中显示",
+    "saveApp": "无法保存来源应用：%w",
+    "saveImage": "无法保存图片：%w",
+    "selectBundle": "请选择 macOS 应用（.app）",
+    "shortcutInUse": "该快捷键已被其他操作使用",
+    "shortcutMissingKey": "快捷键中缺少按键",
+    "shortcutMissingModifier": "此快捷键需要搭配修饰键",
+    "shortcutNeedsPrimaryModifier": "快捷键至少需要包含 Command、Option 或 Control 中的一个",
+    "shortcutOccupied": "快捷键 %s 已被其他应用占用",
+    "shortcutRegister": "无法注册快捷键 %s",
+    "shortcutRestore": "%w；无法恢复原快捷键：%v",
+    "shortcutRestoreRegister": "%w；无法重新注册原快捷键：%v",
+    "shortcutSave": "无法保存快捷键：%w",
+    "shortcutUnsupportedKey": "不支持按键 %q",
+    "shortcutUnsupportedModifier": "不支持修饰键 %q",
+    "trayNotReady": "菜单栏图标尚未就绪",
+    "unknownSetting": "未知设置项 %q",
+    "writeDataFile": "无法写入数据文件 %s：%w",
+    "invalidHistoryCount": "无法识别记录数量 %q",
+    "invalidCaptureSize": "采集大小上限必须在 1 MB 到 1 GB 之间",
+    "invalidCaptureOrder": "采集优先级无效",
+    "unknownCaptureKind": "未知采集类型 %q"
+  },
+  "file": {
+    "folder": "文件夹",
+    "missing": "已丢失",
+    "previewTruncated": "仅显示前 %d 项，共 %d 项。",
+    "summaryCount": "%d 项",
+    "summaryMissing": " · %d 项已丢失"
+  },
+  "files": {
+    "more": " 等 %d 项",
+    "separator": "、"
+  },
+  "group": {
+    "deleteBody": "记录会保留在历史中，并移至“未分组”。",
+    "deleteTitle": "删除“%s”分组？",
+    "nameLabel": "分组名称",
+    "namePlaceholder": "例如：工作",
+    "nameTooLong": "分组名称最多 32 个字符。",
+    "newTitle": "新建分组",
+    "renameTitle": "重命名分组"
+  },
+  "history": {
+    "imageSize": "图片 %d × %d",
+    "saveImagePanel": "存储剪贴板图片"
+  },
+  "kind": {
+    "files": "文件",
+    "image": "图片",
+    "text": "文本"
+  },
+  "menu": {
+    "addNote": "添加备注…",
+    "copy": "复制",
+    "copyPlain": "复制为纯文本",
+    "editNote": "编辑备注…",
+    "favorite": "收藏",
+    "moveToGroup": "移动到分组",
+    "openLink": "打开链接",
+    "paste": "粘贴",
+    "pin": "置顶",
+    "reveal": "在 Finder 中显示",
+    "saveImage": "存储图片…",
+    "sendEmail": "撰写邮件",
+    "unfavorite": "取消收藏",
+    "ungrouped": "未分组",
+    "unpin": "取消置顶"
+  },
+  "note": {
+    "detail": "备注",
+    "detailPrefix": "备注：",
+    "editBody": "备注会显示在列表中，也可用于搜索。",
+    "editTitle": "编辑备注"
+  },
+  "notice": {
+    "backupExporting": "正在导出备份…",
+    "backupImporting": "正在准备导入备份…",
+    "backupMerging": "正在合并备份…",
+    "cacheCleaning": "正在清理缓存…",
+    "clipboardRead": "剪贴板已检查",
+    "clipboardReadFailed": "读取剪贴板失败",
+    "clipboardReading": "正在读取剪贴板…",
+    "close": "关闭消息",
+    "copied": "已复制到剪贴板",
+    "copyFailed": "复制失败",
+    "dataDirMoveFailed": "更改数据目录失败",
+    "dataDirMoving": "正在更改数据目录…",
+    "dataDirRestoreFailed": "恢复默认数据目录失败",
+    "dataDirRestoring": "正在恢复默认数据目录…",
+    "deleteFailed": "删除记录失败",
+    "dragFailed": "拖出失败",
+    "error": "错误",
+    "favoriteFailed": "更改收藏状态失败",
+    "groupCreateFailed": "创建分组失败",
+    "groupCreated": "分组已创建",
+    "groupDeleteFailed": "删除分组失败",
+    "groupDeleted": "分组已删除",
+    "groupLoadFailed": "加载分组失败",
+    "groupMoveFailed": "移动到分组失败",
+    "groupRenameFailed": "重命名分组失败",
+    "groupRenamed": "分组已重命名",
+    "help": "悬停可暂停自动关闭，点击关闭按钮可关闭提示。",
+    "historyClearFailed": "清除历史失败",
+    "historyCleared": "剪贴板历史已清除",
+    "historyClearing": "正在清除剪贴板历史…",
+    "historyLoadFailed": "加载历史记录失败",
+    "imageSaveFailed": "存储图片失败",
+    "info": "提示",
+    "loading": "正在处理…",
+    "loadingHelp": "正在处理，完成后会显示结果。",
+    "noteSaveFailed": "保存备注失败",
+    "noteSaved": "备注已保存",
+    "openFailed": "打开记录内容失败",
+    "operationFailed": "操作未完成",
+    "pasteFailed": "粘贴失败",
+    "permissionFailed": "打开权限设置失败",
+    "pinFailed": "更改置顶状态失败",
+    "previewFailed": "预览失败",
+    "revealFailed": "在 Finder 中显示失败",
+    "settingsFailed": "保存设置失败",
+    "settingsReset": "默认设置已恢复",
+    "settingsResetFailed": "恢复默认设置失败",
+    "stack": "提示消息",
+    "stackHelp": "悬停可展开，移开可收起；展开或使用键盘操作时暂停自动关闭。激活可切换展开状态。",
+    "storageMeasuring": "正在计算存储用量…",
+    "success": "成功",
+    "updateChecking": "正在检查更新…",
+    "warning": "警告"
+  },
+  "openDataDir": {
+    "failed": "打开数据目录失败"
+  },
+  "openLogs": {
+    "failed": "打开日志目录失败"
+  },
+  "panel": {
+    "all": "全部",
+    "clearHistory": "清除历史…",
+    "count": "%d 条记录",
+    "deleteGroup": "删除当前分组…",
+    "empty": "暂无剪贴板记录",
+    "emptyColor": "暂无颜色记录",
+    "emptyColorDetail": "复制的颜色会显示在这里。",
+    "emptyDetail": "复制的内容会显示在这里。",
+    "emptyEmail": "暂无邮箱记录",
+    "emptyEmailDetail": "复制的邮箱地址会显示在这里。",
+    "emptyFavorites": "暂无收藏记录",
+    "emptyFavoritesDetail": "收藏的记录会显示在这里。",
+    "emptyFavoriteFilter": "收藏中没有%s记录",
+    "emptyFavoriteFilterDetail": "收藏中匹配当前筛选的记录会显示在这里。",
+    "emptyTypeText": "文本",
+    "emptyTypeImage": "图片",
+    "emptyTypeFiles": "文件",
+    "emptyTypeLink": "链接",
+    "emptyTypeEmail": "邮箱地址",
+    "emptyTypeColor": "颜色",
+    "emptyTypePath": "路径",
+    "emptyFiles": "暂无文件记录",
+    "emptyFilesDetail": "复制的文件会显示在这里。",
+    "emptyGroup": "该分组暂无记录",
+    "emptyGroupDetail": "移入此分组的记录会显示在这里。",
+    "emptyGroupFilter": "该分组下没有%s记录",
+    "emptyGroupFilterDetail": "此分组中匹配当前筛选的记录会显示在这里。",
+    "emptyImage": "暂无图片记录",
+    "emptyImageDetail": "复制的图片会显示在这里。",
+    "emptyLink": "暂无链接记录",
+    "emptyLinkDetail": "复制的链接会显示在这里。",
+    "emptyPath": "暂无路径记录",
+    "emptyPathDetail": "复制的路径会显示在这里。",
+    "emptyText": "暂无文本记录",
+    "emptyTextDetail": "复制的文本会显示在这里。",
+    "favorites": "收藏",
+    "files": "文件",
+    "filter": "筛选",
+    "historyLabel": "剪贴板历史",
+    "image": "图片",
+    "loading": "正在加载…",
+    "newGroup": "新建分组…",
+    "noMatches": "没有匹配结果",
+    "noMatchesDetail": "尝试其他关键词或调整筛选条件。",
+    "pinWindow": "固定窗口",
+    "renameGroup": "重命名当前分组…",
+    "searchPlaceholder": "搜索剪贴板",
+    "shortcuts": {
+      "action": "快捷键（⌘K）",
+      "close": "关闭面板或预览",
+      "favorite": "切换收藏",
+      "navigate": "选择上一项或下一项",
+      "note": "编辑备注",
+      "open": "打开链接、邮件或文件位置",
+      "pasteNth": "按序号粘贴",
+      "preview": "预览选中项",
+      "search": "跳转到搜索框",
+      "title": "快捷键"
+    },
+    "text": "文本",
+    "unpinWindow": "取消固定窗口"
+  },
+  "permission": {
+    "granted": "已授权",
+    "notGranted": "未授权",
+    "openSettings": "打开系统设置",
+    "limited": "部分授权",
+    "notAsked": "未请求",
+    "notGated": "无需授权",
+    "unavailable": "不可用",
+    "unknown": "无法确认"
+  },
+  "preview": {
+    "imageLabel": "剪贴板图片预览",
+    "titleFiles": "文件预览",
+    "titleImage": "图片预览",
+    "titleText": "文本预览"
+  },
+  "settings": {
+    "about": {
+      "feedback": "问题反馈",
+      "feedbackA11y": "在浏览器中打开 EcoPaste 的 GitHub Issues 页面",
+      "license": "开源许可",
+      "source": "源代码",
+      "sourceA11y": "在浏览器中打开 EcoPaste 的 GitHub 页面"
+    },
+    "apps": {
+      "intro": "“不记录”会跳过该应用复制的内容；“禁用面板快捷键”会在该应用处于前台时阻止快捷键打开剪贴板面板。两项可同时启用。默认不限制，macOS 的密码管理应用默认不记录。",
+      "mode": {
+        "allowed": "不限制",
+        "blockCapture": "不记录",
+        "blockWake": "禁用面板快捷键",
+        "blockCaptureAndWake": "不记录并禁用面板快捷键"
+      },
+      "modeA11y": "%s 的剪贴板与快捷键设置",
+      "section": "来源应用"
+    },
+    "capture": {
+      "limits": "大小限制",
+      "maxText": "文本大小上限",
+      "maxImage": "图片大小上限",
+      "text": "纯文本",
+      "html": "HTML",
+      "rtf": "RTF",
+      "order": "格式优先级",
+      "hint": "复制的内容包含多种格式时，按从上到下的顺序选用第一个可用格式。",
+      "moveUpA11y": "上移选中的格式",
+      "moveDownA11y": "下移选中的格式",
+      "priorityLabel": "第 %d 优先级：%s"
+    },
+    "data": {
+      "backupHint": "将剪贴板历史、资源文件和设置导出为 .ecopastebak 备份，或从备份中恢复。",
+      "backupIntro": "备份与恢复",
+      "clean": "清理",
+      "cleanCache": "清理未引用缓存",
+      "export": "导出备份…",
+      "import": "导入备份…",
+      "maintenance": "维护",
+      "open": "打开",
+      "storage": "存储位置",
+      "usage": "存储占用",
+      "view": "查看"
+    },
+    "dataDir": {
+      "change": "更改…",
+      "changeBody": "剪贴板历史、设置和资源文件会复制到所选目录，然后重新启动 EcoPaste。原目录中的数据会保留。",
+      "changeTitle": "更改数据目录？",
+      "choose": "选择 EcoPaste 数据目录",
+      "migrateRestart": "复制并重新启动",
+      "restore": "恢复默认…",
+      "restoreBody": "剪贴板历史、设置和资源文件会复制回默认目录，然后重新启动 EcoPaste。默认目录中已有的内容会保留为备份。",
+      "restoreTitle": "恢复默认数据目录？"
+    },
+    "deletion": {
+      "behavior": "删除行为",
+      "confirm": "删除前确认",
+      "intro": "收藏和置顶的记录需要先取消收藏或置顶才能删除。"
+    },
+    "diagnostics": {
+      "copied": "诊断信息已复制",
+      "copy": "复制诊断信息",
+      "copyFailed": "诊断信息复制失败",
+      "copyHelp": "将应用版本、macOS 版本、数据目录和权限状态复制到剪贴板",
+      "devBuild": "EcoPaste 开发版",
+      "openLogDirectory": "打开日志目录",
+      "openLogDirectoryHelp": "在 Finder 中打开应用日志所在的目录",
+      "macOSUnknown": "macOS 版本未知",
+      "report": "%s\n%s\n数据目录：%s\n辅助功能：%s\n完全磁盘访问：%s",
+      "title": "诊断信息"
+    },
+    "display": {
+      "density": "列表显示",
+      "level": "信息密度",
+      "hint": "控制列表中文字的行数、图片高度和文件名数量。",
+      "compact": "紧凑",
+      "standard": "标准",
+      "comfortable": "宽松"
+    },
+    "general": {
+      "appearanceGroup": "外观",
+      "autoStart": "登录时启动",
+      "copyTextPlain": "复制为纯文本",
+      "copyThenHide": "复制后隐藏面板",
+      "dataDir": "数据目录",
+      "language": "语言",
+      "menuBar": "菜单栏",
+      "position": "面板位置",
+      "shortcuts": "快捷键",
+      "sort": "排序方式",
+      "startup": "启动",
+      "theme": "主题",
+      "trayIcon": "显示菜单栏图标"
+    },
+    "history": {
+      "title": "历史记录",
+      "retention": "保留时长",
+      "maxCount": "最大记录数",
+      "maxCount1000": "1,000 条",
+      "maxCount5000": "5,000 条",
+      "maxCount10000": "10,000 条",
+      "sensitive": "敏感内容",
+      "secretHandling": "敏感内容处理",
+      "secretSkip": "不记录",
+      "secretMask": "记录并遮盖",
+      "secretShow": "记录并显示",
+      "sensitiveHint": "选择“不记录”后，检测到的密码和密钥不会保存到历史记录。“记录并遮盖”只影响列表和预览中的显示，不改变实际内容。"
+    },
+    "info": {
+      "a11y": "显示说明"
+    },
+    "interaction": {
+      "intro": "鼠标左键操作在剪贴板面板中生效。自动粘贴需要辅助功能权限。",
+      "autoFavorite": "保存备注后自动收藏",
+      "showOriginal": "悬停显示原内容",
+      "mouseLeft": "鼠标左键",
+      "disabled": "禁用",
+      "singleClickPaste": "单击粘贴",
+      "doubleClickPaste": "双击粘贴",
+      "singleClickCopy": "单击复制",
+      "doubleClickCopy": "双击复制",
+      "content": "内容处理"
+    },
+    "language": {
+      "auto": "跟随系统",
+      "en": "English",
+      "zh": "简体中文"
+    },
+    "permissions": {
+      "accessibility": "辅助功能",
+      "accessibilityDetail": "允许 EcoPaste 模拟 Command-V，将内容粘贴到其他应用。",
+      "checking": "检查中…",
+      "fullDisk": "完全磁盘访问",
+      "fullDiskDetail": "用于读取受 macOS 保护的文件和文件夹。",
+      "intro": "每次点击“打开系统设置”都会先重置对应权限，包括已授予的权限。请在系统设置中重新授权。",
+      "openSettings": "打开系统设置…",
+      "openSettingsA11y": "重置%s权限并打开系统设置",
+      "system": "系统权限"
+    },
+    "position": {
+      "center": "屏幕居中",
+      "follow": "跟随鼠标",
+      "remember": "上次位置"
+    },
+    "reset": {
+      "action": "恢复默认设置…",
+      "body": "所有设置会恢复为默认值。剪贴板历史、数据目录和备份不受影响。",
+      "confirm": "恢复默认",
+      "title": "恢复默认设置？"
+    },
+    "retention": {
+      "1d": "1 天",
+      "1h": "1 小时",
+      "1mo": "1 个月",
+      "2w": "2 周",
+      "365d": "1 年",
+      "3d": "3 天",
+      "3mo": "3 个月",
+      "6h": "6 小时",
+      "7d": "7 天",
+      "forever": "永久"
+    },
+    "shortcuts": {
+      "clear": "清除快捷键",
+      "clearHelp": "清除已录入的快捷键",
+      "fieldA11y": "%s快捷键",
+      "help": "按下快捷键进行录制，按 Delete 清除，按 Esc 取消",
+      "idle": "点击录制快捷键",
+      "openClipboard": "打开剪贴板",
+      "openPreference": "打开设置",
+      "recording": "请按下快捷键",
+      "rule": "快捷键必须包含 Command、Option 或 Control 中的至少一个修饰键；F1–F12 可单独使用。"
+    },
+    "sort": {
+      "created": "创建时间",
+      "recent": "最近使用",
+      "useCount": "使用次数"
+    },
+    "tab": {
+      "about": "关于",
+      "general": "通用",
+      "appearance": "外观",
+      "clipboard": "剪贴板",
+      "interaction": "交互",
+      "data": "数据",
+      "system": "系统"
+    },
+    "theme": {
+      "auto": "跟随系统",
+      "dark": "深色",
+      "light": "浅色"
+    },
+    "unlimited": "不限",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "update": {
+      "check": "检查更新…",
+      "intro": "检查并安装更新，安装前会验证更新签名。"
+    },
+    "window": {
+      "openBehavior": "打开面板时",
+      "restoreSelection": "恢复上次筛选",
+      "hint": "关闭面板时会记住筛选、分类和分组；滚动位置和搜索是否清空可分别控制。",
+      "scrollTop": "滚动到顶部",
+      "searchClear": "清空搜索内容"
+    },
+    "windowTitle": "EcoPaste 设置"
+  },
+  "storage": {
+    "usage": {
+      "body": "数据库 %s · 资源 %s · 设置 %s\n总计 %s",
+      "title": "存储用量"
+    },
+    "usageFailed": "存储用量计算失败"
+  },
+  "subKind": {
+    "color": "颜色",
+    "email": "邮箱",
+    "path": "路径",
+    "url": "链接"
+  },
+  "time": {
+    "daysAgo": "%d 天前",
+    "hoursAgo": "%d 小时前",
+    "minutesAgo": "%d 分钟前",
+    "now": "刚刚",
+    "yesterday": "昨天"
+  },
+  "tray": {
+    "checkUpdates": "检查更新…",
+    "pause": "暂停记录",
+    "quit": "退出 EcoPaste",
+    "readClipboard": "读取剪贴板",
+    "restart": "重新启动",
+    "resume": "继续记录",
+    "settings": "设置…",
+    "show": "显示 EcoPaste",
+    "version": "版本 %s"
+  },
+  "update": {
+    "available": {
+      "body": "EcoPaste %s 已发布，当前版本为 %s。",
+      "title": "发现新版本"
+    },
+    "checkFailed": {
+      "body": "请稍后重试。",
+      "title": "检查更新失败"
+    },
+    "development": {
+      "body": "当前使用的是开发版，请在正式版中检查更新。",
+      "title": "开发版无法检查更新"
+    },
+    "openDownload": "打开下载页面",
+    "upToDate": {
+      "body": "当前版本为 %s。",
+      "title": "EcoPaste 已是最新版本"
+    }
+  }
+}

@@ -1,0 +1,406 @@
+# 04 · 功能 Parity 清单
+
+> 用途：迁移期间逐项勾对，防止“代码搬完了但功能少了一块”。
+> 状态说明：`待迁移`、`迁移中`、`已通过`、`参考`（只保留作为旧实现参考）、`不纳入 macOS 首版`。
+> 优先级：P0 数据/主路径，P1 高频能力，P2 可后补能力。
+> 旧实现路径均相对于 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支；当前工作区不保留旧栈源码。
+
+> 2.0.0 是兼容性基线；旧版仅供功能参考，不作为数据或行为的兼容要求。
+> 设置项已于 2026-12-11 精简，S-01 至 S-12 中出现的旧配置名以 [18-settings-audit.md](./18-settings-audit.md) 为准。
+
+## 1. 剪贴板采集
+
+| ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| C-01 | P0 | 系统剪贴板监听 | `clipboard/watcher.rs` | 后台轮询 `NSPasteboard.changeCount`，120ms | 已通过 | `TestWatcherReportsChangesOnly` + 真机连续复制 |
+| C-02 | P0 | 纯文本采集 | `read.rs`、`ingest.rs` | `NSPasteboard.string(forType:)` | 已通过 | 真机复制中英文、多行 |
+| C-03 | P0 | HTML 采集 | `read.rs`、`ingest.rs` | `public.html` 读取，plain 作文本回退 | 已通过 | 真机 `NSPasteboardItem` 写入 html + plain |
+| C-04 | P0 | RTF 采集 | `read.rs`、`ingest.rs` | `public.rtf` 读取，plain 作文本回退 | 已通过 | `TestCaptureOrder`；待真机 Pages/Word |
+| C-05 | P0 | 图片采集 | `read.rs`、`storage.rs` | PNG 直通，其他 `NSImage` 转 PNG | 已通过 | 真机 NSImage → TIFF → PNG，尺寸 520×520 |
+| C-06 | P0 | 文件/文件夹采集 | `read.rs`、`ingest.rs` | `public.file-url` 列表 | 已通过 | 真机多文件 URL；`TestCaptureFiles` |
+| C-07 | P0 | 采集优先级 | `settings::Capture.order` | 同一 pasteboard 多表示时按配置选主类型 | 已通过 | `TestCaptureOrder` |
+| C-08 | P0 | 类型开关 | `settings::Capture` | 已移除（产品调整）：默认采集全部类型，不再提供逐类开关 | 已通过（产品调整） | 默认捕获 text/html/rtf/image/files；`TestCaptureOrder` |
+| C-09 | P0 | 文本大小上限 | `max_text_mb` | 字节数判断，0 为不限 | 已通过 | `TestTextSizeLimit` |
+| C-10 | P0 | 图片大小上限 | `max_image_mb` | 解码前/后大小判断，0 为不限 | 已通过 | `TestImageSizeLimit` |
+| C-11 | P0 | 内容去重 | `db/items::upsert_item` | `blake3("<kind>:<content>")` 命中更新 | 已通过 | 真机重复复制 `use_count` 2；数据库测试 |
+| C-12 | P0 | 来源应用同步抓取 | `clipboard/source.rs` | 监听回调内取 frontmost app | 已通过 | 真机来源记录为 `com.openai.codex` |
+| C-13 | P1 | 来源应用图标 | `clipboard/icon.rs`、`app_store.rs` | `NSRunningApplication` 取图标，128px PNG 去重缓存 | 已通过 | `TestAppIconStoreIsIdempotent`、`TestDownscalePNG`、`TestAppIconStoreRemovesUnreferenced`；真机 Finder 图标缓存为 9.4KB / 128×128 |
+| C-14 | P0 | 来源应用处理模式 | `clipboard_app_permissions` | 三档模式：不收录 / 禁止唤醒 / 不收录并禁止唤醒，未配置应用默认不限制；macOS 密码类默认权限在启动时写入数据库（`origin=system`），用户选择记为 `origin=user` | 已通过 | 捕获路径读取 SQLite 加载的内存策略跳过不收录应用；`TestBlockCaptureAppsAreNotCaptured`、`TestDefaultPasswordAppsAreNotCaptured`、`TestSourceAppPermissionsKeepUserChoiceOverSeededDefault`、`TestAppRegistryKeepsRecordWhenUserAllowsAgain` 校验默认种子、用户「不限制」保留记录与捕获拦截 |
+| C-15 | P0 | 敏感内容识别 | `clipboard/secrets.rs` | 私钥、token、AWS key、JWT、标签 secret | 已通过 | `TestContainsSecret` 固定样本矩阵 |
+| C-16 | P0 | 敏感内容策略 | `collectSecrets`、`redactSecrets` | 跳过或脱敏，日志不落原文 | 已通过 | `TestSecretCapturePolicy`、`TestPreviewRedactsSensitiveText` |
+| C-17 | P0 | 回环抑制 | `clipboard/guard.rs` | 写回前登记所有实际写出的表示 hash，2 秒 TTL | 已通过 | `TestWriteItemSuppressesItsOwnCapture`、`TestWriteRichTextSuppressesHTMLAndPlainFallback`、`TestWriteFilesAsTextSuppressesFallbackCapture`；真机复制 HTML 后 DB 不新增纯文本回环 |
+| C-18 | P1 | 监听暂停 | `WatcherPause`、托盘 | 暂停停止采样 ticker，以事件恢复，watcher 等待事件而不退出 | 已通过 | 既有真机托盘暂停/恢复验证；`TestWatcherPollBypassesPause`、`TestWatcherStopsPollingWhilePausedAndResumes`、`TestCanceledPollDoesNotReadPasteboard` 覆盖无轮询、恢复、手动读取及取消 |
+| C-19 | P2 | 复制音效 | `clipboard/sound.rs` | `AVAudioPlayer` 或 Go 音频库 | 已通过（产品调整） | `TestCopySoundIsAvailable`、`TestSettingsModelAppliesPaths`；真机开启“复制提示音”后系统 `Pop` 音效可用，关闭后不再播放；按产品调整改用系统音效，见迁移计划 |
+| C-20 | P1 | 手动读取剪贴板 | `read_clipboard` | 与自动采集共用同一条管线 | 已通过 | `TestWatcherPollReadsOnlyChanges`；真机暂停时读取入库，恢复后不重复；冷启动前已有剪贴板内容可由托盘读取入库 |
+
+## 2. 数据、历史与存储
+
+| ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| D-01 | P0 | SQLite 主库 | `db/init.rs`、`db/path.rs` | `modernc.org/sqlite`；空库初始化，时间统一写为定长 UTC | 已通过 | `go test ./internal/database` 覆盖新库创建与仓储操作 |
+| D-02 | P0 | Schema 版本 | 历史 SQLx 仅供参考 | SQLite `user_version=2`；只接受空库或当前版本，非当前版本直接报错，无迁移分支 | 已通过 | 空库初始化、仓储与备份导入测试；不保留旧版本 schema 兼容测试 |
+| D-03 | P0 | 全文搜索 | FTS5 trigram | FTS 表与触发器；仅索引值变化时重建该行 | 已通过 | `TestSearchUsesFTSAndLikeFallback`、`TestMetadataUpdatesDoNotRewriteSearchIndex`、`TestSearchIndexTracksIndexedValuesAndRowID`；覆盖 FTS 完整性 |
+| D-04 | P0 | 短词搜索 | `LIKE` 兜底 | 1–2 字符走 `LIKE` | 已通过 | 中文单字、英文双字测试 |
+| D-05 | P0 | 历史筛选 | `db/items.rs` | kind/subkind/group/favorite/pinned/keyword | 已通过 | 仓储层 `Query` 已覆盖 kind、文本子类型（链接/邮箱/颜色/路径）与 `Favorite`；顶部集合胶囊（全部/收藏/分组）和内容类型筛选是两个独立维度，`收藏 + 图片`、`分组 + 图片` 会叠加查询；`TestPageFiltersTextSubKinds` 覆盖子类型，`TestPageCombinesCollectionAndContentCategory` 覆盖集合与类型组合 |
+| D-06 | P0 | 排序 | `settings.clipboard.content.sort` | 置顶优先，再按时间/使用次数 | 已通过 | `TestPagePaginationAndPinnedFirst` |
+| D-07 | P0 | 分页 | `ClipboardItemPage` | `list + total + has_more` | 已通过 | `Page` 返回 total/hasMore |
+| D-08 | P0 | 收藏 | `toggle_item_favorite` | `is_favorite`，不刷新 `updated_at` | 已通过 | `TestMetadataUpdatesKeepUpdatedAt` |
+| D-09 | P1 | 自动收藏 | `autoFavorite` | 写非空备注时联动收藏 | 已通过 | `TestSaveNoteNormalizesAndAutoFavorites`；清空备注不触发 |
+| D-10 | P0 | 置顶 | `toggle_item_pinned` | `is_pinned`，排序最前 | 已通过 | 排序测试覆盖 |
+| D-11 | P0 | 备注 | `update_item_note` | 更新 note，不刷新 `updated_at` | 已通过 | `SetNote` + `updated_at` 不变测试 |
+| D-12 | P0 | 分组 | `db/groups.rs` | 原生创建、重命名、筛选；只保存当前需要的分组字段 | 已通过（产品调整） | `TestCreateGroupNormalizesAndSelects`、`TestCreateGroupRejectsEmptyLongAndDuplicateNames`、`TestRenameGroupCancelAndDuplicate`；新建分组改为锚定分类栏「+」按钮的 `NSPopover` 内联输入框（自动聚焦、回车提交、Esc/点击外部取消），不再使用居中模态对话框；重命名/删除仍为以剪贴板面板为基准居中并通过模态 run loop 抬到面板之上的对话框，`TestCenterDialogOrigin*` 覆盖居中和屏幕边界 |
+| D-13 | P0 | 分组布局 | `update_clipboard_groups_layout` | 首版按创建顺序稳定展示，不做拖拽排序/隐藏 | 不纳入 macOS 首版（产品调整） | 决定与理由见 `03-migration-plan.md` Phase 4 分组产品调整 |
+| D-14 | P0 | 删除分组 | `delete_group` | 条目 `group_id` 置 NULL | 已通过 | `TestDeleteGroupKeepsItemsAndClearsGroupID`；真机删除后 15 条记录保留，SQLite 校验 `group_id = NULL` |
+| D-15 | P0 | 使用次数 | `increment_item_use_count` | `use_count + 1` 并刷新 `updated_at` | 已通过 | `TestUpsertDeduplicatesAndRefreshesUpdatedAt` |
+| D-16 | P0 | 历史清理 | `cleanup.rs`、`db/items.rs` | 时长 + 最大条数，收藏/置顶保留 | 已通过 | `TestCleanupHistoryByRetentionKeepsProtectedItems`、`TestCleanupRemovesExpiredImage` |
+| D-17 | P0 | 启动与定时清理 | 内置调度 | 仅启用保留时长或数量限制时清理 | 已通过（自动化） | 启用时启动清理一次，之后每 15 分钟运行；规则变化立即清理，全部禁用时没有清理调用和定时器；设置观察器仅阻塞等待规则变化；`TestCleanupLoopRunsOnBuiltInInterval`、`TestCleanupLoopFollowsEnabledLimits`、`TestUnrelatedSettingsDoNotTriggerCleanup` 覆盖生命周期与退出 |
+| D-18 | P0 | 清空记录 | `clear_items` | 可选保留收藏/置顶 | 已通过 | 面板顶部垃圾桶使用原生对话框，接取消、保留收藏/置顶、清除全部；`TestClearHistoryOptionallyKeepsFavoritesAndPinned` 校验行级策略，`TestClearRemovesOnlyDeletedImageFiles` 校验保留项图片不被删除、清除全部时对应图片同步移除；真机面板点击垃圾桶弹出确认框，取消后记录不变 |
+| D-19 | P0 | 数据根解析 | `core/paths.rs` | `<app_local_data>/<dev\|prod>` + `storage.json` | 已通过 | `internal/storage` 测试覆盖默认根、锚点与自定义目录 |
+| D-20 | P0 | 自定义数据目录 | `commands/storage.rs` | 迁移 db/resources/config/state 并热切换 | 已通过 | `TestChangeDataDirCopiesLiveData`、`TestChangeDataDirRemovesTargetOnFailure`、`TestRestoreDefaultDataDir`；真机自定义目录迁移、恢复默认目录（生成 `dev-backup-*`）与已存在目标错误路径提示均通过，失败不重启 |
+| D-21 | P0 | 资源目录 | `core/paths.rs` | 同目录结构，图片按 hash 分片 | 已通过 | `TestImageStoreIsIdempotent`；真机图片落盘 |
+| D-22 | P1 | 存储占用 | `get_storage_usage` | total/database/resources/settings 分项 | 已通过 | `TestMeasureUsageSumsParts`；真机设置“数据”页“存储占用”显示 136.9 KB，与 `du` 结果可解释 |
+| D-23 | P1 | 缓存清理 | `clean_resource_cache` | 删除未被 DB 引用的图片/图标 | 已通过 | `TestCleanCacheKeepsReferencedFiles` 覆盖图片、应用图标、文件图标；真机清理孤儿文件且保留引用 |
+| D-24 | P1 | 旧版数据导入 | `commands/onboarding.rs` | 2.0.0 不迁移旧目录或导入旧备份 | 不纳入 | 用户自行清理；当前版本备份见 D-27 |
+| D-25 | P1 | 来源应用注册表 | `db/apps.go`、`app/apps.go` | 仅展示已有权限记录的应用与当前运行中的应用，排除 EcoPaste 自身与仅出现在历史里的应用 | 已通过 | 设置列表复用普通设置卡片行（带分割线）；macOS 密码类默认记录与用户配置应用即使未运行也保留，运行中的应用在启动/退出通知后重新检查，退出且无配置的记录从列表消失。`TestAppRegistryListsRunningAppsAndDropsThemAfterQuit`、`TestAppRegistryIncludesConfiguredAppsThatAreNotRunning`、`TestAppRegistryExcludesEcoPasteAndHistoryOnlyApps` 覆盖 |
+| D-26 | P1 | 文件图标缓存 | `db/file_icons.rs`、`file_icon_store.rs` | `NSWorkspace` 图标 + cache key；源文件丢失后优先使用历史缓存 | 已通过（本轮自动回归） | `TestFileIconCacheReusesType`；既有真机 PDF/TXT 图标正确，两个 PDF 共享 `.pdf` 缓存。2026-12-08 增加采集时保存，缺失路径先查内存/持久化缓存；`TestFileIconCachePreservesIconAfterSourceDisappears`、`TestCaptureKeepsFileIconsBeforeFirstHistoryList` 覆盖普通文件/目录/图片在首次列表前删除及重建缓存实例；缺失或损坏缓存由 Kubai 回退，资源释放由原生测试覆盖。详见 [文件丢失展示](./13-missing-file-presentation.md) |
+| D-27 | P1 | 备份入口 | `commands/backup.rs` | 导出、格式检查、合并、覆盖 | 已通过（自动化） | `TestStageAndApplyImport` 覆盖明文和加密覆盖恢复；`TestMergeImport` 覆盖去重、资源与设置；`TestImportRejectsUnsupportedBackupBeforeChangingLocalData` 验证拒绝旧格式和非当前 schema |
+| D-28 | P1 | 打开数据目录 | `commands/storage.rs` | `NSWorkspace` 打开目录 | 已通过 | 真机从设置“数据”页“维护 · 数据目录”打开当前数据根 |
+
+## 3. 内容识别与预览
+
+| ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| P-01 | P1 | URL 识别 | `clipboard/detect.rs` | 带协议或 `www.`、单行 | 已通过 | `TestDetectTextSubKind`；真机复制 `https://example.com/open-test` 入库 `sub_kind=url` |
+| P-02 | P1 | Email 识别 | `detect.rs` | 常见 local-part 字符，支持中文 | 已通过 | `TestDetectTextSubKind` 覆盖 ASCII/中文/标签邮箱与反例 |
+| P-03 | P1 | 颜色识别 | `detect.rs` | hex/rgb/hsl/hwb/lab/lch/oklab/oklch/color-mix/gradient | 已通过 | `TestDetectTextSubKind` 覆盖 hex、rgb、gradient 与注入反例 |
+| P-04 | P1 | 路径识别 | `detect.rs` | 仅绝对路径且存在 | 已通过 | `TestDetectTextSubKind`；真机复制存在的目录后入库 `sub_kind=path` |
+| P-05 | P1 | 列表摘要 | `ingest.rs` | trim 后最多 256 字符 | 已通过 | `summarize` + `TestPageStripsTextContent` |
+| P-06 | P1 | 列表内容裁剪 | `commands/clipboard.rs` | 列表不返回完整 HTML/RTF content | 已通过 | `Page` 对 text 行返回空 content |
+| P-07 | P1 | 图片缩略图 | `storage.rs` | 最长边 300px，缺失时懒生成 | 已通过 | `TestImageStoreCreatesBoundedThumbnail`、`TestEnsureThumbnailBackfillsMissingFile`；真机 3456×2234 截图使用 300×193 缩略图 |
+| P-08 | P1 | 文件条目 | `commands/clipboard.rs` | 路径、名称、目录/图片标记、存在性、大小；列表用删除线表达丢失状态 | 已通过（产品调整，本轮自动回归） | `TestDescribeFileEntries`；2026-12-08 移除列表名称中的“已丢失”，使用 AppKit 原生单删除线、次级语义色与尾部省略，保留缓存图标、无障碍提示及详细预览信息。`TestHistoryMissingFileNameFollowsSelectionAppearanceAndRecovery` 覆盖中英文/emoji、搜索、选中、主题、恢复及复用；原生合成面板位图复核普通/丢失/多文件和 Kubai 回退。本轮物理交互与 VoiceOver 人工验收待完成，详见 [文件丢失展示](./13-missing-file-presentation.md) |
+| P-09 | P1 | 文件预览模式 | `FilesPreviewKind` | 单图片按图片预览，未授权或无法读取时降级为文件行 | 已通过（权限缓存改造自动验证） | 单图片、单非图片、多文件测试覆盖；既有真机图片文件 Space 预览通过。2026-12-07 起列表和 Space 预览均先读取全局完全磁盘访问缓存，已授权且实际可解码才读取图片；未授权、文件删除/损坏/不可读时降级为「图片图标 + 文件名」卡片与文本预览，行高同步按文件行计算。未授权同时显示既有错误 Toast「需要开启完全磁盘访问权限才能预览图片文件」，箭头进入对应系统设置；单图片路径元数据不可读时仍提示，普通列表刷新/分页不重复，Space 重试可更新同一提示。`TestFileImageFollowsFullDiskAccessChanges` 覆盖同一文件拒绝→授权→撤销，`TestFilePermissionRecoveryMatchesImagePaths` 覆盖提示范围；保留不可读图片和原生布局测试。本轮真实 TCC 授权/撤销往返待验 |
+| P-10 | P1 | 预览窗口 | `window/preview.rs`、`pages/Preview` | 原生 `NSPopover` 锚定所选行，Space/Esc，文本/图片/文件 | 定位回归已修复（原生自动回归通过，手工复核待完成） | 真机文本/HTML/图片预览锚定所选行弹出，面板保持可见；Space 与 Esc 关闭并回到搜索框，点击外部按原生临时 popover 行为关闭；预览态回车沿用粘贴路径并触发既有辅助功能提示，`⌘C` 复制所选条目；行内文本不拦截点击，点击正文可直接选中并预览该行；预览浮层使用原生背景，与面板半透明材质分离；`TestPreviewSizeFollowsTextHeight`、`TestPreviewSizeClampsLongText`；预览打开时 ↑/↓ 切换条目并同步刷新内容、重新锚定所选行，不关闭 popover，`TestPreviewKeyActionKeepsNavigation`、`TestPreviewNavigationIsNotHide` 覆盖；预览内容不再使用独立磨砂背景、卡片底色或分隔线，直接叠加在原生 popover 材质上；标题/元信息与正文统一内边距与行高，图片按可用屏幕区域等比缩放，长文本与多文件在屏幕内滚动，文件路径以次级小字呈现，明暗主题下均使用语义色；`TestPreviewSizeReservesMetaHeader`、`TestIsPreviewPathLine` 覆盖；所有 Popover 统一通过 `popover.go` 的 `setPopoverContentSize` 管理内容尺寸并保留 AppKit 分配的原点，修复预览内容贴左/贴边，`TestSetPopoverContentSizePreservesOrigin` 覆盖；预览滚动区域铺满内容宽度、滚动条贴右边缘，左右内边距由 `NSTextView` 的 `textContainerInset` 提供，`TestPreviewScrollKeepsScrollerAtEdge` 覆盖；2026-11-29 定位回归修复：原生选中/滚动/布局链路直接更新 `positioningRect`，不再等待异步内容返回或仅按行索引跳过；锚定行的可见部分，离屏暂隐、返回恢复，临时隐藏同步关闭以避免动画竞争；`TestPreviewPosition*` 使用独立原生窗口覆盖上下/翻页/首尾导航、重复内容、可变行高、虚拟化/分页、部分可见与离屏恢复、原生动画；尚待用户真实历史、多屏及连续物理按键复核；产品调整与本轮验证记录在迁移计划 |
+| P-11 | P2 | HTML/RTF 富文本预览 | 当前只用纯文本摘要 | `NSAttributedString` + `NSTextView`（增强项） | 已通过 | 真机 Space 预览 HTML/RTF，粗体、字号、颜色和段落生效，Esc 返回；HTML 列表标记不再与 AppKit 文本列表重复绘制，显式彩色文本保留原色，未指定或默认黑白色使用语义 `labelColor` 适配深浅色；敏感条目继续使用脱敏纯文本且不传递原始富文本；`TestPreviewIncludesRichText`、`TestAttributedPreview`、`TestAttributedPreviewDropsImportedListMarkers`、`TestAttributedPreviewPreservesExplicitColor`、`TestPreviewInkNeedsLabelForDefaultContrast`；仅渲染文本样式，不加载外部资源 |
+
+## 4. 历史复用动作
+
+| ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| A-01 | P0 | 写回纯文本 | `clipboard/write.rs` | `NSPasteboard` plain text | 已通过 | 真机选中列表项 Enter 写入，`pbpaste` 校验一致 |
+| A-02 | P0 | 写回 HTML | `write.rs` | plain + `public.html` 同一 item | 已通过 | 真机复制 `<b>rich hello</b>` 后剪贴板含 HTML + plain，`pbpaste` 得到 `rich hello`，DB 不新增回环 |
+| A-03 | P0 | 写回 RTF | `write.rs` | plain + `public.rtf` 同一 item | 已通过 | 隔离实例复制历史 RTF 条目后，`NSPasteboard` 同时提供 `public.utf8-plain-text` 与 `public.rtf`，RTF 数据 148 B；未新增自身回环 |
+| A-04 | P0 | 写回图片 | `write.rs` | `public.png` + TIFF（按需） | 已通过 | 隔离实例复制 520×520 历史图片后，剪贴板提供 `public.png` 5467 B，并由系统合成 `public.tiff`；未新增自身回环 |
+| A-05 | P0 | 写回文件 | `write.rs` | `public.file-url` 多文件 | 已通过 | 隔离实例复制两项文件记录后，`NSPasteboard` 按 item 提供 `file:///tmp/ecopaste-a.txt` 与 `file:///tmp/ecopaste-b.txt`，同时提供 `NSFilenamesPboardType` |
+| A-06 | P0 | 粘贴 | `paste_clipboard_item` | 写回 + 让出 key + `CGEvent` ⌘V | 已通过 | 真机 TextEdit 空文稿中选中历史文本后按回车，目标收到完整原文，面板按时隐藏，数据库无自身回环；`TestHistoryKeyAction` 覆盖回车/Enter 进入粘贴路径；拒绝权限提示路径沿用已验流程 |
+| A-07 | P0 | 纯文本粘贴 | 已删除 | 粘贴保留原始文本格式；纯文本复制保留 | 已移除 | 设置、强制纯文本粘贴接口、菜单、悬停动作、快捷键分支和帮助行一并删除；复制偏好不再影响粘贴 |
+| A-08 | P1 | 文件路径粘贴 | 已删除 | 文件记录始终写回原生文件对象 | 已移除 | 设置、菜单、快捷键、悬停动作及路径文本写回分支删除；`TestBuildWritePreservesRepresentations` 覆盖文件对象保留 |
+| A-09 | P1 | 打开链接/邮件 | `open_clipboard_item_link` | `NSWorkspace.open` | 已通过 | `TestOpenDispatchesBySubKind`；URL/路径条目右键菜单显示对应动作 |
+| A-10 | P1 | Finder 显示 | `reveal_clipboard_item` | `NSWorkspace.activateFileViewerSelecting` | 已通过 | `TestRevealFilesAndPath`；真机对路径条目执行后 Finder 选中目标目录 |
+| A-11 | P1 | 图片另存 | `save_clipboard_image_to_file` | `NSSavePanel`，默认文件名规则 | 已通过 | `TestSaveImageWritesChosenFile`；真机保存 3456×2234 PNG，文件头与尺寸校验通过 |
+| A-12 | P1 | 拖出文件 | `drag_out/macos.rs` | `NSTableView` 拖拽源 + file URL，多文件在 `willBegin` 一次性写入全部 URL | 已通过 | `TestDragOffersFiles`、`TestWriteDragFilesWritesEveryURL`；真机将双文件条目拖入 Finder 目标目录，两个落盘文件均与源文件 SHA-256 一致 |
+| A-13 | P1 | 拖出图片 | `drag_out/macos.rs` | 拖拽源写 `public.png` | 已通过 | `TestDragOffersImageBytes`；真机从面板拖出 128×128 PNG 到 TextEdit，文稿生成原生 `AXAttachment`，图片内容保留 |
+| A-14 | P1 | 拖出文本 | `drag_out/macos.rs` | plain/HTML/RTF 多表示同一 `NSPasteboardItem` | 已通过 | `TestDragOffersRichText`；真机将 HTML 条目拖入 TextEdit，明文与标记一致；辅助功能读取到粗体 Times Bold 与红色前景，证明富文本表示未被纯文本回退替换 |
+| A-15 | P1 | 备注编辑 | `NoteModal` | 面板侧边 `NSPopover` 内联编辑，256 字符上限 | 已通过 | `TestSaveNoteNormalizesAndAutoFavorites`、`TestSaveNoteClears`、`TestSaveNoteLimitsLength`；保存/取消/空值/自动收藏已覆盖；备注改为多行 Popover：箭头与目标卡片垂直中心对齐，按屏幕空间显示在面板左侧或右侧，含灰色取消与蓝色确定按钮，`⌘M`、右键菜单与悬停动作共用 |
+| A-16 | P1 | 移动到分组 | 右键子菜单 | `NSMenu` 动态分组列表与当前分组勾选 | 已通过 | `TestMoveToGroupAndBackToUngrouped`；真机移动到“工作”后分组筛选仅显示 1 条 |
+| A-17 | P0 | 删除条目 | `delete_clipboard_item` | 删除 DB 行 + 图片文件 | 已通过 | 右键/Delete 按设置确认；`TestDeleteRemovesImageFile`、`TestDeletePolicyHonorsProtectionSettings`；删除策略统一为“数据”页“删除行为”中的三个下拉（`deleteNormal`/`deleteFavorite`/`deletePinned`，取值 `direct`/`confirm`/`forbidden`）：普通条目支持直接删除、删除前确认；收藏/置顶额外支持禁止删除，禁止后该类型不显示删除入口。原“收藏项仅在收藏分组可删除”独立开关与“禁止删除”语义重叠，随本次整合移除，收藏条目删除行为统一由下拉控制。列表、右键与 Delete 键共用同一策略 |
+| A-18 | P1 | 自动粘贴 | `Content.auto_paste` | 单击/双击、粘贴/复制、禁用 | 已通过 | `TestClickActionModes`；真机 `singleClickCopy` 单击写入、双击不触发，`doubleClickCopy` 单击不触发、双击写入 |
+| A-19 | P1 | 中键动作 | 已删除 | 产品精简，不再提供中键快捷动作 | 已移除 | 中键事件、动作接口、设置、UI 与专属文案一并删除 |
+| A-20 | P1 | 悬停快捷动作 | 已移除 | 产品精简，不再提供悬停工具栏 | 已移除（产品调整） | 删除悬停动作配置（`itemActions`/`itemActionOrder`）及其设置表、排序与整套原生悬浮栏（`hover.go` 浮层、按钮、`hoverActionPressed`、`QuickActions`、面板 `actions` 属性）；行悬停仍保留卡片高亮与“悬停备注条目显示原始内容”，完整操作统一由右键菜单（粘贴/复制/纯文本/打开链接/发送邮件/Finder 显示/保存图片/备注/收藏/置顶/移动分组/删除）与快捷键提供 |
+| A-21 | P1 | 复制后隐藏 | `copyThenHideWindow` | 复制后按设置隐藏，固定窗口时保持可见 | 已通过 | `TestHideAfterActionRespectsPinnedPanel`；真机固定后复制面板保持，取消固定后复制面板隐藏 |
+
+## 5. 窗口与系统集成
+
+| ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| W-01 | P0 | 剪贴板面板 | `window/macos.rs` | 双无边框 `NSPanel`：顶部分类栏子窗口 + 主面板，均非激活、`NSStatusWindowLevel`（25，高于菜单栏 24）、透明磨砂 | 迁移中 | 顶部分类栏为独立 `NSPanel`，通过 `addChildWindow:ordered:` 挂在主面板上方，保持 10pt 间距、同宽并随主窗口移动/显示/隐藏；两个窗口各自使用 `NSVisualEffectView` 磨砂与独立圆角，深色外观下面板为通透中灰而非发黑；分类胶囊、筛选菜单、设置、清除历史与固定按钮、卡片式历史列表和失焦隐藏已真机验证；多屏定位、负坐标屏幕、显示器间隙回退到最近屏幕、记忆位置部分越界钳制和“屏幕小于面板”边界由 `TestPanelOrigin*` 覆盖；定位只受屏幕 frame 约束，不再限制在可见工作区（可覆盖菜单栏/Dock 区域），由 `TestPanelOriginAllowsWorkAreaOverlap` 覆盖；当前环境仅单屏，多屏切换仍未真机复核；主面板与顶部分类栏的空白区域支持按住拖动整组窗口，移动在超过 3pt 阈值后开始，阈值内仍按点击处理；两个窗口改为无边框（主面板使用 `PanelOptions.Transparent`，分类栏使用无边框 `NSPanel`，均自绘圆角/窗口阴影），修复拖动到菜单栏附近时 AppKit 将标题栏窗口夹回 `visibleFrame`、分类栏被压到主面板上的问题，`TestClampDragOrigin*` 覆盖跨屏/菜单栏拖动的最小可见范围，真机单屏验证面板可越过菜单栏且两窗保持 10pt 间距，多显示器上下/左右拖动仍需有外接屏时复核 |
+| W-02 | P0 | 窗口定位 | `window/position.rs` | 跟随鼠标/居中/记住位置 | 已通过 | 设置“面板打开位置”三档；真机 `osascript` 读取窗口 frame：居中 `654,217`、跟随光标 `300,393`（光标 `300,400`）、记住位置恢复 `654,217`；产品调整：定位仅受屏幕边界限制，取消工作区（`visibleFrame`）约束，面板可贴近或覆盖菜单栏/Dock 区域；拖动过程中可自由越过菜单栏和显示器边界，松手时由 `clampDragOrigin` 保留至少 24pt 可见范围，避免窗口拖丢 |
+| W-03 | P0 | 失焦隐藏 | `window/macos.rs` | 自定义 resign-key 隐藏 + modal/固定窗口期间暂停 | 已通过 | 真机切换 Finder 后隐藏；系统另存/备注 Popover 期间保持；固定窗口保持可见；拖拽期间暂停失焦隐藏，拖放被接受后隐藏，取消拖拽保持；`TestShouldHideAfterDrag` 覆盖接受、取消、失 key、失活、固定和抑制分支 |
+| W-04 | P0 | 固定窗口 | `set_clipboard_window_pinned` | 固定不隐藏；粘贴时 resign/restore key | 已通过 | 原生按钮与 `⌘P` 切换已接，`⌘T` 置顶选中条目；真机固定后失焦、切换 TextEdit 和回车粘贴均保持可见，粘贴时让出 key 并在完成后恢复表格焦点；`TestHistoryKeyAction` 覆盖两档快捷键 |
+| W-05 | P1 | 窗口生命周期 | `window/lifecycle/*` | 原生窗口状态机，无 WebView 重建 | 已通过 | 冷启动不显示面板、全局快捷键显示/隐藏、隐藏后写 窗口状态（见 W-06）；快捷键切换改为显式 `Show()`/`Hide()`，避免 Carbon 回调中的窗口命令未刷新；热键动作统一经 `Scope.Post` 投递到响应式图 goroutine，修复 Carbon 回调直接调用 `Show()` 触发的跨 goroutine panic（`TestHotKeyActionRunsOnGraphGoroutine`）；Esc 隐藏已复测；修复退出阶段热键清理阻塞主队列导致进程残留后，应用菜单退出、托盘“重新启动”与托盘“退出 EcoPaste”均真机通过：重启产生新进程，退出在 0.78 秒内结束且无残留 |
+| W-06 | P1 | 窗口几何持久化 | `window/state.rs` | `state/panel-frame.json` 存单个 AppKit 面板 frame | 已通过（自动化） | `TestWindowStateRoundTrip`、`TestWindowStateDropsBrokenFile` |
+| W-07 | P1 | 偏好窗口 | `window/mod.rs` | 原生侧栏 + `NSTabView` 设置窗口 | 已通过 | 左侧原生源码列表分类栏、右侧内容区；已打开窗口切换分类时同步选中侧栏行；已移除顶部设置项搜索入口，分类内的配置项保持不变 |
+| W-08 | P1 | 更新窗口 | `window/mod.rs` | Sparkle 原生更新窗口 | 迁移中 | 产品调整：不恢复独立 WebView 更新窗，入口合并到设置“更新”页、应用菜单和托盘；macOS 由 Sparkle 显示检查/下载/安装/重启界面，应用侧只传本地化不可用结果；真机开发版验证设置页与菜单入口，`updates` 与 release workflow 已接入，appcast 真实升级待 staging 验收 |
+| W-09 | P1 | 引导窗口 | `window/mod.rs` | 不提供首启引导浮层 | 不纳入 macOS 首版（产品调整） | 冷启动不再自动展开面板或显示引导；权限缺失在粘贴动作和设置“权限”页提示；引导代码与 `onboarding` 设置字段已移除，见 S-14 |
+| W-10 | P0 | 托盘 | `tray/mod.rs` | `NSStatusItem` + `NSMenu`：显示、暂停/继续、读取剪贴板、偏好、检查更新、版本、重启、退出 | 迁移中 | 状态栏菜单已收敛；清除、备份、存储占用、缓存清理、数据/日志目录、源代码移入面板工具栏或设置窗口，检查更新、版本、重启保留在托盘；更新项与应用菜单共用同一 Sparkle 检查路径；菜单仍每次点击重建以刷新暂停状态与快捷键；待真机回归托盘菜单 |
+| W-11 | P0 | 全局快捷键 | `shortcut/mod.rs` | `desktop.RegisterHotKey` | 迁移中（NSGo 接入已自动验证） | 2026-12-09 删除自建 Carbon 注册器，改为 NSGo child owner 与 `HotKey.State`；启动异步、设置/备份 worker 等待逐键结果，支持占用反馈、失败回滚、清空、录制暂停/恢复、取消和退出。动作由应用 owner 执行，窗口关闭回调不随重绑销毁。全仓 Go/vet/race、NSGo check/test/build 通过；隔离 bundle 录制、重复提示、持久化和退出已操作验证；跨应用物理唤起/隐藏和外部应用占用仍待复验。见 [15](./15-cross-platform-foundation.md) |
+| W-12 | P1 | 快捷键录制 | 前端录制器 | 原生 `NSTextField` 捕获 | 已通过 | 原生输入框捕获组合键，Delete 清空、Esc 取消；`TestSettingsModelAppliesShortcutAndRejectsDuplicate`；真机快捷键页完成录制与写盘 |
+| W-13 | P1 | 开机自启 | `autostart/macos.rs` | NSGo 登录启动服务 | 迁移中（NSGo 接入已自动验证） | 2026-12-09：删除自建 SMAppService 桥接，设置/重置/启动/备份共享 app 协调器。`TestAutostart*` 覆盖查询→设置→复核、未生效不保存、gate 包含配置写入、最新值读取、超时/重复/晚到回调和退出；备份 worker 集成、全量 Go/vet/race 与 NSGo 检查/构建通过。隔离开发包启动和关闭状态展示正常；临时 bundle 注销被系统拒绝后仍查询 false，不能据此确认注销。官方 bool 无法区分待批准和所有失败原因；签名安装包的真实开关、系统批准、重新登录待验收，不沿用旧桥接的真机结论。详见 `15-cross-platform-foundation.md` |
+| W-14 | P1 | Dock 图标显隐 | `show_taskbar_icon` | `NSApplication.setActivationPolicy` | 已通过（产品调整） | 移除设置项与 `general.dockIcon` 字段，改为偏好设置窗口打开时显示 Dock 图标、关闭最后一个设置窗口即隐藏；`internal/app/settings_wiring.go` 的 `open`/`OnClosing` 通过 `desktop.SetDockVisible` 切换，`NewSettings` 视图构造不改进程策略，避免 `go test` 的 `macos.test` 以 Regular 策略在 Dock 留下空白图标。`nsgo.yaml` 增加 `LSUIElement: true`：macOS 27 上进程若按 LaunchServices 默认的 Regular 策略启动、随后由 `nsgo.HideDock()` 切到 Accessory，整条菜单栏会在启动约 0.2s 后上移约 6px 再回弹；以 agent 身份启动后策略不再变化，菜单栏保持稳定。开发包冷启动（含全新 `ECOPASTE_HOME`）连续 3 次采样无位移；设置窗口打开/关闭仍正常切换 Regular/Accessory，托盘图标、`Alt+C` 面板和 Dock 图标显隐已操作验证；发布包真机待验收 |
+| W-15 | P1 | 单实例 | `tauri-plugin-single-instance` | 数据根 `flock` + `OnReopen` | 已通过 | `TestLockInstanceRejectsSecond`；真机二次进程 0.1s 退出，主实例打开设置；`open` 重入同样打开设置 |
+| W-16 | P1 | 文件关联 | `tauri.conf.json`、`backup/*` | `nsgo.yaml file_types` + `OnOpenFiles` | 已通过 | `com.ayangweb.eco-paste.backup` 写入 Info.plist；真机运行中与冷启动 `open -a` 均触发导入，导入后重启校验 DB |
+| W-17 | P1 | 原生右键菜单 | `menu/clipboard_item.rs` | `NSMenu` 按内容动态生成动作 | 已通过 | URL/图片/路径菜单与分组子菜单已真机验证；`⌘C`/`⌘V`/`⌥⌘C`/`⌥⌘V` 与标准编辑菜单复制/粘贴已真机验证；所有已支持快捷键的动作在菜单项右侧显示对应提示——粘贴 `↩`、复制 `⌘C`、复制为纯文本 `⌥⌘C`、打开链接/邮件与 Finder 显示 `⌘O`、备注 `⌘M`、收藏 `⌘D`、置顶 `⌘T`、删除 `⌫`，保存图片与移动到分组无快捷键不显示；提示由 `NSMenuItem` 原生 keyEquivalent 渲染，映射集中在 `contextMenuAccelerator` 并由 `TestContextMenuAccelerators` 校验 |
+| W-18 | P1 | 权限 | `PermissionControl` | NSGo 权限检测与原生引导；每次前往授权先重置对应权限 | 迁移中（自动重置与无提示跳转通过） | 2026-12-07：复用现有 NSGo v0.5.0，app 协调器将两项状态原子发布；unknown/unavailable 不折叠成拒绝。应用/非激活面板焦点、系统设置、唤醒/会话恢复刷新；粘贴前即时 AX 校验。按用户明确要求，设置页与 Toast 每次前往授权均先后台 `tccutil reset` 当前 Bundle 对应服务，成功后用无提示的 `PermissionStatus` 检测再打开设置，移除会触发系统辅助功能弹框的 `RequestPermission` 步骤；已授权和重复点击也执行，失败短路、串行与替换取消且不做全局重置。20 项应用权限测试及 4 项原生重置测试、全量 Go/vet、race 与 NSGo 检查/构建通过；两类权限在 NotAsked/Denied/Granted/Unknown 状态下重复操作仍只检测、不消费系统回答。独立开发身份和临时数据根真机连续点击辅助功能两次，均直接打开对应设置页且无系统请求弹框；完全磁盘访问跳转回归通过。真实授予/从已授权状态撤销、拖入引导、跨应用粘贴仍待人工验收。详见 `10-permission-management.md`；既有 Toast 定时历史波动与退出清理超时 R-52 保留记录 |
+| W-19 | P2 | 防默认行为 | `core/prevent_default.rs` | 无 WebView，不需要 | 不纳入 macOS 首版 | 确认无 WebView 入口 |
+| W-20 | P1 | 更新 | `update.rs` | NSGo updater + Sparkle appcast | 迁移中 | 已接 `core.CheckForUpdates` 与 NSGo updater：macOS 由 Sparkle 负责检查、EdDSA 校验、下载、安装和重启；应用菜单、托盘和设置“关于”页共用入口，非 Sparkle 结果使用本地化提示；`TestDescribeUpdateResult`、`TestSettingsModelChecksUpdates`、`TestApplicationUpdateItem`；真机开发版验证入口与不可用提示，`nsgo.yaml` 的 `updates` 与 release workflow 已接入，测试 appcast/真实升级仍待 `NSGO_UPDATES_KEY` 与 staging 验收 |
+| W-21 | P1 | 日志 | `tauri-plugin-log` | 结构化记录、脱敏、5 MB 轮转压缩、可调级别及内部固定保留期 | 迁移中 | 日志系统内部固定保留 14 天；启动和每小时清理过期归档/崩溃日志，仍最多保留 20 个归档；活动主日志不按年龄删除；级别与打开目录入口保留。`TestOpenAppliesBuiltInLogRetention`、`TestLogCleanupKeepsNewestTwentyArchives`、原级别/脱敏/轮转/权限测试覆盖；真实崩溃验收未执行 |
+
+## 6. UI 页面与交互
+
+| ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| U-01 | P0 | Clipboard 主页面 | `src/pages/Clipboard` | AppKit 双窗口：分类胶囊栏 + 搜索/列表/卡片/Footer | 已通过（产品调整） | 分类移入独立顶部子窗口，按产品调整展示「全部」「收藏」与用户分组胶囊及新建按钮（文本/图片/文件改由筛选菜单选择）；主窗口保留搜索、筛选菜单、设置、固定按钮、圆角卡片历史列表与 Footer；类型标签、来源/时间、置顶/收藏状态、备注切换、搜索/分组筛选、实时刷新与复制已真机验证；行卡片默认显示轻量底色，选中态使用系统强调色并切换白色文字；真机 420×560 主面板 + 420×48 分类栏复核；卡片统一为左侧来源应用图标、右侧内容并移除图标角标的字体图标；文本卡片按配置行数自适应高度并在超出时省略，图片按最大高度等比缩放，非图片文件逐行显示文件图标与名称，单个图片文件按图片预览展示；Finder 搜索结果复制得到的 `/.file/id=` 文件引用在采集时解析为真实路径，不再误报“已丢失”；搜索栏上下与左右留白一致、内部元素垂直居中，移除自定义居中绘制后输入框聚焦前后位置不再偏移；顶部搜索栏区域改用单一 `panelHeaderMargin` 推导上下左右四个方向的留白：工具栏图标定义行高、搜索文字与图标共用同一垂直轴、列表首张卡片与图标之间保留同样间距，真机截图像素复核四个方向留白一致（原上下约 22/29pt、左右约 16/22pt）；列表滚动到底时最后一张卡片不再被裁掉：`NSTableView` 把每行放进「行高 + 行间距」的槽位并居中单元格，原文档高度按「行高之和 + (n-1) × 行间距」计算，比末行卡片底边少 1pt，滚动到底即被裁掉 1～2px，现改为补齐末行尾部行间距；`TestHistoryRowIncludesMetadata`、`TestHistoryRowTypeLabels`、`TestHistoryTableContentHeightFollowsRows`、`TestHistoryTableContentHeightCoversLastCard`、`TestPanelSearchWidthLeavesRoomForToolbar`、`TestPanelHeaderKeepsEqualMargins`、`TestPanelHeaderCentersSearchOnIconAxis`、`TestPanelNavCapsulesFitPanelWidth`；列表选中态始终保持有且仅有一项：切换分组/分类/搜索必定选中第一项（即使原选中项仍在当前列表），删除时选中下一项（无下一项则上一项），返回顶部（含打开时滚动到顶部）选中第一项；新建分组后停留在原分组，不自动切换；`TestSelectionIndexAlwaysKeepsOneRow` 覆盖；搜索结果在标题、预览与备注中命中关键词时以低饱和奶油黄高亮（不透明底、近黑文字，浅/深色自适应），未选中/选中外观均清晰可读，查询更新时列表原地重绘高亮；`TestHighlightRanges`、`TestHighlightTokensDedupesAndSplits`、`TestHighlightedRowStringAppliesBackgroundToMatches` 覆盖；顶部子窗口内边距与主题适配调整：分类栏高度 48→42pt、左右内边距 16/12→12/8pt，胶囊高度与 5pt 间距不变，使留白与主面板 10pt 卡片、16pt 头部内边距协调，新尺寸由原生渲染测试覆盖、真机截图复核待补；分类标签前景色改用合法的 `NSColor` 属性键（原 `NSForegroundColor` 被 AppKit 忽略，导致深色模式仍绘制黑色文字），选中标签使用 `labelColor`（浅色近黑、深色近白），未选中标签使用同一语义色的 66% 不透明度作为轻量层级，既避免此前 `secondaryLabelColor` 过灰，也保留选中态的区分；`TestPanelNavLabelContrastFollowsAppearance` 在真实原生窗口内以浅/深色缓存位图断言选中与未选中标签的墨色对比度；「+」新建按钮的悬停/按下底色改为圆形，静止态仍只显示图标，其他工具栏图标保持圆角方形悬停，`TestCircularIconButtonUsesRoundHoverFill` 覆盖圆形半径与销毁清理；工具栏与「+」按钮的悬停/按下底色由 `quaternaryLabelColor`/`tertiaryLabelColor` 改为 `labelColor` 的 6%/12% 透明度，原语义色在毛玻璃面板上呈深灰块、按下时尤为明显，调整后悬停只作轻提示、按下仅比悬停高一档，`TestIconButtonFillStaysSubtle` 覆盖两档透明度与相对亮度；分类胶囊按产品调整收敛为「全部」「收藏」加用户分组，文本/图片/文件不再占用顶部子窗口（有限宽度留给用户分组），筛选按钮下拉菜单改用图标+文本列出「全部、文本、图片、文件、链接、邮箱、颜色、路径」，收藏与分组只在顶部胶囊栏展示、不在菜单重复，分组重命名与删除改为右键分组胶囊，分类胶囊按 `panelNavItem` 动态重建，分组增删与中英文切换复用同一条重建路径，宽度不足时先收紧内边距再隐藏末尾分组胶囊，顶部胶囊只表达集合（全部/收藏/分组），筛选菜单只表达内容类型，二者独立叠加、互不清空；收藏/分组与类型组合为空时，空状态标题按集合+类型写明缺少的记录，例如「该分组下没有文本记录」「收藏中没有链接记录」；选中菜单分类时筛选按钮以强调色提示当前筛选；`TestPanelNavLayoutMatchesReference`、`TestPanelNavSelectionFollowsCollection`、`TestPanelNavDrawingMatchesReference`、`TestFilterMenuListsContentCategoriesWithIcon`、`TestFilterMenuChecksActiveCategory`、`TestGroupCapsuleMenuEditsGroup`、`TestCollectionAndCategoryCombine`、`TestEmptyStateNamesMissingType` 覆盖；真机截图复核待补 |
+| U-02 | P1 | Preview 页面 | `src/pages/Preview` | 原生 `NSPopover` 预览 | 已通过 | 真机 Space 打开、Space/Esc 关闭，popover 锚定列表行且不遮挡面板；文本、HTML、图片预览均正常；方向键在预览中切换条目并同步内容（不关闭 popover）；预览无额外背景、无分隔线，文本/图片/文件按类型排版，标题固定为「文本预览」「图片预览」「文件预览」，长内容在屏幕内滚动；`TestPreviewRedactsSensitiveText` |
+| U-03 | P1 | Preference 页面 | `src/pages/Preference` | 原生分类导航与表单 | 已通过 | 当前偏好设置按通用、外观、剪贴板、交互、数据、系统、关于七类组织。登录启动和快捷键归通用；主题、语言和列表密度归外观；采集优先级与来源应用处理模式归剪贴板；面板打开、搜索、复制粘贴与预览动作归交互；排序、保留策略、敏感内容、删除、存储与备份归数据；权限和日志诊断归系统；版本、更新和项目链接归关于。`TestEveryScalarSettingBelongsToOneCategory` 校验字段唯一归类，`TestSettingsPagesMatchNavigation` 校验导航页齐全；改组不改变设置 schema 路径。中英文标签通过共享 i18n catalog。
+| U-04 | P1 | Onboarding 页面 | `src/pages/Onboarding` | 不提供独立引导页面 | 不纳入 macOS 首版（产品调整） | 产品调整：移除首启引导流程与相关面板浮层，`internal/onboarding`、对应 UI、i18n 与设置字段均已删除；权限、快捷键、排除应用与备份恢复分别由设置页、系统权限提示和备份导入承担 |
+| U-05 | P1 | Update 页面 | `src/pages/Update` | 原生更新状态/进度 | 迁移中 | 产品调整：不再自绘更新状态机，设置“更新”页展示当前版本与检查入口，下载进度、安装和重启交给 Sparkle 原生窗口；不可用或非 Sparkle 结果使用本地化提示；`updates` 与 release workflow 已接入，appcast 真实升级待 staging 验收 |
+| U-06 | P2 | ContextMenu 页面 | `src/pages/ContextMenu` | macOS 使用 `NSMenu`，不迁移 WebView 菜单窗 | 参考 | 对比菜单结构 |
+| U-07 | P0 | 列表虚拟滚动 | `react-virtuoso` | `NSTableView` 原生虚拟化 | 已通过 | `NSTableView` 原生复用与 80 条分页；隔离数据目录导入 1 万条记录，首屏 80 条、原生滚动加载至 160 条、连续 End 导航加载至 240 条，搜索 `9999` 约 1.3 秒返回 1 条，无崩溃；选择态刷新只遍历可视行（`rowsInRect:` 取可视范围），键盘连续导航不再随已加载条数线性变慢；加载下一页时复用已测量行高、仅测量新增页，追加时不再重测全部已加载项，并用 `insertRowsAtIndexes:withAnimation:` 增量插入而非整表 `reloadData`，既有 cell 与滚动位置保持不变、加载更多不再闪烁；切换分类/分组/搜索强制选中首行并滚动到顶部，避免沿用旧滚动偏移；`TestReusedRowHeightsOnlyExtendsUnchangedPrefix`、`TestRowsExtendRequiresUnchangedPrefix`、`TestCanAppendRows` 覆盖行高复用与追加判定边界 |
+| U-08 | P1 | 键盘导航 | `src/hooks` 的键盘逻辑 | 上下/Page/Home/End/Enter/Esc，以及打开/收藏/备注/新建分组/粘贴前 10 项 | 已通过（产品精简） | 真机 ↑/↓、Home/End、⌘F、⌘C、⌥⌘C、⌘V 通过；向表格发送原生 PageDown/PageUp 键码 121/116，选择从无选中跳到第 5 条、再回到第 1 条，页大小按可见行计算；兼容专用键与 Fn+↑/↓，并支持 macOS 首/末行快捷键 Fn+←/→ 与 ⌘↑/↓；`⌘D` 收藏、`⌘M` 编辑备注、`⌘N` 新建分组已真机验证，焦点在搜索框时同样生效，`⌘M` 由面板 event monitor 抢先处理以免被窗口菜单的最小化截获；`⌘O` 按内容打开链接/邮件或在 Finder 显示路径与文件，粘贴统一保留原始文本格式；`⌘1–0` 粘贴前 10 项，分别由 `TestHistoryKeyAction`、`TestCommandDigitIndex` 覆盖；真机按 `⌘1` 进入既有辅助功能权限提示，确认按键已路由；搜索框聚焦时，空搜索下 ↑/↓ 切换选中、Enter 粘贴、Backspace 删除，非空搜索下 Backspace/左右方向键仍编辑文本，`TestSearchModeKeyAction` 覆盖 |
+| U-09 | P1 | 主题 | antd token + `light/dark` | AppKit 语义色 + `NSAppearance` | 已通过 | `TestSettingsModelAppliesTheme`；真机设置内切换深色立即生效并持久化，重启后面板与设置窗口保持深色；浅色下次启动验证 |
+| U-10 | P1 | 动画 | `motion` | AppKit 动画/`Core Animation` | 已通过（产品调整） | 面板打开使用 0.14s 淡入；预览改用系统 `NSPopover` 自带过渡，减少重复动画；开启“减少动态效果”时面板直接显示；`TestAnimateInKeepsViewVisibleAndAddsFade`，真机面板与 HTML/RTF 预览正常显示、Space/Esc 返回 |
+| U-11 | P2 | 滚动条 | `overlayscrollbars` | 系统 `NSScrollView` 滚动条 | 不纳入 macOS 首版（产品调整） | 原生 `NSScrollView` 已按系统“显示滚动条”偏好自动选择 overlay/legacy，强制 overlay 会覆盖用户系统设置；旧版自定义滚动条不再迁移 |
+| U-12 | P2 | 诊断 | `pages/Preference` 诊断区 | 原生诊断面板/复制信息 | 已通过 | “权限”页展示版本、macOS 版本、数据目录与两项权限状态，“复制诊断信息”写入剪贴板并显示反馈；真机 `pbpaste` 校验五项内容完整；`TestFormatDiagnosticReport` |
+| U-13 | P2 | 快捷键速查 | `Clipboard/components/ShortcutList.tsx` | Footer 键盘按钮 + `NSPopover` 快捷键列表，⌘K 打开 | 已通过（产品精简） | Footer 仅保留 `keyboard` 图标按钮，⌘K 与点击均可打开原生 popover；面板底栏不再显示常驻快捷键文字提示，完整列表由 popover 承载；列表覆盖粘贴、前 10 项、预览、复制、打开、收藏、置顶、备注、删除、导航、搜索、固定窗口、新建分组与关闭；纯文本粘贴条目随功能移除；`TestShortcutHelpItemsAreComplete` 校验条目完整与按键不重复；速查 popover 与预览等所有 Popover 统一通过 `popover.go` 管理内容尺寸与内边距，修复内容视图原点被改写导致的内容贴边 |
+| U-14 | P2 | 按住 Command 显示快捷键提示 | `src/components/KeyHint` | 图标按钮/历史卡片应用图标上叠加原生徽标，按住 ⌘ 显示、松开立即隐藏 | 迁移中（自动验证） | 参考旧版 KeyHint：徽标绝对定位居中覆盖在图标上，不参与布局；`NSEvent` flagsChanged 本地监听切换显示，按钮图标用清空 `contentTintColor` 隐藏，卡片应用图标用 `alphaValue=0` 隐藏，松开恢复。工具栏提示固定窗口 `P`、设置 `,`、快捷键速查 `K`、新建分组 `N`；历史列表按当前视口从首个可见行起的前 10 条卡片在来源应用图标上显示 `1`–`9`、`0`（对应 `⌘1`–`⌘0`），随滚动重新编号，视口第 11 条起保留原图标；`⌘1`–`⌘0` 的粘贴目标同样以首个可见行为基准，滚动到哪里就从哪里开始计数。窗口失焦/隐藏时主动收起；单元格复用、滚动加载与列表刷新时按当前 ⌘ 状态重算。`TestKeyHintKeysAreSingleUppercase`、`TestCommandHeldTogglesKeyHints`、`TestKeyHintDigitForRow`、`TestVisibleDigitIndexFollowsFirstVisibleRow`、`TestRowIconHintShowsDigitOverIcon` 覆盖按键合法性、工具栏徽标显隐、相对可见行编号与卡片图标覆盖；标记为迁移中表示徽标配色与旧版视觉对比尚待真机确认 |
+
+## 7. 国际化与文案
+
+| ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| I-01 | P1 | 前端文案 | `src/locales/zh-CN`、`en-US` | Go i18n 目录，复用文案内容 | 已通过 | 剪贴板面板和偏好设置七个分类均由共享目录提供中英文文案；设置字段、选项、诊断报告、更新入口和结果提示，以及备份/清除/权限弹窗等文案均已接入；`TestHistoryPresentationFollowsLanguage`、`TestFormatDiagnosticReportInEnglish`、`TestGroupValidationFollowsLanguage`、`TestBackupErrorsFollowLanguage` 覆盖英文；2026-12-09 完成全量中英文文案分批审计，Toast 按具体动作结果区分标题，设置、备份、面板、权限、更新和数据目录文案按实际行为本地化，详见 [国际化文案审计](./16-internationalization-copy-audit.md)
+| I-02 | P1 | Rust 侧文案 | `src-tauri/src/i18n/` | go-i18n 嵌套 JSON 文案目录 | 已通过 | `internal/i18n` 使用 `github.com/nicksnyder/go-i18n/v2` 加载内嵌 `locales/zh-CN.json`、`locales/en-US.json`，翻译键按功能模块组织为多层 JSON，由 go-i18n 展平为点分隔消息 ID；覆盖托盘、列表右键、清除/删除确认、备份/存储/缓存/数据目录提示、剪贴板面板、设置与权限弹窗，并按 `appearance.language` 选择；缺失文案回退 zh-CN；`TestCatalogFilesUseNestedObjects`、`TestCatalogsShareEveryKey`、`TestMissingTranslationFallsBackToDefault`、`TestSetLanguageSelectsCatalog`、`TestTfFormatsArguments` |
+| I-03 | P1 | 语言切换 | `appearance.language` | 原生菜单/设置切换，原地响应式更新 | 已通过 | 设置“通用”页语言下拉写入 `appearance.language` 后，通过 NSGo Signal 更新语言状态；设置窗口标题、页签、表单标签/选项、面板工具栏/分类/列表行在原地更新，不关闭或重建窗口；真机中英文与跟随系统往返验证，窗口编号保持不变，托盘菜单、面板、设置与清空/备份弹窗文案同步切换；`TestSettingsModelAppliesLanguage` |
+| I-04 | P2 | 系统本地化 | 部分系统菜单 | AppKit 本地化角色项 + 系统语言识别 | 已通过 | `appearance.language=auto` 为默认值，读取 `NSGlobalDomain` 的 `AppleLanguages`（避免 `NSLocale.preferredLanguages` 带入应用级语言覆盖），无法读取时回退 `NSLocale.systemLocale`；匹配 zh-CN/en-US，无法匹配时回退 zh-CN；`internal/menu` 提供“应用/编辑/窗口”原生菜单与角色项，语言切换时重建菜单栏但不重建窗口；`TestResolveLanguageUsesSystemForAuto`、`TestApplicationBuildsLocalizedMenuBar`、`TestApplicationUsesRoleLabels`、`TestApplicationSettingsItem`；真机中英文往返验证关于/设置/隐藏/退出、撤销/重做/剪切/复制/粘贴/全选、最小化/缩放/全屏/关闭均随系统语言更新，设置项可从菜单打开偏好窗口 |
+
+## 8. 设置项
+
+当前设置模型以 `internal/settings/settings.go` 为准；落盘 `config/settings.json`，缺字段补默认值，字段使用 camelCase。设置窗口每个开关/下拉/数字/快捷键控件的路径与回读绑定由 `TestSettingsControlsEmitTheirOwnPath`、`TestSettingsControlsShowLoadedValues` 全量校验，每个可见路径由 `TestSettingsModelAcceptsEveryVisiblePath` 校验可写入。
+
+| ID | 设置组 | 字段 | 迁移要求 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- |
+| S-01 | general | `autoStart`、`trayIcon` | `autoStart`/`trayIcon` 已接系统副作用；未接入的 `runAsAdmin` 已移除（§8.1）；`dockIcon` 已移除，Dock 图标跟随偏好设置窗口显隐（见 W-14） | 已通过（产品调整） | `TestSettingsModelAppliesTrayIcon`；真机开发版切换“显示菜单栏图标”后状态即时落盘，重启后保持隐藏，再次开启可恢复图标；默认值、原子写回与重置副作用沿用设置层测试 |
+| S-02 | appearance | `theme`、`language` | `auto/light/dark`、`auto/zh-CN/en-US`，语言默认 `auto` | 已通过 | 主题三档已接入并即时应用；`TestSettingsModelAppliesTheme`；语言下拉即时原地更新界面并持久化，`auto` 清除应用级语言覆盖并跟随系统语言，真机中英文往返回读 `settings.json` 正确，`TestSettingsModelAppliesLanguage` |
+| S-03 | shortcuts | `openClipboard`、`openPreference` | 两个全局快捷键保留；未接入的 `winV` 已移除（§8.1） | 已通过（产品调整） | 两个快捷键均已读取并注册；“快捷键”页原生录制、清空、非法组合和重复校验可用；`TestSettingsModelAppliesShortcutAndRejectsDuplicate`、`TestSettingsModelRollsBackShortcutWhenRebindFails`；真机 `Alt+K` 改为 `Alt+J` 后立即写盘并重绑 |
+| S-04 | clipboard.capture | `maxTextMb`、`maxImageMb`、`order` | 采集顺序与上限一致；类型开关已移除（§C-08） | 已通过（产品调整） | `TestCaptureOrder`、`TestSettingsModelAppliesCaptureOrder`；真机设置“采集”页选择纯文本上移/下移后，`settings.json` 即时写入完整五类顺序 |
+| S-05 | clipboard.content | `autoPaste`、`copyPlain`、`copyThenHideWindow`、`showOriginalPreview`、删除行为、`autoFavorite`、`sort` | 行为语义逐项一致 | 已通过 | 纯文本复制、复制后隐藏、固定记录复用时间/次数、排序方式、单击/双击触发已接入；设置“交互”页可改左键动作、备注自动收藏和“悬停备注条目显示原始内容”，真机写盘验证通过；有备注条目默认显示备注、真实鼠标移入后切回原内容并在移出后恢复备注，`TestHistoryRowTextUsesNoteUntilHover` 覆盖同一逻辑；“删除行为”页以普通/收藏/置顶三个下拉统一控制 `direct`/`confirm`/`forbidden`，列表、右键和 Delete 键共用同一策略，真机确认下拉文案与选中值正确；悬停工具栏已移除，操作由右键菜单与快捷键提供 |
+| S-06 | clipboard.display | `textMaxLines`、`imageMaxHeight`、`fileMaxCount` | 列表展示上限一致：文本标题行数、图片缩略图高度、文件名数量；因 purego 不支持 CGFloat 回调，列表使用统一行高`max(58, 文本行高, 图片高度+24)` | 已通过 | `TestDisplayClampsStoredDensity`、`TestHistoryItemHonorsFileMaxCount`；设置“显示”页可调；真机 `textMaxLines=3` 时 89pt 行高完整显示多行长文本与元数据，`imageMaxHeight=64` 时图片缩略图完整、无裁切，切换文本/图片分类后列表密度一致 |
+| S-07 | clipboard.sensitive | `collectSecrets`、`redactSecrets` | 两种策略互斥语义一致 | 已通过 | 设置 UI 可切换；敏感样本与预览脱敏测试 |
+| S-08 | clipboard.history | `retention{value,unit}`、`maxCount` | 两项可配置限制 + 内置条件调度 | 已通过（自动化） | 删除自定义清理间隔；启用限制时启动清理并在规则变化后立即执行，之后每 15 分钟执行；两项均停用时不调用清理服务、不创建定时器；`TestRetentionSettingCleansHistoryImmediately`、`TestMaxCountSettingCleansHistoryImmediately`、`TestCleanupWithNoLimitsDoesNotAccessDatabase`、`TestCleanupLoopFollowsEnabledLimits`、`TestUnrelatedSettingsDoNotTriggerCleanup` |
+| S-09 | clipboard.search | `clearOnHide` | 面板打开始终聚焦搜索、隐藏行为一致 | 已通过（产品调整） | 移除“打开时聚焦搜索”配置项，面板每次打开都聚焦搜索框；设置“窗口”页保留“下次打开时清空搜索”，写入 `clipboard.search.clearOnHide` 后由面板每次 props 重读设置，下一次打开立即使用新值；真机验证搜索框初始焦点、失焦隐藏后保留查询、隐藏后清空查询并恢复完整列表；`TestSearchBehaviorReadsSettings`、`TestPanelBehaviorFollowsSettingsOnEveryPropsPass` 覆盖回读与即时行为刷新 |
+| S-10 | clipboard.window | `position`、`scrollToTopOnOpen`、`selectRangeOnOpen`、`selectCategoryOnOpen`、`selectGroupOnOpen` | 原生窗口等价行为；无运行时消费的 `lightweightMode`/`idleDestroySeconds` 已移除（§8.1） | 已通过（产品调整） | `position` 三档已真机验证；`TestOpenBehavior*`、`TestOpenSelectionAppliesCategoryAndGroup` 覆盖滚动/范围/分类/分组及集合与内容类型的组合；真机设置“分类=图片 + 分组=全部”冷启动后图片分类选中且仅显示 1 条图片，设置“分组=测试打开”冷启动后分组下拉选中该组且仅显示组内 1 条，分类与分组选择不再互相清空；收藏胶囊与内容分类同样保留彼此选择，`TestCollectionAndCategoryCombine` 覆盖「收藏 + 图片」「分组 + 图片」及清空类型后仍留在分组 |
+| S-11 | clipboard.preview | `spaceEnabled` | Space 按开关生效；不实现的 hover 预览字段及校验已移除（§8.1），不影响备注悬停显示原文 | 已通过（产品调整） | `TestSpacePreviewHonorsSetting`；设置“预览”页关闭后 Space 不打开预览，开启后立即写入 `clipboard.preview.spaceEnabled`，面板下一次 props 即重读并恢复 Space 预览；`TestPanelBehaviorFollowsSettingsOnEveryPropsPass` 覆盖；设置页改用原生浮层的操作说明，不再暴露迁移计划文案；真机确认 `NSPopover` 按空间出现在面板左侧或右侧，Esc/Space 返回并保持当前行选中；短 HTML 预览按内容收缩至 406×158，长内容滚动到底完整可见，切换条目后回到顶部；默认字体为系统无衬线字体，保留粗体、显式颜色与列表，深色模式下默认深色墨水自动切换语义正文色；`TestAttributedPreviewKeepsNativeDefaultFont`、`TestAttributedPreviewPreservesExplicitColor`、`TestPreviewInkNeedsLabelForDefaultContrast`、`TestPreviewSizeFollowsTextHeight` 覆盖；悬停预览不实现的原因见 `03-migration-plan.md` Phase 4 |
+| S-12 | clipboard.feedback | `copySound` | 音效开关一致 | 已通过 | 设置“通用”页开关即时写入 `settings.json`；开启后监听/手动读取入库成功播放系统提示音，关闭后静音；`TestSettingsModelAppliesPaths` 覆盖读写 |
+| S-13 | clipboard_app_permissions | `app_id` + `mode` + `origin` | 同应用单条记录、三种模式互斥、默认记录落库、用户选择保留 | 已通过 | 初始化写入 macOS 密码类 `system` 记录；用户选择任意模式写入 `user` 记录，选择「不限制」不删除；重置恢复系统默认。`settings.json` 中的旧 `sourceApps.rules[]` 与旧备份不读取、不迁移。`TestSourceAppPermissionsKeepUserChoiceOverSeededDefault`、`TestAppRegistryKeepsRecordWhenUserAllowsAgain`、`TestAppRegistryResetRestoresSeededDefaults` 覆盖 |
+| S-14 | onboarding | `completed`、`lastStep`、`legacyImport{checked,imported,importTypes,importedAt}` | 移除引导/导入设置 | 不纳入 macOS 首版（产品调整） | `Onboarding` 结构与设置字段已移除 |
+| S-15 | update | 已移除 | 无独立更新配置，更新行为由 NSGo/Sparkle 管理（§8.1） | 已移除（产品调整） | 更新检查入口保留，正式 appcast 与签名升级验收仍见 W-20 |
+| S-16 | 默认值 | `settings.Default()` | 缺字段时补当前默认值 | 已通过 | `TestLoadKeepsDefaultsForMissingFields`、`TestOpenFallsBackToDefaultsForUnreadableSettings`、`TestSettingsJSONRoundTripsPublishedCamelCase`：缺字段、空文件、损坏 JSON、类型错误和非法枚举均回退完整默认值，camelCase 编码可无损回环 |
+| S-17 | 写入语义 | 对象深合并、数组替换、`.tmp` + rename | patch 语义与原子写一致 | 已通过 | `TestUpdateDeepMergesObjectsAndReplacesArrays`、`TestWriteIsAtomicAndReadable`、`TestConcurrentUpdatesKeepCompleteSettings`；并发 patch 不丢字段，残留 `.tmp` 不影响主文件读取，原子替换后可读 |
+| S-18 | 跨字段校验 | 快捷键不重复、`selectGroupOnOpen` 编码合法 | 错误可定位且不破坏旧值 | 已通过 | `TestUpdateRejectsInvalidValuesWithoutChangingSettings`、`TestUpdateRejectsDuplicateShortcuts`：非法枚举、快捷键冲突和非法打开分组均拒绝，内存快照与磁盘文件保持原值 |
+| S-19 | 重置 | `reset_settings` | 恢复默认但保留必要身份/数据；设置窗口底部确认后立即生效 | 已通过 | `TestResetSettingsRestoresDefaultsAndSideEffects`：默认值、自启、主题、语言、快捷键、列表刷新均恢复；清理调度随 Store 的默认无限制策略停止；数据目录与历史不受影响；Dock 图标不再由设置控制 |
+
+### 8.1 删除未接入配置字段（2026-11-20）
+
+根据偏好设置审查后的明确取舍，删除以下 12 个没有运行时消费、也没有设置控件的字段：
+
+| 配置路径 | 删除原因 |
+| --- | --- |
+| `general.runAsAdmin` | Windows 旧设置，当前 macOS 架构未接入 |
+| `shortcuts.winV` | Windows 旧快捷键设置，当前 macOS 架构未接入 |
+| `clipboard.window.lightweightMode` | 原生面板没有轻量模式分支 |
+| `clipboard.window.idleDestroySeconds` | 原生面板没有空闲销毁调度 |
+| `clipboard.preview.hoverEnabled` | 不实现通用悬停预览，保留 Space 预览 |
+| `clipboard.preview.hoverDelayMs` | 没有悬停预览调度，专属校验一并删除 |
+| `update.autoCheck` | 未传入更新器，自动检查应由 NSGo/Sparkle 管理 |
+| `update.frequency` | 没有对应调度，专属枚举与校验一并删除 |
+| `update.includeBeta` | 未接入 Beta 发布渠道 |
+| `update.includeNightly` | 未接入 Nightly 发布渠道 |
+| `update.lastCheckedAt` | 没有更新检查时间写回 |
+| `update.skippedVersion` | 没有接入更新器的版本过滤 |
+
+整个 `Settings.Update` 组及专属类型、默认值和指针复制辅助函数一并移除；手动检查更新入口、Space 预览、备注悬停显示原文及其他有效设置不变。
+
+2.0.0 不处理旧配置或旧动作值，不提供迁移或回滚到旧版的逻辑。
+
+验证：`gofmt -l .` 无输出，`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test -count=1 ./...`、`CGO_ENABLED=0 go build ./...` 通过。本项未修改视图或窗口行为，未做真机交互回归。
+
+## 8.2 进一步精简偏好设置（2026-11-21）
+
+以下功能在 2.0.0 基线中移除。
+
+1. 中键：删除事件桥接、业务动作、接口、设置状态、校验、控件及专属文案；鼠标左键、右键和滚轮行为保留。
+
+2. 文件路径粘贴：删除开关、菜单、快捷键和悬停动作；所有文件写回复用原生文件对象。
+
+3. 纯文本粘贴：删除开关及所有强制纯文本粘贴入口；普通粘贴保留 HTML/RTF 表示。独立的纯文本复制偏好、复制菜单和 `⌥⌘C` 保留，仅在复制路径生效。
+
+4. 复用排序：删除 `updateOnReuse` 开关；成功复制或准备粘贴后统一累加使用次数并刷新 `updated_at`，失败不更新。最近使用按 `updated_at` 排序，创建时间与使用次数排序各自保留原语义；备注/收藏/置顶/分组仍不刷新复用时间。
+
+5. 自动清理间隔：删除可配置间隔，内部固定为 15 分钟（最短保留时长 1 小时，过期记录最多等待一个周期）。只在有效保留时长或正数上限启用时执行；启动、规则变更立即执行，后续按内置周期执行。全部禁用时停止并释放定时器，不调用清理服务或访问数据库，仅保留等待设置事件的观察器。规则仅启用一项时，数据库仅执行对应条件；收藏/置顶保护及被删图片清理保持不变。清理串行执行并复用应用取消上下文，退出等待清理循环结束后再关闭数据库；移除重复的 UI 清理回调。
+
+6. 日志保留期限：删除配置字段、默认值、校验、持久化路径和 UI；移除运行时保留天数状态与调整 API。日志系统内部固定保留 14 天，启动先清理一次，运行期间每小时清理过期轮转/崩溃日志，并保留最多 20 个归档的容量上限；原 5 MB 轮转压缩、日志级别、脱敏、目录权限及打开目录入口保留。活动主日志仍按大小轮转，不按年龄直接删除。
+
+验证：逐项执行相关 Go 包测试、`CGO_ENABLED=0 go vet ./...` 与 `CGO_ENABLED=0 go build ./...` 后再进入下一项。全部完成后，`gofmt -l .` 无输出，`git diff --check`、`CGO_ENABLED=0 go test -count=1 ./...`、`go test -race ./...`、`make check`、`make build-dev` 通过；`nsgo test cmd/ecopaste` 成功但没有独立 NSGo 测试用例（0 passed/failed/skipped）。开发版真机核对通用/界面/高级页面及滚动布局：六项配置和两个粘贴动作不再展示，纯文本复制、排序方式、保留时长、最大记录数、日志级别与打开日志目录入口保留。数据行为通过临时目录中的设置与备份、复用排序、清理生命周期、文件原生写回及日志保留测试验证；未执行真实目标应用粘贴、真实中键鼠标硬件与真实崩溃回归，不以 UI 展示验证替代这些交互验收。
+
+## 8.3 偏好设置分类重组（2026-11-21）
+
+设置导航按用户任务重组为七类，原有设置字段、存储路径与运行行为不变：
+
+| 分类 | 内容 |
+| --- | --- |
+| 通用 | 登录启动、菜单栏图标、全局快捷键 |
+| 外观 | 主题、语言、文本/图片/文件列表展示密度 |
+| 剪贴板 | 大小限制、表示优先级、来源应用处理模式 |
+| 交互 | 面板打开位置与初始选择、搜索、复制/粘贴操作、预览、右键菜单与快捷键 |
+| 数据 | 排序、历史保留和数量、敏感内容策略、删除规则、数据目录与备份恢复 |
+| 系统 | macOS 权限、诊断信息、日志级别与日志目录 |
+| 关于 | 版本、更新检查、项目链接、设置重置 |
+
+原先混在“通用/界面/高级”的设置按功能场景拆开；应用过滤与采集规则合并到“剪贴板”，历史生命周期及存储/备份归入“数据”。导航仍使用统一的七个图标按钮布局，并为中英文提供一致分类名。`TestEveryScalarSettingBelongsToOneCategory` 覆盖全部原生标量字段的唯一分类，`TestSettingsPagesMatchNavigation` 检查导航和页面一一对应；设置字段的读写路径不变。
+
+## 9. 2.0.0 数据契约
+
+2.0.0 开发包已在独立临时目录完成首次启动与重启，SQLite 完整性检查通过，未生成 SQLx 元数据，也未处理旧版备份暂存目录。开发包与正式身份构建的应用版本和构建版本均为 `2.0.0`。签名、公证与正式更新链路仍需发布验收。
+
+| ID | 优先级 | 契约 | 现有定义 | 迁移要求 | 状态 | 验证方式 |
+| --- | --- | --- | --- | --- | --- | --- |
+| X-01 | P0 | SQLite | `internal/database/schema.sql` | `user_version=2`；初始 schema 一次性包含全部表、索引与触发器，无运行时补表/替换触发器 | 已通过 | 仓储、备份快照和恢复测试 |
+| X-02 | P0 | `updated_at` 语义 | 最近一次复用时间 | 备注/收藏/置顶/分组不刷新 | 已通过 | `TestMetadataUpdatesKeepUpdatedAt` |
+| X-03 | P0 | `content_hash` | `blake3("<kind>:<content>")` | 字节级一致 | 已通过 | `TestHashMatchesPublishedFormat` |
+| X-04 | P0 | 图片文件名 | `<blake3>.png` 分片 | 路径与命名一致 | 已通过 | `TestImageStoreUsesPublishedBLAKE3NameAndShard`：BLAKE3 空输入向量、文件名 `<digest>.png`、`origin/<digest[:2]>/` 路径符合当前布局 |
+| X-05 | P0 | `settings.json` | camelCase、缺字段默认值 | 仅维护当前偏好和 patch 语义 | 已通过 | 设置默认值、校验、并发写入与原子持久化测试 |
+| X-06 | P0 | 数据目录 | `storage.json` 锚点 | 当前默认/自定义目录与 dev/prod 隔离 | 已通过 | `TestResolveReadsCustomManifest`、`TestSetRootPointsManifestAtCustomDir`、`TestResolveFallsBackFromBrokenManifest`、`TestResolveRejectsForeignIdentity` |
+| X-07 | P0 | `.ecopastebak` | ZIP manifest `formatVersion=2`；加密标识 `ECOPASTEBAK2` | 2.0.0 明文和密码备份；仅当前格式 | 已通过（自动化） | 导入前校验归档格式与数据库版本；加密头只存 salt 与 nonce，当前格式固定使用 Argon2id 与 XChaCha20-Poly1305 |
+| X-08 | P0 | 文件关联 | `.ecopastebak` | 同扩展名/UTI | 已通过 | `nsgo.yaml` 声明 `com.ayangweb.eco-paste.backup`，构建产物 Info.plist 校验 `CFBundleDocumentTypes`；真机运行中/冷启动 `open -a` 均进入导入确认，导入后重启校验 DB |
+| X-09 | P0 | Bundle ID | `com.ayangweb.eco-paste` | 正式版一致；开发版隔离 | 迁移中 | `make dev`/`make build-dev` 使用 `com.ayangweb.eco-paste.dev`；开发构建误用正式 ID 时启动退出；开发 bundle ID 在 `ECOPASTE_MODE` 之前映射到 `dev` 数据根，避免覆写正式数据；`lsof` 实测开发实例只访问 `dev/db`、`dev/logs`、`dev/state`；正式版安装与登录项待签名包验收 |
+
+## 10. Windows/Linux 专用能力
+
+当前不进入 macOS 首版实现；下表“保留参考”均指在上述历史分支查阅，不在当前工作区保留代码或流水线。
+
+| ID | 功能 | 现有实现 | 当前处置 | 后续条件 |
+| --- | --- | --- | --- | --- |
+| N-01 | Windows 剪贴板监听 | `clipboard/watcher.rs` Windows 分支 | 保留参考 | 启动 Windows 适配时重写 |
+| N-02 | Windows 低级键盘钩子 | `keyboard/windows.rs` | 保留参考 | Windows 主窗口键盘导航 |
+| N-03 | Windows 全局鼠标钩子 | `mouse/windows.rs` | 保留参考 | 失焦隐藏 |
+| N-04 | Windows 窗口实现 | `window/windows.rs` | 保留参考 | 窗口/菜单窗 |
+| N-05 | Windows 拖出 | `drag_out/windows*.rs` | 保留参考 | 拖放 |
+| N-06 | Windows 粘贴注入 | `keystroke/windows.rs` | 保留参考 | `SendInput` |
+| N-07 | Win+V 替代 | `shortcut/win_v.rs` | 保留参考 | Windows 快捷键 |
+| N-08 | Windows 自启 | `autostart/windows.rs` | 保留参考 | 注册表/提权 |
+| N-09 | Windows 管理员启动 | `admin.rs` | 保留参考 | UAC |
+| N-10 | Windows 菜单窗 | `menu/context_window.rs`、`pages/ContextMenu` | 保留参考 | 避免菜单抢焦点 |
+| N-11 | Windows 构建/发布 | `.github/workflows/*` Windows job | 保留参考 | 平台适配阶段重写 |
+| N-12 | Linux 支持 | 当前无实现 | 不新增 | 未来单独立项 |
+
+## 11. 性能与资源生命周期复核（2026-11-21）
+
+完整依据、定时任务清单与基准见 [08-performance-audit.md](./08-performance-audit.md)。本轮没有改变既有功能的产品范围，也不以本轮局部回归代替所有既有人工验收。
+
+| 关联项 | 本轮结果 | 验证与边界 |
+| --- | --- | --- |
+| C-01 / C-18 / C-20 | 暂停不创建/运行采样 ticker，恢复事件重新启用；手动读取保留且不再重复发送刷新信号 | watcher 生命周期测试与 race 测试；物理复制/粘贴矩阵未重跑 |
+| D-03 / D-05 / U-01 / U-07 | 隐藏不读历史；快速搜索取消旧查询；搜索与筛选合并；行展示仅在数据/语言变化时重算 | `TestHiddenHistoryDefersRefreshUntilOpen`、`TestHistoryFollowsWindowVisibilityWithoutNativeNotifications`、`TestFilterConsumesPendingSearchWithoutDuplicateOrMixedPages`、`TestHistoryRowsAreMemoizedAcrossUnrelatedProps`；150 条隔离夹具真机验证首次加载、快速搜索与预览 |
+| C-05 / D-21 | 已缓存缩略图不重复解码/缩放/编码；缺失仍重建 | `TestCachedThumbnailSkipsImageDecoding`、`TestImageStoreRecreatesMissingThumbnail`；重复 1600×1000 PNG 的局部基准约 30ms→0.08ms，不代表首次解码或整应用速度 |
+| W-03 / W-05 / W-07 / S-05 | 隐藏/销毁取消加载与点击延时；未启用单击不安排任务；释放设置与面板的原生引用，复用 hover tracking area，cell 销毁清理 layout | 原生 lifecycle/tracking 测试；真机设置值 3→4→3、关闭重开通过；Carbon 全局热键、真实拖放与目标应用粘贴仍需人工复核；拖拽兜底保留并在原生结束时立即取消 |
+| A-12 / A-13 / A-14 | 保留原生拖放与既有检测兜底；结束/隐藏/关闭统一释放拖拽资源 | `TestShouldHideAfterDrag`；本轮自动 drag 未能确认真实拖放，不更新为新一轮真机通过 |
+
+中断后复核补齐 runtime 上下文捕获的线程/owner 边界，以及服务不可用时首次显示的错误状态；增加设置 worker、服务缺失和原生延时任务取消测试，完整 Go / race / NSGo 检查与开发构建重新通过。隔离 150 条数据的加载、搜索、预览和设置重开回归通过；真实拖放与粘贴仍按表中边界保留。详见性能排查文档的“中断后的复核与补充”。
+
+2026-11-30 续查：历史行普通内容只测一次高度，悬停备注仍为备注和原文预留最大高度；同次布局复用标题/预览测量。`TestHistoryRowHeightReservesNoteAndOriginalContent`、`TestLayoutHistoryRowFrames` 验证实际 AppKit 高度和控件 frame；全项目 Go/race 与 NSGo 检查、开发构建通过。仅减少重复计算，不改变功能状态；基准与人工验收边界见性能排查文档的同日记录。
+
+同日图标存储续查：D-26 / C-13 的尺寸不变图标跳过重采样，仍统一转为 8 位 PNG；`TestDownscalePNGMatchesResampling` 的 54 组输入逐字节匹配原结果，`TestDownscalePNGRejectsInvalidInput` 覆盖失败路径。全项目 Go 检查、构建和静态分析通过；缓存格式和文件名契约不变。
+
+同日来源应用列表续查：D-25 对已有图标的应用跳过无用 bundle 路径查询；`TestAppRegistrySkipsRequiredPathsForResolvedIcons`、`TestAppRegistryKeepsRequiredPathFallbacks` 验证查询次数、缺图标回退、排序与数据库内容。Go 检查、构建、应用包 race 和静态分析通过，来源应用规则与显示语义不变。
+
+同日列表选择刷新续查：U-01 / U-07 只为选中状态变化的可见 cell 重建文字与搜索高亮；查询/内容/备注刷新及 cell 复用仍无条件填充，深浅色外观回调独立刷新高亮。`TestHistorySelectionOnlyUpdatesChangedCells`、`TestHistoryRowRefillRefreshesUnchangedSelection`、`TestHistoryRowAppearanceRefreshesHighlight` 验证原生选择事件、未变行不重建、复用和局部外观往返。全项目 Go/race、静态分析、NSGo 检查与独立开发包构建通过；未将原生自动化用例计为物理键鼠或完整主题流程的人工验收，功能状态不变。
+
+同日全文索引续查：D-03 / C-11 的重复采集和元数据更新不再重建未变的全文索引。`clipboard_items_au` 随初始 schema 一次性创建，运行时不替换触发器；`TestMetadataUpdatesDoNotRewriteSearchIndex`、`TestSearchIndexTracksIndexedValuesAndRowID` 验证元数据更新不重写索引、索引与外部内容完整；全项目 Go/race 与构建通过。数据库版本、搜索语义及功能状态不变，基准与验证边界见性能排查文档。
+
+同日日志续查：W-21 在队列饱和时不再复制将被丢弃的低级别记录，保留高级别同步脱敏、丢弃计数警告与退出排空。`TestAsyncWriter*` 覆盖复制隔离、饱和与恢复、零容量、关闭行为；全项目 Go/race 与构建通过。真实崩溃验收仍未完成，不改变 W-21 的迁移状态。
+
+同日文件预览续查：P-09 / P-10 共用完整正文和路径两组富文本属性，减少逐行对象创建。`TestFilePreviewTextPreservesAttributedRuns` 对照旧实现的完整属性和 Unicode 范围，`TestFilePreviewTextPreservesSelectionAndScrollReset` 验证真实 Panel 的 selection 与滚动复位；全项目 Go/race、NSGo 检查与独立开发构建通过。隔离夹具冷启动确认历史加载，未确认自动按键打开 Popover，不更新为完整人工预览验收；文件展示行为和功能状态不变。
+
+同日行高缓存续查：U-01 的完整列表替换重新测量高度，修复同 ID 备注增长/缩短后沿用旧高度的问题，仅加载下一页的严格追加复用前缀。`TestHistoryRowReplacementRemeasuresNote` 的 8 个实际 AppKit 分支覆盖悬停原文开/关、等长和更短列表、原生行槽高度与选择保留，旧代码的 4 个等长分支可复现失败；修复后定向 3 轮、全项目 Go/race、静态分析、NSGo 检查和独立开发构建通过，未更新为新一轮物理键鼠验收。
+
+同日备份续查：导出一次复用 32KiB 复制缓冲，保留逐片段取消检查。`TestWritePayloadPreservesEntries` 验证条目顺序、过滤、mtime、跨缓冲区内容和原复制方式的逐条压缩字节；备份测试 3 轮、全项目 Go/race 与构建通过，明文/加密往返和取消测试继续通过。备份格式及导入行为不变，未操作真实用户备份。
+
+同日敏感内容续查：`ContainsSecret` 通过必需字符跳过不可能命中的正则，五条规则和顺序不变。对照测试覆盖长文本、11 类合成凭据、Unicode 折叠、全角标点和损坏 UTF-8；30 秒模糊测试执行 98496 次无差异，全项目 Go/race、静态分析和依赖检查通过。检测策略与采集时序不变，未使用真实凭据或正式用户数据。
+
+同日导航栏续查：每次胶囊绘制只翻译自身标签，同次布局复用标签宽度，移除不再需要的适配辅助函数。`TestPanelNavLayoutMatchesReference` 验证中英文切换、实际控件 frame、420pt 适配与无障碍标签；`TestPanelNavDrawingMatchesReference` 的 45 组原生图像对照保持绘制一致。全项目 Go/race、静态分析、NSGo 检查与独立开发构建通过，未计为新一轮物理键鼠或多屏人工验收，功能状态不变。
+
+同日备份导入续查：解包与资源合并分别复用复制缓冲，保留逐片段取消及原子替换。`TestExtractPayload*`、`TestMergeResourcesPreservesFiles`、`TestCanceledCopyMissingFilePreservesTarget` 覆盖内容、权限、CRC、过滤、已有资源与取消清理；全项目 Go/race、构建和静态分析通过。明文/加密往返继续通过，未操作真实用户备份，格式及功能状态不变。
+
+同日预览请求续查：P-10 在切换、关闭、隐藏或销毁时取消过期请求，继续用序号阻止迟到结果覆盖；隐藏时不依赖尚未显示的 Popover 发出关闭通知。`history_preview_test.go` 八个用例覆盖取消、迟到回调、Scope 清理及正常发布，全项目 Go/race、静态分析、NSGo 检查与独立开发构建通过。同步文件/原生调用不能被中途打断；连续物理按键、多屏及跨应用粘贴未重跑，P-10 的人工复核状态不变。
+
+同日文件条目续查：P-08 / P-09 对被截断的路径列表仅解析可见范围的类型提示，保留末尾目录、真实元数据优先和原始索引语义；未截断输入及文件全部存在时的分配保持不变。`TestDescribeFileEntriesLimitedTypeHints`、`TestDescribeFileEntriesTypeHintsKeepOriginalIndices` 覆盖展示边界、空/短提示与混排，定向测试 3 轮、全项目 Go/race、构建和静态分析通过。基准及适用边界见性能排查文档；物理键鼠、多屏及跨应用粘贴未重跑，功能状态不变。
+
+同日文件路径解码续查：C-06 / P-08 / P-09 的 `DecodeFiles` 直接压紧拆分结果，普通输入避免第二份路径切片及扩容；空内容仍返回 nil，原始路径字节、顺序与重复项不变。`TestDecodeFilesPreservesPaths`、`TestDecodeFilesMatchesReference` 覆盖边界及 162 组旧实现对照，全项目 Go/race、构建和静态分析通过；未重跑物理复制、Finder 拖放与跨应用粘贴，既有人工验收状态不变。
+
+同日设置来源应用续查：D-25 的相同列表更新先比较再复制，保留变更与原生回调的切片隔离。`TestSettingsSourceApps*` 覆盖不变行、模式回调、输入隔离及增删/重排；真实 AppKit 基准的相同值更新不再分配应用切片。全项目 Go/race、静态分析、NSGo 检查和开发包构建通过，布局及功能状态不变，未计为新的物理键鼠人工验收。
+
+同日加密备份续查：X-07 的导出读取为认证标签预留容量，再复用同一缓冲加密，减少约一份 ZIP 大小的累计分配。`TestEncryptPayloadMatchesAEAD` 对照原来的独立缓冲密文，新增空/大输入、容量回退、盐/nonce、篡改和读取取消测试；原有往返及错误密码测试继续通过，全项目 Go/race、构建与静态分析通过。容器与密码学参数不变，未操作真实用户备份，功能状态不变。
+
+同日数据库接口续查：D-01 删除无调用方的路径字段/访问器与仅测试使用的原始 SQL 访问器，同包测试改用私有连接。全项目 Go、构建、静态分析及数据库包 race 通过，主库/只读快照/合并和备份行为由既有测试覆盖；数据库格式和功能状态不变。
+
+同日设置下拉绘制续查：同帧复用标题和文字尺寸，保留宽度补偿、阈值、锚定、24pt 高度及原生菜单。151 组原生图像/frame 对照、全项目 Go/race、静态分析、NSGo 检查与独立开发构建通过；隔离开发实例实际验证来源应用模式选择、主题/语言切换、菜单取消与设置重开。功能状态不变，英文导航 Appearance 的既有换行问题单独记录于性能排查文档，未扩大本模块范围。
+
+同日文件路径解码收尾：只在丢弃内部空行时复制紧凑结果，修正少量路径保留大量空槽数组的回归。新增 2 / 64 / 65536 个分隔符的内容与容量检查，修改前可复现、修正后通过；普通路径的单次分配收益保留，全项目 Go/race、构建和静态分析通过。文件行为及既有人工验收状态不变。
+
+同日数据库分配续查：D-01 / C-11 的内容哈希复用栈上摘要/编码缓冲，行扫描直接复用可空字段的独立扫描容器，保持哈希、NULL 和列表省略契约。哈希边界对照、真实数据库跨行隔离、全项目 Go/race、构建和静态分析通过；80 条文本分页减少 880 次分配。未操作真实用户数据库或重跑跨应用粘贴，功能状态不变，详见性能排查文档。
+
+同日历史行资源续查：P-08 / P-09 的历史 cell 隐藏图片及闲置文件图标时清空旧图片引用，删除未读的布局字段。真实 PNG / AppKit 序列回归先复现再通过；全项目 Go/race、静态分析、NSGo 检查与独立开发构建通过。隔离的 120 条合成记录实际验证混合内容滚动、末页分页、搜索和 Esc 隐藏；备注揭示恢复由原生测试覆盖，物理悬停、跨应用粘贴、拖放及多屏未重跑，功能状态不变。
+
+2026-12-07 日志脱敏复核：W-21 的四条正则先匹配再替换，减少普通日志无命中时的字符串分配，规则及顺序保持不变。新增原规则对照、合成凭据/Unicode/无效 UTF-8 边界和 fuzz 测试；日志常规及 race 测试通过。命中路径二次匹配的耗时权衡和可复现对照基准记录在性能排查文档，不声称全部输入加速；真实崩溃验收及功能状态不变。
+
+同日预览资源复核：P-10 / U-02 在会话结束后清空图片、正文、标题和元数据；可见 Popover 等待原生关闭完成，未显示或离屏结束时直接清理，临时离屏仍保留内容供恢复。资源回归覆盖图片/纯文本/RTF、重复与原生关闭、离屏恢复和重新打开；真实事件循环验证动画关闭与立即重开，两条新增用例重复 10 次通过。全项目 Go/race、静态分析、NSGo 检查与开发构建通过，详细边界见性能排查文档；未更新为新一轮物理键鼠或多屏人工验收。
+
+2026-12-08 预览生命周期续查：P-10 使用原生 will/did close 回调区分关闭动画与可展示状态，合并期间的重开请求并保留最新内容；再次关闭取消重开。补充原生动画关闭后多次更新、重开再取消回归，验证记录见 `11-project-optimization.md`。交互与功能验收状态不变，物理键鼠和多屏仍待复核。
+
+同日原生对象续查：C-01～C-06 / C-12 / C-19 与 A-01～A-05 的同步入口采用 NSGo 官方 `apple.WithAutoreleasePool`，返回值在池排空前复制为 Go 数据。私有命名 pasteboard 往返及真实 dealloc 哨兵覆盖内容、错误与线程释放边界，不操作用户剪贴板或播放声音；全项目 Go/race、静态检查、NSGo 检查与开发构建通过。详见 `11-project-optimization.md`，功能与人工验收状态不变。
+
+同日退出生命周期续查：W-05 / W-11 / W-18 的原生清理移至 `nsgo.Run` 返回后的 main，权限任务取消继续在图 owner 执行；热键 manager 不再跨主线程派发持锁，最终关闭拒绝迟到 Set。合成回归覆盖清理顺序、重复 / 重入、排队请求及自有注册释放；全项目 Go / race、静态检查、NSGo 检查与开发构建通过。独立开发身份与临时数据实例完成菜单退出、数据目录迁移后重启及再次退出，未记录 OnQuit 超时；不据此勾选真实快捷键、托盘重启或其它人工验收项。详见 `11-project-optimization.md` 与 R-52。
+
+## 12. 原生消息提示系统（2026-12-07）
+
+状态：**已实现，自动化通过；原有折叠功能经用户实测确认正常，本轮补充实例复用与持续箭头动画，完整人工验收待补。** 调研、设计依据与实际行为见 [09-message-system.md](./09-message-system.md)。
+
+| 范围 | 本轮结果 | 验证与边界 |
+| --- | --- | --- |
+| 统一反馈与业务迁移 | AppKit 成功/错误/警告/信息/加载组件；替代错误 footer、诊断提示与被动结果弹窗，覆盖历史、设置、备份、托盘及更新 | 全项目 Go/race、静态分析、NSGo 检查与独立开发构建通过；保留确认、密码与文件对话框，权限恢复使用可选操作入口 |
+| 生命周期与窗口归属 | 同 ID 更新、去重、队列上限、手动关闭、暂停计时、加载转结果、非激活 HUD 与退出清理 | 原生测试覆盖实际控件/frame、隐藏/关闭、迟到结果、资源释放、减少动态效果与透明度；UI/app 测试覆盖取消与备份重启边界 |
+| 重复触发与状态复用 | 重复提示只续时；稳定操作 ID 在终态与 Loading 间复用记录/卡片，公共入口跨窗口保持唯一归属；箭头持续平滑往返 | 真实 NSTimer 与 CALayer 回归覆盖新旧调用隔离、64 次快速切换、同文案不同 ID、退出中重试、隐藏转移、隐藏/最小化后的取消、等待取消、队列溢出和动画停止/恢复；更新检查另覆盖乱序结果及确认期间重试；新动画节奏与真实权限流程尚待人工复验 |
+| 折叠消息堆叠 | 最新卡片在前，默认三层折叠，悬停/活动键盘焦点展开，离开收起；移除排队数量文案，保留有限队列与短窗口限制 | 全项目 Go/vet/race、NSGo check/test 和独立开发构建通过，用户实际试用后确认正常；实现与来源见消息系统文档 |
+| 视觉和交互验收 | 生成深浅色折叠/展开合成 AppKit 位图并抽查布局，本轮 Toast 功能经用户实测通过 | 多屏/Spaces、VoiceOver、物理键盘遍历、跨应用粘贴及完整备份/托盘/快捷键流程仍待真机人工验收；不更改其它功能已有的验收状态 |
+
+同日自动关闭修正：计时器改用 Foundation 导出的 common-modes 对象，修复错误模式导致消息不消失的问题。`notice_timer_test.go` 通过真实主事件循环验证四种普通状态、加载转结果和事件跟踪模式的自动关闭及资源清理；原有手动时钟用例不能替代该调度回归。默认成功/信息 4 秒、警告/错误 8 秒，加载常驻。
+
+同日 Loading 复核：保留已正确的常驻和终态重新计时逻辑；隐藏/禁用 Loading 关闭按钮，并拦截迟到原生 action，保留程序取消与销毁清理。已显示条目更新时保留优先级，避免完成结果被等待中的 Loading 挤回队列。新增原生交互及实际时钟用例覆盖关闭恢复、重复调用、旧过期条件撤销和四种终态的新展示时长；原有窗口销毁及关闭周期隔离测试继续覆盖资源清理。
+
+同日可见固定面板停钟修正：权限引导或粘贴让出 key 后，固定面板仍可见，原非 key 暂停策略使终态永不关闭。改为可见面板继续计时，隐藏、悬停和 Toast 关闭按钮的活动键盘焦点仍暂停；失焦窗口残留的 `firstResponder` 不算活动焦点。真实非 key NSPanel 回归在修正前复现停钟，修正后验证四种终态、默认 8 秒错误、Loading 转结果、重复更新、隐藏恢复及卡片/句柄/timer 清理通过；不将既有 HUD 时钟测试作为主面板验收依据。
+
+同日可选操作入口：增加不可变 `NoticeAction` 与图标按钮，按需展示箭头、Tooltip 和无障碍名称；有限原生轻移动画尊重减少动态效果。辅助功能权限失败通过箭头前往现有系统设置入口，取消自动 Modal。点击不隐式关闭或续时；Loading 隐藏动作，终态恢复后沿用原计时器。具体 API、去重、焦点和生命周期规则见消息系统文档；真实系统设置跳转、物理键盘导航与 VoiceOver 人工验收仍待补。
+
+同日跨宿主身份修正：句柄转移至 HUD 后继续保留初始业务 ID 与调用代次，目标已有同 ID 时只保留较新的调用，避免重复操作入口或迟到结果覆盖；队列仲裁与源卡片清理不影响目标句柄。隐藏、窗口关闭、队列驱逐及新旧目标冲突的原生回归通过，详见消息系统文档。
+
+同日 NSGo v0.5.0 升级：调研正式版文档及源码后保留原生 Toast 和既有 Manager，采用官方 `apple.OnMain` / `apple.NewBlock` 替换自维护调度和回调构造。全项目普通/race、NSGo 检查、开发构建及实际 NSRunLoop 同步调度测试通过；人工验收状态不变，详见依赖升级记录。
+
+同日折叠堆叠：参考 NSGo Gallery 与固定 v0.5.0 Go 源码，默认三层按 14pt 露出、每层缩窄 5%，悬停以 8pt 间距展开，统一跟踪区域包含间隙；活动按钮焦点维持展开，常驻消息也能在焦点离开后收起，销毁取消延迟回调。后层控件隐藏并拒绝迟到 action，不可见 Loading 停止 spinner；HUD 顶部锚点保持前景卡片位置。保留上限 16 条、同优先级先进先出的队列，短窗口可降为一张，移除排队数量标签。最终格式检查、Go/vet/race、NSGo check/test 及独立开发构建通过；用户实际试用后确认本次 Toast 功能正常，详细命令和未覆盖范围见消息系统文档。
+
+同日实例复用优化：将操作 ID、调用代次与展示比较分开，重复 Show/Update 不再增加次数或刷新内容，只重置生命周期和当前回调；同一操作的 Success/Error → Loading → Success 复用原记录和原生卡片。检查更新及其它耗时入口使用稳定 ID，公共 `ShowNotice` 保持跨窗口归属，隐藏转移立即清理源展示，旧句柄不能影响新调用。箭头改为左右各 3pt、每程 0.36 秒的持续原生动画，重复触发不重置相位；隐藏、Loading、遮挡、减少动态效果和销毁均正确停止/恢复。等待取消和终态驱逐及时清理登记，不改变其它 Toast 的关闭时间；详细测试、命令及人工验收边界见消息系统文档。
+
+推送前复核补齐隐藏/最小化窗口取消时的 Ending 清理，以及更新检查旧回调在确认和打开下载地址期间覆盖新调用的问题；均补充回归测试，不扩大原有人工验收结论。
+
+同日来源应用权限：权限记录从 `settings.json` 移入 SQLite `clipboard_app_permissions`，增加 `origin` 区分系统默认与用户选择；设置列表只合并权限记录与实时运行应用并排除 EcoPaste 自身。按 2.0.0 兼容性基线，旧设置与旧备份规则不再迁移，相关导入代码与测试已删除。`TestAppRegistry*`、`TestSourceAppPermissions*`、`TestSettingsModel*` 与全项目 Go 测试通过；真实设置窗口的启动/退出刷新与重启持久化仍需人工复核。
+
+## 13. 跨平台架构准备（2026-12-09）
+
+当前仍只支持 macOS。以下记录公共边界的调整，不代表 Windows/Linux 可构建或已验收；系统服务变更另见 W-11 / W-13，完整能力评估见 `15-cross-platform-foundation.md`。
+
+| ID | 模块 | 状态 | 验证方式 |
+| --- | --- | --- | --- |
+| A-01 | 历史、预览、备注事件与拖拽展示数据 | 已通过（公共契约分离） | 八个纯数据类型归属 `internal/presentation`，没有平台导入或 macOS 别名；所有消费者直接使用新类型。全仓 Go/vet/race、NSGo 检查与开发构建通过；文件行深浅色/搜索四张快照与基线字节一致，原生预览/选择/生命周期与命名 pasteboard 拖拽测试通过。物理拖放、多屏和完整主题验收仍按原条目跟踪 |
+| A-02 | 设置展示数据与事件 | 已通过（公共契约分离） | 五个设置数据类型归属 `internal/presentation`，字段与事件不变；全仓 Go/vet/race 和 NSGo 检查/构建通过。原生控件/来源应用/快捷键事件测试通过；隔离开发包验证快捷键接受与重复拒绝、数字调整、采集顺序和来源应用模式变更，页面切换及文件持久化正确，退出成功 |
+| A-03 | 采集格式与优先级规则 | 已通过（公共领域规则） | `internal/capture` 集中定义采集类型、默认顺序和规范化；设置、剪贴板、app 与 macOS 控件共用。设置 JSON 字符串保持不变；全仓 Go/vet/race、NSGo check/build 通过，`nsgo test` 为 0 个场景；AppKit 回归覆盖列表排序、选中项与事件回传。未单独做物理输入验收，当前仍仅支持 macOS。详见 `15-cross-platform-foundation.md` |
+| A-04 | 图像文件元数据 | 已通过（公共文件能力） | `storage.ImagePixelSize` 统一承担图片文件尺寸读取与解码器注册，app 历史行和预览复用；空路径、缺失、目录、损坏与未知格式回退保持不变。`TestImagePixelSizeReadsRegisteredFormats`、`TestImagePixelSizeRejectsUnreadableInput` 与相关包测试通过；当前仍仅验证 macOS 构建，平台文件能力待接入时复核 |
+| A-05 | 快捷键录制规则 | 已通过（公共领域规则） | `internal/shortcut` 集中修饰键、支持键名、独立功能键、比较与录制状态机；app 设置校验和 macOS 录制控件共用。纯逻辑测试与原生 glyph/录制测试通过；键码与显示仍为平台专属，Windows/Linux 接入时补各自事件映射 |
+| A-06 | 面板与分组展示契约 | 已通过（公共契约复用） | 删除 `ui.GroupOption`、`ui.HistoryDisplay` 与三组行为结构，统一使用 `presentation.GroupOption`/`PanelDisplay`/`PanelBehavior`；app 设置快照和 UI props 只传共享契约。UI/app 测试通过，未改变原生布局与事件 |
+| A-07 | 历史列表视图模型 | 已通过（公共视图模型） | 历史查询、条目、预览、面板选项、打开行为及行格式化逻辑移入 `internal/presentation`；app 历史模型不再引用 ui 数据类型，ui 只保留消费方接口与视图状态。presentation/app/UI 与全仓测试通过 |
+| A-08 | 应用元数据契约 | 已通过（公共数据契约） | `RunningApp` 收敛为 `sourceapp.AppInfo`，macOS 应用发现返回公共类型，app 注册表与测试不再依赖 `native/macos` 的应用结构。sourceapp/native/app 测试通过；平台应用枚举与图标仍留在 macOS 桥接 |
+| A-09 | 字节大小展示 | 已通过（公共展示规则） | `formatBytes` 移至 `presentation.FormatBytes`，文件行、预览、备份与托盘共用；输出格式与边界值不变。presentation/app 测试通过 |
+
+## 14. 验收记录规则
+
+- 每完成一项，把状态改为 `已通过`，并在验证列补充实际命令、截图路径或手动步骤编号。
+- 重要的产品取舍必须写明理由，不能只写“已通过”。
+- 新增功能先加入本表，再实现，避免 checklist 与代码脱节。
+- 迁移完成与发布验收要求 P0/P1 不存在 `待迁移` 或 `迁移中`；P2 例外必须记录。旧栈参考目录的删除不改变验收状态。

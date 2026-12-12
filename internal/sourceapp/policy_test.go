@@ -1,0 +1,71 @@
+package sourceapp
+
+import (
+	"runtime"
+	"testing"
+)
+
+func TestDefaultsFollowPlatform(t *testing.T) {
+	defaults := Defaults()
+	if runtime.GOOS != "darwin" {
+		if len(defaults) != 0 {
+			t.Fatalf("defaults = %+v, want none", defaults)
+		}
+		return
+	}
+	if len(defaults) != 2 {
+		t.Fatalf("defaults = %+v", defaults)
+	}
+	for _, permission := range defaults {
+		if permission.Mode != ModeBlockCapture || permission.Origin != OriginSystem {
+			t.Errorf("default = %+v", permission)
+		}
+	}
+}
+
+func TestPolicyBlocksCaptureAndWake(t *testing.T) {
+	policy := NewPolicy()
+	policy.Replace([]Permission{
+		{AppID: "capture", Mode: ModeBlockCapture, Origin: OriginUser},
+		{AppID: "wake", Mode: ModeBlockWake, Origin: OriginUser},
+		{AppID: "both", Mode: ModeBlockCaptureAndWake, Origin: OriginUser},
+		{AppID: "allowed", Mode: ModeAllowed, Origin: OriginUser},
+	})
+	cases := []struct {
+		id            string
+		blocksCapture bool
+		blocksWake    bool
+	}{
+		{"capture", true, false},
+		{"wake", false, true},
+		{"both", true, true},
+		{"allowed", false, false},
+		{"unknown", false, false},
+		{"", false, false},
+	}
+	for _, tc := range cases {
+		if got := policy.BlocksCapture(tc.id); got != tc.blocksCapture {
+			t.Errorf("%s blocks capture = %v", tc.id, got)
+		}
+		if got := policy.BlocksWake(tc.id); got != tc.blocksWake {
+			t.Errorf("%s blocks wake = %v", tc.id, got)
+		}
+	}
+}
+
+func TestPolicyKeepsAllowedUserRecord(t *testing.T) {
+	policy := NewPolicy()
+	policy.Apply(Permission{AppID: "com.apple.Passwords", Mode: ModeAllowed, Origin: OriginSystem})
+	permission, ok := policy.PermissionFor("com.apple.Passwords")
+	if !ok || permission.Mode != ModeAllowed || permission.Origin != OriginSystem {
+		t.Fatalf("permission = %+v, ok = %v", permission, ok)
+	}
+	if policy.BlocksCapture("com.apple.Passwords") {
+		t.Error("allowed user record still blocks capture")
+	}
+	policy.Apply(Permission{AppID: "com.apple.Passwords", Mode: ModeAllowed, Origin: OriginUser})
+	permission, _ = policy.PermissionFor("com.apple.Passwords")
+	if permission.Origin != OriginUser {
+		t.Fatalf("origin = %q, want user", permission.Origin)
+	}
+}

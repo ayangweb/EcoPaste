@@ -1,0 +1,87 @@
+//go:build darwin
+
+package macos
+
+import (
+	"strconv"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+)
+
+func (v *SettingsView) buildClipboardPage() {
+	document := v.newPage("clipboard")
+	top := 18.0
+
+	_, cardTop := v.addSectionCard(document, top, i18n.SettingsCaptureLimits, 2)
+	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsMaxText, "capture.maxTextMb",
+		[]settingsOption{
+			{Title: "1 MB", Value: "1"},
+			{Title: "2 MB", Value: "2"},
+			{Title: "4 MB", Value: "4"},
+			{Title: "8 MB", Value: "8"},
+			{Title: "16 MB", Value: "16"},
+			{Title: "32 MB", Value: "32"},
+			{Title: "64 MB", Value: "64"},
+			{Title: "128 MB", Value: "128"},
+			{Title: "256 MB", Value: "256"},
+			{Title: "512 MB", Value: "512"},
+			{Title: "1 GB", Value: "1024"},
+		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxTextMB) })
+	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsMaxImage, "capture.maxImageMb",
+		[]settingsOption{
+			{Title: "10 MB", Value: "10"},
+			{Title: "25 MB", Value: "25"},
+			{Title: "50 MB", Value: "50"},
+			{Title: "100 MB", Value: "100"},
+			{Title: "200 MB", Value: "200"},
+			{Title: "500 MB", Value: "500"},
+			{Title: "1 GB", Value: "1024"},
+		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxImageMB) })
+	top = cardTop + 2*settingsRowHeight + settingsGroupGap
+
+	top = v.buildCapturePriorities(document, top)
+
+	_, cardTop = v.addSectionCard(document, top, i18n.SettingsHistoryTitle, 3)
+	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsSort, "sort",
+		[]settingsOption{
+			{Key: i18n.SettingsSortRecent, Value: "updatedAtDesc"},
+			{Key: i18n.SettingsSortCreated, Value: "createdAtDesc"},
+			{Key: i18n.SettingsSortUseCount, Value: "useCountDesc"},
+		}, func(s presentation.SettingsValues) string { return s.Sort })
+	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsRetention, "history.retention",
+		[]settingsOption{
+			{Key: i18n.SettingsRetentionForever, Value: "forever"},
+			{Key: i18n.SettingsRetention1Hour, Value: "1h"},
+			{Key: i18n.SettingsRetention6Hours, Value: "6h"},
+			{Key: i18n.SettingsRetention1Day, Value: "1d"},
+			{Key: i18n.SettingsRetention3Days, Value: "3d"},
+			{Key: i18n.SettingsRetention7Days, Value: "7d"},
+			{Key: i18n.SettingsRetention2Weeks, Value: "2w"},
+			{Key: i18n.SettingsRetention1Month, Value: "1mo"},
+			{Key: i18n.SettingsRetention3Months, Value: "3mo"},
+			{Key: i18n.SettingsRetention1Year, Value: "365d"},
+		}, func(s presentation.SettingsValues) string { return s.Retention })
+	v.addPopup(document, settingsRowTop(cardTop, 2), i18n.SettingsMaxCount, "history.maxCount",
+		[]settingsOption{
+			{Key: i18n.SettingsUnlimited, Value: "0"},
+			{Key: i18n.SettingsMaxCount1000, Value: "1000"},
+			{Key: i18n.SettingsMaxCount5000, Value: "5000"},
+			{Key: i18n.SettingsMaxCount10000, Value: "10000"},
+		}, func(s presentation.SettingsValues) string { return maxCountValue(s.MaxCount) })
+	top = cardTop + 3*settingsRowHeight + settingsGroupGap
+
+	v.buildSourceAppsSection(document, top)
+	v.finishPage(document)
+}
+
+func mbValue(mb uint32) string {
+	return strconv.FormatUint(uint64(mb), 10)
+}
+
+func maxCountValue(count uint32) string {
+	if count == 0 {
+		return "0"
+	}
+	return strconv.FormatUint(uint64(count), 10)
+}

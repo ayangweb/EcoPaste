@@ -1,0 +1,689 @@
+{
+  "backup": {
+    "autostartFailed": "Couldn’t apply the login item setting: ",
+    "exportFailed": "Couldn’t export backup",
+    "exportPanel": "Export EcoPaste Backup",
+    "exported": {
+      "body": "%s\n%d items · %s",
+      "title": "Backup exported"
+    },
+    "importFailed": "Couldn’t import backup",
+    "importPanel": "Import EcoPaste Backup",
+    "mergeFailed": "Couldn’t merge backup",
+    "mergeSummary": "Added %d items, skipped %d duplicates, and restored %d resource files.",
+    "merged": {
+      "settingsNote": "Current settings were not updated.",
+      "title": "Backup merged"
+    },
+    "mergedDone": {
+      "title": "Backup merged"
+    },
+    "mergedNoSettings": "Backup merged with a settings error",
+    "overwrite": {
+      "body": "This will replace your clipboard history, settings, and resources with the backup, then restart EcoPaste.",
+      "confirm": "Import and Restart",
+      "title": "Replace current data with this backup?"
+    },
+    "password": {
+      "body": "Enter a password for the backup.",
+      "required": "Enter a password to encrypt the backup, then try again.",
+      "title": "Backup Password"
+    },
+    "shortcutFailed": "Couldn’t apply the keyboard shortcuts: ",
+    "unencrypted": {
+      "body": "The backup contains your clipboard history, settings, and resources. Anyone with the file can read it if it isn’t encrypted.",
+      "confirm": "Export Anyway",
+      "title": "Export an unencrypted backup?"
+    }
+  },
+  "cleanCache": {
+    "body": "Remove images, source app icons, and file icons that are no longer used by your history. Clipboard items will be kept.",
+    "confirm": "Clean Cache",
+    "done": {
+      "body": "Removed %d files, freeing %s.",
+      "title": "Cache cleaned"
+    },
+    "empty": {
+      "body": "There are no unused cache files.",
+      "title": "No cache cleanup needed"
+    },
+    "failed": "Couldn’t clean cache",
+    "title": "Clean unused cache?"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "confirm": "OK",
+    "delete": "Delete",
+    "save": "Save"
+  },
+  "deleteItem": {
+    "detail": "This cannot be undone.",
+    "title": "Delete this item?"
+  },
+  "dialog": {
+    "backupExport": {
+      "body": "Choose a backup format. Encrypted backups require a password; anyone with an unencrypted backup can read it.",
+      "encrypted": "Encrypted Backup",
+      "plain": "Unencrypted Backup",
+      "title": "Export EcoPaste Backup"
+    },
+    "backupImport": {
+      "body": "Merge keeps your current history, adds missing items and resources, and applies the backup’s settings. Replace overwrites your history, settings, and resources.",
+      "merge": "Merge",
+      "overwrite": "Replace",
+      "title": "Import EcoPaste Backup"
+    },
+    "backupPassword": {
+      "field": "Backup password"
+    },
+    "clearHistory": {
+      "all": "Clear Everything",
+      "body": "This cannot be undone. Keep favorites and pinned items, or clear everything.",
+      "protected": "Keep Favorites and Pinned Items",
+      "title": "Clear clipboard history?"
+    }
+  },
+  "error": {
+    "appIdentifier": "The app’s bundle identifier could not be read",
+    "appMissing": "The app could not be accessed: %w",
+    "appPackage": "The selected file is not a valid app bundle",
+    "autostartNotDisabled": "Open at Login is still enabled. Check EcoPaste’s login item in System Settings, then try again.",
+    "autostartNotEnabled": "Open at Login is not enabled. Move EcoPaste to Applications, allow its login item in System Settings, then try again.",
+    "backup": {
+      "choosePath": "Choose a location for the backup file",
+      "cleanImport": "Couldn’t remove the import folder: %w",
+      "cleanPending": "Couldn’t remove the previously staged import: %w",
+      "cleanRollback": "Couldn’t remove the previous rollback folder: %w",
+      "closeFile": "Couldn’t close the backup file: %w",
+      "contentEscape": "The backup contains a file path outside the allowed folder",
+      "createDirectory": "Couldn’t create the backup folder: %w",
+      "createFile": "Couldn’t create the backup file: %w",
+      "createImportDirectory": "Couldn’t create the import folder: %w",
+      "createImportTemp": "Couldn’t create a temporary folder for the import: %w",
+      "createPayload": "Couldn’t create the backup data file: %w",
+      "createResources": "Couldn’t create the resources folder: %w",
+      "createRollback": "Couldn’t create the rollback folder: %w",
+      "createTemp": "Couldn’t create a temporary folder for the backup: %w",
+      "currentDatabase": "Couldn’t back up the current database: %w",
+      "currentResources": "Couldn’t back up the current resources: %w",
+      "currentSettings": "Couldn’t back up the current settings: %w",
+      "encodeHeader": "Couldn’t encode the backup header: %w",
+      "encodeManifest": "Couldn’t encode the backup manifest: %w",
+      "extension": "Backup file extension must be .%s",
+      "finishPayload": "Couldn’t finish packing the backup: %w",
+      "generateNonce": "Couldn’t generate a nonce for backup encryption: %w",
+      "generateSalt": "Couldn’t generate a salt for backup encryption: %w",
+      "initDecrypt": "Couldn’t initialize backup decryption: %w",
+      "initEncrypt": "Couldn’t initialize backup encryption: %w",
+      "invalidFile": "The selected file isn’t a valid EcoPaste backup",
+      "invalidHeader": "The encrypted backup has an invalid header",
+      "measureResources": "Couldn’t calculate the size of backup resources: %w",
+      "mergeResources": "Couldn’t merge the backup resources: %w",
+      "missingCurrentDatabase": "The current clipboard database is unavailable, so the backup can’t be merged",
+      "missingDatabase": "The clipboard database is unavailable, so a backup can’t be created",
+      "missingEntry": "The backup is missing the file %s",
+      "missingHistory": "The backup is missing its clipboard history database",
+      "missingManifest": "The backup is missing its manifest file, manifest.json",
+      "missingSettings": "The backup is missing its settings file",
+      "openDatabase": "Couldn’t open the backup database: %w",
+      "openSource": "Couldn’t open the backup source file %s: %w",
+      "parseHeader": "Couldn’t read the backup header: %w",
+      "parseManifest": "Couldn’t read the backup manifest: %w",
+      "parseSettings": "Couldn’t read the backup’s settings: %w",
+      "passwordMissing": "Enter the backup password",
+      "pathEscape": "A backup file path is outside the allowed folder",
+      "pendingMissingHistory": "The backup prepared for import is missing its clipboard history database",
+      "pendingMissingSettings": "The backup prepared for import is missing its settings file",
+      "readContents": "Couldn’t read the backup contents: %w",
+      "readEntry": "Couldn’t read the file %s in the backup: %w",
+      "readFile": "Couldn’t read the backup file: %w",
+      "readManifest": "Couldn’t read the backup manifest file: %w",
+      "readPayload": "Couldn’t read the backup data for encryption: %w",
+      "readPendingManifest": "Couldn’t read the manifest of the backup prepared for import: %w",
+      "readResources": "Couldn’t read the backup resources: %w",
+      "readSettings": "Couldn’t read the backup’s settings file: %w",
+      "readSource": "Couldn’t read the backup source file %s: %w",
+      "resourcePath": "Couldn’t determine the relative path of a backup resource: %w",
+      "saveFile": "Couldn’t save the backup file: %w",
+      "settingsObject": "The backup’s settings must be a JSON object",
+      "sourceDirectory": "The backup source file %s is a folder",
+      "stagePending": "Couldn’t prepare the backup for import: %w",
+      "syncFile": "Couldn’t flush the backup file to disk: %w",
+      "unknownMode": "Unrecognized backup mode %q",
+      "unsupportedVersion": "Backup format version %d is not supported",
+      "writeDatabase": "Couldn’t write the imported database: %w",
+      "writeEntry": "Couldn’t write the backup entry %s: %w",
+      "writeFile": "Couldn’t write the backup file: %w",
+      "writeManifest": "Couldn’t write the backup manifest: %w",
+      "writeResources": "Couldn’t write the imported resources: %w",
+      "writeSettings": "Couldn’t write the imported settings: %w",
+      "wrongPassword": "The backup password is incorrect, or the file is damaged"
+    },
+    "backupDefaultDir": "Couldn’t back up the default data folder: %w",
+    "backupUnavailable": "Backups are currently unavailable",
+    "checkBackupDir": "Couldn’t check the backup folder: %w",
+    "checkTargetDir": "Couldn’t check the destination folder: %w",
+    "clipboardService": "The clipboard service is not running",
+    "createDataDir": "Couldn’t create the data folder %s: %w",
+    "createTargetDir": "Couldn’t create the destination folder: %w",
+    "createTempDir": "Couldn’t create a temporary folder: %w",
+    "dataDirChangeUnavailable": "The data folder can’t be changed right now",
+    "dataDirExists": "The destination data folder already exists: %s",
+    "dataDirInUse": "EcoPaste is already using this data folder",
+    "dataDirNotSelected": "Choose a data folder",
+    "dataDirRestoreUnavailable": "The default data folder can’t be restored right now",
+    "dataPathNotDir": "The data path %s isn’t a folder",
+    "database": {
+      "countBackup": "Couldn’t count the items to back up: %w",
+      "snapshot": "Couldn’t create a database snapshot: %w"
+    },
+    "databaseOpen": "Unable to open the clipboard database",
+    "defaultDataDirInUse": "EcoPaste is already using the default data folder",
+    "deleteFavorite": "Unfavorite this item before deleting it",
+    "deleteImage": "The image file could not be deleted: %w",
+    "deletePinned": "Unpin this item before deleting it",
+    "fileMissing": "The file could not be accessed: %w",
+    "filesMissing": "No accessible files were found",
+    "fullDiskAccessPermission": "Enable Full Disk Access for EcoPaste in System Settings to preview image files.",
+    "groupMissing": "Group not found",
+    "groupNameDuplicate": "A group with this name already exists",
+    "groupNameEmpty": "Enter a group name",
+    "groupNameLong": "Use no more than %d characters for the group name",
+    "historyItemMissing": "Clipboard item not found",
+    "invalidRetention": "Unrecognized retention period %q",
+    "invalidRetentionUnit": "Unrecognized retention unit %q",
+    "invalidSourceApp": "The source app setting is invalid",
+    "notImage": "This item is not an image",
+    "openFile": "Unable to open the file",
+    "openLink": "Unable to open the link",
+    "openLinkParse": "Unable to parse the link",
+    "openUnsupported": "This item cannot be opened",
+    "pasteEvent": "Unable to create the paste key event",
+    "pastePermission": "Enable Accessibility for EcoPaste in System Settings to paste automatically.",
+    "pasteRelease": "Unable to create the paste key release event",
+    "pasteboardFilesWrite": "Couldn’t write files to the clipboard",
+    "pasteboardTextWrite": "Couldn’t write text to the clipboard",
+    "permissionReset": "EcoPaste’s permission could not be reset. Try again later.",
+    "permissionSettings": "The system permission settings could not be opened. Try again later.",
+    "permissionUnavailable": "This permission is currently unavailable. Try again later.",
+    "readApp": "The source app could not be read: %w",
+    "readDataDir": "Couldn’t read the data folder %s: %w",
+    "readDataFile": "Couldn’t read the data file %s: %w",
+    "readImage": "The image could not be read: %w",
+    "resetSettings": "Default settings could not be restored: %w",
+    "restoreDefaultDir": "Couldn’t restore the default data folder: %w",
+    "revealUnsupported": "This item cannot be shown in Finder",
+    "saveApp": "The source app could not be saved: %w",
+    "saveImage": "The image could not be saved: %w",
+    "selectBundle": "Select a macOS app (.app)",
+    "shortcutInUse": "This shortcut is already used by another action",
+    "shortcutMissingKey": "The shortcut is missing a key",
+    "shortcutMissingModifier": "Include a modifier key in the shortcut",
+    "shortcutNeedsPrimaryModifier": "Include Command, Option, or Control in the shortcut",
+    "shortcutOccupied": "The shortcut %s is already used by another app",
+    "shortcutRegister": "Unable to register shortcut %s",
+    "shortcutRestore": "%w; failed to restore the previous shortcut: %v",
+    "shortcutRestoreRegister": "%w; failed to register the previous shortcut: %v",
+    "shortcutSave": "The shortcut could not be saved: %w",
+    "shortcutUnsupportedKey": "Unsupported shortcut key %q",
+    "shortcutUnsupportedModifier": "Unsupported modifier key %q",
+    "trayNotReady": "The menu bar icon is not ready",
+    "unknownSetting": "Unknown setting %q",
+    "writeDataFile": "Couldn’t write the data file %s: %w",
+    "invalidHistoryCount": "Unrecognized history item count %q",
+    "invalidCaptureSize": "Capture size limits must be between 1 MB and 1 GB",
+    "invalidCaptureOrder": "The capture priority order is invalid",
+    "unknownCaptureKind": "Unknown capture type %q"
+  },
+  "file": {
+    "folder": "Folder",
+    "missing": "Missing",
+    "previewTruncated": "Showing the first %d of %d items.",
+    "summaryCount": "%d items",
+    "summaryMissing": " · %d missing"
+  },
+  "files": {
+    "more": " … (%d total)",
+    "separator": ", "
+  },
+  "group": {
+    "deleteBody": "Items stay in your history and move to “Ungrouped”.",
+    "deleteTitle": "Delete the group “%s”?",
+    "nameLabel": "Group name",
+    "namePlaceholder": "e.g. Work",
+    "nameTooLong": "Use up to 32 characters.",
+    "newTitle": "New Group",
+    "renameTitle": "Rename Group"
+  },
+  "history": {
+    "imageSize": "Image %d × %d",
+    "saveImagePanel": "Save Clipboard Image"
+  },
+  "kind": {
+    "files": "Files",
+    "image": "Image",
+    "text": "Text"
+  },
+  "menu": {
+    "addNote": "Add Note…",
+    "copy": "Copy",
+    "copyPlain": "Copy as Plain Text",
+    "editNote": "Edit Note…",
+    "favorite": "Add to Favorites",
+    "moveToGroup": "Move to Group",
+    "openLink": "Open Link",
+    "paste": "Paste",
+    "pin": "Pin to Top",
+    "reveal": "Show in Finder",
+    "saveImage": "Save Image…",
+    "sendEmail": "Compose Email",
+    "unfavorite": "Remove from Favorites",
+    "ungrouped": "Ungrouped",
+    "unpin": "Unpin"
+  },
+  "note": {
+    "detail": "Note",
+    "detailPrefix": "Note: ",
+    "editBody": "Notes appear in the list and are included in search.",
+    "editTitle": "Edit Note"
+  },
+  "notice": {
+    "backupExporting": "Exporting backup…",
+    "backupImporting": "Preparing backup import…",
+    "backupMerging": "Merging backup…",
+    "cacheCleaning": "Cleaning cache…",
+    "clipboardRead": "Clipboard checked",
+    "clipboardReadFailed": "Couldn’t read clipboard",
+    "clipboardReading": "Reading clipboard…",
+    "close": "Dismiss message",
+    "copied": "Copied to clipboard",
+    "copyFailed": "Couldn’t copy",
+    "dataDirMoveFailed": "Couldn’t change data folder",
+    "dataDirMoving": "Changing data folder…",
+    "dataDirRestoreFailed": "Couldn’t restore default data folder",
+    "dataDirRestoring": "Restoring default data folder…",
+    "deleteFailed": "Couldn’t delete item",
+    "dragFailed": "Couldn’t drag item",
+    "error": "Error",
+    "favoriteFailed": "Couldn’t update favorite status",
+    "groupCreateFailed": "Couldn’t create group",
+    "groupCreated": "Group created",
+    "groupDeleteFailed": "Couldn’t delete group",
+    "groupDeleted": "Group deleted",
+    "groupLoadFailed": "Couldn’t load groups",
+    "groupMoveFailed": "Couldn’t move item to group",
+    "groupRenameFailed": "Couldn’t rename group",
+    "groupRenamed": "Group renamed",
+    "help": "Hover to pause automatic dismissal. Click the close button to dismiss.",
+    "historyClearFailed": "Couldn’t clear history",
+    "historyCleared": "Clipboard history cleared",
+    "historyClearing": "Clearing clipboard history…",
+    "historyLoadFailed": "Couldn’t load history",
+    "imageSaveFailed": "Couldn’t save image",
+    "info": "Info",
+    "loading": "Working…",
+    "loadingHelp": "This message will update when the task finishes.",
+    "noteSaveFailed": "Couldn’t save note",
+    "noteSaved": "Note saved",
+    "openFailed": "Couldn’t open item",
+    "operationFailed": "Couldn’t complete the action",
+    "pasteFailed": "Couldn’t paste",
+    "permissionFailed": "Couldn’t open permission settings",
+    "pinFailed": "Couldn’t update pinned status",
+    "previewFailed": "Couldn’t preview item",
+    "revealFailed": "Couldn’t show item in Finder",
+    "settingsFailed": "Couldn’t save settings",
+    "settingsReset": "Default settings restored",
+    "settingsResetFailed": "Couldn’t restore default settings",
+    "stack": "Notifications",
+    "stackHelp": "Hover to expand and move away to collapse. Automatic dismissal pauses while expanded or using the keyboard. Activate to expand or collapse.",
+    "storageMeasuring": "Calculating storage usage…",
+    "success": "Success",
+    "updateChecking": "Checking for updates…",
+    "warning": "Warning"
+  },
+  "openDataDir": {
+    "failed": "Couldn’t open data folder"
+  },
+  "openLogs": {
+    "failed": "Couldn’t open log folder"
+  },
+  "panel": {
+    "all": "All",
+    "clearHistory": "Clear History…",
+    "count": "Items: %d",
+    "deleteGroup": "Delete Current Group…",
+    "empty": "No clipboard items yet",
+    "emptyColor": "No colors yet",
+    "emptyColorDetail": "Copied colors appear here.",
+    "emptyDetail": "Copied items appear here.",
+    "emptyEmail": "No email addresses yet",
+    "emptyEmailDetail": "Copied email addresses appear here.",
+    "emptyFavorites": "No favorites yet",
+    "emptyFavoritesDetail": "Favorite items appear here.",
+    "emptyFavoriteFilter": "No %s in favorites yet",
+    "emptyFavoriteFilterDetail": "Favorites matching this filter appear here.",
+    "emptyTypeText": "text",
+    "emptyTypeImage": "images",
+    "emptyTypeFiles": "files",
+    "emptyTypeLink": "links",
+    "emptyTypeEmail": "email addresses",
+    "emptyTypeColor": "colors",
+    "emptyTypePath": "paths",
+    "emptyFiles": "No files yet",
+    "emptyFilesDetail": "Copied files appear here.",
+    "emptyGroup": "This group is empty",
+    "emptyGroupDetail": "Move items to this group to see them here.",
+    "emptyGroupFilter": "No %s in this group",
+    "emptyGroupFilterDetail": "Items in this group matching this filter appear here.",
+    "emptyImage": "No images yet",
+    "emptyImageDetail": "Copied images appear here.",
+    "emptyLink": "No links yet",
+    "emptyLinkDetail": "Copied links appear here.",
+    "emptyPath": "No paths yet",
+    "emptyPathDetail": "Copied paths appear here.",
+    "emptyText": "No text yet",
+    "emptyTextDetail": "Copied text appears here.",
+    "favorites": "Favorites",
+    "files": "Files",
+    "filter": "Filter",
+    "historyLabel": "Clipboard history",
+    "image": "Images",
+    "loading": "Loading…",
+    "newGroup": "New Group…",
+    "noMatches": "No matching items",
+    "noMatchesDetail": "Try a different search or filter.",
+    "pinWindow": "Pin Window",
+    "renameGroup": "Rename Current Group…",
+    "searchPlaceholder": "Search clipboard",
+    "shortcuts": {
+      "action": "Keyboard shortcuts (⌘K)",
+      "close": "Close panel or preview",
+      "favorite": "Toggle favorite",
+      "navigate": "Select previous or next item",
+      "note": "Edit note",
+      "open": "Open link, email, or file location",
+      "pasteNth": "Paste by number",
+      "preview": "Preview selected item",
+      "search": "Focus search field",
+      "title": "Keyboard Shortcuts"
+    },
+    "text": "Text",
+    "unpinWindow": "Unpin Window"
+  },
+  "permission": {
+    "granted": "Granted",
+    "notGranted": "Not Granted",
+    "openSettings": "Open System Settings",
+    "limited": "Limited",
+    "notAsked": "Not Requested",
+    "notGated": "Not Required",
+    "unavailable": "Unavailable",
+    "unknown": "Unknown"
+  },
+  "preview": {
+    "imageLabel": "Clipboard image preview",
+    "titleFiles": "File Preview",
+    "titleImage": "Image Preview",
+    "titleText": "Text Preview"
+  },
+  "settings": {
+    "about": {
+      "feedback": "Feedback",
+      "feedbackA11y": "Open EcoPaste's GitHub Issues page in your browser",
+      "license": "License",
+      "source": "Source Code",
+      "sourceA11y": "Open EcoPaste's GitHub page in your browser"
+    },
+    "apps": {
+      "intro": "“Don’t Capture” excludes copies from that app. “Disable Panel Shortcut” prevents the panel from opening with its global shortcut while the app is active. Both restrictions can apply. macOS password managers are excluded from capture by default; other apps are unrestricted.",
+      "mode": {
+        "allowed": "Unrestricted",
+        "blockCapture": "Don’t Capture",
+        "blockWake": "Disable Panel Shortcut",
+        "blockCaptureAndWake": "Don’t Capture & Disable Shortcut"
+      },
+      "modeA11y": "Clipboard and shortcut settings for %s",
+      "section": "Source Apps"
+    },
+    "capture": {
+      "limits": "Size Limits",
+      "maxText": "Maximum Text Size",
+      "maxImage": "Maximum Image Size",
+      "text": "Plain Text",
+      "html": "HTML",
+      "rtf": "RTF",
+      "order": "Format Priority",
+      "hint": "When copied content has multiple formats, use the first available format in this list.",
+      "moveUpA11y": "Move the selected format up",
+      "moveDownA11y": "Move the selected format down",
+      "priorityLabel": "Priority %d: %s"
+    },
+    "data": {
+      "backupHint": "Back up clipboard history, resource files, and settings to an .ecopastebak file, or restore them from a backup.",
+      "backupIntro": "Backup & Restore",
+      "clean": "Clean",
+      "cleanCache": "Clean Unused Cache",
+      "export": "Export Backup…",
+      "import": "Import Backup…",
+      "maintenance": "Maintenance",
+      "open": "Open",
+      "storage": "Storage Location",
+      "usage": "Storage Usage",
+      "view": "View"
+    },
+    "dataDir": {
+      "change": "Change…",
+      "changeBody": "EcoPaste will copy your clipboard history, settings, and resource files to the selected folder, then restart. Data in the previous folder will be kept.",
+      "changeTitle": "Change the data folder?",
+      "choose": "Choose EcoPaste Data Folder",
+      "migrateRestart": "Copy and Restart",
+      "restore": "Restore Default…",
+      "restoreBody": "EcoPaste will copy your clipboard history, settings, and resource files back to the default folder, then restart. Existing contents of the default folder will be kept as a backup.",
+      "restoreTitle": "Restore the default data folder?"
+    },
+    "deletion": {
+      "behavior": "Deletion Behavior",
+      "confirm": "Confirm Before Deleting",
+      "intro": "Favorites and pinned items must be unfavorited or unpinned before they can be deleted."
+    },
+    "diagnostics": {
+      "copied": "Diagnostics copied",
+      "copy": "Copy Diagnostics",
+      "copyFailed": "Couldn’t copy diagnostics",
+      "copyHelp": "Copy the app version, macOS version, data folder, and permission status to the clipboard",
+      "devBuild": "EcoPaste Development Build",
+      "openLogDirectory": "Open Log Folder",
+      "openLogDirectoryHelp": "Show the app’s log folder in Finder",
+      "macOSUnknown": "Unknown macOS version",
+      "report": "%s\n%s\nData Folder: %s\nAccessibility: %s\nFull Disk Access: %s",
+      "title": "Diagnostics"
+    },
+    "display": {
+      "density": "List Layout",
+      "level": "Information Density",
+      "hint": "Controls text lines, image height, and how many file names each item shows.",
+      "compact": "Compact",
+      "standard": "Standard",
+      "comfortable": "Comfortable"
+    },
+    "general": {
+      "appearanceGroup": "Appearance",
+      "autoStart": "Open at Login",
+      "copyTextPlain": "Copy as plain text",
+      "copyThenHide": "Hide panel after copying",
+      "dataDir": "Data Folder",
+      "language": "Language",
+      "menuBar": "Menu Bar",
+      "position": "Panel Position",
+      "shortcuts": "Keyboard Shortcuts",
+      "sort": "Sort By",
+      "startup": "Startup",
+      "theme": "Appearance",
+      "trayIcon": "Show Menu Bar Icon"
+    },
+    "history": {
+      "title": "History",
+      "retention": "Keep History For",
+      "maxCount": "Maximum Items",
+      "maxCount1000": "1,000 items",
+      "maxCount5000": "5,000 items",
+      "maxCount10000": "10,000 items",
+      "sensitive": "Sensitive Content",
+      "secretHandling": "Sensitive Content",
+      "secretSkip": "Don’t Capture",
+      "secretMask": "Capture and Mask",
+      "secretShow": "Capture and Show",
+      "sensitiveHint": "“Don’t Capture” keeps detected passwords and keys out of history. “Capture and Mask” only changes how they appear in the list and preview, without changing the saved content."
+    },
+    "info": {
+      "a11y": "Show help"
+    },
+    "interaction": {
+      "intro": "Left-click actions apply in the clipboard panel. Automatic pasting requires Accessibility permission.",
+      "autoFavorite": "Favorite after saving a note",
+      "showOriginal": "Show original content on hover",
+      "mouseLeft": "Left Mouse Button",
+      "disabled": "Disabled",
+      "singleClickPaste": "Single-click to Paste",
+      "doubleClickPaste": "Double-click to Paste",
+      "singleClickCopy": "Single-click to Copy",
+      "doubleClickCopy": "Double-click to Copy",
+      "content": "Content Handling"
+    },
+    "language": {
+      "auto": "System",
+      "en": "English",
+      "zh": "简体中文"
+    },
+    "permissions": {
+      "accessibility": "Accessibility",
+      "accessibilityDetail": "Allows EcoPaste to paste into other apps by simulating Command-V.",
+      "checking": "Checking…",
+      "fullDisk": "Full Disk Access",
+      "fullDiskDetail": "Allows EcoPaste to read files and folders protected by macOS.",
+      "intro": "Opening permission settings here resets the corresponding permission, even if it is already granted. Grant access again in System Settings.",
+      "openSettings": "System Settings…",
+      "openSettingsA11y": "Reset %s permission and open System Settings",
+      "system": "System Permissions"
+    },
+    "position": {
+      "center": "Center of Screen",
+      "follow": "Mouse Pointer",
+      "remember": "Last Position"
+    },
+    "reset": {
+      "action": "Reset to Defaults…",
+      "body": "All settings will return to their defaults. Clipboard history, the data folder, and backups will be kept.",
+      "confirm": "Reset",
+      "title": "Reset all settings to defaults?"
+    },
+    "retention": {
+      "1d": "1 Day",
+      "1h": "1 Hour",
+      "1mo": "1 Month",
+      "2w": "2 Weeks",
+      "365d": "1 Year",
+      "3d": "3 Days",
+      "3mo": "3 Months",
+      "6h": "6 Hours",
+      "7d": "7 Days",
+      "forever": "Forever"
+    },
+    "shortcuts": {
+      "clear": "Clear shortcut",
+      "clearHelp": "Clear the recorded shortcut",
+      "fieldA11y": "%s shortcut",
+      "help": "Press a keyboard shortcut to record it, Delete to clear it, or Esc to cancel",
+      "idle": "Record Shortcut",
+      "openClipboard": "Show Clipboard",
+      "openPreference": "Open Settings",
+      "recording": "Press Shortcut",
+      "rule": "Include at least one modifier: Command, Option, or Control. F1–F12 can be used on their own."
+    },
+    "sort": {
+      "created": "Date Created",
+      "recent": "Last Used",
+      "useCount": "Most Used"
+    },
+    "tab": {
+      "about": "About",
+      "general": "General",
+      "appearance": "Appearance",
+      "clipboard": "Clipboard",
+      "interaction": "Interaction",
+      "data": "Data",
+      "system": "System"
+    },
+    "theme": {
+      "auto": "System",
+      "dark": "Dark",
+      "light": "Light"
+    },
+    "unlimited": "Unlimited",
+    "moveUp": "Move Up",
+    "moveDown": "Move Down",
+    "update": {
+      "check": "Check for Updates…",
+      "intro": "Checks for updates and verifies their signatures before installing."
+    },
+    "window": {
+      "openBehavior": "When Opening the Panel",
+      "restoreSelection": "Restore Previous Filters",
+      "hint": "The panel remembers its filter, category, and group when closed; scrolling and search clearing can be controlled separately.",
+      "scrollTop": "Scroll to Top",
+      "searchClear": "Clear Search"
+    },
+    "windowTitle": "EcoPaste Settings"
+  },
+  "storage": {
+    "usage": {
+      "body": "Database %s · Resources %s · Settings %s\nTotal %s",
+      "title": "Storage usage"
+    },
+    "usageFailed": "Couldn’t calculate storage usage"
+  },
+  "subKind": {
+    "color": "Color",
+    "email": "Email",
+    "path": "Path",
+    "url": "Link"
+  },
+  "time": {
+    "daysAgo": "%d days ago",
+    "hoursAgo": "%d hr ago",
+    "minutesAgo": "%d min ago",
+    "now": "Just now",
+    "yesterday": "Yesterday"
+  },
+  "tray": {
+    "checkUpdates": "Check for Updates…",
+    "pause": "Pause Recording",
+    "quit": "Quit EcoPaste",
+    "readClipboard": "Read Clipboard",
+    "restart": "Restart",
+    "resume": "Resume Recording",
+    "settings": "Settings…",
+    "show": "Show EcoPaste",
+    "version": "Version %s"
+  },
+  "update": {
+    "available": {
+      "body": "EcoPaste %s is available. You’re using version %s.",
+      "title": "Update available"
+    },
+    "checkFailed": {
+      "body": "Try again later.",
+      "title": "Couldn’t check for updates"
+    },
+    "development": {
+      "body": "You’re using a development build. Use a release build to check for updates.",
+      "title": "Updates unavailable in development builds"
+    },
+    "openDownload": "Open Download Page",
+    "upToDate": {
+      "body": "You are running version %s.",
+      "title": "EcoPaste is up to date"
+    }
+  }
+}

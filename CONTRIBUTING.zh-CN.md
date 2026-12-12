@@ -1,140 +1,185 @@
-# 参与贡献
+# 参与贡献 EcoPaste
 
 [English](./CONTRIBUTING.md) | 简体中文
 
-感谢你帮助改进 EcoPaste。本指南说明本项目的范围、开发环境、架构边界、质量检查，以及代码和文档贡献的基本要求。
+感谢你愿意改进 EcoPaste。这是一个使用 Go、NSGo 和 AppKit 编写的原生 macOS 剪贴板管理器。下面的约定用于保持代码库精简、原生且可预测，任何改动（包括小修复）都请遵守。
 
-## 项目状态
+## 范围
 
-EcoPaste 已进入正式发布通道。后续变更应直接演进当前应用；涉及已发布用户数据的存储、设置或数据库契约变化时，需要提供
-migration 或升级处理。
+- **只支持 macOS**：Apple Silicon 与 Intel。不新增 Windows/Linux 代码、构建目标或兼容承诺。
+- **只做原生 UI**：使用 AppKit 控件和系统能力。不要引入 WebView、React、CSS UI 或跨平台控件层。
+- **一次只做一件事**：每次改动交付一个完整、可验证的功能，不要留下只接一半的实现。
 
-## 平台范围
+## 环境准备
 
-EcoPaste 仅支持 macOS 与 Windows。
+- macOS 13 Ventura 或更高版本。
+- Xcode Command Line Tools（`xcode-select --install`）。
+- 与 `go.mod` 一致的 Go，当前为 **1.27.4 或更新**。
+- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.5.0**。
+- 不使用 CGO：所有命令都在 `CGO_ENABLED=0` 下运行。
 
-Linux 不在支持范围内，新增代码、依赖、构建产物和文档都应聚焦 macOS 与 Windows。
-
-## 修改代码前
-
-请先阅读[AGENTS.md](./AGENTS.md)。它是本仓库架构边界、平台范围、编码规范和质量要求的单一真相源。
-
-请尊重当前工作区状态，不要覆盖或回滚并非由你产生的改动。
-
-提交信息使用单行 Conventional Commits，例如 `feat:`、`fix:`、`refactor:` 或 `docs:`。
-
-## 架构
-
-EcoPaste 采用 Rust-First 的 Tauri 架构：
-
-- `src-tauri/src/clipboard/` 负责剪贴板采集、内容识别、写回、来源应用、资源落盘和监听回环抑制。
-- `src-tauri/src/db/` 负责 SQLite 仓储、模型、迁移和 FTS 搜索。
-- `src-tauri/src/settings/`、`window/`、`shortcut/`、`tray/`、`menu/`、`autostart/` 和
-  `backup/` 负责原生能力与持久化应用状态。
-- `src/` 包含 React UI、Ant Design 组件、UnoCSS 样式、Valtio UI/设置镜像、i18n 资源，以及类型化
-  Tauri command 封装。
-
-前端通过 Tauri command 调用 Rust，并通过 `clipboard://updated`、`settings://updated`、`window://visibility`
-等命名空间事件接收刷新信号。
-
-## 技术栈
-
-| 维度     | 选型                                           |
-| -------- | ---------------------------------------------- |
-| 桌面外壳 | Tauri v2                                       |
-| 前端     | React 19、Ant Design 6、UnoCSS `presetWind4`   |
-| 状态     | Valtio，仅用于 UI 状态与设置镜像               |
-| 后端     | Rust、sqlx、SQLite                             |
-| 构建     | Vite、pnpm                                     |
-| 质量     | Biome、TypeScript、rustfmt、clippy、cargo test |
-
-## 开始开发
-
-### 环境要求
-
-- macOS 或 Windows。
-- Node.js 20 或更高版本。
-- pnpm 10 或更高版本。
-- `rust-toolchain.toml` 指定的 Rust 工具链（`1.96.0`，包含 `rustfmt` 和 `clippy`）。
-- Tauri v2 所需的系统原生依赖。请参考
-  [Tauri prerequisites](https://tauri.app/start/prerequisites/) 中对应系统的说明。
-- Trellis 工作流文档请参考 [Trellis 文档](https://docs.trytrellis.app/zh)。
-
-### 安装依赖
+## 本地开发
 
 ```bash
-pnpm install
+git clone https://github.com/ayangweb/EcoPaste.git
+cd EcoPaste
+
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
+
+make help        # 查看全部目标
+make dev         # 以开发身份运行
+make build-dev   # 构建 build/dev/EcoPaste.app
 ```
 
-### 开发运行
+开发运行使用 bundle ID `com.ayangweb.eco-paste.dev`，数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`。开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
 
-```bash
-pnpm tauri dev
-```
+`make build` 构建正式身份，仅用于发布验收；日常开发请使用 `make dev` 或 `make build-dev`。
 
-### 构建
+## 目录结构
 
-```bash
-pnpm tauri build
-```
+| 路径 | 职责 |
+| --- | --- |
+| `cmd/ecopaste/` | 入口与 `nsgo.yaml` 打包配置 |
+| `internal/app/` | 应用编排、窗口生命周期、服务组装 |
+| `internal/ui/` | NSGo 视图：布局、状态、事件转发 |
+| `internal/presentation/` | app、UI 与 AppKit 视图共享的纯数据契约 |
+| `internal/native/macos/` | AppKit/CoreGraphics 桥接，叶子层 |
+| `internal/capture/`、`internal/clipboard/` | 采集规则、监听、写回、敏感内容 |
+| `internal/database/`、`internal/settings/`、`internal/storage/` | 持久化与数据根 |
+| `internal/backup/`、`internal/update/`、`internal/i18n/` | 备份、Sparkle、本地化 |
+| `internal/menu/`、`internal/tray/`、`internal/shortcut/`、`internal/keystroke/` | 系统集成 |
 
-## 质量检查
+依赖方向单向：`cmd` → `app` → 业务模块。`native` 不读数据库、不写设置、不驱动 UI；`ui` 不直接访问 SQLite、文件系统或 AppKit 原始指针。
 
-前端：
+## Go 规范
 
-```bash
-pnpm lint
-pnpm tsc
-```
+- 禁用 CGO，不引入需要 CGO 的依赖。
+- 错误带上下文包装：`fmt.Errorf("...: %w", err)`；用户可读信息与技术细节分开。
+- IO、数据库、网络和外部命令接收 `context.Context` 并响应取消。
+- 可预期错误不要 `panic`，返回错误并在入口处理。
+- 共享状态用 channel 或显式锁保护；每个 goroutine 都要有明确的负责人和退出路径。
+- 数据库写入走单写 worker 或受控连接；不要在 AppKit 主线程执行长事务。
+- 优先使用明确的 struct、枚举和 `time.Time`，避免无约束 `any` 和字符串魔法值。
+- 单个文件以 300–500 行为参考上限，超过 600 行必须拆分；生成代码、数据表和 schema 升级定义除外。
+- 注释只解释“为什么”，不复述代码；不保留阶段编号、工单号或过期引用。
+- 不为当前需求之外的场景提前抽象、做兼容垫片或优化。
 
-Rust：
+## 原生 UI 规范
 
-```bash
-cd src-tauri
-cargo fmt
-cargo clippy -- -D warnings
-cargo test
-```
+- **AppKit 优先。** 使用 `NSSearchField`、`NSSegmentedControl`、`NSPopUpButton`、`NSSwitch`、`NSButton`、`NSTableView`、`NSImageView`、`NSMenu`、`NSStatusItem`、`NSVisualEffectView` 以及 `NSColor.labelColor` 等语义色。不要硬编码浅色/深色。
+- **不使用 WebView、React、Ant Design、UnoCSS 或 CSS。**
+- **输入框只有一套样式。** 单行输入复用 `internal/native/macos/text_input.go`（`textInput`）与 `settings_input_chrome.go` / `input_chrome.go` 的共享外框。不要手写边框、圆角或 Hover/Focus 颜色，也不要把带 bezel 的 `NSTextField` 当作就地输入框。
+- **Popover 只有一条路径。** 统一用 `popover.go` 的 `newPopoverContentView`、`newPopoverController`、`setPopoverContentSize`、`showPopover` 构建。内容视图的原点归 AppKit 管理，禁止改写；需要改尺寸时只调用 `setPopoverContentSize`。
+- **过渡只有一套实现。** 自定义 Hover/Focus 状态使用 `internal/native/macos/transition.go` 的 `newTransition`，配色用 `blendColors` / `fadeColor`。不要另写缓动函数或帧计时器；原生控件沿用系统动画。
+- **无障碍：** 自定义视图提供 `accessibilityLabel`、`accessibilityRole`、`accessibilityHelp`；保持键盘导航与“减少动态效果”可用。
+- **图标：**
+  - 剪贴板面板的功能图标来自 `nsgo-iconify`：主集合为 Tabler，固定按钮用 Lets Icons。保持 24×24 viewBox、2px 描边、圆头圆角，经 `clipboardIconImage` 以 16pt 渲染。
+  - 设置窗口展示图标使用 `nsgo-icons-kubai`；设置窗口功能图标使用 SF Symbols。
+  - 不要手写图标路径或把 SVG 内联进业务代码，也不要引入其他第三方图标库。
+- **交互状态**必须有平滑过渡；请在真机上核对 Hover、Focus、Pressed，不能只看编译通过。
 
-格式化前端文件：
+## 设置与本地化
 
-```bash
-pnpm format
-```
+新增一个设置项需要打通每一层：
 
-## 仓库结构
+1. `internal/settings/settings.go`：camelCase 字段、`Default()` 默认值、`Update` 校验。
+2. 设置窗口：一个控件绑定自己的路径，并且只归入七个分类中的一个（通用、外观、剪贴板、交互、数据、系统、关于）。
+3. `TestSettingsModelAcceptsEveryVisiblePath`、`TestSettingsControlsEmitTheirOwnPath`、`TestEveryScalarSettingBelongsToOneCategory` 必须继续通过。
+4. 两份文案目录：`internal/i18n/locales/zh-CN.json` 与 `en-US.json`。
 
-```text
-src-tauri/
-  src/
-    commands/    # Tauri command 入口
-    clipboard/   # 剪贴板读写、采集、识别、存储
-    db/          # SQLite 仓储、模型、迁移
-    settings/    # 设置模型与持久化
-    window/      # 窗口状态、定位、生命周期
-    shortcut/    # 全局快捷键
-    tray/        # 托盘菜单
-    menu/        # 列表项右键菜单
-    backup/      # 备份导入导出
-    i18n/        # Rust 侧用户可见文案
-  migrations/
-src/
-  commands/      # 类型化 Tauri invoke 封装
-  components/    # 共享 React 组件
-  constants/     # 跨层复用常量镜像
-  hooks/         # 共享 hooks
-  locales/       # zh-CN 和 en-US 翻译
-  pages/         # Clipboard、Preference、Preview、ContextMenu
-  stores/        # Valtio UI 状态与设置镜像
-  types/         # TypeScript 契约镜像
-```
+约束：
 
-## 贡献检查清单
+- 设置落盘到 `config/settings.json`，使用 `.tmp` + rename 原子替换；对象深合并，数组整体替换。
+- 设置中不保存剪贴板正文。
+- 所有用户可见文案走 `internal/i18n`，不要在视图里硬编码。英文缺失时才回退中文，正常情况下必须翻译。
+- 文案键缺失由 `TestCatalogsShareEveryKey` 拦截，两份目录结构保持一致。
 
-- 除非现有架构明确要求放在其它层，业务逻辑、原生能力、数据库访问、存储、设置持久化和平台集成都应放在 Rust。
-- React 侧专注于渲染、交互、UI 状态、前端 i18n 和预览。
-- command 名、事件名、channel、storage key 等跨层复用常量需要同时维护 Rust 常量和 `src/constants/` 镜像。
-- 已发布 schema 变更必须新增 migration，不要直接修改已发布 migration。
-- 前端用户可见文案需要同步更新 `zh-CN` 和 `en-US` 语言资源。
-- 托盘、原生菜单、命令返回 toast 等 Rust 侧短文案走 `i18n/`。
-- 针对改动范围运行检查；触及共享行为或跨层契约时，需要扩大验证范围。
+## 数据规范
+
+- **2.0.0 是兼容性基线，也是首个正式发布版本。** 应用只读写 2.0.0 引入的数据格式，不为其他格式添加别名、回退、双解析或版本分支。
+- 首次公开发布前直接维护 `internal/database` 的初始 schema；发布后新增 schema 升级，不回改已发布版本。
+- 改 schema 时同步检查所有 `SELECT`、`INSERT`、`UPDATE`、`bind` 与测试结构体。
+- 已发布契约保持稳定：`content_hash = blake3("<kind>:<content>")`；`updated_at` 表示最近一次复用，备注、收藏、置顶和分组更新不得刷新；图片文件名 `<digest>.png`，位于 `origin/<digest[:2]>/`。
+- 日志、崩溃报告和测试快照中不得出现剪贴板正文、密码、Token 或私钥；敏感内容识别与脱敏逻辑必须可测试。
+- 备份密码、Sparkle 私钥和签名证书不进入仓库、CI 日志或测试夹具。
+
+## 检查
+
+提交评审前，按改动类型运行对应检查。
+
+| 改动 | 命令 |
+| --- | --- |
+| 任意 Go 改动 | `make fmt`、`make vet`、`make test` |
+| 并发、监听、数据库 worker | `make race` |
+| NSGo 视图、窗口、打包 | `make check`、`nsgo test cmd/ecopaste`、`make build-dev` |
+| 设置、i18n、Changelog | `make verify`、`make changelog` |
+
+`make verify` 是标准提交门禁：双语 Changelog、`gofmt`、`go vet`、`go test`。CI 还会运行 `nsgo check` 和开发构建。
+
+格式化没有例外：`gofmt -l` 必须没有输出。
+
+### 手工验收
+
+自动化测试不能替代真机使用。根据改动覆盖相关子集：
+
+- 冷启动、热启动、退出与重启。
+- 全局快捷键唤起/隐藏、菜单栏菜单、登录启动。
+- 文本、HTML、RTF、图片、文件复制与粘贴；重复复制去重；粘贴不产生采集回环。
+- 搜索（单字与长短语）、收藏、置顶、备注、分组、清理。
+- 空格预览、拖出、备注编辑、面板固定与失焦隐藏。
+- 权限允许/拒绝、自定义数据目录、备份导出与导入。
+- 浅色/深色、中文/英文、基本 VoiceOver 使用。
+
+在 PR 中写明你实际验证了什么、还有哪些没有验证。
+
+## 提交与分支
+
+- `master` 是受保护的基线，禁止直接提交或推送。
+- 从 `master` 切出 `feat/<scope>`、`fix/<scope>`、`refactor/<scope>`、`docs/<scope>` 或 `chore/<scope>`。
+- 提交遵循 Conventional Commits，单行格式：`<type>(<scope>): <summary>`。
+- 一个独立功能、一个阶段或一个修复对应一个提交，不积累无关改动。
+- `summary` 使用祈使语气并描述结果，不写 "update code"、"fix bug" 或 "wip"。
+- 不把无关格式化、依赖升级或历史清理混入功能提交。
+- 不提交构建产物、用户数据、日志、备份包或本地临时文件。
+- 改动在维护者审阅通过后才提交和推送；打开 PR 不代表可以直接合并。
+
+## Changelog
+
+`CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像。两者必须逐版本、逐章节、逐条目对应。
+
+- 条目来自真实提交：英文使用提交标题，中文做对应翻译，两边都保留短哈希与完整链接。
+- 只记录 `feat`、`fix`、`perf`、`revert`；`docs`、`chore`、`test` 与纯内部重构不进入 Changelog。
+- 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
+- 打完标签前版本状态保持 `Unreleased` / `未发布`；发布时在两边同时改成实际日期。
+- 改完任一文件后运行 `python3 scripts/check-changelog-sync.py`（或 `make changelog`）。
+
+## 发布流程（维护者）
+
+1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
+2. 更新两份 Changelog，把版本状态从 `Unreleased` / `未发布` 改为发布日期。
+3. 运行 `make verify`。
+4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
+   - 校验标签与 `nsgo.yaml` 版本一致；
+   - 构建 Apple Silicon 与 Intel 两个架构的 DMG；
+   - 用 `NSGO_UPDATES_KEY` 签名 appcast，并由两份 Changelog 生成发布说明；
+   - 创建 GitHub Release，下载区只列出实际构建的架构。
+5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
+
+`NSGO_UPDATES_KEY` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。
+
+## PR 检查清单
+
+- [ ] 改动聚焦于一个功能或修复，并遵守“只支持 macOS、只做原生 UI”的边界。
+- [ ] `make verify` 通过；涉及并发、监听或数据库时补跑 `make race`。
+- [ ] 涉及视图、窗口或打包时，`make check` 与 `make build-dev` 通过。
+- [ ] 新增或修改的文案同时存在于 `zh-CN.json` 与 `en-US.json`。
+- [ ] 新增设置字段已端到端接通：模型、默认值、校验、UI 控件、分类与测试。
+- [ ] 受影响的路径已在真机手动验证，未覆盖的路径已明确说明。
+- [ ] 用户可见改动同步更新两份 Changelog，且同步脚本通过。
+- [ ] diff 中没有剪贴板正文、密钥、构建产物、日志或本地数据。
+
+## 许可证与第三方资源
+
+贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持 Apple Silicon 与 Intel 且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
+
+展示图标可使用 `nsgo-icons-kubai`，剪贴板功能图标使用 `nsgo-iconify`。CC-BY 图标集必须同步更新 `NOTICE`，新增署名需打包进应用内的 `THIRD_PARTY_NOTICES.txt`。

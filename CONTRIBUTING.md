@@ -2,159 +2,184 @@
 
 English | [简体中文](./CONTRIBUTING.zh-CN.md)
 
-Thank you for helping improve EcoPaste. This guide covers the project scope,
-development setup, architecture boundaries, quality checks, and contribution
-expectations for code and documentation changes.
+Thanks for taking the time to improve EcoPaste. It is a native macOS clipboard manager written in Go on top of NSGo and AppKit. The notes below keep the codebase small, native and predictable — please follow them for any change, including small fixes.
 
-## Project Status
+## Scope
 
-EcoPaste has entered its stable release line. Future changes should evolve the
-current app directly and include migrations or upgrade handling for released
-user data when storage, settings, or database contracts change.
+- **macOS only**: Apple Silicon and Intel. Windows/Linux code, build targets and compatibility promises are out of scope.
+- **Native UI only**: AppKit controls and system services. Do not introduce WebViews, React, CSS-based UI, or a cross-platform widget layer.
+- **One complete unit per change**: ship a complete, testable capability instead of a partially wired feature.
 
-## Platform Scope
+## Prerequisites
 
-EcoPaste supports macOS and Windows only.
+- macOS 13 Ventura or later.
+- Xcode Command Line Tools (`xcode-select --install`).
+- Go matching `go.mod` — currently **1.27.4 or newer**.
+- NSGo CLI pinned to the same version as `go.mod` — currently **v0.5.0**.
+- No CGO: every command runs with `CGO_ENABLED=0`.
 
-Linux is not supported, and new code, dependencies, builds, and documentation
-should stay focused on macOS and Windows.
-
-## Before You Change Code
-
-Read the [AGENTS.md](./AGENTS.md) first. It is the source of truth for architecture,
-platform scope, coding conventions, and quality expectations in this repository.
-
-Respect the current working tree. Do not overwrite or roll back changes you did
-not make.
-
-Use single-line Conventional Commits for commit messages, such as `feat:`,
-`fix:`, `refactor:`, or `docs:`.
-
-## Architecture
-
-EcoPaste uses a Rust-first Tauri architecture:
-
-- `src-tauri/src/clipboard/` owns clipboard capture, content detection,
-  writeback, source apps, resource storage, and loop suppression.
-- `src-tauri/src/db/` owns SQLite repositories, models, migrations, and FTS
-  search.
-- `src-tauri/src/settings/`, `window/`, `shortcut/`, `tray/`, `menu/`,
-  `autostart/`, and `backup/` own native behavior and persistent app state.
-- `src/` contains the React UI, Ant Design components, UnoCSS styling, Valtio
-  UI/settings mirrors, i18n resources, and typed Tauri command wrappers.
-
-The frontend calls Rust through Tauri commands and receives refresh signals
-through namespaced events such as `clipboard://updated`, `settings://updated`,
-and `window://visibility`.
-
-## Tech Stack
-
-| Area          | Stack                                          |
-| ------------- | ---------------------------------------------- |
-| Desktop shell | Tauri v2                                       |
-| Frontend      | React 19, Ant Design 6, UnoCSS `presetWind4`   |
-| State         | Valtio for UI state and settings mirrors       |
-| Backend       | Rust, sqlx, SQLite                             |
-| Build         | Vite, pnpm                                     |
-| Quality       | Biome, TypeScript, rustfmt, clippy, cargo test |
-
-## Getting Started
-
-### Prerequisites
-
-- macOS or Windows.
-- Node.js 20 or newer.
-- pnpm 10 or newer.
-- Rust toolchain from `rust-toolchain.toml` (`1.96.0`, with `rustfmt` and
-  `clippy`).
-- Native dependencies required by Tauri v2. See the
-  [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your
-  operating system.
-- Trellis workflow docs: [Trellis documentation](https://docs.trytrellis.app).
-
-### Install
+## Local development
 
 ```bash
-pnpm install
+git clone https://github.com/ayangweb/EcoPaste.git
+cd EcoPaste
+
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.0
+
+make help        # list every target
+make dev         # run the app with the development identity
+make build-dev   # build build/dev/EcoPaste.app
 ```
 
-### Run in Development
+A development run uses bundle ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev`. It refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
 
-```bash
-pnpm tauri dev
-```
+`make build` builds the release identity. Keep it for release verification; daily work belongs on `make dev` or `make build-dev`.
 
-### Build
+## Project layout
 
-```bash
-pnpm tauri build
-```
+| Path | Responsibility |
+| --- | --- |
+| `cmd/ecopaste/` | Entry point, `nsgo.yaml` packaging configuration |
+| `internal/app/` | Application wiring, window lifecycle, services |
+| `internal/ui/` | NSGo views: layout, state, event forwarding |
+| `internal/presentation/` | Pure data contracts shared by app, UI and AppKit views |
+| `internal/native/macos/` | AppKit/CoreGraphics bridge — a leaf layer |
+| `internal/capture/`, `internal/clipboard/` | Capture rules, watcher, write-back, secrets |
+| `internal/database/`, `internal/settings/`, `internal/storage/` | Persistence and data roots |
+| `internal/backup/`, `internal/update/`, `internal/i18n/` | Backup, Sparkle, localization |
+| `internal/menu/`, `internal/tray/`, `internal/shortcut/`, `internal/keystroke/` | System integration |
 
-## Quality Checks
+Dependency direction is one-way: `cmd` → `app` → domain modules. `native` never reads the database, writes settings or drives UI; `ui` never touches SQLite, the filesystem or raw AppKit pointers.
 
-Frontend:
+## Go conventions
 
-```bash
-pnpm lint
-pnpm tsc
-```
+- CGO is disabled. Do not add dependencies that require it.
+- Wrap errors with context: `fmt.Errorf("...: %w", err)`. Keep user-facing messages separate from technical detail.
+- IO, database, network and external commands take a `context.Context` and respect cancellation.
+- Do not `panic` on expected errors; return them and handle them at the entry point.
+- Shared state is protected by a channel or an explicit lock. Every goroutine needs an owner and a shutdown path.
+- Database writes go through a single writer or a controlled connection; never run long transactions on the AppKit main thread.
+- Prefer explicit structs, enums and `time.Time` over untyped `any` and stringly-typed values.
+- Files are 300–500 lines as a working target and must be split past 600 lines, except generated code, data tables and schema upgrade definitions.
+- Write comments that explain *why*, never comments that restate the code. No stage numbers, ticket IDs or stale references.
+- Do not add abstractions, compatibility shims or optimizations that the current change does not need.
 
-Rust:
+## Native UI conventions
 
-```bash
-cd src-tauri
-cargo fmt
-cargo clippy -- -D warnings
-cargo test
-```
+- **AppKit first.** Use `NSSearchField`, `NSSegmentedControl`, `NSPopUpButton`, `NSSwitch`, `NSButton`, `NSTableView`, `NSImageView`, `NSMenu`, `NSStatusItem`, `NSVisualEffectView` and semantic colors such as `NSColor.labelColor`. No hardcoded light/dark values.
+- **No WebView, React, Ant Design, UnoCSS or CSS.**
+- **One input style.** All text fields reuse `internal/native/macos/text_input.go` (`textInput`) and the shared chrome in `settings_input_chrome.go` / `input_chrome.go`. Do not hand-draw borders, radii or hover/focus colors, and do not use bezeled `NSTextField` as an inline input.
+- **One popover path.** Build every popover with `popover.go` (`newPopoverContentView`, `newPopoverController`, `setPopoverContentSize`, `showPopover`). Never rewrite the content view origin — AppKit owns it; change size only.
+- **One transition.** Custom hover/focus states use `newTransition` from `internal/native/macos/transition.go` with `blendColors` / `fadeColor`. Do not add local easing functions or frame timers. Native controls keep their own animation.
+- **Accessibility:** custom views provide `accessibilityLabel`, `accessibilityRole` and `accessibilityHelp`; keep keyboard navigation and Reduce Motion working.
+- **Icons:**
+  - Clipboard panel functional icons come from `nsgo-iconify` — Tabler as the main set, Lets Icons for the pin. Keep 24×24 viewBox, 2px stroke, round caps, rendered at 16pt through `clipboardIconImage`.
+  - Settings display icons use `nsgo-icons-kubai`; settings functional icons use SF Symbols.
+  - Never hand-draw icon paths or inline SVG into business code, and never add another third-party icon library.
+- **Interaction states** must transition smoothly; verify the real hover, focus and pressed states on a Mac, not only via compilation.
 
-Format frontend files:
+## Settings and localization
 
-```bash
-pnpm format
-```
+Adding a setting means touching every layer:
 
-## Repository Layout
+1. `internal/settings/settings.go` — camelCase field, default in `Default()`, validation in `Update`.
+2. The settings window — one control, bound to its own path, placed in exactly one of the seven categories (General, Appearance, Clipboard, Interaction, Data, System, About).
+3. `TestSettingsModelAcceptsEveryVisiblePath`, `TestSettingsControlsEmitTheirOwnPath` and `TestEveryScalarSettingBelongsToOneCategory` must still pass.
+4. Both locale catalogs: `internal/i18n/locales/zh-CN.json` and `en-US.json`.
 
-```text
-src-tauri/
-  src/
-    commands/    # Tauri command entry points
-    clipboard/   # clipboard read/write, capture, detection, storage
-    db/          # SQLite repositories, models, migrations
-    settings/    # settings model and persistence
-    window/      # window state, positioning, lifecycle
-    shortcut/    # global shortcuts
-    tray/        # tray menu
-    menu/        # item context menus
-    backup/      # backup import/export
-    i18n/        # Rust-side user-visible text
-  migrations/
-src/
-  commands/      # typed Tauri invoke wrappers
-  components/    # shared React components
-  constants/     # mirrored cross-layer constants
-  hooks/         # shared hooks
-  locales/       # zh-CN and en-US translations
-  pages/         # Clipboard, Preference, Preview, ContextMenu
-  stores/        # Valtio UI state and settings mirrors
-  types/         # TypeScript contract mirrors
-```
+Rules:
 
-## Contribution Checklist
+- Settings persist to `config/settings.json` with atomic `.tmp` + rename replacement; objects deep-merge, arrays are replaced.
+- Never store clipboard contents in settings.
+- Every user-facing string goes through `internal/i18n`; do not hardcode copy in views. English falls back to Chinese only as a safety net — always translate.
+- Missing keys are caught by `TestCatalogsShareEveryKey`; keep the two catalogs structurally identical.
 
-- Keep business logic, native capabilities, database access, storage, settings
-  persistence, and platform integration in Rust unless the existing architecture
-  clearly says otherwise.
-- Keep React focused on rendering, interaction, UI state, frontend i18n, and
-  previews.
-- Mirror cross-layer constants in both Rust and `src/constants/` when command
-  names, event names, channels, or storage keys are reused across layers.
-- Add migrations for released schema changes. Do not edit released migrations in
-  place.
-- Update both `zh-CN` and `en-US` locale resources for user-facing frontend
-  text.
-- Use Rust-side `i18n/` for short user-visible native strings such as tray
-  labels, native menus, and command-returned toast text.
-- Run focused checks for the files you changed, and broaden validation when the
-  change touches shared behavior or cross-layer contracts.
+## Data rules
+
+- **2.0.0 is the compatibility baseline.** It is also the first public release: the app reads and writes only the formats introduced in 2.0.0. Do not add aliases, fallbacks, dual parsers or version branches for anything else.
+- Before the first public release, edit the initial schema in `internal/database` directly. After a release, add a schema upgrade and never rewrite the published one.
+- Touch every `SELECT`, `INSERT`, `UPDATE`, `bind` and test struct when a schema changes.
+- Keep the published contracts stable: `content_hash = blake3("<kind>:<content>")`, `updated_at` means last reuse (notes, favorites, pins and groups must not refresh it), image files are `<digest>.png` under `origin/<digest[:2]>/`.
+- Never log clipboard contents, passwords, tokens or private keys; sensitive-content detection and redaction must stay testable.
+- Backup passwords, the Sparkle private key and signing certificates never enter the repository, CI logs or test fixtures.
+
+## Checks
+
+Run the checks that match your change before asking for review.
+
+| Change | Command |
+| --- | --- |
+| Any Go change | `make fmt`, `make vet`, `make test` |
+| Concurrency, watcher, database workers | `make race` |
+| NSGo views, windows, packaging | `make check`, `nsgo test cmd/ecopaste`, `make build-dev` |
+| Settings, i18n, Changelog | `make verify`, `make changelog` |
+
+`make verify` is the standard pre-commit gate: bilingual Changelog, `gofmt`, `go vet`, `go test`. CI runs the same checks plus `nsgo check` and a development build.
+
+Formatting is not negotiable — `gofmt -l` must print nothing.
+
+### Manual acceptance
+
+Automated tests do not replace using the app on a real Mac. Depending on your change, cover the relevant subset:
+
+- Cold start, hot start, quit and relaunch.
+- Global shortcut show/hide, menu bar menu, login item.
+- Copy and paste of text, HTML, RTF, images and files; duplicate copies dedupe; pasting creates no capture loop.
+- Search (single characters and long phrases), favorites, pins, notes, groups, cleanup.
+- Space preview, drag-out, note editing, panel pinning and hide-on-blur.
+- Permission allow/deny, custom data directory, backup export and import.
+- Light/dark appearance, Chinese/English, basic VoiceOver use.
+
+State what you actually verified, and what you did not, in the pull request.
+
+## Commits and branches
+
+- `master` is the protected baseline. Do not commit or push to it directly.
+- Branch from `master` as `feat/<scope>`, `fix/<scope>`, `refactor/<scope>`, `docs/<scope>` or `chore/<scope>`.
+- Commits follow Conventional Commits in a single line: `<type>(<scope>): <summary>`.
+- One commit per independent feature, release step or verifiable fix. Do not accumulate unrelated changes.
+- `summary` is imperative and describes the outcome — no "update code", "fix bug" or "wip".
+- Do not mix unrelated formatting, dependency bumps or historical cleanup into a feature commit.
+- Do not commit build artifacts, user data, logs, backups or local scratch files.
+- The maintainer reviews the changes before committing and pushing. Opening a pull request is not permission to merge it.
+
+## Changelog
+
+`CHANGELOG.md` is the English source and `CHANGELOG.zh-CN.md` is the Chinese mirror. They must match version by version, section by section and entry by entry.
+
+- Entries come from real commits: the English entry uses the commit subject, the Chinese entry translates it, and both keep the short hash and full link.
+- Only `feat`, `fix`, `perf` and `revert` are recorded. `docs`, `chore`, `test` and internal refactors stay out.
+- Section order is fixed: `✨ Features`, `🐛 Bug Fixes`, `⚡️ Performance`, `⏪ Reverts`, `⚠️ Upgrade Notice`. Chinese uses the existing mapped titles (`✨ 新功能`, `🐛 问题修复`, `⚡️ 性能优化`, `⏪ 回退`, `⚠️ 升级说明`).
+- Keep the release status as `Unreleased` / `未发布` until the release is tagged, then replace it with the date in both files.
+- Run `python3 scripts/check-changelog-sync.py` (or `make changelog`) after editing either file.
+
+## Release process (maintainers)
+
+1. Set `version` and `build_number` together in `cmd/ecopaste/nsgo.yaml`.
+2. Update both Changelogs: move the version status from `Unreleased` / `未发布` to the release date.
+3. Run `make verify`.
+4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
+   - verifies the tag matches `nsgo.yaml`,
+   - builds Apple Silicon and Intel DMGs,
+   - signs the appcast with `NSGO_UPDATES_KEY` and generates release notes from both Changelogs,
+   - publishes the GitHub Release with a bilingual download table for the architectures actually built.
+5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
+
+`NSGO_UPDATES_KEY` exists only as a GitHub Actions secret. Never print it, commit it or paste it into an issue.
+
+## Pull request checklist
+
+- [ ] The change is scoped to one feature or fix and respects the macOS-only, native-UI boundaries.
+- [ ] `make verify` passes; `make race` added for concurrency, watcher or database changes.
+- [ ] `make check` and `make build-dev` pass for view, window or packaging changes.
+- [ ] New or changed strings exist in both `zh-CN.json` and `en-US.json`.
+- [ ] New settings fields are wired end to end: model, default, validation, UI control, category and tests.
+- [ ] The affected paths were exercised manually on a real Mac, and untested paths are called out.
+- [ ] User-visible changes update both Changelogs, with the sync script passing.
+- [ ] No clipboard contents, secrets, build artifacts, logs or local data appear in the diff.
+
+## License and third-party assets
+
+Contributions are accepted under the [Apache License 2.0](./LICENSE). New dependencies must be license-compatible, support Apple Silicon and Intel without CGO, and be pinned to an exact version. Evaluate maintenance activity, security record and bundled size before adding one, and record the reason in the pull request.
+
+Display icons may come from `nsgo-icons-kubai`; functional clipboard icons come from `nsgo-iconify`. CC-BY icon sets require updating `NOTICE`, and any new attribution must be packaged into `THIRD_PARTY_NOTICES.txt` in the built app.

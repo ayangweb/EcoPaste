@@ -1,0 +1,17 @@
+EcoPaste third-party icon attributions
+
+Lets Icons
+- Author: Leonid Tsvetkov
+- Source: https://www.figma.com/community/file/886554014393250663
+- License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+- Used for: the clipboard panel's window pin icon (Pin / PinFill), redistributed
+  as SVG data through github.com/ayangweb/nsgo-iconify/icons/lets-icons.
+- Changes: rendered to template NSImage at runtime; no icon artwork modified.
+
+Tabler Icons
+- Author: Paweł Kuna
+- Source: https://github.com/tabler/tabler-icons
+- License: MIT
+- Used for: the clipboard panel's functional icons, redistributed as SVG data
+  through github.com/ayangweb/nsgo-iconify/icons/tabler.
+- Changes: rendered to template NSImage at runtime; no icon artwork modified.

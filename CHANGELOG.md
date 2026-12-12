@@ -1,56 +1,68 @@
 # Changelog
 
-## [1.1.0](https://github.com/EcoPasteHub/EcoPaste/compare/v1.0.0...v1.1.0) (2026-07-22)
+## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (Unreleased)
+
+EcoPaste 2.0.0 is a native macOS app built with Go, NSGo and AppKit, with native clipboard, window and settings behavior.
 
 ### ✨ Features
 
-* add image save context menu ([#1353](https://github.com/EcoPasteHub/EcoPaste/issues/1353)) ([746cc05](https://github.com/EcoPasteHub/EcoPaste/commit/746cc0558d656ddb694c47c81a46549b89139c79))
-* add nightly update channel support ([#1350](https://github.com/EcoPasteHub/EcoPaste/issues/1350)) ([9544725](https://github.com/EcoPasteHub/EcoPaste/commit/95447258f9e443d5285d46b775c7279d3d14fddc))
+* bootstrap native menu bar shell ([d7e3113](https://github.com/ayangweb/EcoPaste/commit/d7e3113d1502419919e6e8bcb567dd59e2c8e3a9))
+* capture pasteboard content natively ([d4407c9](https://github.com/ayangweb/EcoPaste/commit/d4407c908737712d4f711cbf22c2c94d0c351fb0))
+* add native clipboard history list ([ef10a84](https://github.com/ayangweb/EcoPaste/commit/ef10a844a2cd1d396432dc73e265ad564a9a6bf5))
+* paste history items with command-v ([8c596b6](https://github.com/ayangweb/EcoPaste/commit/8c596b6b2ff26f32aa66e607dbf5308b515d34f2))
+* detect and redact sensitive content ([5694262](https://github.com/ayangweb/EcoPaste/commit/5694262c938726e33fcc3fe49e36f7745835cb9f))
+* add retention cleanup and clear dialog ([cdae2fc](https://github.com/ayangweb/EcoPaste/commit/cdae2fc249ca9687cb15fed85013cd92f0d16e67))
+* add native in-panel content preview ([753010c](https://github.com/ayangweb/EcoPaste/commit/753010c1545379c900328c070875c675aac80d4f))
+* add native settings window ([ff500ab](https://github.com/ayangweb/EcoPaste/commit/ff500ab9de93593dd7fbb4744760493735adc622))
+* cache source application icons ([793609a](https://github.com/ayangweb/EcoPaste/commit/793609aa2a84b1fe6ac5d266b305c198ba4cb229))
+* add native note editing ([aaa8554](https://github.com/ayangweb/EcoPaste/commit/aaa8554fb586627dff025e6d632d40712924ed8a))
+* add native custom groups ([a78b8ad](https://github.com/ayangweb/EcoPaste/commit/a78b8adabfb68e3eb767fed506dd24375aec7e14))
+* pin clipboard panel across focus changes ([2cd2051](https://github.com/ayangweb/EcoPaste/commit/2cd20512ebedb06e5b8a3e5ebc12a2cd96e18a2e))
+* add native history keyboard shortcuts ([ac13651](https://github.com/ayangweb/EcoPaste/commit/ac136517d10165d8b70f10a8283e5979f0006c40))
+* add source, version and restart items ([f3b2222](https://github.com/ayangweb/EcoPaste/commit/f3b2222c5f4347a13320c626f560551460f1cd60))
+* add usage reporting and cache cleanup ([75ab20c](https://github.com/ayangweb/EcoPaste/commit/75ab20cf784bfd2dedca47f2814ff917784a16c9))
+* add login item autostart ([dd9f255](https://github.com/ayangweb/EcoPaste/commit/dd9f2552b4f219cf9354584ddb42b07fb19b2dc8))
+* export compatible ecopastebak archives ([5f73469](https://github.com/ayangweb/EcoPaste/commit/5f734694f9f0e21f245db69bb44131e17c49587e))
+* restore ecopastebak archives ([4a8e978](https://github.com/ayangweb/EcoPaste/commit/4a8e978554fe5b4673c28815f2d32282af5082da))
+* move data to a custom directory ([547487b](https://github.com/ayangweb/EcoPaste/commit/547487b239f05a3a400a391e536f7531658ccb76))
+* apply native appearance theme ([6acf7f2](https://github.com/ayangweb/EcoPaste/commit/6acf7f29b8505673f45f5dbc6f143d80d1b92c60))
+* drag history items out of the panel ([25cc5b3](https://github.com/ayangweb/EcoPaste/commit/25cc5b30b53321b32eac3a22466f8b0b740d795c))
+* manage ignored source apps ([54a3381](https://github.com/ayangweb/EcoPaste/commit/54a3381f25b0c8699f2ffe0314315f3c3437192c))
+* record global shortcuts in settings ([d26b4a9](https://github.com/ayangweb/EcoPaste/commit/d26b4a91307fedba9737192ad2ebb3752ea84c59))
+* render rich HTML and RTF content ([c495977](https://github.com/ayangweb/EcoPaste/commit/c495977b574a5e3e1a82fd082118e42f64c97350))
+* switch language without relaunch ([6584ba2](https://github.com/ayangweb/EcoPaste/commit/6584ba2e2268f41bf0794e7411dbe6c5044dc1b8))
+* hand native update checks to Sparkle ([f7b96ad](https://github.com/ayangweb/EcoPaste/commit/f7b96ad1db04ce0802d115138d8fc47a738d9bf0))
+* add per-app source handling modes ([c51a163](https://github.com/ayangweb/EcoPaste/commit/c51a163372485f0cb1c4f2a64939bea6dc56e5a2))
+* merge imports into live history ([6f24af8](https://github.com/ayangweb/EcoPaste/commit/6f24af839fc1d41e733d79a8f6427dee2b3ca3c1))
+* show metadata and image previews ([7c79da7](https://github.com/ayangweb/EcoPaste/commit/7c79da7936aa527a171c54193fda1ac75659474c))
+* add open reveal and save actions ([8a806a4](https://github.com/ayangweb/EcoPaste/commit/8a806a406dd529a09e60b50d0dcb33f3a432b150))
+* enforce a single running instance ([0435c88](https://github.com/ayangweb/EcoPaste/commit/0435c88ff48a6af67011c5c9827fa01513a96387))
 
 ### 🐛 Bug Fixes
 
-* correct timezone offset for legacy data import ([#1338](https://github.com/EcoPasteHub/EcoPaste/issues/1338)) ([d6ea9ed](https://github.com/EcoPasteHub/EcoPaste/commit/d6ea9ed4d1ce6af99673a53a3c1ed78068f83d53))
-* deduplicate Windows autostart entries ([#1355](https://github.com/EcoPasteHub/EcoPaste/issues/1355)) ([0d87458](https://github.com/EcoPasteHub/EcoPaste/commit/0d87458b70323da27456cfaa16b51dcde9ea220e))
-* prevent app freezes that may cause history loss ([#1342](https://github.com/EcoPasteHub/EcoPaste/issues/1342)) ([7a75196](https://github.com/EcoPasteHub/EcoPaste/commit/7a75196e90f4a4abfb49d9f84c591d80c735a468))
-* quote windows autostart paths ([#1369](https://github.com/EcoPasteHub/EcoPaste/issues/1369)) ([d9d718e](https://github.com/EcoPasteHub/EcoPaste/commit/d9d718e456173e62f112ebd96609c049a331a1e8))
-* retry Windows clipboard reads for screenshot capture ([#1367](https://github.com/EcoPasteHub/EcoPaste/issues/1367)) ([e6f7e80](https://github.com/EcoPasteHub/EcoPaste/commit/e6f7e80e83ae18681a976929d710d99119168866))
-* show logo for clipboard items without source app ([#1370](https://github.com/EcoPasteHub/EcoPaste/issues/1370)) ([ad9eee0](https://github.com/EcoPasteHub/EcoPaste/commit/ad9eee0f1b7e3abe6546d4b3ac0fc8d4899bd5cb))
-* skip invalid legacy import rows ([#1326](https://github.com/EcoPasteHub/EcoPaste/issues/1326)) ([c0f2d58](https://github.com/EcoPasteHub/EcoPaste/commit/c0f2d587677ab51f9c707f1e50fda6a83ce78a3e))
-* update beta preference copy ([#1329](https://github.com/EcoPasteHub/EcoPaste/issues/1329)) ([185bb25](https://github.com/EcoPasteHub/EcoPaste/commit/185bb2520e8ce90da8246c0c73b1ce87e54403e5))
-
-## [1.0.0](https://github.com/EcoPasteHub/EcoPaste/compare/v0.6.0-beta.3...v1.0.0) (2026-07-03)
-
-This is a fully refactored version of EcoPaste. The app is lighter, faster, and more stable overall.
-
-### ✨ Features
-
-- EcoPaste can now open on Windows without taking focus from other windows.
-- Added a Windows Win+V toggle, so EcoPaste can replace the system clipboard panel.
-- Added first-run onboarding for permissions, shortcuts, ignored apps, and legacy data import.
-- Added source app detection and ignored apps, so you can control which apps are excluded from clipboard history.
-- Added capture preferences for saved content types, size limits, and priority.
-- Added sensitive content protection to automatically skip high-risk content such as private keys, tokens, AWS keys, and JWTs.
-- Added full content preview for text, image, and file records.
-- Added drag-out support for dragging text, rich text, images, and file records into external apps.
-- Added deletion protection for favorites and pinned items.
-- Added preference search and preference reset.
-- Backup import and export now support encrypted backups and merge import.
-- Added a Windows administrator launch setting.
-- Moved software updates into a dedicated window for checking, downloading, and installing new versions.
-- More new features are ready for you to download, try, and explore.
-
-### 🐛 Bug Fixes
-
-- Fixed autostart not working when EcoPaste runs as administrator on Windows.
+* keep menu bar stable during launch ([825504a](https://github.com/ayangweb/EcoPaste/commit/825504a14622720dec262d454ae721999a8bd24f))
+* stop AutoFill window flashing on first open ([bbc7f99](https://github.com/ayangweb/EcoPaste/commit/bbc7f99c7c7d7206c3c7cf38c9c4f690e4111807))
+* allow dragging above menu bar without overlap ([b25261f](https://github.com/ayangweb/EcoPaste/commit/b25261f8d4cb316a1ab8812564adc43d91846f32))
+* keep the last history card fully visible at the list bottom ([ee6ac62](https://github.com/ayangweb/EcoPaste/commit/ee6ac62239d907d9202bb16fab15e0a81be9c02e))
+* keep popover anchored to the selected row ([5d831b9](https://github.com/ayangweb/EcoPaste/commit/5d831b9b205f86faffb01cd8236734263b0502bf))
+* fall back to file row for unreadable image previews ([00e0010](https://github.com/ayangweb/EcoPaste/commit/00e001035fff7039b91e36afc26c70778976a4c7))
+* resolve auto language from the system locale ([c8cecf4](https://github.com/ayangweb/EcoPaste/commit/c8cecf481ef40cd33dd96a1134f17adc5b95240f))
+* restore panel keyboard navigation and command shortcuts ([f22537d](https://github.com/ayangweb/EcoPaste/commit/f22537d6010e7605dd0c874de994375bb135f280))
+* keep a row selected and retain the current group ([053cf6b](https://github.com/ayangweb/EcoPaste/commit/053cf6b6a4b0541507151e4554b09483c01d160c))
+* suppress pasteboard fallback captures ([e2152bf](https://github.com/ayangweb/EcoPaste/commit/e2152bf5150f884d5b5f4beeb58c1d1c4be8c50f))
 
 ### ⚡️ Performance
 
-- Clipboard monitoring, search, list rendering, and content preview are faster and more stable.
-- App startup, everyday usage, and background resource usage have been further optimized.
-- Image thumbnails, app icons, and file icons now load more efficiently.
-- Added lightweight mode to reduce background refresh work and memory usage after the window is hidden.
+* optimize history list updates for large data ([975dc87](https://github.com/ayangweb/EcoPaste/commit/975dc87314231a51b9ccfea5d7281f5da99cfcbc))
+* reuse history row measurements ([a9d3fab](https://github.com/ayangweb/EcoPaste/commit/a9d3fabf2b06f252701d42a84e9da33166cf5a30))
+* skip unchanged full-text index updates ([6f57090](https://github.com/ayangweb/EcoPaste/commit/6f57090bbd56fbc47f4466b890eed93961a7a957))
+* stream files when moving the data directory ([1047815](https://github.com/ayangweb/EcoPaste/commit/10478151dcea3029e048d42fa8a5b26273c2c37c))
+* refresh permissions on activation instead of polling ([2e5c7ba](https://github.com/ayangweb/EcoPaste/commit/2e5c7ba12cac50be80adcb1d72d04df8aaaf599d))
+* render cached icons at display size ([21ebedb](https://github.com/ayangweb/EcoPaste/commit/21ebedb8792cfca17468774b15f04ae2b999e6af))
 
 ### ⚠️ Upgrade Notice
 
-- This refactored version only supports macOS and Windows.
-- This version supports migrating history data from the legacy app during first-run onboarding.
+* EcoPaste 2.0.0 is macOS only and ships as Apple Silicon (arm64) and Intel (x86_64) builds.
+* 2.0.0 is a new compatibility baseline. It does not migrate settings, databases, window state or backups from earlier versions; clean up old data yourself and back up anything you need before installing.
+* The build is ad-hoc signed and not notarized. If macOS blocks the first launch, allow it in System Settings → Privacy & Security → Open Anyway.
+* Accessibility permission is required for pasting, and Full Disk Access is required for image file previews. Grant them when macOS prompts.
