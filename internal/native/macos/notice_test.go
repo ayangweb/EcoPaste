@@ -345,11 +345,7 @@ func TestNoticeSnapshots(t *testing.T) {
 		owner := objc.ID(class("NSView")).Send(sel("new"))
 		setFrame(owner, 0, 0, 400, 280)
 		owner.Send(sel("setWantsLayer:"), true)
-		window := objc.ID(class("NSWindow")).Send(sel("alloc")).Send(
-			sel("initWithContentRect:styleMask:backing:defer:"),
-			CGRect{Origin: CGPoint{X: 80, Y: 100}, Size: CGSize{Width: 400, Height: 280}}, uint64(1), uint64(2), false)
-		window.Send(sel("setReleasedWhenClosed:"), false)
-		window.Send(sel("setContentView:"), owner)
+		window := newPanelCardFixtureWindow(t, owner, CGRect{Origin: CGPoint{X: 80, Y: 100}, Size: CGSize{Width: 400, Height: 280}})
 		defer func() {
 			window.Send(sel("close"))
 			window.Send(sel("release"))
@@ -372,7 +368,7 @@ func TestNoticeSnapshots(t *testing.T) {
 						Action: NewNoticeAction("Show in Finder", func() {})}},
 			} {
 				host := newNoticeHost(owner, 38)
-				window.Send(sel("orderFront:"), objc.ID(0))
+				showPanelFixtureWindow(window)
 				for _, message := range pair {
 					host.show(message, time.Now())
 				}

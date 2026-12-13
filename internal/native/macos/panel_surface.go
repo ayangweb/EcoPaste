@@ -9,11 +9,16 @@ import "github.com/ebitengine/purego/objc"
 // a second, opaque layer in front of the desktop blur.
 var panelBackdropClass objc.Class
 
-// panelWindowLevel is NSStatusWindowLevel, one step above the menu bar's
-// NSMainMenuWindowLevel, so both panel windows can pass over it. It is
-// paired with a borderless style: AppKit still clamps a titled window to
-// the visible frame regardless of its level.
-const panelWindowLevel = 25
+const (
+	// panelWindowLevel is NSStatusWindowLevel, one step above the menu bar's
+	// NSMainMenuWindowLevel, so both panel windows can pass over it. It is
+	// paired with a borderless style: AppKit still clamps a titled window to
+	// the visible frame regardless of its level.
+	panelWindowLevel = 25
+	// panelCornerRadius is the card radius shared by the panel window and the
+	// native fixture windows that host the panel outside NSGo's desktop surface.
+	panelCornerRadius = 16.0
+)
 
 func registerPanelBackdrop() error {
 	var err error
@@ -28,22 +33,25 @@ func registerPanelBackdrop() error {
 	return err
 }
 
-// stylePanelWindow rounds the panel window's own surface so the history
-// window reads as its own frosted card, not a plain rectangle.
-func stylePanelWindow(p *Panel) {
-	window := p.view.Send(sel("window"))
+// stylePanelWindow rounds a panel window's own surface so it reads as a
+// frosted card, not a plain rectangle.
+func stylePanelWindow(window objc.ID) {
 	if window == 0 {
 		return
 	}
 	// The panel opens transparent (borderless) so AppKit does not clamp it
 	// to the visible frame; draw its own rounded card and cast the window
-	// shadow from that shape instead of a titled window's frame.
+	// shadow from that shape instead of a titled window's frame. NSGo already
+	// opens the production panel that way; enforcing it here keeps native
+	// fixtures and any other host on the same surface contract.
+	window.Send(sel("setOpaque:"), false)
+	window.Send(sel("setBackgroundColor:"), objc.ID(classNSColor).Send(sel("clearColor")))
 	window.Send(sel("setLevel:"), int64(panelWindowLevel))
 	content := window.Send(sel("contentView"))
 	if content != 0 {
 		content.Send(sel("setWantsLayer:"), true)
 		layer := content.Send(sel("layer"))
-		layer.Send(sel("setCornerRadius:"), 16.0)
+		layer.Send(sel("setCornerRadius:"), panelCornerRadius)
 		layer.Send(sel("setMasksToBounds:"), true)
 	}
 	window.Send(sel("setHasShadow:"), true)
@@ -57,7 +65,7 @@ func attachNavWindow(p *Panel) {
 	if window == 0 {
 		return
 	}
-	stylePanelWindow(p)
+	stylePanelWindow(window)
 	if p.nav == nil {
 		p.nav = newPanelNav(p, window)
 	}

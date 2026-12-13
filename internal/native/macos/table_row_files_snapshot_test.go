@@ -61,12 +61,7 @@ func TestHistoryFileRowSnapshots(t *testing.T) {
 		panel := NewPanel(nil).(*Panel)
 		panel.cx = selectionTestEmitter(func(string, any) {})
 		panel.pinned = true
-		window := objc.ID(class("NSWindow")).Send(sel("alloc")).Send(
-			sel("initWithContentRect:styleMask:backing:defer:"),
-			CGRect{Origin: CGPoint{X: 80, Y: 100}, Size: CGSize{Width: 420, Height: 440}}, uint64(1), uint64(2), false)
-		window.Send(sel("setReleasedWhenClosed:"), false)
-		window.Send(sel("setTitle:"), nsString("EcoPaste File Row Check"))
-		window.Send(sel("setContentView:"), panel.view)
+		window := newPanelFixtureWindow(t, panel, CGRect{Origin: CGPoint{X: 80, Y: 100}, Size: CGSize{Width: 420, Height: 440}})
 		defer func() {
 			panel.Close()
 			window.Send(sel("close"))
@@ -74,7 +69,7 @@ func TestHistoryFileRowSnapshots(t *testing.T) {
 		}()
 		panel.SetProp("rows", rows)
 		panel.SetProp("total", int64(len(rows)))
-		window.Send(sel("orderFront:"), objc.ID(0))
+		showPanelFixtureWindow(window)
 		for _, theme := range []struct{ name, appearance string }{
 			{"light", "NSAppearanceNameAqua"}, {"dark", "NSAppearanceNameDarkAqua"},
 		} {

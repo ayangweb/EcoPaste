@@ -182,3 +182,10 @@
 - 处理：新增 `text_alignment_arm64.go`、`text_alignment_amd64.go`，按 GOARCH 提供 `textAlignmentCenter` / `textAlignmentRight`；空状态标题与副标题改用居中常量，快捷键面板按键列和设置权限状态改用右对齐常量。`NSImageAlignment` 等其余枚举没有架构分支，不在此列。
 - 测试：`TestTextAlignmentConstantsMatchAppKit` 把标签渲染成位图，用墨迹位置校验居中/右对齐的真实语义，两种架构会各自加载对应常量；`TestPanelLabelsUseNamedAlignment` 断言空状态与快捷键列使用预期常量。
 - 验证：`gofmt -l`、`go vet ./...`、`go test ./...`、`GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build ./...`、`nsgo check -target macos_arm64,macos_x64 cmd/ecopaste`、`nsgo build cmd/ecopaste`（arm64 与 x64 均产出）通过；Intel 真机视觉未人工复验。
+
+### 6.8 原生视觉夹具窗口与正式面板不一致（2026-12-13）
+
+- 现象：`TestPreviewPosition*` 等视觉夹具用裸 `NSWindow` 直接承载 `Panel.view`，窗口保持 AppKit 默认的不透明白底；`stylePanelWindow` 只给内容视图加圆角，窗口仍绘制直角白底与直角阴影。正式面板由 `desktop.OpenPanel` 以透明无边框面板 + `WindowMaterialSidebar` 打开，再经 `stylePanelWindow` 圆角、裁剪与阴影，二者视觉不一致。
+- 处理：`stylePanelWindow` 统一负责面板窗口的表面契约（`setOpaque:false`、clear 背景、`NSStatusWindowLevel`、16pt 内容圆角与裁剪、窗口阴影），可直接复用于任何承载面板的窗口。新增测试夹具 `newPanelCardFixtureWindow` / `newPanelFixtureWindow`，按 `panel_host.go` 的 `desktop.WindowMaterialSidebar`（`NSVisualEffectMaterial.sidebar`、behind-window、active）在圆角卡片下铺磨砂材质，并以非激活面板的 `orderFrontRegardless` 显示；`preview_position`、`table_selection_render`、`table_row_files_snapshot` 与 `TestNoticeSnapshots` 接入该夹具。纯测量（文本对齐、分类胶囊取色）和窗口行为（通知定时/键盘）夹具保持原窗口，避免改变测试语义。
+- 测试：`TestPanelFixtureWindowMatchesProductChrome` 断言窗口非不透明、clear 背景、有阴影、level 25、无标题栏样式位、内容 layer 为 16pt 圆角并裁剪、首个子视图为 sidebar 材质，且生产导航胶囊随窗口显示。
+- 验证：`gofmt -l`、`go vet ./...`、`go test ./internal/native/macos`、`go test ./...` 通过；本环境截图进程不进入用户 WindowServer，真实测试窗口的视觉效果仍待用户本地运行复核。

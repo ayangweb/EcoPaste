@@ -30,12 +30,7 @@ func withHistorySelectionPanel(t *testing.T, run func(*Panel, *[]string)) {
 				selections = append(selections, data.(string))
 			}
 		})
-		window := objc.ID(class("NSWindow")).Send(sel("alloc")).Send(
-			sel("initWithContentRect:styleMask:backing:defer:"),
-			CGRect{Origin: CGPoint{X: 80, Y: 100}, Size: CGSize{Width: 420, Height: 560}},
-			uint64(0), uint64(2), false)
-		window.Send(sel("setReleasedWhenClosed:"), false)
-		window.Send(sel("setContentView:"), panel.view)
+		window := newPanelFixtureWindow(t, panel, CGRect{Origin: CGPoint{X: 80, Y: 100}, Size: CGSize{Width: 420, Height: 560}})
 		defer func() {
 			panel.Close()
 			window.Send(sel("close"))
@@ -49,7 +44,7 @@ func withHistorySelectionPanel(t *testing.T, run func(*Panel, *[]string)) {
 		panel.setRows(rows)
 		panel.table.Send(sel("reloadData"))
 		panel.syncTableFrame()
-		window.Send(sel("orderFront:"), objc.ID(0))
+		showPanelFixtureWindow(window)
 		panel.selectRow(0)
 		for index := range rows {
 			if cell := selectionTestCell(panel, index); cell == 0 {

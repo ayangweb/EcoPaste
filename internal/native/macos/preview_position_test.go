@@ -41,12 +41,7 @@ func withPreviewPanel(t *testing.T, run func(*Panel)) {
 			// Integral points avoid backing-scale rounding on non-Retina CI.
 			Y: math.Floor(visible.Origin.Y + math.Max(24, (visible.Size.Height-560)/2)),
 		}
-		window := objc.ID(class("NSWindow")).Send(sel("alloc")).Send(
-			sel("initWithContentRect:styleMask:backing:defer:"),
-			CGRect{Origin: origin, Size: CGSize{Width: 420, Height: 560}},
-			uint64(0), uint64(2), false)
-		window.Send(sel("setReleasedWhenClosed:"), false)
-		window.Send(sel("setContentView:"), panel.view)
+		window := newPanelFixtureWindow(t, panel, CGRect{Origin: origin, Size: CGSize{Width: 420, Height: 560}})
 		defer func() {
 			panel.previewing = false
 			panel.Close()
@@ -62,7 +57,7 @@ func withPreviewPanel(t *testing.T, run func(*Panel)) {
 		panel.table.Send(sel("reloadData"))
 		panel.syncTableFrame()
 		panel.previewPopover.Send(sel("setAnimates:"), false)
-		window.Send(sel("orderFront:"), objc.ID(0))
+		showPanelFixtureWindow(window)
 		if frame := objc.Send[CGRect](window, sel("frame")); frame.Origin != origin {
 			t.Errorf("fixture window moved to %+v, want %+v; check leaked placement state", frame.Origin, origin)
 			return
