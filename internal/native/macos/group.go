@@ -18,9 +18,6 @@ func EditGroupName(current string) (string, bool) {
 		suppressPanelBlur.Store(true)
 		defer suppressPanelBlur.Store(false)
 
-		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-		app.Send(sel("activateIgnoringOtherApps:"), true)
-
 		title := i18n.T(i18n.GroupNewTitle)
 		if strings.TrimSpace(current) != "" {
 			title = i18n.T(i18n.GroupRenameTitle)
@@ -40,16 +37,13 @@ func EditGroupName(current string) (string, bool) {
 		field.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.GroupNameLabel)))
 		alert.Send(sel("setAccessoryView:"), field)
 
-		window := send[objc.ID](alert, sel("window"))
-		window.Send(sel("setLevel:"), int64(1000))
-		placeDialogOverPanel(window)
-		elevateDialogAfterModalStarts(window)
-		window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
+		window := presentPanelAlert(alert)
 		window.Send(sel("makeFirstResponder:"), field)
 		if alert.Send(sel("runModal")) == 1000 {
 			result = goString(field.Send(sel("stringValue")))
 			saved = true
 		}
+		restorePanelFocus()
 		field.Send(sel("release"))
 	})
 	return result, saved
@@ -63,21 +57,15 @@ func ConfirmDeleteGroup(name string) bool {
 		suppressPanelBlur.Store(true)
 		defer suppressPanelBlur.Store(false)
 
-		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-		app.Send(sel("activateIgnoringOtherApps:"), true)
-
 		alert := objc.ID(class("NSAlert")).Send(sel("new"))
 		defer alert.Send(sel("release"))
 		alert.Send(sel("setMessageText:"), nsString(i18n.Tf(i18n.GroupDeleteTitle, name)))
 		alert.Send(sel("setInformativeText:"), nsString(i18n.T(i18n.GroupDeleteBody)))
 		alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonDelete)))
 		alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonCancel)))
-		window := send[objc.ID](alert, sel("window"))
-		window.Send(sel("setLevel:"), int64(1000))
-		placeDialogOverPanel(window)
-		elevateDialogAfterModalStarts(window)
-		window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
+		presentPanelAlert(alert)
 		confirmed = alert.Send(sel("runModal")) == 1000
+		restorePanelFocus()
 	})
 	return confirmed
 }

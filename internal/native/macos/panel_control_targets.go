@@ -89,6 +89,9 @@ func panelElevateDialog(_ objc.ID, _ objc.SEL, timer objc.ID) {
 		return
 	}
 	window.Send(sel("setLevel:"), int64(1000))
+	// The alert's final size is only known once the modal session laid it
+	// out, so center it on the panel again here in case the size changed
+	// after the first placement.
 	placeDialogOverPanel(window)
 	window.Send(sel("orderFront:"), objc.ID(0))
 }
