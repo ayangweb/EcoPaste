@@ -210,7 +210,6 @@
     "readDataDir": "无法读取数据目录 %s：%w",
     "readDataFile": "无法读取数据文件 %s：%w",
     "readImage": "无法读取图片：%w",
-    "resetSettings": "无法恢复默认设置：%w",
     "restoreDefaultDir": "无法恢复默认数据目录：%w",
     "revealUnsupported": "该记录不支持在 Finder 中显示",
     "saveApp": "无法保存来源应用：%w",
@@ -330,8 +329,6 @@
     "previewFailed": "预览失败",
     "revealFailed": "在 Finder 中显示失败",
     "settingsFailed": "保存设置失败",
-    "settingsReset": "默认设置已恢复",
-    "settingsResetFailed": "恢复默认设置失败",
     "stack": "提示消息",
     "stackHelp": "悬停可展开，移开可收起；展开或使用键盘操作时暂停自动关闭。激活可切换展开状态。",
     "storageMeasuring": "正在计算存储用量…",
@@ -430,11 +427,11 @@
       "diagnosticsHelp": "将应用版本、macOS 版本、数据目录和权限状态复制到剪贴板",
       "feedback": "问题反馈",
       "feedbackA11y": "在浏览器中打开 EcoPaste 的 GitHub Issues 页面",
-      "license": "开源许可",
       "logs": "日志目录",
       "logsHelp": "在 Finder 中打开应用日志所在的目录",
       "source": "源代码",
-      "sourceA11y": "在浏览器中打开 EcoPaste 的 GitHub 页面"
+      "sourceA11y": "在浏览器中打开 EcoPaste 的 GitHub 页面",
+      "version": "版本"
     },
     "apps": {
       "intro": "“不记录”会跳过该应用复制的内容；“禁用面板快捷键”会在该应用处于前台时阻止快捷键打开剪贴板面板。两项可同时启用。“复制为纯文本”会把从该应用复制的内容去掉富文本格式后记录；“粘贴为纯文本”会在向该应用粘贴时去掉富文本格式。默认不限制，macOS 的密码管理应用默认不记录。",
@@ -567,12 +564,6 @@
       "center": "屏幕居中",
       "follow": "跟随鼠标",
       "remember": "上次位置"
-    },
-    "reset": {
-      "action": "恢复默认设置…",
-      "body": "所有设置会恢复为默认值。剪贴板历史、数据目录和备份不受影响。",
-      "confirm": "恢复默认",
-      "title": "恢复默认设置？"
     },
     "retention": {
       "1d": "1 天",

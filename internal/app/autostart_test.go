@@ -284,21 +284,3 @@ func TestAutostartStartupDoesNotWaitOnGraph(t *testing.T) {
 		t.Fatal("startup did not apply the stored setting")
 	}
 }
-
-func TestSettingsResetKeepsSettingsWhenAutostartFails(t *testing.T) {
-	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Update(map[string]any{"general": map[string]any{"autoStart": true}}); err != nil {
-		t.Fatal(err)
-	}
-	model := newSettingsModel(store)
-	model.setAutoStart = func(bool, func() error) error { return errors.New("not applied") }
-	if err := model.Apply("settings.reset", nil); err == nil {
-		t.Fatal("reset ignored the system failure")
-	}
-	if !store.Snapshot().General.AutoStart {
-		t.Fatal("failed reset overwrote the previous setting")
-	}
-}

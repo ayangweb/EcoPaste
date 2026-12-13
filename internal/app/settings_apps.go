@@ -48,10 +48,3 @@ func (m *settingsModel) applySourceAppMode(value any) error {
 	}
 	return m.setSourceAppMode(selection.ID, selection.Name, mode)
 }
-
-func (m *settingsModel) resetSourceAppPermissions() error {
-	if m.resetSourceApps == nil {
-		return nil
-	}
-	return m.resetSourceApps()
-}

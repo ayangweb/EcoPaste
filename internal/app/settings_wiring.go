@@ -68,7 +68,6 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.sourceAppsChanged = w.sourceAppsChanged
 	model.listSourceApps = w.listSourceApps
 	model.setSourceAppMode = w.setSourceAppMode
-	model.resetSourceApps = w.resetSourceApps
 	model.appIconPath = w.appIconPath
 	model.onShortcutsChanged = w.onShortcutsChanged
 	model.onShortcutsSuspended = w.onShortcutsSuspended
@@ -169,15 +168,6 @@ func (w *settingsWiring) setSourceAppMode(id, name string, mode sourceapp.Mode) 
 			return clipboardServiceDown()
 		}
 		return rt.apps.SetPermission(ctx, id, name, mode)
-	})
-}
-
-func (w *settingsWiring) resetSourceApps() error {
-	return runWithTimeout(w.runtime(), 5*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
-		if rt.apps == nil {
-			return clipboardServiceDown()
-		}
-		return rt.apps.ResetPermissions(ctx)
 	})
 }
 

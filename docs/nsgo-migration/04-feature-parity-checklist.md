@@ -186,7 +186,7 @@
 | S-16 | 默认值 | `settings.Default()` | 缺字段时补当前默认值 | 已通过 | `TestLoadKeepsDefaultsForMissingFields`、`TestOpenFallsBackToDefaultsForUnreadableSettings`、`TestSettingsJSONRoundTripsPublishedCamelCase`：缺字段、空文件、损坏 JSON、类型错误和非法枚举均回退完整默认值，camelCase 编码可无损回环 |
 | S-17 | 写入语义 | 对象深合并、数组替换、`.tmp` + rename | patch 语义与原子写一致 | 已通过 | `TestUpdateDeepMergesObjectsAndReplacesArrays`、`TestWriteIsAtomicAndReadable`、`TestConcurrentUpdatesKeepCompleteSettings`；并发 patch 不丢字段，残留 `.tmp` 不影响主文件读取，原子替换后可读 |
 | S-18 | 跨字段校验 | 快捷键不重复、`selectGroupOnOpen` 编码合法 | 错误可定位且不破坏旧值 | 已通过 | `TestUpdateRejectsInvalidValuesWithoutChangingSettings`、`TestUpdateRejectsDuplicateShortcuts`：非法枚举、快捷键冲突和非法打开分组均拒绝，内存快照与磁盘文件保持原值 |
-| S-19 | 重置 | `reset_settings` | 恢复默认但保留必要身份/数据；设置窗口底部确认后立即生效 | 已通过 | `TestResetSettingsRestoresDefaultsAndSideEffects`：默认值、自启、主题、语言、快捷键、列表刷新均恢复；清理调度随 Store 的默认无限制策略停止；数据目录与历史不受影响；Dock 图标不再由设置控制 |
+| S-19 | 重置 | `reset_settings` | 已移除（产品调整）：关于页不再提供“恢复默认设置”，页面底部操作区一并删除 | 已移除（产品调整） | 2026-12-14 随关于页精简移除设置窗口的重置入口、确认框、处理命令与相关文案；底层 `Store.Reset`、来源应用权限重置和数据库重置接口不再由界面触发 |
 
 ### 8.1 删除未接入配置字段（2026-11-20）
 

@@ -83,25 +83,3 @@ func TestSettingsModelRejectsUnknownSourceAppMode(t *testing.T) {
 		t.Fatalf("invalid mode reached the permission store %d times", calls)
 	}
 }
-
-func TestSettingsResetResetsSourceAppPermissions(t *testing.T) {
-	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	model := newSettingsModel(store)
-	model.setAutoStart = nil
-	model.setAppearance = nil
-	model.setLanguage = nil
-	reset := 0
-	model.resetSourceApps = func() error {
-		reset++
-		return nil
-	}
-	if err := model.Apply("settings.reset", nil); err != nil {
-		t.Fatal(err)
-	}
-	if reset != 1 {
-		t.Fatalf("source-app resets = %d, want 1", reset)
-	}
-}

@@ -65,7 +65,6 @@ func TestSettingsFailureRestoresControlsAndPreservesRepeatedNotices(t *testing.T
 
 func TestSettingsFailureTitlesDescribeTheFailedAction(t *testing.T) {
 	for path, want := range map[string]i18n.Key{
-		"settings.reset":          i18n.NoticeSettingsResetFailed,
 		"general.dataDir":         i18n.NoticeDataDirMoveFailed,
 		"general.defaultDataDir":  i18n.NoticeDataDirRestoreFailed,
 		"backup.export":           i18n.BackupExportFailed,

@@ -43,7 +43,6 @@ func settingsTargetMethods() []objc.MethodDef {
 		{Cmd: sel("updateCheckPressed:"), Fn: settingsUpdateCheckPressed},
 		{Cmd: sel("openSourcePressed:"), Fn: settingsOpenSourcePressed},
 		{Cmd: sel("openIssuesPressed:"), Fn: settingsOpenIssuesPressed},
-		{Cmd: sel("resetSettingsPressed:"), Fn: settingsResetPressed},
 		{Cmd: sel("shortcutDeletePressed:"), Fn: settingsShortcutDeletePressed},
 	}
 }
@@ -194,15 +193,4 @@ func openSettingsLink(sender objc.ID, url string) {
 			view.notices.show(Notice{Kind: NoticeError, Title: i18n.T(i18n.ErrorOpenLink), Message: err.Error()}, time.Now())
 		}
 	}
-}
-
-func settingsResetPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
-	if settingsViews[sender] == nil {
-		return
-	}
-	if !Confirm(i18n.T(i18n.SettingsResetTitle),
-		i18n.T(i18n.SettingsResetBody), i18n.T(i18n.SettingsResetConfirm)) {
-		return
-	}
-	emitSettingsChange(sender, "settings.reset", true)
 }

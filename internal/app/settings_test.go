@@ -304,59 +304,6 @@ func TestSettingsModelKeepsAutostartWhenNativeApplyFails(t *testing.T) {
 	}
 }
 
-func TestResetSettingsRestoresDefaultsAndSideEffects(t *testing.T) {
-	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Update(map[string]any{
-		"general": map[string]any{"autoStart": true},
-		"appearance": map[string]any{
-			"theme":    "dark",
-			"language": "en-US",
-		},
-		"clipboard": map[string]any{
-			"content": map[string]any{"copyPlain": true},
-			"history": map[string]any{"maxCount": 20},
-			"display": map[string]any{"density": "compact"},
-		},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	model := newSettingsModel(store)
-	var autoStart bool
-	var theme, language string
-	rebound, redisplayed := false, false
-	model.setAutoStart = func(on bool, persist func() error) error { autoStart = on; return persist() }
-	model.setAppearance = func(name string) error { theme = name; return nil }
-	model.setLanguage = func(name string) error { language = name; return nil }
-	model.onShortcutsChanged = func(string) error { rebound = true; return nil }
-	model.onChanged = func() { redisplayed = true }
-
-	if err := model.Apply("settings.reset", true); err != nil {
-		t.Fatal(err)
-	}
-	defaults := settings.Default()
-	if store.Snapshot().Clipboard.Content.CopyPlain {
-		t.Error("copyPlain was not reset")
-	}
-	if store.Snapshot().Clipboard.Display.Density != settings.DensityStandard {
-		t.Error("density was not reset")
-	}
-	if autoStart != defaults.General.AutoStart {
-		t.Errorf("autostart = %v", autoStart)
-	}
-	if theme != string(defaults.Appearance.Theme) {
-		t.Errorf("theme = %q", theme)
-	}
-	if language != string(defaults.Appearance.Language) {
-		t.Errorf("language = %q", language)
-	}
-	if !rebound || !redisplayed {
-		t.Errorf("rebound = %v, redisplayed = %v", rebound, redisplayed)
-	}
-}
-
 func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {

@@ -125,9 +125,6 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 										}
 										return
 									}
-									if change.Path == "settings.reset" {
-										notices.success(i18n.NoticeSettingsReset)
-									}
 									if shortcutChange {
 										nativeRef.Command("shortcutAccepted", change)
 										model.SuspendShortcuts(false)
@@ -148,8 +145,6 @@ func isShortcutPath(path string) bool {
 
 func settingsFailureTitle(path string) i18n.Key {
 	switch path {
-	case "settings.reset":
-		return i18n.NoticeSettingsResetFailed
 	case "general.dataDir":
 		return i18n.NoticeDataDirMoveFailed
 	case "general.defaultDataDir":

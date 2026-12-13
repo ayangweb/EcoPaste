@@ -210,7 +210,6 @@
     "readDataDir": "Couldn’t read the data folder %s: %w",
     "readDataFile": "Couldn’t read the data file %s: %w",
     "readImage": "The image could not be read: %w",
-    "resetSettings": "Default settings could not be restored: %w",
     "restoreDefaultDir": "Couldn’t restore the default data folder: %w",
     "revealUnsupported": "This item cannot be shown in Finder",
     "saveApp": "The source app could not be saved: %w",
@@ -330,8 +329,6 @@
     "previewFailed": "Couldn’t preview item",
     "revealFailed": "Couldn’t show item in Finder",
     "settingsFailed": "Couldn’t save settings",
-    "settingsReset": "Default settings restored",
-    "settingsResetFailed": "Couldn’t restore default settings",
     "stack": "Notifications",
     "stackHelp": "Hover to expand and move away to collapse. Automatic dismissal pauses while expanded or using the keyboard. Activate to expand or collapse.",
     "storageMeasuring": "Calculating storage usage…",
@@ -430,11 +427,11 @@
       "diagnosticsHelp": "Copy the app version, macOS version, data folder, and permission status to the clipboard",
       "feedback": "Feedback",
       "feedbackA11y": "Open EcoPaste's GitHub Issues page in your browser",
-      "license": "License",
       "logs": "Log Folder",
       "logsHelp": "Show the app’s log folder in Finder",
       "source": "Source Code",
-      "sourceA11y": "Open EcoPaste's GitHub page in your browser"
+      "sourceA11y": "Open EcoPaste's GitHub page in your browser",
+      "version": "Version"
     },
     "apps": {
       "intro": "“Don’t Capture” excludes copies from that app. “Disable Panel Shortcut” prevents the panel from opening with its global shortcut while the app is active. Both restrictions can apply. “Copy as Plain Text” records formatted copies from that app as plain text, and “Paste as Plain Text” pastes into it without rich formatting. macOS password managers are excluded from capture by default; other apps are unrestricted.",
@@ -567,12 +564,6 @@
       "center": "Center of Screen",
       "follow": "Mouse Pointer",
       "remember": "Last Position"
-    },
-    "reset": {
-      "action": "Reset to Defaults…",
-      "body": "All settings will return to their defaults. Clipboard history, the data folder, and backups will be kept.",
-      "confirm": "Reset",
-      "title": "Reset all settings to defaults?"
     },
     "retention": {
       "1d": "1 Day",

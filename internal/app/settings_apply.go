@@ -10,9 +10,6 @@ import (
 // settingsCommands are actions settings controls trigger directly rather
 // than by writing a value into settings.json.
 var settingsCommands = map[string]func(*settingsModel, any) error{
-	"settings.reset": func(m *settingsModel, _ any) error {
-		return m.resetSettings()
-	},
 	"sourceApps.mode": func(m *settingsModel, value any) error {
 		return m.applySourceAppMode(value)
 	},

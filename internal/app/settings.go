@@ -24,7 +24,6 @@ type settingsModel struct {
 	sourceAppsChanged    <-chan struct{}
 	listSourceApps       func() ([]sourceApp, error)
 	setSourceAppMode     func(id, name string, mode sourceapp.Mode) error
-	resetSourceApps      func() error
 	appIconPath          func(string) string
 	onShortcutsChanged   func(string) error
 	onShortcutsSuspended func(bool)
@@ -129,49 +128,6 @@ func (m *settingsModel) applyBeforeSave(path string, value any) error {
 		theme, _ := value.(string)
 		return m.setAppearance(theme)
 	}
-	return nil
-}
-
-// resetSettings restores the published defaults and re-applies the
-// system side effects so the running app matches the new file.
-func (m *settingsModel) resetSettings() error {
-	m.shortcutMu.Lock()
-	defer m.shortcutMu.Unlock()
-	if m.setAutoStart != nil {
-		return m.setAutoStart(settings.Default().General.AutoStart, m.resetStoredSettings)
-	}
-	return m.resetStoredSettings()
-}
-
-func (m *settingsModel) resetStoredSettings() error {
-	next, err := m.store.Reset()
-	if err != nil {
-		return fmt.Errorf(i18n.T(i18n.ErrorResetSettings), err)
-	}
-	if m.setAppearance != nil {
-		if err := m.setAppearance(string(next.Appearance.Theme)); err != nil {
-			return err
-		}
-	}
-	if m.setLanguage != nil {
-		if err := m.setLanguage(string(next.Appearance.Language)); err != nil {
-			return err
-		}
-	}
-	if m.setTrayIcon != nil {
-		if err := m.setTrayIcon(next.General.TrayIcon); err != nil {
-			return err
-		}
-	}
-	if m.onShortcutsChanged != nil {
-		if err := m.onShortcutsChanged(""); err != nil {
-			return err
-		}
-	}
-	if err := m.resetSourceAppPermissions(); err != nil {
-		return err
-	}
-	m.notifyChanged()
 	return nil
 }
 
