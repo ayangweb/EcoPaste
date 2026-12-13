@@ -133,7 +133,7 @@ func refreshOpenPermissionLabels() {
 	}
 	settingsTabMu.Unlock()
 	for _, view := range views {
-		if view.currentTab == "system" {
+		if view.currentTab == "general" {
 			view.refreshPermissionLabels()
 		}
 	}

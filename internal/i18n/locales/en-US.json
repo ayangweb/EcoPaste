@@ -426,9 +426,13 @@
   },
   "settings": {
     "about": {
+      "diagnostics": "Diagnostics",
+      "diagnosticsHelp": "Copy the app version, macOS version, data folder, and permission status to the clipboard",
       "feedback": "Feedback",
       "feedbackA11y": "Open EcoPaste's GitHub Issues page in your browser",
       "license": "License",
+      "logs": "Log Folder",
+      "logsHelp": "Show the app’s log folder in Finder",
       "source": "Source Code",
       "sourceA11y": "Open EcoPaste's GitHub page in your browser"
     },
@@ -488,15 +492,10 @@
     },
     "diagnostics": {
       "copied": "Diagnostics copied",
-      "copy": "Copy Diagnostics",
       "copyFailed": "Couldn’t copy diagnostics",
-      "copyHelp": "Copy the app version, macOS version, data folder, and permission status to the clipboard",
       "devBuild": "EcoPaste Development Build",
-      "openLogDirectory": "Open Log Folder",
-      "openLogDirectoryHelp": "Show the app’s log folder in Finder",
       "macOSUnknown": "Unknown macOS version",
-      "report": "%s\n%s\nData Folder: %s\nAccessibility: %s\nFull Disk Access: %s",
-      "title": "Diagnostics"
+      "report": "%s\n%s\nData Folder: %s\nAccessibility: %s\nFull Disk Access: %s"
     },
     "display": {
       "density": "List Layout",
@@ -558,11 +557,9 @@
     "permissions": {
       "accessibility": "Accessibility",
       "accessibilityDetail": "Allows EcoPaste to paste into other apps by simulating Command-V.",
-      "checking": "Checking…",
+      "authorize": "Authorize",
       "fullDisk": "Full Disk Access",
       "fullDiskDetail": "Allows EcoPaste to read files and folders protected by macOS.",
-      "intro": "Opening permission settings here resets the corresponding permission, even if it is already granted. Grant access again in System Settings.",
-      "openSettings": "System Settings…",
       "openSettingsA11y": "Reset %s permission and open System Settings",
       "system": "System Permissions"
     },
@@ -611,8 +608,7 @@
       "appearance": "Appearance",
       "clipboard": "Clipboard",
       "interaction": "Interaction",
-      "data": "Data",
-      "system": "System"
+      "data": "Data"
     },
     "theme": {
       "auto": "System",

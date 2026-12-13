@@ -426,9 +426,13 @@
   },
   "settings": {
     "about": {
+      "diagnostics": "诊断信息",
+      "diagnosticsHelp": "将应用版本、macOS 版本、数据目录和权限状态复制到剪贴板",
       "feedback": "问题反馈",
       "feedbackA11y": "在浏览器中打开 EcoPaste 的 GitHub Issues 页面",
       "license": "开源许可",
+      "logs": "日志目录",
+      "logsHelp": "在 Finder 中打开应用日志所在的目录",
       "source": "源代码",
       "sourceA11y": "在浏览器中打开 EcoPaste 的 GitHub 页面"
     },
@@ -488,15 +492,10 @@
     },
     "diagnostics": {
       "copied": "诊断信息已复制",
-      "copy": "复制诊断信息",
       "copyFailed": "诊断信息复制失败",
-      "copyHelp": "将应用版本、macOS 版本、数据目录和权限状态复制到剪贴板",
       "devBuild": "EcoPaste 开发版",
-      "openLogDirectory": "打开日志目录",
-      "openLogDirectoryHelp": "在 Finder 中打开应用日志所在的目录",
       "macOSUnknown": "macOS 版本未知",
-      "report": "%s\n%s\n数据目录：%s\n辅助功能：%s\n完全磁盘访问：%s",
-      "title": "诊断信息"
+      "report": "%s\n%s\n数据目录：%s\n辅助功能：%s\n完全磁盘访问：%s"
     },
     "display": {
       "density": "列表显示",
@@ -558,11 +557,9 @@
     "permissions": {
       "accessibility": "辅助功能",
       "accessibilityDetail": "允许 EcoPaste 模拟 Command-V，将内容粘贴到其他应用。",
-      "checking": "检查中…",
+      "authorize": "去授权",
       "fullDisk": "完全磁盘访问",
       "fullDiskDetail": "用于读取受 macOS 保护的文件和文件夹。",
-      "intro": "每次点击“打开系统设置”都会先重置对应权限，包括已授予的权限。请在系统设置中重新授权。",
-      "openSettings": "打开系统设置…",
       "openSettingsA11y": "重置%s权限并打开系统设置",
       "system": "系统权限"
     },
@@ -611,8 +608,7 @@
       "appearance": "外观",
       "clipboard": "剪贴板",
       "interaction": "交互",
-      "data": "数据",
-      "system": "系统"
+      "data": "数据"
     },
     "theme": {
       "auto": "跟随系统",

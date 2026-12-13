@@ -33,8 +33,25 @@ func (v *SettingsView) buildGeneralPage() {
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
 		settingsRowTop(cardTop, 1)+settingsRowHeight/2, i18n.SettingsOpenPreference,
 		systemFont(13), i18n.SettingsShortcutRule)
+	top = cardTop + 2*settingsRowHeight + settingsGroupGap
 
+	v.buildPermissionsSection(document, top)
 	v.finishPage(document)
+}
+
+func (v *SettingsView) buildPermissionsSection(document objc.ID, top float64) {
+	v.addSectionLabel(document, top, i18n.SettingsPermissionsSystem)
+	cardTop := top + 24
+	addSettingsListCard(document, CGRect{Origin: CGPoint{X: settingsContentX, Y: cardTop},
+		Size: CGSize{Width: settingsContentWidth, Height: 2 * settingsPermissionRowHeight}})
+	v.addCardSeparatorOffset(document, cardTop, settingsPermissionRowHeight)
+	v.accessibilityStatus = v.addPermission(document, cardTop,
+		i18n.SettingsAccessibility, i18n.SettingsAccessibilityDetail,
+		"accessibilityPermissionPressed:")
+	v.fullDiskStatus = v.addPermission(document, cardTop+settingsPermissionRowHeight,
+		i18n.SettingsFullDisk, i18n.SettingsFullDiskDetail,
+		"fullDiskAccessPermissionPressed:")
+	v.refreshPermissionLabels()
 }
 
 func settingsSectionFont() objc.ID {

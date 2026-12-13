@@ -82,7 +82,6 @@ var settingsTabs = map[string]i18n.Key{
 	"clipboard":   i18n.SettingsTabClipboard,
 	"interaction": i18n.SettingsTabInteraction,
 	"data":        i18n.SettingsTabData,
-	"system":      i18n.SettingsTabSystem,
 	"about":       i18n.SettingsTabAbout,
 }
 
@@ -182,7 +181,6 @@ func newSettings(cx settingsEmitter) *SettingsView {
 	v.buildClipboardPage()
 	v.buildInteractionPage()
 	v.buildDataPage()
-	v.buildSystemPage()
 	v.buildAboutPage()
 	settingsTabMu.Lock()
 	settingsOpenViews[v] = struct{}{}
@@ -229,7 +227,7 @@ func (v *SettingsView) applyTab(name string) {
 		animateIn(v.pageViews[name], settingsPageTransitionDuration)
 	}
 	// The global permission observer keeps these cached grants up to date.
-	if name == "system" {
+	if name == "general" {
 		v.refreshPermissionLabels()
 	}
 }
@@ -358,6 +356,12 @@ func (v *SettingsView) Close() {
 		icon.Close()
 	}
 	v.aboutIcons = nil
+	for control, pill := range permissionPills {
+		if pill.owner == v {
+			pill.close()
+			delete(permissionPills, control)
+		}
+	}
 	for control, owner := range settingsViews {
 		if owner == v {
 			delete(settingsViews, control)
