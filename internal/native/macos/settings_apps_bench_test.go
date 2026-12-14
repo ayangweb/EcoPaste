@@ -4,6 +4,7 @@ package macos
 
 import (
 	"fmt"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -23,7 +24,7 @@ func BenchmarkSettingsAppsUnchanged(b *testing.B) {
 				for index := range apps {
 					apps[index] = presentation.SettingsApp{
 						ID: fmt.Sprintf("com.example.app%d", index), Name: fmt.Sprintf("App %d", index),
-						Mode: settingsAppModeAllowed,
+						Mode: sourceapp.ModeAllowed,
 					}
 				}
 				values := presentation.SettingsValues{Apps: apps}

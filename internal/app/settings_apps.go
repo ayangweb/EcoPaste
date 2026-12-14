@@ -24,11 +24,11 @@ func (m *settingsModel) loadSourceApps() []presentation.SettingsApp {
 			iconPath = m.appIconPath(*app.IconFile)
 		}
 		mode := app.Mode
-		if mode == "" {
+		if !sourceapp.IsMode(mode) {
 			mode = sourceapp.ModeAllowed
 		}
 		out = append(out, presentation.SettingsApp{
-			ID: app.ID, Name: app.Name, IconPath: iconPath, Mode: string(mode),
+			ID: app.ID, Name: app.Name, IconPath: iconPath, Mode: mode,
 		})
 	}
 	return out
@@ -42,9 +42,8 @@ func (m *settingsModel) applySourceAppMode(value any) error {
 	if !ok || selection.ID == "" {
 		return i18n.Error(i18n.ErrorInvalidSourceApp)
 	}
-	mode := sourceapp.Mode(selection.Mode)
-	if !sourceapp.IsMode(mode) || m.setSourceAppMode == nil {
+	if !sourceapp.IsMode(selection.Mode) || m.setSourceAppMode == nil {
 		return i18n.Error(i18n.ErrorInvalidSourceApp)
 	}
-	return m.setSourceAppMode(selection.ID, selection.Name, mode)
+	return m.setSourceAppMode(selection.ID, selection.Name, selection.Mode)
 }

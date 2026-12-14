@@ -4,38 +4,127 @@
 // platform defaults.
 package sourceapp
 
-import "runtime"
+import (
+	"runtime"
+	"strings"
+)
 
-// Mode is how clipboard content from one application is handled.
-type Mode string
+// Mode is how clipboard content from one application is handled. It is a set
+// of independent flags so one application can combine restrictions, for
+// example blocking captures while still pasting plain text.
+type Mode uint8
 
 const (
 	// ModeAllowed captures content and allows the global shortcut. It is the
 	// fallback for applications without a stored permission.
-	ModeAllowed Mode = "allowed"
+	ModeAllowed Mode = 0
 	// ModeBlockCapture keeps the application's copies out of history.
-	ModeBlockCapture Mode = "blockCapture"
+	ModeBlockCapture Mode = 1 << 0
 	// ModeBlockWake ignores the global shortcut while the application is
 	// frontmost.
-	ModeBlockWake Mode = "blockWake"
-	// ModeBlockCaptureAndWake applies both restrictions at once.
-	ModeBlockCaptureAndWake Mode = "blockCaptureAndWake"
+	ModeBlockWake Mode = 1 << 1
 	// ModeCopyPlain stores copies from the application as plain text, so
 	// formatted text loses its HTML and RTF representations.
-	ModeCopyPlain Mode = "copyPlain"
+	ModeCopyPlain Mode = 1 << 2
 	// ModePastePlain writes plain text when pasting into the application, so
 	// a rich item reaches it without HTML or RTF formatting.
-	ModePastePlain Mode = "pastePlain"
+	ModePastePlain Mode = 1 << 3
+	// ModeSkipSensitive keeps secret-like content out of history for this
+	// application even when the global setting collects secrets.
+	ModeSkipSensitive Mode = 1 << 4
+	// ModeBlockCaptureAndWake combines the two blocking restrictions.
+	ModeBlockCaptureAndWake Mode = ModeBlockCapture | ModeBlockWake
 )
 
-// IsMode reports whether mode is one of the supported states.
-func IsMode(mode Mode) bool {
-	switch mode {
-	case ModeAllowed, ModeBlockCapture, ModeBlockWake, ModeBlockCaptureAndWake,
-		ModeCopyPlain, ModePastePlain:
-		return true
+// modeFlags lists every known flag with the name used in storage and in the
+// settings window.
+var modeFlags = []struct {
+	mode Mode
+	name string
+}{
+	{ModeBlockCapture, "blockCapture"},
+	{ModeBlockWake, "blockWake"},
+	{ModeCopyPlain, "copyPlain"},
+	{ModePastePlain, "pastePlain"},
+	{ModeSkipSensitive, "skipSensitive"},
+}
+
+// allModeFlags is the mask of every known bit.
+var allModeFlags = ModeBlockCapture | ModeBlockWake | ModeCopyPlain | ModePastePlain | ModeSkipSensitive
+
+// modeNameSeparator joins combined flags in their stored text form.
+const modeNameSeparator = "+"
+
+// Has reports whether mode has every flag in flag set.
+func (m Mode) Has(flag Mode) bool {
+	return m&flag == flag
+}
+
+// String returns the stable text form used by SQLite and the settings window.
+// Single flags keep their existing names so stored permissions stay readable.
+func (m Mode) String() string {
+	switch m {
+	case ModeAllowed:
+		return "allowed"
+	case ModeBlockCapture:
+		return "blockCapture"
+	case ModeBlockWake:
+		return "blockWake"
+	case ModeBlockCaptureAndWake:
+		return "blockCaptureAndWake"
+	case ModeCopyPlain:
+		return "copyPlain"
+	case ModePastePlain:
+		return "pastePlain"
+	case ModeSkipSensitive:
+		return "skipSensitive"
 	}
-	return false
+	names := make([]string, 0, len(modeFlags))
+	for _, flag := range modeFlags {
+		if m.Has(flag.mode) {
+			names = append(names, flag.name)
+		}
+	}
+	return strings.Join(names, modeNameSeparator)
+}
+
+// ParseMode parses the text form written by String, including the existing
+// single-mode names and combined flags joined by "+". It reports false for
+// unknown or empty text.
+func ParseMode(value string) (Mode, bool) {
+	switch value {
+	case "allowed":
+		return ModeAllowed, true
+	case "blockCaptureAndWake":
+		return ModeBlockCaptureAndWake, true
+	}
+	if value == "" {
+		return ModeAllowed, false
+	}
+	mode := ModeAllowed
+	for _, part := range strings.Split(value, modeNameSeparator) {
+		flag, ok := flagByName(part)
+		if !ok {
+			return ModeAllowed, false
+		}
+		mode |= flag
+	}
+	return mode, true
+}
+
+func flagByName(name string) (Mode, bool) {
+	for _, flag := range modeFlags {
+		if flag.name == name {
+			return flag.mode, true
+		}
+	}
+	return ModeAllowed, false
+}
+
+// IsMode reports whether mode only contains known flags. ModeAllowed is the
+// empty set and is valid.
+func IsMode(mode Mode) bool {
+	return mode&^allModeFlags == 0
 }
 
 // Origin records who owns the stored permission. A system row is seeded by

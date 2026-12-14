@@ -29,6 +29,7 @@ func TestPolicyBlocksCaptureAndWake(t *testing.T) {
 		{AppID: "capture", Mode: ModeBlockCapture, Origin: OriginUser},
 		{AppID: "wake", Mode: ModeBlockWake, Origin: OriginUser},
 		{AppID: "both", Mode: ModeBlockCaptureAndWake, Origin: OriginUser},
+		{AppID: "wakePlain", Mode: ModeBlockWake | ModeCopyPlain, Origin: OriginUser},
 		{AppID: "allowed", Mode: ModeAllowed, Origin: OriginUser},
 		{AppID: "copyPlain", Mode: ModeCopyPlain, Origin: OriginUser},
 		{AppID: "pastePlain", Mode: ModePastePlain, Origin: OriginUser},
@@ -43,6 +44,7 @@ func TestPolicyBlocksCaptureAndWake(t *testing.T) {
 		{"capture", true, false, false, false},
 		{"wake", false, true, false, false},
 		{"both", true, true, false, false},
+		{"wakePlain", false, true, true, false},
 		{"allowed", false, false, false, false},
 		{"copyPlain", false, false, true, false},
 		{"pastePlain", false, false, false, true},
@@ -79,5 +81,49 @@ func TestPolicyKeepsAllowedUserRecord(t *testing.T) {
 	permission, _ = policy.PermissionFor("com.apple.Passwords")
 	if permission.Origin != OriginUser {
 		t.Fatalf("origin = %q, want user", permission.Origin)
+	}
+}
+
+func TestModeTextRoundTripsAndRejectsUnknownValues(t *testing.T) {
+	modes := []Mode{
+		ModeAllowed,
+		ModeBlockCapture,
+		ModeBlockWake,
+		ModeBlockCaptureAndWake,
+		ModeCopyPlain,
+		ModePastePlain,
+		ModeSkipSensitive,
+		ModeBlockCapture | ModeCopyPlain,
+		ModeCopyPlain | ModePastePlain | ModeSkipSensitive,
+	}
+	for _, mode := range modes {
+		text := mode.String()
+		parsed, ok := ParseMode(text)
+		if !ok || parsed != mode {
+			t.Errorf("mode %v wrote %q and parsed as %v (ok = %v)", mode, text, parsed, ok)
+		}
+	}
+	for _, value := range []string{"", "silent", "blockCapture+", "+blockWake", "allowed+blockWake"} {
+		if _, ok := ParseMode(value); ok {
+			t.Errorf("ParseMode(%q) accepted an unknown mode", value)
+		}
+	}
+}
+
+func TestIsModeAcceptsCombinationsAndRejectsUnknownBits(t *testing.T) {
+	for _, mode := range []Mode{
+		ModeAllowed,
+		ModeBlockCaptureAndWake,
+		ModeBlockWake | ModeCopyPlain | ModePastePlain,
+		ModeBlockCapture | ModeBlockWake | ModeCopyPlain | ModePastePlain | ModeSkipSensitive,
+	} {
+		if !IsMode(mode) {
+			t.Errorf("IsMode(%v) = false", mode)
+		}
+	}
+	for _, mode := range []Mode{1 << 5, 1 << 6, ModeBlockCapture | 1<<7} {
+		if IsMode(mode) {
+			t.Errorf("IsMode(%v) = true", mode)
+		}
 	}
 }

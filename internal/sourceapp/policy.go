@@ -83,23 +83,21 @@ func (p *Policy) ModeFor(id string) Mode {
 
 // BlocksCapture reports whether copies from id must stay out of history.
 func (p *Policy) BlocksCapture(id string) bool {
-	mode := p.ModeFor(id)
-	return mode == ModeBlockCapture || mode == ModeBlockCaptureAndWake
+	return p.ModeFor(id).Has(ModeBlockCapture)
 }
 
 // BlocksWake reports whether the global shortcut is ignored while id is
 // frontmost.
 func (p *Policy) BlocksWake(id string) bool {
-	mode := p.ModeFor(id)
-	return mode == ModeBlockWake || mode == ModeBlockCaptureAndWake
+	return p.ModeFor(id).Has(ModeBlockWake)
 }
 
 // CopyPlain reports whether copies from id are stored as plain text.
 func (p *Policy) CopyPlain(id string) bool {
-	return p.ModeFor(id) == ModeCopyPlain
+	return p.ModeFor(id).Has(ModeCopyPlain)
 }
 
 // PastePlain reports whether pasting into id must drop rich text.
 func (p *Policy) PastePlain(id string) bool {
-	return p.ModeFor(id) == ModePastePlain
+	return p.ModeFor(id).Has(ModePastePlain)
 }

@@ -18,7 +18,7 @@ func (d *DB) SeedSourceAppPermissions(ctx context.Context, permissions []sourcea
 			continue
 		}
 		if _, err := d.sql.ExecContext(ctx, query,
-			permission.AppID, string(permission.Mode), string(permission.Origin), timestamp, timestamp); err != nil {
+			permission.AppID, permission.Mode.String(), string(permission.Origin), timestamp, timestamp); err != nil {
 			return fmt.Errorf("seed source app permission: %w", err)
 		}
 	}
@@ -37,13 +37,17 @@ func (d *DB) ListSourceAppPermissions(ctx context.Context) ([]sourceapp.Permissi
 	var permissions []sourceapp.Permission
 	for rows.Next() {
 		var (
-			id, mode, origin string
+			id, modeText, origin string
 		)
-		if err := rows.Scan(&id, &mode, &origin); err != nil {
+		if err := rows.Scan(&id, &modeText, &origin); err != nil {
 			return nil, fmt.Errorf("scan source app permission: %w", err)
 		}
+		mode, ok := sourceapp.ParseMode(modeText)
+		if !ok {
+			return nil, fmt.Errorf("invalid source app permission mode: %q", modeText)
+		}
 		permission := sourceapp.Permission{
-			AppID: id, Mode: sourceapp.Mode(mode), Origin: sourceapp.Origin(origin),
+			AppID: id, Mode: mode, Origin: sourceapp.Origin(origin),
 		}
 		permissions = append(permissions, permission)
 	}
@@ -58,7 +62,7 @@ func (d *DB) ListSourceAppPermissions(ctx context.Context) ([]sourceapp.Permissi
 // records that the choice was deliberate.
 func (d *DB) SaveSourceAppPermission(ctx context.Context, id string, mode sourceapp.Mode, origin sourceapp.Origin) error {
 	if id == "" || !sourceapp.IsMode(mode) || !sourceapp.IsOrigin(origin) {
-		return fmt.Errorf("invalid source app permission: id=%q mode=%q origin=%q", id, mode, origin)
+		return fmt.Errorf("invalid source app permission: id=%q mode=%q origin=%q", id, mode.String(), origin)
 	}
 	const query = `INSERT INTO clipboard_app_permissions
 		(app_id, mode, origin, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
@@ -67,7 +71,7 @@ func (d *DB) SaveSourceAppPermission(ctx context.Context, id string, mode source
 			origin = excluded.origin,
 			updated_at = excluded.updated_at`
 	timestamp := now()
-	if _, err := d.sql.ExecContext(ctx, query, id, string(mode), string(origin), timestamp, timestamp); err != nil {
+	if _, err := d.sql.ExecContext(ctx, query, id, mode.String(), string(origin), timestamp, timestamp); err != nil {
 		return fmt.Errorf("save source app permission: %w", err)
 	}
 	return nil
@@ -113,7 +117,7 @@ func (d *DB) ResetSourceAppPermissions(ctx context.Context, defaults []sourceapp
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, insert, permission.AppID,
-			string(permission.Mode), string(sourceapp.OriginSystem), timestamp, timestamp); err != nil {
+			permission.Mode.String(), string(sourceapp.OriginSystem), timestamp, timestamp); err != nil {
 			return nil, fmt.Errorf("restore default source app permission: %w", err)
 		}
 	}

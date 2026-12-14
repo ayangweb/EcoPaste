@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -40,9 +41,9 @@ func TestSettingsSourceAppRowShowsModeAndEmitsChange(t *testing.T) {
 		defer view.Close()
 
 		view.SetProp("values", presentation.SettingsValues{Apps: []presentation.SettingsApp{
-			{ID: "com.example.a", Name: "Alpha", Mode: settingsAppModeBlockWake},
+			{ID: "com.example.a", Name: "Alpha", Mode: sourceapp.ModeBlockWake},
 		}})
-		if len(view.apps) != 1 || view.apps[0].Mode != settingsAppModeBlockWake {
+		if len(view.apps) != 1 || view.apps[0].Mode != sourceapp.ModeBlockWake {
 			t.Fatalf("apps = %+v", view.apps)
 		}
 		if len(view.appsRowViews) != 1 {
@@ -87,7 +88,7 @@ func TestSettingsSourceAppRowShowsModeAndEmitsChange(t *testing.T) {
 			t.Errorf("change = %+v", change)
 			return
 		}
-		if selection.ID != "com.example.a" || selection.Name != "Alpha" || selection.Mode != settingsAppModeBlockCaptureAndWake {
+		if selection.ID != "com.example.a" || selection.Name != "Alpha" || selection.Mode != sourceapp.ModeBlockCaptureAndWake {
 			t.Errorf("selection = %+v", selection)
 		}
 	})

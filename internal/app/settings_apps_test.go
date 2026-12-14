@@ -31,12 +31,12 @@ func TestSettingsModelAppliesSourceAppMode(t *testing.T) {
 	}
 
 	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
-		ID: "com.example.a", Name: "A", Mode: string(sourceapp.ModeBlockCaptureAndWake),
+		ID: "com.example.a", Name: "A", Mode: sourceapp.ModeBlockCaptureAndWake,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
-		ID: "com.example.b", Name: "B", Mode: string(sourceapp.ModeAllowed),
+		ID: "com.example.b", Name: "B", Mode: sourceapp.ModeAllowed,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -54,11 +54,11 @@ func TestSettingsModelAppliesSourceAppMode(t *testing.T) {
 	for _, app := range values.Apps {
 		byID[app.ID] = app
 	}
-	if got := byID["com.example.a"]; got.Mode != string(sourceapp.ModeBlockCapture) ||
+	if got := byID["com.example.a"]; got.Mode != sourceapp.ModeBlockCapture ||
 		got.IconPath != "/icons/icon.png" {
 		t.Errorf("A = %+v", got)
 	}
-	if got := byID["com.apple.Passwords"].Mode; got != string(sourceapp.ModeBlockCapture) {
+	if got := byID["com.apple.Passwords"].Mode; got != sourceapp.ModeBlockCapture {
 		t.Errorf("Passwords default mode = %q", got)
 	}
 }
@@ -75,7 +75,7 @@ func TestSettingsModelRejectsUnknownSourceAppMode(t *testing.T) {
 		return nil
 	}
 	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
-		ID: "com.example.a", Mode: "silent",
+		ID: "com.example.a", Mode: sourceapp.Mode(1 << 7),
 	}); err == nil {
 		t.Fatal("expected an invalid mode error")
 	}

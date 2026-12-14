@@ -19,13 +19,15 @@ const (
 	settingsAppTextInset  = settingsAppIconInset + settingsAppIconEdge + settingsAppTextGap
 	settingsAppPopupInset = settingsRowInset
 	settingsAppNameTag    = 202
+)
 
-	settingsAppModeAllowed             = string(sourceapp.ModeAllowed)
-	settingsAppModeBlockCapture        = string(sourceapp.ModeBlockCapture)
-	settingsAppModeBlockWake           = string(sourceapp.ModeBlockWake)
-	settingsAppModeBlockCaptureAndWake = string(sourceapp.ModeBlockCaptureAndWake)
-	settingsAppModeCopyPlain           = string(sourceapp.ModeCopyPlain)
-	settingsAppModePastePlain          = string(sourceapp.ModePastePlain)
+var (
+	settingsAppModeAllowed             = sourceapp.ModeAllowed.String()
+	settingsAppModeBlockCapture        = sourceapp.ModeBlockCapture.String()
+	settingsAppModeBlockWake           = sourceapp.ModeBlockWake.String()
+	settingsAppModeBlockCaptureAndWake = sourceapp.ModeBlockCaptureAndWake.String()
+	settingsAppModeCopyPlain           = sourceapp.ModeCopyPlain.String()
+	settingsAppModePastePlain          = sourceapp.ModePastePlain.String()
 )
 
 // settingsAppRowView is one ordinary settings row: an icon, the app name and
@@ -183,7 +185,7 @@ func (v *SettingsView) rebuildSourceApps(apps []presentation.SettingsApp) {
 		for _, option := range options {
 			popup.Send(sel("addItemWithTitle:"), nsString(settingsOptionText(option)))
 		}
-		popup.Send(sel("selectItemAtIndex:"), int64(settingsAppModeIndexFor(options, app.Mode)))
+		popup.Send(sel("selectItemAtIndex:"), int64(settingsAppModeIndexFor(options, app.Mode.String())))
 		row.Send(sel("addSubview:"), popup)
 		popup.Send(sel("release"))
 		settingsAppControls[popup] = settingsAppControl{view: v, row: i}
@@ -224,15 +226,15 @@ func (v *SettingsView) updateAppsPageHeight() {
 	}
 }
 
-func (v *SettingsView) selectSourceAppMode(row int, mode string) {
+func (v *SettingsView) selectSourceAppMode(row int, mode sourceapp.Mode) {
 	if row < 0 || row >= len(v.appsRowViews) {
 		return
 	}
 	v.appsRowViews[row].popup.Send(sel("selectItemAtIndex:"), int64(settingsAppModeIndex(mode)))
 }
 
-func settingsAppModeIndex(mode string) int {
-	return settingsAppModeIndexFor(settingsAppModeOptions(), mode)
+func settingsAppModeIndex(mode sourceapp.Mode) int {
+	return settingsAppModeIndexFor(settingsAppModeOptions(), mode.String())
 }
 
 func settingsAppModeIndexFor(options []settingsOption, mode string) int {
@@ -288,7 +290,11 @@ func registerSettingsAppsTargets() {
 			if index < 0 || index >= len(options) {
 				return
 			}
-			v.apps[row].Mode = options[index].Value
+			mode, ok := sourceapp.ParseMode(options[index].Value)
+			if !ok {
+				return
+			}
+			v.apps[row].Mode = mode
 			v.emitSourceAppMode(row)
 		}},
 	})

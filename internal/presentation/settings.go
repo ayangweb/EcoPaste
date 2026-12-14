@@ -1,5 +1,7 @@
 package presentation
 
+import "github.com/ayangweb/EcoPaste/internal/sourceapp"
+
 // SettingsValues is the view state of the settings window.
 type SettingsValues struct {
 	TrayIcon               bool
@@ -36,15 +38,20 @@ type SettingsApp struct {
 	ID       string
 	Name     string
 	IconPath string
-	Mode     string
+	Mode     sourceapp.Mode
 }
 
 // SettingsAppSelection is one application's chosen source-app mode.
 type SettingsAppSelection struct {
 	ID   string
 	Name string
-	Mode string
+	Mode sourceapp.Mode
 }
+
+// SourceAppModePath is the settings change path for one application's mode.
+// The settings window serializes writes per application on this path so rapid
+// popup changes keep their order.
+const SourceAppModePath = "sourceApps.mode"
 
 // SettingsChange is one settings control's new value.
 type SettingsChange struct {

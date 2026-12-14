@@ -1,17 +1,18 @@
 package presentation
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"slices"
 	"testing"
 )
 
 func TestSettingsAppsEqual(t *testing.T) {
-	a := []SettingsApp{{ID: "a", Name: "Alpha", Mode: "allowed"}}
+	a := []SettingsApp{{ID: "a", Name: "Alpha", Mode: sourceapp.ModeAllowed}}
 	if !SettingsAppsEqual(a, slices.Clone(a)) {
 		t.Error("identical lists compare different")
 	}
 	b := slices.Clone(a)
-	b[0].Mode = "blockWake"
+	b[0].Mode = sourceapp.ModeBlockWake
 	if SettingsAppsEqual(a, b) {
 		t.Error("mode change compared equal")
 	}
@@ -21,9 +22,9 @@ func TestSettingsAppsEqual(t *testing.T) {
 }
 
 func TestSettingsAppsSameIdentity(t *testing.T) {
-	a := []SettingsApp{{ID: "a", Name: "Alpha", IconPath: "/a.png", Mode: "allowed"}}
+	a := []SettingsApp{{ID: "a", Name: "Alpha", IconPath: "/a.png", Mode: sourceapp.ModeAllowed}}
 	b := slices.Clone(a)
-	b[0].Mode = "blockCapture"
+	b[0].Mode = sourceapp.ModeBlockCapture
 	if !SettingsAppsSameIdentity(a, b) {
 		t.Error("mode change should keep identity")
 	}
@@ -37,10 +38,10 @@ func TestSettingsAppsSameIdentity(t *testing.T) {
 }
 
 func TestSettingsAppChangedRows(t *testing.T) {
-	current := []SettingsApp{{ID: "a", Mode: "allowed"}, {ID: "b", Mode: "allowed"}, {ID: "c", Mode: "allowed"}}
+	current := []SettingsApp{{ID: "a", Mode: sourceapp.ModeAllowed}, {ID: "b", Mode: sourceapp.ModeAllowed}, {ID: "c", Mode: sourceapp.ModeAllowed}}
 	next := slices.Clone(current)
-	next[1].Mode = "blockWake"
-	next[2].Mode = "blockCapture"
+	next[1].Mode = sourceapp.ModeBlockWake
+	next[2].Mode = sourceapp.ModeBlockCapture
 	if got := SettingsAppChangedRows(current, next); !slices.Equal(got, []int{1, 2}) {
 		t.Errorf("changed rows = %v, want [1 2]", got)
 	}

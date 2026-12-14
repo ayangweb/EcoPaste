@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"slices"
 	"testing"
 
@@ -55,10 +56,10 @@ func TestSettingsSourceAppsKeepOwnedCopy(t *testing.T) {
 			popup := view.appsRowViews[1].popup
 			popup.Send(sel("selectItemAtIndex:"), int64(3))
 			settingsAppsTarget.Send(sel("appModeChanged:"), popup)
-			if view.apps[1].Mode != settingsAppModeBlockCaptureAndWake {
+			if view.apps[1].Mode != sourceapp.ModeBlockCaptureAndWake {
 				t.Error("native callback did not update stored mode")
 			}
-			if apps[1].Mode != settingsAppModeBlockWake {
+			if apps[1].Mode != sourceapp.ModeBlockWake {
 				t.Error("native callback changed caller storage")
 			}
 			view.Close()
@@ -73,16 +74,16 @@ func TestSettingsSourceAppModeChangeKeepsRows(t *testing.T) {
 		view.applyApps(presentation.SettingsValues{Apps: settingsAppsReconcileFixture()})
 		rows := slices.Clone(view.appsRowViews)
 		apps := settingsAppsReconcileFixture()
-		apps[1].Mode = settingsAppModeBlockCapture
+		apps[1].Mode = sourceapp.ModeBlockCapture
 		view.applyApps(presentation.SettingsValues{Apps: apps})
 		assertSettingsAppsRows(t, view, apps, rows)
-		apps[1].Mode = settingsAppModeAllowed
-		if view.apps[1].Mode != settingsAppModeBlockCapture {
+		apps[1].Mode = sourceapp.ModeAllowed
+		if view.apps[1].Mode != sourceapp.ModeBlockCapture {
 			t.Error("mode-only update retained caller storage")
 		}
 		rows[1].popup.Send(sel("selectItemAtIndex:"), int64(3))
 		settingsAppsTarget.Send(sel("appModeChanged:"), rows[1].popup)
-		if apps[1].Mode != settingsAppModeAllowed {
+		if apps[1].Mode != sourceapp.ModeAllowed {
 			t.Error("mode callback changed caller after mode-only update")
 		}
 	})
@@ -94,7 +95,7 @@ func TestSettingsSourceAppStructureChangesRebuildRows(t *testing.T) {
 		next func([]presentation.SettingsApp) []presentation.SettingsApp
 	}{
 		{"add", func(apps []presentation.SettingsApp) []presentation.SettingsApp {
-			return append(apps, presentation.SettingsApp{ID: "com.example.c", Name: "Gamma", Mode: settingsAppModeAllowed})
+			return append(apps, presentation.SettingsApp{ID: "com.example.c", Name: "Gamma", Mode: sourceapp.ModeAllowed})
 		}},
 		{"remove", func(apps []presentation.SettingsApp) []presentation.SettingsApp { return apps[:1] }},
 		{"reorder", func(apps []presentation.SettingsApp) []presentation.SettingsApp {
@@ -135,8 +136,8 @@ func TestSettingsSourceAppStructureChangesRebuildRows(t *testing.T) {
 
 func settingsAppsReconcileFixture() []presentation.SettingsApp {
 	return []presentation.SettingsApp{
-		{ID: "com.example.a", Name: "Alpha", Mode: settingsAppModeAllowed},
-		{ID: "com.example.b", Name: "Beta", Mode: settingsAppModeBlockWake},
+		{ID: "com.example.a", Name: "Alpha", Mode: sourceapp.ModeAllowed},
+		{ID: "com.example.b", Name: "Beta", Mode: sourceapp.ModeBlockWake},
 	}
 }
 
