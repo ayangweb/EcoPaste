@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
 func createLegacyFixture(t *testing.T) string {
@@ -124,7 +126,8 @@ func TestImportLegacyDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list imported permissions: %v", err)
 	}
-	if len(permissions) != 1 || permissions[0].AppID != "com.example.editor" {
+	want := sourceapp.Permission{AppID: "com.example.editor", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginUser}
+	if len(permissions) != 1 || permissions[0] != want {
 		t.Fatalf("permissions = %+v", permissions)
 	}
 

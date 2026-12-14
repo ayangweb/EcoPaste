@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -40,9 +41,34 @@ func TestStageAndApplyImport(t *testing.T) {
 	}
 }
 
+func saveAppRules(t *testing.T, db *database.DB) sourceapp.Permission {
+	t.Helper()
+	permission := sourceapp.Permission{
+		AppID:  "com.example.editor",
+		Mode:   sourceapp.ModeBlockWake | sourceapp.ModeCopyPlain | sourceapp.ModePastePlain | sourceapp.ModeSkipSensitive,
+		Origin: sourceapp.OriginUser,
+	}
+	if err := db.SaveSourceAppPermission(t.Context(), permission.AppID, permission.Mode, permission.Origin); err != nil {
+		t.Fatal(err)
+	}
+	return permission
+}
+
+func checkImportedAppRules(t *testing.T, db *database.DB, want sourceapp.Permission) {
+	t.Helper()
+	permissions, err := db.ListSourceAppPermissions(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(permissions) != 1 || permissions[0] != want {
+		t.Errorf("imported permissions = %+v, want %+v", permissions, want)
+	}
+}
+
 func testStageAndApplyImport(t *testing.T, mode Mode) {
 	ctx := context.Background()
 	src, sourceRoot := testSource(t)
+	permission := saveAppRules(t, src.Database)
 	archive := filepath.Join(sourceRoot, "history.ecopastebak")
 	password := ""
 	if mode == ModeEncrypted {
@@ -71,6 +97,7 @@ func testStageAndApplyImport(t *testing.T, mode Mode) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	checkImportedAppRules(t, db, permission)
 	counts, err := db.Counts(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -103,6 +130,7 @@ func testStageAndApplyImport(t *testing.T, mode Mode) {
 
 func TestMergeImport(t *testing.T) {
 	src, sourceRoot := testSource(t)
+	permission := saveAppRules(t, src.Database)
 	archive := filepath.Join(sourceRoot, "history.ecopastebak")
 	if err := os.WriteFile(filepath.Join(src.Resources, "b.png"), []byte("new"), 0o644); err != nil {
 		t.Fatal(err)
@@ -117,6 +145,9 @@ func TestMergeImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	if err := db.SaveSourceAppPermission(t.Context(), permission.AppID, sourceapp.ModeBlockCapture, sourceapp.OriginSystem); err != nil {
+		t.Fatal(err)
+	}
 	existing := &database.Item{Kind: database.KindText, Content: "hello"}
 	if _, _, err := db.Upsert(context.Background(), existing); err != nil {
 		t.Fatal(err)
@@ -140,6 +171,7 @@ func TestMergeImport(t *testing.T) {
 	if result.Items != 2 || result.Skipped != 1 || result.Resources != 1 {
 		t.Errorf("result = %+v", result)
 	}
+	checkImportedAppRules(t, db, permission)
 	if general, ok := result.Settings["general"].(map[string]any); !ok || len(general) != 0 {
 		t.Errorf("settings patch = %#v", result.Settings)
 	}
@@ -177,6 +209,41 @@ func TestMergeImport(t *testing.T) {
 	}
 	if string(data) != "new" {
 		t.Errorf("missing resource = %q", data)
+	}
+}
+
+func TestApplyImportRejectsInvalidSourceAppRules(t *testing.T) {
+	ctx := t.Context()
+	paths := testImportPaths(t)
+	src, root := testSource(t)
+	saveAppRules(t, src.Database)
+	archive := filepath.Join(root, "history.ecopastebak")
+	if _, err := Export(ctx, src, archive, ExportOptions{Mode: ModePlain}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := StageImport(ctx, archive, "", paths.State); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a corrupt snapshot between staging and the next launch.
+	pending, err := sql.Open("sqlite", filepath.Join(paths.State, storage.PendingBackupDir, "db", "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = pending.ExecContext(ctx, `UPDATE clipboard_app_permissions SET mode = 'copyPlain+unknown'`)
+	pending.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ApplyPendingImport(ctx, paths); err == nil {
+		t.Fatal("applied a backup with invalid source app rules")
+	}
+	current, err := database.OpenSnapshot(ctx, filepath.Join(paths.DB, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer current.Close()
+	if counts, err := current.Counts(ctx); err != nil || counts.Items != 1 {
+		t.Fatalf("current history after rejected import = %+v, %v", counts, err)
 	}
 }
 

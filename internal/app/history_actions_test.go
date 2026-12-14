@@ -160,63 +160,72 @@ func TestPastePlainSourceAppForcesPlainText(t *testing.T) {
 	previousTrusted := inputTrusted
 	inputTrusted = func() bool { return true }
 	t.Cleanup(func() { inputTrusted = previousTrusted })
+	source := clipboard.SourceApp{ID: "com.example.terminal", Name: "Terminal"}
+	var target macos.AppInfo
 	previousFrontmost := frontmostApp
-	frontmostApp = func() macos.AppInfo {
-		return macos.AppInfo{BundleID: "com.example.terminal", Name: "Terminal"}
-	}
+	frontmostApp = func() macos.AppInfo { return target }
 	t.Cleanup(func() { frontmostApp = previousFrontmost })
 
 	policy := sourceapp.NewPolicy()
-	policy.Replace([]sourceapp.Permission{{
-		AppID: "com.example.terminal", Mode: sourceapp.ModePastePlain, Origin: sourceapp.OriginUser,
-	}})
 	writer := &recordingWriter{}
 	model := &historyModel{
 		store: store,
 		runtime: &clipboardRuntime{
 			db:         db,
 			images:     storage.NewImageStore(filepath.Join(root, "resources")),
-			service:    &clipboard.Service{DB: db, Writer: writer},
+			service:    &clipboard.Service{DB: db, Writer: writer, SourceApps: policy},
 			sourceApps: policy,
 		},
 	}
 	ctx := context.Background()
-	plain := "rich text"
-	sub := database.SubHTML
-	htmlID, _, err := db.Upsert(ctx, &database.Item{
-		Kind:       database.KindText,
-		SubKind:    &sub,
-		Content:    "<b>rich text</b>",
-		SearchText: &plain,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	for _, payload := range []clipboard.Payload{
+		{Text: "rich text", HTML: "<b>rich text</b>"},
+		{Text: "rich text", RTF: `{\rtf1 rich text}`},
+	} {
+		target = macos.AppInfo{BundleID: source.ID, Name: source.Name}
+		policy.Apply(sourceapp.Permission{AppID: source.ID, Mode: sourceapp.ModePastePlain, Origin: sourceapp.OriginUser})
+		id, captured, err := model.runtime.service.Capture(ctx, payload, source)
+		if err != nil || !captured {
+			t.Fatalf("paste-only rule prevented capture: %v", err)
+		}
+		for _, test := range []struct {
+			mode  sourceapp.Mode
+			plain bool
+		}{
+			{sourceapp.ModePastePlain, true},
+			{sourceapp.ModeCopyPlain, false},
+			{sourceapp.ModeCopyPlain | sourceapp.ModePastePlain, true},
+			{sourceapp.ModeBlockCapture | sourceapp.ModeBlockWake | sourceapp.ModePastePlain, true},
+		} {
+			policy.Apply(sourceapp.Permission{AppID: source.ID, Mode: test.mode, Origin: sourceapp.OriginUser})
+			writer.payload = clipboard.WritePayload{}
+			if _, _, err := model.Activate(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			want := payload
+			if test.plain {
+				want = clipboard.Payload{Text: payload.Text}
+			}
+			if writer.payload.Text != want.Text || writer.payload.HTML != want.HTML || writer.payload.RTF != want.RTF {
+				t.Errorf("mode %v applied the wrong paste formatting", test.mode)
+			}
+			writer.payload = clipboard.WritePayload{}
+			if _, err := model.Copy(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			if writer.payload.HTML != payload.HTML || writer.payload.RTF != payload.RTF {
+				t.Errorf("mode %v changed copying a saved item", test.mode)
+			}
+		}
 
-	if _, _, err := model.Activate(ctx, htmlID); err != nil {
-		t.Fatal(err)
-	}
-	if writer.payload.Text != plain || writer.payload.HTML != "" {
-		t.Errorf("paste into plain-text app = %+v", writer.payload)
-	}
-
-	writer.payload = clipboard.WritePayload{}
-	if _, err := model.Copy(ctx, htmlID); err != nil {
-		t.Fatal(err)
-	}
-	if writer.payload.HTML != "<b>rich text</b>" {
-		t.Errorf("copy action lost rich text = %+v", writer.payload)
-	}
-
-	frontmostApp = func() macos.AppInfo {
-		return macos.AppInfo{BundleID: "com.example.other", Name: "Other"}
-	}
-	writer.payload = clipboard.WritePayload{}
-	if _, _, err := model.Activate(ctx, htmlID); err != nil {
-		t.Fatal(err)
-	}
-	if writer.payload.HTML != "<b>rich text</b>" {
-		t.Errorf("paste into unrestricted app = %+v", writer.payload)
+		target = macos.AppInfo{BundleID: "com.example.other", Name: "Other"}
+		writer.payload = clipboard.WritePayload{}
+		if _, _, err := model.Activate(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		if writer.payload.HTML != payload.HTML || writer.payload.RTF != payload.RTF {
+			t.Error("paste into an unrestricted app inherited the original source rule")
+		}
 	}
 }
 

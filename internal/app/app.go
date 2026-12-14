@@ -67,20 +67,14 @@ func (application *Application) Run(app *core.Scope) {
 		}
 		openSettings = wiring.open
 		hotKeys.openSettings = openSettings
-		sourceAppsChanged := make(chan struct{}, 1)
-		wiring.sourceAppsChanged = sourceAppsChanged
-		stopRunningApps := macos.ObserveRunningApps(func() {
-			select {
-			case sourceAppsChanged <- struct{}{}:
-			default:
-			}
-		})
-		application.nativeCleanup = append(application.nativeCleanup, stopRunningApps)
 		var startErr error
 		runtime, startErr = startClipboard(app, paths, store)
 		if startErr != nil {
 			slog.Error("start clipboard service", "module", "app", "error", startErr)
 		} else {
+			wiring.sourceAppsChanged = runtime.apps.changed
+			stopRunningApps := macos.ObserveRunningApps(runtime.apps.signalChanged)
+			application.nativeCleanup = append(application.nativeCleanup, stopRunningApps)
 			history = newHistoryModel(runtime, store)
 			if model, ok := history.(*historyModel); ok {
 				model.openSettings = wiring.openTab

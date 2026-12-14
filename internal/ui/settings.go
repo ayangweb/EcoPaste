@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
@@ -19,6 +20,14 @@ type SettingsModel interface {
 	Load() presentation.SettingsValues
 	Apply(path string, value any) error
 	SuspendShortcuts(bool)
+}
+
+// The graph keeps the latest selection per app. A worker only waits for the
+// previous write, so closing the window can discard callbacks without losing
+// edits that have already been accepted.
+type sourceAppEdit struct {
+	selection presentation.SettingsAppSelection
+	done      chan struct{}
 }
 
 type settingsTab struct {
@@ -37,16 +46,43 @@ func settingsTabs() []settingsTab {
 	}
 }
 
-// SettingsWindow builds the native settings window.
-func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
-	nativeRef := &core.Ref{}
+// SettingsWindow keeps accepted edits on the application graph across closes.
+// Each mounted settings window owns its native controls and notifications.
+func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core.Node {
+	pending := make(map[string]sourceAppEdit)
+	load := func() presentation.SettingsValues {
+		next := model.Load()
+		if len(pending) == 0 {
+			return next
+		}
+		next.Apps = slices.Clone(next.Apps)
+		for i, entry := range next.Apps {
+			if edit, ok := pending[entry.ID]; ok {
+				next.Apps[i].Mode = edit.selection.Mode
+			}
+		}
+		return next
+	}
+	var active *core.Signal[presentation.SettingsValues]
+	refresh := func() {
+		if active != nil {
+			active.Set(load())
+		}
+	}
 	return func(cx *core.Scope) core.Node {
+		nativeRef := &core.Ref{}
 		ctx := cx.Context()
 		cx.Effect(func() {
 			i18n.Watch(cx)
 			cx.SetTitle(i18n.T(i18n.SettingsWindowTitle))
 		})
-		values := core.NewSignalFunc(cx, model.Load(), nil)
+		values := core.NewSignalFunc(cx, load(), nil)
+		active = values
+		cx.Cleanup(func() {
+			if active == values {
+				active = nil
+			}
+		})
 		if notifier, ok := model.(interface{ SourceAppsChanges() <-chan struct{} }); ok {
 			if changes := notifier.SourceAppsChanges(); changes != nil {
 				cx.Effect(func() {
@@ -55,12 +91,11 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 							select {
 							case <-ctx.Done():
 								return
-							case <-changes:
-								cx.Post(func() {
-									if ctx.Err() == nil {
-										values.Set(model.Load())
-									}
-								})
+							case _, open := <-changes:
+								if !open {
+									return
+								}
+								cx.Post(refresh)
 							}
 						}
 					}()
@@ -69,6 +104,54 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 		}
 		notices := newWindowNotices(cx, nativeRef)
 		selected := core.NewSignal(cx, macos.InitialSettingsTab())
+		apply := func(change presentation.SettingsChange) {
+			owner := cx
+			var previous, done chan struct{}
+			selection, ok := change.Value.(presentation.SettingsAppSelection)
+			if change.Path == presentation.SourceAppModePath && ok {
+				owner = app
+				previous = pending[selection.ID].done
+				done = make(chan struct{})
+				pending[selection.ID] = sourceAppEdit{selection: selection, done: done}
+			}
+			go func() {
+				if previous != nil {
+					<-previous
+				}
+				err := model.Apply(change.Path, change.Value)
+				if done != nil {
+					close(done)
+				}
+				if err != nil && !errors.Is(err, context.Canceled) && ctx.Err() == nil {
+					slog.Error("apply preference setting", "module", "ui.settings", "setting", change.Path, "error", err)
+				}
+				owner.Post(func() {
+					if done != nil {
+						if pending[selection.ID].done != done {
+							return
+						}
+						delete(pending, selection.ID)
+					}
+					refresh()
+					if ctx.Err() != nil {
+						return
+					}
+					shortcutChange := isShortcutPath(change.Path)
+					if err != nil {
+						nativeRef.Command("settingsRejected", nil)
+						notices.failure(settingsFailureTitle(change.Path), err)
+						if shortcutChange {
+							nativeRef.Command("shortcutRejected", change.Path)
+						}
+						return
+					}
+					if shortcutChange {
+						nativeRef.Command("shortcutAccepted", change)
+						model.SuspendShortcuts(false)
+					}
+				})
+			}()
+		}
 		return core.View{
 			Style: core.Style{
 				Width:     core.Pct(100),
@@ -102,35 +185,9 @@ func SettingsWindow(model SettingsModel) func(*core.Scope) core.Node {
 								requestPermission(model, permission, notices)
 							}
 						case "change":
-							change, ok := data.(presentation.SettingsChange)
-							if !ok {
-								return
+							if change, ok := data.(presentation.SettingsChange); ok {
+								apply(change)
 							}
-							shortcutChange := isShortcutPath(change.Path)
-							go func() {
-								err := model.Apply(change.Path, change.Value)
-								if err != nil && !errors.Is(err, context.Canceled) && ctx.Err() == nil {
-									slog.Error("apply preference setting", "module", "ui.settings", "setting", change.Path, "error", err)
-								}
-								cx.Post(func() {
-									if ctx.Err() != nil {
-										return
-									}
-									values.Set(model.Load())
-									if err != nil {
-										nativeRef.Command("settingsRejected", nil)
-										notices.failure(settingsFailureTitle(change.Path), err)
-										if shortcutChange {
-											nativeRef.Command("shortcutRejected", change.Path)
-										}
-										return
-									}
-									if shortcutChange {
-										nativeRef.Command("shortcutAccepted", change)
-										model.SuspendShortcuts(false)
-									}
-								})
-							}()
 						}
 					},
 				},

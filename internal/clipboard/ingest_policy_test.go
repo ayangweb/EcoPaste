@@ -75,29 +75,36 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 		{name: "rtf first", payload: Payload{HTML: "<b>content</b>", RTF: "{\\rtf1 content}", PNG: pngBytes},
 			order: []capture.Kind{capture.RTF}, kind: database.KindText, subKind: database.SubRTF},
 	} {
-		for _, collect := range []bool{false, true} {
+		for _, policy := range []struct {
+			name     string
+			handling settings.SecretHandling
+			mode     sourceapp.Mode
+			collect  bool
+		}{
+			{"global skip", settings.SecretHandlingSkip, sourceapp.ModeAllowed, false},
+			{"global mask", settings.SecretHandlingMask, sourceapp.ModeAllowed, true},
+			{"skip overrides mask", settings.SecretHandlingMask, sourceapp.ModeSkipSensitive, false},
+			{"skip overrides show", settings.SecretHandlingShow, sourceapp.ModeSkipSensitive | sourceapp.ModeBlockWake | sourceapp.ModePastePlain, false},
+		} {
 			for _, sensitive := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s/collect=%t/secret=%t", representation.name, collect, sensitive), func(t *testing.T) {
+				t.Run(fmt.Sprintf("%s/%s/secret=%t", representation.name, policy.name, sensitive), func(t *testing.T) {
 					cfg := settings.Default().Clipboard
-					if collect {
-						cfg.Sensitive.Handling = settings.SecretHandlingMask
-					} else {
-						cfg.Sensitive.Handling = settings.SecretHandlingSkip
-					}
+					cfg.Sensitive.Handling = policy.handling
+					source := SourceApp{ID: "com.example.editor"}
 					resources := t.TempDir()
-					service := &Service{Images: storage.NewImageStore(resources)}
+					service := &Service{Images: storage.NewImageStore(resources), SourceApps: sourceapp.NewPolicy()}
+					service.SourceApps.Apply(sourceapp.Permission{AppID: source.ID, Mode: policy.mode, Origin: sourceapp.OriginUser})
 					service.policy.order = representation.order
 					payload := representation.payload
 					payload.Text = " ordinary text "
 					if sensitive {
 						payload.Text = " \n" + secret + "\n "
 					}
-					source := SourceApp{ID: "com.example.editor"}
 					item, err := service.buildItem(payload, source, cfg)
 					if err != nil {
 						t.Fatal(err)
 					}
-					if sensitive && !collect {
+					if sensitive && !policy.collect {
 						if item != nil {
 							t.Fatal("blocked secret produced an item")
 						}
@@ -135,21 +142,25 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 func TestBuildItemCopyPlainSourceDropsRichText(t *testing.T) {
 	cfg := settings.Default().Clipboard
 	policy := sourceapp.NewPolicy()
-	policy.Replace([]sourceapp.Permission{{
-		AppID: "com.example.editor", Mode: sourceapp.ModeCopyPlain, Origin: sourceapp.OriginUser,
-	}})
+	source := SourceApp{ID: "com.example.editor"}
 	service := &Service{Images: storage.NewImageStore(t.TempDir()), SourceApps: policy}
 	payload := Payload{Text: "plain body", HTML: "<b>plain body</b>", RTF: "{\\rtf1 plain body}"}
 
-	item, err := service.buildItem(payload, SourceApp{ID: "com.example.editor"}, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if item == nil || item.Kind != database.KindText || item.Content != "plain body" || item.SubKind != nil {
-		t.Fatalf("copy-plain item = %+v", item)
+	for _, mode := range []sourceapp.Mode{
+		sourceapp.ModeCopyPlain,
+		sourceapp.ModeCopyPlain | sourceapp.ModePastePlain | sourceapp.ModeBlockWake | sourceapp.ModeSkipSensitive,
+	} {
+		policy.Apply(sourceapp.Permission{AppID: source.ID, Mode: mode, Origin: sourceapp.OriginUser})
+		item, err := service.buildItem(payload, source, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if item == nil || item.Kind != database.KindText || item.Content != payload.Text || item.SubKind != nil {
+			t.Errorf("mode %v did not keep only the plain text", mode)
+		}
 	}
 
-	item, err = service.buildItem(payload, SourceApp{ID: "com.example.other"}, cfg)
+	item, err := service.buildItem(payload, SourceApp{ID: "com.example.other"}, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,12 +168,18 @@ func TestBuildItemCopyPlainSourceDropsRichText(t *testing.T) {
 		t.Fatalf("unrestricted item = %+v", item)
 	}
 
-	image, err := service.buildItem(Payload{PNG: ingestFixturePNG(t)}, SourceApp{ID: "com.example.editor"}, cfg)
+	payload.PNG = ingestFixturePNG(t)
+	image, err := service.buildItem(payload, source, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if image == nil || image.Kind != database.KindImage {
 		t.Fatalf("copy-plain image item = %+v", image)
+	}
+	payload.Files = []string{t.TempDir()}
+	files, err := service.buildItem(payload, source, cfg)
+	if err != nil || files == nil || files.Kind != database.KindFiles {
+		t.Fatalf("copy-plain changed file priority, err=%v", err)
 	}
 }
 

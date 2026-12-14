@@ -38,6 +38,7 @@ type SettingsView struct {
 	appsHost            objc.ID
 	apps                []presentation.SettingsApp
 	appsRowViews        []settingsAppRowView
+	appRules            *settingsAppRulePopover
 	captureTable        objc.ID
 	captureOrder        []string
 	captureUp           objc.ID
@@ -220,6 +221,7 @@ func (v *SettingsView) applyTab(name string) {
 	if v.currentTab == name {
 		return
 	}
+	v.closeSourceAppRules()
 	v.tabs.Send(sel("selectTabViewItemWithIdentifier:"), nsString(name))
 	v.currentTab = name
 	v.resizeWindow(true)
@@ -320,6 +322,9 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 		}
 	}
 	v.lastValues = values
+	if v.appRules != nil && prev.SecretHandling != values.SecretHandling {
+		v.appRules.update(v.apps[v.appRules.row].Mode, values.SecretHandling)
+	}
 }
 
 func selectPopup(field *settingsField, value string) bool {
@@ -373,12 +378,7 @@ func (v *SettingsView) Close() {
 			discardSettingsPopup(field.control)
 		}
 	}
-	for control, owner := range settingsAppControls {
-		if owner.view == v {
-			discardSettingsPopup(control)
-			delete(settingsAppControls, control)
-		}
-	}
+	v.discardSourceAppRows()
 	v.closeShortcutRecorders()
 	v.closeSettingsInfoButtons()
 	v.closeSettingsButtons()

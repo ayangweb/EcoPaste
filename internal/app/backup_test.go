@@ -12,6 +12,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -234,5 +235,57 @@ func TestBackupMergeSyncsLatestAutostartFromWorker(t *testing.T) {
 	}
 	if f.enabled || !slices.Equal(f.calls, []string{"disable", "query"}) {
 		t.Fatalf("backup replayed a stale setting: enabled = %t, calls = %v", f.enabled, f.calls)
+	}
+}
+
+func TestBackupMergeRefreshesSourceAppRulesInOpenSettings(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	const id = "com.example.editor"
+	combined := sourceapp.ModeCopyPlain | sourceapp.ModePastePlain | sourceapp.ModeSkipSensitive
+	_, source, _ := testAppRegistry(t)
+	if err := source.SaveSourceAppPermission(ctx, id, combined, sourceapp.OriginUser); err != nil {
+		t.Fatal(err)
+	}
+	store, err := settings.Open(filepath.Join(root, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(root, "rules.ecopastebak")
+	if _, err := backup.Export(ctx, backup.Source{
+		Database: source, Settings: store.Path(), AppVersion: "2.0.0",
+	}, archive, backup.ExportOptions{Mode: backup.ModePlain}); err != nil {
+		t.Fatal(err)
+	}
+
+	registry, target, icons := testAppRegistry(t)
+	if err := registry.SetPermission(ctx, id, "Editor", sourceapp.ModeBlockWake); err != nil {
+		t.Fatal(err)
+	}
+	runtime := &clipboardRuntime{
+		ctx: ctx, db: target, apps: registry, appIcons: icons,
+		paths: &storage.Paths{Resources: filepath.Join(root, "resources")},
+	}
+	wiring := settingsWiring{runtime: func() *clipboardRuntime { return runtime }, sourceAppsChanged: registry.changed}
+	model := wiring.newModel()
+	if apps := model.loadSourceApps(); len(apps) != 1 || apps[0].Mode != sourceapp.ModeBlockWake {
+		t.Fatalf("initial source rules = %+v", apps)
+	}
+	app, posts := postedScope(t)
+	recordProgressNotices(t)
+	runBackupMerge(app, runtime, archive, "", nil, nil, nil)
+	select {
+	case finish := <-posts:
+		finish()
+	case <-time.After(5 * time.Second):
+		t.Fatal("backup merge did not finish")
+	}
+	select {
+	case <-model.SourceAppsChanges():
+		if apps := model.loadSourceApps(); len(apps) != 1 || apps[0].ID != id || apps[0].Mode != combined {
+			t.Fatalf("merged source rules = %+v", apps)
+		}
+	default:
+		t.Fatal("backup merge did not notify open settings")
 	}
 }

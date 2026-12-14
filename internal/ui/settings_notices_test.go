@@ -28,7 +28,7 @@ func TestSettingsFailureRestoresControlsAndPreservesRepeatedNotices(t *testing.T
 	model := &settingsNoticeModel{err: errors.New("shortcut is already in use")}
 	tree := core.NewTree(cx, core.ApproxTextEngine{})
 	var native core.Native
-	window := SettingsWindow(model)
+	window := SettingsWindow(cx, model)
 	tree.Mount(func(scope *core.Scope) core.Node {
 		root := window(scope).(core.View)
 		native = root.Children[1].(core.Native)
@@ -85,7 +85,7 @@ func TestSettingsCanceledChangeShowsNoError(t *testing.T) {
 	t.Cleanup(cx.Dispose)
 	tree := core.NewTree(cx, core.ApproxTextEngine{})
 	var native core.Native
-	window := SettingsWindow(&settingsNoticeModel{err: context.Canceled})
+	window := SettingsWindow(cx, &settingsNoticeModel{err: context.Canceled})
 	tree.Mount(func(scope *core.Scope) core.Node {
 		root := window(scope).(core.View)
 		native = root.Children[1].(core.Native)

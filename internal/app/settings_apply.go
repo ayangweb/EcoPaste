@@ -5,14 +5,13 @@ import (
 	"strconv"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 // settingsCommands are actions settings controls trigger directly rather
 // than by writing a value into settings.json.
 var settingsCommands = map[string]func(*settingsModel, any) error{
-	"sourceApps.mode": func(m *settingsModel, value any) error {
-		return m.applySourceAppMode(value)
-	},
+	presentation.SourceAppModePath: (*settingsModel).applySourceAppMode,
 	"shortcuts.openClipboard": func(m *settingsModel, value any) error {
 		return m.applyShortcut("shortcuts.openClipboard", value)
 	},

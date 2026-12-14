@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
@@ -377,6 +379,40 @@ func TestAppRegistryResetRestoresSeededDefaults(t *testing.T) {
 	}
 	if _, ok := registry.permissions.PermissionFor("com.example.blocked"); ok {
 		t.Error("policy kept a user permission after reset")
+	}
+}
+
+func TestAppRegistryConcurrentRuleChangesMatchDatabase(t *testing.T) {
+	registry, db, _ := testAppRegistry(t)
+	registry.icons.load = func(string) []byte { return nil }
+	ctx := t.Context()
+	for range 8 {
+		var changes sync.WaitGroup
+		for _, mode := range []sourceapp.Mode{
+			sourceapp.ModeBlockCapture | sourceapp.ModeBlockWake,
+			sourceapp.ModeCopyPlain | sourceapp.ModePastePlain,
+		} {
+			changes.Go(func() {
+				if err := registry.SetPermission(ctx, "com.example.editor", "Editor", mode); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		for _, update := range []func(context.Context) error{registry.ResetPermissions, registry.ReloadPermissions} {
+			changes.Go(func() {
+				if err := update(ctx); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		changes.Wait()
+		stored, err := db.ListSourceAppPermissions(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if active := registry.permissions.Permissions(); !slices.Equal(active, stored) {
+			t.Fatalf("active permissions = %v, stored = %v", active, stored)
+		}
 	}
 }
 

@@ -144,8 +144,8 @@ func (m *settingsModel) notifyChanged() {
 	}
 }
 
-// SourceAppsChanges reports launches and quits so an open settings window can
-// re-check the running applications shown in the source-app list.
+// SourceAppsChanges refreshes an open settings window after an application
+// launches or quits, or a backup merge replaces stored rules.
 func (m *settingsModel) SourceAppsChanges() <-chan struct{} {
 	return m.sourceAppsChanged
 }

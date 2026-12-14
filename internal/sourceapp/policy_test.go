@@ -84,46 +84,66 @@ func TestPolicyKeepsAllowedUserRecord(t *testing.T) {
 	}
 }
 
-func TestModeTextRoundTripsAndRejectsUnknownValues(t *testing.T) {
-	modes := []Mode{
-		ModeAllowed,
-		ModeBlockCapture,
-		ModeBlockWake,
-		ModeBlockCaptureAndWake,
-		ModeCopyPlain,
-		ModePastePlain,
-		ModeSkipSensitive,
-		ModeBlockCapture | ModeCopyPlain,
-		ModeCopyPlain | ModePastePlain | ModeSkipSensitive,
-	}
-	for _, mode := range modes {
-		text := mode.String()
-		parsed, ok := ParseMode(text)
-		if !ok || parsed != mode {
-			t.Errorf("mode %v wrote %q and parsed as %v (ok = %v)", mode, text, parsed, ok)
+func TestModeCombinations(t *testing.T) {
+	valid := 0
+	for mode := Mode(0); mode <= allModeFlags; mode++ {
+		conflict := mode.Has(ModeBlockCapture) && (mode.Has(ModeCopyPlain) || mode.Has(ModeSkipSensitive))
+		parsed, ok := ParseMode(mode.String())
+		if IsMode(mode) == conflict || ok == conflict || ok && parsed != mode {
+			t.Errorf("mode %05b: conflict=%v parsed=%05b ok=%v", mode, conflict, parsed, ok)
+		}
+		if conflict {
+			continue
+		}
+		valid++
+		for _, flag := range modeFlags {
+			for _, enable := range []bool{false, true} {
+				next := mode.WithRule(flag.mode, enable)
+				if !IsMode(next) {
+					t.Errorf("mode %05b setting %s to %t yielded %05b", mode, flag.name, enable, next)
+				}
+			}
 		}
 	}
-	for _, value := range []string{"", "silent", "blockCapture+", "+blockWake", "allowed+blockWake"} {
+	if valid != 20 {
+		t.Errorf("valid selections = %d, want 20", valid)
+	}
+	for _, value := range []string{"", "silent", "blockCapture+", "+blockWake", "allowed+blockWake", "copyPlain+copyPlain", "pastePlain+copyPlain", "blockCapture+blockWake"} {
 		if _, ok := ParseMode(value); ok {
-			t.Errorf("ParseMode(%q) accepted an unknown mode", value)
-		}
-	}
-}
-
-func TestIsModeAcceptsCombinationsAndRejectsUnknownBits(t *testing.T) {
-	for _, mode := range []Mode{
-		ModeAllowed,
-		ModeBlockCaptureAndWake,
-		ModeBlockWake | ModeCopyPlain | ModePastePlain,
-		ModeBlockCapture | ModeBlockWake | ModeCopyPlain | ModePastePlain | ModeSkipSensitive,
-	} {
-		if !IsMode(mode) {
-			t.Errorf("IsMode(%v) = false", mode)
+			t.Errorf("ParseMode(%q) accepted an invalid value", value)
 		}
 	}
 	for _, mode := range []Mode{1 << 5, 1 << 6, ModeBlockCapture | 1<<7} {
 		if IsMode(mode) {
-			t.Errorf("IsMode(%v) = true", mode)
+			t.Errorf("IsMode(%08b) = true", mode)
 		}
+	}
+}
+
+func TestModeBlockCaptureHasPriority(t *testing.T) {
+	independent := ModeBlockWake | ModePastePlain
+	mode := independent | ModeCopyPlain | ModeSkipSensitive
+	blocked := mode.WithRule(ModeBlockCapture, true)
+	if blocked != independent|ModeBlockCapture {
+		t.Fatalf("blocked mode = %v", blocked)
+	}
+	for _, rule := range []Mode{ModeCopyPlain, ModeSkipSensitive} {
+		if !blocked.DisabledRules().Has(rule) || blocked.WithRule(rule, true) != blocked {
+			t.Errorf("rule %v could override blocked capture", rule)
+		}
+	}
+	if got := blocked.WithRule(ModeBlockCapture, false); got != independent || got.DisabledRules() != 0 {
+		t.Errorf("unblocked mode = %v", got)
+	}
+	policy := NewPolicy()
+	permission := Permission{AppID: "app", Mode: mode | ModeBlockCapture, Origin: OriginUser}
+	policy.Replace([]Permission{permission})
+	if policy.ModeFor("app") != blocked {
+		t.Error("loading redundant capture rules weakened the policy")
+	}
+	permission.AppID = "second"
+	policy.Apply(permission)
+	if policy.ModeFor("second") != blocked {
+		t.Error("applying redundant capture rules weakened the policy")
 	}
 }

@@ -36,9 +36,8 @@ const (
 	ModeBlockCaptureAndWake Mode = ModeBlockCapture | ModeBlockWake
 )
 
-// modeFlags lists every known flag with the name used in storage and in the
-// settings window.
-var modeFlags = []struct {
+// The order of the flags defines the canonical persisted spelling.
+var modeFlags = [...]struct {
 	mode Mode
 	name string
 }{
@@ -50,14 +49,36 @@ var modeFlags = []struct {
 }
 
 // allModeFlags is the mask of every known bit.
-var allModeFlags = ModeBlockCapture | ModeBlockWake | ModeCopyPlain | ModePastePlain | ModeSkipSensitive
+const allModeFlags = ModeBlockCapture | ModeBlockWake | ModeCopyPlain | ModePastePlain | ModeSkipSensitive
 
 // modeNameSeparator joins combined flags in their stored text form.
 const modeNameSeparator = "+"
 
-// Has reports whether mode has every flag in flag set.
+// Has reports whether all the requested flags are set.
 func (m Mode) Has(flag Mode) bool {
-	return m&flag == flag
+	return flag != 0 && m&flag == flag
+}
+
+// DisabledRules are the capture options that have no effect when history
+// is disabled. Pasting into the app and opening the panel remain independent.
+func (m Mode) DisabledRules() Mode {
+	if m.Has(ModeBlockCapture) {
+		return ModeCopyPlain | ModeSkipSensitive
+	}
+	return ModeAllowed
+}
+
+// WithRule applies a single checkbox change. A stale click on a disabled
+// option must never re-enable capture.
+func (m Mode) WithRule(rule Mode, enabled bool) Mode {
+	if rule == 0 || rule&(rule-1) != 0 || rule&^allModeFlags != 0 {
+		return m
+	}
+	if !enabled {
+		return m &^ rule
+	}
+	next := m | rule
+	return next &^ next.DisabledRules()
 }
 
 // String returns the stable text form used by SQLite and the settings window.
@@ -66,18 +87,8 @@ func (m Mode) String() string {
 	switch m {
 	case ModeAllowed:
 		return "allowed"
-	case ModeBlockCapture:
-		return "blockCapture"
-	case ModeBlockWake:
-		return "blockWake"
 	case ModeBlockCaptureAndWake:
 		return "blockCaptureAndWake"
-	case ModeCopyPlain:
-		return "copyPlain"
-	case ModePastePlain:
-		return "pastePlain"
-	case ModeSkipSensitive:
-		return "skipSensitive"
 	}
 	names := make([]string, 0, len(modeFlags))
 	for _, flag := range modeFlags {
@@ -102,12 +113,15 @@ func ParseMode(value string) (Mode, bool) {
 		return ModeAllowed, false
 	}
 	mode := ModeAllowed
-	for _, part := range strings.Split(value, modeNameSeparator) {
+	for part := range strings.SplitSeq(value, modeNameSeparator) {
 		flag, ok := flagByName(part)
-		if !ok {
+		if !ok || mode.Has(flag) {
 			return ModeAllowed, false
 		}
 		mode |= flag
+	}
+	if !IsMode(mode) || mode.String() != value {
+		return ModeAllowed, false
 	}
 	return mode, true
 }
@@ -121,10 +135,9 @@ func flagByName(name string) (Mode, bool) {
 	return ModeAllowed, false
 }
 
-// IsMode reports whether mode only contains known flags. ModeAllowed is the
-// empty set and is valid.
+// IsMode validates a complete selection before it is saved or imported.
 func IsMode(mode Mode) bool {
-	return mode&^allModeFlags == 0
+	return mode&^allModeFlags == 0 && mode&mode.DisabledRules() == 0
 }
 
 // Origin records who owns the stored permission. A system row is seeded by

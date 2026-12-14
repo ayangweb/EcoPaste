@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -13,9 +14,8 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
-// sourceApp is one row in the source-app settings list. Mode and Origin are
-// empty for applications that only happen to be running and have no stored
-// permission.
+// A running application without stored rules has an empty Origin. An explicit
+// user choice can also allow everything, but keeps its row after the app quits.
 type sourceApp struct {
 	ID       string
 	Name     string
@@ -27,6 +27,9 @@ type sourceApp struct {
 // appRegistry merges stored source-app permissions with the applications that
 // are running now, and owns icon extraction for apps added from disk.
 type appRegistry struct {
+	// Keep each database change and its policy update in the same order.
+	permissionMu sync.Mutex
+	changed      chan struct{}
 	db           *database.DB
 	icons        *appIconCache
 	iconStore    *storage.AppIconStore
@@ -49,8 +52,16 @@ func newAppRegistry(db *database.DB, store *storage.AppIconStore, icons *appIcon
 	}
 	return &appRegistry{
 		db: db, icons: icons, iconStore: store, permissions: permissions, excluded: excluded,
+		changed: make(chan struct{}, 1),
 		running: macos.RunningApps, resolve: macos.ResolveApp,
 		pathForID: macos.AppPathForBundleID, iconFromPath: macos.AppIconForPath,
+	}
+}
+
+func (r *appRegistry) signalChanged() {
+	select {
+	case r.changed <- struct{}{}:
+	default:
 	}
 }
 
@@ -156,9 +167,11 @@ func (r *appRegistry) isExcluded(id string) bool {
 // "allowed" never deletes an existing row: the origin changes to user so a
 // deliberate allowance stays distinguishable from a seeded default.
 func (r *appRegistry) SetPermission(ctx context.Context, id, name string, mode sourceapp.Mode) error {
-	if id == "" || !sourceapp.IsMode(mode) || r.isExcluded(id) {
+	if !sourceapp.IsMode(mode) || r.isExcluded(id) {
 		return i18n.Error(i18n.ErrorInvalidSourceApp)
 	}
+	r.permissionMu.Lock()
+	defer r.permissionMu.Unlock()
 	if _, exists := r.permissions.PermissionFor(id); !exists && mode == sourceapp.ModeAllowed {
 		return nil
 	}
@@ -176,6 +189,8 @@ func (r *appRegistry) SetPermission(ctx context.Context, id, name string, mode s
 // Metadata that only existed for a removed permission is cleaned up when no
 // history row references it.
 func (r *appRegistry) ResetPermissions(ctx context.Context) error {
+	r.permissionMu.Lock()
+	defer r.permissionMu.Unlock()
 	defaults := sourceapp.Defaults()
 	removed, err := r.db.ResetSourceAppPermissions(ctx, defaults)
 	if err != nil {
@@ -193,6 +208,8 @@ func (r *appRegistry) ResetPermissions(ctx context.Context) error {
 // ReloadPermissions refreshes the policy after an out-of-band database change,
 // such as merging a backup.
 func (r *appRegistry) ReloadPermissions(ctx context.Context) error {
+	r.permissionMu.Lock()
+	defer r.permissionMu.Unlock()
 	permissions, err := r.db.ListSourceAppPermissions(ctx)
 	if err != nil {
 		return err

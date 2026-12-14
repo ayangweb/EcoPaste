@@ -1,9 +1,15 @@
 package ui
 
 import (
+	"errors"
+	"slices"
 	"testing"
+	"testing/synctest"
 
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 func TestSettingsNavigationHasLocalizedNativePages(t *testing.T) {
@@ -23,4 +29,115 @@ func TestSettingsNavigationHasLocalizedNativePages(t *testing.T) {
 			t.Errorf("settings tab %q has no icon", name)
 		}
 	}
+}
+
+type settingsAppModel struct {
+	settingsNoticeModel
+	changes chan struct{}
+	results chan error
+	writes  []sourceapp.Mode
+	saved   sourceapp.Mode
+}
+
+func (m *settingsAppModel) SourceAppsChanges() <-chan struct{} { return m.changes }
+
+func (m *settingsAppModel) Load() presentation.SettingsValues {
+	return presentation.SettingsValues{Apps: []presentation.SettingsApp{{ID: "editor", Mode: m.saved}}}
+}
+
+func (m *settingsAppModel) Apply(_ string, value any) error {
+	selection := value.(presentation.SettingsAppSelection)
+	m.writes = append(m.writes, selection.Mode)
+	if err := <-m.results; err != nil {
+		return err
+	}
+	m.saved = selection.Mode
+	return nil
+}
+
+func TestSettingsSourceAppEditsStayOrderedAcrossRefreshAndClose(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		posts := make(chan func(), 8)
+		cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { posts <- fn }})
+		defer cx.Dispose()
+		model := &settingsAppModel{changes: make(chan struct{}, 1), results: make(chan error, 4)}
+		defer close(model.results)
+		window := SettingsWindow(cx, model)
+		var native core.Native
+		mount := func() *core.Scope {
+			windowScope := cx.Child()
+			tree := core.NewTree(windowScope, core.ApproxTextEngine{})
+			tree.Mount(func(scope *core.Scope) core.Node {
+				root := window(scope).(core.View)
+				native = root.Children[1].(core.Native)
+				return root
+			})
+			tree.Commit()
+			return windowScope
+		}
+		current := mount()
+		change := func(mode sourceapp.Mode) {
+			native.OnEvent("change", presentation.SettingsChange{
+				Path:  presentation.SourceAppModePath,
+				Value: presentation.SettingsAppSelection{ID: "editor", Mode: mode},
+			})
+			synctest.Wait()
+		}
+		visible := func() sourceapp.Mode {
+			return native.PropsFunc()["values"].(presentation.SettingsValues).Apps[0].Mode
+		}
+		first := sourceapp.ModeCopyPlain
+		both := first | sourceapp.ModePastePlain
+		change(first)
+		change(both)
+		if !slices.Equal(model.writes, []sourceapp.Mode{first}) {
+			t.Fatalf("writes while first save is blocked = %v", model.writes)
+		}
+		model.changes <- struct{}{}
+		runHistoryPost(t, posts)
+		if visible() != both {
+			t.Fatal("app-list refresh replaced a pending selection")
+		}
+		model.results <- nil
+		runHistoryPost(t, posts)
+		if visible() != both {
+			t.Fatal("first save replaced a newer selection")
+		}
+		model.results <- errors.New("save failed")
+		runHistoryPost(t, posts)
+		if visible() != first {
+			t.Fatal("failed save did not restore the persisted rules")
+		}
+
+		change(both)
+		current.Dispose()
+		current = mount()
+		if visible() != both {
+			t.Fatal("reopening before the save completed lost the pending selection")
+		}
+		change(sourceapp.ModeAllowed)
+		if !slices.Equal(model.writes, []sourceapp.Mode{first, both, both}) {
+			t.Fatalf("a reopened window overtook a pending edit: %v", model.writes)
+		}
+		model.results <- nil
+		runHistoryPost(t, posts)
+		current.Dispose()
+		current = mount()
+		if visible() != sourceapp.ModeAllowed {
+			t.Fatal("the previous window overwrote the most recent choice")
+		}
+		model.results <- errors.New("rejected after close")
+		runHistoryPost(t, posts)
+		if visible() != both {
+			t.Fatal("reopened window did not recover the last saved selection")
+		}
+		change(sourceapp.ModeAllowed)
+		current.Dispose()
+		model.results <- nil
+		runHistoryPost(t, posts)
+		synctest.Wait()
+		if model.saved != sourceapp.ModeAllowed || !slices.Equal(model.writes, []sourceapp.Mode{first, both, both, sourceapp.ModeAllowed, sourceapp.ModeAllowed}) {
+			t.Fatalf("writes after window closed = %v, saved %v", model.writes, model.saved)
+		}
+	})
 }

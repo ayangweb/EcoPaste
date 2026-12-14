@@ -237,6 +237,9 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 				}
 				notice.Update(macos.Notice{Kind: kind, Title: i18n.T(i18n.BackupMergedDoneTitle), Message: summary})
 			}
+			if runtime.apps != nil {
+				runtime.apps.signalChanged()
+			}
 			runtime.Signal()
 		},
 	})

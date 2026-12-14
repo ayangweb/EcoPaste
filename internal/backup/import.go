@@ -181,6 +181,10 @@ func openSnapshot(ctx context.Context, root string) (*database.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T(i18n.BackupOpenDatabase), err)
 	}
+	if _, err := db.ListSourceAppPermissions(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf(i18n.T(i18n.BackupOpenDatabase), err)
+	}
 	return db, nil
 }
 

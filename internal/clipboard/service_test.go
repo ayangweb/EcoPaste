@@ -131,13 +131,14 @@ func TestCaptureDetailedDistinguishesNewAndRepeatedContent(t *testing.T) {
 func TestBlockCaptureAppsAreNotCaptured(t *testing.T) {
 	cfg := settings.Default().Clipboard
 	svc, db, _ := testService(t, cfg)
-	svc.SourceApps = sourceapp.NewPolicy()
 	svc.SourceApps.Replace([]sourceapp.Permission{
 		{AppID: "com.example.blockCapture", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginUser},
-		{AppID: "com.example.blockBoth", Mode: sourceapp.ModeBlockCaptureAndWake, Origin: sourceapp.OriginUser},
+		{AppID: "com.example.blockBoth", Mode: sourceapp.ModeBlockCapture | sourceapp.ModeBlockWake, Origin: sourceapp.OriginUser},
+		{AppID: "com.example.blockWake", Mode: sourceapp.ModeBlockWake, Origin: sourceapp.OriginUser},
+		{AppID: "com.example.pasteOnly", Mode: sourceapp.ModeBlockCapture | sourceapp.ModePastePlain, Origin: sourceapp.OriginUser},
 	})
 	ctx := context.Background()
-	for _, id := range []string{"com.example.blockCapture", "com.example.blockBoth"} {
+	for _, id := range []string{"com.example.blockCapture", "com.example.blockBoth", "com.example.pasteOnly"} {
 		if _, changed, err := svc.Capture(ctx, Payload{Text: "secret"}, SourceApp{ID: id}); err != nil || changed {
 			t.Errorf("%s: changed = %v err = %v", id, changed, err)
 		}
@@ -211,6 +212,25 @@ func TestSecretCapturePolicy(t *testing.T) {
 	}
 	if !item.IsSensitive {
 		t.Error("secret was not marked sensitive")
+	}
+
+	source := SourceApp{ID: "com.example.editor", Name: "Editor"}
+	svc.SourceApps.Apply(sourceapp.Permission{
+		AppID: source.ID, Mode: sourceapp.ModeSkipSensitive | sourceapp.ModeCopyPlain, Origin: sourceapp.OriginUser,
+	})
+	if _, changed, err := svc.Capture(ctx, Payload{Text: secret, HTML: "<b>content</b>"}, source); err != nil || changed {
+		t.Fatalf("source rule allowed a sensitive repeat: changed=%v err=%v", changed, err)
+	}
+	after, err := db.FindByID(ctx, id)
+	if err != nil || after == nil || after.UseCount != item.UseCount || !after.UpdatedAt.Equal(item.UpdatedAt) {
+		t.Fatalf("skipped repeat changed history: %v", err)
+	}
+	cfg.Sensitive.Handling = settings.SecretHandlingSkip
+	svc.SourceApps.Apply(sourceapp.Permission{
+		AppID: source.ID, Mode: sourceapp.ModeCopyPlain | sourceapp.ModeBlockWake, Origin: sourceapp.OriginUser,
+	})
+	if _, changed, err := svc.Capture(ctx, Payload{Text: secret}, source); err != nil || changed {
+		t.Fatalf("source rules overrode global skip: changed=%v err=%v", changed, err)
 	}
 }
 

@@ -23,12 +23,8 @@ func (m *settingsModel) loadSourceApps() []presentation.SettingsApp {
 		if app.IconFile != nil && m.appIconPath != nil {
 			iconPath = m.appIconPath(*app.IconFile)
 		}
-		mode := app.Mode
-		if !sourceapp.IsMode(mode) {
-			mode = sourceapp.ModeAllowed
-		}
 		out = append(out, presentation.SettingsApp{
-			ID: app.ID, Name: app.Name, IconPath: iconPath, Mode: mode,
+			ID: app.ID, Name: app.Name, IconPath: iconPath, Mode: app.Mode,
 		})
 	}
 	return out
@@ -39,10 +35,7 @@ func (m *settingsModel) loadSourceApps() []presentation.SettingsApp {
 // user origin instead of looking like a seeded default.
 func (m *settingsModel) applySourceAppMode(value any) error {
 	selection, ok := value.(presentation.SettingsAppSelection)
-	if !ok || selection.ID == "" {
-		return i18n.Error(i18n.ErrorInvalidSourceApp)
-	}
-	if !sourceapp.IsMode(selection.Mode) || m.setSourceAppMode == nil {
+	if !ok || selection.ID == "" || !sourceapp.IsMode(selection.Mode) || m.setSourceAppMode == nil {
 		return i18n.Error(i18n.ErrorInvalidSourceApp)
 	}
 	return m.setSourceAppMode(selection.ID, selection.Name, selection.Mode)

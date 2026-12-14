@@ -16,9 +16,10 @@ func TestSettingsModelAppliesSourceAppMode(t *testing.T) {
 	}
 	model := newSettingsModel(store)
 	icon := "icon.png"
+	combined := sourceapp.ModeBlockWake | sourceapp.ModeCopyPlain | sourceapp.ModePastePlain | sourceapp.ModeSkipSensitive
 	model.listSourceApps = func() ([]sourceApp, error) {
 		return []sourceApp{
-			{ID: "com.example.a", Name: "A", IconFile: &icon, Mode: sourceapp.ModeBlockCapture},
+			{ID: "com.example.a", Name: "A", IconFile: &icon, Mode: combined},
 			{ID: "com.example.b", Name: "B", Mode: sourceapp.ModeBlockWake},
 			{ID: "com.apple.Passwords", Name: "Passwords", Mode: sourceapp.ModeBlockCapture},
 		}, nil
@@ -30,18 +31,18 @@ func TestSettingsModelAppliesSourceAppMode(t *testing.T) {
 		return nil
 	}
 
-	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
-		ID: "com.example.a", Name: "A", Mode: sourceapp.ModeBlockCaptureAndWake,
+	if err := model.Apply(presentation.SourceAppModePath, presentation.SettingsAppSelection{
+		ID: "com.example.a", Name: "A", Mode: combined,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
+	if err := model.Apply(presentation.SourceAppModePath, presentation.SettingsAppSelection{
 		ID: "com.example.b", Name: "B", Mode: sourceapp.ModeAllowed,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if len(applied) != 2 || applied[0].AppID != "com.example.a" ||
-		applied[0].Mode != sourceapp.ModeBlockCaptureAndWake ||
+		applied[0].Mode != combined ||
 		applied[1].AppID != "com.example.b" || applied[1].Mode != sourceapp.ModeAllowed {
 		t.Fatalf("applied = %+v", applied)
 	}
@@ -54,7 +55,7 @@ func TestSettingsModelAppliesSourceAppMode(t *testing.T) {
 	for _, app := range values.Apps {
 		byID[app.ID] = app
 	}
-	if got := byID["com.example.a"]; got.Mode != sourceapp.ModeBlockCapture ||
+	if got := byID["com.example.a"]; got.Mode != combined ||
 		got.IconPath != "/icons/icon.png" {
 		t.Errorf("A = %+v", got)
 	}
@@ -74,10 +75,16 @@ func TestSettingsModelRejectsUnknownSourceAppMode(t *testing.T) {
 		calls++
 		return nil
 	}
-	if err := model.Apply("sourceApps.mode", presentation.SettingsAppSelection{
-		ID: "com.example.a", Mode: sourceapp.Mode(1 << 7),
-	}); err == nil {
-		t.Fatal("expected an invalid mode error")
+	for _, mode := range []sourceapp.Mode{
+		1 << 7,
+		sourceapp.ModeBlockCapture | sourceapp.ModeCopyPlain,
+		sourceapp.ModeBlockCapture | sourceapp.ModeSkipSensitive | sourceapp.ModePastePlain,
+	} {
+		if err := model.Apply(presentation.SourceAppModePath, presentation.SettingsAppSelection{
+			ID: "com.example.a", Mode: mode,
+		}); err == nil {
+			t.Errorf("accepted invalid rule set %b", mode)
+		}
 	}
 	if calls != 0 {
 		t.Fatalf("invalid mode reached the permission store %d times", calls)

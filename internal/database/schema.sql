@@ -13,16 +13,14 @@ CREATE TABLE clipboard_apps (
     updated_at  TEXT    NOT NULL
 );
 
--- One row per application whose clipboard handling was configured. Origin
--- separates permissions seeded by the app from choices the user made.
+-- Source app rule combinations are validated by sourceapp.ParseMode.
+-- Origin separates seeded permissions from choices the user made.
 CREATE TABLE clipboard_app_permissions (
     app_id     TEXT    PRIMARY KEY,
     mode       TEXT    NOT NULL,
     origin     TEXT    NOT NULL,
     created_at TEXT    NOT NULL,
     updated_at TEXT    NOT NULL,
-    -- Mode text is validated by sourceapp.IsMode; flags combine freely, so an
-    -- exhaustive SQL CHECK list is not practical.
     CHECK (origin IN ('system', 'user'))
 );
 

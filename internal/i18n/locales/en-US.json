@@ -433,16 +433,27 @@
       "version": "Version"
     },
     "apps": {
-      "intro": "“Don’t Capture” excludes copies from that app. “Disable Panel Shortcut” prevents the panel from opening with its global shortcut while the app is active. Both restrictions can apply. “Copy as Plain Text” records formatted copies from that app as plain text, and “Paste as Plain Text” pastes into it without rich formatting. macOS password managers are excluded from capture by default; other apps are unrestricted.",
+      "intro": "Click the button next to an app to select one or more rules. Clear all selections for unrestricted access. Capture is off by default for Passwords and Keychain Access.",
       "mode": {
         "allowed": "Unrestricted",
         "blockCapture": "Don’t Capture",
         "blockWake": "Disable Panel Shortcut",
-        "blockCaptureAndWake": "Don’t Capture & Disable Shortcut",
         "copyPlain": "Copy as Plain Text",
-        "pastePlain": "Paste as Plain Text"
+        "pastePlain": "Paste as Plain Text",
+        "skipSensitive": "Skip Sensitive Content"
       },
-      "modeA11y": "Clipboard and panel behavior for %s",
+      "modeA11y": "Clipboard rules for %s",
+      "ruleCount": "%d rules",
+      "rulePopoverHelp": "Copy rules apply to history. Paste rules apply when you paste into this app from the panel.",
+      "ruleGlobalSkip": "Global settings already skip sensitive content. This rule stays in effect if they change.",
+      "ruleCaptureConflict": "Turn off “Don’t Capture” to set the copy format and sensitive content rules.",
+      "ruleHelp": {
+        "blockCapture": "Keep everything copied from this app out of history.",
+        "blockWake": "The panel shortcut will not open the panel while this app is in front.",
+        "copyPlain": "Formatted copies from this app are stored as plain text in history.",
+        "pastePlain": "Remove formatting when pasting rich text into this app from the panel.",
+        "skipSensitive": "Skip detected sensitive content from this app even if global settings allow it."
+      },
       "section": "Source Apps"
     },
     "capture": {

@@ -76,9 +76,6 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 	if s.Settings != nil {
 		cfg = s.Settings()
 	}
-	if source.ID != "" && s.SourceApps != nil && s.SourceApps.BlocksCapture(source.ID) {
-		return "", false, false, nil
-	}
 	item, err := s.buildItem(payload, source, cfg)
 	if err != nil {
 		return "", false, false, err
@@ -102,15 +99,19 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 }
 
 func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, error) {
-	policy := s.capturePolicy(cfg)
-	collectSecrets := cfg.Sensitive.CollectsSecrets()
+	mode := s.SourceApps.ModeFor(source.ID)
+	if mode.Has(sourceapp.ModeBlockCapture) {
+		return nil, nil
+	}
+	collectSecrets := cfg.Sensitive.CollectsSecrets() && !mode.Has(sourceapp.ModeSkipSensitive)
 	plain := strings.TrimSpace(payload.Text)
 	// Block the whole snapshot before writing images or choosing a representation.
 	if !collectSecrets && ContainsSecret(plain) {
 		return nil, nil
 	}
+	policy := s.capturePolicy(cfg)
 	order := policy.order
-	if source.ID != "" && s.SourceApps != nil && s.SourceApps.CopyPlain(source.ID) {
+	if mode.Has(sourceapp.ModeCopyPlain) {
 		order = plainTextOrder(order)
 	}
 	for _, kind := range order {

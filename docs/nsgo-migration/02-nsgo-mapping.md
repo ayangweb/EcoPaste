@@ -441,7 +441,7 @@ SQLite + resources + settings
 
 ### 7.5 状态与持久化边界
 
-- **SQLite**：历史、分组、来源应用元数据、来源应用权限、文件图标缓存。唯一业务数据源。`clipboard_app_permissions` 以 `mode` + `origin` 保存每个已配置应用的处理方式；`mode` 取值为 `allowed`、`blockCapture`、`blockWake`、`blockCaptureAndWake`、`copyPlain`、`pastePlain`，单行内互斥。`copyPlain` 在采集时去掉该应用复制内容的 HTML/RTF 表示，`pastePlain` 在向该应用粘贴时只写纯文本；文件和图片仍按原表示保留。`origin` 区分应用初始化写入的 `system` 默认与用户主动选择的 `user`，选择「不限制」只更新记录，不删除。启动时写入 macOS 密码管理类默认权限；1.x `filters.excludedAppIds` 通过一次性导入写入用户 `blockCapture` 记录，其他旧设置规则不迁移、不识别。Settings 不读写来源应用权限。
+- **SQLite**：历史、分组、来源应用元数据和权限、文件图标缓存的唯一业务数据源。`clipboard_app_permissions` 每个应用一行。`mode` 按固定顺序用 `+` 连接 `blockCapture`、`blockWake`、`copyPlain`、`pastePlain`、`skipSensitive` 中有效的规则。空集写为 `allowed`，仅前两项同时启用时写为 `blockCaptureAndWake`。已有六种取值直接读取。写入触发原单选约束时，在同一事务内核对表结构、重建权限表并重试，保留其他记录及时间戳。`origin` 区分 `system` 默认和 `user` 选择，清空已配置规则后保留用户记录。启动时为 macOS「密码」和「钥匙串访问」补齐默认「不记录」权限。1.x 一次性导入仅将 `filters.excludedAppIds` 写为用户 `blockCapture` 记录。
 - **settings.json**：用户偏好。Go struct + JSON patch，保持 camelCase；不再保存来源应用权限。设置列表只展示已有权限记录的应用与当前正在运行的应用（排除 EcoPaste 自身），应用退出且没有保留配置时在下一次刷新中消失。
 - **NSGo signals**：当前窗口的 UI 状态（搜索词、选中项、滚动位置、加载状态）。
 - **`core.Storage`**：只放小型 UI 状态（如上次窗口选择），不要放历史。

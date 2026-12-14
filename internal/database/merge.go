@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
 // MergeResult reports how a backup merge changed the current database.
@@ -97,29 +99,11 @@ func mergeApps(ctx context.Context, tx *sql.Tx, backup *DB) error {
 }
 
 func mergeSourceAppPermissions(ctx context.Context, tx *sql.Tx, backup *DB) error {
-	rows, err := backup.sql.QueryContext(ctx, `SELECT app_id, mode, origin,
-		created_at, updated_at FROM clipboard_app_permissions`)
+	err := backup.readPermissions(ctx, func(permission sourceapp.Permission, created, updated string) error {
+		return writePermission(ctx, tx, upsertPermission, permission, created, updated)
+	})
 	if err != nil {
-		return fmt.Errorf("read backup source app permissions: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, mode, origin, createdAt, updatedAt string
-		if err := rows.Scan(&id, &mode, &origin, &createdAt, &updatedAt); err != nil {
-			return fmt.Errorf("scan backup source app permission: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO clipboard_app_permissions
-			(app_id, mode, origin, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT(app_id) DO UPDATE SET
-				mode = excluded.mode,
-				origin = excluded.origin,
-				updated_at = excluded.updated_at`,
-			id, mode, origin, createdAt, updatedAt); err != nil {
-			return fmt.Errorf("merge backup source app permission: %w", err)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("read backup source app permissions: %w", err)
+		return fmt.Errorf("merge backup source app permissions: %w", err)
 	}
 	return nil
 }

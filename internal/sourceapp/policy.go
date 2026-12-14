@@ -25,6 +25,7 @@ func (p *Policy) Replace(permissions []Permission) {
 	}
 	next := make(map[string]Permission, len(permissions))
 	for _, permission := range permissions {
+		permission.Mode &^= permission.Mode.DisabledRules()
 		if permission.AppID == "" || !IsMode(permission.Mode) {
 			continue
 		}
@@ -37,6 +38,7 @@ func (p *Policy) Replace(permissions []Permission) {
 
 // Apply records one changed permission without a full reload.
 func (p *Policy) Apply(permission Permission) {
+	permission.Mode &^= permission.Mode.DisabledRules()
 	if p == nil || permission.AppID == "" || !IsMode(permission.Mode) {
 		return
 	}

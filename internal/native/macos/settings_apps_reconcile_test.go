@@ -3,11 +3,11 @@
 package macos
 
 import (
-	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"slices"
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -53,9 +53,10 @@ func TestSettingsSourceAppsKeepOwnedCopy(t *testing.T) {
 				}
 				continue
 			}
-			popup := view.appsRowViews[1].popup
-			popup.Send(sel("selectItemAtIndex:"), int64(3))
-			settingsAppsTarget.Send(sel("appModeChanged:"), popup)
+			view.toggleSourceAppRulePopover(1)
+			captureRule := view.appRules.checks[sourceapp.ModeBlockCapture]
+			captureRule.Send(sel("setState:"), int64(1))
+			settingsAppRuleChanged(captureRule)
 			if view.apps[1].Mode != sourceapp.ModeBlockCaptureAndWake {
 				t.Error("native callback did not update stored mode")
 			}
@@ -81,8 +82,8 @@ func TestSettingsSourceAppModeChangeKeepsRows(t *testing.T) {
 		if view.apps[1].Mode != sourceapp.ModeBlockCapture {
 			t.Error("mode-only update retained caller storage")
 		}
-		rows[1].popup.Send(sel("selectItemAtIndex:"), int64(3))
-		settingsAppsTarget.Send(sel("appModeChanged:"), rows[1].popup)
+		view.toggleSourceAppRulePopover(1)
+		view.appRules.checks[sourceapp.ModeBlockWake].Send(sel("performClick:"), objc.ID(0))
 		if apps[1].Mode != sourceapp.ModeAllowed {
 			t.Error("mode callback changed caller after mode-only update")
 		}
@@ -118,12 +119,12 @@ func TestSettingsSourceAppStructureChangesRebuildRows(t *testing.T) {
 				assertSettingsAppsRows(t, view, next, nil)
 				for _, old := range previous {
 					for _, row := range view.appsRowViews {
-						if row.view == old.view || row.popup == old.popup {
+						if row.view == old.view || row.control == old.control {
 							t.Error("structural update kept an old row or popup")
 						}
 					}
-					if _, ok := settingsAppControls[old.popup]; ok {
-						t.Error("structural update kept old popup callback mapping")
+					if settingsViews[old.control] != nil || settingsButtons[old.control] != nil {
+						t.Error("structural update kept old rule-button callback mapping")
 					}
 				}
 				if got := objc.Send[CGRect](view.appsHost, sel("frame")).Size.Height; got != float64(len(next))*settingsAppRowHeight {
@@ -158,11 +159,12 @@ func assertSettingsAppsRows(t *testing.T, view *SettingsView, apps []presentatio
 		if got := goString(name.Send(sel("stringValue"))); got != apps[index].Name {
 			t.Errorf("row %d name = %q, want %q", index, got, apps[index].Name)
 		}
-		if got := int(objc.Send[int64](row.popup, sel("indexOfSelectedItem"))); got != settingsAppModeIndex(apps[index].Mode) {
-			t.Errorf("row %d mode index = %d", index, got)
+		summary, _ := settingsAppModeText(apps[index].Mode)
+		if got := goString(row.control.Send(sel("title"))); got != summary {
+			t.Errorf("row %d summary = %q", index, got)
 		}
-		if owner, ok := settingsAppControls[row.popup]; !ok || owner.view != view || owner.row != index {
-			t.Errorf("row %d popup callback mapping is incorrect", index)
+		if settingsViews[row.control] != view || int(send[int64](row.control, sel("tag"))) != index {
+			t.Errorf("row %d rule-button callback mapping is incorrect", index)
 		}
 	}
 }

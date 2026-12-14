@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -240,12 +241,13 @@ func TestSettingsButtonsUseSharedComponentAndVariants(t *testing.T) {
 		defer pool.Send(sel("drain"))
 
 		view, _ := newTestSettingsView(t)
-		if len(view.buttons) != 14 {
-			t.Fatalf("settings buttons = %d, want 14 page actions", len(view.buttons))
+		view.applyApps(presentation.SettingsValues{Apps: settingsAppsReconcileFixture()})
+		if len(view.buttons) != 16 {
+			t.Fatalf("settings buttons = %d, want 14 page actions and 2 source apps", len(view.buttons))
 		}
 		want := map[settingsButtonVariant]int{
 			settingsButtonPrimary:     1, // Export backup
-			settingsButtonOutline:     6, // Change directory, Import, Open, View, Move Up, Move Down
+			settingsButtonOutline:     8, // Change directory, Import, Open, View, Move Up, Move Down, two app rules
 			settingsButtonDestructive: 2, // Restore default, Clean
 			settingsButtonLink:        5, // Update check, Source, Feedback, Diagnostics, Logs
 		}

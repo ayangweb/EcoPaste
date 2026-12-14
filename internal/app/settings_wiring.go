@@ -32,6 +32,7 @@ type settingsWiring struct {
 	reloadHotkeys        func() error
 	sourceAppsChanged    <-chan struct{}
 	settingsWindow       *desktop.Window
+	settingsContent      func(*core.Scope) core.Node
 }
 
 func (w *settingsWiring) open() {
@@ -39,13 +40,16 @@ func (w *settingsWiring) open() {
 	if opening {
 		desktop.SetDockVisible(w.app, true)
 	}
+	if w.settingsContent == nil {
+		w.settingsContent = ui.SettingsWindow(w.app, w.newModel())
+	}
 	window := desktop.OpenWindow(w.app, desktop.WindowOptions{
 		Title:       i18n.T(i18n.SettingsWindowTitle),
 		Width:       480,
 		Height:      500,
 		Key:         "settings",
 		Constraints: core.WindowConstraints{MinWidth: 480, MaxWidth: 480, NoResize: true, NoMaximize: true},
-	}, ui.SettingsWindow(w.newModel()))
+	}, w.settingsContent)
 	if !opening || window == nil {
 		return
 	}
