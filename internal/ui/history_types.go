@@ -29,7 +29,7 @@ type HistoryModel interface {
 	Preview(context.Context, string) (presentation.HistoryPreview, error)
 	Groups(context.Context) ([]presentation.GroupOption, error)
 	CreateGroup(context.Context, string) (*presentation.GroupOption, error)
-	RenameGroup(context.Context, string) (bool, error)
+	RenameGroup(context.Context, string, string) (bool, error)
 	DeleteGroup(context.Context, string) (bool, error)
 	MoveToGroup(context.Context, string, string) error
 	ClearHistory(context.Context) error

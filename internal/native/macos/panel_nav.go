@@ -135,12 +135,16 @@ type panelNav struct {
 	tint     objc.ID
 	favorite bool
 	groupID  string
-	items    []panelNavItem
-	capsules []objc.ID
-	plus     objc.ID
-	width    float64
-	pad      float64
-	observer objc.ID
+	// menuGroupID is the group whose capsule menu is open. Right-clicking a
+	// capsule must not select it, so menu actions read this target instead of
+	// the bar's current collection.
+	menuGroupID string
+	items       []panelNavItem
+	capsules    []objc.ID
+	plus        objc.ID
+	width       float64
+	pad         float64
+	observer    objc.ID
 }
 
 func registerNavClasses() error {
@@ -470,20 +474,28 @@ func (n *panelNav) isSelected(item panelNavItem) bool {
 
 // showGroupMenu opens the management menu for a group capsule. Groups live
 // in the bar, so rename and delete stay anchored to the group itself instead
-// of being repeated in the filter menu.
+// of being repeated in the filter menu. Opening the menu does not select the
+// group: only a left click changes the collection. The menu actions read
+// menuGroupID so they still target the right-clicked group.
 func (n *panelNav) showGroupMenu(capsule objc.ID) {
 	index := int(send[int64](capsule, sel("tag")))
 	if n.panel == nil || index < 0 || index >= len(n.items) || n.items[index].groupID == "" {
 		return
 	}
-	// A right-click selects the group it targets, so the menu actions and
-	// the visible list always refer to the same group.
-	n.panel.setGroupSelection(n.items[index].groupID)
-	n.panel.cx.Emit("group", n.items[index].groupID)
+	n.menuGroupID = n.items[index].groupID
+	defer func() { n.menuGroupID = "" }()
 	menu := n.buildGroupMenu()
 	defer menu.Send(sel("release"))
 	menu.Send(sel("popUpMenuPositioningItem:atLocation:inView:"), objc.ID(0),
 		CGPoint{X: 0, Y: bounds(capsule).Size.Height}, capsule)
+}
+
+// groupMenuTarget returns the group whose capsule menu is currently open.
+func (p *Panel) groupMenuTarget() string {
+	if p.nav == nil {
+		return ""
+	}
+	return p.nav.menuGroupID
 }
 
 // buildGroupMenu lists the edits a group capsule offers. It is split from the

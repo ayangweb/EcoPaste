@@ -27,7 +27,7 @@ func (p *Panel) applyLanguage(language string) {
 	if p.nav != nil {
 		p.nav.refreshLanguage()
 	}
-	p.refreshNewGroupPopoverText()
+	p.refreshGroupPopoverText()
 	p.refreshNotePopoverText()
 	p.updateEmptyState()
 	p.updateFooter()

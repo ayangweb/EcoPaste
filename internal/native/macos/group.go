@@ -3,51 +3,10 @@
 package macos
 
 import (
-	"strings"
-
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
-
-// EditGroupName asks for a custom group name.
-func EditGroupName(current string) (string, bool) {
-	var result string
-	var saved bool
-	onMain(func() {
-		suppressPanelBlur.Store(true)
-		defer suppressPanelBlur.Store(false)
-
-		title := i18n.T(i18n.GroupNewTitle)
-		if strings.TrimSpace(current) != "" {
-			title = i18n.T(i18n.GroupRenameTitle)
-		}
-		alert := objc.ID(class("NSAlert")).Send(sel("new"))
-		defer alert.Send(sel("release"))
-		alert.Send(sel("setMessageText:"), nsString(title))
-		alert.Send(sel("setInformativeText:"), nsString(i18n.T(i18n.GroupNameTooLong)))
-		alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonSave)))
-		alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonCancel)))
-
-		field := objc.ID(classNSTextField).Send(sel("alloc")).
-			Send(sel("initWithFrame:"), CGRect{Size: CGSize{Width: 320, Height: 24}})
-		field.Send(sel("setStringValue:"), nsString(current))
-		field.Send(sel("setPlaceholderString:"), nsString(i18n.T(i18n.GroupNamePlaceholder)))
-		field.Send(sel("setFont:"), systemFont(13))
-		field.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.GroupNameLabel)))
-		alert.Send(sel("setAccessoryView:"), field)
-
-		window := presentPanelAlert(alert)
-		window.Send(sel("makeFirstResponder:"), field)
-		if alert.Send(sel("runModal")) == 1000 {
-			result = goString(field.Send(sel("stringValue")))
-			saved = true
-		}
-		restorePanelFocus()
-		field.Send(sel("release"))
-	})
-	return result, saved
-}
 
 // ConfirmDeleteGroup asks before deleting a group. Clipboard items in
 // the group remain in history.

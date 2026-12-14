@@ -250,7 +250,6 @@
     "deleteTitle": "删除“%s”分组？",
     "nameLabel": "分组名称",
     "namePlaceholder": "例如：工作",
-    "nameTooLong": "分组名称最多 32 个字符。",
     "newTitle": "新建分组",
     "renameTitle": "重命名分组"
   },

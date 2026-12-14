@@ -10,10 +10,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
-var (
-	editGroup   = macos.EditGroupName
-	deleteGroup = macos.ConfirmDeleteGroup
-)
+var deleteGroup = macos.ConfirmDeleteGroup
 
 const groupNameMaxChars = 32
 
@@ -47,17 +44,16 @@ func (m *historyModel) CreateGroup(ctx context.Context, value string) (*presenta
 	return &option, nil
 }
 
-func (m *historyModel) RenameGroup(ctx context.Context, id string) (bool, error) {
+// RenameGroup validates a user-supplied name that arrives from the panel's
+// shared group popover, so the rename prompt lives in the same component as
+// creating a group.
+func (m *historyModel) RenameGroup(ctx context.Context, id, value string) (bool, error) {
 	group, err := m.runtime.db.FindGroup(ctx, id)
 	if err != nil {
 		return false, err
 	}
 	if group == nil {
 		return false, i18n.Error(i18n.ErrorGroupMissing)
-	}
-	value, ok := editGroup(group.Name)
-	if !ok {
-		return false, nil
 	}
 	name, err := normalizeGroupName(value)
 	if err != nil {

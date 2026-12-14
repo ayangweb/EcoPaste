@@ -45,6 +45,8 @@ type Panel struct {
 	groupController    objc.ID
 	groupTitle         objc.ID
 	groupInput         *textInput
+	groupMode          groupPopoverMode
+	groupTargetID      string
 	groupClosing       bool
 	groupSubmitted     bool
 	groupFocusDone     bool
@@ -207,7 +209,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	}
 	p.buildEmptyIcons()
 	p.buildShortcutHelp()
-	p.buildNewGroupPopover()
+	p.buildGroupPopover()
 	p.buildNotePopover()
 
 	panelsBySearch[p.search] = p

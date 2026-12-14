@@ -52,7 +52,7 @@ func TestCreateGroupRejectsEmptyLongAndDuplicateNames(t *testing.T) {
 	}
 }
 
-func TestRenameGroupCancelAndDuplicate(t *testing.T) {
+func TestRenameGroupValidatesName(t *testing.T) {
 	model, db := actionModel(t)
 	ctx := context.Background()
 	work, err := db.CreateGroup(ctx, "Work")
@@ -63,22 +63,28 @@ func TestRenameGroupCancelAndDuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { editGroup = macos.EditGroupName })
 
-	editGroup = func(string) (string, bool) { return "", false }
-	renamed, err := model.RenameGroup(ctx, work.ID)
+	cases := []struct {
+		value string
+		want  string
+	}{
+		{"   ", "不能为空"},
+		{strings.Repeat("a", groupNameMaxChars+1), "最多可包含"},
+		{"ideas", i18n.T(i18n.ErrorGroupNameDuplicate)},
+	}
+	for _, tc := range cases {
+		if renamed, err := model.RenameGroup(ctx, work.ID, tc.value); err == nil || renamed ||
+			!strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%q: renamed = %v, err = %v", tc.value, renamed, err)
+		}
+	}
+
+	renamed, err := model.RenameGroup(ctx, work.ID, "Work")
 	if err != nil || renamed {
-		t.Fatalf("cancel: renamed = %v, err = %v", renamed, err)
+		t.Fatalf("same name: renamed = %v, err = %v", renamed, err)
 	}
 
-	editGroup = func(string) (string, bool) { return "ideas", true }
-	renamed, err = model.RenameGroup(ctx, work.ID)
-	if err == nil || renamed || !strings.Contains(err.Error(), i18n.T(i18n.ErrorGroupNameDuplicate)) {
-		t.Fatalf("duplicate: renamed = %v, err = %v", renamed, err)
-	}
-
-	editGroup = func(string) (string, bool) { return "Projects", true }
-	renamed, err = model.RenameGroup(ctx, work.ID)
+	renamed, err = model.RenameGroup(ctx, work.ID, "  Projects ")
 	if err != nil || !renamed {
 		t.Fatalf("rename: renamed = %v, err = %v", renamed, err)
 	}

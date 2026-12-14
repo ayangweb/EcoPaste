@@ -185,7 +185,6 @@ const (
 
 	GroupNewTitle        = Key("group.newTitle")
 	GroupRenameTitle     = Key("group.renameTitle")
-	GroupNameTooLong     = Key("group.nameTooLong")
 	GroupNamePlaceholder = Key("group.namePlaceholder")
 	GroupNameLabel       = Key("group.nameLabel")
 	GroupDeleteTitle     = Key("group.deleteTitle")

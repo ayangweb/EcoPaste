@@ -134,26 +134,28 @@ func createGroup(p *historyPanel, data any) {
 	})
 }
 
-func renameGroup(p *historyPanel, _ any) {
-	id := p.groupID
-	if id == "" {
+func renameGroup(p *historyPanel, data any) {
+	payload, ok := data.(presentation.GroupRename)
+	if !ok || payload.ID == "" || payload.Name == "" {
 		return
 	}
 	renamed := false
 	p.runTask("rename group", i18n.NoticeGroupRenameFailed, func(ctx context.Context) error {
-		result, err := p.model.RenameGroup(ctx, id)
+		result, err := p.model.RenameGroup(ctx, payload.ID, payload.Name)
 		renamed = result
 		return err
 	}, func() {
 		if renamed {
-			p.loadGroups(id, false)
+			// Refresh names without touching the current collection; renaming
+			// a group must not select it.
+			p.loadGroups("", false)
 			p.notices.success(i18n.NoticeGroupRenamed)
 		}
 	})
 }
 
-func deleteGroup(p *historyPanel, _ any) {
-	id := p.groupID
+func deleteGroup(p *historyPanel, data any) {
+	id, _ := data.(string)
 	if id == "" {
 		return
 	}
@@ -163,12 +165,17 @@ func deleteGroup(p *historyPanel, _ any) {
 		deleted = result
 		return err
 	}, func() {
-		if deleted {
+		if !deleted {
+			return
+		}
+		if p.groupID == id {
 			p.groupID = ""
 			p.group.Set("")
 			p.loadGroups("", true)
-			p.notices.success(i18n.NoticeGroupDeleted)
+		} else {
+			p.loadGroups("", false)
 		}
+		p.notices.success(i18n.NoticeGroupDeleted)
 	})
 }
 

@@ -250,7 +250,6 @@
     "deleteTitle": "Delete the group “%s”?",
     "nameLabel": "Group name",
     "namePlaceholder": "e.g. Work",
-    "nameTooLong": "Use up to 32 characters.",
     "newTitle": "New Group",
     "renameTitle": "Rename Group"
   },

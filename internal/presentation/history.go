@@ -77,6 +77,12 @@ type GroupOption struct {
 	Name string
 }
 
+// GroupRename is the shared group popover's rename event.
+type GroupRename struct {
+	ID   string
+	Name string
+}
+
 // PanelDisplay is the list density configured in settings.
 type PanelDisplay struct {
 	TextMaxLines   int

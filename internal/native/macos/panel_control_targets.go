@@ -132,13 +132,15 @@ func panelNavPlusPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 }
 
 func panelMenuRenameGroup(_ objc.ID, _ objc.SEL, sender objc.ID) {
-	if p := menuPanel(sender); p != nil && p.groupID != "" {
-		p.cx.Emit("renameGroup", p.groupID)
+	if p := menuPanel(sender); p != nil {
+		p.renameGroup(p.groupMenuTarget())
 	}
 }
 
 func panelMenuDeleteGroup(_ objc.ID, _ objc.SEL, sender objc.ID) {
-	if p := menuPanel(sender); p != nil && p.groupID != "" {
-		p.cx.Emit("deleteGroup", p.groupID)
+	if p := menuPanel(sender); p != nil {
+		if id := p.groupMenuTarget(); id != "" {
+			p.cx.Emit("deleteGroup", id)
+		}
 	}
 }
