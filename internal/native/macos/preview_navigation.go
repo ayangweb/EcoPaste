@@ -7,6 +7,9 @@ import "github.com/ayangweb/EcoPaste/internal/presentation"
 // previewKeyAction maps a key press to an action while the preview popover
 // is open. Space and Escape explicitly close it, Return activates the
 // selected row, and every other key reuses the list keyboard contract.
+// Command-C with a text selection is handled before this mapping, in
+// handlePreviewKey, because the selection belongs to the text view rather
+// than to the list.
 func previewKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
 	switch key {
 	case keyEscape, keySpace:
@@ -27,12 +30,16 @@ func (p *Panel) selectedRow() presentation.HistoryRow {
 }
 
 // handlePreviewKey keeps the list's keyboard contract while the popover
-// holds focus. Navigation moves the selection and refreshes the preview in
-// place instead of dismissing it; only Space, Escape, Return and the item
-// actions close the popover.
+// holds focus. A text selection owns Command-C so copying a fragment never
+// collapses into copying its whole entry. Navigation moves the selection and
+// refreshes the preview in place instead of dismissing it; only Space, Escape,
+// Return and the item actions close the popover.
 func (p *Panel) handlePreviewKey(key uint16, flags uint64, repeat bool) bool {
 	if !p.previewing {
 		return false
+	}
+	if p.copyPreviewSelection(key, flags) {
+		return true
 	}
 	row := p.selectedRow()
 	action, handled := previewKeyAction(key, flags, row)
