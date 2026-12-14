@@ -1,0 +1,68 @@
+name: Bug 报告
+description: 反馈 EcoPaste 中可复现的问题。
+title: "[Bug]: "
+labels: ["type: bug", "status: needs triage"]
+
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: 提交前确认
+      options:
+        - label: "我已搜索[已有 Issue](https://github.com/ayangweb/EcoPaste/issues?q=is%3Aissue)，确认这不是重复问题。"
+          required: true
+        - label: 我已在最新版 EcoPaste 中复现该问题。
+          required: true
+        - label: 我已移除本报告及附件中的剪贴板内容、凭据和个人数据。
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 请描述实际表现，以及你期望的结果。
+      placeholder: |
+        实际表现：
+        ……
+
+        期望结果：
+        ……
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请给出最短的复现路径。涉及剪贴板时，请注明复制来源应用和粘贴目标应用。
+      placeholder: |
+        1. 在……中复制……
+        2. ……
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息
+      description: 在“设置 → 关于”中点击“诊断信息”右侧的“复制”，粘贴到这里。报告已包含版本、系统和权限等信息。
+      placeholder: 在此粘贴诊断报告。
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 可附上“设置 → 关于”中“日志目录”里的相关日志，或粘贴相关片段。
+    validations:
+      required: false
+
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图或录屏
+      description: 如有助于说明问题，可将文件拖到这里。
+    validations:
+      required: false

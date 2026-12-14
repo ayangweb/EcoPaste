@@ -1,0 +1,68 @@
+name: Bug report
+description: Report a reproducible problem with EcoPaste.
+title: "[Bug]: "
+labels: ["type: bug", "status: needs triage"]
+
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before submitting
+      options:
+        - label: "I searched [existing issues](https://github.com/ayangweb/EcoPaste/issues?q=is%3Aissue) and this is not a duplicate."
+          required: true
+        - label: I reproduced this on the latest EcoPaste version.
+          required: true
+        - label: I removed clipboard contents, credentials and personal data from this report and its attachments.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior and what you expected instead.
+      placeholder: |
+        Actual behavior:
+        ...
+
+        Expected behavior:
+        ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest sequence that triggers the problem. For clipboard issues, mention the app you copied from and the app you pasted into.
+      placeholder: |
+        1. Copy ... in ...
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: In Settings → About, click Copy next to Diagnostics and paste the report here. It already includes the app version, system information and permissions.
+      placeholder: Paste the diagnostics report here.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: You can attach the relevant log from the Log Folder in Settings → About, or paste the relevant lines.
+    validations:
+      required: false
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or recordings
+      description: Drag files here if they help show the problem.
+    validations:
+      required: false

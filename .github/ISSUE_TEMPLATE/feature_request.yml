@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest a focused improvement for EcoPaste.
+title: "[Feature]: "
+labels: ["type: feature request", "status: needs triage"]
+
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before submitting
+      options:
+        - label: "I searched [existing issues](https://github.com/ayangweb/EcoPaste/issues?q=is%3Aissue) and this is not a duplicate."
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the scenario, friction or missing capability. Concrete examples help more than a general request.
+      placeholder: When I ..., I need to ..., but EcoPaste ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What should EcoPaste do? Keep it focused on one capability.
+      placeholder: EcoPaste should ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Mockups, links, alternatives you considered, or similar behavior in other apps.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to open a pull request for this.
+          required: false
