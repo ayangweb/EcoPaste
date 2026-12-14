@@ -14,7 +14,7 @@ func historyTargetMethods() []objc.MethodDef {
 		{Cmd: sel("tableView:rowViewForRow:"), Fn: historyTargetRowView},
 		{Cmd: sel("tableView:heightOfRow:"), Fn: historyTargetHeightOfRow},
 		{Cmd: sel("tableViewSelectionDidChange:"), Fn: historyTargetSelectionDidChange},
-		{Cmd: sel("tableView:pasteboardWriterForRow:"), Fn: historyTargetPasteboardWriter},
+		{Cmd: sel("tableView:writeRowsWithIndexes:toPasteboard:"), Fn: historyTargetWriteRows},
 		{Cmd: sel("tableView:draggingSession:willBeginAtPoint:forRowIndexes:"), Fn: historyTargetDragWillBegin},
 		{Cmd: sel("checkDragFinished:"), Fn: historyTargetCheckDragFinished},
 		{Cmd: sel("tableView:draggingSession:endedAtPoint:operation:"), Fn: historyTargetDragEnded},
@@ -137,15 +137,18 @@ func visibleRowRange(table objc.ID) (int, int) {
 	return start, end
 }
 
-func historyTargetPasteboardWriter(_ objc.ID, _ objc.SEL, table objc.ID, row int64) objc.ID {
+// historyTargetWriteRows fills the dragging pasteboard from the data source.
+// The table view calls it before the session starts, which is the only moment
+// a multi-file row can be written as several items.
+func historyTargetWriteRows(_ objc.ID, _ objc.SEL, table, rowIndexes, pasteboard objc.ID) bool {
 	p := panelsByTable[table]
-	if p == nil || row < 0 || int(row) >= len(p.rows) {
-		return 0
+	if p == nil {
+		return false
 	}
-	return p.pasteboardWriter(p.rows[row])
+	return p.writeDragItems(pasteboard, rowIndexes)
 }
 
-func historyTargetDragWillBegin(self objc.ID, _ objc.SEL, table, session objc.ID, _ CGPoint, _ objc.ID) {
+func historyTargetDragWillBegin(self objc.ID, _ objc.SEL, table, _ objc.ID, _ CGPoint, _ objc.ID) {
 	p := panelsByTable[table]
 	if p == nil {
 		return
@@ -156,7 +159,6 @@ func historyTargetDragWillBegin(self objc.ID, _ objc.SEL, table, session objc.ID
 	p.pendingClick = ""
 	p.dragging = true
 	p.hideHover()
-	p.appendDragFiles(session)
 	self.Send(sel("performSelector:withObject:afterDelay:"),
 		sel("checkDragFinished:"), table, 0.2)
 }

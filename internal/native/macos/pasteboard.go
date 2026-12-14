@@ -15,6 +15,7 @@ const (
 	TypeString  = "public.utf8-plain-text"
 	TypeHTML    = "public.html"
 	TypeRTF     = "public.rtf"
+	TypeURL     = "public.url"
 	TypePNG     = "public.png"
 	TypeTIFF    = "public.tiff"
 	TypeFileURL = "public.file-url"
@@ -54,20 +55,27 @@ func ReadPasteboard() (Reading, error) {
 	// The watcher runs off the AppKit thread. All returned data is copied
 	// into Go memory before the native snapshot's temporary objects drain.
 	apple.WithAutoreleasePool(func() {
-		p := generalPasteboard()
-		r.Text = boardString(p, TypeString)
-		r.HTML = boardString(p, TypeHTML)
-		r.RTF = boardString(p, TypeRTF)
-		r.PNG = boardData(p, TypePNG)
-		if len(r.PNG) == 0 {
-			r.PNG = tiffToPNG(boardData(p, TypeTIFF))
-		}
-		r.Files = boardFiles(p)
+		r = readBoard(generalPasteboard())
 	})
 	if r.Text == "" && r.HTML == "" && r.RTF == "" && len(r.PNG) == 0 && len(r.Files) == 0 {
 		return Reading{}, nil
 	}
 	return r, nil
+}
+
+// readBoard snapshots one pasteboard, so capture and drag round-trip tests read
+// the exact same representations.
+func readBoard(p objc.ID) Reading {
+	var r Reading
+	r.Text = boardString(p, TypeString)
+	r.HTML = boardString(p, TypeHTML)
+	r.RTF = boardString(p, TypeRTF)
+	r.PNG = boardData(p, TypePNG)
+	if len(r.PNG) == 0 {
+		r.PNG = tiffToPNG(boardData(p, TypeTIFF))
+	}
+	r.Files = boardFiles(p)
+	return r
 }
 
 // FrontmostApp reports the application that was active when the

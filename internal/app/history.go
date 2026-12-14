@@ -4,6 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/url"
+	"os"
+	"strings"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -12,6 +17,10 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 )
+
+// dragFileLifetime is how long a staged drag file survives. It only has to
+// outlive the drop that copies it, so leftovers from earlier sessions can go.
+const dragFileLifetime = time.Hour
 
 type historyModel struct {
 	permissions  *permissionManager
@@ -240,17 +249,83 @@ func (m *historyModel) Drag(ctx context.Context, id string) (presentation.DragPa
 	if err != nil {
 		return presentation.DragPayload{}, err
 	}
-	payload, err := m.runtime.service.BuildWrite(item, false)
+	write, err := m.runtime.service.BuildWrite(item, false)
 	if err != nil {
 		return presentation.DragPayload{}, err
 	}
-	return presentation.DragPayload{
-		Text:      payload.Text,
-		HTML:      payload.HTML,
-		RTF:       payload.RTF,
-		ImageData: payload.PNG,
-		Files:     payload.Files,
-	}, nil
+	payload := presentation.DragPayload{
+		Text:      write.Text,
+		HTML:      write.HTML,
+		RTF:       write.RTF,
+		ImageData: write.PNG,
+		Files:     existingFiles(write.Files),
+	}
+	if item.Kind == database.KindText {
+		payload.URL = linkURL(write.Text)
+	}
+	if len(write.PNG) > 0 {
+		payload.ImageFile = m.stageDragImage(write.PNG)
+	}
+	return payload, nil
+}
+
+// stageDragImage writes the image to a staged file so the drag also carries a
+// file URL. Targets that resolve drops as files see a real .png; failure only
+// costs that representation, so the image bytes stay available.
+func (m *historyModel) stageDragImage(png []byte) string {
+	if m.runtime == nil || m.runtime.drag == nil {
+		return ""
+	}
+	now := time.Now()
+	if _, err := m.runtime.drag.RemoveStale(now, dragFileLifetime); err != nil {
+		slog.Warn("clean staged drag files", "module", "app.history", "error", err)
+	}
+	name := fmt.Sprintf("%s %s.png", i18n.T(i18n.KindImage), now.Format("2006-01-02 15.04.05"))
+	path, err := m.runtime.drag.Write(name, png)
+	if err != nil {
+		slog.Warn("stage drag image", "module", "app.history", "error", err)
+		return ""
+	}
+	return path
+}
+
+// existingFiles keeps the paths a drop target can actually read. A missing
+// path makes Finder abort the part of the transfer it belongs to, so dropping
+// the rest of the row is better than failing the whole drag.
+func existingFiles(files []string) []string {
+	if len(files) == 0 {
+		return nil
+	}
+	existing := make([]string, 0, len(files))
+	for _, file := range files {
+		if file == "" {
+			continue
+		}
+		if _, err := os.Stat(file); err != nil {
+			continue
+		}
+		existing = append(existing, file)
+	}
+	return existing
+}
+
+// linkURL reports the address a text item stands for, so browsers and chat
+// apps create a link instead of a text run. Only a bare http(s) address
+// qualifies: a sentence that happens to contain one stays text.
+func linkURL(text string) string {
+	text = strings.TrimSpace(text)
+	if text == "" || strings.ContainsAny(text, " \t\r\n") {
+		return ""
+	}
+	parsed, err := url.Parse(text)
+	if err != nil || parsed.Host == "" {
+		return ""
+	}
+	switch parsed.Scheme {
+	case "http", "https":
+		return text
+	}
+	return ""
 }
 
 func (m *historyModel) NeedsAccessibility(err error) bool {

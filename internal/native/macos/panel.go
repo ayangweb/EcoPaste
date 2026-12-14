@@ -89,7 +89,6 @@ type Panel struct {
 	previewClosing     bool
 	previewPending     presentation.PreviewContent
 	drag               func(string) (presentation.DragPayload, bool)
-	dragFiles          []string
 	hoverRow           int
 	hoveredRow         int
 	originalRow        int

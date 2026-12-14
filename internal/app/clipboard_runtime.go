@@ -21,6 +21,7 @@ type clipboardRuntime struct {
 	db            *database.DB
 	service       *clipboard.Service
 	images        *storage.ImageStore
+	drag          *storage.DragStore
 	appIcons      *storage.AppIconStore
 	fileIcons     *storage.FileIconStore
 	fileIconCache *fileIconCache
@@ -93,6 +94,7 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 		return nil, err
 	}
 	images := storage.NewImageStore(paths.Resources)
+	drag := storage.NewDragStore(storage.DragRoot())
 	appIcons := storage.NewAppIconStore(paths.Resources)
 	pruneIcons(context.Background(), "app icons", db.AppIconFiles, appIcons.RemoveUnreferenced)
 	fileIcons := storage.NewFileIconStore(paths.Resources)
@@ -142,7 +144,7 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 		close(done)
 	}()
 	runtime := &clipboardRuntime{
-		ctx: ctx, db: db, service: service, images: images, appIcons: appIcons,
+		ctx: ctx, db: db, service: service, images: images, drag: drag, appIcons: appIcons,
 		fileIcons: fileIcons, fileIconCache: fileIconCache, paths: paths,
 		apps: registry, sourceApps: sourceApps, watcher: watcher, changed: changed,
 	}

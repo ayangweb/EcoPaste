@@ -97,9 +97,9 @@
 | A-09 | P1 | 打开链接/邮件 | `open_clipboard_item_link` | `NSWorkspace.open` | 已通过 | `TestOpenDispatchesBySubKind`；URL/路径条目右键菜单显示对应动作 |
 | A-10 | P1 | Finder 显示 | `reveal_clipboard_item` | `NSWorkspace.activateFileViewerSelecting` | 已通过 | `TestRevealFilesAndPath`；真机对路径条目执行后 Finder 选中目标目录 |
 | A-11 | P1 | 图片另存 | `save_clipboard_image_to_file` | `NSSavePanel`，默认文件名规则 | 已通过 | `TestSaveImageWritesChosenFile`；真机保存 3456×2234 PNG，文件头与尺寸校验通过 |
-| A-12 | P1 | 拖出文件 | `drag_out/macos.rs` | `NSTableView` 拖拽源 + file URL，多文件在 `willBegin` 一次性写入全部 URL | 已通过 | `TestDragOffersFiles`、`TestWriteDragFilesWritesEveryURL`；真机将双文件条目拖入 Finder 目标目录，两个落盘文件均与源文件 SHA-256 一致 |
-| A-13 | P1 | 拖出图片 | `drag_out/macos.rs` | 拖拽源写 `public.png` | 已通过 | `TestDragOffersImageBytes`；真机从面板拖出 128×128 PNG 到 TextEdit，文稿生成原生 `AXAttachment`，图片内容保留 |
-| A-14 | P1 | 拖出文本 | `drag_out/macos.rs` | plain/HTML/RTF 多表示同一 `NSPasteboardItem` | 已通过 | `TestDragOffersRichText`；真机将 HTML 条目拖入 TextEdit，明文与标记一致；辅助功能读取到粗体 Times Bold 与红色前景，证明富文本表示未被纯文本回退替换 |
+| A-12 | P1 | 拖出文件 | `drag_out/macos.rs` | `tableView:writeRowsWithIndexes:toPasteboard:` 在会话开始前一次性写入：每个路径一个 `NSURL`，不依赖拖拽会话回调补写 | 已通过（自动化） | `TestDragFilesWritesEveryURL`、`TestDragWithoutRepresentationDoesNotStart`；应用层 `TestDragKeepsOnlyReadableFiles` 验证缺失文件被过滤，避免整批拖放失败。改写前的旧机制曾真机拖入 Finder 双文件 SHA-256 一致，改写后的数据契约只由 pasteboard 级测试覆盖，仍需真机复核一次 |
+| A-13 | P1 | 拖出图片 | `drag_out/macos.rs` | 同一 item 同时提供 `public.png` 与暂存文件的 `public.file-url`（`NSImage` 写入时由系统派生 `public.tiff`） | 已通过（自动化） | 根因：旧实现只写 `public.png`，以文件 URL 解析落点的目标（Finder、聊天类应用、部分编辑器）收不到文件，拖出无反应或粘贴为空。修复后 `TestDragImageCarriesDataAndFileURL` 校验 PNG 字节一致、`public.file-url` 指向暂存文件、且 `public.tiff` 可从拖拽剪贴板读取；`TestDragImageWithoutStagedFileKeepsData` 覆盖暂存失败仍保留图像数据；`TestDragOffersImageBytesAndStagedFile`、`TestDragReplacesStaleFiles` 覆盖暂存文件内容与条目图片一致。真机跨应用拖放待复核 |
+| A-14 | P1 | 拖出文本 | `drag_out/macos.rs` | plain/HTML/RTF 多表示同一 `NSPasteboardItem`，整条内容为链接时追加 `public.url` | 已通过（自动化） | `TestDragTextCarriesPlainRichAndLink` 覆盖四种表示与纯文本条目只写 plain；`TestLinkURL` 表驱动覆盖仅 http/https 且无空白才识别为链接，避免把普通文本误标成 URL；应用层 `TestDragOffersRichText`、`TestDragOffersLinkForBareAddress` 覆盖 HTML + RTF 同条拖出。改写前真机 HTML 条目拖入 TextEdit 保留粗体与红色前景；改写后需真机复核富文本仍未被纯文本回退替换 |
 | A-15 | P1 | 备注编辑 | `NoteModal` | 面板侧边 `NSPopover` 内联编辑，256 字符上限 | 已通过 | `TestSaveNoteNormalizesAndAutoFavorites`、`TestSaveNoteClears`、`TestSaveNoteLimitsLength`；保存/取消/空值/自动收藏已覆盖；备注改为多行 Popover：箭头与目标卡片垂直中心对齐，按屏幕空间显示在面板左侧或右侧，含灰色取消与蓝色确定按钮，`⌘M`、右键菜单与悬停动作共用 |
 | A-16 | P1 | 移动到分组 | 右键子菜单 | `NSMenu` 动态分组列表与当前分组勾选 | 已通过 | `TestMoveToGroupAndBackToUngrouped`；真机移动到“工作”后分组筛选仅显示 1 条 |
 | A-17 | P0 | 删除条目 | `delete_clipboard_item` | 删除 DB 行 + 图片文件 | 已通过 | 右键/Delete 按设置确认；`TestDeleteRemovesImageFile`、`TestDeletePolicyHonorsProtectionSettings`；删除策略统一为“数据”页“删除行为”中的三个下拉（`deleteNormal`/`deleteFavorite`/`deletePinned`，取值 `direct`/`confirm`/`forbidden`）：普通条目支持直接删除、删除前确认；收藏/置顶额外支持禁止删除，禁止后该类型不显示删除入口。原“收藏项仅在收藏分组可删除”独立开关与“禁止删除”语义重叠，随本次整合移除，收藏条目删除行为统一由下拉控制。列表、右键与 Delete 键共用同一策略 |
@@ -292,7 +292,7 @@
 | D-03 / D-05 / U-01 / U-07 | 隐藏不读历史；快速搜索取消旧查询；搜索与筛选合并；行展示仅在数据/语言变化时重算 | `TestHiddenHistoryDefersRefreshUntilOpen`、`TestHistoryFollowsWindowVisibilityWithoutNativeNotifications`、`TestFilterConsumesPendingSearchWithoutDuplicateOrMixedPages`、`TestHistoryRowsAreMemoizedAcrossUnrelatedProps`；150 条隔离夹具真机验证首次加载、快速搜索与预览 |
 | C-05 / D-21 | 已缓存缩略图不重复解码/缩放/编码；缺失仍重建 | `TestCachedThumbnailSkipsImageDecoding`、`TestImageStoreRecreatesMissingThumbnail`；重复 1600×1000 PNG 的局部基准约 30ms→0.08ms，不代表首次解码或整应用速度 |
 | W-03 / W-05 / W-07 / S-05 | 隐藏/销毁取消加载与点击延时；未启用单击不安排任务；释放设置与面板的原生引用，复用 hover tracking area，cell 销毁清理 layout | 原生 lifecycle/tracking 测试；真机设置值 3→4→3、关闭重开通过；Carbon 全局热键、真实拖放与目标应用粘贴仍需人工复核；拖拽兜底保留并在原生结束时立即取消 |
-| A-12 / A-13 / A-14 | 保留原生拖放与既有检测兜底；结束/隐藏/关闭统一释放拖拽资源 | `TestShouldHideAfterDrag`；本轮自动 drag 未能确认真实拖放，不更新为新一轮真机通过 |
+| A-12 / A-13 / A-14 | 保留原生拖放与既有检测兜底；结束/隐藏/关闭统一释放拖拽资源 | `TestShouldHideAfterDrag`；本轮自动 drag 未能确认真实拖放，不更新为新一轮真机通过；2026-12-15 重写拖拽写入路径（见第 4 节 A-12 至 A-14），同样以 pasteboard 级测试为准 |
 
 中断后复核补齐 runtime 上下文捕获的线程/owner 边界，以及服务不可用时首次显示的错误状态；增加设置 worker、服务缺失和原生延时任务取消测试，完整 Go / race / NSGo 检查与开发构建重新通过。隔离 150 条数据的加载、搜索、预览和设置重开回归通过；真实拖放与粘贴仍按表中边界保留。详见性能排查文档的“中断后的复核与补充”。
 
