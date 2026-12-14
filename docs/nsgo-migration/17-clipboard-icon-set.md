@@ -19,7 +19,7 @@ github.com/ayangweb/nsgo-iconify/icons/lets-icons v0.1.0
 
 这是有意接受的混合图标集方案：当前没有一套同时满足“Pin 造型、线条粗细、功能覆盖”的集合，因此只在 Pin 上跨集，其他图标仍保持 Tabler 的统一线条。
 
-该策略已固化到 `AGENTS.md` §3.1.1：后续新增或替换剪贴板功能图标时，先查当前已使用的集合，缺失时再到 nsgo-iconify 的其他集合中找，并要求 24×24 viewBox、2px 描边、16pt 下视觉重量一致。
+该策略已固化到 [`docs/platforms/macos.md`](../platforms/macos.md) §3.2：后续新增或替换剪贴板功能图标时，先查当前已使用的集合，缺失时再到 nsgo-iconify 的其他集合中找，并要求 24×24 viewBox、2px 描边、16pt 下视觉重量一致。
 
 ## 2. 替换范围
 

@@ -53,7 +53,7 @@
 | `internal/` | 应用编排、业务模块、AppKit 桥接与测试 |
 | `docs/nsgo-migration/` | 架构、阶段计划、功能清单、风险及验证记录 |
 | `.github/workflows/` | macOS Go/NSGo CI |
-| `AGENTS.md` | 唯一 AI 开发规范 |
+| `AGENTS.md`、`docs/platforms/` | AI 规范入口与各平台专属规则 |
 | `README.md`、`LICENSE`、`Makefile`、`go.mod`、`go.sum`、`.gitignore`、`.gitattributes` | 项目说明、许可、构建、依赖与仓库配置 |
 
 不恢复旧 Tauri 构建，不在当前分支维护双栈工程。后续迁移工作继续在 `refactor/nsgo-migration` 分支推进。

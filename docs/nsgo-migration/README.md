@@ -1,6 +1,6 @@
 # EcoPaste × NSGo 迁移文档
 
-本目录记录 EcoPaste 从 **Tauri v2 + React 19 + Rust** 迁移到 **Go + NSGo + AppKit** 的前期分析与渐进式迁移计划。
+本目录记录 EcoPaste 从 **Tauri v2 + React 19 + Rust** 迁移到 **Go + NSGo + AppKit** 的前期分析与渐进式迁移计划。平台专属开发规则见 [`docs/platforms/`](../platforms/README.md)，本目录只保留迁移事实、架构分析与验收记录。
 
 ## 当前结论
 
