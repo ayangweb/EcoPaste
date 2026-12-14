@@ -87,6 +87,20 @@ func FrontmostApp() AppInfo {
 	return result
 }
 
+// CopyText replaces the pasteboard with plain text and reports whether the
+// write succeeded. Pasteboard access is kept on the main thread.
+func CopyText(text string) bool {
+	var written bool
+	onMain(func() {
+		apple.WithAutoreleasePool(func() {
+			pasteboard := generalPasteboard()
+			pasteboard.Send(sel("clearContents"))
+			written = pasteboard.Send(sel("setString:forType:"), nsString(text), nsString(TypeString)) != 0
+		})
+	})
+	return written
+}
+
 // WriteContent is one pasteboard write. HTML and RTF keep the plain text
 // fallback in the same item so applications that do not read rich text
 // still paste something.

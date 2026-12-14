@@ -423,7 +423,7 @@
   "settings": {
     "about": {
       "diagnostics": "Diagnostics",
-      "diagnosticsHelp": "Includes the app version, macOS version, data folder, and permission status.",
+      "diagnosticsHelp": "Includes version, system, permissions, and runtime status for troubleshooting.",
       "feedback": "Feedback",
       "feedbackA11y": "Open GitHub Issues in your browser",
       "logs": "Log Folder",
@@ -500,9 +500,7 @@
     "diagnostics": {
       "copied": "Diagnostics copied",
       "copyFailed": "Couldn’t copy diagnostics",
-      "devBuild": "Development Build",
-      "macOSUnknown": "Unknown macOS version",
-      "report": "%s\n%s\nData Folder: %s\nAccessibility: %s\nFull Disk Access: %s"
+      "devBuild": "Development Build"
     },
     "display": {
       "density": "List Layout",

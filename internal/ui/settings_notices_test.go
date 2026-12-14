@@ -13,13 +13,15 @@ import (
 )
 
 type settingsNoticeModel struct {
-	err error
+	err         error
+	diagnostics string
 }
 
 func (*settingsNoticeModel) Load() presentation.SettingsValues              { return presentation.SettingsValues{} }
 func (m *settingsNoticeModel) Apply(string, any) error                      { return m.err }
 func (*settingsNoticeModel) SuspendShortcuts(bool)                          {}
 func (*settingsNoticeModel) RequestPermission(core.Permission, func(error)) {}
+func (m *settingsNoticeModel) Diagnostics() string                          { return m.diagnostics }
 
 func TestSettingsFailureRestoresControlsAndPreservesRepeatedNotices(t *testing.T) {
 	posts := make(chan func(), 8)
@@ -76,6 +78,58 @@ func TestSettingsFailureTitlesDescribeTheFailedAction(t *testing.T) {
 		if got := settingsFailureTitle(path); got != want {
 			t.Errorf("settings failure title for %q = %q, want %q", path, got, want)
 		}
+	}
+}
+
+func TestSettingsCopyDiagnosticsWritesReportAndShowsFeedback(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		write bool
+		kind  macos.NoticeKind
+		title i18n.Key
+	}{
+		{"copied", true, macos.NoticeSuccess, i18n.SettingsCopied},
+		{"failed", false, macos.NoticeError, i18n.SettingsCopyFailed},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			posts := make(chan func(), 8)
+			cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { posts <- fn }})
+			t.Cleanup(cx.Dispose)
+			const report = "{\n  \"app\": {}\n}\n"
+			tree := core.NewTree(cx, core.ApproxTextEngine{})
+			var native core.Native
+			window := SettingsWindow(cx, &settingsNoticeModel{diagnostics: report})
+			tree.Mount(func(scope *core.Scope) core.Node {
+				root := window(scope).(core.View)
+				native = root.Children[1].(core.Native)
+				return root
+			})
+			tree.Commit()
+
+			previous := writeDiagnostics
+			var written string
+			writeDiagnostics = func(text string) bool {
+				written = text
+				return test.write
+			}
+			t.Cleanup(func() { writeDiagnostics = previous })
+
+			native.OnEvent("copyDiagnostics", true)
+			runHistoryPost(t, posts)
+			batch := tree.Commit()
+			if written != report {
+				t.Fatalf("written report = %q, want %q", written, report)
+			}
+			var notices []macos.Notice
+			for _, item := range batch.Items {
+				if item.Value == "notice" {
+					notices = append(notices, item.Data().(macos.Notice))
+				}
+			}
+			if len(notices) != 1 || notices[0].Kind != test.kind || notices[0].Title != i18n.T(test.title) {
+				t.Fatalf("copy diagnostics notices = %+v", notices)
+			}
+		})
 	}
 }
 

@@ -257,6 +257,25 @@ func permissionPillContent(status core.PermissionStatus) (symbol, title, colorNa
 	}
 }
 
+func permissionText(status core.PermissionStatus) string {
+	key := i18n.PermissionUnknown
+	switch status {
+	case core.PermissionGranted:
+		key = i18n.PermissionGranted
+	case core.PermissionDenied:
+		key = i18n.PermissionNotGranted
+	case core.PermissionNotAsked:
+		key = i18n.PermissionNotAsked
+	case core.PermissionUnavailable:
+		key = i18n.PermissionUnavailable
+	case core.PermissionLimited:
+		key = i18n.PermissionLimited
+	case core.PermissionNotGated:
+		key = i18n.PermissionNotGated
+	}
+	return i18n.T(key)
+}
+
 func permissionPillActionable(status core.PermissionStatus) bool {
 	return status != core.PermissionGranted && status != core.PermissionNotGated
 }

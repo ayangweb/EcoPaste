@@ -423,7 +423,7 @@
   "settings": {
     "about": {
       "diagnostics": "诊断信息",
-      "diagnosticsHelp": "包含应用版本、macOS 版本、数据目录和权限状态",
+      "diagnosticsHelp": "包含版本、系统、权限和运行状态，便于排查问题",
       "feedback": "问题反馈",
       "feedbackA11y": "在浏览器中打开 GitHub Issues",
       "logs": "日志目录",
@@ -500,9 +500,7 @@
     "diagnostics": {
       "copied": "诊断信息已复制",
       "copyFailed": "诊断信息复制失败",
-      "devBuild": "开发版",
-      "macOSUnknown": "macOS 版本未知",
-      "report": "%s\n%s\n数据目录：%s\n辅助功能：%s\n完全磁盘访问：%s"
+      "devBuild": "开发版"
     },
     "display": {
       "density": "列表显示",

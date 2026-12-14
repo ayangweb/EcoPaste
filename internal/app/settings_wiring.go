@@ -90,6 +90,7 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.openDataDir = w.openDataDir
 	model.showStorageUsage = w.showStorageUsage
 	model.cleanCache = w.cleanCache
+	model.diagnostics = w.diagnostics
 	return model
 }
 

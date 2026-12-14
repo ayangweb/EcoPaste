@@ -140,7 +140,7 @@ func refreshOpenPermissionLabels() {
 
 func settingsCopyDiagnosticsPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if v := settingsViews[sender]; v != nil {
-		v.copyDiagnostics()
+		v.cx.Emit("copyDiagnostics", true)
 	}
 }
 

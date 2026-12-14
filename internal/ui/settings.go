@@ -20,6 +20,7 @@ type SettingsModel interface {
 	Load() presentation.SettingsValues
 	Apply(path string, value any) error
 	SuspendShortcuts(bool)
+	Diagnostics() string
 }
 
 // The graph keeps the latest selection per app. A worker only waits for the
@@ -184,6 +185,8 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 							if permission, ok := data.(core.Permission); ok {
 								requestPermission(model, permission, notices)
 							}
+						case "copyDiagnostics":
+							copyDiagnostics(model, notices, cx.Post)
 						case "change":
 							if change, ok := data.(presentation.SettingsChange); ok {
 								apply(change)
@@ -198,6 +201,24 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 
 func isShortcutPath(path string) bool {
 	return path == "shortcuts.openClipboard" || path == "shortcuts.openPreference"
+}
+
+// writeDiagnostics writes the report to the system pasteboard; tests replace
+// it to avoid touching the user's clipboard.
+var writeDiagnostics = macos.CopyText
+
+func copyDiagnostics(model SettingsModel, notices *windowNotices, post func(func())) {
+	go func() {
+		report := model.Diagnostics()
+		written := report != "" && writeDiagnostics(report)
+		post(func() {
+			if written {
+				notices.success(i18n.SettingsCopied)
+				return
+			}
+			notices.show(macos.Notice{Kind: macos.NoticeError, Title: i18n.T(i18n.SettingsCopyFailed)})
+		})
+	}()
 }
 
 func settingsFailureTitle(path string) i18n.Key {

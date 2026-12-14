@@ -40,6 +40,7 @@ type settingsModel struct {
 	openDataDir          func() error
 	showStorageUsage     func() error
 	cleanCache           func() error
+	diagnostics          func() string
 }
 
 func newSettingsModel(store *settings.Store) *settingsModel {
@@ -78,6 +79,13 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
 		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
 	}
+}
+
+func (m *settingsModel) Diagnostics() string {
+	if m.diagnostics == nil {
+		return ""
+	}
+	return m.diagnostics()
 }
 
 func captureOrderValues(order []capture.Kind) []string {

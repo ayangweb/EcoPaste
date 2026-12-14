@@ -374,11 +374,9 @@ const (
 	SettingsShortcutClear     = Key("settings.shortcuts.clear")
 	SettingsShortcutClearHelp = Key("settings.shortcuts.clearHelp")
 
-	SettingsCopied       = Key("settings.diagnostics.copied")
-	SettingsCopyFailed   = Key("settings.diagnostics.copyFailed")
-	SettingsDevBuild     = Key("settings.diagnostics.devBuild")
-	SettingsMacOSUnknown = Key("settings.diagnostics.macOSUnknown")
-	SettingsReport       = Key("settings.diagnostics.report")
+	SettingsCopied     = Key("settings.diagnostics.copied")
+	SettingsCopyFailed = Key("settings.diagnostics.copyFailed")
+	SettingsDevBuild   = Key("settings.diagnostics.devBuild")
 
 	SettingsChooseDataDir      = Key("settings.dataDir.choose")
 	SettingsBackupIntro        = Key("settings.data.backupIntro")
