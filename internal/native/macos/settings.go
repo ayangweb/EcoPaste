@@ -39,10 +39,6 @@ type SettingsView struct {
 	apps                []presentation.SettingsApp
 	appsRowViews        []settingsAppRowView
 	appRules            *settingsAppRulePopover
-	captureTable        objc.ID
-	captureOrder        []string
-	captureUp           objc.ID
-	captureDown         objc.ID
 	shortcutRecorders   []*shortcutRecorder
 	infoButtons         []objc.ID
 	buttons             []objc.ID
@@ -305,7 +301,6 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 	}
 	v.applyApps(values)
 	v.applyShortcuts(values)
-	v.applyCaptureOrder(values)
 	for _, field := range v.fields {
 		switch field.kind {
 		case "bool":
@@ -355,9 +350,6 @@ func (v *SettingsView) Close() {
 	delete(settingsOpenViews, v)
 	settingsTabMu.Unlock()
 	delete(settingsRoots, v.view)
-	if v.captureTable != 0 {
-		delete(settingsCaptureByTable, v.captureTable)
-	}
 	for _, icon := range v.aboutIcons {
 		icon.Close()
 	}

@@ -44,7 +44,7 @@ A development run uses bundle ID `com.ayangweb.eco-paste.dev` and writes only to
 | `internal/ui/` | NSGo views: layout, state, event forwarding |
 | `internal/presentation/` | Pure data contracts shared by app, UI and AppKit views |
 | `internal/native/macos/` | AppKit/CoreGraphics bridge — a leaf layer |
-| `internal/capture/`, `internal/clipboard/` | Capture rules, watcher, write-back, secrets |
+| `internal/clipboard/` | Representation choice, watcher, write-back, secrets |
 | `internal/database/`, `internal/settings/`, `internal/storage/` | Persistence and data roots |
 | `internal/backup/`, `internal/update/`, `internal/i18n/` | Backup, Sparkle, localization |
 | `internal/menu/`, `internal/tray/`, `internal/shortcut/`, `internal/keystroke/` | System integration |

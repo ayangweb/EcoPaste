@@ -18,9 +18,6 @@ var settingsCommands = map[string]func(*settingsModel, any) error{
 	"shortcuts.openPreference": func(m *settingsModel, value any) error {
 		return m.applyShortcut("shortcuts.openPreference", value)
 	},
-	"capture.updateOrder": func(m *settingsModel, value any) error {
-		return m.applyCaptureOrder(value)
-	},
 	"backup.export": func(m *settingsModel, _ any) error {
 		if m.exportBackup == nil {
 			return i18n.Error(i18n.ErrorBackupUnavailable)

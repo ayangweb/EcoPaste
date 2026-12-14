@@ -12,7 +12,7 @@
 ## 2. 已确认的架构边界
 
 - 平台桥接放在 `internal/native/linux/`，保持叶子层：不读数据库、不写设置、不依赖 UI。
-- 复用无平台依赖能力：`internal/presentation`、`internal/capture`、`internal/shortcut`、`internal/database`、`internal/sourceapp`、`internal/i18n`、`internal/logging`、`internal/menu`、`internal/boundedcache` 等；不复制 AppKit 视图或 macOS 窗口语义。
+- 复用无平台依赖能力：`internal/presentation`、`internal/shortcut`、`internal/database`、`internal/sourceapp`、`internal/i18n`、`internal/logging`、`internal/menu`、`internal/boundedcache` 等；不复制 AppKit 视图或 macOS 窗口语义。
 - 剪贴板读写、全局快捷键、粘贴注入、托盘、菜单、单实例、窗口坐标、权限与更新机制必须按 Linux 重新实现，不复用 macOS 实现。
 - 开发版与正式版必须使用独立应用标识和独立数据目录；具体 ID、目录和打包事实待定，不得照搬 macOS bundle ID 或路径。
 - 公共数据契约继续复用 `internal/presentation`，平台只提供屏幕、窗口和事件事实。

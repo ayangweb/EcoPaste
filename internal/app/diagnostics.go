@@ -60,17 +60,16 @@ type diagnosticPermissions struct {
 }
 
 type diagnosticSettings struct {
-	Available      bool     `json:"available"`
-	Language       string   `json:"language"`
-	Theme          string   `json:"theme"`
-	CaptureOrder   []string `json:"captureOrder"`
-	MaxTextMB      uint32   `json:"maxTextMB"`
-	MaxImageMB     uint32   `json:"maxImageMB"`
-	AutoPaste      string   `json:"autoPaste"`
-	CopyPlain      bool     `json:"copyPlain"`
-	SecretHandling string   `json:"secretHandling"`
-	Retention      string   `json:"retention"`
-	MaxCount       uint32   `json:"maxCount"`
+	Available      bool   `json:"available"`
+	Language       string `json:"language"`
+	Theme          string `json:"theme"`
+	MaxTextMB      uint32 `json:"maxTextMB"`
+	MaxImageMB     uint32 `json:"maxImageMB"`
+	AutoPaste      string `json:"autoPaste"`
+	CopyPlain      bool   `json:"copyPlain"`
+	SecretHandling string `json:"secretHandling"`
+	Retention      string `json:"retention"`
+	MaxCount       uint32 `json:"maxCount"`
 }
 
 type diagnosticStorage struct {
@@ -190,7 +189,6 @@ func newDiagnosticReport(input diagnosticInput) string {
 			Available:      true,
 			Language:       string(input.config.Appearance.Language),
 			Theme:          string(input.config.Appearance.Theme),
-			CaptureOrder:   captureOrderValues(clipboard.Capture.Order),
 			MaxTextMB:      clipboard.Capture.MaxTextMB,
 			MaxImageMB:     clipboard.Capture.MaxImageMB,
 			AutoPaste:      string(clipboard.Content.AutoPaste),

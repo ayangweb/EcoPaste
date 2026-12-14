@@ -6,7 +6,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -16,21 +15,15 @@ import (
 // SummaryMaxChars is the list summary's published limit.
 const SummaryMaxChars = 256
 
-// capturePolicy is the representation order and size limits used when turning
-// a snapshot into one history row. Tests may override it through Service.policy.
+// capturePolicy is the size limits used when turning a snapshot into one
+// history row. Tests may override it through Service.policy.
 type capturePolicy struct {
-	order         []capture.Kind
 	maxTextBytes  int64
 	maxImageBytes int64
 }
 
 func capturePolicyFor(cfg settings.Clipboard) capturePolicy {
-	order := capture.DefaultOrder()
-	if len(cfg.Capture.Order) > 0 {
-		order = capture.NormalizeOrder(cfg.Capture.Order)
-	}
 	return capturePolicy{
-		order:         order,
 		maxTextBytes:  int64(cfg.Capture.MaxTextMB) << 20,
 		maxImageBytes: int64(cfg.Capture.MaxImageMB) << 20,
 	}
@@ -51,9 +44,6 @@ type Service struct {
 
 func (s *Service) capturePolicy(cfg settings.Clipboard) capturePolicy {
 	policy := capturePolicyFor(cfg)
-	if len(s.policy.order) > 0 {
-		policy.order = s.policy.order
-	}
 	if s.policy.maxTextBytes > 0 {
 		policy.maxTextBytes = s.policy.maxTextBytes
 	}
@@ -98,6 +88,9 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 	return id, true, deduplicated, nil
 }
 
+// buildItem keeps the most specific representation a snapshot carries. The
+// precedence is fixed: files, image, HTML, RTF, then plain text. A source rule
+// that copies as plain text drops the rich-text steps.
 func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, error) {
 	mode := s.SourceApps.ModeFor(source.ID)
 	if mode.Has(sourceapp.ModeBlockCapture) {
@@ -110,56 +103,30 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 		return nil, nil
 	}
 	policy := s.capturePolicy(cfg)
-	order := policy.order
-	if mode.Has(sourceapp.ModeCopyPlain) {
-		order = plainTextOrder(order)
+	if item := filesItem(payload); item != nil {
+		return s.withSource(item, source), nil
 	}
-	for _, kind := range order {
-		switch kind {
-		case capture.Files:
-			if item := filesItem(payload); item != nil {
-				return s.withSource(item, source), nil
-			}
-		case capture.Image:
-			item, err := s.imageItem(payload, policy.maxImageBytes)
-			if err != nil {
-				return nil, err
-			}
-			if item != nil {
-				return s.withSource(item, source), nil
-			}
-		case capture.HTML:
-			if plain == "" || strings.TrimSpace(payload.HTML) == "" {
-				continue
-			}
+	item, err := s.imageItem(payload, policy.maxImageBytes)
+	if err != nil {
+		return nil, err
+	}
+	if item != nil {
+		return s.withSource(item, source), nil
+	}
+	// Applications that copy as plain text still record attachments above;
+	// formatted text falls through to the plain representation.
+	if plain != "" && !mode.Has(sourceapp.ModeCopyPlain) {
+		if strings.TrimSpace(payload.HTML) != "" {
 			return s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets), nil
-		case capture.RTF:
-			if plain == "" || strings.TrimSpace(payload.RTF) == "" {
-				continue
-			}
+		}
+		if strings.TrimSpace(payload.RTF) != "" {
 			return s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets), nil
-		case capture.Text:
-			if plain == "" {
-				continue
-			}
-			return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil
 		}
 	}
-	return nil, nil
-}
-
-// plainTextOrder drops rich-text representations. Files and images keep their
-// place so applications that copy attachments still record them; formatted
-// text falls through to the plain representation.
-func plainTextOrder(order []capture.Kind) []capture.Kind {
-	plain := make([]capture.Kind, 0, len(order))
-	for _, kind := range order {
-		if kind == capture.HTML || kind == capture.RTF {
-			continue
-		}
-		plain = append(plain, kind)
+	if plain == "" {
+		return nil, nil
 	}
-	return plain
+	return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil
 }
 
 func filesItem(payload Payload) *database.Item {

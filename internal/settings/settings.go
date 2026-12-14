@@ -1,7 +1,5 @@
 package settings
 
-import "github.com/ayangweb/EcoPaste/internal/capture"
-
 // Settings mirrors config/settings.json. Omitted fields take their defaults.
 type Settings struct {
 	General    General    `json:"general"`
@@ -52,9 +50,8 @@ type Clipboard struct {
 }
 
 type Capture struct {
-	MaxTextMB  uint32         `json:"maxTextMb"`
-	MaxImageMB uint32         `json:"maxImageMb"`
-	Order      []capture.Kind `json:"order"`
+	MaxTextMB  uint32 `json:"maxTextMb"`
+	MaxImageMB uint32 `json:"maxImageMb"`
 }
 
 type Content struct {
@@ -179,7 +176,6 @@ func Default() Settings {
 		Clipboard: Clipboard{
 			Capture: Capture{
 				MaxTextMB: 4, MaxImageMB: 100,
-				Order: capture.DefaultOrder(),
 			},
 			Content: Content{
 				AutoPaste:           AutoPasteDoubleClickPaste,

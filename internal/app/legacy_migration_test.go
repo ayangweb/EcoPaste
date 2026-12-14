@@ -95,9 +95,6 @@ func TestPrepareLegacyStorageMigratesSettingsAndDatabase(t *testing.T) {
 	if snapshot.Clipboard.Capture.MaxTextMB != 1024 {
 		t.Fatalf("max text MB = %d", snapshot.Clipboard.Capture.MaxTextMB)
 	}
-	if got := snapshot.Clipboard.Capture.Order; len(got) != 3 || got[0] != "files" || got[1] != "image" || got[2] != "text" {
-		t.Fatalf("capture order = %+v", got)
-	}
 	if snapshot.Clipboard.Sensitive.Handling != settings.SecretHandlingSkip {
 		t.Fatalf("sensitive handling = %q", snapshot.Clipboard.Sensitive.Handling)
 	}

@@ -54,10 +54,6 @@ func TestMigrateLegacyFile(t *testing.T) {
 	if got.Clipboard.Capture.MaxTextMB != 1024 || got.Clipboard.Capture.MaxImageMB != 512 {
 		t.Fatalf("capture sizes = %+v", got.Clipboard.Capture)
 	}
-	if want := []string{"text", "files"}; len(got.Clipboard.Capture.Order) != 2 ||
-		string(got.Clipboard.Capture.Order[0]) != want[0] || string(got.Clipboard.Capture.Order[1]) != want[1] {
-		t.Fatalf("capture order = %+v", got.Clipboard.Capture.Order)
-	}
 	if got.Clipboard.Display.Density != DensityComfortable {
 		t.Fatalf("density = %q", got.Clipboard.Display.Density)
 	}
@@ -144,7 +140,7 @@ func TestLegacyExcludedAppsFindsBackupAfterMigration(t *testing.T) {
 	}
 }
 
-func TestMigrateLegacyFileDisabledCaptureKeepsDefaultOrder(t *testing.T) {
+func TestMigrateLegacyFileWarnsWhenCaptureTypesWereDisabled(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, FileName)
 	legacy := `{"clipboard":{"capture":{"text":false,"html":false,"rtf":false,"image":false,"files":false},
@@ -159,11 +155,7 @@ func TestMigrateLegacyFileDisabledCaptureKeepsDefaultOrder(t *testing.T) {
 	if len(result.Warnings) != 1 {
 		t.Fatalf("warnings = %v", result.Warnings)
 	}
-	store, err := Open(path)
-	if err != nil {
+	if _, err := Open(path); err != nil {
 		t.Fatalf("open migrated settings: %v", err)
-	}
-	if len(store.Snapshot().Clipboard.Capture.Order) == 0 {
-		t.Fatal("default capture order was not restored")
 	}
 }

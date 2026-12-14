@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -234,22 +233,36 @@ func TestSecretCapturePolicy(t *testing.T) {
 	}
 }
 
-func TestCaptureOrder(t *testing.T) {
-	cfg := settings.Default().Clipboard
-	svc, db, _ := testService(t, cfg)
-	svc.policy.order = []capture.Kind{capture.RTF, capture.HTML, capture.Text}
-	ctx := context.Background()
-	payload := Payload{Text: "plain", HTML: "<b>html</b>", RTF: "{\\rtf1 rtf}"}
-	id, _, err := svc.Capture(ctx, payload, SourceApp{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	item, _ := db.FindByID(ctx, id)
-	if item.SubKind == nil || *item.SubKind != database.SubRTF {
-		t.Fatalf("sub kind = %v, want rtf", item.SubKind)
-	}
-	if item.SearchText == nil || *item.SearchText != "plain" {
-		t.Errorf("search text = %v", item.SearchText)
+func TestCaptureKeepsMostSpecificRepresentation(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		payload Payload
+		subKind database.SubKind
+	}{
+		{name: "html before rtf", payload: Payload{Text: "plain", HTML: "<b>html</b>", RTF: "{\\rtf1 rtf}"}, subKind: database.SubHTML},
+		{name: "rtf before plain", payload: Payload{Text: "plain", RTF: "{\\rtf1 rtf}"}, subKind: database.SubRTF},
+		{name: "plain only", payload: Payload{Text: "plain"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := settings.Default().Clipboard
+			svc, db, _ := testService(t, cfg)
+			ctx := context.Background()
+			id, _, err := svc.Capture(ctx, test.payload, SourceApp{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			item, _ := db.FindByID(ctx, id)
+			if test.subKind == "" {
+				if item.SubKind != nil {
+					t.Fatalf("sub kind = %v, want plain text", item.SubKind)
+				}
+			} else if item.SubKind == nil || *item.SubKind != test.subKind {
+				t.Fatalf("sub kind = %v, want %s", item.SubKind, test.subKind)
+			}
+			if item.SearchText == nil || *item.SearchText != "plain" {
+				t.Errorf("search text = %v", item.SearchText)
+			}
+		})
 	}
 }
 
@@ -306,20 +319,19 @@ func TestCaptureFiles(t *testing.T) {
 
 func TestCaptureCachesIconsOnlyForAcceptedFileRepresentation(t *testing.T) {
 	for _, test := range []struct {
-		name    string
-		order   []capture.Kind
-		blocked bool
-		kind    database.Kind
+		name     string
+		files    bool
+		blocked  bool
+		kind     database.Kind
+		wantIcon int
 	}{
-		{name: "files", kind: database.KindFiles},
-		{name: "text preferred", order: []capture.Kind{capture.Text}, kind: database.KindText},
-		{name: "image preferred", order: []capture.Kind{capture.Image}, kind: database.KindImage},
-		{name: "capture blocked", blocked: true},
+		{name: "files", files: true, kind: database.KindFiles, wantIcon: 1},
+		{name: "image without files", kind: database.KindImage},
+		{name: "capture blocked", files: true, blocked: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cfg := settings.Default().Clipboard
 			svc, db, _ := testService(t, cfg)
-			svc.policy.order = test.order
 			if test.blocked {
 				svc.SourceApps.Replace([]sourceapp.Permission{
 					{AppID: "com.example.blocked", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginUser},
@@ -338,20 +350,19 @@ func TestCaptureCachesIconsOnlyForAcceptedFileRepresentation(t *testing.T) {
 					t.Errorf("icon cache ran before file history persisted: page=%+v, err=%v", page, err)
 				}
 			}
-			id, captured, err := svc.Capture(ctx, Payload{
-				Files: paths,
-				Text:  "a file and other representations",
-				PNG:   ingestFixturePNG(t),
-			}, SourceApp{ID: "com.example.blocked"})
+			payload := Payload{
+				Text: "a file and other representations",
+				PNG:  ingestFixturePNG(t),
+			}
+			if test.files {
+				payload.Files = paths
+			}
+			id, captured, err := svc.Capture(ctx, payload, SourceApp{ID: "com.example.blocked"})
 			if err != nil || captured != !test.blocked {
 				t.Fatalf("capture accepted=%t, err=%v", captured, err)
 			}
-			wantCalls := 0
-			if test.kind == database.KindFiles {
-				wantCalls = 1
-			}
-			if calls != wantCalls {
-				t.Errorf("cache calls = %d, want %d", calls, wantCalls)
+			if calls != test.wantIcon {
+				t.Errorf("cache calls = %d, want %d", calls, test.wantIcon)
 			}
 			if captured {
 				item, err := db.FindByID(ctx, id)

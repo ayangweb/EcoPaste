@@ -27,7 +27,7 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——纯文本、富文�
 **采集**
 
 - 从任意应用采集纯文本、HTML、RTF、图片和文件/文件夹列表。
-- 可配置多表示形式的采集优先级，以及文本和图片的大小上限；上限设为 `0` 即不限制。
+- 固定按文件 → 图片 → HTML → RTF → 纯文本的顺序选取主表示，并为文本和图片设置大小上限；上限设为 `0` 即不限制。
 - 每条记录都会保存来源应用，并缓存应用图标。
 - 重复复制会合并为一条记录，再次使用时累加使用次数并刷新最近使用时间。
 - 可在菜单栏暂停采集，也可以手动读取当前剪贴板。
@@ -146,8 +146,7 @@ make check       # 对 arm64 与 x64 运行 NSGo 视图、桥接与打包检查
 | `internal/ui/` | NSGo 视图：布局、状态、事件转发 |
 | `internal/presentation/` | app、UI 与 AppKit 视图共享的纯数据契约 |
 | `internal/native/macos/` | AppKit/CoreGraphics 桥接（叶子层） |
-| `internal/capture/` | 采集类型与优先级规则 |
-| `internal/clipboard/` | 监听、写回、去重、敏感内容 |
+| `internal/clipboard/` | 监听、表示选取、写回、去重、敏感内容 |
 | `internal/database/` | SQLite schema 初始化、版本校验与仓储 |
 | `internal/settings/` | 设置模型、patch 合并与持久化 |
 | `internal/backup/` | `.ecopastebak` 导出与导入 |

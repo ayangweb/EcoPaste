@@ -242,12 +242,12 @@ func TestSettingsButtonsUseSharedComponentAndVariants(t *testing.T) {
 
 		view, _ := newTestSettingsView(t)
 		view.applyApps(presentation.SettingsValues{Apps: settingsAppsReconcileFixture()})
-		if len(view.buttons) != 16 {
-			t.Fatalf("settings buttons = %d, want 14 page actions and 2 source apps", len(view.buttons))
+		if len(view.buttons) != 14 {
+			t.Fatalf("settings buttons = %d, want 12 page actions and 2 source apps", len(view.buttons))
 		}
 		want := map[settingsButtonVariant]int{
 			settingsButtonPrimary:     1, // Export backup
-			settingsButtonOutline:     8, // Change directory, Import, Open, View, Move Up, Move Down, two app rules
+			settingsButtonOutline:     6, // Change directory, Import, Open, View, two app rules
 			settingsButtonDestructive: 2, // Restore default, Clean
 			settingsButtonLink:        5, // Update check, Source, Feedback, Diagnostics, Logs
 		}

@@ -230,9 +230,7 @@
     "unknownSetting": "未知设置项 %q",
     "writeDataFile": "无法写入数据文件 %s：%w",
     "invalidHistoryCount": "无法识别记录数量 %q",
-    "invalidCaptureSize": "采集大小上限必须在 1 MB 到 1 GB 之间",
-    "invalidCaptureOrder": "采集优先级无效",
-    "unknownCaptureKind": "未知采集类型 %q"
+    "invalidCaptureSize": "采集大小上限必须在 1 MB 到 1 GB 之间"
   },
   "file": {
     "folder": "文件夹",
@@ -459,15 +457,7 @@
     "capture": {
       "limits": "大小限制",
       "maxText": "文本大小",
-      "maxImage": "图片大小",
-      "text": "纯文本",
-      "html": "HTML",
-      "rtf": "RTF",
-      "order": "格式优先级",
-      "hint": "内容包含多种格式时，按从上到下的顺序选用第一个可用格式。",
-      "moveUpA11y": "上移选中的格式",
-      "moveDownA11y": "下移选中的格式",
-      "priorityLabel": "优先级 %d：%s"
+      "maxImage": "图片大小"
     },
     "data": {
       "backupHint": "将剪贴板历史、资源和设置导出为 .ecopastebak 文件，或从备份恢复。",
@@ -615,8 +605,6 @@
       "light": "浅色"
     },
     "unlimited": "不限",
-    "moveUp": "上移",
-    "moveDown": "下移",
     "update": {
       "check": "检查更新…",
       "intro": "检查并安装更新，安装前验证签名。"

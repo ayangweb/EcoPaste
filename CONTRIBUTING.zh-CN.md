@@ -44,7 +44,7 @@ make build-dev   # 构建 build/dev/EcoPaste.app
 | `internal/ui/` | NSGo 视图：布局、状态、事件转发 |
 | `internal/presentation/` | app、UI 与 AppKit 视图共享的纯数据契约 |
 | `internal/native/macos/` | AppKit/CoreGraphics 桥接，叶子层 |
-| `internal/capture/`、`internal/clipboard/` | 采集规则、监听、写回、敏感内容 |
+| `internal/clipboard/` | 表示选取、监听、写回、敏感内容 |
 | `internal/database/`、`internal/settings/`、`internal/storage/` | 持久化与数据根 |
 | `internal/backup/`、`internal/update/`、`internal/i18n/` | 备份、Sparkle、本地化 |
 | `internal/menu/`、`internal/tray/`、`internal/shortcut/`、`internal/keystroke/` | 系统集成 |

@@ -9,8 +9,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/ayangweb/EcoPaste/internal/capture"
 )
 
 func TestOpenCreatesDefaults(t *testing.T) {
@@ -25,9 +23,6 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	}
 	if got.Clipboard.Display.Density != DensityStandard {
 		t.Errorf("density = %q", got.Clipboard.Display.Density)
-	}
-	if !reflect.DeepEqual(got.Clipboard.Capture.Order, capture.DefaultOrder()) {
-		t.Errorf("capture order = %v", got.Clipboard.Capture.Order)
 	}
 	if !got.Clipboard.Content.ConfirmDelete {
 		t.Error("delete confirmation default is off")
@@ -76,9 +71,6 @@ func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 	}
 	if got.Clipboard.Window.Position != PositionFollowCursor || !got.Clipboard.Window.RestoreSelection {
 		t.Errorf("window defaults lost: %+v", got.Clipboard.Window)
-	}
-	if !reflect.DeepEqual(got.Clipboard.Capture.Order, capture.DefaultOrder()) {
-		t.Errorf("capture order default lost: %v", got.Clipboard.Capture.Order)
 	}
 }
 
@@ -294,50 +286,5 @@ func TestWriteIsAtomicAndReadable(t *testing.T) {
 	}
 	if parsed.Appearance.Theme != ThemeDark {
 		t.Errorf("theme = %q", parsed.Appearance.Theme)
-	}
-}
-
-func TestCaptureOrderUpdateAndValidation(t *testing.T) {
-	store, err := Open(filepath.Join(t.TempDir(), FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	next, err := store.Update(map[string]any{"clipboard": map[string]any{
-		"capture": map[string]any{"order": []any{"text", "files"}},
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []capture.Kind{capture.Text, capture.Files}
-	if !reflect.DeepEqual(next.Clipboard.Capture.Order, want) {
-		t.Fatalf("updated order = %v", next.Clipboard.Capture.Order)
-	}
-	if _, err := store.Update(map[string]any{"clipboard": map[string]any{
-		"capture": map[string]any{"order": []any{"text", "unknown"}},
-	}}); err == nil {
-		t.Fatal("invalid capture order was accepted")
-	}
-	if got := store.Snapshot().Clipboard.Capture.Order; !reflect.DeepEqual(got, want) {
-		t.Fatalf("order changed after rejected update: %v", got)
-	}
-}
-
-func TestCaptureOrderResultsDoNotAliasStore(t *testing.T) {
-	store, err := Open(filepath.Join(t.TempDir(), FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshot := store.Snapshot()
-	snapshot.Clipboard.Capture.Order[0] = capture.Text
-	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != capture.Files {
-		t.Fatalf("snapshot aliased store: %q", got)
-	}
-	updated, err := store.Update(map[string]any{"appearance": map[string]any{"theme": "dark"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	updated.Clipboard.Capture.Order[0] = capture.HTML
-	if got := store.Snapshot().Clipboard.Capture.Order[0]; got != capture.Files {
-		t.Fatalf("update result aliased store: %q", got)
 	}
 }

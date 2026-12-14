@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/google/renameio/v2"
-
-	"github.com/ayangweb/EcoPaste/internal/capture"
 )
 
 // LegacyMigration reports what MigrateLegacyFile changed.
@@ -219,14 +217,13 @@ type legacySettings struct {
 	} `json:"shortcuts"`
 	Clipboard struct {
 		Capture struct {
-			Text       *bool          `json:"text"`
-			HTML       *bool          `json:"html"`
-			RTF        *bool          `json:"rtf"`
-			Image      *bool          `json:"image"`
-			Files      *bool          `json:"files"`
-			MaxTextMB  *uint32        `json:"maxTextMb"`
-			MaxImageMB *uint32        `json:"maxImageMb"`
-			Order      []capture.Kind `json:"order"`
+			Text       *bool   `json:"text"`
+			HTML       *bool   `json:"html"`
+			RTF        *bool   `json:"rtf"`
+			Image      *bool   `json:"image"`
+			Files      *bool   `json:"files"`
+			MaxTextMB  *uint32 `json:"maxTextMb"`
+			MaxImageMB *uint32 `json:"maxImageMb"`
 		} `json:"capture"`
 		Content struct {
 			AutoPaste           string `json:"autoPaste"`
@@ -290,37 +287,17 @@ func (old legacySettings) toSettings() (Settings, []string) {
 		next.Shortcuts.OpenPreference = old.Shortcuts.OpenPreference
 	}
 
-	enabled := map[capture.Kind]bool{
-		capture.Files: true, capture.Image: true, capture.HTML: true,
-		capture.RTF: true, capture.Text: true,
-	}
-	for kind, flag := range map[capture.Kind]*bool{
-		capture.Files: old.Clipboard.Capture.Files,
-		capture.Image: old.Clipboard.Capture.Image,
-		capture.HTML:  old.Clipboard.Capture.HTML,
-		capture.RTF:   old.Clipboard.Capture.RTF,
-		capture.Text:  old.Clipboard.Capture.Text,
+	// 2.0 always records the most specific representation, so per-type filters
+	// cannot be honored. Warn once rather than silently widening capture.
+	for _, flag := range []*bool{
+		old.Clipboard.Capture.Files, old.Clipboard.Capture.Image,
+		old.Clipboard.Capture.HTML, old.Clipboard.Capture.RTF, old.Clipboard.Capture.Text,
 	} {
-		if flag != nil {
-			enabled[kind] = *flag
+		if flag != nil && !*flag {
+			warnings = append(warnings, "legacy capture type filters are no longer configurable; every representation is captured")
+			break
 		}
 	}
-	order := make([]capture.Kind, 0, len(capture.DefaultOrder()))
-	for _, kind := range old.Clipboard.Capture.Order {
-		if enabled[kind] && !containsKind(order, kind) {
-			order = append(order, kind)
-		}
-	}
-	for _, kind := range capture.DefaultOrder() {
-		if enabled[kind] && !containsKind(order, kind) {
-			order = append(order, kind)
-		}
-	}
-	if len(order) == 0 {
-		order = capture.DefaultOrder()
-		warnings = append(warnings, "all legacy capture types were disabled; keeping the default order")
-	}
-	next.Clipboard.Capture.Order = order
 	if old.Clipboard.Capture.MaxTextMB != nil {
 		next.Clipboard.Capture.MaxTextMB = clampMegabytes(*old.Clipboard.Capture.MaxTextMB)
 	}
@@ -437,15 +414,6 @@ func clampMegabytes(value uint32) uint32 {
 		return 1024
 	}
 	return value
-}
-
-func containsKind(order []capture.Kind, kind capture.Kind) bool {
-	for _, candidate := range order {
-		if candidate == kind {
-			return true
-		}
-	}
-	return false
 }
 
 func validTheme(theme Theme) bool {

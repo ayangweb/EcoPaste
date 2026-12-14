@@ -23,7 +23,7 @@
 | 全局快捷键 | EcoPaste 自建 Carbon 注册、回调与解绑；NSGo v0.5.0 已有注册状态和 owner 生命周期 | 采用 NSGo。按 owner 释放/重建实现录制暂停，观察每个注册状态保留错误反馈与失败回滚 |
 | 快捷键录制与显示 | NSEvent 键码、本地监听、Command glyph 和统一输入框 | 保留原生控件。仅在注册边界把存储键名转换为 NSGo 支持的键名 |
 | 登录启动 | EcoPaste 自建 `SMAppService`；NSGo 已有平台服务 | 采用 `desktop.SetLaunchAtLogin` / `LaunchAtLogin`，读后校验，失败不持久化开关 |
-| 采集格式优先级 | `settings` 定义五类表示与规范化，原生设置页重复维护相同规则 | 抽成无依赖领域叶子包，settings、clipboard、app、native 共用 |
+| 采集格式优先级 | `settings` 定义五类表示与规范化，原生设置页重复维护相同规则 | 抽成无依赖领域叶子包，settings、clipboard、app、native 共用（2026-12-14 该设置与包已删除，见第 5 节） |
 | 历史/预览/拖拽数据 | app/UI 的纯数据接口借用了 darwin-only `macos.HistoryFile` / `DragPayload` 等类型 | 移到纯 Go 展示契约包；原生视图直接消费，不留 macos 类型别名 |
 | 设置展示数据与事件 | `SettingsValues` 等纯数据位于 macOS 渲染包，app/UI 直接使用 | 转移到同一展示契约包；控件、事件调度和设置持久化各留原层 |
 | 数据库 | `database/sql` + `modernc.org/sqlite`；schema、FTS5、单连接受控写入、元数据规则通用 | 保留，无需重新封装数据库接口 |
@@ -164,6 +164,7 @@
 - `settings.json` 仍以相同字符串值保存顺序；Store 对传入的当前格式仍逐项校验，规范化仍在采集和 UI 使用边界执行，保留原有部分值、重复值及未知值处理语义。原生控件继续使用字符串事件值，仅把共享领域类型用于排序规则与标签判定。
 - 迁入的测试覆盖空/默认/自定义/部分/重复/未知输入、幂等性、不修改输入、独立默认存储；AppKit 测试覆盖原生列表排序、选中项保持和事件回传。`gofmt`（仓库中实际存在的 Go 文件）、`git diff --check`、全仓 `CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...`、NSGo v0.5.0 `check/test` 与开发身份 build 均通过。`nsgo test` 没有场景；本次未单独做物理键盘/鼠标验收。
 - 配置字段类型从本地字符串别名改为 `capture.Kind`，其底层仍是字符串，JSON 值和结构不变；应用仍只支持并验证 macOS，不据此宣称 Windows/Linux 构建或验收通过。
+- 2026-12-14：用户要求删除格式优先级设置。`capture.order` 字段、顺序规范化、设置页排序列表和整个 `internal/capture` 包随之删除；`internal/clipboard` 按固定的 files → image → html → rtf → text 选取主表示，1.x 采集类型开关在导入时只保留一条告警。本节记录的抽取结论仅作历史参考。
 
 ### 6 · 图像文件元数据
 

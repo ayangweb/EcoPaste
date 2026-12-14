@@ -124,10 +124,10 @@ internal/native/macos/
 1. `internal/native/macos/pasteboard`：
    - `NSPasteboard.changeCount` 轮询，间隔 120ms。
    - 读取 plain text、HTML、RTF、PNG/TIFF、file URL。
-   - 多表示同时存在时按 `capture.order` 选择主类型，同时保留可写回表示。
+   - 多表示同时存在时按固定顺序（文件 → 图片 → HTML → RTF → 纯文本）选择主类型，同时保留可写回表示。
    - 写入时使用单个 `NSPasteboardItem`，一次写入 plain + HTML/RTF 或多文件 URL。
 2. `internal/clipboard`：
-   - 采集优先级、大小上限。
+   - 表示选取顺序（固定）与大小上限。
    - `blake3("<kind>:<content>")` 去重。
    - 图片 PNG 直通/重编码、原图与缩略图落盘。
    - 文件路径换行拼接与 `file_types`。

@@ -27,7 +27,7 @@ The app is a native macOS program. AppKit draws the panels, popovers, menus and 
 **Capture**
 
 - Plain text, HTML, RTF, images and file/folder lists from any app.
-- Configurable representation priority, plus size limits for text and images; either limit can be unlimited (`0`).
+- A fixed representation precedence (files → image → HTML → RTF → plain text), plus size limits for text and images; either limit can be unlimited (`0`).
 - Every entry remembers its source application, with the app icon cached locally.
 - Duplicate copies collapse into a single record; repeated use raises the usage count and refreshes the last-used time.
 - Pause capture, or read the current clipboard on demand, from the menu bar.
@@ -146,8 +146,7 @@ Development builds use bundle ID `com.ayangweb.eco-paste.dev` and only read and 
 | `internal/ui/` | NSGo views: layout, state, event forwarding |
 | `internal/presentation/` | Pure data contracts shared by app, UI and AppKit views |
 | `internal/native/macos/` | AppKit/CoreGraphics bridge (leaf layer) |
-| `internal/capture/` | Capture types and priority rules |
-| `internal/clipboard/` | Watcher, write-back, deduplication, sensitive content |
+| `internal/clipboard/` | Watcher, representation choice, write-back, deduplication, sensitive content |
 | `internal/database/` | SQLite schema initialization, validation and repositories |
 | `internal/settings/` | Settings model, patch merging, persistence |
 | `internal/backup/` | `.ecopastebak` export and import |

@@ -230,9 +230,7 @@
     "unknownSetting": "Unknown setting %q",
     "writeDataFile": "Couldn’t write the data file %s: %w",
     "invalidHistoryCount": "Unrecognized history item count %q",
-    "invalidCaptureSize": "Capture size limits must be between 1 MB and 1 GB",
-    "invalidCaptureOrder": "The capture priority order is invalid",
-    "unknownCaptureKind": "Unknown capture type %q"
+    "invalidCaptureSize": "Capture size limits must be between 1 MB and 1 GB"
   },
   "file": {
     "folder": "Folder",
@@ -459,15 +457,7 @@
     "capture": {
       "limits": "Size Limits",
       "maxText": "Text Size",
-      "maxImage": "Image Size",
-      "text": "Plain Text",
-      "html": "HTML",
-      "rtf": "RTF",
-      "order": "Format Priority",
-      "hint": "When an item has multiple formats, the first available one in this order is used.",
-      "moveUpA11y": "Move the selected format up",
-      "moveDownA11y": "Move the selected format down",
-      "priorityLabel": "Priority %d: %s"
+      "maxImage": "Image Size"
     },
     "data": {
       "backupHint": "Export clipboard history, resources, and settings to an .ecopastebak file, or restore from a backup.",
@@ -615,8 +605,6 @@
       "light": "Light"
     },
     "unlimited": "Unlimited",
-    "moveUp": "Move Up",
-    "moveDown": "Move Down",
     "update": {
       "check": "Check for Updates…",
       "intro": "Checks for updates and verifies signatures before installing."

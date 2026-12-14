@@ -87,8 +87,7 @@ cmd/ecopaste/                # 入口与 wiring
 internal/app/                # 应用编排、窗口生命周期、服务组装
 internal/ui/                 # UI 状态、视图绑定与事件转发
 internal/presentation/       # 跨层共享的纯数据契约与展示规则
-internal/capture/            # 采集表示类型与顺序规则
-internal/clipboard/          # 采集、写回、去重、敏感内容
+internal/clipboard/          # 采集、表示选取、写回、去重、敏感内容
 internal/database/           # SQLite、migration、仓储
 internal/settings/           # 设置模型、patch、持久化
 internal/backup/             # .ecopastebak

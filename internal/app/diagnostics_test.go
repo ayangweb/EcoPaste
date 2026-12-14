@@ -83,10 +83,6 @@ func TestDiagnosticReportIsStructuredAndPathFree(t *testing.T) {
 		settingsSection["maxCount"] != float64(500) {
 		t.Errorf("clipboard settings = %v", settingsSection)
 	}
-	order, ok := settingsSection["captureOrder"].([]any)
-	if !ok || len(order) != 5 || order[0] != "files" || order[4] != "text" {
-		t.Errorf("capture order = %v", settingsSection["captureOrder"])
-	}
 	storageSection := diagnosticSection(t, root, "storage")
 	if storageSection["environment"] != "prod" || storageSection["location"] != "custom" {
 		t.Errorf("storage = %v", storageSection)

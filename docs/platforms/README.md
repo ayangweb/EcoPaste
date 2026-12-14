@@ -23,7 +23,7 @@
 
 1. 确认平台范围、技术选型、功能范围和验收标准。
 2. 复制 [`_template.md`](./_template.md) 为 `<platform>.md`，逐节填写；不适用的章节写明“不适用”，不要留空泛表述。
-3. 平台实现放在 `internal/native/<platform>/`，作为叶子层；优先复用 `internal/presentation`、`internal/capture`、`internal/shortcut`、`internal/database`、`internal/sourceapp` 等无平台依赖能力，不复制其他平台的视图。
+3. 平台实现放在 `internal/native/<platform>/`，作为叶子层；优先复用 `internal/presentation`、`internal/shortcut`、`internal/database`、`internal/sourceapp` 等无平台依赖能力，不复制其他平台的视图。
 4. 在平台矩阵登记状态，并同步更新根目录 `AGENTS.md` 的“当前平台”描述（只改事实性阶段信息，不改通用规则）。
 5. 平台规则至少覆盖：
    - 状态与适用范围；

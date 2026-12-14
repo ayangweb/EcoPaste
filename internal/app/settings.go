@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -65,7 +64,6 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		ConfirmDelete:          cfg.Content.ConfirmDelete,
 		Sort:                   string(cfg.Content.Sort),
 		WindowPosition:         string(cfg.Window.Position),
-		CaptureOrder:           captureOrderValues(cfg.Capture.Order),
 		RestoreSelection:       cfg.Window.RestoreSelection,
 		ScrollToTopOnOpen:      cfg.Window.ScrollToTopOnOpen,
 		SearchClear:            cfg.Search.ClearOnHide,
@@ -86,37 +84,6 @@ func (m *settingsModel) Diagnostics() string {
 		return ""
 	}
 	return m.diagnostics()
-}
-
-func captureOrderValues(order []capture.Kind) []string {
-	normalized := capture.NormalizeOrder(order)
-	values := make([]string, 0, len(normalized))
-	for _, kind := range normalized {
-		values = append(values, string(kind))
-	}
-	return values
-}
-
-// applyCaptureOrder persists a complete capture priority list. Duplicate
-// kinds are collapsed and missing kinds are appended so capture cannot
-// silently lose a representation after a malformed update.
-func (m *settingsModel) applyCaptureOrder(value any) error {
-	values, ok := value.([]string)
-	if !ok {
-		return i18n.Error(i18n.ErrorInvalidCaptureOrder)
-	}
-	order := make([]capture.Kind, 0, len(values))
-	for _, text := range values {
-		kind := capture.Kind(text)
-		if !capture.IsKind(kind) {
-			return fmt.Errorf(i18n.T(i18n.ErrorUnknownCaptureKind), text)
-		}
-		order = append(order, kind)
-	}
-	order = capture.NormalizeOrder(order)
-	return m.update(map[string]any{"clipboard": map[string]any{
-		"capture": map[string]any{"order": order},
-	}})
 }
 
 // applyBeforeSave applies the settings that must reach the system before the

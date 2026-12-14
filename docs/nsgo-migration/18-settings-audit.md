@@ -17,6 +17,8 @@
 
 审计前设置模型有 **34 个叶子配置项**，优化后为 **24 个叶子配置项**。其中 10 项被删除或合并，8 项在精简后按用户复核意见恢复：菜单栏图标、采集大小限制、格式优先级、悬停显示原内容、备注自动收藏、打开时滚动到顶部、打开时清空搜索内容；排序方式一直保留。
 
+> 2026-12-14：按用户要求删除格式优先级，叶子配置项变为 **23 个**，见第 9 节。
+
 ## 2. 优化后的完整配置清单
 
 ### 通用
@@ -42,7 +44,6 @@
 | --- | --- | --- | --- |
 | 文本大小上限 `capture.maxTextMb` | 1 MB … 1 GB 预设 | 4 MB | 恢复。用户需要控制大段文本占用的历史空间。 |
 | 图片大小上限 `capture.maxImageMb` | 10 MB … 1 GB 预设 | 100 MB | 恢复。图片是历史体积的主要来源，保留粗粒度上限。 |
-| 格式优先级 `capture.order` | 可排序列表 | 文件 → 图片 → HTML → RTF → 纯文本 | 恢复。用户可调整同一份剪贴板内容包含多种表示时的选取顺序。 |
 | 排序 `sort` | 最近使用 / 创建时间 / 使用次数 | 最近使用 | 保留。历史列表的核心浏览方式。 |
 | 保留时长 `history.retention` | 永久 / 1 小时 … 1 年 | 永久 | 保留。数据清理的主要策略。 |
 | 最大记录数 `history.maxCount` | 不限 / 1000 / 5000 / 10000 | 不限 | 保留为粗粒度预设。与保留时长是两个独立维度，暂不合并。 |
@@ -93,7 +94,7 @@
 | --- | --- | --- |
 | `general.trayIcon` | 隐藏菜单栏图标是部分用户的明确习惯；快捷键仍可打开面板和设置 | `tray_setup.go` 按设置决定是否创建图标，`settingsWiring.setTrayIcon` 在保存前应用 |
 | `capture.maxTextMb`、`capture.maxImageMb` | 大小上限直接影响历史体积和采集行为，属于用户可感知的资源控制 | 两行预设下拉；`capturePolicyFor` 读取设置，固定默认 4 MB / 100 MB |
-| `capture.order` | 同一份剪贴板内容可能同时带文件、图片、HTML、RTF 和纯文本，用户需要决定优先保留哪一种 | 恢复可排序列表与上移/下移按钮；`capturePolicyFor` 读取顺序，缺失或重复的格式由 `capture.NormalizeOrder` 补齐 |
+| `capture.order` | 同一份剪贴板内容可能同时带文件、图片、HTML、RTF 和纯文本，用户需要决定优先保留哪一种 | 恢复可排序列表与上移/下移按钮；`capturePolicyFor` 读取顺序，缺失或重复的格式由 `capture.NormalizeOrder` 补齐（2026-12-14 已全部移除，见第 9 节） |
 | `content.showOriginalPreview` | 备注可能很长，部分用户希望悬停时完全不切换内容 | `PanelDisplay.ShowOriginal` 参与行高测量、行渲染和悬停状态 |
 | `content.autoFavorite` | 备注与收藏联动能减少一次手动操作 | `SaveNote` 在备注非空且开关开启时调用 `MarkFavorite`；清空备注不取消收藏 |
 | `window.scrollToTopOnOpen` | 打开面板时直接看到最新记录，还是保留上次滚动位置，属于可感知的浏览习惯 | `OpenBehavior` 读取设置并控制 `HistoryOpenBehavior.ScrollTop`；默认开启 |
@@ -124,13 +125,15 @@
 
 ### 格式优先级：保留完整顺序
 
+> 2026-12-14 已按用户要求移除该配置，相关字段、控件、文案与排序规则全部删除，见第 9 节；以下保留当时的设计理由。
+
 同一份剪贴板内容可能同时带文件、图片、HTML、RTF 和纯文本。固定顺序会迫使用户接受一种默认，例如复制网页内容时始终保留 HTML 还是纯文本。恢复列表后，用户可以按上移/下移调整完整顺序；列表不引入拖拽，保持原生表格的选择、键盘和辅助功能行为。
 
 ## 6. 保留项与理由
 
 - **主题、语言**：视觉与语言偏好差异明确，无法用单一默认值覆盖。
 - **两个全局快捷键**：高频入口，必须允许用户避开系统或其他应用的占用。
-- **格式优先级**：决定多表示剪贴板内容最终保留哪一种格式，影响粘贴结果和搜索文本，属于真实的内容取舍。
+- **格式优先级**：决定多表示剪贴板内容最终保留哪一种格式，影响粘贴结果和搜索文本，属于真实的内容取舍。2026-12-14 已移除，见第 9 节。
 - **排序与保留时长**：历史列表的核心浏览与清理策略。
 - **最大记录数**：与保留时长独立。仅靠时间无法防止高频复制在短时间内占满磁盘；保留 0/1000/5000/10000 四档。
 - **窗口位置、恢复上次筛选**：多显示器和不同使用姿势下差异明显。
@@ -171,12 +174,16 @@
 - `internal/native/macos/settings_capture.go` 及测试（格式优先级列表）
 - `internal/native/macos/settings_list.go` 及测试（原生列表选择与上下移动）
 
+> 以上文件已于 2026-12-14 随格式优先级设置一起删除，见第 9 节。
+
 已同步清理：
 
 - `Settings` 中的 `Logging`、`Preview`、`Feedback` 子结构及相关枚举；`Capture` 保留大小上限和 `order` 格式优先级，不再包含其他采集策略字段。
 - 设置窗口的分组下拉、数字输入、日志级别下拉和提示音开关；格式优先级表格与上下移动按钮已恢复。
 - 面板行为中的 `SpacePreview`；`ClearOnHide` 与 `ShowOriginal` 保留并分别接回 `PanelBehavior`、`PanelDisplay`。
 - i18n 中不再使用的 `settings.number.*`、`settings.preserve`、`settings.all`、`settings.allGroups`、`settings.history.cleanup`、`settings.interaction.keyboard` 等键；保留键与两份 locale 文件仍由 `TestCatalogCoversEveryDeclaredKey` 做一一对应校验。
+
+> 2026-12-14：上文 `Capture` 的 `order` 字段、格式优先级表格与上下移动按钮已随该设置删除，见第 9 节。
 
 验证结果：
 
@@ -185,7 +192,27 @@
 - `go test ./...` 全部通过。
 - 设置项测试覆盖：每个控件只发出自己的路径、加载值能正确回显、每个标量配置只属于一个页面。
 - 备注自动收藏、悬停开关、采集上限写入、菜单栏图标、打开时滚动到顶部和打开时清空搜索内容均有应用层或设置层测试覆盖。
-- 格式优先级覆盖默认值、持久化、非法类型拒绝、快照不共享底层切片、采集策略按配置顺序选择表示，以及原生列表重排后的选中保持。
+- 格式优先级覆盖默认值、持久化、非法类型拒绝、快照不共享底层切片、采集策略按配置顺序选择表示，以及原生列表重排后的选中保持（2026-12-14 随设置移除，见第 9 节）。
 - 布局沿用现有 `settingsRowHeight`、`settingsGroupGap`、`addSectionCard`、`addPopup`、`addSwitch` 常量与辅助函数，没有引入新的视觉样式。
 
-尚未完成：真机逐页视觉截图复核。当前环境里开发版由用户手动操作，未在用户操作期间强行接管窗口；建议在方便时打开设置窗口过一遍各配置页，重点看“剪贴板”页的“大小限制”卡片、格式优先级列表，以及“交互”页的“打开面板时”四行卡片和五行“内容处理”卡片。
+尚未完成：真机逐页视觉截图复核。当前环境里开发版由用户手动操作，未在用户操作期间强行接管窗口；建议在方便时打开设置窗口过一遍各配置页，重点看“剪贴板”页的“大小限制”卡片与“历史记录”卡片，以及“交互”页的“打开面板时”四行卡片和五行“内容处理”卡片。
+
+## 9. 2026-12-14 移除格式优先级
+
+用户要求删除「格式优先级」设置及其全部代码。该配置在多表示剪贴板内容上让用户重排格式顺序，但实际使用中顺序调整频率低，还带来一整套排序控件、事件、校验与跨层词汇。
+
+删除内容：
+
+- 设置模型：`clipboard.capture.order` 字段、默认值、逐项校验与快照切片克隆；`settings.json` 中的旧 `order` 键在下次写入时自然消失。
+- 应用层：`capture.updateOrder` 命令、`applyCaptureOrder`、`SettingsValues.CaptureOrder`，以及诊断报告中的 `captureOrder`。
+- 原生设置页：`settings_capture.go` 与 `settings_list.go` 及各自测试、剪贴板页的排序区块、排序按钮与列表尺寸辅助函数。
+- 采集实现：`internal/capture` 整个包（类型词汇、默认顺序、`NormalizeOrder`、`IsKind`）。`internal/clipboard` 直接按固定的 files → image → html → rtf → text 选取主表示；来源应用的“复制为纯文本”仍跳过 HTML/RTF。
+- 文案：`settings.capture.text/html/rtf/order/hint/moveUpA11y/moveDownA11y/priorityLabel`、`settings.moveUp/moveDown`、`error.invalidCaptureOrder/unknownCaptureKind`。
+
+保留与替换：
+
+- 采集大小上限、来源应用规则、历史记录与其余设置不受影响；剪贴板页由“大小限制 → 历史记录 → 来源应用”三段组成。
+- 1.x 导入不再映射采集类型开关与顺序；曾关闭任一类型时写入一条 `legacy capture type filters are no longer configurable` 告警，避免静默扩大采集范围。
+- 测试改为验证固定顺序：`TestCaptureKeepsMostSpecificRepresentation` 覆盖 HTML 优先于 RTF、RTF 优先于纯文本与纯文本回退；文件图标缓存测试改为按表示类型断言，不再依赖可配置顺序。
+
+验证：`gofmt` 检查（忽略已删除文件）、`go vet ./...`、`go test ./...`、`go test -race ./internal/clipboard ./internal/settings ./internal/app`、`nsgo check -target macos_arm64,macos_x64`、`nsgo test cmd/ecopaste`（0 个场景）与 `nsgo build cmd/ecopaste`（双架构）全部通过。原生设置页测试同步更新按钮计数，页面高度仍由内容测量得出，未做真机截图复核。

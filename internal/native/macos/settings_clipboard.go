@@ -40,8 +40,6 @@ func (v *SettingsView) buildClipboardPage() {
 		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxImageMB) })
 	top = cardTop + 2*settingsRowHeight + settingsGroupGap
 
-	top = v.buildCapturePriorities(document, top)
-
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsHistoryTitle, 3)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsSort, "sort",
 		[]settingsOption{

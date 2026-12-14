@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/google/renameio/v2"
 )
 
@@ -80,7 +79,7 @@ func (s *Store) notifyLocked() {
 func (s *Store) Snapshot() Settings {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return cloneSettings(s.current)
+	return s.current
 }
 
 // Update deep-merges a JSON object patch into the current settings,
@@ -103,9 +102,9 @@ func (s *Store) Update(patch map[string]any) (Settings, error) {
 	if err := s.write(merged); err != nil {
 		return Settings{}, err
 	}
-	s.current = cloneSettings(merged)
+	s.current = merged
 	s.notifyLocked()
-	return cloneSettings(merged), nil
+	return merged, nil
 }
 
 // Replace swaps the whole settings for next, validating and persisting
@@ -119,7 +118,7 @@ func (s *Store) Replace(next Settings) error {
 	if err := s.write(next); err != nil {
 		return err
 	}
-	s.current = cloneSettings(next)
+	s.current = next
 	s.notifyLocked()
 	return nil
 }
@@ -130,7 +129,7 @@ func (s *Store) Reset() (Settings, error) {
 	if err := s.Replace(next); err != nil {
 		return Settings{}, err
 	}
-	return cloneSettings(next), nil
+	return next, nil
 }
 
 func (s *Store) write(next Settings) error {
@@ -237,12 +236,6 @@ func validateAppearance(s Settings) error {
 }
 
 func validateCapture(s Settings) error {
-	for _, kind := range s.Clipboard.Capture.Order {
-		if err := validateOneOf("clipboard.capture.order", kind,
-			capture.Files, capture.Image, capture.HTML, capture.RTF, capture.Text); err != nil {
-			return err
-		}
-	}
 	if s.Clipboard.Capture.MaxTextMB < 1 || s.Clipboard.Capture.MaxTextMB > 1024 {
 		return fmt.Errorf("clipboard.capture.maxTextMb is out of range: %d", s.Clipboard.Capture.MaxTextMB)
 	}
@@ -298,10 +291,4 @@ func normalizeShortcut(value string) string {
 		}
 	}
 	return strings.Join(keys, "+")
-}
-
-func cloneSettings(src Settings) Settings {
-	dst := src
-	dst.Clipboard.Capture.Order = slices.Clone(src.Clipboard.Capture.Order)
-	return dst
 }

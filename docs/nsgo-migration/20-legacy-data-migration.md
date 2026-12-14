@@ -33,7 +33,7 @@
 
 | 1.x | 2.0 |
 | --- | --- |
-| `capture.text/html/rtf/image/files` 布尔 | 折成 `capture.order`：关闭的类型不再进入顺序，缺失的启用类型按默认顺序补齐 |
+| `capture.text/html/rtf/image/files` 布尔 | 2.0 固定采集全部类型，不再映射；曾关闭任一类型时记一条 warning |
 | `capture.maxTextMb` / `maxImageMb` | 同名映射；`0` 按 2.0 上限 `1024` 处理，超过 `1024` 夹到上限 |
 | `content.autoPaste`、`copyPlain`、`copyThenHideWindow`、`showOriginalPreview`、`autoFavorite`、`deleteConfirm`、`sort` | 同名语义映射；`deleteConfirm` 对应 2.0 `confirmDelete` |
 | `sensitive.collectSecrets` / `redactSecrets` | `collectSecrets=false` → `skip`；`collectSecrets=true` 且 `redactSecrets=true` → `mask`；`collectSecrets=true` 且 `redactSecrets=false` → `show` |
@@ -44,7 +44,7 @@
 
 映射完成后先校验，再原子写回；原文件复制为 `config/settings.legacy-<UTC 时间>.json`，不覆盖、不删除。
 
-未迁移内容：`.ecopastebak` v1、旧窗口状态、旧引导字段、分组图标/隐藏/排序、旧条目与应用的 `platform` 列。已知近似：1.x 关闭全部采集类型时，2.0 的空 `capture.order` 会被采集策略回退为默认顺序，迁移只记 warning；`display` 的像素参数只能近似映射到 `density`。
+未迁移内容：`.ecopastebak` v1、旧窗口状态、旧引导字段、分组图标/隐藏/排序、旧条目与应用的 `platform` 列。已知近似：1.x 按类型关闭采集无法保留，2.0 始终采集全部表示，迁移只记 warning；`display` 的像素参数只能近似映射到 `density`。
 
 ## 3. 启动流程
 

@@ -7,11 +7,9 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/ayangweb/EcoPaste/internal/capture"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -28,29 +26,6 @@ func TestCapturePolicyUsesConfiguredLimits(t *testing.T) {
 	}
 }
 
-func TestCapturePolicyUsesConfiguredOrder(t *testing.T) {
-	cfg := settings.Default().Clipboard
-	cfg.Capture.Order = []capture.Kind{capture.Text, capture.Files}
-	policy := capturePolicyFor(cfg)
-	want := capture.NormalizeOrder(cfg.Capture.Order)
-	if !reflect.DeepEqual(policy.order, want) {
-		t.Fatalf("policy order = %v, want %v", policy.order, want)
-	}
-
-	file := filepath.Join(t.TempDir(), "note.txt")
-	if err := os.WriteFile(file, []byte("note"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	service := &Service{Images: storage.NewImageStore(t.TempDir())}
-	item, err := service.buildItem(Payload{Text: "plain", Files: []string{file}}, SourceApp{}, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if item == nil || item.Kind != database.KindText {
-		t.Fatalf("configured text-first order selected %+v", item)
-	}
-}
-
 func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 	pngBytes := ingestFixturePNG(t)
 	file := filepath.Join(t.TempDir(), "note.txt")
@@ -61,7 +36,6 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 	for _, representation := range []struct {
 		name    string
 		payload Payload
-		order   []capture.Kind
 		kind    database.Kind
 		subKind database.SubKind
 	}{
@@ -70,10 +44,6 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 		{name: "rtf", payload: Payload{RTF: "{\\rtf1 content}"}, kind: database.KindText, subKind: database.SubRTF},
 		{name: "files", payload: Payload{Files: []string{file}, HTML: "<b>content</b>", PNG: pngBytes}, kind: database.KindFiles},
 		{name: "image", payload: Payload{PNG: pngBytes, HTML: "<b>content</b>"}, kind: database.KindImage},
-		{name: "text first", payload: Payload{Files: []string{file}, PNG: pngBytes, HTML: "<b>content</b>"},
-			order: []capture.Kind{capture.Text}, kind: database.KindText},
-		{name: "rtf first", payload: Payload{HTML: "<b>content</b>", RTF: "{\\rtf1 content}", PNG: pngBytes},
-			order: []capture.Kind{capture.RTF}, kind: database.KindText, subKind: database.SubRTF},
 	} {
 		for _, policy := range []struct {
 			name     string
@@ -94,7 +64,6 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 					resources := t.TempDir()
 					service := &Service{Images: storage.NewImageStore(resources), SourceApps: sourceapp.NewPolicy()}
 					service.SourceApps.Apply(sourceapp.Permission{AppID: source.ID, Mode: policy.mode, Origin: sourceapp.OriginUser})
-					service.policy.order = representation.order
 					payload := representation.payload
 					payload.Text = " ordinary text "
 					if sensitive {
@@ -179,7 +148,7 @@ func TestBuildItemCopyPlainSourceDropsRichText(t *testing.T) {
 	payload.Files = []string{t.TempDir()}
 	files, err := service.buildItem(payload, source, cfg)
 	if err != nil || files == nil || files.Kind != database.KindFiles {
-		t.Fatalf("copy-plain changed file priority, err=%v", err)
+		t.Fatalf("copy-plain dropped the file representation, err=%v", err)
 	}
 }
 
