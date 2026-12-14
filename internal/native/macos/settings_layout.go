@@ -192,22 +192,3 @@ func (v *SettingsView) addCardSeparatorOffset(document objc.ID, cardTop, offset 
 func settingsRowTop(cardTop float64, row int) float64 {
 	return cardTop + float64(row)*settingsRowHeight
 }
-
-func (v *SettingsView) addPageButton(document objc.ID, x, y, width, height float64, title i18n.Key, action string, help i18n.Key) objc.ID {
-	button := objc.ID(class("NSButton")).Send(sel("buttonWithTitle:target:action:"),
-		nsString(i18n.T(title)), settingsTarget, sel(action))
-	button.Send(sel("setFrame:"), CGRect{Origin: CGPoint{X: x, Y: y}, Size: CGSize{Width: width, Height: height}})
-	button.Send(sel("setBezelStyle:"), int64(1))
-	v.bindText(func() {
-		button.Send(sel("setTitle:"), nsString(i18n.T(title)))
-	})
-	if help != "" {
-		button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(help)))
-		v.bindText(func() {
-			button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(help)))
-		})
-	}
-	document.Send(sel("addSubview:"), button)
-	settingsViews[button] = v
-	return button
-}

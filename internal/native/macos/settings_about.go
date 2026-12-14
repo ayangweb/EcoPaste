@@ -111,7 +111,7 @@ func (v *SettingsView) addAboutTitle(document objc.ID, rowTop float64, symbol fu
 }
 
 // addAboutVersionRow shows the running version and keeps the update check
-// reachable from the page instead of a separate footer button.
+// reachable from the page as a link-style action.
 func (v *SettingsView) addAboutVersionRow(document objc.ID, rowTop float64, symbol func() *kubai.Symbol, color core.Color, title i18n.Key) {
 	v.addAboutTitle(document, rowTop, symbol, color, title)
 
@@ -120,25 +120,19 @@ func (v *SettingsView) addAboutVersionRow(document objc.ID, rowTop float64, symb
 	value.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	document.Send(sel("addSubview:"), value)
 
-	button := objc.ID(class("NSButton")).Send(sel("buttonWithTitle:target:action:"),
-		nsString(i18n.T(i18n.SettingsUpdateCheck)), settingsTarget, sel("updateCheckPressed:"))
-	button.Send(sel("setBordered:"), false)
-	button.Send(sel("setFont:"), systemFont(13))
-	button.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
-	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsUpdateCheck)))
-	button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(i18n.SettingsUpdateIntro)))
-	document.Send(sel("addSubview:"), button)
-	settingsViews[button] = v
+	button := v.addSettingsButton(document, 0, rowTop+(aboutInfoRowHeight-settingsButtonHeight)/2, settingsButtonSpec{
+		Title:     i18n.SettingsUpdateCheck,
+		Action:    "updateCheckPressed:",
+		Variant:   settingsButtonLink,
+		Help:      i18n.SettingsUpdateIntro,
+		RightEdge: settingsContentX + settingsContentWidth - settingsRowInset,
+	})
 
 	layout := func() {
 		value.Send(sel("setStringValue:"), nsString(aboutVersionText()))
 		value.Send(sel("sizeToFit"))
 		valueFrame := send[CGRect](value, sel("frame"))
-		button.Send(sel("setTitle:"), nsString(i18n.T(i18n.SettingsUpdateCheck)))
-		button.Send(sel("sizeToFit"))
 		buttonFrame := send[CGRect](button, sel("frame"))
-		buttonFrame.Origin = aboutRowValueOrigin(buttonFrame.Size, rowTop)
-		button.Send(sel("setFrame:"), buttonFrame)
 		valueFrame.Origin = CGPoint{
 			X: buttonFrame.Origin.X - aboutValueGap - valueFrame.Size.Width,
 			Y: rowTop + (aboutInfoRowHeight-valueFrame.Size.Height)/2,
@@ -148,7 +142,6 @@ func (v *SettingsView) addAboutVersionRow(document objc.ID, rowTop float64, symb
 	layout()
 	v.bindText(func() {
 		layout()
-		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsUpdateCheck)))
 		button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(i18n.SettingsUpdateIntro)))
 	})
 }
@@ -165,57 +158,26 @@ func aboutVersionText() string {
 // such as copying the diagnostics report.
 func (v *SettingsView) addAboutActionRow(document objc.ID, rowTop float64, symbol func() *kubai.Symbol, color core.Color, title, actionLabel i18n.Key, action string, help i18n.Key) {
 	v.addAboutTitle(document, rowTop, symbol, color, title)
-	button := objc.ID(class("NSButton")).Send(sel("buttonWithTitle:target:action:"),
-		nsString(i18n.T(actionLabel)), settingsTarget, sel(action))
-	button.Send(sel("setBordered:"), false)
-	button.Send(sel("setFont:"), systemFont(13))
-	button.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
-	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(title)))
-	button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(help)))
-	document.Send(sel("addSubview:"), button)
-	settingsViews[button] = v
-	layoutButton := func() {
-		button.Send(sel("setTitle:"), nsString(i18n.T(actionLabel)))
-		button.Send(sel("sizeToFit"))
-		buttonFrame := send[CGRect](button, sel("frame"))
-		buttonFrame.Origin = aboutRowValueOrigin(buttonFrame.Size, rowTop)
-		button.Send(sel("setFrame:"), buttonFrame)
-	}
-	layoutButton()
-	v.bindText(func() {
-		layoutButton()
-		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(title)))
-		button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(help)))
+	v.addSettingsButton(document, 0, rowTop+(aboutInfoRowHeight-settingsButtonHeight)/2, settingsButtonSpec{
+		Title:     actionLabel,
+		Action:    action,
+		Variant:   settingsButtonLink,
+		A11y:      title,
+		Help:      help,
+		RightEdge: settingsContentX + settingsContentWidth - settingsRowInset,
 	})
 }
 
 func (v *SettingsView) addAboutLinkRow(document objc.ID, rowTop float64, symbol func() *kubai.Symbol, color core.Color, title i18n.Key, value, action string, help i18n.Key) {
 	v.addAboutTitle(document, rowTop, symbol, color, title)
-
-	button := objc.ID(class("NSButton")).Send(sel("buttonWithTitle:target:action:"),
-		nsString(value), settingsTarget, sel(action))
-	button.Send(sel("setBordered:"), false)
-	button.Send(sel("setFont:"), systemFont(13))
-	button.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
-	button.Send(sel("sizeToFit"))
-	buttonFrame := send[CGRect](button, sel("frame"))
-	buttonFrame.Origin = aboutRowValueOrigin(buttonFrame.Size, rowTop)
-	button.Send(sel("setFrame:"), buttonFrame)
-	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(title)))
-	button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(help)))
-	document.Send(sel("addSubview:"), button)
-	settingsViews[button] = v
-	v.bindText(func() {
-		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(title)))
-		button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(help)))
+	v.addSettingsButton(document, 0, rowTop+(aboutInfoRowHeight-settingsButtonHeight)/2, settingsButtonSpec{
+		Text:      value,
+		Action:    action,
+		Variant:   settingsButtonLink,
+		A11y:      title,
+		Help:      help,
+		RightEdge: settingsContentX + settingsContentWidth - settingsRowInset,
 	})
-}
-
-func aboutRowValueOrigin(size CGSize, rowTop float64) CGPoint {
-	return CGPoint{
-		X: settingsContentX + settingsContentWidth - settingsRowInset - size.Width,
-		Y: rowTop + (aboutInfoRowHeight-size.Height)/2,
-	}
 }
 
 func (v *SettingsView) addAboutRowIcon(document objc.ID, rowTop float64, symbol func() *kubai.Symbol, color core.Color) {

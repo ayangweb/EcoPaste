@@ -44,6 +44,7 @@ type SettingsView struct {
 	captureDown         objc.ID
 	shortcutRecorders   []*shortcutRecorder
 	infoButtons         []objc.ID
+	buttons             []objc.ID
 	lastValues          presentation.SettingsValues
 	fields              []*settingsField
 	currentTab          string
@@ -380,6 +381,7 @@ func (v *SettingsView) Close() {
 	}
 	v.closeShortcutRecorders()
 	v.closeSettingsInfoButtons()
+	v.closeSettingsButtons()
 	delete(settingsViews, v.change)
 	v.view.Send(sel("release"))
 }

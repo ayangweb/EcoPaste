@@ -85,20 +85,21 @@ func (v *SettingsView) addSettingsListTable(content objc.ID, card CGRect, rowHei
 	return table
 }
 
-// addSettingsMoveButton adds one reorder button, disabled until a row is
-// selected, and registers the view it belongs to.
-func (v *SettingsView) addSettingsMoveButton(content objc.ID, frame CGRect, title, accessibility i18n.Key, target objc.ID, action string) objc.ID {
-	button := objc.ID(class("NSButton")).Send(sel("buttonWithTitle:target:action:"),
-		nsString(i18n.T(title)), target, sel(action))
-	button.Send(sel("setFrame:"), frame)
-	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(accessibility)))
-	button.Send(sel("setEnabled:"), false)
-	content.Send(sel("addSubview:"), button)
-	settingsViews[button] = v
-	v.bindText(func() {
-		button.Send(sel("setTitle:"), nsString(i18n.T(title)))
-		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(accessibility)))
+// addSettingsMoveButton adds one reorder capsule, disabled until a row is
+// selected. The frame's right edge stays fixed, so the label can grow for
+// longer translations without losing alignment.
+func (v *SettingsView) addSettingsMoveButton(content objc.ID, frame CGRect, title, accessibility i18n.Key, icon string, target objc.ID, action string) objc.ID {
+	button := v.addSettingsButton(content, frame.Origin.X, frame.Origin.Y, settingsButtonSpec{
+		Title:     title,
+		Action:    action,
+		Variant:   settingsButtonOutline,
+		A11y:      accessibility,
+		Icon:      icon,
+		Width:     frame.Size.Width,
+		RightEdge: frame.Origin.X + frame.Size.Width,
+		Target:    target,
 	})
+	button.Send(sel("setEnabled:"), false)
 	return button
 }
 

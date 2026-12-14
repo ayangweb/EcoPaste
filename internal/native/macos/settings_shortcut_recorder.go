@@ -80,26 +80,14 @@ func (v *SettingsView) addShortcutField(content objc.ID, y float64, title i18n.K
 }
 
 func newShortcutDeleteButton(recorder *shortcutRecorder) objc.ID {
-	button := objc.ID(class("NSButton")).Send(sel("buttonWithTitle:target:action:"),
-		nsString(""), settingsTarget, sel("shortcutDeletePressed:"))
-	button.Send(sel("setBordered:"), false)
-	button.Send(sel("setImage:"), shortcutDeleteSymbol())
-	button.Send(sel("setImagePosition:"), int64(1))
-	button.Send(sel("setImageScaling:"), int64(2))
-	button.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-	button.Send(sel("setFocusRingType:"), int64(1))
-	button.Send(sel("setRefusesFirstResponder:"), true)
+	button := newSettingsIconButton("xmark.circle.fill", shortcutDeleteButtonSize, true)
+	button.Send(sel("setTarget:"), settingsTarget)
+	button.Send(sel("setAction:"), sel("shortcutDeletePressed:"))
 	button.Send(sel("setToolTip:"), nsString(i18n.T(i18n.SettingsShortcutClear)))
 	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsShortcutClear)))
 	button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(i18n.SettingsShortcutClearHelp)))
 	shortcutDeleteButtons[button] = recorder
 	return button
-}
-
-func shortcutDeleteSymbol() objc.ID {
-	image := systemSymbol("xmark.circle.fill")
-	image.Send(sel("setSize:"), CGSize{Width: 12, Height: 12})
-	return image
 }
 
 func (v *SettingsView) applyShortcuts(values presentation.SettingsValues) {
@@ -347,6 +335,7 @@ func (v *SettingsView) closeShortcutRecorders() {
 		recorder.close()
 		delete(shortcutRecorders, recorder.control)
 		if recorder.delete != 0 {
+			discardSettingsButton(recorder.delete)
 			delete(shortcutDeleteButtons, recorder.delete)
 		}
 	}

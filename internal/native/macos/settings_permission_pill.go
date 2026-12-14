@@ -11,18 +11,23 @@ import (
 )
 
 const (
-	permissionPillHeight     = 22.0
-	permissionPillInset      = 10.0
-	permissionPillIconSize   = 11.0
-	permissionPillIconGap    = 4.0
-	permissionPillTextSize   = 11.0
-	permissionPillTextHeight = 14.0
+	// The status capsule reuses the shared control metrics so permission rows
+	// align with switches, inputs, popups and settings buttons.
+	permissionPillHeight     = settingsControlHeight
+	permissionPillInset      = settingsButtonPaddingX
+	permissionPillIconSize   = settingsButtonIconSize
+	permissionPillIconGap    = settingsButtonIconGap
+	permissionPillTextSize   = settingsButtonTextSize
+	permissionPillTextHeight = 16.0
 	// NSTextField reserves a little padding around its text; the label frame
 	// must include it or the last glyph clips.
 	permissionPillTextSlack  = 8.0
 	permissionPillFillAlpha  = 0.12
 	permissionPillHoverAlpha = 0.20
 	permissionPillPressAlpha = 0.28
+	// permissionPillBorderAlpha keeps the tinted capsule edges equally legible
+	// across green, orange and red status colors.
+	permissionPillBorderAlpha = 0.24
 )
 
 var (
@@ -112,7 +117,8 @@ func (v *SettingsView) newPermissionPill(name, detail i18n.Key, action string, r
 	background := objc.ID(classNSBox).Send(sel("new"))
 	background.Send(sel("setBoxType:"), int64(4))
 	background.Send(sel("setTitlePosition:"), int64(0))
-	background.Send(sel("setBorderWidth:"), 0.0)
+	background.Send(sel("setBorderWidth:"), 1.0)
+	background.Send(sel("setBorderColor:"), objc.ID(classNSColor).Send(sel("clearColor")))
 	background.Send(sel("setCornerRadius:"), permissionPillHeight/2)
 	background.Send(sel("setAccessibilityHidden:"), true)
 	container.Send(sel("addSubview:"), background)
@@ -229,6 +235,8 @@ func (p *permissionPill) paint() {
 		alpha = permissionPillFillAlpha + (permissionPillHoverAlpha-permissionPillFillAlpha)*p.hover.value
 	}
 	p.background.Send(sel("setFillColor:"), p.color.Send(sel("colorWithAlphaComponent:"), alpha))
+	p.background.Send(sel("setBorderColor:"),
+		p.color.Send(sel("colorWithAlphaComponent:"), permissionPillBorderAlpha))
 }
 
 func (p *permissionPill) close() {

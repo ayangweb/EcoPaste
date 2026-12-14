@@ -136,10 +136,10 @@ func (v *SettingsView) buildCapturePriorities(document objc.ID, top float64) flo
 	buttonX := settingsContentX + settingsContentWidth - 90
 	v.captureUp = v.addSettingsMoveButton(document,
 		CGRect{Origin: CGPoint{X: buttonX, Y: top + 12}, Size: CGSize{Width: 90, Height: 28}},
-		i18n.SettingsMoveUp, i18n.SettingsMoveUpA11y, settingsCaptureTarget, "captureUpPressed:")
+		i18n.SettingsMoveUp, i18n.SettingsMoveUpA11y, "chevron.up", settingsCaptureTarget, "captureUpPressed:")
 	v.captureDown = v.addSettingsMoveButton(document,
 		CGRect{Origin: CGPoint{X: buttonX, Y: top + 48}, Size: CGSize{Width: 90, Height: 28}},
-		i18n.SettingsMoveDown, i18n.SettingsMoveDownA11y, settingsCaptureTarget, "captureDownPressed:")
+		i18n.SettingsMoveDown, i18n.SettingsMoveDownA11y, "chevron.down", settingsCaptureTarget, "captureDownPressed:")
 	return top + listHeight + settingsGroupGap
 }
 

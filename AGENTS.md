@@ -235,6 +235,20 @@ internal/i18n/             # 文案目录
 - 固定尺寸的 Popover 只在构建时确定一次内容尺寸；动态尺寸（如预览）通过 `setPopoverContentSize` 调整，且不得在 show/refresh 时重设根视图原点。
 - Popover 内的滚动区域必须用 `newPopoverContentScrollView` 创建、`layoutPopoverContentScroll` 铺满内容宽度，让滚动条始终贴近 Popover 右边缘；内容左右内边距由文档视图（如 `NSTextView` 的 `textContainerInset`）提供，禁止通过缩小滚动视图 frame 来加内边距（那会把滚动条一起内移）。
 
+### 3.9 按钮统一规范（设置窗口）
+
+- 偏好设置窗口内的操作按钮统一通过 `internal/native/macos/settings_button.go` 的 `addSettingsButton` 构建，使用共享的胶囊按钮类；禁止在设置页面直接新建裸 `NSButton` 或各自实现按钮绘制。
+- 统一度量：高度必须引用 `settingsControlHeight`（当前 24pt），不得为按钮另设高度常量；圆角为高度的一半、字号 13pt、左右内边距 14pt（`link` 为 8pt）、图标 13pt、图标与文字间距 6pt。按钮宽度按文案自动撑开并保留最小宽度，右对齐时通过 `RightEdge` 固定右边缘；不得让翻译后的文案被裁切。
+- 变体与用途（只保留四种胶囊层级）：
+  - `primary`：强调色填充、白色文字，每页至多一个主操作；
+  - `outline`：0.5pt 浅色发丝描边、透明填充，承载所有中性次级操作，如更改、导入、打开、查看、上移、下移；描边使用系统分隔色并降低透明度，不使用 1pt 深色实线；
+  - `destructive`：红色浅填充、红色文字与 0.5pt 红色发丝描边，仅用于重置、清理等危险操作；
+  - `link`：强调色文字、无填充，用于关于页导航和轻量动作。
+- 不再设无边框的 `ghost` 或灰色填充的 `secondary`：中性操作统一使用 `outline`，避免同一窗口出现两种中性按钮轮廓。
+- 状态统一：Hover 使用共享 `transition`；Pressed 读取 `NSButtonCell.isHighlighted`；Disabled 同时降低填充、描边与文字透明度且清除 Hover；Focus 使用系统焦点色绘制胶囊描边。新增变体必须同时补齐这四种状态。
+- 输入框内的清除按钮使用 `newSettingsIconButton`（18pt 图标动作，无边框、无胶囊轮廓）；`settings_info_button` 的 “?” 提示按钮属于行内提示控件。两者不参与胶囊层级。权限状态胶囊属于状态控件，不套用按钮变体，但必须复用 `settingsControlHeight`、字号、图标与内边距等共享度量，保持 24pt 高度并与相邻控件对齐。
+- `settings_button_test.go` 校验度量、变体分配和点击分发；新增或调整设置页按钮时同步更新该测试的按钮数量与变体统计。
+
 ## 4. 第三方库规范
 
 - UI 层优先使用 AppKit；不要为了统一外观引入跨平台 UI 库。
