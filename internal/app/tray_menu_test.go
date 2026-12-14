@@ -18,7 +18,7 @@ func TestTrayMenuKeepsOnlyDailyAndVersionActions(t *testing.T) {
 		label     string
 		separator bool
 	}{
-		{label: "显示 EcoPaste"},
+		{label: "显示面板"},
 		{label: "暂停记录"},
 		{label: "读取剪贴板"},
 		{label: "设置…"},
@@ -27,7 +27,7 @@ func TestTrayMenuKeepsOnlyDailyAndVersionActions(t *testing.T) {
 		{label: i18n.Tf(i18n.TrayVersion, core.App().Version)},
 		{label: "重新启动"},
 		{separator: true},
-		{label: "退出 EcoPaste"},
+		{label: "退出"},
 	}
 	if len(items) != len(want) {
 		t.Fatalf("tray items = %d, want %d", len(items), len(want))

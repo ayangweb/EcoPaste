@@ -2,13 +2,13 @@
   "backup": {
     "autostartFailed": "Couldn’t apply the login item setting: ",
     "exportFailed": "Couldn’t export backup",
-    "exportPanel": "Export EcoPaste Backup",
+    "exportPanel": "Export Backup",
     "exported": {
       "body": "%s\n%d items · %s",
       "title": "Backup exported"
     },
     "importFailed": "Couldn’t import backup",
-    "importPanel": "Import EcoPaste Backup",
+    "importPanel": "Import Backup",
     "mergeFailed": "Couldn’t merge backup",
     "mergeSummary": "Added %d items, skipped %d duplicates, and restored %d resource files.",
     "merged": {
@@ -20,7 +20,7 @@
     },
     "mergedNoSettings": "Backup merged with a settings error",
     "overwrite": {
-      "body": "This will replace your clipboard history, settings, and resources with the backup, then restart EcoPaste.",
+      "body": "This will replace your clipboard history, settings, and resources with the backup, then restart the app.",
       "confirm": "Import and Restart",
       "title": "Replace current data with this backup?"
     },
@@ -65,13 +65,13 @@
       "body": "Choose a backup format. Encrypted backups require a password; anyone with an unencrypted backup can read it.",
       "encrypted": "Encrypted Backup",
       "plain": "Unencrypted Backup",
-      "title": "Export EcoPaste Backup"
+      "title": "Export Backup"
     },
     "backupImport": {
       "body": "Merge keeps your current history, adds missing items and resources, and applies the backup’s settings. Replace overwrites your history, settings, and resources.",
       "merge": "Merge",
       "overwrite": "Replace",
-      "title": "Import EcoPaste Backup"
+      "title": "Import Backup"
     },
     "backupPassword": {
       "field": "Backup password"
@@ -87,8 +87,8 @@
     "appIdentifier": "The app’s bundle identifier could not be read",
     "appMissing": "The app could not be accessed: %w",
     "appPackage": "The selected file is not a valid app bundle",
-    "autostartNotDisabled": "Open at Login is still enabled. Check EcoPaste’s login item in System Settings, then try again.",
-    "autostartNotEnabled": "Open at Login is not enabled. Move EcoPaste to Applications, allow its login item in System Settings, then try again.",
+    "autostartNotDisabled": "Open at Login is still enabled. Check the app’s login item in System Settings, then try again.",
+    "autostartNotEnabled": "Open at Login is not enabled. Move the app to Applications, allow its login item in System Settings, then try again.",
     "backup": {
       "choosePath": "Choose a location for the backup file",
       "cleanImport": "Couldn’t remove the import folder: %w",
@@ -115,7 +115,7 @@
       "generateSalt": "Couldn’t generate a salt for backup encryption: %w",
       "initDecrypt": "Couldn’t initialize backup decryption: %w",
       "initEncrypt": "Couldn’t initialize backup encryption: %w",
-      "invalidFile": "The selected file isn’t a valid EcoPaste backup",
+      "invalidFile": "The selected file isn’t a valid backup",
       "invalidHeader": "The encrypted backup has an invalid header",
       "measureResources": "Couldn’t calculate the size of backup resources: %w",
       "mergeResources": "Couldn’t merge the backup resources: %w",
@@ -169,7 +169,7 @@
     "createTempDir": "Couldn’t create a temporary folder: %w",
     "dataDirChangeUnavailable": "The data folder can’t be changed right now",
     "dataDirExists": "The destination data folder already exists: %s",
-    "dataDirInUse": "EcoPaste is already using this data folder",
+    "dataDirInUse": "This data folder is already in use",
     "dataDirNotSelected": "Choose a data folder",
     "dataDirRestoreUnavailable": "The default data folder can’t be restored right now",
     "dataPathNotDir": "The data path %s isn’t a folder",
@@ -178,13 +178,13 @@
       "snapshot": "Couldn’t create a database snapshot: %w"
     },
     "databaseOpen": "Unable to open the clipboard database",
-    "defaultDataDirInUse": "EcoPaste is already using the default data folder",
+    "defaultDataDirInUse": "The default data folder is already in use",
     "deleteFavorite": "Unfavorite this item before deleting it",
     "deleteImage": "The image file could not be deleted: %w",
     "deletePinned": "Unpin this item before deleting it",
     "fileMissing": "The file could not be accessed: %w",
     "filesMissing": "No accessible files were found",
-    "fullDiskAccessPermission": "Enable Full Disk Access for EcoPaste in System Settings to preview image files.",
+    "fullDiskAccessPermission": "Enable Full Disk Access for the app in System Settings to preview image files.",
     "groupMissing": "Group not found",
     "groupNameDuplicate": "A group with this name already exists",
     "groupNameEmpty": "Enter a group name",
@@ -199,11 +199,11 @@
     "openLinkParse": "Unable to parse the link",
     "openUnsupported": "This item cannot be opened",
     "pasteEvent": "Unable to create the paste key event",
-    "pastePermission": "Enable Accessibility for EcoPaste in System Settings to paste automatically.",
+    "pastePermission": "Enable Accessibility for the app in System Settings to paste automatically.",
     "pasteRelease": "Unable to create the paste key release event",
     "pasteboardFilesWrite": "Couldn’t write files to the clipboard",
     "pasteboardTextWrite": "Couldn’t write text to the clipboard",
-    "permissionReset": "EcoPaste’s permission could not be reset. Try again later.",
+    "permissionReset": "The app’s permission could not be reset. Try again later.",
     "permissionSettings": "The system permission settings could not be opened. Try again later.",
     "permissionUnavailable": "This permission is currently unavailable. Try again later.",
     "readApp": "The source app could not be read: %w",
@@ -426,11 +426,11 @@
       "diagnostics": "Diagnostics",
       "diagnosticsHelp": "Copy the app version, macOS version, data folder, and permission status to the clipboard",
       "feedback": "Feedback",
-      "feedbackA11y": "Open EcoPaste's GitHub Issues page in your browser",
+      "feedbackA11y": "Open the GitHub Issues page in your browser",
       "logs": "Log Folder",
       "logsHelp": "Show the app’s log folder in Finder",
       "source": "Source Code",
-      "sourceA11y": "Open EcoPaste's GitHub page in your browser",
+      "sourceA11y": "Open the GitHub page in your browser",
       "version": "Version"
     },
     "apps": {
@@ -474,12 +474,12 @@
     },
     "dataDir": {
       "change": "Change…",
-      "changeBody": "EcoPaste will copy your clipboard history, settings, and resource files to the selected folder, then restart. Data in the previous folder will be kept.",
+      "changeBody": "The app will copy your clipboard history, settings, and resource files to the selected folder, then restart. Data in the previous folder will be kept.",
       "changeTitle": "Change the data folder?",
-      "choose": "Choose EcoPaste Data Folder",
+      "choose": "Choose Data Folder",
       "migrateRestart": "Copy and Restart",
       "restore": "Restore Default…",
-      "restoreBody": "EcoPaste will copy your clipboard history, settings, and resource files back to the default folder, then restart. Existing contents of the default folder will be kept as a backup.",
+      "restoreBody": "The app will copy your clipboard history, settings, and resource files back to the default folder, then restart. Existing contents of the default folder will be kept as a backup.",
       "restoreTitle": "Restore the default data folder?"
     },
     "deletion": {
@@ -490,7 +490,7 @@
     "diagnostics": {
       "copied": "Diagnostics copied",
       "copyFailed": "Couldn’t copy diagnostics",
-      "devBuild": "EcoPaste Development Build",
+      "devBuild": "Development Build",
       "macOSUnknown": "Unknown macOS version",
       "report": "%s\n%s\nData Folder: %s\nAccessibility: %s\nFull Disk Access: %s"
     },
@@ -553,10 +553,10 @@
     },
     "permissions": {
       "accessibility": "Accessibility",
-      "accessibilityDetail": "Allows EcoPaste to paste into other apps by simulating Command-V.",
+      "accessibilityDetail": "Allows the app to paste into other apps by simulating Command-V.",
       "authorize": "Authorize",
       "fullDisk": "Full Disk Access",
-      "fullDiskDetail": "Allows EcoPaste to read files and folders protected by macOS.",
+      "fullDiskDetail": "Allows the app to read files and folders protected by macOS.",
       "openSettingsA11y": "Reset %s permission and open System Settings",
       "system": "System Permissions"
     },
@@ -620,7 +620,7 @@
       "scrollTop": "Scroll to Top",
       "searchClear": "Clear Search"
     },
-    "windowTitle": "EcoPaste Settings"
+    "windowTitle": "Settings"
   },
   "storage": {
     "usage": {
@@ -645,17 +645,17 @@
   "tray": {
     "checkUpdates": "Check for Updates…",
     "pause": "Pause Recording",
-    "quit": "Quit EcoPaste",
+    "quit": "Quit",
     "readClipboard": "Read Clipboard",
     "restart": "Restart",
     "resume": "Resume Recording",
     "settings": "Settings…",
-    "show": "Show EcoPaste",
+    "show": "Show Panel",
     "version": "Version %s"
   },
   "update": {
     "available": {
-      "body": "EcoPaste %s is available. You’re using version %s.",
+      "body": "Version %s is available. You’re using version %s.",
       "title": "Update available"
     },
     "checkFailed": {
@@ -669,7 +669,7 @@
     "openDownload": "Open Download Page",
     "upToDate": {
       "body": "You are running version %s.",
-      "title": "EcoPaste is up to date"
+      "title": "You’re up to date"
     }
   }
 }

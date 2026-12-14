@@ -2,13 +2,13 @@
   "backup": {
     "autostartFailed": "登录时启动设置未生效：",
     "exportFailed": "导出备份失败",
-    "exportPanel": "导出 EcoPaste 备份",
+    "exportPanel": "导出备份",
     "exported": {
       "body": "%s\n%d 条记录 · %s",
       "title": "备份已导出"
     },
     "importFailed": "导入备份失败",
-    "importPanel": "导入 EcoPaste 备份",
+    "importPanel": "导入备份",
     "mergeFailed": "合并备份失败",
     "mergeSummary": "已添加 %d 条记录，跳过 %d 条重复记录，补充 %d 个资源文件。",
     "merged": {
@@ -20,7 +20,7 @@
     },
     "mergedNoSettings": "备份已合并，设置应用失败",
     "overwrite": {
-      "body": "当前剪贴板历史、设置和资源将被备份中的数据替换，然后重启 EcoPaste。",
+      "body": "当前剪贴板历史、设置和资源将被备份中的数据替换，然后重新启动应用。",
       "confirm": "导入并重启",
       "title": "用备份替换当前数据？"
     },
@@ -65,13 +65,13 @@
       "body": "选择备份格式。加密备份需要密码；未加密备份可被任何持有文件的人读取。",
       "encrypted": "加密备份",
       "plain": "未加密备份",
-      "title": "导出 EcoPaste 备份"
+      "title": "导出备份"
     },
     "backupImport": {
       "body": "合并会保留当前历史，添加缺失的记录与资源，并应用备份中的设置。覆盖会替换当前历史、设置和资源。",
       "merge": "合并导入",
       "overwrite": "覆盖导入",
-      "title": "导入 EcoPaste 备份"
+      "title": "导入备份"
     },
     "backupPassword": {
       "field": "备份密码"
@@ -87,8 +87,8 @@
     "appIdentifier": "无法读取应用标识",
     "appMissing": "无法访问应用：%w",
     "appPackage": "所选文件不是有效的应用程序包",
-    "autostartNotDisabled": "登录时启动仍处于开启状态。请在系统设置中检查 EcoPaste 的登录项，然后重试。",
-    "autostartNotEnabled": "登录时启动尚未开启。请将 EcoPaste 移到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
+    "autostartNotDisabled": "登录时启动仍处于开启状态。请在系统设置中检查应用的登录项，然后重试。",
+    "autostartNotEnabled": "登录时启动尚未开启。请将应用移到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
     "backup": {
       "choosePath": "请选择备份文件的保存位置",
       "cleanImport": "无法清理导入目录：%w",
@@ -115,7 +115,7 @@
       "generateSalt": "无法生成备份加密盐值：%w",
       "initDecrypt": "无法初始化备份解密：%w",
       "initEncrypt": "无法初始化备份加密：%w",
-      "invalidFile": "所选文件不是有效的 EcoPaste 备份",
+      "invalidFile": "所选文件不是有效的备份文件",
       "invalidHeader": "加密备份的文件头无效",
       "measureResources": "无法计算备份资源大小：%w",
       "mergeResources": "无法合并备份资源：%w",
@@ -169,7 +169,7 @@
     "createTempDir": "无法创建临时目录：%w",
     "dataDirChangeUnavailable": "当前无法更改数据目录",
     "dataDirExists": "目标数据目录已存在：%s",
-    "dataDirInUse": "EcoPaste 已在使用该数据目录",
+    "dataDirInUse": "该数据目录正在使用中",
     "dataDirNotSelected": "请选择数据目录",
     "dataDirRestoreUnavailable": "当前无法恢复默认数据目录",
     "dataPathNotDir": "数据路径 %s 指向的不是文件夹",
@@ -178,13 +178,13 @@
       "snapshot": "无法创建数据库快照：%w"
     },
     "databaseOpen": "无法打开剪贴板数据库",
-    "defaultDataDirInUse": "EcoPaste 已在使用默认数据目录",
+    "defaultDataDirInUse": "默认数据目录正在使用中",
     "deleteFavorite": "收藏的记录需要先取消收藏才能删除",
     "deleteImage": "无法删除图片文件：%w",
     "deletePinned": "置顶的记录需要先取消置顶才能删除",
     "fileMissing": "无法访问文件：%w",
     "filesMissing": "找不到可访问的文件",
-    "fullDiskAccessPermission": "请在系统设置中为 EcoPaste 开启“完全磁盘访问”，以预览图片文件。",
+    "fullDiskAccessPermission": "请在系统设置中为应用开启“完全磁盘访问”，以预览图片文件。",
     "groupMissing": "找不到该分组",
     "groupNameDuplicate": "已存在同名分组",
     "groupNameEmpty": "分组名称不能为空",
@@ -199,11 +199,11 @@
     "openLinkParse": "无法解析链接",
     "openUnsupported": "该记录不支持打开",
     "pasteEvent": "无法创建粘贴按键事件",
-    "pastePermission": "请在系统设置中为 EcoPaste 开启“辅助功能”权限，以使用自动粘贴。",
+    "pastePermission": "请在系统设置中为应用开启“辅助功能”权限，以使用自动粘贴。",
     "pasteRelease": "无法创建粘贴按键释放事件",
     "pasteboardFilesWrite": "无法将文件写入剪贴板",
     "pasteboardTextWrite": "无法将文本内容写入剪贴板",
-    "permissionReset": "无法重置 EcoPaste 的权限，请稍后重试。",
+    "permissionReset": "无法重置应用的权限，请稍后重试。",
     "permissionSettings": "无法打开系统权限设置，请稍后重试。",
     "permissionUnavailable": "此权限当前不可用，请稍后重试。",
     "readApp": "无法读取来源应用：%w",
@@ -426,11 +426,11 @@
       "diagnostics": "诊断信息",
       "diagnosticsHelp": "将应用版本、macOS 版本、数据目录和权限状态复制到剪贴板",
       "feedback": "问题反馈",
-      "feedbackA11y": "在浏览器中打开 EcoPaste 的 GitHub Issues 页面",
+      "feedbackA11y": "在浏览器中打开 GitHub Issues 页面",
       "logs": "日志目录",
       "logsHelp": "在 Finder 中打开应用日志所在的目录",
       "source": "源代码",
-      "sourceA11y": "在浏览器中打开 EcoPaste 的 GitHub 页面",
+      "sourceA11y": "在浏览器中打开 GitHub 页面",
       "version": "版本"
     },
     "apps": {
@@ -474,12 +474,12 @@
     },
     "dataDir": {
       "change": "更改…",
-      "changeBody": "剪贴板历史、设置和资源文件会复制到所选目录，然后重新启动 EcoPaste。原目录中的数据会保留。",
+      "changeBody": "剪贴板历史、设置和资源文件会复制到所选目录，然后重新启动应用。原目录中的数据会保留。",
       "changeTitle": "更改数据目录？",
-      "choose": "选择 EcoPaste 数据目录",
+      "choose": "选择数据目录",
       "migrateRestart": "复制并重新启动",
       "restore": "恢复默认…",
-      "restoreBody": "剪贴板历史、设置和资源文件会复制回默认目录，然后重新启动 EcoPaste。默认目录中已有的内容会保留为备份。",
+      "restoreBody": "剪贴板历史、设置和资源文件会复制回默认目录，然后重新启动应用。默认目录中已有的内容会保留为备份。",
       "restoreTitle": "恢复默认数据目录？"
     },
     "deletion": {
@@ -490,7 +490,7 @@
     "diagnostics": {
       "copied": "诊断信息已复制",
       "copyFailed": "诊断信息复制失败",
-      "devBuild": "EcoPaste 开发版",
+      "devBuild": "开发版",
       "macOSUnknown": "macOS 版本未知",
       "report": "%s\n%s\n数据目录：%s\n辅助功能：%s\n完全磁盘访问：%s"
     },
@@ -553,7 +553,7 @@
     },
     "permissions": {
       "accessibility": "辅助功能",
-      "accessibilityDetail": "允许 EcoPaste 模拟 Command-V，将内容粘贴到其他应用。",
+      "accessibilityDetail": "允许应用模拟 Command-V，将内容粘贴到其他应用。",
       "authorize": "去授权",
       "fullDisk": "完全磁盘访问",
       "fullDiskDetail": "用于读取受 macOS 保护的文件和文件夹。",
@@ -620,7 +620,7 @@
       "scrollTop": "滚动到顶部",
       "searchClear": "清空搜索内容"
     },
-    "windowTitle": "EcoPaste 设置"
+    "windowTitle": "设置"
   },
   "storage": {
     "usage": {
@@ -645,17 +645,17 @@
   "tray": {
     "checkUpdates": "检查更新…",
     "pause": "暂停记录",
-    "quit": "退出 EcoPaste",
+    "quit": "退出",
     "readClipboard": "读取剪贴板",
     "restart": "重新启动",
     "resume": "继续记录",
     "settings": "设置…",
-    "show": "显示 EcoPaste",
+    "show": "显示面板",
     "version": "版本 %s"
   },
   "update": {
     "available": {
-      "body": "EcoPaste %s 已发布，当前版本为 %s。",
+      "body": "版本 %s 已发布，当前版本为 %s。",
       "title": "发现新版本"
     },
     "checkFailed": {
@@ -669,7 +669,7 @@
     "openDownload": "打开下载页面",
     "upToDate": {
       "body": "当前版本为 %s。",
-      "title": "EcoPaste 已是最新版本"
+      "title": "已是最新版本"
     }
   }
 }

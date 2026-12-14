@@ -123,14 +123,14 @@ func TestSetLanguageSelectsCatalog(t *testing.T) {
 	t.Cleanup(func() { SetLanguage(string(LanguageZhCN)) })
 
 	SetLanguage("en-US")
-	if got := T(TrayQuit); got != "Quit EcoPaste" {
+	if got := T(TrayQuit); got != "Quit" {
 		t.Fatalf("en-US quit label = %q", got)
 	}
 	if got := T(PreviewTitleText); got != "Text Preview" {
 		t.Fatalf("en-US text preview title = %q", got)
 	}
 	SetLanguage("zh-CN")
-	if got := T(TrayQuit); got != "退出 EcoPaste" {
+	if got := T(TrayQuit); got != "退出" {
 		t.Fatalf("zh-CN quit label = %q", got)
 	}
 	if got := T(PreviewTitleText); got != "文本预览" {
@@ -208,7 +208,7 @@ func TestTranslationsSupportConcurrentLanguageChanges(t *testing.T) {
 		go func() {
 			defer readers.Done()
 			for range 200 {
-				if got := T(TrayQuit); got != "Quit EcoPaste" && got != "退出 EcoPaste" {
+				if got := T(TrayQuit); got != "Quit" && got != "退出" {
 					t.Errorf("concurrent translation = %q", got)
 					return
 				}

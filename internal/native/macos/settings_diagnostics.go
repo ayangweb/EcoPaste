@@ -25,7 +25,7 @@ func (v *SettingsView) copyDiagnostics() {
 func diagnosticVersion() string {
 	version := core.App().Version
 	if version == "" {
-		return i18n.T(i18n.SettingsDevBuild)
+		version = i18n.T(i18n.SettingsDevBuild)
 	}
 	return "EcoPaste " + version
 }
