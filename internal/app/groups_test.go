@@ -42,7 +42,7 @@ func TestCreateGroupRejectsEmptyLongAndDuplicateNames(t *testing.T) {
 		want  string
 	}{
 		{"   ", "不能为空"},
-		{strings.Repeat("a", groupNameMaxChars+1), "最多可包含"},
+		{strings.Repeat("a", groupNameMaxChars+1), "最多"},
 		{"work", i18n.T(i18n.ErrorGroupNameDuplicate)},
 	}
 	for _, tc := range cases {
@@ -69,7 +69,7 @@ func TestRenameGroupValidatesName(t *testing.T) {
 		want  string
 	}{
 		{"   ", "不能为空"},
-		{strings.Repeat("a", groupNameMaxChars+1), "最多可包含"},
+		{strings.Repeat("a", groupNameMaxChars+1), "最多"},
 		{"ideas", i18n.T(i18n.ErrorGroupNameDuplicate)},
 	}
 	for _, tc := range cases {
@@ -106,7 +106,7 @@ func TestGroupValidationFollowsLanguage(t *testing.T) {
 		t.Fatalf("empty name error = %v", err)
 	}
 	if _, err := normalizeGroupName(strings.Repeat("a", groupNameMaxChars+1)); err == nil ||
-		err.Error() != "Use no more than 32 characters for the group name" {
+		err.Error() != "Group name must be 32 characters or fewer" {
 		t.Fatalf("long name error = %v", err)
 	}
 }

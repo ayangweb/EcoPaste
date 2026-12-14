@@ -10,19 +10,19 @@
     "importFailed": "导入备份失败",
     "importPanel": "导入备份",
     "mergeFailed": "合并备份失败",
-    "mergeSummary": "已添加 %d 条记录，跳过 %d 条重复记录，补充 %d 个资源文件。",
+    "mergeSummary": "已添加 %d 条记录，跳过 %d 条重复，恢复 %d 个资源文件。",
     "merged": {
-      "settingsNote": "当前设置未更新。",
+      "settingsNote": "设置未更新。",
       "title": "备份已合并"
     },
     "mergedDone": {
       "title": "备份已合并"
     },
-    "mergedNoSettings": "备份已合并，设置应用失败",
+    "mergedNoSettings": "备份已合并，设置未应用",
     "overwrite": {
-      "body": "当前剪贴板历史、设置和资源将被备份中的数据替换，然后重新启动应用。",
-      "confirm": "导入并重启",
-      "title": "用备份替换当前数据？"
+      "body": "剪贴板历史、设置和资源将被备份覆盖，然后重新启动应用。",
+      "confirm": "覆盖并重启",
+      "title": "用备份覆盖当前数据？"
     },
     "password": {
       "body": "输入备份密码。",
@@ -31,20 +31,20 @@
     },
     "shortcutFailed": "快捷键设置未生效：",
     "unencrypted": {
-      "body": "未加密的备份包含剪贴板历史、设置和资源，任何持有该文件的人都可以读取。",
+      "body": "文件未加密，任何拿到它的人都能读取其中的剪贴板历史、设置和资源。",
       "confirm": "仍要导出",
       "title": "导出未加密备份？"
     }
   },
   "cleanCache": {
-    "body": "删除未被历史记录引用的图片、来源应用图标和文件图标。现有剪贴板记录不受影响。",
+    "body": "删除不再使用的图片、来源应用图标和文件图标，剪贴板记录不受影响。",
     "confirm": "清理缓存",
     "done": {
       "body": "已删除 %d 个文件，释放 %s。",
       "title": "缓存已清理"
     },
     "empty": {
-      "body": "没有未被历史记录引用的缓存文件。",
+      "body": "没有可清理的缓存文件。",
       "title": "无需清理缓存"
     },
     "failed": "清理缓存失败",
@@ -62,15 +62,15 @@
   },
   "dialog": {
     "backupExport": {
-      "body": "选择备份格式。加密备份需要密码；未加密备份可被任何持有文件的人读取。",
+      "body": "加密备份需要密码；未加密备份任何人都能读取。",
       "encrypted": "加密备份",
       "plain": "未加密备份",
       "title": "导出备份"
     },
     "backupImport": {
-      "body": "合并会保留当前历史，添加缺失的记录与资源，并应用备份中的设置。覆盖会替换当前历史、设置和资源。",
-      "merge": "合并导入",
-      "overwrite": "覆盖导入",
+      "body": "合并会保留现有历史，补充缺失的记录和资源，并应用备份中的设置。覆盖会替换全部历史、设置和资源。",
+      "merge": "合并",
+      "overwrite": "覆盖",
       "title": "导入备份"
     },
     "backupPassword": {
@@ -78,7 +78,7 @@
     },
     "clearHistory": {
       "all": "清除全部",
-      "body": "清除后无法恢复。你可以保留收藏和置顶记录，或清除全部记录。",
+      "body": "清除后无法恢复。可保留收藏和置顶记录，或清除全部。",
       "protected": "保留收藏和置顶",
       "title": "清除剪贴板历史？"
     }
@@ -88,14 +88,14 @@
     "appMissing": "无法访问应用：%w",
     "appPackage": "所选文件不是有效的应用程序包",
     "autostartNotDisabled": "登录时启动仍处于开启状态。请在系统设置中检查应用的登录项，然后重试。",
-    "autostartNotEnabled": "登录时启动尚未开启。请将应用移到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
+    "autostartNotEnabled": "登录时启动尚未开启。请将应用移动到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
     "backup": {
       "choosePath": "请选择备份文件的保存位置",
       "cleanImport": "无法清理导入目录：%w",
-      "cleanPending": "无法清理上次准备的导入数据：%w",
+      "cleanPending": "无法清理上次暂存的导入数据：%w",
       "cleanRollback": "无法清理上次导入的回滚目录：%w",
       "closeFile": "无法关闭备份文件：%w",
-      "contentEscape": "备份包含超出允许范围的文件路径",
+      "contentEscape": "备份包含允许目录之外的文件路径",
       "createDirectory": "无法创建备份目录：%w",
       "createFile": "无法创建备份文件：%w",
       "createImportDirectory": "无法创建导入目录：%w",
@@ -115,15 +115,15 @@
       "generateSalt": "无法生成备份加密盐值：%w",
       "initDecrypt": "无法初始化备份解密：%w",
       "initEncrypt": "无法初始化备份加密：%w",
-      "invalidFile": "所选文件不是有效的备份文件",
+      "invalidFile": "所选文件不是有效的备份",
       "invalidHeader": "加密备份的文件头无效",
       "measureResources": "无法计算备份资源大小：%w",
       "mergeResources": "无法合并备份资源：%w",
-      "missingCurrentDatabase": "当前剪贴板数据库不可用，无法合并备份",
+      "missingCurrentDatabase": "剪贴板数据库不可用，无法合并备份",
       "missingDatabase": "剪贴板数据库不可用，无法创建备份",
       "missingEntry": "备份缺少文件 %s",
       "missingHistory": "备份缺少剪贴板历史数据库",
-      "missingManifest": "备份缺少清单文件 manifest.json",
+      "missingManifest": "备份缺少 manifest.json",
       "missingSettings": "备份缺少设置文件",
       "openDatabase": "无法打开备份数据库：%w",
       "openSource": "无法打开备份源文件 %s：%w",
@@ -131,7 +131,7 @@
       "parseManifest": "无法解析备份清单：%w",
       "parseSettings": "无法解析备份设置：%w",
       "passwordMissing": "请输入备份密码",
-      "pathEscape": "备份文件路径超出允许范围",
+      "pathEscape": "备份文件路径在允许目录之外",
       "pendingMissingHistory": "待导入的备份缺少剪贴板历史数据库",
       "pendingMissingSettings": "待导入的备份缺少设置文件",
       "readContents": "无法读取备份内容：%w",
@@ -145,22 +145,22 @@
       "readSource": "无法读取备份源文件 %s：%w",
       "resourcePath": "无法确定备份资源的相对路径：%w",
       "saveFile": "无法保存备份文件：%w",
-      "settingsObject": "备份中的设置不是有效的 JSON 对象",
+      "settingsObject": "备份中的设置不是 JSON 对象",
       "sourceDirectory": "备份源文件 %s 实际为文件夹",
       "stagePending": "无法准备备份导入数据：%w",
       "syncFile": "无法将备份文件写入磁盘：%w",
       "unknownMode": "无法识别备份模式 %q",
       "unsupportedVersion": "不支持备份格式版本 %d",
-      "writeDatabase": "无法写入备份中的数据库：%w",
+      "writeDatabase": "无法写入导入的数据库：%w",
       "writeEntry": "无法写入备份条目 %s：%w",
       "writeFile": "无法写入备份文件：%w",
       "writeManifest": "无法写入备份清单：%w",
-      "writeResources": "无法写入备份中的资源：%w",
-      "writeSettings": "无法写入备份中的设置：%w",
+      "writeResources": "无法写入导入的资源：%w",
+      "writeSettings": "无法写入导入的设置：%w",
       "wrongPassword": "备份密码不正确，或备份文件已损坏"
     },
     "backupDefaultDir": "无法备份默认数据目录：%w",
-    "backupUnavailable": "备份功能当前不可用",
+    "backupUnavailable": "备份功能暂不可用",
     "checkBackupDir": "无法检查备份目录：%w",
     "checkTargetDir": "无法检查目标目录：%w",
     "clipboardService": "剪贴板服务尚未启动",
@@ -169,7 +169,7 @@
     "createTempDir": "无法创建临时目录：%w",
     "dataDirChangeUnavailable": "当前无法更改数据目录",
     "dataDirExists": "目标数据目录已存在：%s",
-    "dataDirInUse": "该数据目录正在使用中",
+    "dataDirInUse": "该数据目录正在使用",
     "dataDirNotSelected": "请选择数据目录",
     "dataDirRestoreUnavailable": "当前无法恢复默认数据目录",
     "dataPathNotDir": "数据路径 %s 指向的不是文件夹",
@@ -178,18 +178,18 @@
       "snapshot": "无法创建数据库快照：%w"
     },
     "databaseOpen": "无法打开剪贴板数据库",
-    "defaultDataDirInUse": "默认数据目录正在使用中",
-    "deleteFavorite": "收藏的记录需要先取消收藏才能删除",
+    "defaultDataDirInUse": "默认数据目录正在使用",
+    "deleteFavorite": "请先取消收藏再删除",
     "deleteImage": "无法删除图片文件：%w",
-    "deletePinned": "置顶的记录需要先取消置顶才能删除",
+    "deletePinned": "请先取消置顶再删除",
     "fileMissing": "无法访问文件：%w",
     "filesMissing": "找不到可访问的文件",
-    "fullDiskAccessPermission": "请在系统设置中为应用开启“完全磁盘访问”，以预览图片文件。",
+    "fullDiskAccessPermission": "请在系统设置中为应用开启“完全磁盘访问”，才能预览图片。",
     "groupMissing": "找不到该分组",
     "groupNameDuplicate": "已存在同名分组",
     "groupNameEmpty": "分组名称不能为空",
-    "groupNameLong": "分组名称最多可包含 %d 个字符",
-    "historyItemMissing": "找不到这条剪贴板记录",
+    "groupNameLong": "分组名称最多 %d 个字符",
+    "historyItemMissing": "找不到该记录",
     "invalidRetention": "无法识别保留时长 %q",
     "invalidRetentionUnit": "无法识别保留时长单位 %q",
     "invalidSourceApp": "来源应用的设置无效",
@@ -199,13 +199,13 @@
     "openLinkParse": "无法解析链接",
     "openUnsupported": "该记录不支持打开",
     "pasteEvent": "无法创建粘贴按键事件",
-    "pastePermission": "请在系统设置中为应用开启“辅助功能”权限，以使用自动粘贴。",
+    "pastePermission": "请在系统设置中为应用开启“辅助功能”权限，才能使用自动粘贴。",
     "pasteRelease": "无法创建粘贴按键释放事件",
     "pasteboardFilesWrite": "无法将文件写入剪贴板",
-    "pasteboardTextWrite": "无法将文本内容写入剪贴板",
+    "pasteboardTextWrite": "无法将文本写入剪贴板",
     "permissionReset": "无法重置应用的权限，请稍后重试。",
     "permissionSettings": "无法打开系统权限设置，请稍后重试。",
-    "permissionUnavailable": "此权限当前不可用，请稍后重试。",
+    "permissionUnavailable": "此权限暂不可用，请稍后重试。",
     "readApp": "无法读取来源应用：%w",
     "readDataDir": "无法读取数据目录 %s：%w",
     "readDataFile": "无法读取数据文件 %s：%w",
@@ -213,12 +213,12 @@
     "restoreDefaultDir": "无法恢复默认数据目录：%w",
     "revealUnsupported": "该记录不支持在 Finder 中显示",
     "saveApp": "无法保存来源应用：%w",
-    "saveImage": "无法保存图片：%w",
+    "saveImage": "无法存储图片：%w",
     "selectBundle": "请选择 macOS 应用（.app）",
     "shortcutInUse": "该快捷键已被其他操作使用",
-    "shortcutMissingKey": "快捷键中缺少按键",
-    "shortcutMissingModifier": "此快捷键需要搭配修饰键",
-    "shortcutNeedsPrimaryModifier": "快捷键至少需要包含 Command、Option 或 Control 中的一个",
+    "shortcutMissingKey": "快捷键缺少按键",
+    "shortcutMissingModifier": "快捷键需搭配修饰键",
+    "shortcutNeedsPrimaryModifier": "快捷键需包含 Command、Option 或 Control",
     "shortcutOccupied": "快捷键 %s 已被其他应用占用",
     "shortcutRegister": "无法注册快捷键 %s",
     "shortcutRestore": "%w；无法恢复原快捷键：%v",
@@ -281,7 +281,7 @@
   },
   "note": {
     "detailPrefix": "备注：",
-    "editBody": "备注会显示在列表中，也可用于搜索。",
+    "editBody": "备注会显示在列表中，也可搜索。",
     "editTitle": "编辑备注"
   },
   "notice": {
@@ -289,7 +289,7 @@
     "backupImporting": "正在准备导入备份…",
     "backupMerging": "正在合并备份…",
     "cacheCleaning": "正在清理缓存…",
-    "clipboardRead": "剪贴板已检查",
+    "clipboardRead": "已读取剪贴板",
     "clipboardReadFailed": "读取剪贴板失败",
     "clipboardReading": "正在读取剪贴板…",
     "close": "关闭消息",
@@ -300,7 +300,7 @@
     "dataDirRestoreFailed": "恢复默认数据目录失败",
     "dataDirRestoring": "正在恢复默认数据目录…",
     "deleteFailed": "删除记录失败",
-    "dragFailed": "拖出失败",
+    "dragFailed": "拖拽失败",
     "error": "错误",
     "favoriteFailed": "更改收藏状态失败",
     "groupCreateFailed": "创建分组失败",
@@ -308,20 +308,20 @@
     "groupDeleteFailed": "删除分组失败",
     "groupDeleted": "分组已删除",
     "groupLoadFailed": "加载分组失败",
-    "groupMoveFailed": "移动到分组失败",
+    "groupMoveFailed": "移入分组失败",
     "groupRenameFailed": "重命名分组失败",
     "groupRenamed": "分组已重命名",
-    "help": "悬停可暂停自动关闭，点击关闭按钮可关闭提示。",
+    "help": "悬停时暂停自动关闭；点按关闭按钮可关闭。",
     "historyClearFailed": "清除历史失败",
-    "historyLoadFailed": "加载历史记录失败",
+    "historyLoadFailed": "加载历史失败",
     "imageSaveFailed": "存储图片失败",
     "info": "提示",
     "loading": "正在处理…",
-    "loadingHelp": "正在处理，完成后会显示结果。",
+    "loadingHelp": "完成后会显示结果。",
     "noteSaveFailed": "保存备注失败",
     "noteSaved": "备注已保存",
-    "openFailed": "打开记录内容失败",
-    "operationFailed": "操作未完成",
+    "openFailed": "打开失败",
+    "operationFailed": "操作失败",
     "pasteFailed": "粘贴失败",
     "permissionFailed": "打开权限设置失败",
     "pinFailed": "更改置顶状态失败",
@@ -329,7 +329,7 @@
     "revealFailed": "在 Finder 中显示失败",
     "settingsFailed": "保存设置失败",
     "stack": "提示消息",
-    "stackHelp": "悬停可展开，移开可收起；展开或使用键盘操作时暂停自动关闭。激活可切换展开状态。",
+    "stackHelp": "悬停展开，移开收起；展开或使用键盘操作时暂停自动关闭。激活可切换展开状态。",
     "storageMeasuring": "正在计算存储用量…",
     "success": "成功",
     "updateChecking": "正在检查更新…",
@@ -343,9 +343,9 @@
   },
   "panel": {
     "all": "全部",
-    "clearHistory": "清除历史…",
+    "clearHistory": "清除历史",
     "count": "%d 条记录",
-    "deleteGroup": "删除当前分组…",
+    "deleteGroup": "删除分组…",
     "empty": "暂无剪贴板记录",
     "emptyColor": "暂无颜色记录",
     "emptyColorDetail": "复制的颜色会显示在这里。",
@@ -365,9 +365,9 @@
     "emptyTypePath": "路径",
     "emptyFiles": "暂无文件记录",
     "emptyFilesDetail": "复制的文件会显示在这里。",
-    "emptyGroup": "该分组暂无记录",
+    "emptyGroup": "此分组暂无记录",
     "emptyGroupDetail": "移入此分组的记录会显示在这里。",
-    "emptyGroupFilter": "该分组下没有%s记录",
+    "emptyGroupFilter": "此分组中没有%s记录",
     "emptyGroupFilterDetail": "此分组中匹配当前筛选的记录会显示在这里。",
     "emptyImage": "暂无图片记录",
     "emptyImageDetail": "复制的图片会显示在这里。",
@@ -383,11 +383,11 @@
     "historyLabel": "剪贴板历史",
     "image": "图片",
     "loading": "正在加载…",
-    "newGroup": "新建分组…",
+    "newGroup": "新建分组",
     "noMatches": "没有匹配结果",
     "noMatchesDetail": "尝试其他关键词或调整筛选条件。",
     "pinWindow": "固定窗口",
-    "renameGroup": "重命名当前分组…",
+    "renameGroup": "重命名分组…",
     "searchPlaceholder": "搜索剪贴板",
     "shortcuts": {
       "action": "快捷键（⌘K）",
@@ -398,7 +398,7 @@
       "open": "打开链接、邮件或文件位置",
       "pasteNth": "按序号粘贴",
       "preview": "预览选中项",
-      "search": "跳转到搜索框",
+      "search": "聚焦搜索框",
       "title": "快捷键"
     },
     "text": "文本",
@@ -423,17 +423,17 @@
   "settings": {
     "about": {
       "diagnostics": "诊断信息",
-      "diagnosticsHelp": "将应用版本、macOS 版本、数据目录和权限状态复制到剪贴板",
+      "diagnosticsHelp": "包含应用版本、macOS 版本、数据目录和权限状态",
       "feedback": "问题反馈",
-      "feedbackA11y": "在浏览器中打开 GitHub Issues 页面",
+      "feedbackA11y": "在浏览器中打开 GitHub Issues",
       "logs": "日志目录",
-      "logsHelp": "在 Finder 中打开应用日志所在的目录",
+      "logsHelp": "在 Finder 中显示日志目录",
       "source": "源代码",
-      "sourceA11y": "在浏览器中打开 GitHub 页面",
+      "sourceA11y": "在浏览器中打开 GitHub 仓库",
       "version": "版本"
     },
     "apps": {
-      "intro": "点按应用右侧的按钮可同时选择多项规则。取消全部勾选即可恢复“不限制”。“密码”和“钥匙串访问”默认不记录。",
+      "intro": "点按应用右侧的按钮可选择多项规则；全部取消勾选则为“不限制”。“密码”和“钥匙串访问”默认不记录。",
       "mode": {
         "allowed": "不限制",
         "blockCapture": "不记录",
@@ -444,58 +444,58 @@
       },
       "modeA11y": "%s 的剪贴板规则",
       "ruleCount": "%d 项规则",
-      "rulePopoverHelp": "复制规则决定如何保存历史记录。粘贴规则用于从面板粘贴到此应用。",
-      "ruleGlobalSkip": "全局已跳过敏感内容。勾选后，即使更改全局设置，这条规则也会继续生效。",
+      "rulePopoverHelp": "复制规则决定如何保存记录；粘贴规则决定从面板粘贴到此应用时的行为。",
+      "ruleGlobalSkip": "全局已跳过敏感内容；勾选此规则后，即使更改全局设置也会继续生效。",
       "ruleCaptureConflict": "关闭“不记录”后，可设置复制格式和敏感内容规则。",
       "ruleHelp": {
-        "blockCapture": "跳过此应用复制的所有内容。",
-        "blockWake": "此应用处于前台时，面板快捷键不会打开面板。",
-        "copyPlain": "此应用复制的富文本将以纯文本存入历史记录。",
-        "pastePlain": "从面板向此应用粘贴富文本时移除格式。",
-        "skipSensitive": "即使全局允许记录，也跳过从此应用复制时识别出的敏感内容。"
+        "blockCapture": "不保存此应用复制的任何内容。",
+        "blockWake": "此应用处于前台时，面板快捷键不生效。",
+        "copyPlain": "此应用复制的富文本以纯文本保存。",
+        "pastePlain": "从面板向此应用粘贴富文本时，移除格式。",
+        "skipSensitive": "即使全局允许记录，也跳过此应用复制的敏感内容。"
       },
       "section": "来源应用"
     },
     "capture": {
       "limits": "大小限制",
-      "maxText": "文本大小上限",
-      "maxImage": "图片大小上限",
+      "maxText": "文本大小",
+      "maxImage": "图片大小",
       "text": "纯文本",
       "html": "HTML",
       "rtf": "RTF",
       "order": "格式优先级",
-      "hint": "复制的内容包含多种格式时，按从上到下的顺序选用第一个可用格式。",
+      "hint": "内容包含多种格式时，按从上到下的顺序选用第一个可用格式。",
       "moveUpA11y": "上移选中的格式",
       "moveDownA11y": "下移选中的格式",
-      "priorityLabel": "第 %d 优先级：%s"
+      "priorityLabel": "优先级 %d：%s"
     },
     "data": {
-      "backupHint": "将剪贴板历史、资源文件和设置导出为 .ecopastebak 备份，或从备份中恢复。",
+      "backupHint": "将剪贴板历史、资源和设置导出为 .ecopastebak 文件，或从备份恢复。",
       "backupIntro": "备份与恢复",
-      "clean": "清理",
-      "cleanCache": "清理未引用缓存",
+      "clean": "清理…",
+      "cleanCache": "未使用的缓存",
       "export": "导出备份…",
       "import": "导入备份…",
       "maintenance": "维护",
       "open": "打开",
       "storage": "存储位置",
-      "usage": "存储占用",
+      "usage": "存储用量",
       "view": "查看"
     },
     "dataDir": {
       "change": "更改…",
-      "changeBody": "剪贴板历史、设置和资源文件会复制到所选目录，然后重新启动应用。原目录中的数据会保留。",
+      "changeBody": "剪贴板历史、设置和资源会复制到所选目录，然后重新启动应用。原目录中的数据会保留。",
       "changeTitle": "更改数据目录？",
       "choose": "选择数据目录",
       "migrateRestart": "复制并重新启动",
       "restore": "恢复默认…",
-      "restoreBody": "剪贴板历史、设置和资源文件会复制回默认目录，然后重新启动应用。默认目录中已有的内容会保留为备份。",
+      "restoreBody": "剪贴板历史、设置和资源会复制回默认目录，然后重新启动应用。默认目录中已有的内容会保留为备份。",
       "restoreTitle": "恢复默认数据目录？"
     },
     "deletion": {
       "behavior": "删除行为",
       "confirm": "删除前确认",
-      "intro": "收藏和置顶的记录需要先取消收藏或置顶才能删除。"
+      "intro": "收藏或置顶的记录需先取消收藏或取消置顶，才能删除。"
     },
     "diagnostics": {
       "copied": "诊断信息已复制",
@@ -506,8 +506,8 @@
     },
     "display": {
       "density": "列表显示",
-      "level": "信息密度",
-      "hint": "控制列表中文字的行数、图片高度和文件名数量。",
+      "level": "密度",
+      "hint": "控制文字行数、图片高度和显示的文件名数量。",
       "compact": "紧凑",
       "standard": "标准",
       "comfortable": "宽松"
@@ -535,11 +535,11 @@
       "maxCount5000": "5,000 条",
       "maxCount10000": "10,000 条",
       "sensitive": "敏感内容",
-      "secretHandling": "敏感内容处理",
+      "secretHandling": "处理方式",
       "secretSkip": "不记录",
       "secretMask": "记录并遮盖",
       "secretShow": "记录并显示",
-      "sensitiveHint": "选择“不记录”后，检测到的密码和密钥不会保存到历史记录。“记录并遮盖”只影响列表和预览中的显示，不改变实际内容。"
+      "sensitiveHint": "选择“不记录”后，检测到的密码和密钥不会存入历史；“记录并遮盖”只改变列表和预览中的显示，不影响实际内容。"
     },
     "info": {
       "a11y": "显示说明"
@@ -566,7 +566,7 @@
       "accessibilityDetail": "允许应用模拟 Command-V，将内容粘贴到其他应用。",
       "authorize": "去授权",
       "fullDisk": "完全磁盘访问",
-      "fullDiskDetail": "用于读取受 macOS 保护的文件和文件夹。",
+      "fullDiskDetail": "允许应用读取受 macOS 保护的文件和文件夹。",
       "openSettingsA11y": "重置%s权限并打开系统设置",
       "system": "系统权限"
     },
@@ -591,12 +591,12 @@
       "clear": "清除快捷键",
       "clearHelp": "清除已录入的快捷键",
       "fieldA11y": "%s快捷键",
-      "help": "按下快捷键进行录制，按 Delete 清除，按 Esc 取消",
-      "idle": "点击录制快捷键",
+      "help": "按下快捷键录制，按 Delete 清除，按 Esc 取消",
+      "idle": "点按录制快捷键",
       "openClipboard": "打开剪贴板",
       "openPreference": "打开设置",
       "recording": "请按下快捷键",
-      "rule": "快捷键必须包含 Command、Option 或 Control 中的至少一个修饰键；F1–F12 可单独使用。"
+      "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。"
     },
     "sort": {
       "created": "创建时间",
@@ -621,14 +621,14 @@
     "moveDown": "下移",
     "update": {
       "check": "检查更新…",
-      "intro": "检查并安装更新，安装前会验证更新签名。"
+      "intro": "检查并安装更新，安装前验证签名。"
     },
     "window": {
       "openBehavior": "打开面板时",
       "restoreSelection": "恢复上次筛选",
-      "hint": "关闭面板时会记住筛选、分类和分组；滚动位置和搜索是否清空可分别控制。",
+      "hint": "设置重新打开面板时是否恢复上次筛选、回到顶部和清空搜索。",
       "scrollTop": "滚动到顶部",
-      "searchClear": "清空搜索内容"
+      "searchClear": "清空搜索"
     },
     "windowTitle": "设置"
   },
@@ -673,7 +673,7 @@
       "title": "检查更新失败"
     },
     "development": {
-      "body": "当前使用的是开发版，请在正式版中检查更新。",
+      "body": "当前为开发版，请使用正式版检查更新。",
       "title": "开发版无法检查更新"
     },
     "openDownload": "打开下载页面",
