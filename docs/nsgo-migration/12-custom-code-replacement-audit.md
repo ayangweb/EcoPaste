@@ -59,7 +59,7 @@
 
 **保留。** `dialogs.go`、`backup.go`、`group.go` 使用 `NSAlert` 同步 `runModal`、`accessoryView`、`NSSecureTextField`，并把面板层级压过非激活剪贴板面板。NSGo `core.ShowAlert` 只有 2–3 个按钮和 cancel/destructive 角色，没有 accessory view 或安全输入框；`PromptPassword`、`ConfirmDeleteGroup`、`ConfirmClearHistory` 的返回值被调用方同步使用，改成回调会重写整条业务流程。分组重命名已复用面板内 `NSPopover`，不再走 `NSAlert`。
 
-**保留。** `workspace.go` 的 `SavePanel` / `OpenBackupPanel` / `OpenDataDirectoryPanel` 同步返回路径，设置 `setLevel(1000)`、`suppressPanelBlur`、扩展名过滤并激活 app。NSGo `SaveFile` 由框架自己写文件且异步，`PickFiles` / `PickDirectories` 异步并带安全书签语义，不能在不改变备份导出/导入流程的情况下替换。`OpenURL` / `OpenPath` / `RevealPaths` 需要同步错误和多路径选择，NSGo 对应 API 为异步布尔/单文件语义。
+**保留。** `file_panels.go` 的 `SavePanel` / `SaveBackupPanel` / `OpenBackupPanel` / `OpenDataDirectoryPanel` 复用 `NSSavePanel` 与 `NSOpenPanel` 实例，以 sheet 附着到触发窗口（偏好设置或剪贴板面板），无可附着窗口时回退 app-modal；使用 `UTType` 过滤扩展名、`suppressPanelBlur` 暂停面板隐藏，工作线程通过主线程桥接同步等待结果，主线程调用使用异步 completion。NSGo `SaveFile` 由框架自己写文件且异步，`PickFiles` / `PickDirectories` 异步并带安全书签语义，且每次调用都新建面板，不能在不改变备份导出/导入流程或触发窗口关系的情况下替换。`OpenURL` / `OpenPath` / `RevealPaths` 需要同步错误和多路径选择，NSGo 对应 API 为异步布尔/单文件语义。
 
 ### 5. 自动启动与权限
 

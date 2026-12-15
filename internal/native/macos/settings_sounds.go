@@ -21,8 +21,12 @@ type soundPicker struct {
 	get     func(presentation.SettingsValues) presentation.SoundSettings
 }
 
-var chooseSoundFile = func() (string, bool) {
-	return openFilteredPanel(i18n.T(i18n.SettingsSoundChoose), presentation.SoundFileExtensions(), false)
+var chooseSoundFile = func(parent objc.ID, completion func(string, bool)) {
+	presentFilePanel(filePanelRequest{
+		title:      i18n.T(i18n.SettingsSoundChoose),
+		extensions: presentation.SoundFileExtensions(),
+		parent:     parent,
+	}, completion)
 }
 
 func (v *SettingsView) addSoundRow(document objc.ID, y float64, title, previewTitle i18n.Key, path string, get func(presentation.SettingsValues) presentation.SoundSettings) {
@@ -93,15 +97,18 @@ func (v *SettingsView) handleSoundCommand(field *settingsField, command string) 
 	if ignore {
 		return true
 	}
-	var value any
 	if command == soundImport {
-		path, ok := chooseSoundFile()
-		if !ok {
-			return true
-		}
-		value = path
+		window := v.view.Send(sel("window"))
+		path := field.sound.path
+		chooseSoundFile(window, func(chosen string, ok bool) {
+			if !ok {
+				return
+			}
+			emitSettingsChange(field.control, path+".import", chosen)
+		})
+		return true
 	}
-	emitSettingsChange(field.control, field.sound.path+"."+command, value)
+	emitSettingsChange(field.control, field.sound.path+"."+command, nil)
 	return true
 }
 

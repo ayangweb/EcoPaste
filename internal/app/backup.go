@@ -47,7 +47,7 @@ func exportBackupWithUI(app *core.Scope, runtime *clipboardRuntime) {
 			return
 		}
 	}
-	path, ok := macos.SavePanel(
+	path, ok := macos.SaveBackupPanel(
 		fmt.Sprintf("EcoPaste-%s.ecopastebak", time.Now().Format("2006-01-02")),
 		i18n.T(i18n.BackupExportPanelTitle))
 	if !ok {

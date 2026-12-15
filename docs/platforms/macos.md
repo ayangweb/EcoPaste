@@ -132,7 +132,7 @@
 - 权限与粘贴：AX 同步探针、完全磁盘访问判定、`tccutil` 重置和 CGEvent 按键注入；即时权限复核与输入注入之间不插入异步查询。
 - 面板与窗口：非激活 `NSPanel`、失焦策略、固定窗口、`NSScreen` 枚举与窗口 frame 读写；打开位置、拖拽落点等纯策略复用 `internal/presentation`。
 - 通知渲染：`NoticeAction` 回调在主线程执行，`NoticeHandle` 持有 host/epoch 生命周期，继续留在 `internal/native/macos`。
-- 原生对话框与文件面板：`NSAlert` accessory、`NSSecureTextField`、`NSOpenPanel`/`NSSavePanel` 的同步调用和面板层级。
+- 原生对话框与文件面板：`NSAlert` accessory、`NSSecureTextField`、复用 `NSOpenPanel`/`NSSavePanel` 实例并以 sheet 附着到触发窗口（无可用窗口时回退 app-modal），工作线程通过主线程桥接等待结果，主线程调用使用异步 completion。
 - 应用发现与图标：`NSWorkspace`/`NSRunningApplication` 枚举、bundle 解析和图标栅格化；公共数据契约是 `sourceapp.AppInfo`。
 - 单实例与窗口状态：`flock` + `SIGUSR1`、AppKit screen points；开发/正式数据根由 `.app/Contents/MacOS`、bundle ID 与开发构建标记决定。
 - 托盘、菜单、主题和更新：使用 NSGo desktop/core 服务；Sparkle/appcast 和平台菜单角色由平台集成负责。

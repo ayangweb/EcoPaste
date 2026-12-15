@@ -45,6 +45,20 @@ func TestSettingsDataDirRow(t *testing.T) {
 	})
 }
 
+func TestSettingsDataDirCancelEmitsNothing(t *testing.T) {
+	onMain(func() {
+		view, changes := newTestSettingsView(t)
+		original := chooseDataDirectory
+		defer func() { chooseDataDirectory = original }()
+		chooseDataDirectory = func(completion func(string, bool)) { completion("", false) }
+		change := settingsActionButton(t, view, "dataDirPressed:")
+		settingsDataDirPressed(0, 0, change)
+		if len(*changes) != 0 {
+			t.Errorf("cancelled folder selection emitted %+v", *changes)
+		}
+	})
+}
+
 func TestSettingsDataDirHint(t *testing.T) {
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))

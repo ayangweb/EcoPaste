@@ -248,7 +248,7 @@ internal/native/macos/
    - 备注内联编辑。
    - 固定窗口、失焦隐藏、编辑中不隐藏。
    - NSGo 的 `HideOnBlur` 无法临时暂停，改为在原生面板监听 resign-key 后回传隐藏事件；系统保存面板等 modal 操作期间暂停隐藏。
-   - 图片另存使用 app-modal `NSSavePanel`，并提升到剪贴板浮动面板层级之上；不把文件面板嵌进置顶面板，避免被遮挡或连带隐藏。
+   - 图片另存使用附着在剪贴板面板上的 `NSSavePanel` sheet；备份导入导出、数据目录和音效文件选择同样以 sheet 附着到偏好设置窗口，只有没有可附着窗口时才回退 app-modal。`NSSavePanel` 与 `NSOpenPanel` 各复用一个实例，避免每次打开都重新初始化面板服务；面板关闭时先 `orderOut:` 再回调后续弹窗，避免 sheet 尚未离屏。
 
 ### 分组产品调整
 

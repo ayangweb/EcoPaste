@@ -668,3 +668,13 @@ CGO_ENABLED=0 go test ./internal/logging -run '^$' -fuzz '^FuzzRedactMatchesRefe
 `preview_resources_test.go` 覆盖图片、纯文本、RTF、重复关闭、原生与程序关闭、关闭后重开、离屏恢复及离屏结束。补充两条真实运行循环回归：开启原生动画后等待 `NSPopoverDidCloseNotification`，验证自然关闭时清理；关闭后立即重新打开，再推进事件循环，确认新内容和会话不会被旧关闭过程清掉。两条新增用例重复 10 次、全部 `TestPreview*` 回归通过；手动调用 delegate 的边界测试仅验证回调职责，不计作实际动画完成。
 
 本轮全部 Go 文件格式、diff、全项目 vet / Go 测试 / race / 构建、staticcheck，以及固定 v0.4.0 CLI 的 NSGo check/test 与独立开发身份构建通过；NSGo test 仍无独立场景。测试使用合成图片、文本与独立原生窗口，没有访问用户历史或剪贴板。本轮没有进行物理键鼠、真实窗口动画视觉、多屏或跨应用粘贴的人工验收，不改变既有功能验收状态，也不将释放视图引用等同于测得进程 RSS 下降。
+
+### 文件面板定位与响应（2026-12-15）
+
+原实现每次打开都新建并释放 `NSSavePanel` / `NSOpenPanel`，用 `makeKeyAndOrderFront:`、`setLevel(1000)` 和 `runModal` 以 app-modal 独立窗口展示。Apple M1 Pro、macOS 27.2 上实测，新建面板实例本身需要约 110–160ms，首次约 590–680ms，全部发生在主线程显示面板之前；`runModal` 期间主线程停在模态循环，设置页的目录和音效选择还在主线程直接调用。独立面板在 1728×1117 屏幕上出现在屏幕左下方的默认位置（实测 frame origin 218,162），与偏好设置窗口没有父子关系；旧实现每次 retain/release 配对，没有发现面板资源滞留，慢在重复初始化而不是未释放。
+
+现在 `file_panels.go` 统一所有文件选择路径（备份导入导出、图片另存、数据目录、音效文件），各复用一个保存面板和打开面板，每次展示前重置标题、默认文件名、内容类型、标签、文件/目录选择标志和包处理方式，并在两种面板之间传递上次目录，保持新实例从用户默认值继承最近目录的行为。所有面板以 `beginSheetModalForWindow:completionHandler:` 附着到触发窗口：备份、数据目录和音效附着偏好设置窗口，图片另存附着剪贴板面板；没有可附着窗口时才激活 app 并用 `beginWithCompletionHandler:`。设置页原本在主线程的调用改为异步 completion，工作线程的备份与图片另存仍同步等待结果但不再阻塞主线程；完成回调先 `orderOut:` 再触发后续弹窗或面板复用，并用活动面板状态防止重入。扩展名过滤改用 `UTType` 与 `allowedContentTypes`，不再使用废弃的 `allowedFileTypes`。
+
+同一台机器上的对照：复用的保存面板通过 `beginWithCompletionHandler:` 展示，调用后面板可见约 1.3–12.8ms（新建面板时需先等待上述创建耗时）；复用面板以 sheet 附着时，从调用到窗口附着约 270–300ms，属于系统 sheet 动画，期间不再有实例创建开销。sheet 实测以父窗口为中心（父窗口 480×452、origin 400,400，sheet 370×182、origin 455,535）。首次使用每个进程仍支付系统面板服务启动，无法由应用侧消除。
+
+`file_panels_test.go` 覆盖保存/打开面板实例复用、连续切换文件过滤/目录选择/音效扩展名时的配置重置、标签清理、偏好设置与剪贴板面板的父窗口选择，以及主线程同步调用不会自锁；`settings_sounds_test.go` 覆盖异步音效选择完成前不发出变更，`settings_storage_test.go` 覆盖取消目录选择不发出变更。以上通过 `CGO_ENABLED=0 make verify`、`go test -race ./...`、`make check`（macos_arm64 与 macos_x64）、`nsgo test cmd/ecopaste`（0 个独立用例）与 `make build-dev`；sheet 附着、居中位置与二次复用另以临时 AppKit 夹具验证，未保留为自动化用例。未在真实偏好设置窗口中手动点击每个文件选择入口，也未测量长期内存，首次进程冷启动的面板服务耗时仍按系统行为保留。

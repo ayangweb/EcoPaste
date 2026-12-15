@@ -91,15 +91,20 @@ func settingsDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if v == nil {
 		return
 	}
-	parent, ok := OpenDataDirectoryPanel(i18n.T(i18n.SettingsChooseDataDir))
-	if !ok {
-		return
-	}
-	if !Confirm(i18n.T(i18n.SettingsChangeDataDirTitle),
-		i18n.T(i18n.SettingsChangeDataDirBody), i18n.T(i18n.SettingsMigrateConfirm)) {
-		return
-	}
-	v.cx.Emit("change", presentation.SettingsChange{Path: "general.dataDir", Value: parent})
+	chooseDataDirectory(func(parent string, ok bool) {
+		if !ok {
+			return
+		}
+		if !Confirm(i18n.T(i18n.SettingsChangeDataDirTitle),
+			i18n.T(i18n.SettingsChangeDataDirBody), i18n.T(i18n.SettingsMigrateConfirm)) {
+			return
+		}
+		v.cx.Emit("change", presentation.SettingsChange{Path: "general.dataDir", Value: parent})
+	})
+}
+
+var chooseDataDirectory = func(completion func(string, bool)) {
+	OpenDataDirectoryPanel(i18n.T(i18n.SettingsChooseDataDir), completion)
 }
 
 func settingsDefaultDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {

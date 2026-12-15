@@ -71,12 +71,12 @@ func TestSettingsSoundPickerActions(t *testing.T) {
 
 		original := chooseSoundFile
 		defer func() { chooseSoundFile = original }()
-		chooseSoundFile = func() (string, bool) { return "", false }
+		chooseSoundFile = func(_ objc.ID, completion func(string, bool)) { completion("", false) }
 		selectChoice("import")
 		if len(*changes) != 0 || settingsPopupTitle(copyField.control) != i18n.T(i18n.SettingsSoundTap) {
 			t.Error("cancelling import changed the selection")
 		}
-		chooseSoundFile = func() (string, bool) { return "/tmp/tone.wav", true }
+		chooseSoundFile = func(_ objc.ID, completion func(string, bool)) { completion("/tmp/tone.wav", true) }
 		selectChoice("import")
 		checkChange("sounds.copy.import", "/tmp/tone.wav")
 		values.CopySound.Effect, values.CopySound.CustomName = "custom", "tone.wav"
@@ -142,6 +142,38 @@ func TestSettingsSoundPickerLayoutAndLocalization(t *testing.T) {
 					left = frame.Origin.X + frame.Size.Width
 				}
 			}
+		}
+	})
+}
+
+func TestSettingsSoundImportEmitsWhenPickerCompletes(t *testing.T) {
+	onMain(func() {
+		view, changes := newTestSettingsView(t)
+		copyField := soundField(t, view, "sounds.copy.effect")
+		view.apply(presentation.SettingsValues{
+			CopySound: presentation.SoundSettings{Enabled: true, Effect: "tap"},
+		})
+		original := chooseSoundFile
+		defer func() { chooseSoundFile = original }()
+		var pending func(string, bool)
+		chooseSoundFile = func(_ objc.ID, completion func(string, bool)) {
+			pending = completion
+		}
+		index := slices.Index(copyField.options, "import")
+		if index < 0 {
+			t.Fatal("missing import choice")
+		}
+		copyField.control.Send(sel("selectItemAtIndex:"), int64(index))
+		settingsPopupChanged(0, 0, copyField.control)
+		if pending == nil || len(*changes) != 0 {
+			t.Fatalf("import emitted before the picker completed: pending=%v changes=%+v", pending != nil, *changes)
+		}
+		pending("/tmp/tone.wav", true)
+		if len(*changes) != 1 || (*changes)[0] != (presentation.SettingsChange{
+			Path:  "sounds.copy.import",
+			Value: "/tmp/tone.wav",
+		}) {
+			t.Errorf("changes after picker completion = %+v", *changes)
 		}
 	})
 }
