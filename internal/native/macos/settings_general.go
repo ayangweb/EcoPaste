@@ -22,7 +22,7 @@ func (v *SettingsView) buildGeneralPage() {
 		func(s presentation.SettingsValues) bool { return s.TrayIcon })
 	top = cardTop + settingsRowHeight + settingsGroupGap
 
-	_, cardTop = v.addSectionCard(document, top, i18n.SettingsShortcutsGroup, 2)
+	_, cardTop = v.addSectionCard(document, top, i18n.SettingsShortcutsGroup, 3)
 	v.addShortcutField(document, settingsRowTop(cardTop, 0), i18n.SettingsOpenClipboard, "shortcuts.openClipboard",
 		func(s presentation.SettingsValues) string { return s.OpenClipboardShortcut })
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
@@ -33,7 +33,9 @@ func (v *SettingsView) buildGeneralPage() {
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
 		settingsRowTop(cardTop, 1)+settingsRowHeight/2, i18n.SettingsOpenPreference,
 		systemFont(13), i18n.SettingsShortcutRule)
-	top = cardTop + 2*settingsRowHeight + settingsGroupGap
+	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsShowShortcutHints, "shortcuts.showHints",
+		func(s presentation.SettingsValues) bool { return s.ShowShortcutHints })
+	top = cardTop + 3*settingsRowHeight + settingsGroupGap
 
 	v.buildPermissionsSection(document, top)
 	v.finishPage(document)

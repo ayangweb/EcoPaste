@@ -139,7 +139,7 @@ func panelScrollBoundsChanged(self objc.ID, _ objc.SEL, _ objc.ID) {
 	p.refreshHoverFromMouse()
 	p.showPreviewAtSelection()
 	p.checkLoadMore()
-	if p.commandHeld {
+	if p.keyHintsActive() {
 		// The Command-digit hints are numbered from the first visible row, so a
 		// scroll while Command is held has to renumber the cards on screen.
 		p.refreshRowHints()

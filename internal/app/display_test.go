@@ -62,6 +62,17 @@ func TestPanelOptionsReadSettings(t *testing.T) {
 	}) {
 		t.Errorf("panel display options = %+v", options.Display)
 	}
+	if options.Behavior.HideShortcutHints {
+		t.Error("shortcut hints should stay visible by default")
+	}
+	if _, err := store.Update(map[string]any{
+		"shortcuts": map[string]any{"showHints": false},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if options = (&historyModel{store: store}).PanelOptions(); !options.Behavior.HideShortcutHints {
+		t.Error("hiding shortcut hints was not reflected in panel behavior")
+	}
 }
 
 func BenchmarkHistoryPanelOptionReads(b *testing.B) {

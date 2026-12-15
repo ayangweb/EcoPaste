@@ -75,6 +75,7 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		Apps:                   m.loadSourceApps(),
 		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
 		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
+		ShowShortcutHints:      snapshot.Shortcuts.ShowHints,
 	}
 }
 
@@ -141,6 +142,7 @@ func (m *settingsModel) currentDataDir() string {
 
 var settingsPaths = map[string][]string{
 	"general.autoStart":           {"general", "autoStart"},
+	"shortcuts.showHints":         {"shortcuts", "showHints"},
 	"general.trayIcon":            {"general", "trayIcon"},
 	"appearance.theme":            {"appearance", "theme"},
 	"appearance.language":         {"appearance", "language"},

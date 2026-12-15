@@ -89,6 +89,6 @@ func (p *Panel) refreshRowHints() {
 			continue
 		}
 		setRowIconHintDigit(cell, keyHintDigitForRow(index-first))
-		applyRowIconHint(cell, p.commandHeld)
+		applyRowIconHint(cell, p.keyHintsActive())
 	}
 }

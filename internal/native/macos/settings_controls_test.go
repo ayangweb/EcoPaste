@@ -28,7 +28,7 @@ func (f settingsEmitterFunc) Emit(name string, data any) { f(name, data) }
 func settingsControlPaths() map[string]bool {
 	paths := []string{
 		"general.autoStart", "general.trayIcon",
-		"shortcuts.openClipboard", "shortcuts.openPreference",
+		"shortcuts.openClipboard", "shortcuts.openPreference", "shortcuts.showHints",
 		"capture.maxTextMb", "capture.maxImageMb",
 		"appearance.theme", "appearance.language",
 		"content.copyThenHideWindow", "content.sort", "window.position",
@@ -147,6 +147,7 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 		MaxStorageMB:           4096,
 		OpenClipboardShortcut:  "Alt+J",
 		OpenPreferenceShortcut: "Alt+X",
+		ShowShortcutHints:      true,
 	}
 	view.SetProp("values", values)
 	for _, field := range view.fields {

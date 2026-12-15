@@ -136,13 +136,15 @@ func (m *historyModel) copyItem(ctx context.Context, id string, forcePlain bool)
 func (m *historyModel) Updates() <-chan struct{} { return m.runtime.changed }
 
 func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
-	cfg := m.clipboardConfig()
+	snapshot := m.snapshot()
+	cfg := snapshot.Clipboard
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
-			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
-			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			SingleClick:       mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick:       mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:             mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			HideShortcutHints: !snapshot.Shortcuts.ShowHints,
 		},
 		Display: displayOf(cfg),
 	}

@@ -21,6 +21,9 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	if got.Shortcuts.OpenClipboard != "Alt+C" {
 		t.Errorf("open clipboard = %q", got.Shortcuts.OpenClipboard)
 	}
+	if !got.Shortcuts.ShowHints {
+		t.Error("shortcut hints should be enabled by default")
+	}
 	if got.Clipboard.Display.Density != DensityStandard {
 		t.Errorf("density = %q", got.Clipboard.Display.Density)
 	}
@@ -117,6 +120,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 	}
 	for _, key := range []string{
 		`"autoStart"`,
+		`"showHints"`,
 		`"confirmDelete"`,
 		`"density"`,
 		`"clearFiltersOnOpen"`,

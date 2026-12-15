@@ -35,6 +35,7 @@ type SettingsValues struct {
 	Apps                   []SettingsApp
 	OpenClipboardShortcut  string
 	OpenPreferenceShortcut string
+	ShowShortcutHints      bool
 }
 
 // SoundSettings keeps an imported choice available while a preset is selected.

@@ -37,6 +37,7 @@ const (
 type Shortcuts struct {
 	OpenClipboard  string `json:"openClipboard"`
 	OpenPreference string `json:"openPreference"`
+	ShowHints      bool   `json:"showHints"`
 }
 
 type Clipboard struct {
@@ -193,7 +194,7 @@ func Default() Settings {
 	return Settings{
 		General:    General{TrayIcon: true},
 		Appearance: Appearance{Theme: ThemeAuto, Language: LanguageAuto},
-		Shortcuts:  Shortcuts{OpenClipboard: "Alt+C", OpenPreference: "Alt+X"},
+		Shortcuts:  Shortcuts{OpenClipboard: "Alt+C", OpenPreference: "Alt+X", ShowHints: true},
 		Clipboard: Clipboard{
 			Capture: Capture{},
 			Content: Content{

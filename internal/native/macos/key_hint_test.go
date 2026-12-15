@@ -6,6 +6,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -68,6 +69,49 @@ func TestCommandHeldTogglesKeyHints(t *testing.T) {
 			if !hidden(ref) {
 				t.Errorf("hint visible after Command is released")
 			}
+		}
+	})
+}
+
+func TestHiddenKeyHintsKeepTrackingCommand(t *testing.T) {
+	onMain(func() {
+		panel := NewPanel(nil).(*Panel)
+		defer panel.Close()
+		hidden := func(ref *keyHintRef) bool {
+			return objc.Send[bool](ref.badge, sel("isHidden"))
+		}
+
+		panel.SetProp("behavior", presentation.PanelBehavior{HideShortcutHints: true})
+		panel.setCommandHeld(true)
+		if !panel.commandHeld || panel.keyHintsActive() {
+			t.Fatalf("commandHeld = %v, active = %v while hints are hidden", panel.commandHeld, panel.keyHintsActive())
+		}
+		for _, ref := range panel.keyHints {
+			if !hidden(ref) {
+				t.Errorf("hint visible while hidden by settings")
+			}
+		}
+
+		panel.SetProp("behavior", presentation.PanelBehavior{HideShortcutHints: false})
+		for _, ref := range panel.keyHints {
+			if hidden(ref) {
+				t.Errorf("hint did not appear after re-enabling hints")
+			}
+		}
+
+		panel.SetProp("behavior", presentation.PanelBehavior{HideShortcutHints: true})
+		for _, ref := range panel.keyHints {
+			if !hidden(ref) {
+				t.Errorf("hint stayed visible after disabling hints")
+			}
+		}
+		if !panel.commandHeld {
+			t.Error("disabling hints dropped the physical Command state")
+		}
+
+		panel.setCommandHeld(false)
+		if panel.commandHeld || panel.hintsShown {
+			t.Errorf("after release: commandHeld = %v, hintsShown = %v", panel.commandHeld, panel.hintsShown)
 		}
 	})
 }

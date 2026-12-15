@@ -169,19 +169,37 @@ func (p *Panel) addKeyHint(button objc.ID, text string) {
 
 	ref := &keyHintRef{button: button, badge: badge}
 	p.keyHints = append(p.keyHints, ref)
-	if p.commandHeld {
+	if p.keyHintsActive() {
 		ref.show()
 	}
 }
 
-// setCommandHeld shows or hides every hint as the Command key changes.
+// keyHintsActive reports whether Command-hold badges should be visible. The
+// physical modifier state stays tracked while hints are hidden so shortcuts
+// keep working and the badges can appear as soon as they are re-enabled.
+func (p *Panel) keyHintsActive() bool {
+	return p.commandHeld && !p.behavior.HideShortcutHints
+}
+
+// setCommandHeld records the physical Command state and updates every hint.
 func (p *Panel) setCommandHeld(held bool) {
 	if p.commandHeld == held {
 		return
 	}
 	p.commandHeld = held
+	p.syncKeyHints()
+}
+
+// syncKeyHints reconciles the rendered hints with the current modifier and
+// visibility setting.
+func (p *Panel) syncKeyHints() {
+	active := p.keyHintsActive()
+	if p.hintsShown == active {
+		return
+	}
+	p.hintsShown = active
 	for _, ref := range p.keyHints {
-		if held {
+		if active {
 			ref.show()
 		} else {
 			ref.hide()

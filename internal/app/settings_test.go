@@ -25,6 +25,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"history.maxCount":          "500",
 		"history.maxStorageMb":      "2048",
 		"content.sort":              "createdAtDesc",
+		"shortcuts.showHints":       false,
 	} {
 		if err := model.Apply(path, value); err != nil {
 			t.Fatalf("apply %s: %v", path, err)
@@ -35,7 +36,8 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	if values.Retention != "7d" || values.SecretHandling != "show" ||
 		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
-		values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
+		values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" ||
+		values.ShowShortcutHints {
 		t.Errorf("values = %+v", values)
 	}
 	cfg := store.Snapshot().Clipboard
@@ -350,6 +352,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"general.trayIcon", false},
 		{"shortcuts.openClipboard", "Command+Shift+K"},
 		{"shortcuts.openPreference", "Command+Shift+J"},
+		{"shortcuts.showHints", false},
 		{"appearance.theme", "dark"},
 		{"appearance.language", "en-US"},
 		{"content.copyThenHideWindow", true},

@@ -345,6 +345,7 @@ const (
 	SettingsShortcutIdle      = Key("settings.shortcuts.idle")
 	SettingsShortcutClear     = Key("settings.shortcuts.clear")
 	SettingsShortcutClearHelp = Key("settings.shortcuts.clearHelp")
+	SettingsShowShortcutHints = Key("settings.shortcuts.showHints")
 
 	SettingsCopied     = Key("settings.diagnostics.copied")
 	SettingsCopyFailed = Key("settings.diagnostics.copyFailed")

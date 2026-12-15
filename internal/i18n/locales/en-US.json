@@ -577,7 +577,8 @@
       "openClipboard": "Open Clipboard",
       "openPreference": "Open Settings",
       "recording": "Press Shortcut",
-      "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone."
+      "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone.",
+      "showHints": "Show Shortcut Hints While Holding ⌘"
     },
     "sort": {
       "created": "Date Created",

@@ -186,6 +186,7 @@ func setPanelBehavior(p *Panel, value any) {
 			cancelPendingClick(p.table)
 			p.pendingClick = ""
 		}
+		p.syncKeyHints()
 	}
 }
 
