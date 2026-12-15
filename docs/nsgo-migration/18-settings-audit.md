@@ -20,6 +20,8 @@
 > 2026-12-14：按用户要求删除格式优先级，叶子配置项变为 **23 个**，见第 9 节。
 >
 > 2026-12-15：把“恢复上次筛选”和“清空搜索”合并为“清空上次筛选”，叶子配置项变为 **22 个**，见第 10 节。
+>
+> 2026-12-15：移除全局“复制为纯文本”设置，叶子配置项由 23 个减为 **22 个**，见第 15 节。
 
 ## 2. 优化后的完整配置清单
 
@@ -60,7 +62,7 @@
 | 左键操作 `content.autoPaste` | 关闭 / 单击粘贴 / 双击粘贴 / 单击复制 / 双击复制 | 双击粘贴 | 保留。直接改变用户操作方式。 |
 | 保存备注后自动收藏 `content.autoFavorite` | 开关 | 关 | 恢复。保存非空备注时自动收藏，清空备注不会取消收藏。 |
 | 悬停显示原内容 `content.showOriginalPreview` | 开关 | 开 | 恢复。关闭后，有备注的记录在悬停时仍显示备注。 |
-| 复制为纯文本 `content.copyPlain` | 开关 | 关 | 保留。影响粘贴到目标应用的结果。 |
+| 复制为纯文本 `content.copyPlain` | 开关 | 关 | 已移除（2026-12-15，见第 15 节）；复制为纯文本动作与来源应用规则保留。 |
 | 复制后隐藏 `content.copyThenHideWindow` | 开关 | 关 | 保留。影响连续取用与单次取用的工作流。 |
 | 复制音效 `sounds.copy` | 开关、选择、试听 | 关，预选轻触 | 剪贴板变化成功入库或从面板复制成功后播放。 |
 | 粘贴音效 `sounds.paste` | 开关、选择、试听 | 关，预选水滴 | 从面板发送粘贴按键成功后播放。两项都可独立导入自定义音效，见 [复制与粘贴音效](./23-clipboard-sounds.md)。 |
@@ -279,3 +281,23 @@
 - Hover 复用配置项下拉的共享 `transition`，Pressed 读取 `NSButtonCell.isHighlighted` 并加深底色；无障碍标签与 tooltip 保持原样。
 
 验证：`gofmt`、`go vet ./...`、`go test ./...` 通过；新增 `TestSettingsSourceAppRuleControlUsesPopupSurface`、`TestSettingsSourceAppRuleControlTracksSummaryWidth`、`TestSettingsSourceAppRuleControlKeepsHoverAndPressedFeedback` 覆盖控件类、宽度/右边缘、hover/pressed；原有 Popover 多选与规则联动测试保持通过。
+
+## 15. 2026-12-15 移除全局“复制为纯文本”设置
+
+按用户要求移除“交互 → 内容处理”中的全局“复制为纯文本”开关：来源应用规则已经可以按应用分别设置「复制为纯文本」和「粘贴为纯文本」，全局开关与它们重叠，容易让用户误以为两处规则是同一件事。
+
+删除内容：
+
+- 设置模型：`clipboard.content.copyPlain` 字段与默认值；`settings.json` 中的旧键在下次写入时自然消失。
+- 应用层：`content.copyPlain` 设置路由、`SettingsValues.CopyPlain`、复制时读取该开关的分支、诊断报告中的 `settings.copyPlain`。
+- 原生设置页：“内容处理”卡片的“复制为纯文本”开关，卡片由五行改为四行；i18n 键 `settings.general.copyTextPlain` 与中英文文案。
+- 测试：原生设置控件路径、分类归属、回显测试，应用设置与诊断测试，以及旧设置迁移的字段断言。
+
+保留与行为变化：
+
+- 右键菜单和快捷键 `⌥⌘C` 的「复制为纯文本」动作保留，用于把单条历史记录以纯文本写入剪贴板。
+- 来源应用的「复制为纯文本」（采集时丢弃 HTML/RTF）与「粘贴为纯文本」（向目标应用粘贴时丢弃格式）保留，继续按应用生效。
+- 普通复制与点击复制不再被全局开关改写，按历史记录原表示写回；需要纯文本时使用明确的复制为纯文本动作，或为目标应用配置粘贴为纯文本。
+- 1.x 设置中的 `content.copyPlain=true` 不再映射，迁移时记录一条 warning；`20-legacy-data-migration.md` 同步更新。
+
+验证：`gofmt`、`go vet ./...`、`go test ./...` 通过；`TestMigrateLegacyFileWarnsWhenCopyPlainWasEnabled` 覆盖旧配置告警，`TestReuseActionsPreserveRepresentations` 与 `TestPastePlainSourceAppForcesPlainText` 覆盖显式纯文本复制、原样复制与按目标应用粘贴纯文本。未做真机设置页截图复核。

@@ -498,7 +498,6 @@
     "general": {
       "appearanceGroup": "Appearance",
       "autoStart": "Open at Login",
-      "copyTextPlain": "Copy as Plain Text",
       "copyThenHide": "Hide Panel After Copying",
       "dataDir": "Data Folder",
       "language": "Language",

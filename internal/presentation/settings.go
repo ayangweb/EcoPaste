@@ -14,7 +14,6 @@ type SettingsValues struct {
 	Language               string
 	DataDir                string
 	CanRestoreDataDir      bool
-	CopyPlain              bool
 	CopyThenHideWindow     bool
 	CopySound              SoundSettings
 	PasteSound             SoundSettings

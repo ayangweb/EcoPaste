@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -153,6 +154,25 @@ func TestMigrateLegacyFileWarnsWhenCaptureTypesWereDisabled(t *testing.T) {
 		t.Fatalf("migrate disabled capture: %v", err)
 	}
 	if len(result.Warnings) != 1 {
+		t.Fatalf("warnings = %v", result.Warnings)
+	}
+	if _, err := Open(path); err != nil {
+		t.Fatalf("open migrated settings: %v", err)
+	}
+}
+
+func TestMigrateLegacyFileWarnsWhenCopyPlainWasEnabled(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, FileName)
+	legacy := `{"clipboard":{"content":{"copyPlain":true},"filters":{"excludedAppIds":[]}}}`
+	if err := os.WriteFile(path, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := MigrateLegacyFile(path)
+	if err != nil {
+		t.Fatalf("migrate copyPlain: %v", err)
+	}
+	if len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "copy-as-plain-text") {
 		t.Fatalf("warnings = %v", result.Warnings)
 	}
 	if _, err := Open(path); err != nil {

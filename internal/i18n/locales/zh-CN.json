@@ -498,7 +498,6 @@
     "general": {
       "appearanceGroup": "外观",
       "autoStart": "登录时启动",
-      "copyTextPlain": "复制为纯文本",
       "copyThenHide": "复制后隐藏面板",
       "dataDir": "数据目录",
       "language": "语言",

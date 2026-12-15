@@ -56,7 +56,6 @@ type Capture struct {
 
 type Content struct {
 	AutoPaste           AutoPaste `json:"autoPaste"`
-	CopyPlain           bool      `json:"copyPlain"`
 	CopyThenHideWindow  bool      `json:"copyThenHideWindow"`
 	ShowOriginalPreview bool      `json:"showOriginalPreview"`
 	AutoFavorite        bool      `json:"autoFavorite"`

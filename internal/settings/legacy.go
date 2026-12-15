@@ -305,8 +305,8 @@ func (old legacySettings) toSettings() (Settings, []string) {
 	if autoPaste := AutoPaste(old.Clipboard.Content.AutoPaste); validAutoPaste(autoPaste) {
 		next.Clipboard.Content.AutoPaste = autoPaste
 	}
-	if old.Clipboard.Content.CopyPlain != nil {
-		next.Clipboard.Content.CopyPlain = *old.Clipboard.Content.CopyPlain
+	if old.Clipboard.Content.CopyPlain != nil && *old.Clipboard.Content.CopyPlain {
+		warnings = append(warnings, "legacy copy-as-plain-text preference is no longer configurable; use the Copy as Plain Text action or source app rules")
 	}
 	if old.Clipboard.Content.CopyThenHideWindow != nil {
 		next.Clipboard.Content.CopyThenHideWindow = *old.Clipboard.Content.CopyThenHideWindow

@@ -102,7 +102,7 @@ func TestPrepareLegacyStorageMigratesSettingsAndDatabase(t *testing.T) {
 		t.Fatalf("density = %q", snapshot.Clipboard.Display.Density)
 	}
 	if snapshot.Clipboard.Content.AutoPaste != settings.AutoPasteSingleClickPaste ||
-		!snapshot.Clipboard.Content.CopyPlain || !snapshot.Clipboard.Content.CopyThenHideWindow ||
+		!snapshot.Clipboard.Content.CopyThenHideWindow ||
 		!snapshot.Clipboard.Content.AutoFavorite || snapshot.Clipboard.Content.ConfirmDelete {
 		t.Fatalf("content = %+v", snapshot.Clipboard.Content)
 	}

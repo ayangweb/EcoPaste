@@ -132,18 +132,6 @@ func TestReuseActionsPreserveRepresentations(t *testing.T) {
 		t.Errorf("internal paste changed usage fields: before=%+v after=%+v", before, after)
 	}
 
-	if _, err := store.Update(map[string]any{
-		"clipboard": map[string]any{"content": map[string]any{"copyPlain": true}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	writer.payload = clipboard.WritePayload{}
-	if _, _, err := model.Activate(ctx, htmlID); err != nil {
-		t.Fatal(err)
-	}
-	if writer.payload.Text != plain || writer.payload.HTML != "<b>rich text</b>" {
-		t.Errorf("copy preference changed paste formatting = %+v", writer.payload)
-	}
 }
 
 func TestPastePlainSourceAppForcesPlainText(t *testing.T) {

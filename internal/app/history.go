@@ -126,8 +126,7 @@ func (m *historyModel) copyItem(ctx context.Context, id string, forcePlain bool)
 		return false, err
 	}
 	cfg := m.clipboardConfig()
-	plain := forcePlain || item.Kind == database.KindText && cfg.Content.CopyPlain
-	if err := m.write(ctx, item, plain); err != nil {
+	if err := m.write(ctx, item, forcePlain); err != nil {
 		return false, err
 	}
 	m.runtime.sounds.trigger(copySound)
@@ -214,12 +213,8 @@ func (m *historyModel) activateItem(ctx context.Context, id string, paste bool) 
 		return false, false, keystroke.ErrPermission
 	}
 	plain := false
-	if item.Kind == database.KindText {
-		if paste {
-			plain = m.pastePlainText()
-		} else {
-			plain = cfg.Content.CopyPlain
-		}
+	if item.Kind == database.KindText && paste {
+		plain = m.pastePlainText()
 	}
 	if err := m.write(ctx, item, plain); err != nil {
 		return false, false, err

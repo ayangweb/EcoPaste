@@ -66,7 +66,6 @@ type diagnosticSettings struct {
 	MaxTextMB      uint32 `json:"maxTextMB"`
 	MaxImageMB     uint32 `json:"maxImageMB"`
 	AutoPaste      string `json:"autoPaste"`
-	CopyPlain      bool   `json:"copyPlain"`
 	SecretHandling string `json:"secretHandling"`
 	Retention      string `json:"retention"`
 	MaxCount       uint32 `json:"maxCount"`
@@ -193,7 +192,6 @@ func newDiagnosticReport(input diagnosticInput) string {
 			MaxTextMB:      clipboard.Capture.MaxTextMB,
 			MaxImageMB:     clipboard.Capture.MaxImageMB,
 			AutoPaste:      string(clipboard.Content.AutoPaste),
-			CopyPlain:      clipboard.Content.CopyPlain,
 			SecretHandling: string(clipboard.Sensitive.Handling),
 			Retention:      encodeRetention(clipboard.History.Retention),
 			MaxCount:       clipboard.History.MaxCount,

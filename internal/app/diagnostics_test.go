@@ -20,7 +20,6 @@ func TestDiagnosticReportIsStructuredAndPathFree(t *testing.T) {
 	config.Clipboard.Capture.MaxTextMB = 8
 	config.Clipboard.Capture.MaxImageMB = 64
 	config.Clipboard.Content.AutoPaste = settings.AutoPasteSingleClickPaste
-	config.Clipboard.Content.CopyPlain = true
 	config.Clipboard.Sensitive.Handling = settings.SecretHandlingSkip
 	config.Clipboard.History = settings.History{
 		Retention:    settings.Retention{Value: 3, Unit: settings.RetentionDays},
@@ -79,7 +78,7 @@ func TestDiagnosticReportIsStructuredAndPathFree(t *testing.T) {
 	if settingsSection["maxTextMB"] != float64(8) || settingsSection["maxImageMB"] != float64(64) {
 		t.Errorf("capture limits = %v", settingsSection)
 	}
-	if settingsSection["autoPaste"] != "singleClickPaste" || settingsSection["copyPlain"] != true ||
+	if settingsSection["autoPaste"] != "singleClickPaste" ||
 		settingsSection["secretHandling"] != "skip" || settingsSection["retention"] != "3d" ||
 		settingsSection["maxCount"] != float64(500) || settingsSection["maxStorageMB"] != float64(2048) {
 		t.Errorf("clipboard settings = %v", settingsSection)

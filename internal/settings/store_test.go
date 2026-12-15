@@ -241,7 +241,7 @@ func TestConcurrentUpdatesKeepCompleteSettings(t *testing.T) {
 		{"general": map[string]any{"autoStart": true}},
 		{"appearance": map[string]any{"theme": "dark"}},
 		{"clipboard": map[string]any{"display": map[string]any{"density": "compact"}}},
-		{"clipboard": map[string]any{"content": map[string]any{"copyPlain": true}}},
+		{"clipboard": map[string]any{"content": map[string]any{"autoFavorite": true}}},
 		{"clipboard": map[string]any{"sensitive": map[string]any{"handling": "skip"}}},
 		{"clipboard": map[string]any{"window": map[string]any{"clearFiltersOnOpen": true}}},
 	}
@@ -265,7 +265,7 @@ func TestConcurrentUpdatesKeepCompleteSettings(t *testing.T) {
 	got := store.Snapshot()
 	if !got.General.AutoStart || got.Appearance.Theme != ThemeDark ||
 		got.Clipboard.Display.Density != DensityCompact ||
-		!got.Clipboard.Content.CopyPlain ||
+		!got.Clipboard.Content.AutoFavorite ||
 		got.Clipboard.Sensitive.Handling != SecretHandlingSkip ||
 		!got.Clipboard.Window.ClearFiltersOnOpen {
 		t.Errorf("concurrent updates lost fields: %+v", got)

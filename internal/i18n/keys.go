@@ -247,7 +247,6 @@ const (
 	SettingsShortcutsGroup  = Key("settings.general.shortcuts")
 	SettingsAppearanceGroup = Key("settings.general.appearanceGroup")
 	SettingsCopyThenHide    = Key("settings.general.copyThenHide")
-	SettingsCopyTextPlain   = Key("settings.general.copyTextPlain")
 	SettingsAutoStart       = Key("settings.general.autoStart")
 	SettingsMenuBarGroup    = Key("settings.general.menuBar")
 	SettingsTrayIcon        = Key("settings.general.trayIcon")

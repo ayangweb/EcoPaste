@@ -15,7 +15,6 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	}
 	model := newSettingsModel(store)
 	for path, value := range map[string]any{
-		"content.copyPlain":         true,
 		"history.retention":         "7d",
 		"sensitive.handling":        "show",
 		"window.position":           "remember",
@@ -33,7 +32,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	}
 
 	values := model.Load()
-	if !values.CopyPlain || values.Retention != "7d" || values.SecretHandling != "show" ||
+	if values.Retention != "7d" || values.SecretHandling != "show" ||
 		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
 		values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
@@ -364,7 +363,6 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"content.confirmDelete", false},
 		{"content.autoFavorite", true},
 		{"content.showOriginalPreview", false},
-		{"content.copyPlain", true},
 		{"history.retention", "3d"},
 		{"history.maxCount", "10000"},
 		{"history.maxStorageMb", "4096"},
