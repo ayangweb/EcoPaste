@@ -1,0 +1,108 @@
+# 25 · Windows 与 Linux 跨平台适配
+
+> 状态：进行中。长期分支 `feat/cross-platform-adaptation`，所有跨平台适配围绕同一个 PR 推进；合并前 macOS 行为保持不变。
+> 平台专属规则见 [`docs/platforms/windows.md`](../platforms/windows.md) 与 [`docs/platforms/linux.md`](../platforms/linux.md)。
+
+## 1. 范围与原则
+
+- **Windows 优先**：按垂直切片逐步实现实际核心功能，以 macOS 当前功能和行为为参考，但不复制 AppKit 实现。
+- **Linux 先做 UI 壳子**：与 Windows 共用同一套 NSGo 官方 UI 代码，先保证可构建、可显示、可交互的壳子，不接数据库、剪贴板、快捷键等实际功能。
+- **UI 统一**：Windows 与 Linux 共用 `internal/desktopui`，基于 NSGo `ui` 组件、`core` 状态与 `desktop` 窗口能力；不为两个平台分别维护 UI。macOS 的 AppKit 原生视图（`internal/ui` + `internal/native/macos`）继续保留，不受影响。
+- **复用优先**：共享业务与数据契约继续使用 `internal/presentation`、`internal/database`、`internal/settings`、`internal/storage`、`internal/backup`、`internal/clipboard`、`internal/sourceapp`、`internal/i18n` 等；平台差异只放在消费方定义的窄接口或平台叶子层。
+- **不预先抽象**：只有出现实际消费者（Windows 或共享 UI）时才提取接口，避免为“以后可能需要”建立大而全的平台接口。
+- **NSGo 优先**：窗口/面板/托盘/全局快捷键/通知/文件选择/主菜单/剪贴板异步服务先查 NSGo 官方能力；只有同步时序或平台缺口（如 Windows 同步剪贴板读写、粘贴注入）才在 `internal/native/<platform>/` 补窄桥接。
+
+## 2. 现有 macOS 实现研究
+
+### 2.1 分层与依赖
+
+| 层 | 目录 | 当前职责 | 跨平台判断 |
+| --- | --- | --- | --- |
+| 入口 | `cmd/ecopaste` | 注册 AppKit 组件并启动 `Application.Run` | 需按平台拆分入口；共享 NSGo UI 入口新建 |
+| 应用编排 | `internal/app` | 存储/设置/数据库初始化、剪贴板运行时、历史/设置模型、备份、分组、托盘/快捷键/通知编排 | 大部分业务可复用；直接引用 `native/macos` 的函数需要改为平台实现或共享入口 |
+| macOS UI 状态 | `internal/ui` | 历史面板与设置页的 AppKit 视图状态机、事件转发、查询/分页/通知命令 | 与 AppKit 组件和 `core.Native` props 强绑定；macOS 保持现状，不强行改造为跨平台 UI |
+| 展示契约 | `internal/presentation` | `HistoryItem`/`HistoryRow`/`HistoryQuery`/`PreviewContent`/`SettingsValues`/`SettingsChange`/面板几何/选择分页规则 | **纯 Go，直接复用** |
+| 业务模块 | `internal/clipboard`、`internal/database`、`internal/settings`、`internal/storage`、`internal/backup`、`internal/sourceapp`、`internal/shortcut`、`internal/i18n`、`internal/logging` 等 | 采集/表示/去重/敏感检测、SQLite schema 与仓储、设置 patch/merge、资源路径、`.ecopastebak`、来源应用策略、文案与日志 | 基本可复用；`renameio/v2` 与 `storage.Mode` 是已知平台边界 |
+| macOS 原生叶子层 | `internal/native/macos` | NSPasteboard、AX/FDA/TCC、CGEvent 粘贴、NSPanel/设置控件、通知、文件面板、应用枚举与图标、备份导入导出对话框 | 全部 darwin-only，不移植到其他平台；新平台按相同职责重写 |
+| 更新 | `internal/update` | 检查更新与 Sparkle/appcast 集成 | 依赖 macOS 通知与更新服务，后续 Windows 单独处理 |
+| 粘贴注入 | `internal/keystroke` | darwin-only `SendPaste` | 需要 Windows 实现（如 SendInput），Linux 暂不实现 |
+
+### 2.2 macOS 平台耦合点（适配前）
+
+- `internal/app` 的共享业务文件直接 import `internal/native/macos`，并在包级变量/函数中调用 `OpenURL`、`OpenPath`、`RevealPaths`、`SavePanel`、`Confirm`、`FrontmostApp`、`ShowNotice`、`Pasteboard*`、`Permission*`、`AppIcon*` 等。Windows 入口若直接编译 `internal/app` 会因 AppKit 桥接（`purego/objc`）失败。
+- `internal/ui` 与 `internal/ui` 测试直接引用 `macos.PanelComponent`、`macos.SettingsComponent`、`macos.Notice`、`macos.InitialSettingsTab` 等。
+- `internal/update` 直接调用 `macos.Notice` / `ShowNotice` / `Confirm` / `Activate`。
+- `internal/keystroke` 只有 darwin 实现。
+- `internal/settings`、`internal/storage`（以及依赖它们的 `backup`、`clipboard`）使用 `github.com/google/renameio/v2 v2.0.2`，该库不带 Windows 实现，导致 Windows 构建报 `undefined: renameio.WriteFile`。
+- `internal/storage/paths.go` 的 `Mode()` 依赖可执行路径 `.app/Contents/MacOS/` 与 bundle ID 判断开发/正式模式；`DefaultBase()` 使用 `os.UserConfigDir()` + `com.ayangweb.eco-paste`，未区分 Windows/Linux 数据根。
+- `internal/app/instance.go` 使用 `syscall.Flock` + `SIGUSR1` 单实例唤醒，仅 darwin 编译。
+
+### 2.3 已确认的平台边界
+
+- 历史、预览、分组、设置值、面板几何、列表选择/分页、字节格式化等纯规则已在 `internal/presentation`，Windows/Linux 直接复用。
+- 剪贴板业务 `internal/clipboard` 定义 `Source` / `Writer` / `Service` / `Watcher` 接口，平台只需实现同步读写适配器。
+- 来源应用策略与 `sourceapp.AppInfo` 通用；应用枚举是平台能力。
+- 备份格式、加密容器、数据库 schema、设置 patch/merge 通用；文件选择器、密码输入对话框是平台 UI 能力。
+- 窗口状态、外部文件路径、来源应用 ID 属于平台事实；不跨系统迁移，不增加旧格式探测或兼容层。
+
+## 3. Windows 与 Linux 共用 UI 方案
+
+### 3.1 结构
+
+```text
+cmd/ecopaste/
+  main_darwin.go        # macOS 现有入口（AppKit 组件）
+  main_desktop.go       # Windows/Linux 共用入口，启动 internal/desktopapp
+  nsgo.yaml             # 平台构建配置（macOS 现有；Windows/Linux 目标逐步接入）
+internal/desktopui/     # Windows + Linux 共用的 NSGo 官方 UI
+  app.go                # 壳子框架：导航、标题栏/窗口内容、i18n、主题
+  history.go            # 历史列表/搜索/筛选/预览/操作区
+  settings.go           # 设置页（共享字段与控件映射）
+  models.go             # 消费方窄接口（HistoryModel / SettingsModel / NoticeSink）
+internal/desktopapp/    # Windows/Linux 共用装配与平台实现注入
+  run.go                # 生命周期、窗口/托盘/快捷键装配
+  windows.go / linux.go # 平台服务组装（Windows 真服务，Linux 空壳占位）
+internal/native/windows/ # Windows 原生叶子层（同步剪贴板、粘贴注入、平台事实）
+internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
+```
+
+### 3.2 UI 复用约束
+
+- `internal/desktopui` 只依赖 NSGo `ui`/`core`/`desktop`、`internal/i18n`、`internal/presentation` 和自身定义的窄接口；不导入 `internal/native/macos`、`internal/ui`、AppKit 类型或平台专属包。
+- 两个平台使用同一套 NSGo 官方 UI 组件（`ui.View`/`ui.Button`/`ui.Input`/`ui.List`/`ui.Tabs` 等，按实际 API 使用），不各自绘制或维护分叉组件。
+- 展示数据统一走 `internal/presentation` 契约；平台入口只负责把真实的数据库/剪贴板/设置服务或 Linux 占位模型注入。
+- Linux 壳子展示与 Windows 相同的导航、历史与设置布局，但模型返回空数据并禁用写操作；不连接数据库、不监听剪贴板、不注册全局快捷键。
+- 功能完成后逐步把 Windows 真实行为接入共享 UI；macOS 的 `internal/ui` 与 `internal/native/macos` 保持不变。
+
+### 3.3 为何不直接复用 `internal/ui`
+
+`internal/ui` 的状态机建立在 AppKit `core.Native` 组件、props/command 协议和 macOS 专属交互之上；把它硬改成跨平台会同时牵动 macOS 面板与设置窗口，违背“保持 macOS 现有功能和行为不受影响”。因此共享的是展示契约、业务模块与 i18n，Windows/Linux 视图统一在 `internal/desktopui` 基于 NSGo 官方 UI 重建。
+
+## 4. 迁移顺序
+
+每个步骤是独立可验证的小模块，完成检查后单独提交并推送到长期分支，持续更新 PR。
+
+| 顺序 | 模块 | 内容 | 验证 |
+| --- | --- | --- | --- |
+| 0 | 分支、规则与调研 | 长期分支 + PR；平台规则、平台矩阵、本文件 | `git status`、文档一致性 |
+| 1 | 跨平台原子写入 | 用标准库实现的原子写替换 `renameio/v2`，保留 macOS/Linux 的目录 fsync 与 Windows 的 ReplaceFile/MoveFileEx 语义 | 全仓 `go vet ./...`、`go test ./...`、Windows/Linux 交叉编译共享包 |
+| 2 | 共享 NSGo UI 壳子 | 新增 `internal/desktopui` 与 `internal/desktopapp`、平台入口拆分；Windows/Linux 可构建并显示同一套壳子，Linux 为占位模型 | `go build` Windows/Linux、`nsgo check -target windows_x64,linux_x64`、共享 UI 单元测试 |
+| 3 | Windows 数据与设置 | Windows 接真实数据根、设置存储与历史查询；共享 UI 显示真实历史/设置值，Linux 仍占位 | Windows 构建/单测；临时数据根运行验证 |
+| 4 | Windows 剪贴板管线 | `internal/native/windows` 同步剪贴板读写、变更监听（轮询序列号）、来源应用与粘贴注入（SendInput） | 剪贴板单测 + Windows 真机复制/粘贴验收 |
+| 5 | Windows 系统能力 | 托盘、面板热键、失焦隐藏、权限/设置入口、文件对话框、备份导出导入、图标与来源应用 | Windows 真机手工验收 |
+| 6 | Windows 更新与发布 | 更新检查、`nsgo.yaml` Windows 目标、安装包与 CI | `nsgo check/build`、安装包安装/卸载/自启验收 |
+| 7 | Linux 收尾 | 共用 UI 跟随 Windows 功能演进；后续再立项 Linux 核心功能 | `nsgo check -target linux_x64`、Linux 桌面手工验收 |
+
+## 5. 构建与检查基线
+
+- 工具链：Go 1.27.5、NSGo CLI v0.6.0（与 `go.mod` 一致）；`CGO_ENABLED=0`。
+- Windows 本机构建：`go build ./...`、`go test ./...`；交叉检查：`GOOS=linux go build ./...`、`nsgo check -target windows_x64,linux_x64 cmd/ecopaste`。
+- 每次推送前至少运行：`gofmt -l`（改动文件）、`go vet ./...`、`go test ./...`；涉及并发追加 `go test -race ./...`；涉及 NSGo 入口运行 `nsgo check` 与开发构建。
+- macOS 回归：仅修改共享模块时，在可用的 macOS 环境/CI 上运行对应检查；本机 Windows 无法运行 AppKit 测试时需在汇报中明确未验证项。
+
+## 6. 决策记录
+
+- **2026-12-16 · 长期分支**：新建 `feat/cross-platform-adaptation` 并从最新 `origin/master` 创建，所有 Windows/Linux 适配提交只进入该分支，PR 合并前不改 `master`。
+- **2026-12-16 · UI 引擎**：Windows 与 Linux 统一使用 NSGo 官方 `ui` 组件（Windows Direct2D/DirectWrite，Linux GTK4/Pango/Cairo）；不使用 WebView/自绘跨平台 UI，不改 macOS AppKit 视图。
+- **2026-12-16 · 原子写入**：移除 `renameio/v2`，以标准库实现 `internal/atomicfile`（写入同目录临时文件、Sync、原子替换），Windows 用 `MoveFileExW(MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)`，Unix 保留目录 fsync；同步更新 `go.mod`、`go.sum` 与文档中的依赖记录。
+- **2026-12-16 · Linux 范围**：只做共享 UI 壳子与基础窗口运行，使用占位模型，不接入真实数据/剪贴板/快捷键。

@@ -1,37 +1,48 @@
 # Linux 平台开发规则
 
-> 状态：**未启动**。当前不新增 Linux 代码、依赖、构建目标或兼容承诺；本文件只记录已确认的架构边界、已知风险和待决策项，未生效前不得作为实施依据。
-> 全局规则见根目录 [`AGENTS.md`](../../AGENTS.md)；平台接入流程见 [`README.md`](./README.md)。
+> 状态：**已启动 UI 壳子**（2026-12-16）。Linux 现阶段只完成与 Windows 共用的 NSGo 官方 UI 壳子和基础运行能力，暂不实现实际核心功能；未完成后续功能与真机验收前不得宣称正式支持。
+> 全局规则见根目录 [`AGENTS.md`](../../AGENTS.md)；平台接入流程见 [`README.md`](./README.md)；迁移顺序与架构研究见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)。
 
-## 1. 接入前提
+## 1. 技术选型与范围
 
-- 由用户明确启动 Linux 支持，并确认目标发行版、桌面环境、打包格式与验收标准后，才能新增代码或构建目标。
-- 以 macOS parity 清单为业务基线，另建 Linux parity 清单；未完成目标环境真机验收前不得宣称支持。
-- 实现顺序按“核心与数据契约 → 系统服务 → 原生 UI → 发布链路”推进。
+- 使用 **Go + NSGo**：UI 使用 NSGo 官方 `ui` 组件（GTK4/Pango/Cairo 后端），与 Windows 共用 `internal/desktopui` 代码，不单独维护 Linux 视图。
+- 不使用 WebView、React、GTK 自绘或另起跨平台 UI 框架；不为 Linux 复制 AppKit/macOS 视图。
+- 当前只实现 UI 壳子与基础窗口运行：展示与 Windows 相同的导航、历史与设置布局，使用占位模型和禁用写操作；不接数据库、不监听剪贴板、不注册全局快捷键、不实现托盘/备份/更新等实际功能。
+- 保持 `CGO_ENABLED=0`；NSGo Linux 后端通过 purego 动态加载 GTK4，运行环境需要系统安装 GTK4 与其依赖（以 NSGo 官方文档为准）。
 
-## 2. 已确认的架构边界
+## 2. 目录与桥接边界
 
-- 平台桥接放在 `internal/native/linux/`，保持叶子层：不读数据库、不写设置、不依赖 UI。
-- 复用无平台依赖能力：`internal/presentation`、`internal/shortcut`、`internal/database`、`internal/sourceapp`、`internal/i18n`、`internal/logging`、`internal/menu`、`internal/boundedcache` 等；不复制 AppKit 视图或 macOS 窗口语义。
-- 剪贴板读写、全局快捷键、粘贴注入、托盘、菜单、单实例、窗口坐标、权限与更新机制必须按 Linux 重新实现，不复用 macOS 实现。
-- 开发版与正式版必须使用独立应用标识和独立数据目录；具体 ID、目录和打包事实待定，不得照搬 macOS bundle ID 或路径。
-- 公共数据契约继续复用 `internal/presentation`，平台只提供屏幕、窗口和事件事实。
+- 共享 NSGo UI：`internal/desktopui`（与 Windows 同一套代码），不导入平台专属包。
+- 跨平台装配层：`internal/desktopapp`，Linux 注入占位模型；后续接入真实功能时再增加 `internal/native/linux/` 叶子层。
+- 不新增 `internal/native/linux/` 空实现或提前抽象；出现实际消费者时再定义窄接口。
+- 复用 `internal/presentation`、`internal/i18n` 等纯共享契约；Linux 壳子阶段不触碰 `internal/settings`、`internal/storage`、`internal/clipboard` 的真实数据路径。
 
-## 3. 已知风险与阻塞（2026-12-10 基线，接入时重新复核）
+## 3. UI 与交互规范
 
-- `renameio/v2` 的 Windows 缺口不影响 Linux 构建路径的判断，但设置、备份和存储的原子写入在目标文件系统上是否可靠仍需重新确认；不得因为 macOS 已使用就假设 Linux 行为一致。
-- `GOOS=linux CGO_ENABLED=0 go build ./...` 尚未作为平台验收项；共享包的可编译性不代表系统能力可用。
-- X11 与 Wayland 在全局快捷键、窗口定位、剪贴板、托盘和输入注入上的行为不同；不得假设单一实现同时覆盖两者。
-- 桌面环境（GNOME、KDE 等）对托盘、菜单和快捷键的支持存在差异，必须明确支持矩阵。
-- 历史中的外部文件路径、来源应用 ID 和窗口坐标属于 macOS 事实；备份格式可复用不代表资源与窗口状态可跨系统直接使用。
+- 与 Windows 共用 NSGo 官方 `ui` 组件、布局、主题语义与交互状态；壳子中的文案使用 `internal/i18n` 现有目录，不新增 Linux 专属文案分叉。
+- 占位状态要明确（空历史、禁用设置写操作/权限入口），不伪造历史条目或系统能力。
+- 展示图标沿用 `nsgo-icons-kubai`；不引入第三方图标库。
+- 壳子阶段不实现 Linux 快捷键录制、托盘、弹窗文件选择等平台交互；只保留窗口显示与基础导航。
 
-## 4. 待决策（不得按推测实施）
+## 4. 系统能力与平台限制（后续阶段评估）
 
-- UI 引擎/原生后端选型，以及与 NSGo 的分工。
-- 支持的发行版、桌面环境、包格式（deb/rpm/AppImage/Flatpak 等）与构建 CLI。
-- X11/Wayland 的剪贴板、全局快捷键、输入注入、窗口定位与托盘方案。
-- 权限模型、单实例、数据目录、文件关联与自动更新机制。
+- X11 与 Wayland 在全局快捷键、窗口定位、剪贴板、托盘和输入注入上的行为不同；未来接入核心功能时不得假设单一实现同时覆盖两者。
+- 桌面环境（GNOME、KDE 等）对托盘、菜单和快捷键的支持存在差异；未来必须明确支持矩阵。
+- 当前壳子阶段不调用 `desktop.RegisterHotKey`、剪贴板、`SetLaunchAtLogin` 等平台服务；即使 NSGo 支持，也不在 Linux 占位模型中启用。
 
-## 5. 接入时必须补齐
+## 5. 数据、身份与发布
 
-按 [`README.md`](./README.md) 的模板补全技术选型、目录与桥接、UI 规范、系统能力与限制、数据与发布身份、构建测试与手工验收；完成后在本目录平台矩阵登记，并更新 `AGENTS.md` 的当前平台描述。
+- 壳子阶段不打开数据库、不写设置、不创建正式数据目录；不读取 macOS 或 Windows 数据。
+- 后续接入真实功能时再确定 Linux 应用标识、数据根、打包格式（deb/rpm/AppImage/Flatpak 等）与文件关联；未确定前不宣称发布可用。
+
+## 6. 构建、测试与验收
+
+- 构建：`go build ./...`（Linux 与交叉编译）；NSGo 检查：`nsgo check -target linux_x64 cmd/ecopaste`。
+- 自动检查：`gofmt`、`go vet ./...`、`go test ./...`；共享 UI 测试在 Windows 本机以 headless / `nsgotest` 覆盖，Linux 目标以 `nsgo check` 验证可构建。
+- 手工验收（壳子阶段）：Linux 桌面环境（GTK4 可用）下启动应用、窗口显示同一套导航/历史/设置壳子、占位空状态与禁用写操作正确、退出进程无残留。实际 Linux 桌面运行验收需在具备 GTK4 的环境完成，未执行前明确记录为未验证。
+- 不得以交叉编译通过代替 Linux 桌面手工验收。
+
+## 7. 官方参考
+
+- NSGo：<https://github.com/nsgo-dev/nsgo>（固定版本见 `go.mod` 与 [`07-nsgo-upgrade-log.md`](../nsgo-migration/07-nsgo-upgrade-log.md)）
+- NSGo Linux 要求与源码：`docs/public/en/linux.md`（以模块内文档为准）、`internal/platform/linux`（v0.6.0）

@@ -13,11 +13,11 @@
 
 | 平台 | 状态 | 规则 |
 | --- | --- | --- |
-| macOS | 在研，当前唯一构建与验收平台 | [macos.md](./macos.md) |
-| Windows | 未启动，仅记录边界与待决策 | [windows.md](./windows.md) |
-| Linux | 未启动，仅记录边界与待决策 | [linux.md](./linux.md) |
+| macOS | 在研，现有构建与验收基线，Windows/Linux 适配不得改变其行为 | [macos.md](./macos.md) |
+| Windows | 在研，跨平台适配优先平台（长期分支 `feat/cross-platform-adaptation`） | [windows.md](./windows.md) |
+| Linux | 已启动 UI 壳子，暂不实现实际核心功能 | [linux.md](./linux.md) |
 
-未启动平台的规则文件不构成实施授权；新增代码、依赖、构建目标或发布承诺前，必须先由用户明确启动对应平台。
+跨平台适配范围、共用 UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)。
 
 ## 新增平台
 

@@ -9,8 +9,8 @@
 
 EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
-- 当前唯一在研与验收平台是 **macOS（Apple Silicon 与 Intel）**，平台规则见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)。
-- Windows/Linux 只做架构准备：不新增平台代码、依赖、构建目标或兼容承诺；启动时按 [`docs/platforms/README.md`](./docs/platforms/README.md) 建立对应平台规则。
+- 现有构建与验收基线是 **macOS（Apple Silicon 与 Intel）**，平台规则见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)。
+- Windows/Linux 跨平台适配在长期分支 `feat/cross-platform-adaptation` 上统一推进，并围绕同一个 PR 持续更新；平台规则见 [`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)，共享 NSGo UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](./docs/nsgo-migration/25-cross-platform-adaptation.md)。Windows 优先实现实际功能，Linux 当前只保留共用 NSGo UI 壳子；适配不得改变 macOS 现有功能和行为。
 - 仓库不保留旧栈源码；参考旧实现查 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为只作参考，不构成兼容要求；2.0.0 仅对已发布 1.x 做一次性导入（见 §5）。
 - 按垂直切片推进，一次只做一个模块或一项独立功能，不做一次性大重写。
@@ -34,10 +34,11 @@ EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React �
 ### 1.1 分支
 
 - `master` 是基线分支，禁止直接提交或推送。
-- NSGo 迁移全程使用长期分支 `refactor/nsgo-migration`，从最新 `master` 创建一次，不按 Phase 另开分支。
-- 迁移分支只承载迁移相关改动；无关功能/修复走 `feat/<scope>`、`fix/<scope>`。
+- 迁移全程使用长期分支 `refactor/nsgo-migration`（Windows/Linux 跨平台适配使用独立的长期分支 `feat/cross-platform-adaptation`），从最新 `master` 创建，不按阶段另开分支。
+- 长期分支只承载各自范围的改动；无关功能/修复走 `feat/<scope>`、`fix/<scope>`。
+- 跨平台适配分支按小模块提交并推送到同一个 PR；每完成一个独立小模块并通过对应检查后即可在用户本轮明确授权范围内提交、推送。
 - 不把无关格式化、依赖升级或历史清理混入迁移提交。
-- 迁移分支只在 parity 通过后合并/切回 `master`。
+- 长期分支只在 parity 通过后合并/切回 `master`。
 
 ### 1.2 提交与推送授权
 
@@ -132,7 +133,7 @@ internal/native/<platform>/  # 平台原生桥接，叶子层
 ### 3.1 平台规则索引
 
 - 平台专属规则统一放在 [`docs/platforms/`](./docs/platforms/)；索引、平台状态与新增流程见 [`docs/platforms/README.md`](./docs/platforms/README.md)。
-- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）。Windows/Linux 规则文件只记录边界与待决策，未启动前不得据此实施。
+- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)，现有行为基线）、Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)，适配优先平台）、Linux（[`docs/platforms/linux.md`](./docs/platforms/linux.md)，当前只做共用 UI 壳子）。
 - 修改平台代码、UI、原生 API、构建、打包或验收前，必须完整阅读对应平台规则。
 
 ### 3.2 原生优先（全局原则）

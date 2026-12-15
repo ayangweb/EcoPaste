@@ -1,36 +1,58 @@
 # Windows 平台开发规则
 
-> 状态：**未启动**。当前不新增 Windows 代码、依赖、构建目标或兼容承诺；本文件只记录已确认的架构边界、已知风险和待决策项，未生效前不得作为实施依据。
-> 全局规则见根目录 [`AGENTS.md`](../../AGENTS.md)；平台接入流程见 [`README.md`](./README.md)。
+> 状态：**在研**（2026-12-16 启动）。Windows 是跨平台适配的优先平台，在长期分支 `feat/cross-platform-adaptation` 上按小模块逐步实现实际功能；未完成 parity 真机验收前不得宣称正式支持。
+> 全局规则见根目录 [`AGENTS.md`](../../AGENTS.md)；平台接入流程见 [`README.md`](./README.md)；迁移顺序与架构研究见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)。
 
-## 1. 接入前提
+## 1. 技术选型与范围
 
-- 由用户明确启动 Windows 支持，并确认功能范围、技术选型与验收标准后，才能新增代码或构建目标。
-- 以 macOS parity 清单为业务基线，另建 Windows parity 清单；未完成真机验收前不得宣称支持。
-- 先完成平台规则补全，再开始实现；实现顺序按“核心与数据契约 → 系统服务 → 原生 UI → 发布链路”推进。
+- 使用 **Go + NSGo**：窗口、托盘、全局快捷键、主菜单、通知与更新检查优先使用 NSGo `desktop`/`core` 官方能力；UI 使用 NSGo 官方 `ui` 组件（Direct2D/DirectWrite 后端），与 Linux 共用 `internal/desktopui` 代码。
+- 不使用 WebView、React、Electron 或其他跨平台 UI 框架；不为 Windows 单独维护一套与 Linux 不同的视图代码。
+- 与 macOS 一样保持 `CGO_ENABLED=0`；确需例外时在本文件说明原因。
+- 当前阶段优先 Windows 核心功能：数据与设置 → 剪贴板管线 → 系统能力 → 更新与发布；Linux 只保留 UI 壳子。
 
-## 2. 已确认的架构边界
+## 2. 目录与桥接边界
 
-- 平台桥接放在 `internal/native/windows/`，保持叶子层：不读数据库、不写设置、不依赖 UI。
-- 复用无平台依赖能力：`internal/presentation`、`internal/shortcut`、`internal/database`、`internal/sourceapp`、`internal/i18n`、`internal/logging`、`internal/menu`、`internal/boundedcache` 等；不复制 AppKit 视图或 macOS 窗口语义。
-- 剪贴板读写、权限、粘贴注入、全局快捷键、托盘、菜单、单实例、窗口坐标、文件关联、更新机制必须按 Windows 重新实现，不复用 macOS 实现。
-- 开发版与正式版必须使用独立应用标识和独立数据目录；具体 ID、目录和打包事实待定，不得照搬 macOS bundle ID 或路径。
-- 公共数据契约（历史、拖拽、设置值、分组、几何策略等）继续复用 `internal/presentation`，平台只提供屏幕、窗口和事件事实。
+- 共享 NSGo UI：`internal/desktopui`，只依赖 NSGo 官方 UI 与 `internal/presentation`、`internal/i18n` 等共享契约，不导入 `internal/native/macos` 或 AppKit 类型。
+- 跨平台装配层：`internal/desktopapp`，负责生命周期、服务组装与模型注入；Windows 使用真实服务，Linux 使用占位模型。
+- 平台原生叶子层：`internal/native/windows/`，保持不读数据库、不写设置、不依赖 UI；只暴露业务需要的最小同步能力（如剪贴板、粘贴注入、应用图标）。
+- 复用无平台依赖与已抽象能力：`internal/presentation`、`internal/clipboard`（实现其 `Source`/`Writer` 接口）、`internal/database`、`internal/settings`、`internal/storage`、`internal/backup`、`internal/sourceapp`、`internal/shortcut`、`internal/i18n`、`internal/logging`、`internal/boundedcache`。
+- 不复制 AppKit 视图或 macOS 窗口语义；macOS 的 `internal/ui` 与 `internal/native/macos` 不因 Windows 适配而改写。
 
-## 3. 已知风险与阻塞（2026-12-10 基线，接入时重新复核）
+## 3. UI 与交互规范
 
-- `renameio/v2 v2.0.2` 不在 Windows 导出；`internal/settings`、`internal/storage` 以及依赖它们的 `internal/backup`、`internal/clipboard` 因此不能直接跨平台构建。接入时评估成熟的原子替换实现，保持设置、备份和存储的写入可靠性。
-- `GOOS=windows CGO_ENABLED=0 go build` 已对 `internal/presentation`、`internal/shortcut`、`internal/database`、`internal/sourceapp`、`internal/i18n`、`internal/logging`、`internal/menu`、`internal/boundedcache` 做过构建体检；这只代表可编译，不代表功能可用或已验收。
-- 历史中的外部文件路径、来源应用 ID 和窗口坐标分别属于来源主机、平台应用标识和 macOS 坐标；备份格式可复用不代表资源与窗口状态可跨系统直接使用。不得新增路径探测、旧数据转换或跨系统窗口恢复。
-- NSGo 是否提供满足需求的 Windows 原生后端、线程模型和打包支持，必须先按官方文档与源码评估，不能假设与 macOS 行为一致。
+- 使用 NSGo 官方 `ui` 组件与 `core` 状态/布局，优先系统原生行为和语义色，不硬编码浅色/深色主题。
+- 共享 UI 的结构、文案、状态与交互顺序以 macOS 当前实现为功能参考；字段、筛选、分页和选择规则复用 `internal/presentation`。
+- 展示图标沿用 `nsgo-icons-kubai`；剪贴板功能性图标按 `nsgo-iconify` 规则评估，不引入第三方图标库。
+- Windows 窗口/面板的显示、失焦隐藏、托盘弹窗、快捷键与对话框优先使用 NSGo `desktop` 能力；NSGo 不足时在 `internal/native/windows` 增加窄桥接，不在 UI 层堆 Win32 细节。
+- UI 必须支持键盘导航与高 DPI；窗口坐标、屏幕与 DPI 事实由平台层提供，纯几何策略复用 `internal/presentation`。
 
-## 4. 待决策（不得按推测实施）
+## 4. 系统能力与平台限制
 
-- UI 引擎/原生后端选型，以及与 NSGo 的分工。
-- 安装包格式、签名、自动更新、文件关联、单实例、数据目录与构建 CLI。
-- 权限模型、粘贴注入、剪贴板监听与全局快捷键方案。
-- 多显示器坐标、DPI 缩放与窗口状态的平台契约。
+- 剪贴板：需要同步读写与变更监听。NSGo 异步剪贴板 API 不能替代“写入后立即读取序列号再发送粘贴”的时序；在 `internal/native/windows` 用 Win32 API（`OpenClipboard`/`GetClipboardData`/`SetClipboardData`/`GetClipboardSequenceNumber` 等）实现 `clipboard.Source`、`clipboard.Writer` 与轮询 watcher。
+- 粘贴注入：使用 `SendInput` 注入 Ctrl+V；与 macOS 的 AX 权限不同，Windows 不要求辅助功能授权；需要处理前台窗口与输入目标。
+- 全局快捷键：优先使用 NSGo `desktop.RegisterHotKey`；快捷键显示与录制规则复用 `internal/shortcut` 的键名词汇，平台显示名称后续按 Windows 键盘惯例映射。
+- 托盘与菜单：使用 NSGo `desktop.NewTray`、`desktop.SetApplicationMenu`；托盘图标使用打包 PNG 资源，不复制 macOS template 图标。
+- 文件与图标：文件选择/保存对话框优先使用 NSGo `core`/`desktop` 官方能力；应用图标与文件图标由 `internal/native/windows` 提供，复杂能力（Shell 图标）按需评估。
+- 权限：Windows 无 TCC/AX 等价授权流程；`core.Permission` 不适用的项目在共享 UI 中按平台能力隐藏或禁用，不伪造授权状态。
+- 单实例与窗口状态：不复用 macOS `flock`/`SIGUSR1`；单实例与窗口坐标后续按 Windows 事实实现，不恢复 macOS 的窗口状态文件格式。
+- 更新：不复用 Sparkle/appcast；后续按 NSGo 更新能力与 Windows 发布链路单独接入。
 
-## 5. 接入时必须补齐
+## 5. 数据、身份与发布
 
-按 [`README.md`](./README.md) 的模板补全技术选型、目录与桥接、UI 规范、系统能力与限制、数据与发布身份、构建测试与手工验收；完成后在本目录平台矩阵登记，并更新 `AGENTS.md` 的当前平台描述。
+- 数据根按平台约定规划：正式/开发版使用独立应用标识与独立数据目录；具体路径、目录布局和 `storage.Mode` 的平台打包事实随启动装配落地并在实施时回写本节。
+- 开发版与正式版必须隔离；测试使用临时目录或 `ECOPASTE_HOME`，禁止读写正式用户数据。
+- 历史、备份格式可复用；外部文件路径、来源应用 ID 与窗口坐标属于 Windows 本机事实，不做跨系统迁移或旧格式探测。
+- 打包与安装包格式在发布链路阶段确定；未验证前不宣称自动更新、文件关联与安装器可用。
+
+## 6. 构建、测试与手工验收
+
+- 构建：`go build ./...`；NSGo 检查：`nsgo check -target windows_x64 cmd/ecopaste`；开发构建使用 `nsgo build -installers=false`（测试阶段）。
+- 自动检查：`gofmt`、`go vet ./...`、`go test ./...`；涉及并发/剪贴板监听/数据库 worker 时追加 `go test -race ./...`（Windows 上按可用环境执行）。
+- 手工验收基线（随功能逐步补齐）：启动与单实例、面板显示/失焦隐藏、全局快捷键、复制文本/图片/文件后历史更新、点击历史写回并粘贴、搜索/筛选/分组/收藏、设置持久化、备份导出导入、托盘菜单与退出。
+- 未完成真机验收的功能不得在 PR 或文档中标记为完成。
+
+## 7. 官方参考
+
+- NSGo：<https://github.com/nsgo-dev/nsgo>（固定版本见 `go.mod` 与 [`07-nsgo-upgrade-log.md`](../nsgo-migration/07-nsgo-upgrade-log.md)）
+- NSGo Windows 文档与源码：`docs/public/en/windows.md`、`desktop/`、`core/`、`ui/`（v0.6.0）
+- Windows API：OpenClipboard / GetClipboardData / SetClipboardData / GetClipboardSequenceNumber / SendInput / MoveFileExW
