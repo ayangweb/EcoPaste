@@ -9,16 +9,16 @@
 //! - text / html / rtf：watcher 拿到的 plain/html/rtf 经 `draft_from_text` 后 `content` 即我们写入的串，
 //!   `content_hash(Text, written)` 自然匹配；
 //! - files：watcher 把路径列表用 `\n` 连接后哈希，与我们 `item.content` 一致；
-//! - image：watcher 把 PNG 字节再 sha256 → 文件名 → 哈希。前提是 OS pasteboard 不改像素，
-//!   且 clipboard-rs 的 PNG 重新编码确定。绝大多数复制路径满足，极端情况可能漏抑制一次（最多多入一条新行）。
+//! - image：watcher 走 PNG 直通，把 PNG 字节 sha256 → 文件名 → 哈希。因此写回必须把落盘 PNG
+//!   **原字节**写进平台 PNG 格式，不能解码后重新编码（字节一变哈希就对不上，粘贴会新增重复图片）。
 //!
 //! 纯文本模式（`plain = true`）：忽略 `sub_kind`，写 `search_text`（OS 提供的纯文本表示），
 //! 缺失时退回 `content`。供「纯文本粘贴」快捷路径使用。
 
-use clipboard_rs::common::RustImage;
-use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext, RustImageData};
+use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext};
 
 use super::guard::WritebackGuard;
+use super::read::PNG_FORMAT;
 use super::storage::ImageStore;
 use crate::core::{AppError, Result};
 use crate::db::items::content_hash;
@@ -105,11 +105,63 @@ fn write_image(
         log::error!("read image {path:?} failed: {err}");
         AppError::Clipboard(err.to_string())
     })?;
-    let image = RustImageData::from_bytes(&bytes).map_err(clip_err)?;
 
     guard.suppress(item.content_hash.clone());
-    ctx.set_image(image).map_err(clip_err)?;
+    set_png_image(ctx, bytes)
+}
+
+/// macOS：落盘 PNG 原字节直接写入 `public.png`，各 App 经 ImageIO 解码，无需转码。
+#[cfg(target_os = "macos")]
+fn set_png_image(ctx: &ClipboardContext, png: Vec<u8>) -> Result<()> {
+    ctx.set_buffer(PNG_FORMAT, png).map_err(clip_err)
+}
+
+/// Windows：一次打开剪贴板同时写入 PNG 原字节与 `CF_DIB`。
+///
+/// 不用 `clipboard_rs` 的 `set_image`：它会把图片转成 RGBA8 重新编码 PNG，字节与落盘文件不同，
+/// 监听读回后哈希对不上、回环抑制失效，每次粘贴都会新增一条重复图片。
+/// `CF_DIB` 供只认位图的 App（画图、Office 等）使用，系统会据此合成 `CF_BITMAP` / `CF_DIBV5`。
+#[cfg(target_os = "windows")]
+fn set_png_image(_ctx: &ClipboardContext, png: Vec<u8>) -> Result<()> {
+    let rgba = image::load_from_memory(&png).map_err(clip_err)?.to_rgba8();
+    let dib = rgba_to_dib(&rgba);
+    let png_format = clipboard_win::register_format(PNG_FORMAT)
+        .ok_or_else(|| AppError::Clipboard("PNG clipboard format unavailable".to_owned()))?
+        .get();
+
+    let _clipboard = clipboard_win::Clipboard::new_attempts(10).map_err(clip_err)?;
+    clipboard_win::empty().map_err(clip_err)?;
+    clipboard_win::raw::set_without_clear(png_format, &png).map_err(clip_err)?;
+    clipboard_win::raw::set_without_clear(clipboard_win::formats::CF_DIB, &dib)
+        .map_err(clip_err)?;
     Ok(())
+}
+
+/// 把 RGBA 像素打包成 `CF_DIB` 数据：`BITMAPINFOHEADER`（32bpp、`BI_RGB`、自底向上）+ BGRA 像素行。
+#[cfg(any(target_os = "windows", test))]
+fn rgba_to_dib(rgba: &image::RgbaImage) -> Vec<u8> {
+    const HEADER_LEN: u32 = 40;
+
+    let (width, height) = rgba.dimensions();
+    let row_len = width as usize * 4;
+    let pixels_len = row_len * height as usize;
+
+    let mut dib = Vec::with_capacity(HEADER_LEN as usize + pixels_len);
+    dib.extend_from_slice(&HEADER_LEN.to_le_bytes());
+    dib.extend_from_slice(&(width as i32).to_le_bytes());
+    dib.extend_from_slice(&(height as i32).to_le_bytes());
+    dib.extend_from_slice(&1u16.to_le_bytes()); // biPlanes
+    dib.extend_from_slice(&32u16.to_le_bytes()); // biBitCount
+    dib.extend_from_slice(&0u32.to_le_bytes()); // biCompression = BI_RGB
+    dib.extend_from_slice(&(pixels_len as u32).to_le_bytes());
+    dib.extend_from_slice(&[0u8; 16]); // 分辨率与调色板字段均为 0
+
+    for row in rgba.as_raw().chunks_exact(row_len).rev() {
+        for px in row.chunks_exact(4) {
+            dib.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
+        }
+    }
+    dib
 }
 
 fn write_files(ctx: &ClipboardContext, guard: &WritebackGuard, item: &ClipboardItem) -> Result<()> {
@@ -248,6 +300,7 @@ mod tests {
     }
 
     // 图片往返：写盘上的 PNG → 写剪贴板 → 读回 → 落盘的文件名应一致（去重哈希命中）。
+    // 用 RGB8 PNG：多数截图 / 浏览器复制的图片不是 RGBA8，解码后重编码必然改变字节。
     #[test]
     #[ignore = "touches the real system clipboard; run with --ignored on a desktop session"]
     fn round_trip_image_matches_hash() {
@@ -256,7 +309,7 @@ mod tests {
         let guard = WritebackGuard::new();
 
         // 先落盘一张原图（模拟历史记录里的 image item）。
-        let png = sample_png(48, 32);
+        let png = sample_rgb_png(48, 32);
         let stored = store
             .store(&ImagePayload {
                 bytes: png,
@@ -311,14 +364,34 @@ mod tests {
         assert!(guard.should_skip(&read_item.content_hash));
     }
 
-    fn sample_png(w: u32, h: u32) -> Vec<u8> {
+    fn sample_rgb_png(w: u32, h: u32) -> Vec<u8> {
         use std::io::Cursor;
-        let buf = image::RgbaImage::from_pixel(w, h, image::Rgba([4, 5, 6, 255]));
+        let buf = image::RgbImage::from_fn(w, h, |x, y| image::Rgb([x as u8, y as u8, 6]));
         let mut out = Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgba8(buf)
+        image::DynamicImage::ImageRgb8(buf)
             .write_to(&mut out, image::ImageFormat::Png)
             .unwrap();
         out.into_inner()
+    }
+
+    // CF_DIB：40 字节头 + 自底向上的 BGRA 行。
+    #[test]
+    fn rgba_to_dib_writes_bottom_up_bgra() {
+        let rgba = image::RgbaImage::from_fn(2, 2, |x, y| {
+            image::Rgba([10 * (x + 1) as u8, 20 * (y + 1) as u8, 3, 255 - x as u8])
+        });
+        let dib = rgba_to_dib(&rgba);
+
+        assert_eq!(dib.len(), 40 + 2 * 2 * 4);
+        assert_eq!(&dib[0..4], &40u32.to_le_bytes());
+        assert_eq!(&dib[4..8], &2i32.to_le_bytes());
+        assert_eq!(&dib[8..12], &2i32.to_le_bytes());
+        assert_eq!(&dib[14..16], &32u16.to_le_bytes());
+        assert_eq!(&dib[16..20], &0u32.to_le_bytes());
+        assert_eq!(&dib[20..24], &16u32.to_le_bytes());
+        // 第一行是图像最底行 (y = 1)。
+        assert_eq!(&dib[40..48], &[3, 40, 10, 255, 3, 40, 20, 254]);
+        assert_eq!(&dib[48..56], &[3, 20, 10, 255, 3, 20, 20, 254]);
     }
 
     struct TempDir(std::path::PathBuf);

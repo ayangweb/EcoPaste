@@ -100,6 +100,13 @@ is not swallowed.
 If writeback behavior changes, keep the hash computed by the write path aligned
 with the hash the watcher will compute after reading the OS clipboard.
 
+Image writeback must put the stored PNG bytes verbatim into the platform PNG
+format (`read::PNG_FORMAT`), because the watcher hashes the PNG passthrough
+bytes. Never decode and re-encode (e.g. `clipboard_rs` `set_image`, which forces
+RGBA8): the bytes change, the guard misses, and every paste inserts a duplicate
+image at the top of the list. Windows additionally writes a `CF_DIB` in the same
+clipboard session for bitmap-only consumers.
+
 Reference files:
 - `src-tauri/src/clipboard/write.rs`
 - `src-tauri/src/clipboard/guard.rs`
