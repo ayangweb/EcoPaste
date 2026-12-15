@@ -26,6 +26,16 @@ func TestCapturePolicyUsesConfiguredLimits(t *testing.T) {
 	}
 }
 
+func TestCapturePolicyDefaultsToUnlimited(t *testing.T) {
+	policy := capturePolicyFor(settings.Default().Clipboard)
+	if policy.maxTextBytes != 0 || policy.maxImageBytes != 0 {
+		t.Errorf("default capture limits = %d, %d", policy.maxTextBytes, policy.maxImageBytes)
+	}
+	if exceeds(1<<30, policy.maxTextBytes) || exceeds(1<<30, policy.maxImageBytes) {
+		t.Error("zero capture limits should not reject oversized content")
+	}
+}
+
 func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 	pngBytes := ingestFixturePNG(t)
 	file := filepath.Join(t.TempDir(), "note.txt")

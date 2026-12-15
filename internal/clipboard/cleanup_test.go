@@ -87,8 +87,11 @@ func TestStorageLimitBytes(t *testing.T) {
 	if got := storageLimitBytes(0); got != 0 {
 		t.Errorf("disabled limit = %d, want 0", got)
 	}
-	if got := storageLimitBytes(1024); got != 1<<30 {
-		t.Errorf("1 GB limit = %d, want %d", got, 1<<30)
+	for _, gigabytes := range []uint32{1, 2, 4, 8, 16} {
+		mb := gigabytes * 1024
+		if got, want := storageLimitBytes(mb), int64(gigabytes)<<30; got != want {
+			t.Errorf("%d GB limit = %d, want %d", gigabytes, got, want)
+		}
 	}
 }
 

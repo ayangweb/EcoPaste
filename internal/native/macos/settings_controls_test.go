@@ -116,7 +116,7 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 	values := presentation.SettingsValues{
 		AutoStart:              true,
 		TrayIcon:               true,
-		MaxTextMB:              8,
+		MaxTextMB:              16,
 		MaxImageMB:             200,
 		AutoFavorite:           true,
 		ShowOriginalPreview:    true,

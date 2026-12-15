@@ -34,7 +34,7 @@
 | 1.x | 2.0 |
 | --- | --- |
 | `capture.text/html/rtf/image/files` 布尔 | 2.0 固定采集全部类型，不再映射；曾关闭任一类型时记一条 warning |
-| `capture.maxTextMb` / `maxImageMb` | 同名映射；`0` 按 2.0 上限 `1024` 处理，超过 `1024` 夹到上限 |
+| `capture.maxTextMb` / `maxImageMb` | 同名映射；`0` 保持不限，超过 `1024` 夹到上限 |
 | `content.autoPaste`、`copyPlain`、`copyThenHideWindow`、`showOriginalPreview`、`autoFavorite`、`deleteConfirm`、`sort` | 同名语义映射；`deleteConfirm` 对应 2.0 `confirmDelete` |
 | `sensitive.collectSecrets` / `redactSecrets` | `collectSecrets=false` → `skip`；`collectSecrets=true` 且 `redactSecrets=true` → `mask`；`collectSecrets=true` 且 `redactSecrets=false` → `show` |
 | `history.retention` / `maxCount` | 同名映射；`history.maxStorageMb` 为 2.0 新增，1.x 无对应字段，保持默认 `0`（不限） |

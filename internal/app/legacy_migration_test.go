@@ -92,7 +92,7 @@ func TestPrepareLegacyStorageMigratesSettingsAndDatabase(t *testing.T) {
 	if snapshot.Appearance.Theme != settings.ThemeDark || snapshot.Appearance.Language != settings.LanguageZhCN {
 		t.Fatalf("appearance = %+v", snapshot.Appearance)
 	}
-	if snapshot.Clipboard.Capture.MaxTextMB != 1024 {
+	if snapshot.Clipboard.Capture.MaxTextMB != 0 {
 		t.Fatalf("max text MB = %d", snapshot.Clipboard.Capture.MaxTextMB)
 	}
 	if snapshot.Clipboard.Sensitive.Handling != settings.SecretHandlingSkip {

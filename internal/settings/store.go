@@ -272,10 +272,10 @@ func validateAppearance(s Settings) error {
 }
 
 func validateCapture(s Settings) error {
-	if s.Clipboard.Capture.MaxTextMB < 1 || s.Clipboard.Capture.MaxTextMB > 1024 {
+	if s.Clipboard.Capture.MaxTextMB > 1024 {
 		return fmt.Errorf("clipboard.capture.maxTextMb is out of range: %d", s.Clipboard.Capture.MaxTextMB)
 	}
-	if s.Clipboard.Capture.MaxImageMB < 1 || s.Clipboard.Capture.MaxImageMB > 1024 {
+	if s.Clipboard.Capture.MaxImageMB > 1024 {
 		return fmt.Errorf("clipboard.capture.maxImageMb is out of range: %d", s.Clipboard.Capture.MaxImageMB)
 	}
 	return nil

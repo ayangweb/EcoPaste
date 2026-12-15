@@ -401,9 +401,6 @@ func legacyDensity(old legacySettings) (Density, bool) {
 }
 
 func clampMegabytes(value uint32) uint32 {
-	if value == 0 {
-		return 1024
-	}
 	if value > 1024 {
 		return 1024
 	}

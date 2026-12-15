@@ -48,6 +48,38 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	}
 }
 
+func TestSettingsModelAppliesCaptureLimits(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := newSettingsModel(store)
+	for path, value := range map[string]string{
+		"capture.maxTextMb":  "32",
+		"capture.maxImageMb": "200",
+	} {
+		if err := model.Apply(path, value); err != nil {
+			t.Fatalf("apply %s: %v", path, err)
+		}
+	}
+	capture := store.Snapshot().Clipboard.Capture
+	if capture.MaxTextMB != 32 || capture.MaxImageMB != 200 {
+		t.Fatalf("capture limits = %+v", capture)
+	}
+	for _, path := range []string{"capture.maxTextMb", "capture.maxImageMb"} {
+		if err := model.Apply(path, "0"); err != nil {
+			t.Fatalf("apply %s unlimited: %v", path, err)
+		}
+	}
+	capture = store.Snapshot().Clipboard.Capture
+	if capture.MaxTextMB != 0 || capture.MaxImageMB != 0 {
+		t.Fatalf("unlimited capture limits = %+v", capture)
+	}
+	if err := model.Apply("capture.maxTextMb", "1025"); err == nil {
+		t.Fatal("out-of-range capture limit was accepted")
+	}
+}
+
 func TestSettingsModelOpensLogs(t *testing.T) {
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {

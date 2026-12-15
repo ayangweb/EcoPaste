@@ -51,7 +51,7 @@ func TestMigrateLegacyFile(t *testing.T) {
 	if got.Appearance.Theme != ThemeLight || got.Appearance.Language != LanguageEnUS {
 		t.Fatalf("appearance = %+v", got.Appearance)
 	}
-	if got.Clipboard.Capture.MaxTextMB != 1024 || got.Clipboard.Capture.MaxImageMB != 512 {
+	if got.Clipboard.Capture.MaxTextMB != 0 || got.Clipboard.Capture.MaxImageMB != 512 {
 		t.Fatalf("capture sizes = %+v", got.Clipboard.Capture)
 	}
 	if got.Clipboard.Display.Density != DensityComfortable {

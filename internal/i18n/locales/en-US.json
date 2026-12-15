@@ -221,7 +221,7 @@
     "writeDataFile": "Couldn’t write the data file %s: %w",
     "invalidHistoryCount": "Unrecognized history item count %q",
     "invalidHistoryStorage": "Unrecognized history storage limit %q",
-    "invalidCaptureSize": "Capture size limits must be between 1 MB and 1 GB"
+    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB"
   },
   "file": {
     "folder": "Folder",
@@ -509,7 +509,9 @@
       "title": "History",
       "retention": "Keep History For",
       "maxCount": "Maximum Items",
+      "maxCount500": "500 items",
       "maxCount1000": "1,000 items",
+      "maxCount2000": "2,000 items",
       "maxCount5000": "5,000 items",
       "maxCount10000": "10,000 items",
       "maxStorage": "Storage Limit",
@@ -556,13 +558,9 @@
     },
     "retention": {
       "1d": "1 Day",
-      "1h": "1 Hour",
       "1mo": "1 Month",
-      "2w": "2 Weeks",
       "365d": "1 Year",
-      "3d": "3 Days",
       "3mo": "3 Months",
-      "6h": "6 Hours",
       "7d": "7 Days",
       "forever": "Forever"
     },

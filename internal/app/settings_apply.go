@@ -123,7 +123,7 @@ var settingsCommands = map[string]func(*settingsModel, any) error{
 func (m *settingsModel) applyCaptureLimit(field string, value any) error {
 	text, _ := value.(string)
 	mb, err := strconv.ParseUint(text, 10, 32)
-	if err != nil || mb < 1 || mb > 1024 {
+	if err != nil || mb > 1024 {
 		return i18n.Error(i18n.ErrorInvalidCaptureSize)
 	}
 	return m.update(map[string]any{

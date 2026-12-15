@@ -49,8 +49,8 @@ type Clipboard struct {
 }
 
 type Capture struct {
-	MaxTextMB  uint32 `json:"maxTextMb"`
-	MaxImageMB uint32 `json:"maxImageMb"`
+	MaxTextMB  uint32 `json:"maxTextMb"`  // 0 disables the limit.
+	MaxImageMB uint32 `json:"maxImageMb"` // 0 disables the limit.
 }
 
 type Content struct {
@@ -173,9 +173,7 @@ func Default() Settings {
 		Appearance: Appearance{Theme: ThemeAuto, Language: LanguageAuto},
 		Shortcuts:  Shortcuts{OpenClipboard: "Alt+C", OpenPreference: "Alt+X"},
 		Clipboard: Clipboard{
-			Capture: Capture{
-				MaxTextMB: 4, MaxImageMB: 100,
-			},
+			Capture: Capture{},
 			Content: Content{
 				AutoPaste:           AutoPasteDoubleClickPaste,
 				ShowOriginalPreview: true,

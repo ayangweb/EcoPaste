@@ -33,6 +33,9 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	if got.Appearance.Language != LanguageAuto {
 		t.Errorf("default language = %q", got.Appearance.Language)
 	}
+	if got.Clipboard.Capture.MaxTextMB != 0 || got.Clipboard.Capture.MaxImageMB != 0 {
+		t.Errorf("capture limits default = %+v, want unlimited", got.Clipboard.Capture)
+	}
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("settings file missing: %v", err)
 	}
@@ -173,6 +176,8 @@ func TestUpdateRejectsInvalidValuesWithoutChangingSettings(t *testing.T) {
 		{"clipboard": map[string]any{"sensitive": map[string]any{"handling": "hide"}}},
 		{"clipboard": map[string]any{"window": map[string]any{"position": "locked"}}},
 		{"clipboard": map[string]any{"content": map[string]any{"autoPaste": "tripleClick"}}},
+		{"clipboard": map[string]any{"capture": map[string]any{"maxTextMb": 1025}}},
+		{"clipboard": map[string]any{"capture": map[string]any{"maxImageMb": 1025}}},
 		{"clipboard": map[string]any{"history": map[string]any{"maxStorageMb": 1024*1024 + 1}}},
 	}
 	for _, patch := range patches {
@@ -189,6 +194,31 @@ func TestUpdateRejectsInvalidValuesWithoutChangingSettings(t *testing.T) {
 	}
 	if string(afterData) != string(beforeData) {
 		t.Error("settings file changed after rejected patches")
+	}
+}
+
+func TestUpdateAcceptsUnlimitedCaptureLimits(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Update(map[string]any{
+		"clipboard": map[string]any{"capture": map[string]any{"maxTextMb": 32, "maxImageMb": 200}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := store.Snapshot().Clipboard.Capture
+	if got.MaxTextMB != 32 || got.MaxImageMB != 200 {
+		t.Fatalf("capture limits = %+v", got)
+	}
+	if _, err := store.Update(map[string]any{
+		"clipboard": map[string]any{"capture": map[string]any{"maxTextMb": 0, "maxImageMb": 0}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got = store.Snapshot().Clipboard.Capture
+	if got.MaxTextMB != 0 || got.MaxImageMB != 0 {
+		t.Fatalf("unlimited capture limits = %+v", got)
 	}
 }
 
