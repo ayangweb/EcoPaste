@@ -530,10 +530,10 @@
       "a11y": "Show help"
     },
     "interaction": {
-      "intro": "Click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
+      "intro": "Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
       "autoFavorite": "Favorite After Saving a Note",
       "showOriginal": "Show Original Content on Hover",
-      "clickAction": "Click Action",
+      "clickAction": "Mouse Left-Click Action",
       "disabled": "No Action",
       "singleClickPaste": "Single-click to Paste",
       "doubleClickPaste": "Double-click to Paste",

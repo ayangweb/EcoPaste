@@ -59,7 +59,7 @@
 | 窗口位置 `window.position` | 跟随鼠标 / 屏幕居中 / 上次位置 | 跟随鼠标 | 保留。多显示器与使用姿势差异明显。 |
 | 清空上次筛选 `window.clearFiltersOnOpen` | 开关 | 关 | 由“恢复上次筛选”和“清空搜索”合并而来：关闭时完整保留上次的集合、分类、分组和搜索词；开启后打开面板统一回到默认视图。 |
 | 打开时滚动到顶部 `window.scrollToTopOnOpen` | 开关 | 关 | 与筛选独立，控制打开后是否回到列表顶部。 |
-| 左键操作 `content.autoPaste` | 关闭 / 单击粘贴 / 双击粘贴 / 单击复制 / 双击复制 | 双击粘贴 | 保留。直接改变用户操作方式。 |
+| 鼠标左键操作 `content.autoPaste` | 关闭 / 单击粘贴 / 双击粘贴 / 单击复制 / 双击复制 | 双击粘贴 | 保留。直接改变用户操作方式。 |
 | 保存备注后自动收藏 `content.autoFavorite` | 开关 | 关 | 恢复。保存非空备注时自动收藏，清空备注不会取消收藏。 |
 | 悬停显示原内容 `content.showOriginalPreview` | 开关 | 开 | 恢复。关闭后，有备注的记录在悬停时仍显示备注。 |
 | 复制为纯文本 `content.copyPlain` | 开关 | 关 | 已移除（2026-12-15，见第 15 节）；复制为纯文本动作与来源应用规则保留。 |
@@ -301,3 +301,7 @@
 - 1.x 设置中的 `content.copyPlain=true` 不再映射，迁移时记录一条 warning；`20-legacy-data-migration.md` 同步更新。
 
 验证：`gofmt`、`go vet ./...`、`go test ./...` 通过；`TestMigrateLegacyFileWarnsWhenCopyPlainWasEnabled` 覆盖旧配置告警，`TestReuseActionsPreserveRepresentations` 与 `TestPastePlainSourceAppForcesPlainText` 覆盖显式纯文本复制、原样复制与按目标应用粘贴纯文本。未做真机设置页截图复核。
+
+## 16. 2026-12-15 「左键操作」标题改为「鼠标左键操作」
+
+按用户要求，设置“交互 → 内容处理”的「左键操作」标题改为「鼠标左键操作」，卡片说明同步改为“鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。”，英文文案对应改为 “Mouse Left-Click Action” / “Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.”，明确指代鼠标左键。第 2 节配置清单中的名称同步更新。
