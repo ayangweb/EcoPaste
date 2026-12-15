@@ -302,8 +302,14 @@ func validateSensitive(s Settings) error {
 }
 
 func validateHistory(s Settings) error {
-	return validateOneOf("clipboard.history.retention.unit", s.Clipboard.History.Retention.Unit,
-		RetentionHours, RetentionDays, RetentionWeeks, RetentionMonths, RetentionForever)
+	if err := validateOneOf("clipboard.history.retention.unit", s.Clipboard.History.Retention.Unit,
+		RetentionHours, RetentionDays, RetentionWeeks, RetentionMonths, RetentionForever); err != nil {
+		return err
+	}
+	if s.Clipboard.History.MaxStorageMB > 1024*1024 {
+		return fmt.Errorf("clipboard.history.maxStorageMb is out of range: %d", s.Clipboard.History.MaxStorageMB)
+	}
+	return nil
 }
 
 func validateWindow(s Settings) error {

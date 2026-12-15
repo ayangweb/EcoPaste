@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -23,7 +24,8 @@ func TestHistoryCleanupEnabled(t *testing.T) {
 		{"forever", settings.History{Retention: settings.Retention{Value: 1, Unit: settings.RetentionForever}}, false},
 		{"age only", settings.History{Retention: settings.Retention{Value: 1, Unit: settings.RetentionHours}}, true},
 		{"count only", settings.History{MaxCount: 1}, true},
-		{"both", settings.History{Retention: settings.Retention{Value: 1, Unit: settings.RetentionDays}, MaxCount: 1}, true},
+		{"storage only", settings.History{MaxStorageMB: 1}, true},
+		{"all limits", settings.History{Retention: settings.Retention{Value: 1, Unit: settings.RetentionDays}, MaxCount: 1, MaxStorageMB: 1}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := historyCleanupEnabled(tc.history); got != tc.want {
@@ -215,6 +217,50 @@ func TestMaxCountSettingCleansHistoryImmediately(t *testing.T) {
 	}
 	if len(page.Items) != 1 {
 		t.Errorf("items = %d, want 1", len(page.Items))
+	}
+}
+
+func TestMaxStorageSettingCleansHistoryImmediately(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	store, err := settings.Open(filepath.Join(root, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime := &clipboardRuntime{
+		db: db,
+		service: &clipboard.Service{
+			DB:       db,
+			Settings: func() settings.Clipboard { return store.Snapshot().Clipboard },
+		},
+		changed: make(chan struct{}, 1),
+	}
+	model := newSettingsModel(store)
+	startTestCleanup(t, runtime, store, time.Hour, time.Now)
+	for index := range 6 {
+		item := &database.Item{
+			Kind: database.KindText, Content: strings.Repeat("x", 200_000) + string(rune('a'+index)),
+			CreatedAt: time.Now().Add(time.Duration(index) * time.Minute),
+		}
+		if _, _, err := db.Upsert(ctx, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := model.Apply("history.maxStorageMb", "1"); err != nil {
+		t.Fatal(err)
+	}
+	waitCleanupChange(t, runtime.changed)
+	used, err := db.HistoryStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if used > 1<<20 {
+		t.Errorf("history storage = %d, want at most %d", used, 1<<20)
 	}
 }
 

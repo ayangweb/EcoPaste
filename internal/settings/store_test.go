@@ -118,6 +118,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 		`"density"`,
 		`"clearFiltersOnOpen"`,
 		`"handling"`,
+		`"maxStorageMb"`,
 	} {
 		if !strings.Contains(string(data), key) {
 			t.Errorf("encoded settings missing %s", key)
@@ -172,6 +173,7 @@ func TestUpdateRejectsInvalidValuesWithoutChangingSettings(t *testing.T) {
 		{"clipboard": map[string]any{"sensitive": map[string]any{"handling": "hide"}}},
 		{"clipboard": map[string]any{"window": map[string]any{"position": "locked"}}},
 		{"clipboard": map[string]any{"content": map[string]any{"autoPaste": "tripleClick"}}},
+		{"clipboard": map[string]any{"history": map[string]any{"maxStorageMb": 1024*1024 + 1}}},
 	}
 	for _, patch := range patches {
 		if _, err := store.Update(patch); err == nil {

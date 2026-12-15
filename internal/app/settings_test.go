@@ -24,6 +24,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"content.autoPaste":         "singleClickCopy",
 		"display.density":           "compact",
 		"history.maxCount":          "500",
+		"history.maxStorageMb":      "2048",
 		"content.sort":              "createdAtDesc",
 	} {
 		if err := model.Apply(path, value); err != nil {
@@ -35,7 +36,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	if !values.CopyPlain || values.Retention != "7d" || values.SecretHandling != "show" ||
 		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
-		values.Density != "compact" || values.MaxCount != 500 || values.Sort != "createdAtDesc" {
+		values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
 	}
 	cfg := store.Snapshot().Clipboard
@@ -334,6 +335,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"content.copyPlain", true},
 		{"history.retention", "3d"},
 		{"history.maxCount", "10000"},
+		{"history.maxStorageMb", "4096"},
 		{"sensitive.handling", "skip"},
 	}
 	for _, tc := range cases {
@@ -355,6 +357,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		snapshot.Clipboard.Display.Density != settings.DensityComfortable ||
 		snapshot.Clipboard.History.Retention.Value != 3 ||
 		snapshot.Clipboard.History.MaxCount != 10000 ||
+		snapshot.Clipboard.History.MaxStorageMB != 4096 ||
 		snapshot.Clipboard.Sensitive.Handling != settings.SecretHandlingSkip {
 		t.Errorf("reopened settings = %+v", snapshot.Clipboard)
 	}

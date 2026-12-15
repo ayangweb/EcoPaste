@@ -6,6 +6,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,6 +80,143 @@ func TestCleanupRemovesExpiredImage(t *testing.T) {
 	}
 	if _, err := images.Read(stored.FileName); err == nil {
 		t.Error("image file still exists")
+	}
+}
+
+func TestStorageLimitBytes(t *testing.T) {
+	if got := storageLimitBytes(0); got != 0 {
+		t.Errorf("disabled limit = %d, want 0", got)
+	}
+	if got := storageLimitBytes(1024); got != 1<<30 {
+		t.Errorf("1 GB limit = %d, want %d", got, 1<<30)
+	}
+}
+
+func TestCleanupByStorageKeepsNewest(t *testing.T) {
+	cfg := settings.Default().Clipboard
+	cfg.History.MaxStorageMB = 1
+	svc, db, _ := testService(t, cfg)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	ids := make([]string, 0, 6)
+	for index := range 6 {
+		item := &database.Item{
+			Kind:      database.KindText,
+			Content:   strings.Repeat("x", 200_000) + strconv.Itoa(index),
+			CreatedAt: now.Add(time.Duration(index) * time.Minute),
+		}
+		id, _, err := db.Upsert(ctx, item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	before, err := svc.historyStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before <= 1<<20 {
+		t.Fatalf("setup usage = %d, want above 1 MB", before)
+	}
+	result, err := svc.Cleanup(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Removed == 0 {
+		t.Fatal("storage cleanup removed nothing")
+	}
+	after, err := svc.historyStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after > 1<<20 {
+		t.Errorf("usage after cleanup = %d, want at most %d", after, 1<<20)
+	}
+	newest, err := db.FindByID(ctx, ids[len(ids)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if newest == nil {
+		t.Error("newest item was removed")
+	}
+	oldest, err := db.FindByID(ctx, ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if oldest != nil {
+		t.Error("oldest item was kept")
+	}
+}
+
+func TestCleanupByStoragePreservesProtectedItems(t *testing.T) {
+	cfg := settings.Default().Clipboard
+	cfg.History.MaxStorageMB = 1
+	svc, db, _ := testService(t, cfg)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	item := &database.Item{
+		Kind:       database.KindText,
+		Content:    strings.Repeat("x", 1_000_000),
+		CreatedAt:  now.Add(-time.Hour),
+		IsFavorite: true,
+	}
+	id, _, err := db.Upsert(ctx, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Cleanup(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept == nil {
+		t.Error("protected item was removed by storage cleanup")
+	}
+}
+
+func TestCleanupCombinesAllHistoryLimits(t *testing.T) {
+	cfg := settings.Default().Clipboard
+	cfg.History.Retention = settings.Retention{Value: 1, Unit: settings.RetentionHours}
+	cfg.History.MaxCount = 4
+	cfg.History.MaxStorageMB = 1
+	svc, db, _ := testService(t, cfg)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for index := range 8 {
+		item := &database.Item{
+			Kind:      database.KindText,
+			Content:   strings.Repeat("x", 200_000) + strconv.Itoa(index),
+			CreatedAt: now.Add(time.Duration(index-1) * time.Hour),
+		}
+		if index == 0 {
+			item.CreatedAt = now.Add(-2 * time.Hour)
+		}
+		if _, _, err := db.Upsert(ctx, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := svc.Cleanup(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Removed == 0 {
+		t.Fatal("combined cleanup removed nothing")
+	}
+	page, err := db.Page(ctx, database.Query{Limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total > 4 {
+		t.Errorf("items after cleanup = %d, want at most 4", page.Total)
+	}
+	used, err := svc.historyStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if used > 1<<20 {
+		t.Errorf("usage after cleanup = %d, want at most %d", used, 1<<20)
 	}
 }
 

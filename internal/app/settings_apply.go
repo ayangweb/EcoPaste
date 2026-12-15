@@ -102,6 +102,22 @@ var settingsCommands = map[string]func(*settingsModel, any) error{
 		m.notifyChanged()
 		return nil
 	},
+	"history.maxStorageMb": func(m *settingsModel, value any) error {
+		text, _ := value.(string)
+		mb, err := strconv.ParseUint(text, 10, 32)
+		if err != nil {
+			return i18n.Error(i18n.ErrorInvalidHistoryStorage)
+		}
+		if err := m.update(map[string]any{
+			"clipboard": map[string]any{
+				"history": map[string]any{"maxStorageMb": uint32(mb)},
+			},
+		}); err != nil {
+			return err
+		}
+		m.notifyChanged()
+		return nil
+	},
 }
 
 func (m *settingsModel) applyCaptureLimit(field string, value any) error {

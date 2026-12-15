@@ -50,6 +50,7 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"content.sort":                "clipboard",
 		"history.retention":           "clipboard",
 		"history.maxCount":            "clipboard",
+		"history.maxStorageMb":        "clipboard",
 		"sensitive.handling":          "data",
 		"content.confirmDelete":       "data",
 		"window.position":             "interaction",

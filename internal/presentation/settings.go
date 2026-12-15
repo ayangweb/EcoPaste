@@ -24,6 +24,7 @@ type SettingsValues struct {
 	SecretHandling         string
 	Retention              string
 	MaxCount               uint32
+	MaxStorageMB           uint32
 	MaxTextMB              uint32
 	MaxImageMB             uint32
 	Apps                   []SettingsApp

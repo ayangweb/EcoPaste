@@ -40,7 +40,7 @@ func (v *SettingsView) buildClipboardPage() {
 		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxImageMB) })
 	top = cardTop + 2*settingsRowHeight + settingsGroupGap
 
-	_, cardTop = v.addSectionCard(document, top, i18n.SettingsHistoryTitle, 3)
+	_, cardTop = v.addSectionCard(document, top, i18n.SettingsHistoryTitle, 4)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsSort, "content.sort",
 		[]settingsOption{
 			{Key: i18n.SettingsSortRecent, Value: "updatedAtDesc"},
@@ -67,7 +67,16 @@ func (v *SettingsView) buildClipboardPage() {
 			{Key: i18n.SettingsMaxCount5000, Value: "5000"},
 			{Key: i18n.SettingsMaxCount10000, Value: "10000"},
 		}, func(s presentation.SettingsValues) string { return maxCountValue(s.MaxCount) })
-	top = cardTop + 3*settingsRowHeight + settingsGroupGap
+	v.addPopup(document, settingsRowTop(cardTop, 3), i18n.SettingsMaxStorage, "history.maxStorageMb",
+		[]settingsOption{
+			{Key: i18n.SettingsUnlimited, Value: "0"},
+			{Title: "1 GB", Value: "1024"},
+			{Title: "2 GB", Value: "2048"},
+			{Title: "4 GB", Value: "4096"},
+			{Title: "8 GB", Value: "8192"},
+			{Title: "16 GB", Value: "16384"},
+		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxStorageMB) })
+	top = cardTop + 4*settingsRowHeight + settingsGroupGap
 
 	v.buildSourceAppsSection(document, top)
 	v.finishPage(document)

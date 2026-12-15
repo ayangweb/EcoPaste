@@ -212,3 +212,38 @@ func TestRemoveUnreferencedImages(t *testing.T) {
 		}
 	}
 }
+
+func TestImageStoreUsageCountsOriginalsAndThumbnails(t *testing.T) {
+	store := NewImageStore(t.TempDir())
+	stored, err := store.StorePNG(testPNG(t, 900, 300))
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin, err := os.Stat(store.OriginPath(stored.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	thumb, err := os.Stat(store.ThumbPath(stored.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := origin.Size() + thumb.Size()
+	usage, err := store.Usage(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usage != want {
+		t.Errorf("usage = %d, want %d", usage, want)
+	}
+	fileSize, err := store.FileSize(stored.FileName)
+	if err != nil || fileSize != want {
+		t.Errorf("file size = %d, %v; want %d", fileSize, err, want)
+	}
+	if err := store.Remove(stored.FileName); err != nil {
+		t.Fatal(err)
+	}
+	usage, err = store.Usage(context.Background())
+	if err != nil || usage != 0 {
+		t.Errorf("usage after remove = %d, %v; want 0", usage, err)
+	}
+}

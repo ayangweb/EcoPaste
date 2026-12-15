@@ -106,6 +106,65 @@ func (s *ImageStore) Remove(fileName string) error {
 	return nil
 }
 
+// FileSize returns the combined size of an image's original and thumbnail
+// files. Missing files count as zero.
+func (s *ImageStore) FileSize(fileName string) (int64, error) {
+	var total int64
+	for _, path := range []string{s.OriginPath(fileName), s.ThumbPath(fileName)} {
+		info, err := os.Stat(path)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return 0, fmt.Errorf("read image size: %w", err)
+		}
+		total += info.Size()
+	}
+	return total, nil
+}
+
+// Usage returns the total size of the clipboard image files, originals and
+// thumbnails, under the store.
+func (s *ImageStore) Usage(ctx context.Context) (int64, error) {
+	var total int64
+	for _, dir := range []string{"origin", "thumbnails"} {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		root := filepath.Join(s.rootDir(), dir)
+		shards, err := os.ReadDir(root)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return 0, fmt.Errorf("list images: %w", err)
+		}
+		for _, shard := range shards {
+			if !shard.IsDir() {
+				continue
+			}
+			entries, err := os.ReadDir(filepath.Join(root, shard.Name()))
+			if err != nil {
+				return 0, fmt.Errorf("list image shard: %w", err)
+			}
+			for _, entry := range entries {
+				if err := ctx.Err(); err != nil {
+					return 0, err
+				}
+				if entry.IsDir() {
+					continue
+				}
+				info, err := entry.Info()
+				if err != nil {
+					return 0, fmt.Errorf("read image info: %w", err)
+				}
+				total += info.Size()
+			}
+		}
+	}
+	return total, nil
+}
+
 // RemoveUnreferenced deletes originals and thumbnails whose file names
 // no history row references. It returns the removed file count and
 // bytes removed before ctx was canceled.

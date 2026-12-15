@@ -70,6 +70,7 @@ type diagnosticSettings struct {
 	SecretHandling string `json:"secretHandling"`
 	Retention      string `json:"retention"`
 	MaxCount       uint32 `json:"maxCount"`
+	MaxStorageMB   uint32 `json:"maxStorageMB"`
 }
 
 type diagnosticStorage struct {
@@ -196,6 +197,7 @@ func newDiagnosticReport(input diagnosticInput) string {
 			SecretHandling: string(clipboard.Sensitive.Handling),
 			Retention:      encodeRetention(clipboard.History.Retention),
 			MaxCount:       clipboard.History.MaxCount,
+			MaxStorageMB:   clipboard.History.MaxStorageMB,
 		}
 	}
 

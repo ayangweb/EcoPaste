@@ -220,6 +220,7 @@
     "unknownSetting": "未知设置项 %q",
     "writeDataFile": "无法写入数据文件 %s：%w",
     "invalidHistoryCount": "无法识别记录数量 %q",
+    "invalidHistoryStorage": "无法识别历史存储空间上限 %q",
     "invalidCaptureSize": "采集大小上限必须在 1 MB 到 1 GB 之间"
   },
   "file": {
@@ -511,6 +512,7 @@
       "maxCount1000": "1,000 条",
       "maxCount5000": "5,000 条",
       "maxCount10000": "10,000 条",
+      "maxStorage": "存储空间上限",
       "sensitive": "敏感内容",
       "secretHandling": "处理方式",
       "secretSkip": "不记录",

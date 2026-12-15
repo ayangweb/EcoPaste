@@ -2,6 +2,8 @@ package database
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -136,5 +138,75 @@ func TestCleanupReturnsImageFiles(t *testing.T) {
 	}
 	if len(result.ImageFiles) != 1 || result.ImageFiles[0] != "abc123.png" {
 		t.Errorf("image files = %v", result.ImageFiles)
+	}
+}
+
+func TestHistoryStorageBytesCountsHistoryIndexesAndFTS(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	before, err := db.HistoryStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index := range 20 {
+		insertAt(t, db, strings.Repeat("x", 200)+strconv.Itoa(index), time.Now().UTC())
+	}
+	after, err := db.HistoryStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after-before < 20*200 {
+		t.Errorf("history bytes increased by %d, want at least content bytes %d", after-before, 20*200)
+	}
+}
+
+func TestCleanupCandidatesAreOldestUnprotectedFirst(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	old := insertAt(t, db, "old", now.Add(-3*time.Hour))
+	favorite := insertAt(t, db, "favorite", now.Add(-2*time.Hour))
+	newest := insertAt(t, db, "newest", now.Add(-time.Hour))
+	if _, err := db.ToggleFavorite(ctx, favorite); err != nil {
+		t.Fatal(err)
+	}
+
+	candidates, err := db.CleanupCandidates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(candidates) != 2 || candidates[0].ID != old || candidates[1].ID != newest {
+		t.Fatalf("candidates = %+v, want oldest first without favorite", candidates)
+	}
+	for _, candidate := range candidates {
+		if candidate.Bytes <= 0 {
+			t.Errorf("candidate %q has %d bytes", candidate.ID, candidate.Bytes)
+		}
+	}
+}
+
+func TestDeleteOldestUnprotected(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	oldest := insertAt(t, db, "oldest", now.Add(-3*time.Hour))
+	middle := insertAt(t, db, "middle", now.Add(-2*time.Hour))
+	newest := insertAt(t, db, "newest", now.Add(-time.Hour))
+
+	result, err := db.DeleteOldestUnprotected(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Removed != 2 {
+		t.Errorf("removed = %d, want 2", result.Removed)
+	}
+	for id, want := range map[string]bool{oldest: false, middle: false, newest: true} {
+		item, err := db.FindByID(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (item != nil) != want {
+			t.Errorf("item %s exists = %v, want %v", id, item != nil, want)
+		}
 	}
 }

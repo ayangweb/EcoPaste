@@ -91,5 +91,5 @@ func startCleanupLoop(
 }
 
 func historyCleanupEnabled(policy settings.History) bool {
-	return policy.MaxCount > 0 || clipboard.RetentionCutoff(policy.Retention, time.Time{}) != nil
+	return policy.MaxCount > 0 || policy.MaxStorageMB > 0 || clipboard.RetentionCutoff(policy.Retention, time.Time{}) != nil
 }

@@ -37,7 +37,7 @@
 | `capture.maxTextMb` / `maxImageMb` | 同名映射；`0` 按 2.0 上限 `1024` 处理，超过 `1024` 夹到上限 |
 | `content.autoPaste`、`copyPlain`、`copyThenHideWindow`、`showOriginalPreview`、`autoFavorite`、`deleteConfirm`、`sort` | 同名语义映射；`deleteConfirm` 对应 2.0 `confirmDelete` |
 | `sensitive.collectSecrets` / `redactSecrets` | `collectSecrets=false` → `skip`；`collectSecrets=true` 且 `redactSecrets=true` → `mask`；`collectSecrets=true` 且 `redactSecrets=false` → `show` |
-| `history.retention` / `maxCount` | 同名映射 |
+| `history.retention` / `maxCount` | 同名映射；`history.maxStorageMb` 为 2.0 新增，1.x 无对应字段，保持默认 `0`（不限） |
 | `display.textMaxLines` / `imageMaxHeight` / `fileMaxCount` | 近似映射为 `density`：偏小 `compact`、默认 `standard`、偏大 `comfortable` |
 | `window.position` / `scrollToTopOnOpen` / `selectRangeOnOpen` | `position`、`scrollToTopOnOpen` 同名映射；`selectRangeOnOpen=preserve` → `clearFiltersOnOpen=false`，其他取值 → `true` |
 | `search.clearOnHide` | 不单独映射：2.0 的 `clearFiltersOnOpen` 会在打开时同时清空筛选与搜索，1.x 的“只清空搜索、保留筛选”组合无法保留，按 `selectRangeOnOpen` 优先 |

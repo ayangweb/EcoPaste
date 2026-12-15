@@ -71,6 +71,15 @@ func TestCleanupLoopFollowsEnabledLimits(t *testing.T) {
 		<-passes
 	}
 	noPass()
+	apply(map[string]any{"maxStorageMb": 1})
+	waitPass()
+	waitPass()
+	apply(map[string]any{"maxStorageMb": 0})
+	<-time.After(2 * interval)
+	for len(passes) > 0 {
+		<-passes
+	}
+	noPass()
 	apply(map[string]any{"retention": map[string]any{"value": 1, "unit": "hours"}})
 	waitPass()
 	waitPass()

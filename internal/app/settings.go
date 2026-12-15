@@ -67,6 +67,7 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		SecretHandling:         string(cfg.Sensitive.Handling),
 		Retention:              encodeRetention(cfg.History.Retention),
 		MaxCount:               cfg.History.MaxCount,
+		MaxStorageMB:           cfg.History.MaxStorageMB,
 		MaxTextMB:              cfg.Capture.MaxTextMB,
 		MaxImageMB:             cfg.Capture.MaxImageMB,
 		Apps:                   m.loadSourceApps(),

@@ -129,8 +129,9 @@ func (s Sensitive) CollectsSecrets() bool { return s.Handling != SecretHandlingS
 func (s Sensitive) RedactsSecrets() bool { return s.Handling != SecretHandlingShow }
 
 type History struct {
-	Retention Retention `json:"retention"`
-	MaxCount  uint32    `json:"maxCount"`
+	Retention    Retention `json:"retention"`
+	MaxCount     uint32    `json:"maxCount"`
+	MaxStorageMB uint32    `json:"maxStorageMb"`
 }
 
 type Retention struct {

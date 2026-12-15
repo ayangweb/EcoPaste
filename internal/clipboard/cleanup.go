@@ -9,8 +9,8 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
-// Cleanup applies the current retention and item-count limits and removes
-// image files that belonged to deleted rows.
+// Cleanup applies the current retention, item-count and storage limits and
+// removes image files that belonged to deleted rows.
 func (s *Service) Cleanup(ctx context.Context, now time.Time) (database.CleanupResult, error) {
 	cfg := settings.Clipboard{}
 	if s.Settings != nil {
@@ -18,7 +18,8 @@ func (s *Service) Cleanup(ctx context.Context, now time.Time) (database.CleanupR
 	}
 	cutoff := RetentionCutoff(cfg.History.Retention, now)
 	maxCount := int(cfg.History.MaxCount)
-	if cutoff == nil && maxCount <= 0 {
+	maxStorage := storageLimitBytes(cfg.History.MaxStorageMB)
+	if cutoff == nil && maxCount <= 0 && maxStorage <= 0 {
 		return database.CleanupResult{}, nil
 	}
 	result, err := s.DB.CleanupHistory(ctx, cutoff, maxCount)
@@ -28,7 +29,87 @@ func (s *Service) Cleanup(ctx context.Context, now time.Time) (database.CleanupR
 	if err := s.removeImages(result.ImageFiles); err != nil {
 		return result, err
 	}
+	if maxStorage > 0 {
+		pruned, err := s.cleanupByStorage(ctx, maxStorage)
+		result.Removed += pruned.Removed
+		result.ImageFiles = append(result.ImageFiles, pruned.ImageFiles...)
+		if err != nil {
+			return result, err
+		}
+	}
 	return result, nil
+}
+
+// storageLimitBytes converts the history.maxStorageMb setting to bytes; zero
+// disables the limit.
+func storageLimitBytes(mb uint32) int64 {
+	return int64(mb) << 20
+}
+
+func (s *Service) cleanupByStorage(ctx context.Context, limit int64) (database.CleanupResult, error) {
+	var out database.CleanupResult
+	for {
+		used, err := s.historyStorageBytes(ctx)
+		if err != nil {
+			return out, err
+		}
+		if used <= limit {
+			return out, nil
+		}
+		candidates, err := s.DB.CleanupCandidates(ctx)
+		if err != nil {
+			return out, err
+		}
+		need := used - limit
+		count := 0
+		var accounted int64
+		for _, candidate := range candidates {
+			if accounted >= need {
+				break
+			}
+			accounted += s.cleanupCandidateBytes(candidate)
+			count++
+		}
+		if count == 0 {
+			return out, nil
+		}
+		result, err := s.DB.DeleteOldestUnprotected(ctx, count)
+		if err != nil {
+			return out, err
+		}
+		out.Removed += result.Removed
+		out.ImageFiles = append(out.ImageFiles, result.ImageFiles...)
+		if err := s.removeImages(result.ImageFiles); err != nil {
+			return out, err
+		}
+		if result.Removed == 0 {
+			return out, nil
+		}
+	}
+}
+
+func (s *Service) cleanupCandidateBytes(candidate database.CleanupCandidate) int64 {
+	if candidate.Kind == database.KindImage && s.Images != nil && candidate.Content != "" {
+		if size, err := s.Images.FileSize(candidate.Content); err == nil {
+			return size
+		}
+	}
+	return candidate.Bytes
+}
+
+func (s *Service) historyStorageBytes(ctx context.Context) (int64, error) {
+	bytes, err := s.DB.HistoryStorageBytes(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if s.Images == nil {
+		return bytes, nil
+	}
+	imageBytes, err := s.Images.Usage(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return bytes + imageBytes, nil
 }
 
 // Clear deletes history according to the caller's keep choices.

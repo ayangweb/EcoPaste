@@ -36,7 +36,7 @@ func settingsControlPaths() map[string]bool {
 		"window.scrollToTopOnOpen",
 		"content.autoFavorite", "content.showOriginalPreview",
 		"content.autoPaste", "content.copyPlain",
-		"history.retention", "history.maxCount",
+		"history.retention", "history.maxCount", "history.maxStorageMb",
 		"sensitive.handling", "content.confirmDelete",
 	}
 	want := make(map[string]bool, len(paths))
@@ -134,6 +134,7 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 		SecretHandling:         "show",
 		Retention:              "7d",
 		MaxCount:               5000,
+		MaxStorageMB:           4096,
 		OpenClipboardShortcut:  "Alt+J",
 		OpenPreferenceShortcut: "Alt+X",
 	}

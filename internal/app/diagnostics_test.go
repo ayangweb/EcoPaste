@@ -23,8 +23,9 @@ func TestDiagnosticReportIsStructuredAndPathFree(t *testing.T) {
 	config.Clipboard.Content.CopyPlain = true
 	config.Clipboard.Sensitive.Handling = settings.SecretHandlingSkip
 	config.Clipboard.History = settings.History{
-		Retention: settings.Retention{Value: 3, Unit: settings.RetentionDays},
-		MaxCount:  500,
+		Retention:    settings.Retention{Value: 3, Unit: settings.RetentionDays},
+		MaxCount:     500,
+		MaxStorageMB: 2048,
 	}
 	stats := database.Stats{SchemaVersion: 2, Total: 12, Text: 7, Image: 3, Files: 2}
 	report := newDiagnosticReport(diagnosticInput{
@@ -80,7 +81,7 @@ func TestDiagnosticReportIsStructuredAndPathFree(t *testing.T) {
 	}
 	if settingsSection["autoPaste"] != "singleClickPaste" || settingsSection["copyPlain"] != true ||
 		settingsSection["secretHandling"] != "skip" || settingsSection["retention"] != "3d" ||
-		settingsSection["maxCount"] != float64(500) {
+		settingsSection["maxCount"] != float64(500) || settingsSection["maxStorageMB"] != float64(2048) {
 		t.Errorf("clipboard settings = %v", settingsSection)
 	}
 	storageSection := diagnosticSection(t, root, "storage")
