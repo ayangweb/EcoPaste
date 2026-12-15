@@ -40,35 +40,6 @@ type progressTask[T any] struct {
 	Finish func(notice progressNotice, result T)
 }
 
-// progressAction is runProgress for work that reports no result.
-type progressAction struct {
-	NoticeID string
-	Loading  i18n.Key
-	Failure  i18n.Key
-	Action   string
-	Module   string
-	Timeout  time.Duration
-	Work     func(context.Context) error
-	Finish   func(notice progressNotice)
-}
-
-func runProgressAction(app *core.Scope, parent context.Context, action progressAction) {
-	runProgress(app, parent, progressTask[struct{}]{
-		NoticeID: action.NoticeID,
-		Loading:  action.Loading,
-		Failure:  action.Failure,
-		Action:   action.Action,
-		Module:   action.Module,
-		Timeout:  action.Timeout,
-		Work: func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, action.Work(ctx)
-		},
-		Finish: func(notice progressNotice, _ struct{}) {
-			action.Finish(notice)
-		},
-	})
-}
-
 // runProgress keeps a loading notice visible while Work runs off the graph.
 // A canceled or already ended app drops the notice without publishing; a
 // failure logs once and becomes the shared error notice; a success hands its

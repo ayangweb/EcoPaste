@@ -179,13 +179,11 @@ func TestSoundOnlyAfterSuccessfulClipboardAction(t *testing.T) {
 	}
 	ctx := t.Context()
 	payload := clipboard.Payload{Text: "sample"}
-	rt.capture(ctx, clipboard.Payload{}, clipboard.SourceApp{}, true)
+	rt.capture(ctx, clipboard.Payload{}, clipboard.SourceApp{})
 	check(0, 0)
-	rt.capture(ctx, payload, clipboard.SourceApp{}, true)
+	rt.capture(ctx, payload, clipboard.SourceApp{})
 	check(1, 0)
-	rt.capture(ctx, payload, clipboard.SourceApp{}, false)
-	check(1, 0)
-	rt.capture(ctx, payload, clipboard.SourceApp{}, true)
+	rt.capture(ctx, payload, clipboard.SourceApp{})
 	check(2, 0)
 	id, _, err := rt.service.Capture(ctx, payload, clipboard.SourceApp{})
 	if err != nil {

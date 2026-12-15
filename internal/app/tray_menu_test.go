@@ -18,9 +18,8 @@ func TestTrayMenuKeepsOnlyDailyAndVersionActions(t *testing.T) {
 		label     string
 		separator bool
 	}{
-		{label: "显示面板"},
+		{label: "打开剪贴板"},
 		{label: "暂停记录"},
-		{label: "读取剪贴板"},
 		{label: "设置…"},
 		{separator: true},
 		{label: "检查更新…"},
@@ -41,10 +40,15 @@ func TestTrayMenuKeepsOnlyDailyAndVersionActions(t *testing.T) {
 	if !items[1].Disabled {
 		t.Fatal("pause item stays enabled without a clipboard runtime")
 	}
-	if !items[6].Disabled {
+	if !items[5].Disabled {
 		t.Fatal("version item must stay disabled")
 	}
-	if items[5].OnSelect == nil || items[7].OnSelect == nil {
+	if items[4].OnSelect == nil || items[6].OnSelect == nil {
 		t.Fatal("update and restart items need actions")
+	}
+
+	i18n.SetLanguage("en-US")
+	if label := menu.items()[0].Label; label != "Open Clipboard" {
+		t.Fatalf("en-US open clipboard label = %q", label)
 	}
 }

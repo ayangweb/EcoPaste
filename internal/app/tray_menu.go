@@ -1,10 +1,7 @@
 package app
 
 import (
-	"time"
-
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/update"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -27,9 +24,8 @@ func (t trayMenu) items() []desktop.MenuItem {
 		pauseLabel = i18n.T(i18n.TrayResume)
 	}
 	return []desktop.MenuItem{
-		{Label: i18n.T(i18n.TrayShow), Shortcut: hotKey, OnSelect: t.showPanel},
+		{Label: i18n.T(i18n.TrayOpenClipboard), Shortcut: hotKey, OnSelect: t.showPanel},
 		{Label: pauseLabel, Disabled: t.runtime == nil, OnSelect: t.togglePause},
-		{Label: i18n.T(i18n.TrayReadClipboard), OnSelect: t.readClipboard},
 		{Label: i18n.T(i18n.TraySettings), Shortcut: preferenceHotKey, OnSelect: t.openSettings},
 		{Separator: true},
 		{Label: i18n.T(i18n.TrayCheckUpdates), OnSelect: func() { update.CheckNow(t.app) }},
@@ -45,22 +41,4 @@ func (t trayMenu) togglePause() {
 		watcher := t.runtime.watcher
 		watcher.SetPaused(!watcher.Paused())
 	}
-}
-
-func (t trayMenu) readClipboard() {
-	if t.runtime == nil {
-		return
-	}
-	runProgressAction(t.app, t.runtime.ctx, progressAction{
-		NoticeID: clipboardReadNoticeID,
-		Loading:  i18n.NoticeClipboardReading,
-		Failure:  i18n.NoticeClipboardReadFailed,
-		Action:   "read clipboard",
-		Module:   "app.tray",
-		Timeout:  30 * time.Second,
-		Work:     t.runtime.readClipboard,
-		Finish: func(notice progressNotice) {
-			notice.Update(macos.Notice{Kind: macos.NoticeSuccess, Title: i18n.T(i18n.NoticeClipboardRead)})
-		},
-	})
 }

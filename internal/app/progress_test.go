@@ -148,18 +148,18 @@ func TestProgressDropsCanceledWork(t *testing.T) {
 	notices := recordProgressNotices(t)
 	parent, cancel := context.WithCancel(context.Background())
 	started := make(chan struct{})
-	runProgressAction(app, parent, progressAction{
+	runProgress(app, parent, progressTask[struct{}]{
 		NoticeID: "progress-test",
 		Loading:  i18n.NoticeLoading,
 		Failure:  i18n.NoticeOperationFailed,
 		Action:   "test",
 		Module:   "app.test",
-		Work: func(ctx context.Context) error {
+		Work: func(ctx context.Context) (struct{}, error) {
 			close(started)
 			<-ctx.Done()
-			return ctx.Err()
+			return struct{}{}, ctx.Err()
 		},
-		Finish: func(progressNotice) {
+		Finish: func(progressNotice, struct{}) {
 			t.Error("finish ran for canceled work")
 		},
 	})
@@ -192,13 +192,13 @@ func TestProgressSkipsEndedParent(t *testing.T) {
 	notices := recordProgressNotices(t)
 	parent, cancel := context.WithCancel(context.Background())
 	cancel()
-	runProgressAction(app, parent, progressAction{
+	runProgress(app, parent, progressTask[struct{}]{
 		NoticeID: "progress-test",
 		Loading:  i18n.NoticeLoading,
 		Failure:  i18n.NoticeOperationFailed,
-		Work: func(context.Context) error {
+		Work: func(context.Context) (struct{}, error) {
 			t.Error("work ran after the parent ended")
-			return nil
+			return struct{}{}, nil
 		},
 	})
 	if len(*notices) != 0 {
@@ -215,17 +215,17 @@ func TestProgressBoundsWorkWithTimeout(t *testing.T) {
 	app, posts := postedScope(t)
 	recordProgressNotices(t)
 	deadlineSeen := make(chan bool, 1)
-	runProgressAction(app, context.Background(), progressAction{
+	runProgress(app, context.Background(), progressTask[struct{}]{
 		NoticeID: "progress-test",
 		Loading:  i18n.NoticeLoading,
 		Failure:  i18n.NoticeOperationFailed,
 		Timeout:  time.Minute,
-		Work: func(ctx context.Context) error {
+		Work: func(ctx context.Context) (struct{}, error) {
 			_, ok := ctx.Deadline()
 			deadlineSeen <- ok
-			return errors.New("stop")
+			return struct{}{}, errors.New("stop")
 		},
-		Finish: func(progressNotice) {},
+		Finish: func(progressNotice, struct{}) {},
 	})
 	select {
 	case ok := <-deadlineSeen:

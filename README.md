@@ -30,7 +30,7 @@ The app is a native macOS program. AppKit draws the panels, popovers, menus and 
 - A fixed representation precedence (files → image → HTML → RTF → plain text), plus size limits for text and images; either limit can be unlimited (`0`).
 - Every entry remembers its source application, with the app icon cached locally.
 - Duplicate copies collapse into a single record; repeated use raises the usage count and refreshes the last-used time.
-- Pause capture, or read the current clipboard on demand, from the menu bar.
+- Pause or resume capture from the menu bar.
 
 **Find and organize**
 

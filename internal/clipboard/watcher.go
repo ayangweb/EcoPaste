@@ -13,7 +13,7 @@ import (
 type Watcher struct {
 	Source   Source
 	Interval time.Duration
-	Capture  func(ctx context.Context, payload Payload, source SourceApp, changed bool)
+	Capture  func(ctx context.Context, payload Payload, source SourceApp)
 	Guard    *Guard
 
 	mu           sync.Mutex
@@ -26,7 +26,6 @@ type Watcher struct {
 func (w *Watcher) Paused() bool { return w.paused.Load() }
 
 // SetPaused wakes the watcher so pausing also stops its polling timer.
-// Manual Poll calls remain available while automatic capture is paused.
 func (w *Watcher) SetPaused(paused bool) {
 	changes := w.pauseNotifications()
 	if w.paused.Swap(paused) == paused {
@@ -78,31 +77,29 @@ func (w *Watcher) Run(ctx context.Context) {
 		case <-changes:
 			configure()
 		case <-ticks:
-			_, _ = w.Poll(ctx, false)
+			_, _ = w.Poll(ctx)
 		}
 	}
 }
 
 // Poll reads the pasteboard when its change counter moved past the last
-// snapshot. force also reads an unchanged pasteboard, as the manual
-// "read clipboard" command does.
-func (w *Watcher) Poll(ctx context.Context, force bool) (bool, error) {
+// snapshot.
+func (w *Watcher) Poll(ctx context.Context) (bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if !force && w.Paused() {
+	if w.Paused() {
 		return false, nil
 	}
 	var payload Payload
 	var source SourceApp
 	readSnapshot := false
-	changed := false
 	read := func(isSelfWrite func(int) bool) error {
 		for attempt := 0; attempt < 3; attempt++ {
 			count := w.Source.ChangeCount()
-			if !force && count == w.last {
+			if count == w.last {
 				return nil
 			}
 			if isSelfWrite(count) {
@@ -118,8 +115,6 @@ func (w *Watcher) Poll(ctx context.Context, force bool) (bool, error) {
 			if after != count {
 				continue
 			}
-			// A manual reread can refresh history without a new copy event.
-			changed = w.last != after
 			w.last = after
 			readSnapshot = true
 			return nil
@@ -139,7 +134,7 @@ func (w *Watcher) Poll(ctx context.Context, force bool) (bool, error) {
 		return false, nil
 	}
 	if w.Capture != nil {
-		w.Capture(ctx, payload, source, changed)
+		w.Capture(ctx, payload, source)
 	}
 	return true, nil
 }

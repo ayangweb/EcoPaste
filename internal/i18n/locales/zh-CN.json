@@ -283,9 +283,6 @@
     "backupExporting": "正在导出备份…",
     "backupImporting": "正在准备导入备份…",
     "backupMerging": "正在合并备份…",
-    "clipboardRead": "已读取剪贴板",
-    "clipboardReadFailed": "读取剪贴板失败",
-    "clipboardReading": "正在读取剪贴板…",
     "close": "关闭消息",
     "copied": "已复制到剪贴板",
     "copyFailed": "复制失败",
@@ -645,13 +642,12 @@
   },
   "tray": {
     "checkUpdates": "检查更新…",
+    "openClipboard": "打开剪贴板",
     "pause": "暂停记录",
     "quit": "退出",
-    "readClipboard": "读取剪贴板",
     "restart": "重新启动",
     "resume": "继续记录",
     "settings": "设置…",
-    "show": "显示面板",
     "version": "版本 %s"
   },
   "update": {

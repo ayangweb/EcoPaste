@@ -3,7 +3,6 @@ package app
 import "github.com/ayangweb/EcoPaste/internal/native/macos"
 
 const (
-	clipboardReadNoticeID   = "clipboard-read"
 	backupExportNoticeID    = "backup-export"
 	backupOverwriteNoticeID = "backup-overwrite"
 	backupMergeNoticeID     = "backup-merge"

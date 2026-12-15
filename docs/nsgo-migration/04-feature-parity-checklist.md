@@ -29,9 +29,9 @@
 | C-15 | P0 | 敏感内容识别 | `clipboard/secrets.rs` | 私钥、token、AWS key、JWT、标签 secret | 已通过 | `TestContainsSecret` 固定样本矩阵 |
 | C-16 | P0 | 敏感内容策略 | `collectSecrets`、`redactSecrets` | 跳过或脱敏，日志不落原文 | 已通过 | `TestSecretCapturePolicy`、`TestPreviewRedactsSensitiveText` |
 | C-17 | P0 | 回环抑制 | `clipboard/guard.rs` | 写回前登记所有实际写出的表示 hash，2 秒 TTL | 已通过 | `TestWriteItemSuppressesItsOwnCapture`、`TestWriteRichTextSuppressesHTMLAndPlainFallback`、`TestWriteFilesAsTextSuppressesFallbackCapture`；真机复制 HTML 后 DB 不新增纯文本回环 |
-| C-18 | P1 | 监听暂停 | `WatcherPause`、托盘 | 暂停停止采样 ticker，以事件恢复，watcher 等待事件而不退出 | 已通过 | 既有真机托盘暂停/恢复验证；`TestWatcherPollBypassesPause`、`TestWatcherStopsPollingWhilePausedAndResumes`、`TestCanceledPollDoesNotReadPasteboard` 覆盖无轮询、恢复、手动读取及取消 |
+| C-18 | P1 | 监听暂停 | `WatcherPause`、托盘 | 暂停停止采样 ticker，以事件恢复，watcher 等待事件而不退出 | 已通过 | 既有真机托盘暂停/恢复验证；`TestWatcherPollSkipsWhilePaused`、`TestWatcherStopsPollingWhilePausedAndResumes`、`TestCanceledPollDoesNotReadPasteboard` 覆盖无轮询、恢复及取消 |
 | C-19 | P2 | 复制与粘贴音效 | `clipboard/sound.rs` | NSGo 异步加载、单路播放 | 迁移中 | `TestSoundOnlyAfterSuccessfulClipboardAction`、`TestSoundSelectionAndBurstPlayback` 已通过，覆盖写回去重、发送失败和连续触发。跨应用粘贴与实际听感待真机验收。见 [音效记录](./23-clipboard-sounds.md) |
-| C-20 | P1 | 手动读取剪贴板 | `read_clipboard` | 与自动采集共用同一条管线 | 已通过 | `TestWatcherPollReadsOnlyChanges`；真机暂停时读取入库，恢复后不重复；冷启动前已有剪贴板内容可由托盘读取入库 |
+| C-20 | P1 | 手动读取剪贴板 | `read_clipboard` | 已移除（2026-12-15 产品调整）：手动读取属于内部行为，不暴露给用户；托盘入口、提示文案与强制读取分支一并删除 | 已移除（产品调整） | 自动监听与历史采集不受影响；`TestWatcherPollReadsOnlyChanges`、`TestWatcherStopsPollingWhilePausedAndResumes`、`TestCanceledPollDoesNotReadPasteboard` |
 
 ## 2. 数据、历史与存储
 
@@ -121,7 +121,7 @@
 | W-07 | P1 | 偏好窗口 | `window/mod.rs` | 原生侧栏 + `NSTabView` 设置窗口 | 已通过 | 左侧原生源码列表分类栏、右侧内容区；已打开窗口切换分类时同步选中侧栏行；已移除顶部设置项搜索入口，分类内的配置项保持不变 |
 | W-08 | P1 | 更新窗口 | `window/mod.rs` | Sparkle 原生更新窗口 | 迁移中 | 产品调整：不恢复独立 WebView 更新窗，入口合并到设置“更新”页、应用菜单和托盘；macOS 由 Sparkle 显示检查/下载/安装/重启界面，应用侧只传本地化不可用结果；真机开发版验证设置页与菜单入口，`updates` 与 release workflow 已接入，appcast 真实升级待 staging 验收 |
 | W-09 | P1 | 引导窗口 | `window/mod.rs` | 不提供首启引导浮层 | 不纳入 macOS 首版（产品调整） | 冷启动不再自动展开面板或显示引导；权限缺失在粘贴动作和设置“权限”页提示；引导代码与 `onboarding` 设置字段已移除，见 S-14 |
-| W-10 | P0 | 托盘 | `tray/mod.rs` | `NSStatusItem` + `NSMenu`：显示、暂停/继续、读取剪贴板、偏好、检查更新、版本、重启、退出 | 迁移中 | 状态栏菜单已收敛；清除、备份、存储占用、缓存清理、数据/日志目录、源代码移入面板工具栏或设置窗口，检查更新、版本、重启保留在托盘；更新项与应用菜单共用同一 Sparkle 检查路径；菜单仍每次点击重建以刷新暂停状态与快捷键；待真机回归托盘菜单 |
+| W-10 | P0 | 托盘 | `tray/mod.rs` | `NSStatusItem` + `NSMenu`：打开剪贴板、暂停/继续、偏好、检查更新、版本、重启、退出 | 迁移中 | 状态栏菜单已收敛；首项统一为「打开剪贴板」/“Open Clipboard”，移除「读取剪贴板」（C-20）；清除、备份、存储占用、缓存清理、数据/日志目录、源代码移入面板工具栏或设置窗口，检查更新、版本、重启保留在托盘；更新项与应用菜单共用同一 Sparkle 检查路径；菜单仍每次点击重建以刷新暂停状态与快捷键；待真机回归托盘菜单 |
 | W-11 | P0 | 全局快捷键 | `shortcut/mod.rs` | `desktop.RegisterHotKey` | 迁移中（NSGo 接入已自动验证） | 2026-12-09 删除自建 Carbon 注册器，改为 NSGo child owner 与 `HotKey.State`；启动异步、设置/备份 worker 等待逐键结果，支持占用反馈、失败回滚、清空、录制暂停/恢复、取消和退出。动作由应用 owner 执行，窗口关闭回调不随重绑销毁。全仓 Go/vet/race、NSGo check/test/build 通过；隔离 bundle 录制、重复提示、持久化和退出已操作验证；跨应用物理唤起/隐藏和外部应用占用仍待复验。见 [15](./15-cross-platform-foundation.md) |
 | W-12 | P1 | 快捷键录制 | 前端录制器 | 原生 `NSTextField` 捕获 | 已通过 | 原生输入框捕获组合键，Delete 清空、Esc 取消；`TestSettingsModelAppliesShortcutAndRejectsDuplicate`；真机快捷键页完成录制与写盘 |
 | W-13 | P1 | 开机自启 | `autostart/macos.rs` | NSGo 登录启动服务 | 迁移中（NSGo 接入已自动验证） | 2026-12-09：删除自建 SMAppService 桥接，设置/重置/启动/备份共享 app 协调器。`TestAutostart*` 覆盖查询→设置→复核、未生效不保存、gate 包含配置写入、最新值读取、超时/重复/晚到回调和退出；备份 worker 集成、全量 Go/vet/race 与 NSGo 检查/构建通过。隔离开发包启动和关闭状态展示正常；临时 bundle 注销被系统拒绝后仍查询 false，不能据此确认注销。官方 bool 无法区分待批准和所有失败原因；签名安装包的真实开关、系统批准、重新登录待验收，不沿用旧桥接的真机结论。详见 `15-cross-platform-foundation.md` |

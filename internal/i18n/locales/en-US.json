@@ -283,9 +283,6 @@
     "backupExporting": "Exporting backup…",
     "backupImporting": "Preparing backup import…",
     "backupMerging": "Merging backup…",
-    "clipboardRead": "Clipboard read",
-    "clipboardReadFailed": "Couldn’t read clipboard",
-    "clipboardReading": "Reading clipboard…",
     "close": "Dismiss message",
     "copied": "Copied to clipboard",
     "copyFailed": "Couldn’t copy",
@@ -578,7 +575,7 @@
       "fieldA11y": "%s shortcut",
       "help": "Press a shortcut to record, Delete to clear, or Esc to cancel",
       "idle": "Click to Record",
-      "openClipboard": "Show Clipboard",
+      "openClipboard": "Open Clipboard",
       "openPreference": "Open Settings",
       "recording": "Press Shortcut",
       "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone."
@@ -645,13 +642,12 @@
   },
   "tray": {
     "checkUpdates": "Check for Updates…",
+    "openClipboard": "Open Clipboard",
     "pause": "Pause Recording",
     "quit": "Quit",
-    "readClipboard": "Read Clipboard",
     "restart": "Restart",
     "resume": "Resume Recording",
     "settings": "Settings…",
-    "show": "Show Panel",
     "version": "Version %s"
   },
   "update": {

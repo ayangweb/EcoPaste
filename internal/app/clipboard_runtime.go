@@ -50,14 +50,7 @@ func (r *clipboardRuntime) Signal() {
 	}
 }
 
-// readClipboard captures what is on the pasteboard now, even while the
-// automatic watcher is paused.
-func (r *clipboardRuntime) readClipboard(ctx context.Context) error {
-	_, err := r.watcher.Poll(ctx, true)
-	return err
-}
-
-func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp, changed bool) {
+func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
 	_, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
 	if err != nil {
 		slog.Error("capture clipboard item", "module", "app.clipboard", "error", err)
@@ -66,9 +59,7 @@ func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payloa
 	if !captured {
 		return
 	}
-	if changed {
-		r.sounds.trigger(copySound)
-	}
+	r.sounds.trigger(copySound)
 	slog.Debug("captured clipboard item", "module", "app.clipboard")
 	if shouldRefreshHistory(r.store.Snapshot().Clipboard.Content.Sort, deduplicated) {
 		r.Signal()

@@ -422,7 +422,7 @@ func TestWatcherReportsChangesOnly(t *testing.T) {
 	w := &Watcher{
 		Source:   source,
 		Interval: 10 * time.Millisecond,
-		Capture: func(_ context.Context, payload Payload, _ SourceApp, _ bool) {
+		Capture: func(_ context.Context, payload Payload, _ SourceApp) {
 			captured <- payload.Text
 		},
 	}
@@ -528,13 +528,13 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 			watcher := &Watcher{
 				Source: source,
 				Guard:  svc.Guard,
-				Capture: func(ctx context.Context, payload Payload, source SourceApp, _ bool) {
+				Capture: func(ctx context.Context, payload Payload, source SourceApp) {
 					if _, _, err := svc.Capture(ctx, payload, source); err != nil {
 						t.Errorf("capture: %v", err)
 					}
 				},
 			}
-			if read, err := watcher.Poll(ctx, false); err != nil || read {
+			if read, err := watcher.Poll(ctx); err != nil || read {
 				t.Fatalf("initial poll = %t, %v", read, err)
 			}
 			if err := svc.WriteItem(ctx, item, false); err != nil {
@@ -542,11 +542,8 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 			}
 			source.count = writer.changeCount
 			source.payload = Payload(writer.payload)
-			if read, err := watcher.Poll(ctx, false); err != nil || read {
+			if read, err := watcher.Poll(ctx); err != nil || read {
 				t.Fatalf("internal write poll = %t, %v", read, err)
-			}
-			if read, err := watcher.Poll(ctx, true); err != nil || read {
-				t.Fatalf("forced internal write poll = %t, %v", read, err)
 			}
 			afterWrite, err := db.FindByID(ctx, id)
 			if err != nil {
@@ -556,7 +553,7 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 				t.Fatalf("internal write changed row: before=%+v after=%+v", before, afterWrite)
 			}
 			source.count++
-			if read, err := watcher.Poll(ctx, false); err != nil || !read {
+			if read, err := watcher.Poll(ctx); err != nil || !read {
 				t.Fatalf("external repeat poll = %t, %v", read, err)
 			}
 			afterRepeat, err := db.FindByID(ctx, id)

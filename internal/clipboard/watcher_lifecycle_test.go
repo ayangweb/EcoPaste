@@ -25,7 +25,7 @@ func TestWatcherStopsPollingWhilePausedAndResumes(t *testing.T) {
 	const interval = 10 * time.Millisecond
 	source := &countingSource{polls: make(chan struct{}, 100)}
 	captures := make(chan Payload, 10)
-	watcher := &Watcher{Source: source, Interval: interval, Capture: func(_ context.Context, payload Payload, _ SourceApp, _ bool) {
+	watcher := &Watcher{Source: source, Interval: interval, Capture: func(_ context.Context, payload Payload, _ SourceApp) {
 		captures <- payload
 	}}
 	watcher.SetPaused(true)
@@ -63,12 +63,6 @@ func TestWatcherStopsPollingWhilePausedAndResumes(t *testing.T) {
 		<-source.polls
 	}
 	expectIdle()
-	if _, err := watcher.Poll(ctx, true); err != nil {
-		t.Fatal(err)
-	}
-	if len(captures) != 1 {
-		t.Fatal("manual capture did not work while paused")
-	}
 }
 
 func TestCanceledPollDoesNotReadPasteboard(t *testing.T) {
@@ -76,7 +70,7 @@ func TestCanceledPollDoesNotReadPasteboard(t *testing.T) {
 	watcher := &Watcher{Source: source}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if read, err := watcher.Poll(ctx, true); read || err != context.Canceled {
+	if read, err := watcher.Poll(ctx); read || err != context.Canceled {
 		t.Fatalf("canceled poll = %t, %v", read, err)
 	}
 	if len(source.polls) != 0 {
