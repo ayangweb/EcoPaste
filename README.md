@@ -62,7 +62,7 @@ The app is a native macOS program. AppKit draws the panels, popovers, menus and 
 
 - Seven settings categories: General, Appearance, Clipboard, Interaction, Data, System, About.
 - Theme `auto` / `light` / `dark`, language `auto` / 简体中文 / English.
-- Custom data directory with live relocation, storage usage breakdown and orphaned cache cleanup.
+- Custom data directory with live relocation and automatic orphaned cache cleanup.
 - Backup and restore as `.ecopastebak`: plain ZIP or password-protected (Argon2id + XChaCha20-Poly1305), imported by merge or overwrite.
 - Login item, global shortcut recording, permission guidance, log folder diagnostics, and Sparkle updates signed with EdDSA.
 

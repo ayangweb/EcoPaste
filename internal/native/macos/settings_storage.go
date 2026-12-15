@@ -27,21 +27,6 @@ func (v *SettingsView) buildStorageSection(document objc.ID, top float64) {
 		Selector: "importBackupPressed:",
 		Variant:  settingsButtonOutline,
 	})
-	top = cardTop + 2*settingsRowHeight + settingsGroupGap
-
-	_, cardTop = v.addSectionCard(document, top, i18n.SettingsMaintenance, 2)
-	v.addActionRow(document, cardTop, settingsRowSpec{
-		Title:    i18n.SettingsStorageUsage,
-		Action:   i18n.SettingsView,
-		Selector: "storageUsagePressed:",
-		Variant:  settingsButtonOutline,
-	})
-	v.addActionRow(document, cardTop+settingsRowHeight, settingsRowSpec{
-		Title:    i18n.SettingsCleanCache,
-		Action:   i18n.SettingsClean,
-		Selector: "cleanCachePressed:",
-		Variant:  settingsButtonDestructive,
-	})
 }
 
 func (v *SettingsView) addDataDirRow(document objc.ID, rowTop float64) {

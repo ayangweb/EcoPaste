@@ -69,7 +69,7 @@ func TestProgressReportsSuccessOnTheGraph(t *testing.T) {
 	finished := make(chan struct{})
 	runProgress(app, context.Background(), progressTask[int]{
 		NoticeID: "progress-test",
-		Loading:  i18n.NoticeStorageMeasuring,
+		Loading:  i18n.NoticeLoading,
 		Failure:  i18n.NoticeOperationFailed,
 		Action:   "test",
 		Module:   "app.test",
@@ -114,8 +114,8 @@ func TestProgressShowsFailureOnTheGraph(t *testing.T) {
 	boom := errors.New("boom")
 	runProgress(app, context.Background(), progressTask[int]{
 		NoticeID: "progress-test",
-		Loading:  i18n.NoticeStorageMeasuring,
-		Failure:  i18n.StorageUsageFailed,
+		Loading:  i18n.NoticeLoading,
+		Failure:  i18n.NoticeOperationFailed,
 		Action:   "test",
 		Module:   "app.test",
 		Work: func(context.Context) (int, error) {
@@ -135,7 +135,7 @@ func TestProgressShowsFailureOnTheGraph(t *testing.T) {
 	if len(updates) != 1 || updates[0].Kind != macos.NoticeError || updates[0].Message != "boom" {
 		t.Errorf("updates = %+v", updates)
 	}
-	if updates[0].Title != i18n.T(i18n.StorageUsageFailed) {
+	if updates[0].Title != i18n.T(i18n.NoticeOperationFailed) {
 		t.Errorf("failure title = %q", updates[0].Title)
 	}
 	if dismissed {
@@ -150,7 +150,7 @@ func TestProgressDropsCanceledWork(t *testing.T) {
 	started := make(chan struct{})
 	runProgressAction(app, parent, progressAction{
 		NoticeID: "progress-test",
-		Loading:  i18n.NoticeStorageMeasuring,
+		Loading:  i18n.NoticeLoading,
 		Failure:  i18n.NoticeOperationFailed,
 		Action:   "test",
 		Module:   "app.test",
@@ -194,7 +194,7 @@ func TestProgressSkipsEndedParent(t *testing.T) {
 	cancel()
 	runProgressAction(app, parent, progressAction{
 		NoticeID: "progress-test",
-		Loading:  i18n.NoticeStorageMeasuring,
+		Loading:  i18n.NoticeLoading,
 		Failure:  i18n.NoticeOperationFailed,
 		Work: func(context.Context) error {
 			t.Error("work ran after the parent ended")
@@ -217,7 +217,7 @@ func TestProgressBoundsWorkWithTimeout(t *testing.T) {
 	deadlineSeen := make(chan bool, 1)
 	runProgressAction(app, context.Background(), progressAction{
 		NoticeID: "progress-test",
-		Loading:  i18n.NoticeStorageMeasuring,
+		Loading:  i18n.NoticeLoading,
 		Failure:  i18n.NoticeOperationFailed,
 		Timeout:  time.Minute,
 		Work: func(ctx context.Context) error {

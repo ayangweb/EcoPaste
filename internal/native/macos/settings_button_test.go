@@ -242,12 +242,12 @@ func TestSettingsButtonsUseSharedComponentAndVariants(t *testing.T) {
 
 		view, _ := newTestSettingsView(t)
 		view.applyApps(presentation.SettingsValues{Apps: settingsAppsReconcileFixture()})
-		if len(view.buttons) != 14 {
-			t.Fatalf("settings buttons = %d, want 12 page actions and 2 source apps", len(view.buttons))
+		if len(view.buttons) != 12 {
+			t.Fatalf("settings buttons = %d, want 10 page actions and 2 source apps", len(view.buttons))
 		}
 		want := map[settingsButtonVariant]int{
-			settingsButtonOutline:     7, // Open and Change directory, Export, Import, View, two app rules
-			settingsButtonDestructive: 2, // Restore default, Clean
+			settingsButtonOutline:     6, // Open and Change directory, Export, Import, two app rules
+			settingsButtonDestructive: 1, // Restore default
 			settingsButtonLink:        5, // Update check, Source, Feedback, Diagnostics, Logs
 		}
 		seen := map[settingsButtonVariant]int{}
@@ -321,9 +321,6 @@ func TestSettingsButtonActionVariantsOnDataPage(t *testing.T) {
 		}
 		if got := readVariant("defaultDataDirPressed:"); got != settingsButtonDestructive {
 			t.Errorf("restore variant = %d, want destructive", got)
-		}
-		if got := readVariant("cleanCachePressed:"); got != settingsButtonDestructive {
-			t.Errorf("clean variant = %d, want destructive", got)
 		}
 		if got := readVariant("openDataDirPressed:"); got != settingsButtonOutline {
 			t.Errorf("open variant = %d, want outline", got)

@@ -2,8 +2,7 @@ package presentation
 
 import "fmt"
 
-// FormatBytes formats a byte count with binary units, as storage usage and
-// file metadata show it.
+// FormatBytes formats a byte count with binary units as file metadata shows it.
 func FormatBytes(size int64) string {
 	if size < 1024 {
 		return fmt.Sprintf("%d B", size)

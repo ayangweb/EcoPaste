@@ -58,13 +58,13 @@
 | D-19 | P0 | 数据根解析 | `core/paths.rs` | `<app_local_data>/<dev\|prod>` + `storage.json` | 已通过 | `internal/storage` 测试覆盖默认根、锚点与自定义目录 |
 | D-20 | P0 | 自定义数据目录 | `commands/storage.rs` | 迁移 db/resources/config/state 并热切换 | 已通过 | `TestChangeDataDirCopiesLiveData`、`TestChangeDataDirRemovesTargetOnFailure`、`TestRestoreDefaultDataDir`；真机自定义目录迁移、恢复默认目录（生成 `dev-backup-*`）与已存在目标错误路径提示均通过，失败不重启 |
 | D-21 | P0 | 资源目录 | `core/paths.rs` | 同目录结构，图片按 hash 分片 | 已通过 | `TestImageStoreIsIdempotent`；真机图片落盘 |
-| D-22 | P1 | 存储占用 | `get_storage_usage` | total/database/resources/settings 分项 | 已通过 | `TestMeasureUsageSumsParts`；真机设置“数据”页“存储占用”显示 136.9 KB，与 `du` 结果可解释 |
-| D-23 | P1 | 缓存清理 | `clean_resource_cache` | 删除未被 DB 引用的图片/图标 | 已通过 | `TestCleanCacheKeepsReferencedFiles` 覆盖图片、应用图标、文件图标；真机清理孤儿文件且保留引用 |
+| D-22 | P1 | 存储占用 | `get_storage_usage` | — | 已移除（2026-12-15 产品调整） | 设置页维护区、存储用量界面、设置命令与 `internal/storage/usage.go` 全部删除，`TestMeasureUsageSumsParts` 一并删除 |
+| D-23 | P1 | 缓存清理 | `clean_resource_cache` | 后台自动定时清理未被 DB 引用的图片/图标 | 已通过（2026-12-15 产品调整） | `TestCleanCacheKeepsReferencedFiles`、`TestCleanCacheKeepsRecentFiles`、`TestCacheCleanupLoopRunsAtStartupAndPeriodically` 覆盖图片、应用图标、文件图标；无手动入口与界面展示 |
 | D-24 | P1 | 旧版数据导入 | `commands/onboarding.rs` | 启动时静默导入已发布 1.x 数据库与设置；图片/图标原地复用；旧库备份归档；不导入旧 `.ecopastebak`、窗口状态和分组图标 | 已通过（一次性导入） | `internal/database/testdata/legacy-1.1.0.sql` 与 `TestPrepareLegacyStorage` 覆盖 1.x schema、设置映射、原子切换和失败兜底；真实 1.1.0 数据复制到开发环境后导入 16 条、面板显示 16 条记录；本机安装版随后完成生产迁移，旧库归档且逐条字段比对无差异；详见 [20-legacy-data-migration.md](./20-legacy-data-migration.md) |
 | D-25 | P1 | 来源应用注册表 | `db/apps.go`、`app/apps.go` | 仅展示已有权限记录的应用与当前运行中的应用，排除 EcoPaste 自身与仅出现在历史里的应用 | 已通过 | 设置列表复用普通设置卡片行（带分割线）；macOS 密码类默认记录与用户配置应用即使未运行也保留，运行中的应用在启动/退出通知后重新检查，退出且无配置的记录从列表消失。`TestAppRegistryListsRunningAppsAndDropsThemAfterQuit`、`TestAppRegistryIncludesConfiguredAppsThatAreNotRunning`、`TestAppRegistryExcludesEcoPasteAndHistoryOnlyApps` 覆盖 |
 | D-26 | P1 | 文件图标缓存 | `db/file_icons.rs`、`file_icon_store.rs` | `NSWorkspace` 图标 + cache key；源文件丢失后优先使用历史缓存 | 已通过（本轮自动回归） | `TestFileIconCacheReusesType`；既有真机 PDF/TXT 图标正确，两个 PDF 共享 `.pdf` 缓存。2026-12-08 增加采集时保存，缺失路径先查内存/持久化缓存；`TestFileIconCachePreservesIconAfterSourceDisappears`、`TestCaptureKeepsFileIconsBeforeFirstHistoryList` 覆盖普通文件/目录/图片在首次列表前删除及重建缓存实例；缺失或损坏缓存由 Kubai 回退，资源释放由原生测试覆盖。详见 [文件丢失展示](./13-missing-file-presentation.md) |
 | D-27 | P1 | 备份入口 | `commands/backup.rs` | 导出、格式检查、合并、覆盖 | 已通过（自动化） | `TestStageAndApplyImport` 覆盖明文和加密覆盖恢复；`TestMergeImport` 覆盖去重、资源与设置；`TestImportRejectsUnsupportedBackupBeforeChangingLocalData` 验证拒绝旧格式和非当前 schema |
-| D-28 | P1 | 打开数据目录 | `commands/storage.rs` | `NSWorkspace` 打开目录 | 已通过 | 真机从设置“数据”页“维护 · 数据目录”打开当前数据根 |
+| D-28 | P1 | 打开数据目录 | `commands/storage.rs` | `NSWorkspace` 打开目录 | 已通过 | 真机从设置“数据”页“存储位置”的“打开”按钮打开当前数据根 |
 
 ## 3. 内容识别与预览
 
@@ -414,3 +414,9 @@
 - 重要的产品取舍必须写明理由，不能只写“已通过”。
 - 新增功能先加入本表，再实现，避免 checklist 与代码脱节。
 - 迁移完成与发布验收要求 P0/P1 不存在 `待迁移` 或 `迁移中`；P2 例外必须记录。旧栈参考目录的删除不改变验收状态。
+
+## 16. 2026-12-15 移除维护功能
+
+按用户要求彻底移除设置“数据”页的「维护」区域及存储用量、未使用的缓存相关界面与代码。删除设置页维护卡片和两个操作按钮，以及 `storage.usage` / `storage.clean` 设置命令、`settingsModel.showStorageUsage` / `cleanCache`、`settingsWiring.showStorageUsage` / `cleanCache`、`internal/app/settings_maintenance.go`、`internal/storage/usage.go` 与相关 i18n 文案和 Key。
+
+未使用缓存清理能力保留并改为后台自动运行：`startCacheCleanup` 随 `startClipboard` 启动，立即执行一次后每 24 小时执行；按数据库引用只删除未被引用的图片、应用图标和文件图标，并跳过最近 1 小时内修改的文件，避免误删刚写入而记录尚未提交的缓存。无手动入口，也不在界面展示。

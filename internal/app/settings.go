@@ -37,8 +37,6 @@ type settingsModel struct {
 	checkUpdates         func()
 	openLogs             func() error
 	openDataDir          func() error
-	showStorageUsage     func() error
-	cleanCache           func() error
 	diagnostics          func() string
 }
 

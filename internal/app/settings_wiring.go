@@ -88,8 +88,6 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.restart = w.restart
 	model.openLogs = w.openLogs
 	model.openDataDir = w.openDataDir
-	model.showStorageUsage = w.showStorageUsage
-	model.cleanCache = w.cleanCache
 	model.diagnostics = w.diagnostics
 	return model
 }
@@ -120,6 +118,15 @@ func (w *settingsWiring) openLogs() error {
 		return i18n.Error(i18n.ErrorOpenFile)
 	}
 	return macos.OpenPath(w.logger.Directory())
+}
+
+// openDataDir reveals the active data root in Finder.
+func (w *settingsWiring) openDataDir() error {
+	runtime := w.runtime()
+	if runtime == nil {
+		return i18n.Error(i18n.ErrorOpenFile)
+	}
+	return macos.OpenPath(runtime.paths.Root)
 }
 
 func (w *settingsWiring) dataDir() string {

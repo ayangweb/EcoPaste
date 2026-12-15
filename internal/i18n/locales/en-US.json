@@ -36,20 +36,6 @@
       "title": "Export an unencrypted backup?"
     }
   },
-  "cleanCache": {
-    "body": "Remove unused images, source app icons, and file icons. Clipboard items aren’t affected.",
-    "confirm": "Clean Cache",
-    "done": {
-      "body": "Removed %d files, freeing %s.",
-      "title": "Cache cleaned"
-    },
-    "empty": {
-      "body": "No unused cache files.",
-      "title": "Nothing to clean"
-    },
-    "failed": "Couldn’t clean cache",
-    "title": "Clean unused cache?"
-  },
   "common": {
     "cancel": "Cancel",
     "confirm": "OK",
@@ -286,7 +272,6 @@
     "backupExporting": "Exporting backup…",
     "backupImporting": "Preparing backup import…",
     "backupMerging": "Merging backup…",
-    "cacheCleaning": "Cleaning cache…",
     "clipboardRead": "Clipboard read",
     "clipboardReadFailed": "Couldn’t read clipboard",
     "clipboardReading": "Reading clipboard…",
@@ -328,7 +313,6 @@
     "settingsFailed": "Couldn’t save settings",
     "stack": "Notifications",
     "stackHelp": "Hover to expand, move away to collapse. Auto-dismissal pauses while expanded or using the keyboard. Activate to toggle.",
-    "storageMeasuring": "Calculating storage usage…",
     "success": "Success",
     "updateChecking": "Checking for updates…",
     "warning": "Warning"
@@ -462,20 +446,15 @@
     },
     "data": {
       "backupIntro": "Backup & Restore",
-      "clean": "Clean…",
-      "cleanCache": "Unused Cache",
       "export": "Export Backup",
       "exportAction": "Export…",
       "exportHint": "Package clipboard history, resources, and settings into an .ecopastebak file, optionally encrypted, to back up or move to another Mac.",
       "import": "Import Backup",
       "importAction": "Import…",
       "importHint": "Restore clipboard history, resources, and settings from an .ecopastebak file, either merged into or overwriting the current data.",
-      "maintenance": "Maintenance",
       "open": "Open",
       "revealDataDir": "Open Data Folder in Finder",
-      "storage": "Storage Location",
-      "usage": "Storage Usage",
-      "view": "View"
+      "storage": "Storage Location"
     },
     "dataDir": {
       "change": "Change…",
@@ -622,13 +601,6 @@
       "scrollTop": "Scroll to Top"
     },
     "windowTitle": "Settings"
-  },
-  "storage": {
-    "usage": {
-      "body": "Database %s · Resources %s · Settings %s\nTotal %s",
-      "title": "Storage usage"
-    },
-    "usageFailed": "Couldn’t calculate storage usage"
   },
   "subKind": {
     "color": "Color",

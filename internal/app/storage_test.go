@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -73,6 +74,17 @@ func TestCleanCacheKeepsReferencedFiles(t *testing.T) {
 	}
 	if err := db.UpsertFileIcon(ctx, ".pdf", keptFileIcon); err != nil {
 		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * cacheCleanupGracePeriod)
+	for _, path := range []string{
+		images.OriginPath(orphan.FileName),
+		images.ThumbPath(orphan.FileName),
+		icons.Path(orphanIcon),
+		fileIcons.Path(orphanFileIcon),
+	} {
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	runtime := &clipboardRuntime{db: db, images: images, appIcons: icons, fileIcons: fileIcons}

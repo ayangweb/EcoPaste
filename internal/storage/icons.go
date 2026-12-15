@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/image/draw"
 )
@@ -61,6 +62,17 @@ func (s *pngIconStore) Exists(name string) bool {
 // Missing directories are treated as already clean. It returns the files
 // removed before ctx was canceled.
 func (s *pngIconStore) RemoveUnreferenced(ctx context.Context, referenced map[string]struct{}) (int, int64, error) {
+	return s.removeUnreferenced(ctx, referenced, time.Time{})
+}
+
+// RemoveUnreferencedBefore is RemoveUnreferenced for files whose modification
+// time is before cutoff. Newer files are left in place because they may have
+// been written for a history row that is not committed yet.
+func (s *pngIconStore) RemoveUnreferencedBefore(ctx context.Context, referenced map[string]struct{}, cutoff time.Time) (int, int64, error) {
+	return s.removeUnreferenced(ctx, referenced, cutoff)
+}
+
+func (s *pngIconStore) removeUnreferenced(ctx context.Context, referenced map[string]struct{}, cutoff time.Time) (int, int64, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, 0, err
 	}
@@ -89,6 +101,9 @@ func (s *pngIconStore) RemoveUnreferenced(ctx context.Context, referenced map[st
 		info, err := entry.Info()
 		if err != nil {
 			return removed, bytes, fmt.Errorf("read %s info: %w", s.kind, err)
+		}
+		if !cutoff.IsZero() && !info.ModTime().Before(cutoff) {
+			continue
 		}
 		if err := os.Remove(filepath.Join(s.root, name)); err != nil && !os.IsNotExist(err) {
 			return removed, bytes, fmt.Errorf("remove %s %s: %w", s.kind, name, err)

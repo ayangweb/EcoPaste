@@ -36,20 +36,6 @@
       "title": "导出未加密备份？"
     }
   },
-  "cleanCache": {
-    "body": "删除不再使用的图片、来源应用图标和文件图标，剪贴板记录不受影响。",
-    "confirm": "清理缓存",
-    "done": {
-      "body": "已删除 %d 个文件，释放 %s。",
-      "title": "缓存已清理"
-    },
-    "empty": {
-      "body": "没有可清理的缓存文件。",
-      "title": "无需清理缓存"
-    },
-    "failed": "清理缓存失败",
-    "title": "清理未使用的缓存？"
-  },
   "common": {
     "cancel": "取消",
     "confirm": "确定",
@@ -286,7 +272,6 @@
     "backupExporting": "正在导出备份…",
     "backupImporting": "正在准备导入备份…",
     "backupMerging": "正在合并备份…",
-    "cacheCleaning": "正在清理缓存…",
     "clipboardRead": "已读取剪贴板",
     "clipboardReadFailed": "读取剪贴板失败",
     "clipboardReading": "正在读取剪贴板…",
@@ -328,7 +313,6 @@
     "settingsFailed": "保存设置失败",
     "stack": "提示消息",
     "stackHelp": "悬停展开，移开收起；展开或使用键盘操作时暂停自动关闭。激活可切换展开状态。",
-    "storageMeasuring": "正在计算存储用量…",
     "success": "成功",
     "updateChecking": "正在检查更新…",
     "warning": "警告"
@@ -462,20 +446,15 @@
     },
     "data": {
       "backupIntro": "备份与恢复",
-      "clean": "清理…",
-      "cleanCache": "未使用的缓存",
       "export": "导出备份",
       "exportAction": "导出…",
       "exportHint": "将剪贴板历史、资源和设置打包为 .ecopastebak 文件，可加密保存，用于备份或迁移到其他设备。",
       "import": "导入备份",
       "importAction": "导入…",
       "importHint": "从 .ecopastebak 文件恢复剪贴板历史、资源和设置，可选择合并到现有数据或覆盖全部数据。",
-      "maintenance": "维护",
       "open": "打开",
       "revealDataDir": "在访达中打开数据目录",
-      "storage": "存储位置",
-      "usage": "存储用量",
-      "view": "查看"
+      "storage": "存储位置"
     },
     "dataDir": {
       "change": "更改…",
@@ -622,13 +601,6 @@
       "scrollTop": "滚动到顶部"
     },
     "windowTitle": "设置"
-  },
-  "storage": {
-    "usage": {
-      "body": "数据库 %s · 资源 %s · 设置 %s\n总计 %s",
-      "title": "存储用量"
-    },
-    "usageFailed": "存储用量计算失败"
   },
   "subKind": {
     "color": "颜色",

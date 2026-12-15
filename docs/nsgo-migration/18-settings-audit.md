@@ -233,3 +233,9 @@
 - **顺序整理**：“内容处理”卡片按操作、复制、备注与预览重排为左键操作、复制为纯文本、复制后隐藏面板、保存备注后自动收藏、悬停显示原内容，把复制相关配置放在一起。
 
 验证：`gofmt`、`go vet ./...`、`go test ./...` 通过；`TestOpenBehaviorDefaults`、`TestOpenBehaviorClearsFiltersWhenEnabled`、`TestOpenBehaviorEnablesScrollTop`、`TestOpenBehaviorResetsView`、`TestConcurrentUpdatesKeepCompleteSettings` 覆盖新语义与持久化。未做真机截图复核，打开面板的搜索清空行为与“大小限制”卡片的说明图标位置建议在真机确认一次。
+
+## 11. 2026-12-15 移除维护功能
+
+按用户要求彻底移除设置“数据”页的「维护」区域：删除存储用量、查看、未使用的缓存、清理等全部界面元素，以及对应的设置命令、状态字段、事件处理、组件和 i18n 文案。
+
+保留未使用缓存清理能力，但改为后台自动定时清理：`startCacheCleanup` 随 `startClipboard` 启动，立即执行一次后每 24 小时执行；按数据库引用只删除未引用的图片、应用图标和文件图标，并跳过最近 1 小时内修改的缓存文件，避免误删仍在使用的缓存。不再提供手动清理入口，界面上也不展示任何相关信息。

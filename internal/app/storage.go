@@ -2,23 +2,18 @@ package app
 
 import (
 	"context"
-
-	"github.com/ayangweb/EcoPaste/internal/storage"
+	"time"
 )
 
-// storageUsage reports how much the data root and its main parts take.
-func (r *clipboardRuntime) storageUsage(ctx context.Context) (storage.Usage, error) {
-	return storage.MeasureUsage(ctx, r.paths)
-}
-
-// cleanCache removes images and app icons no history row references. It
-// returns how many files and bytes it freed.
+// cleanCache removes cached images, app icons, and file icons no history row
+// references. It returns how many files and bytes it freed.
 func (r *clipboardRuntime) cleanCache(ctx context.Context) (int, int64, error) {
+	cutoff := time.Now().Add(-cacheCleanupGracePeriod)
 	imageRefs, err := r.db.ImageFiles(ctx)
 	if err != nil {
 		return 0, 0, err
 	}
-	imageFiles, imageBytes, err := r.images.RemoveUnreferenced(ctx, imageRefs)
+	imageFiles, imageBytes, err := r.images.RemoveUnreferencedBefore(ctx, imageRefs, cutoff)
 	if err != nil {
 		return imageFiles, imageBytes, err
 	}
@@ -26,7 +21,7 @@ func (r *clipboardRuntime) cleanCache(ctx context.Context) (int, int64, error) {
 	if err != nil {
 		return imageFiles, imageBytes, err
 	}
-	iconFiles, iconBytes, err := r.appIcons.RemoveUnreferenced(ctx, iconRefs)
+	iconFiles, iconBytes, err := r.appIcons.RemoveUnreferencedBefore(ctx, iconRefs, cutoff)
 	if err != nil {
 		return imageFiles + iconFiles, imageBytes + iconBytes, err
 	}
@@ -37,6 +32,6 @@ func (r *clipboardRuntime) cleanCache(ctx context.Context) (int, int64, error) {
 	if err != nil {
 		return imageFiles + iconFiles, imageBytes + iconBytes, err
 	}
-	fileIconFiles, fileIconBytes, err := r.fileIcons.RemoveUnreferenced(ctx, fileIconRefs)
+	fileIconFiles, fileIconBytes, err := r.fileIcons.RemoveUnreferencedBefore(ctx, fileIconRefs, cutoff)
 	return imageFiles + iconFiles + fileIconFiles, imageBytes + iconBytes + fileIconBytes, err
 }

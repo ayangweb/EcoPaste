@@ -11,8 +11,7 @@ import (
 )
 
 // trayMenu keeps the status-bar menu to daily actions, update checks and
-// version controls. Backups and storage maintenance live in the settings
-// window.
+// version controls. Backup actions live in the settings window.
 type trayMenu struct {
 	app          *core.Scope
 	runtime      *clipboardRuntime

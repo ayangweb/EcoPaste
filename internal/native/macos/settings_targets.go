@@ -38,8 +38,6 @@ func settingsTargetMethods() []objc.MethodDef {
 		{Cmd: sel("exportBackupPressed:"), Fn: settingsExportBackupPressed},
 		{Cmd: sel("importBackupPressed:"), Fn: settingsImportBackupPressed},
 		{Cmd: sel("openDataDirPressed:"), Fn: settingsOpenDataDirPressed},
-		{Cmd: sel("storageUsagePressed:"), Fn: settingsStorageUsagePressed},
-		{Cmd: sel("cleanCachePressed:"), Fn: settingsCleanCachePressed},
 		{Cmd: sel("updateCheckPressed:"), Fn: settingsUpdateCheckPressed},
 		{Cmd: sel("openSourcePressed:"), Fn: settingsOpenSourcePressed},
 		{Cmd: sel("openIssuesPressed:"), Fn: settingsOpenIssuesPressed},
@@ -158,21 +156,6 @@ func settingsImportBackupPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 
 func settingsOpenDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	emitSettingsChange(sender, "storage.open", true)
-}
-
-func settingsStorageUsagePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
-	emitSettingsChange(sender, "storage.usage", true)
-}
-
-func settingsCleanCachePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
-	if settingsViews[sender] == nil {
-		return
-	}
-	if !Confirm(i18n.T(i18n.CleanCacheTitle),
-		i18n.T(i18n.CleanCacheBody), i18n.T(i18n.CleanCacheConfirm)) {
-		return
-	}
-	emitSettingsChange(sender, "storage.clean", true)
 }
 
 func settingsUpdateCheckPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {

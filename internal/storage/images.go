@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/google/renameio/v2"
 
@@ -94,6 +95,17 @@ func (s *ImageStore) Remove(fileName string) error {
 // no history row references. It returns the removed file count and
 // bytes removed before ctx was canceled.
 func (s *ImageStore) RemoveUnreferenced(ctx context.Context, referenced map[string]struct{}) (int, int64, error) {
+	return s.removeUnreferenced(ctx, referenced, time.Time{})
+}
+
+// RemoveUnreferencedBefore is RemoveUnreferenced for files whose modification
+// time is before cutoff. Newer files are left in place because they may have
+// been written for a history row that is not committed yet.
+func (s *ImageStore) RemoveUnreferencedBefore(ctx context.Context, referenced map[string]struct{}, cutoff time.Time) (int, int64, error) {
+	return s.removeUnreferenced(ctx, referenced, cutoff)
+}
+
+func (s *ImageStore) removeUnreferenced(ctx context.Context, referenced map[string]struct{}, cutoff time.Time) (int, int64, error) {
 	var (
 		files int
 		bytes int64
@@ -135,13 +147,19 @@ func (s *ImageStore) RemoveUnreferenced(ctx context.Context, referenced map[stri
 				if err != nil {
 					return files, bytes, fmt.Errorf("read image info: %w", err)
 				}
+				if !cutoff.IsZero() && !info.ModTime().Before(cutoff) {
+					empty = false
+					continue
+				}
 				if err := os.Remove(filepath.Join(shardPath, entry.Name())); err != nil {
 					return files, bytes, fmt.Errorf("remove unreferenced image: %w", err)
 				}
 				files++
 				bytes += info.Size()
 			}
-			if empty {
+			// The time-limited sweep cannot tell an empty shard being created
+			// by a writer from a leftover, so only the full sweep prunes dirs.
+			if empty && cutoff.IsZero() {
 				// Remove only an empty directory. A concurrent writer may have
 				// added a file since it was listed.
 				_ = os.Remove(shardPath)
