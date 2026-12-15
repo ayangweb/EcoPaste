@@ -88,6 +88,8 @@ func (m *historyModel) fillFilesRow(ctx context.Context, row *presentation.Histo
 	for _, entry := range entries {
 		file := presentation.HistoryFile{
 			Name:    entry.Name,
+			Path:    entry.Path,
+			Detail:  fileEntryDetail(entry),
 			IsDir:   entry.IsDir,
 			IsImage: entry.IsImage,
 			Missing: !entry.Exists,

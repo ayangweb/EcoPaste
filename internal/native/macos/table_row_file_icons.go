@@ -13,29 +13,39 @@ import (
 type fileKindIcon struct {
 	symbol *kubai.Symbol
 	view   *nsgo.View
+	size   float64
 }
 
 var fileKindIcons = map[objc.ID]fileKindIcon{}
 
 func setFileKindIcon(icon objc.ID, entry presentation.HistoryFile) {
+	setFileKindIconSize(icon, entry, fileRowIconSize)
+}
+
+func setFileKindIconSize(icon objc.ID, entry presentation.HistoryFile, size float64) {
 	icon.Send(sel("setImage:"), objc.ID(0))
 	icon.Send(sel("setContentTintColor:"), objc.ID(0))
 	symbol := fileKindSymbol(entry)
-	if existing, ok := fileKindIcons[icon]; ok && existing.symbol == symbol {
+	if existing, ok := fileKindIcons[icon]; ok && existing.symbol == symbol && existing.size == size {
 		return
 	}
 	clearFileKindIcon(icon)
+	view := newFileKindIconView(symbol, size)
+	handle := objc.ID(view.Handle())
+	handle.Send(sel("setAccessibilityElement:"), false)
+	setFrame(handle, 0, 0, size, size)
+	icon.Send(sel("addSubview:"), handle)
+	fileKindIcons[icon] = fileKindIcon{symbol: symbol, view: view, size: size}
+}
+
+func newFileKindIconView(symbol *kubai.Symbol, size float64) *nsgo.View {
 	view := nsgo.NewView(func(*core.Scope) core.Node {
 		return kubai.Icon{
-			Symbol: symbol, Size: fileRowIconSize,
+			Symbol: symbol, Size: core.Points(size),
 			Hovered: func() bool { return false },
 		}
 	})
-	handle := objc.ID(view.Handle())
-	handle.Send(sel("setAccessibilityElement:"), false)
-	setFrame(handle, 0, 0, fileRowIconSize, fileRowIconSize)
-	icon.Send(sel("addSubview:"), handle)
-	fileKindIcons[icon] = fileKindIcon{symbol: symbol, view: view}
+	return view
 }
 
 func clearFileKindIcon(icon objc.ID) {

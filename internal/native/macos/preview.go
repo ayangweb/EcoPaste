@@ -4,8 +4,6 @@ package macos
 
 import (
 	"math"
-	"strings"
-	"unicode/utf16"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -157,7 +155,9 @@ func (p *Panel) buildPreviewContent() {
 	// inset above provides the left/right content padding without shrinking it.
 	p.previewScroll = newPopoverContentScrollView()
 	p.previewScroll.Send(sel("setDocumentView:"), p.previewText)
-	p.previewText.Send(sel("release"))
+	// NSScrollView releases its document view when setDocumentView: replaces
+	// it. Keep the panel's own retain so the text view survives switching to
+	// the file list and can be restored later.
 
 	p.previewImage = objc.ID(class("NSImageView")).Send(sel("new"))
 	p.previewImage.Send(sel("setImageScaling:"), int64(3))
@@ -172,6 +172,7 @@ func (p *Panel) buildPreviewContent() {
 	p.preview.Send(sel("addSubview:"), p.previewImage)
 	p.previewScroll.Send(sel("release"))
 	p.previewImage.Send(sel("release"))
+	p.buildFilePreview()
 }
 
 func (p *Panel) setPreview(content presentation.PreviewContent) {
@@ -219,6 +220,7 @@ func (p *Panel) setPreview(content presentation.PreviewContent) {
 }
 
 func (p *Panel) clearPreviewContent() {
+	p.clearFilePreviewContent()
 	p.previewImage.Send(sel("setImage:"), objc.ID(0))
 	p.previewImageSize = CGSize{}
 	p.previewText.Send(sel("setString:"), nsString(""))
@@ -248,6 +250,13 @@ func (p *Panel) setPreviewImage(image objc.ID, width, height float64, meta strin
 }
 
 func (p *Panel) setTextPreview(content presentation.PreviewContent, attr objc.ID) {
+	if previewShowsFileList(content) {
+		p.setFilePreviewContent(content.FileList.Files, content.FileList.Note)
+		p.previewText.Send(sel("setString:"), nsString(""))
+		p.previewScroll.Send(sel("setDocumentView:"), p.previewFileList)
+		return
+	}
+	p.clearFilePreviewContent()
 	if attr != 0 {
 		if storage := p.previewText.Send(sel("textStorage")); storage != 0 {
 			storage.Send(sel("setAttributedString:"), attr)
@@ -257,10 +266,6 @@ func (p *Panel) setTextPreview(content presentation.PreviewContent, attr objc.ID
 	}
 	if content.Text == "" {
 		p.previewText.Send(sel("setString:"), nsString(""))
-		return
-	}
-	if content.Kind == "files" {
-		p.setFilePreviewText(content.Text)
 		return
 	}
 	// Build plain preview text with the same type scale and line spacing the
@@ -281,55 +286,6 @@ func (p *Panel) setTextPreview(content presentation.PreviewContent, attr objc.ID
 		plainText.Send(sel("release"))
 	}
 	p.previewText.Send(sel("scrollRangeToVisible:"), NSRange{})
-}
-
-// setFilePreviewText renders a file list with a clear hierarchy: the file name
-// line uses the primary label at body size, while each path line drops to the
-// secondary color at a smaller size. It avoids cards, icons or bullets so the
-// list stays as light as the rest of the preview.
-func (p *Panel) setFilePreviewText(text string) {
-	paragraph := previewParagraphStyle()
-	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
-	attributes.Send(sel("setObject:forKey:"), systemFont(previewTextFontSize), nsString("NSFont"))
-	attributes.Send(sel("setObject:forKey:"), objc.ID(classNSColor).Send(sel("labelColor")), nsString("NSColor"))
-	attributes.Send(sel("setObject:forKey:"), paragraph, nsString("NSParagraphStyle"))
-	paragraph.Send(sel("release"))
-	result := objc.ID(class("NSMutableAttributedString")).Send(sel("alloc")).
-		Send(sel("initWithString:attributes:"), nsString(text), attributes)
-	pathAttributes := attributes.Send(sel("mutableCopy"))
-	pathAttributes.Send(sel("setObject:forKey:"), systemFont(previewMetaFontSize), nsString("NSFont"))
-	pathAttributes.Send(sel("setObject:forKey:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")), nsString("NSColor"))
-	textLength := uint64(send[uint](result, sel("length")))
-	var offset uint64
-	for line := range strings.SplitSeq(text, "\n") {
-		var length uint64
-		for _, character := range line {
-			length += uint64(utf16.RuneLen(character))
-		}
-		if isPreviewPathLine(line) {
-			span := length
-			// The per-line style also covers its newline. AppKit ranges count
-			// UTF-16 units, including both halves of supplementary characters.
-			if offset+span < textLength {
-				span++
-			}
-			result.Send(sel("addAttributes:range:"), pathAttributes, NSRange{Location: offset, Length: span})
-		}
-		offset += length + 1
-	}
-	pathAttributes.Send(sel("release"))
-	if storage := p.previewText.Send(sel("textStorage")); storage != 0 {
-		storage.Send(sel("setAttributedString:"), result)
-	}
-	result.Send(sel("release"))
-	p.previewText.Send(sel("scrollRangeToVisible:"), NSRange{})
-}
-
-// isPreviewPathLine reports whether a file-list line is a filesystem path
-// rather than the name/detail headline.
-func isPreviewPathLine(line string) bool {
-	trimmed := strings.TrimSpace(line)
-	return strings.HasPrefix(trimmed, "/") || strings.HasPrefix(trimmed, "~")
 }
 
 // previewParagraphStyle is the shared line rhythm for plain preview text.
@@ -390,6 +346,10 @@ func previewSizeWithAttributedText(content presentation.PreviewContent, image ob
 			return width, height
 		}
 	}
+	if previewShowsFileList(content) {
+		bodyHeight := previewFileListHeight(len(content.FileList.Files), content.FileList.Note != "")
+		return previewWidth, min(max(chrome+bodyHeight, previewMinHeight), maxHeight)
+	}
 	bodyHeight := previewTextHeight(content, text)
 	return previewWidth, min(max(chrome+bodyHeight, previewMinHeight), maxHeight)
 }
@@ -441,6 +401,9 @@ func layoutPreview(p *Panel, content presentation.PreviewContent, width, height 
 		contentHeight = 0
 	}
 	layoutPopoverContentScroll(p.previewScroll, contentY, width, contentHeight)
+	if previewShowsFileList(content) {
+		p.layoutFilePreview(content, width, contentHeight)
+	}
 	setFrame(p.previewImage,
 		(width-p.previewImageSize.Width)/2,
 		contentY+(contentHeight-p.previewImageSize.Height)/2,

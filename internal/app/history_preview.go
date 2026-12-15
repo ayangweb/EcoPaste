@@ -27,7 +27,7 @@ func (m *historyModel) Preview(ctx context.Context, id string) (presentation.His
 	case database.KindImage:
 		m.fillImagePreview(&preview, item)
 	case database.KindFiles:
-		fillFilesPreview(&preview, item)
+		m.fillFilesPreview(ctx, &preview, item)
 	default:
 		preview.Meta = previewMeta(item, "")
 		fillTextPreview(&preview, item, redact)
@@ -45,12 +45,31 @@ func (m *historyModel) fillImagePreview(preview *presentation.HistoryPreview, it
 	preview.ImagePath = m.runtime.images.OriginPath(item.Content)
 }
 
-func fillFilesPreview(preview *presentation.HistoryPreview, item *database.Item) {
+func (m *historyModel) fillFilesPreview(ctx context.Context, preview *presentation.HistoryPreview, item *database.Item) {
 	files := clipboard.DecodeFiles(item.Content)
 	entries := describeFileEntries(files, item.FileTypes, filePreviewEntryLimit)
 	preview.Title = i18n.T(i18n.PreviewTitleFiles)
 	preview.Meta = previewMeta(item, fileSummary(entries, len(files)))
 	preview.Text = filePreviewText(entries, len(files))
+	fileList := &presentation.FilePreviewList{Files: make([]presentation.HistoryFile, 0, len(entries))}
+	for _, entry := range entries {
+		file := presentation.HistoryFile{
+			Name:    entry.Name,
+			Path:    entry.Path,
+			Detail:  fileEntryDetail(entry),
+			IsDir:   entry.IsDir,
+			IsImage: entry.IsImage,
+			Missing: !entry.Exists,
+		}
+		if m.runtime.fileIconCache != nil {
+			file.IconPath = m.runtime.fileIconCache.Path(ctx, entry.Path, entry.IsDir)
+		}
+		fileList.Files = append(fileList.Files, file)
+	}
+	if len(entries) < len(files) {
+		fileList.Note = i18n.Tf(i18n.FilePreviewTruncated, len(entries), len(files))
+	}
+	preview.FileList = fileList
 	if len(entries) != 1 || !entries[0].IsImage {
 		return
 	}

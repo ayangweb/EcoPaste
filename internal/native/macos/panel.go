@@ -85,6 +85,9 @@ type Panel struct {
 	previewScroll      objc.ID
 	previewImage       objc.ID
 	previewImageSize   CGSize
+	previewFileList    objc.ID
+	previewFileNote    objc.ID
+	previewFileRows    []previewFileRow
 	previewAnchorHide  bool
 	previewClosing     bool
 	previewPending     presentation.PreviewContent

@@ -196,6 +196,7 @@ func (a *itemActions) showPreview(id string) {
 				RichText:   content.RichText,
 				RichFormat: content.RichFormat,
 				ImagePath:  content.ImagePath,
+				FileList:   content.FileList,
 			})
 		})
 	}()

@@ -313,12 +313,16 @@ func TestItemActionsPastePermissionFailureOffersRecovery(t *testing.T) {
 }
 
 func TestItemActionsPreviewPublishesEnabledContent(t *testing.T) {
-	model := &stubHistoryModel{preview: presentation.HistoryPreview{Enabled: true, Title: "hello", Text: "body"}}
+	fileList := &presentation.FilePreviewList{Files: []presentation.HistoryFile{{Name: "notes.txt", Path: "/tmp/notes.txt", Detail: "TXT · 5 B"}}}
+	model := &stubHistoryModel{preview: presentation.HistoryPreview{Enabled: true, Title: "hello", Text: "body", FileList: fileList}}
 	h := newActionsHarness(t, model)
 	h.actions.showPreview("1")
 	h.waitSettled(t)
 	content := h.preview.GetUntracked()
 	if !content.Active || content.Title != "hello" || content.Text != "body" {
 		t.Errorf("preview = %+v", content)
+	}
+	if content.FileList != fileList {
+		t.Errorf("preview file list was not published: %+v", content.FileList)
 	}
 }

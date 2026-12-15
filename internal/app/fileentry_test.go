@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -150,6 +151,17 @@ func TestFilePreviewListMarksMissingEntries(t *testing.T) {
 	if preview.Title != i18n.T(i18n.PreviewTitleFiles) || !strings.Contains(preview.Meta, "2 项 · 1 项已丢失") {
 		t.Errorf("preview = %+v", preview)
 	}
+	if preview.FileList == nil || len(preview.FileList.Files) != 2 {
+		t.Fatalf("preview file list = %+v", preview.FileList)
+	}
+	if file := preview.FileList.Files[0]; file.Name != "notes.txt" || file.Path != textPath ||
+		file.Detail != "TXT · 5 B" || file.Missing {
+		t.Errorf("first preview file = %+v", file)
+	}
+	if file := preview.FileList.Files[1]; file.Name != "gone.txt" || file.Path != missingPath ||
+		file.Detail != "已丢失" || !file.Missing {
+		t.Errorf("missing preview file = %+v", file)
+	}
 	for _, want := range []string{"notes.txt", textPath, "TXT · 5 B", missingPath, "已丢失"} {
 		if !strings.Contains(preview.Text, want) {
 			t.Errorf("preview text missing %q:\n%s", want, preview.Text)
@@ -173,6 +185,51 @@ func TestFilePreviewSingleNonImage(t *testing.T) {
 	}
 	if !strings.Contains(preview.Text, textPath) || !strings.Contains(preview.Text, "TXT · 5 B") {
 		t.Errorf("preview text = %q", preview.Text)
+	}
+	if preview.FileList == nil || len(preview.FileList.Files) != 1 ||
+		preview.FileList.Files[0].Name != "notes.txt" || preview.FileList.Files[0].Detail != "TXT · 5 B" {
+		t.Errorf("preview file list = %+v", preview.FileList)
+	}
+}
+
+func TestFilePreviewFileListCarriesCachedIcon(t *testing.T) {
+	root := t.TempDir()
+	textPath := filepath.Join(root, "notes.txt")
+	if err := os.WriteFile(textPath, []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	model, id := filePreviewModel(t, []string{textPath}, "f")
+	cache := newFileIconCache(model.runtime.db, storage.NewFileIconStore(filepath.Join(root, "resources")))
+	cache.load = func(string) []byte { return testPNG(t) }
+	model.runtime.fileIconCache = cache
+
+	preview, err := model.Preview(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.FileList == nil || len(preview.FileList.Files) != 1 || preview.FileList.Files[0].IconPath == "" {
+		t.Fatalf("preview file list = %+v, want a cached file icon", preview.FileList)
+	}
+}
+
+func TestFilePreviewFileListMarksTruncatedTail(t *testing.T) {
+	root := t.TempDir()
+	paths := make([]string, filePreviewEntryLimit+2)
+	for index := range paths {
+		paths[index] = filepath.Join(root, fmt.Sprintf("%d.txt", index))
+	}
+	types := strings.Repeat("f,", len(paths)-1) + "f"
+	model, id := filePreviewModel(t, paths, types)
+
+	preview, err := model.Preview(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.FileList == nil || len(preview.FileList.Files) != filePreviewEntryLimit {
+		t.Fatalf("preview file list length = %d", len(preview.FileList.Files))
+	}
+	if want := i18n.Tf(i18n.FilePreviewTruncated, filePreviewEntryLimit, len(paths)); preview.FileList.Note != want {
+		t.Errorf("preview file note = %q, want %q", preview.FileList.Note, want)
 	}
 }
 

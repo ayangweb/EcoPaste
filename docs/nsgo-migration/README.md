@@ -35,6 +35,7 @@
 | [21-hot-data-reload.md](./21-hot-data-reload.md) | 备份导入与数据目录切换的进程内热切换、连接重建、缓存刷新与验证 |
 | [22-history-storage-limit.md](./22-history-storage-limit.md) | 历史记录存储空间上限的容量口径、清理策略、配置与验证 |
 | [23-clipboard-sounds.md](./23-clipboard-sounds.md) | 复制与粘贴音效的触发时机、资源授权、自定义文件和验收记录 |
+| [24-file-preview-presentation.md](./24-file-preview-presentation.md) | 文件预览的图标 + 文件名展示、路径辅助信息与验证 |
 
 ## 证据来源
 

@@ -6,10 +6,18 @@ import "time"
 // HistoryFile is one file entry a files card lists on its own line.
 type HistoryFile struct {
 	Name     string
+	Path     string
+	Detail   string
 	IconPath string
 	IsDir    bool
 	IsImage  bool
 	Missing  bool
+}
+
+// FilePreviewList is the structured body of a file preview.
+type FilePreviewList struct {
+	Files []HistoryFile
+	Note  string
 }
 
 // HistoryRow is one history card ready for presentation.
@@ -57,6 +65,7 @@ type PreviewContent struct {
 	RichText   string
 	RichFormat string
 	ImagePath  string
+	FileList   *FilePreviewList
 }
 
 // NoteSave is the note editor's save event.
@@ -147,6 +156,7 @@ type HistoryPreview struct {
 	RichText            string
 	RichFormat          string
 	ImagePath           string
+	FileList            *FilePreviewList
 	NeedsFullDiskAccess bool
 }
 

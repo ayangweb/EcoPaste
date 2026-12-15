@@ -4,30 +4,31 @@ package macos
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
-func BenchmarkFilePreviewText(b *testing.B) {
+func BenchmarkFilePreviewList(b *testing.B) {
 	for _, count := range []int{1, 64} {
 		b.Run(fmt.Sprintf("%d_files", count), func(b *testing.B) {
-			var text strings.Builder
-			for index := range count {
-				fmt.Fprintf(&text, "文件😀-%d.txt · TXT · 24 B\n/Users/demo/Documents/文件😀-%d.txt\n\n", index, index)
+			files := make([]presentation.HistoryFile, count)
+			for index := range files {
+				files[index] = presentation.HistoryFile{
+					Name:   fmt.Sprintf("文件😀-%d.txt", index),
+					Path:   fmt.Sprintf("/Users/demo/Documents/文件😀-%d.txt", index),
+					Detail: "TXT · 24 B",
+				}
 			}
-			input := strings.TrimRight(text.String(), "\n")
-			b.ReportAllocs()
 			onMain(func() {
 				pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 				defer pool.Send(sel("drain"))
-				view := objc.ID(class("NSTextView")).Send(sel("new"))
-				defer view.Send(sel("release"))
-				panel := &Panel{previewText: view}
+				panel := NewPanel(nil).(*Panel)
+				defer panel.Close()
 				for b.Loop() {
 					iteration := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
-					panel.setFilePreviewText(input)
+					panel.setFilePreviewContent(files, "")
 					iteration.Send(sel("drain"))
 				}
 			})

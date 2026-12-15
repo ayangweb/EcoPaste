@@ -234,22 +234,6 @@ func TestPreviewSizeReservesMetaHeader(t *testing.T) {
 	}
 }
 
-func TestIsPreviewPathLine(t *testing.T) {
-	cases := map[string]bool{
-		"/Users/demo/file.pdf":      true,
-		"  /tmp/photo.heic":         true,
-		"~/Documents/notes.txt":     true,
-		"report.pdf · PDF · 2.4 MB": false,
-		"":                          false,
-		"relative/path.txt":         false,
-	}
-	for line, want := range cases {
-		if got := isPreviewPathLine(line); got != want {
-			t.Errorf("isPreviewPathLine(%q) = %v, want %v", line, got, want)
-		}
-	}
-}
-
 // TestPreviewScrollKeepsScrollerAtEdge locks in the scroll layout rule: the
 // scroll view spans the full popover width so its scroller hugs the right edge,
 // while horizontal padding lives in the text view's inset instead of shrinking
