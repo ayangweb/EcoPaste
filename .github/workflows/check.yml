@@ -1,10 +1,14 @@
 name: Check
 
 on:
-  push:
-    branches: [master, refactor/nsgo-migration]
   pull_request:
     branches: [master]
+    # Documentation-only changes do not need the macOS check.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+      - "NOTICE"
 
 permissions:
   contents: read
