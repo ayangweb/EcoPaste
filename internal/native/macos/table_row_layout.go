@@ -75,7 +75,7 @@ func rowColorTextInset() float64 {
 // color marker. Measurement and layout share this so cached wrapped heights
 // match the frame the marker leaves for the title.
 func rowTextContentWidth(row presentation.HistoryRow, width float64) float64 {
-	if _, ok := rowColorSwatch(row); !ok {
+	if _, ok := rowSwatchFor(row); !ok {
 		return width
 	}
 	if width -= rowColorTextInset(); width < 40 {

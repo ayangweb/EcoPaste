@@ -16,7 +16,8 @@ type rowColor struct {
 }
 
 // parseRowColor parses the solid CSS colors the clipboard classifier accepts.
-// Gradients and newer color spaces have no compact AppKit equivalent, so they
+// Gradients are parsed by parseRowGradient instead; the newer color spaces
+// (lab, oklch, color-mix and friends) have no compact AppKit equivalent and
 // fall back to the row's type label without a swatch.
 func parseRowColor(value string) (rowColor, bool) {
 	value = strings.TrimSpace(value)
@@ -31,6 +32,8 @@ func parseRowColor(value string) (rowColor, bool) {
 		return parseRGBRowColor(value)
 	case strings.HasPrefix(lower, "hsl("), strings.HasPrefix(lower, "hsla("):
 		return parseHSLRowColor(value)
+	case strings.HasPrefix(lower, "hwb("):
+		return parseHWBRowColor(value)
 	default:
 		return rowColor{}, false
 	}
@@ -216,6 +219,37 @@ func parseHSLRowColor(value string) (rowColor, bool) {
 	return rowColor{Red: red, Green: green, Blue: blue, Alpha: alpha}, true
 }
 
+func parseHWBRowColor(value string) (rowColor, bool) {
+	body, ok := colorFunctionBody(value, "hwb")
+	if !ok {
+		return rowColor{}, false
+	}
+	args, alphaText, ok := colorFunctionArgs(body)
+	if !ok || len(args) != 3 {
+		return rowColor{}, false
+	}
+	hue, ok := parseHue(args[0])
+	if !ok {
+		return rowColor{}, false
+	}
+	whiteness, ok := parsePercentage(args[1])
+	if !ok {
+		return rowColor{}, false
+	}
+	blackness, ok := parsePercentage(args[2])
+	if !ok {
+		return rowColor{}, false
+	}
+	alpha := 1.0
+	if alphaText != "" {
+		if alpha, ok = parseAlphaComponent(alphaText); !ok {
+			return rowColor{}, false
+		}
+	}
+	red, green, blue := hwbToRGB(hue, whiteness, blackness)
+	return rowColor{Red: red, Green: green, Blue: blue, Alpha: alpha}, true
+}
+
 func parseHue(value string) (float64, bool) {
 	value = strings.ToLower(strings.TrimSpace(value))
 	multiplier := 1.0
@@ -288,6 +322,18 @@ func hslToRGB(hue, saturation, lightness float64) (float64, float64, float64) {
 	return hueChannel(first, second, hue+1.0/3.0),
 		hueChannel(first, second, hue),
 		hueChannel(first, second, hue-1.0/3.0)
+}
+
+// hwbToRGB mixes whiteness and blackness over the fully saturated hue. Once
+// they cover the full range the hue disappears and only their ratio remains.
+func hwbToRGB(hue, whiteness, blackness float64) (float64, float64, float64) {
+	red, green, blue := hslToRGB(hue, 1, 0.5)
+	if total := whiteness + blackness; total >= 1 {
+		gray := whiteness / total
+		return gray, gray, gray
+	}
+	scale := 1 - whiteness - blackness
+	return red*scale + whiteness, green*scale + whiteness, blue*scale + whiteness
 }
 
 func hueChannel(first, second, hue float64) float64 {

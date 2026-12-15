@@ -26,7 +26,7 @@ var (
 	colorSwatchViewClass objc.Class
 	colorSwatchViewsOnce sync.Once
 	colorSwatchViewsErr  error
-	colorSwatchColors    sync.Map // objc.ID -> rowColor
+	colorSwatchValues    sync.Map // objc.ID -> rowSwatch
 
 	associatedRowColorSwatchKey byte
 )
@@ -36,7 +36,7 @@ func registerColorSwatchViewClass() error {
 		colorSwatchViewClass, colorSwatchViewsErr = objc.RegisterClass("EcoPasteColorSwatchView", class("NSView"), nil, nil,
 			[]objc.MethodDef{
 				{Cmd: sel("dealloc"), Fn: func(self objc.ID, cmd objc.SEL) {
-					colorSwatchColors.Delete(self)
+					colorSwatchValues.Delete(self)
 					sendSuper[objc.ID](self, colorSwatchViewClass, cmd)
 				}},
 				{Cmd: sel("drawRect:"), Fn: drawRowColorSwatch},
@@ -60,32 +60,46 @@ func rowColorSwatchView(cell objc.ID) objc.ID {
 	return objc.ID(objcGetAssociatedObject(uintptr(cell), uintptr(unsafe.Pointer(&associatedRowColorSwatchKey))))
 }
 
-func setRowColorSwatch(view objc.ID, color rowColor) {
-	colorSwatchColors.Store(view, color)
+func setRowSwatch(view objc.ID, swatch rowSwatch) {
+	colorSwatchValues.Store(view, swatch)
 	view.Send(sel("setNeedsDisplay:"), true)
 }
 
-func rowColorSwatchColor(view objc.ID) (rowColor, bool) {
-	value, ok := colorSwatchColors.Load(view)
+func rowSwatchValue(view objc.ID) (rowSwatch, bool) {
+	value, ok := colorSwatchValues.Load(view)
 	if !ok {
-		return rowColor{}, false
+		return rowSwatch{}, false
 	}
-	return value.(rowColor), true
+	return value.(rowSwatch), true
 }
 
 func clearRowColorSwatch(view objc.ID) {
-	colorSwatchColors.Delete(view)
+	colorSwatchValues.Delete(view)
 	view.Send(sel("setNeedsDisplay:"), true)
 }
 
-// rowColorSwatch resolves the marker color of a row whose title still shows
-// the copied color. Four-digit hex carries an alpha channel, so a value like
-// #1490 is a fully transparent color and still deserves a marker.
-func rowColorSwatch(row presentation.HistoryRow) (rowColor, bool) {
+// rowSwatch is one parsed marker: a solid color or a native gradient. The
+// zero value is empty, so callers only need the boolean to decide whether the
+// row carries a marker.
+type rowSwatch struct {
+	color    rowColor
+	gradient *rowGradient
+}
+
+// rowSwatchFor resolves the marker of a row whose title still shows the copied
+// value. Four-digit hex carries an alpha channel, so a value like #1490 is a
+// fully transparent color and still deserves a marker.
+func rowSwatchFor(row presentation.HistoryRow) (rowSwatch, bool) {
 	if row.SubKind != "color" {
-		return rowColor{}, false
+		return rowSwatch{}, false
 	}
-	return parseRowColor(row.Title)
+	if color, ok := parseRowColor(row.Title); ok {
+		return rowSwatch{color: color}, true
+	}
+	if gradient, ok := parseRowGradient(row.Title); ok {
+		return rowSwatch{gradient: &gradient}, true
+	}
+	return rowSwatch{}, false
 }
 
 // applyColorSwatch shows the inline color marker copied from the panel's
@@ -101,23 +115,28 @@ func applyColorSwatch(cell objc.ID, row presentation.HistoryRow, visible bool) b
 		swatch.Send(sel("setHidden:"), true)
 		return false
 	}
-	color, ok := rowColorSwatch(row)
+	value, ok := rowSwatchFor(row)
 	if !ok {
 		clearRowColorSwatch(swatch)
 		swatch.Send(sel("setHidden:"), true)
 		return false
 	}
-	setRowColorSwatch(swatch, color)
+	setRowSwatch(swatch, value)
 	swatch.Send(sel("setHidden:"), false)
 	return true
 }
 
 func drawRowColorSwatch(self objc.ID, _ objc.SEL, _ CGRect) {
-	color, ok := rowColorSwatchColor(self)
+	swatch, ok := rowSwatchValue(self)
 	if !ok {
 		return
 	}
 	rect := bounds(self)
+	if swatch.gradient != nil {
+		drawRowGradientSwatch(rect, *swatch.gradient)
+		return
+	}
+	color := swatch.color
 	// A translucent color is painted over a checkerboard, so its alpha stays
 	// readable and a fully transparent color still fills the marker.
 	if color.Alpha < 1 {
@@ -165,6 +184,60 @@ func drawRowColorChecks(rect CGRect) {
 		}
 	}
 	objc.ID(class("NSGraphicsContext")).Send(sel("restoreGraphicsState"))
+}
+
+// drawRowGradientSwatch paints a gradient into the same two stacked circles
+// the solid path uses: a half-opacity disc under a full-opacity core. Both
+// circles draw the gradient over the same rect, so only the opacity steps at
+// the ring and the color stays continuous.
+func drawRowGradientSwatch(rect CGRect, gradient rowGradient) {
+	if rect.Size.Width <= 0 || rect.Size.Height <= 0 || len(gradient.stops) < 2 {
+		return
+	}
+	for _, stop := range gradient.stops {
+		if stop.Alpha < 1 {
+			drawRowColorChecks(rect)
+			break
+		}
+	}
+	inner := CGRect{
+		Origin: CGPoint{X: rect.Origin.X + historyRowColorSwatchRing, Y: rect.Origin.Y + historyRowColorSwatchRing},
+		Size: CGSize{
+			Width:  rect.Size.Width - 2*historyRowColorSwatchRing,
+			Height: rect.Size.Height - 2*historyRowColorSwatchRing,
+		},
+	}
+	drawRowGradientCircle(rect, rect, gradient, 0.5)
+	drawRowGradientCircle(inner, rect, gradient, 1)
+}
+
+// drawRowGradientCircle clips to mark and draws the gradient over draw, with
+// every stop's alpha scaled by alphaScale.
+func drawRowGradientCircle(mark, draw CGRect, gradient rowGradient, alphaScale float64) {
+	colors := objc.ID(class("NSMutableArray")).Send(sel("array"))
+	for _, stop := range gradient.stops {
+		colors.Send(sel("addObject:"), objc.ID(classNSColor).Send(sel("colorWithSRGBRed:green:blue:alpha:"),
+			stop.Red, stop.Green, stop.Blue, stop.Alpha*alphaScale))
+	}
+	native := objc.ID(class("NSGradient")).Send(sel("alloc")).Send(sel("initWithColors:"), colors)
+	if native == 0 {
+		return
+	}
+	defer native.Send(sel("release"))
+	objc.ID(class("NSGraphicsContext")).Send(sel("saveGraphicsState"))
+	defer objc.ID(class("NSGraphicsContext")).Send(sel("restoreGraphicsState"))
+	objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithOvalInRect:"), mark).Send(sel("addClip"))
+	if gradient.kind == gradientRadial {
+		// NSGradient measures the relative center from the middle of the
+		// rect with the AppKit y axis pointing up; CSS measures it from the
+		// top-left corner with y pointing down.
+		native.Send(sel("drawInRect:relativeCenterPosition:"), draw,
+			CGPoint{X: 2*gradient.centerX - 1, Y: 1 - 2*gradient.centerY})
+		return
+	}
+	// NSGradient angles are counterclockwise from the x axis; CSS angles are
+	// clockwise from up.
+	native.Send(sel("drawInRect:angle:"), draw, 90-gradient.angle)
 }
 
 func drawRowColorCircle(rect CGRect, color rowColor, alpha float64) {
