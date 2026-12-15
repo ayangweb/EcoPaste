@@ -14,6 +14,12 @@ const (
 	historyRowColorSwatchSize = 20.0
 	historyRowColorSwatchGap  = 8.0
 	historyRowColorSwatchRing = 2.0
+
+	// colorSwatchCheckSize, colorSwatchCheckBase and colorSwatchCheckTone
+	// shape the transparency checkerboard behind translucent colors.
+	colorSwatchCheckSize = 4.0
+	colorSwatchCheckBase = 0.10
+	colorSwatchCheckTone = 0.28
 )
 
 var (
@@ -72,6 +78,16 @@ func clearRowColorSwatch(view objc.ID) {
 	view.Send(sel("setNeedsDisplay:"), true)
 }
 
+// rowColorSwatch resolves the marker color of a row whose title still shows
+// the copied color. Four-digit hex carries an alpha channel, so a value like
+// #1490 is a fully transparent color and still deserves a marker.
+func rowColorSwatch(row presentation.HistoryRow) (rowColor, bool) {
+	if row.SubKind != "color" {
+		return rowColor{}, false
+	}
+	return parseRowColor(row.Title)
+}
+
 // applyColorSwatch shows the inline color marker copied from the panel's
 // older implementation: a full-strength circle inside a half-opacity ring.
 // It returns whether the marker is visible for this row.
@@ -80,13 +96,13 @@ func applyColorSwatch(cell objc.ID, row presentation.HistoryRow, visible bool) b
 	if swatch == 0 {
 		return false
 	}
-	if !visible || row.SubKind != "color" {
+	if !visible {
 		clearRowColorSwatch(swatch)
 		swatch.Send(sel("setHidden:"), true)
 		return false
 	}
-	color, ok := parseRowColor(row.Title)
-	if !ok || color.Alpha <= 0 {
+	color, ok := rowColorSwatch(row)
+	if !ok {
 		clearRowColorSwatch(swatch)
 		swatch.Send(sel("setHidden:"), true)
 		return false
@@ -102,6 +118,11 @@ func drawRowColorSwatch(self objc.ID, _ objc.SEL, _ CGRect) {
 		return
 	}
 	rect := bounds(self)
+	// A translucent color is painted over a checkerboard, so its alpha stays
+	// readable and a fully transparent color still fills the marker.
+	if color.Alpha < 1 {
+		drawRowColorChecks(rect)
+	}
 	// The ring keeps the original color but at half opacity, matching the
 	// two stacked circles in the old UI.
 	drawRowColorCircle(rect, color, color.Alpha*0.5)
@@ -113,6 +134,37 @@ func drawRowColorSwatch(self objc.ID, _ objc.SEL, _ CGRect) {
 		},
 	}
 	drawRowColorCircle(inner, color, color.Alpha)
+}
+
+// drawRowColorChecks fills the circle with the transparency checkerboard used
+// by color pickers. Both tones derive from the label color, so light and dark
+// appearances get their own contrast without a second resource.
+func drawRowColorChecks(rect CGRect) {
+	if rect.Size.Width <= 0 || rect.Size.Height <= 0 {
+		return
+	}
+	oval := objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithOvalInRect:"), rect)
+	objc.ID(class("NSGraphicsContext")).Send(sel("saveGraphicsState"))
+	oval.Send(sel("addClip"))
+	objc.ID(classNSColor).Send(sel("labelColor")).Send(sel("colorWithAlphaComponent:"), colorSwatchCheckBase).Send(sel("setFill"))
+	objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithOvalInRect:"), rect).Send(sel("fill"))
+	objc.ID(classNSColor).Send(sel("labelColor")).Send(sel("colorWithAlphaComponent:"), colorSwatchCheckTone).Send(sel("setFill"))
+	for row := 0; float64(row)*colorSwatchCheckSize < rect.Size.Height; row++ {
+		for column := 0; float64(column)*colorSwatchCheckSize < rect.Size.Width; column++ {
+			if (row+column)%2 == 0 {
+				continue
+			}
+			square := CGRect{
+				Origin: CGPoint{
+					X: rect.Origin.X + float64(column)*colorSwatchCheckSize,
+					Y: rect.Origin.Y + float64(row)*colorSwatchCheckSize,
+				},
+				Size: CGSize{Width: colorSwatchCheckSize, Height: colorSwatchCheckSize},
+			}
+			objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithRect:"), square).Send(sel("fill"))
+		}
+	}
+	objc.ID(class("NSGraphicsContext")).Send(sel("restoreGraphicsState"))
 }
 
 func drawRowColorCircle(rect CGRect, color rowColor, alpha float64) {
