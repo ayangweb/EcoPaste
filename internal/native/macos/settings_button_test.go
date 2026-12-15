@@ -246,7 +246,7 @@ func TestSettingsButtonsUseSharedComponentAndVariants(t *testing.T) {
 			t.Fatalf("settings buttons = %d, want 12 page actions and 2 source apps", len(view.buttons))
 		}
 		want := map[settingsButtonVariant]int{
-			settingsButtonOutline:     7, // Change directory, Export, Import, Open, View, two app rules
+			settingsButtonOutline:     7, // Open and Change directory, Export, Import, View, two app rules
 			settingsButtonDestructive: 2, // Restore default, Clean
 			settingsButtonLink:        5, // Update check, Source, Feedback, Diagnostics, Logs
 		}
@@ -308,13 +308,7 @@ func TestSettingsButtonActionVariantsOnDataPage(t *testing.T) {
 		view, _ := newTestSettingsView(t)
 		readVariant := func(action string) settingsButtonVariant {
 			t.Helper()
-			for _, button := range view.buttons {
-				if button.Send(sel("action")) == objc.ID(sel(action)) {
-					return settingsButtonStateFor(t, button).variant
-				}
-			}
-			t.Fatalf("no button for %q", action)
-			return 0
+			return settingsButtonStateFor(t, settingsActionButton(t, view, action)).variant
 		}
 		if got := readVariant("exportBackupPressed:"); got != settingsButtonOutline {
 			t.Errorf("export variant = %d, want outline", got)
@@ -371,22 +365,29 @@ func TestSettingsButtonClicksDispatchActions(t *testing.T) {
 		defer pool.Send(sel("drain"))
 
 		view, changes := newTestSettingsView(t)
-		var export objc.ID
-		for _, button := range view.buttons {
-			if button.Send(sel("action")) == objc.ID(sel("exportBackupPressed:")) {
-				export = button
-				break
+		for action, path := range map[string]string{
+			"openDataDirPressed:":  "storage.open",
+			"exportBackupPressed:": "backup.export",
+		} {
+			button := settingsActionButton(t, view, action)
+			*changes = nil
+			button.Send(sel("performClick:"), objc.ID(0))
+			if len(*changes) != 1 || (*changes)[0].Path != path {
+				t.Errorf("%s emitted %+v, want %s", action, *changes, path)
 			}
 		}
-		if export == 0 {
-			t.Fatal("no export button")
-		}
-		*changes = nil
-		export.Send(sel("performClick:"), objc.ID(0))
-		if len(*changes) != 1 || (*changes)[0].Path != "backup.export" {
-			t.Errorf("export click emitted %+v, want backup.export", *changes)
-		}
 	})
+}
+
+func settingsActionButton(t *testing.T, view *SettingsView, action string) objc.ID {
+	t.Helper()
+	for _, button := range view.buttons {
+		if button.Send(sel("action")) == objc.ID(sel(action)) {
+			return button
+		}
+	}
+	t.Fatalf("no button for %q", action)
+	return 0
 }
 
 func settingsButtonFillAlpha(color objc.ID) float64 {

@@ -277,6 +277,7 @@ const (
 	SettingsThemeLight      = Key("settings.theme.light")
 	SettingsThemeDark       = Key("settings.theme.dark")
 	SettingsDataDir         = Key("settings.general.dataDir")
+	SettingsDataDirHint     = Key("settings.dataDir.hint")
 	SettingsStorage         = Key("settings.data.storage")
 	SettingsMaintenance     = Key("settings.data.maintenance")
 	SettingsStorageUsage    = Key("settings.data.usage")

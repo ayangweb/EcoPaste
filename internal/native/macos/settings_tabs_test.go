@@ -87,7 +87,7 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		if view.appsHost == 0 {
 			t.Error("clipboard category is missing source-app controls")
 		}
-		if view.dataDir == 0 || view.change == 0 || view.restore == 0 {
+		if view.dataDirHint == nil || view.restore == 0 {
 			t.Error("data category is missing storage controls")
 		}
 		if len(seen) != len(want) {

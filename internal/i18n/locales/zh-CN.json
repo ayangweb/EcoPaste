@@ -472,7 +472,7 @@
       "importHint": "从 .ecopastebak 文件恢复剪贴板历史、资源和设置，可选择合并到现有数据或覆盖全部数据。",
       "maintenance": "维护",
       "open": "打开",
-      "revealDataDir": "在访达中显示",
+      "revealDataDir": "在访达中打开数据目录",
       "storage": "存储位置",
       "usage": "存储用量",
       "view": "查看"
@@ -482,6 +482,7 @@
       "changeBody": "剪贴板历史、设置和资源会复制到所选目录，然后重新启动应用。原目录中的数据会保留。",
       "changeTitle": "更改数据目录？",
       "choose": "选择数据目录",
+      "hint": "剪贴板历史、设置和资源保存在此目录中。",
       "migrateRestart": "复制并重新启动",
       "restore": "恢复默认…",
       "restoreBody": "剪贴板历史、设置和资源会复制回默认目录，然后重新启动应用。默认目录中已有的内容会保留为备份。",

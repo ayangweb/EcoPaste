@@ -28,8 +28,7 @@ type SettingsView struct {
 	view                objc.ID
 	tabs                objc.ID
 	notices             *noticeHost
-	dataDir             objc.ID
-	change              objc.ID
+	dataDirHint         *settingsInfo
 	restore             objc.ID
 	accessibilityStatus objc.ID
 	fullDiskStatus      objc.ID
@@ -218,6 +217,9 @@ func (v *SettingsView) applyTab(name string) {
 		return
 	}
 	v.closeSourceAppRules()
+	if v.currentTab == "data" {
+		v.dataDirHint.hide()
+	}
 	v.tabs.Send(sel("selectTabViewItemWithIdentifier:"), nsString(name))
 	v.currentTab = name
 	v.resizeWindow(true)
@@ -292,9 +294,8 @@ func (v *SettingsView) shortcutRecorder(path string) *shortcutRecorder {
 // not reload or re-scroll unrelated regions.
 func (v *SettingsView) apply(values presentation.SettingsValues) {
 	prev := v.lastValues
-	if v.dataDir != 0 && prev.DataDir != values.DataDir {
-		v.dataDir.Send(sel("setStringValue:"), nsString(values.DataDir))
-		v.dataDir.Send(sel("setToolTip:"), nsString(values.DataDir))
+	if v.dataDirHint != nil && prev.DataDir != values.DataDir {
+		v.dataDirHint.setDetail(values.DataDir)
 	}
 	if v.restore != 0 && send[bool](v.restore, sel("isEnabled")) != values.CanRestoreDataDir {
 		v.restore.Send(sel("setEnabled:"), values.CanRestoreDataDir)
@@ -374,6 +375,5 @@ func (v *SettingsView) Close() {
 	v.closeShortcutRecorders()
 	v.closeSettingsInfoButtons()
 	v.closeSettingsButtons()
-	delete(settingsViews, v.change)
 	v.view.Send(sel("release"))
 }

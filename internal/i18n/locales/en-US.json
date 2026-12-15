@@ -472,7 +472,7 @@
       "importHint": "Restore clipboard history, resources, and settings from an .ecopastebak file, either merged into or overwriting the current data.",
       "maintenance": "Maintenance",
       "open": "Open",
-      "revealDataDir": "Show in Finder",
+      "revealDataDir": "Open Data Folder in Finder",
       "storage": "Storage Location",
       "usage": "Storage Usage",
       "view": "View"
@@ -482,8 +482,9 @@
       "changeBody": "Clipboard history, settings, and resources will be copied to the selected folder, then the app restarts. Data in the previous folder is kept.",
       "changeTitle": "Change the data folder?",
       "choose": "Choose Data Folder",
+      "hint": "EcoPaste stores your clipboard history, settings, and resources in this folder.",
       "migrateRestart": "Copy and Restart",
-      "restore": "Restore Default…",
+      "restore": "Use Default…",
       "restoreBody": "Clipboard history, settings, and resources will be copied back to the default folder, then the app restarts. Existing contents there are kept as a backup.",
       "restoreTitle": "Restore the default data folder?"
     },

@@ -17,23 +17,24 @@ const (
 	settingsInfoPadding     = popoverContentPadding
 	settingsInfoMinWidth    = 120.0
 	settingsInfoMaxWidth    = 260.0
+	settingsInfoDetailWidth = 312.0
+	settingsInfoDetailGap   = 6.0
 	settingsInfoMinHeight   = 40.0
 	settingsInfoBubbleSlack = 26.0
 	settingsInfoPopoverEdge = 3
 )
 
-// settingsInfo is one "?" hint button and the popover it reveals on hover.
-// The popover is laid out once and only re-measured when the language text
-// changes, because moving the content view on every show pushes it out of
-// the inset NSPopover applies to its content.
+// settingsInfo owns a hover hint. A hint with selectable detail can also
+// stay open on click so the pointer can move into the popover.
 type settingsInfo struct {
 	button     objc.ID
 	popover    objc.ID
 	controller objc.ID
 	view       objc.ID
 	label      objc.ID
+	detail     objc.ID
 	key        i18n.Key
-	text       string
+	pinned     bool
 	hover      transition
 }
 
@@ -60,7 +61,21 @@ func registerSettingsInfoTargets() {
 			{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 				if info := settingsInfos[self]; info != nil {
 					info.hover.setTarget(0)
-					info.hide()
+					if !info.pinned {
+						info.hide()
+					}
+				}
+			}},
+			{Cmd: sel("showDetails:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
+				if info := settingsInfos[self]; info != nil {
+					info.toggleDetails()
+				}
+			}},
+			// A new click can arrive before the previous close animation finishes.
+			{Cmd: sel("popoverWillClose:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
+				if info := settingsInfos[self]; info != nil {
+					info.pinned = false
+					self.Send(sel("setKeyEquivalent:"), nsString(""))
 				}
 			}},
 		})
@@ -70,7 +85,7 @@ func registerSettingsInfoTargets() {
 }
 
 // newSettingsInfoButton builds a borderless "?" button that owns its popover.
-func (v *SettingsView) newSettingsInfoButton(key i18n.Key) objc.ID {
+func (v *SettingsView) newSettingsInfoButton(key i18n.Key) *settingsInfo {
 	registerSettingsInfoOnce.Do(registerSettingsInfoTargets)
 	button := objc.ID(settingsInfoButtonClass).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{})
 	button.Send(sel("setBordered:"), false)
@@ -92,28 +107,25 @@ func (v *SettingsView) newSettingsInfoButton(key i18n.Key) objc.ID {
 	settingsInfos[button] = info
 	v.infoButtons = append(v.infoButtons, button)
 	v.bindText(func() {
-		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsInfoA11y)))
-		button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(key)))
 		info.hide()
+		info.layout()
 	})
-	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsInfoA11y)))
-	button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(key)))
-	return button
+	return info
 }
 
 // addInfoAfterText places a "?" immediately after a title label and keeps it
 // aligned whenever the title's translated width changes.
-func (v *SettingsView) addInfoAfterText(content objc.ID, x, centerY float64, title i18n.Key, font objc.ID, key i18n.Key) objc.ID {
-	button := v.newSettingsInfoButton(key)
-	content.Send(sel("addSubview:"), button)
+func (v *SettingsView) addInfoAfterText(content objc.ID, x, centerY float64, title i18n.Key, font objc.ID, key i18n.Key) *settingsInfo {
+	info := v.newSettingsInfoButton(key)
+	content.Send(sel("addSubview:"), info.button)
 	place := func() {
 		width := settingsTextWidth(i18n.T(title), font)
-		setFrame(button, x+width+settingsInfoButtonGap, centerY-settingsInfoButtonSize/2,
+		setFrame(info.button, x+width+settingsInfoButtonGap, centerY-settingsInfoButtonSize/2,
 			settingsInfoButtonSize, settingsInfoButtonSize)
 	}
 	place()
 	v.bindText(place)
-	return button
+	return info
 }
 
 func settingsInfoSymbol() objc.ID {
@@ -128,46 +140,90 @@ func settingsTextWidth(text string, font objc.ID) float64 {
 	return send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes).Width
 }
 
+func (i *settingsInfo) addLabel() objc.ID {
+	label := objc.ID(classNSTextField).Send(sel("wrappingLabelWithString:"), nsString(""))
+	label.Send(sel("setFont:"), systemFont(settingsInfoTextSize))
+	label.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("labelColor")))
+	label.Send(sel("setMaximumNumberOfLines:"), int64(0))
+	i.view.Send(sel("addSubview:"), label)
+	return label
+}
+
 func (i *settingsInfo) buildPopover() {
 	i.view = newPopoverContentView(settingsInfoMinWidth, settingsInfoMinHeight)
-	i.label = objc.ID(classNSTextField).Send(sel("wrappingLabelWithString:"), nsString(""))
-	i.label.Send(sel("setFont:"), systemFont(settingsInfoTextSize))
-	i.label.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("labelColor")))
-	i.label.Send(sel("setLineBreakMode:"), int64(0))
-	i.label.Send(sel("setMaximumNumberOfLines:"), int64(0))
-	i.view.Send(sel("addSubview:"), i.label)
-
+	i.label = i.addLabel()
 	i.controller = newPopoverController(i.view)
 	i.popover = objc.ID(class("NSPopover")).Send(sel("new"))
-	// Hover drives both show and close, so AppKit must not dismiss the
-	// popover on its own (a transient popover can close as soon as it takes
-	// key focus, making the hint appear intermittently).
+	// Hover-only hints own dismissal. Selectable details also close on outside clicks.
 	i.popover.Send(sel("setBehavior:"), int64(0))
 	i.popover.Send(sel("setAnimates:"), true)
 	i.popover.Send(sel("setContentViewController:"), i.controller)
 	i.layout()
 }
 
-// layout measures the hint text and sizes the popover once. The content
-// view must not be moved again for the same text on later shows.
+func (i *settingsInfo) setDetail(text string) {
+	if i.detail == 0 {
+		i.detail = i.addLabel()
+		i.detail.Send(sel("setSelectable:"), true)
+		i.label.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+		i.button.Send(sel("setRefusesFirstResponder:"), false)
+		i.button.Send(sel("setFocusRingType:"), int64(0))
+		i.button.Send(sel("setTarget:"), i.button)
+		i.button.Send(sel("setAction:"), sel("showDetails:"))
+		i.popover.Send(sel("setDelegate:"), i.button)
+		i.popover.Send(sel("setBehavior:"), int64(1))
+	}
+	i.detail.Send(sel("setStringValue:"), nsString(text))
+	i.layout()
+}
+
 func (i *settingsInfo) layout() {
 	text := i18n.T(i.key)
-	width, height := settingsInfoPopoverSize(text)
-	inner := popoverContentBounds(width, height, settingsInfoPadding)
 	i.label.Send(sel("setStringValue:"), nsString(text))
-	i.label.Send(sel("setPreferredMaxLayoutWidth:"), inner.Size.Width)
-	setFrame(i.label, inner.Origin.X, inner.Origin.Y, inner.Size.Width, inner.Size.Height)
-	setPopoverContentSize(i.popover, i.view, width, height)
-	i.text = text
+	width := settingsInfoPopoverWidth(text)
+	y := settingsInfoPadding
+	if i.detail != 0 {
+		detail := goString(i.detail.Send(sel("stringValue")))
+		i.detail.Send(sel("setHidden:"), detail == "")
+		if detail != "" {
+			width = settingsInfoDetailWidth
+			y += layoutInfoLabel(i.detail, y, width) + settingsInfoDetailGap
+			text += "\n" + detail
+		}
+	}
+	y += layoutInfoLabel(i.label, y, width)
+	setPopoverContentSize(i.popover, i.view, width, max(settingsInfoMinHeight, y+settingsInfoPadding))
+	i.button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsInfoA11y)))
+	i.button.Send(sel("setAccessibilityHelp:"), nsString(text))
+}
+
+func layoutInfoLabel(label objc.ID, y, width float64) float64 {
+	innerWidth := width - 2*settingsInfoPadding
+	label.Send(sel("setPreferredMaxLayoutWidth:"), innerWidth)
+	size := send[CGSize](label.Send(sel("cell")), sel("cellSizeForBounds:"),
+		CGRect{Size: CGSize{Width: innerWidth, Height: 1e6}})
+	height := math.Ceil(size.Height)
+	setFrame(label, settingsInfoPadding, y, innerWidth, height)
+	return height
+}
+
+func (i *settingsInfo) toggleDetails() {
+	if i.pinned {
+		i.hide()
+		return
+	}
+	i.show()
+	if send[bool](i.view.Send(sel("window")), sel("isVisible")) {
+		i.pinned = true
+		// The settings window keeps keyboard focus while the path is read.
+		i.button.Send(sel("setKeyEquivalent:"), nsString("\x1b"))
+		i.button.Send(sel("setKeyEquivalentModifierMask:"), uint64(0))
+	}
 }
 
 func (i *settingsInfo) show() {
-	if i.popover == 0 {
+	if i.popover == 0 || i.button.Send(sel("window")) == 0 {
 		return
-	}
-	if text := i18n.T(i.key); text != i.text {
-		i.hide()
-		i.layout()
 	}
 	// Always (re)anchor the popover. Guarding this on isShown drops hints
 	// when a previous close is still animating and isShown lags behind.
@@ -175,9 +231,15 @@ func (i *settingsInfo) show() {
 }
 
 func (i *settingsInfo) hide() {
-	if i.popover != 0 {
-		i.popover.Send(sel("close"))
+	if i.popover == 0 {
+		return
 	}
+	// A quick return to the button must be able to pin the hint immediately.
+	if i.detail != 0 && send[bool](i.popover, sel("animates")) {
+		i.popover.Send(sel("setAnimates:"), false)
+		defer i.popover.Send(sel("setAnimates:"), true)
+	}
+	i.popover.Send(sel("close"))
 }
 
 func (i *settingsInfo) close() {
@@ -195,32 +257,16 @@ func (i *settingsInfo) close() {
 		i.view.Send(sel("release"))
 		i.view = 0
 	}
-	// label is autoreleased and owned by view, so it must not be released here.
+	// The view owns both autoreleased labels.
 	i.label = 0
+	i.detail = 0
 }
 
-// settingsInfoPopoverSize sizes the popover to its copy, wrapping long text at
-// settingsInfoMaxWidth so the hint stays compact.
-func settingsInfoPopoverSize(text string) (float64, float64) {
-	attributes := objc.ID(class("NSDictionary")).Send(sel("dictionaryWithObject:forKey:"),
-		systemFont(settingsInfoTextSize), nsString("NSFont"))
-	single := send[CGSize](nsString(text), sel("sizeWithAttributes:"), attributes)
+func settingsInfoPopoverWidth(text string) float64 {
 	// NSPopover insets its content view, so leave extra room on top of the
 	// measured text to avoid clipping the last glyphs of a single line.
-	width := single.Width + 2*settingsInfoPadding + settingsInfoBubbleSlack
-	if width > settingsInfoMaxWidth {
-		width = settingsInfoMaxWidth
-	}
-	if width < settingsInfoMinWidth {
-		width = settingsInfoMinWidth
-	}
-	rect := send[CGRect](nsString(text), sel("boundingRectWithSize:options:attributes:"),
-		CGSize{Width: width - 2*settingsInfoPadding, Height: 1e6}, uint64(1|2), attributes)
-	height := math.Ceil(rect.Size.Height) + 2*settingsInfoPadding
-	if height < settingsInfoMinHeight {
-		height = settingsInfoMinHeight
-	}
-	return math.Ceil(width), height
+	width := settingsTextWidth(text, systemFont(settingsInfoTextSize)) + 2*settingsInfoPadding + settingsInfoBubbleSlack
+	return min(settingsInfoMaxWidth, max(settingsInfoMinWidth, math.Ceil(width)))
 }
 
 func (v *SettingsView) closeSettingsInfoButtons() {
