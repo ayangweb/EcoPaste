@@ -15,16 +15,16 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	}
 	model := newSettingsModel(store)
 	for path, value := range map[string]any{
-		"copyPlain":               true,
-		"history.retention":       "7d",
-		"sensitive.handling":      "show",
-		"window.position":         "remember",
-		"window.restoreSelection": false,
-		"content.confirmDelete":   false,
-		"content.autoPaste":       "singleClickCopy",
-		"display.density":         "compact",
-		"history.maxCount":        "500",
-		"sort":                    "createdAtDesc",
+		"content.copyPlain":         true,
+		"history.retention":         "7d",
+		"sensitive.handling":        "show",
+		"window.position":           "remember",
+		"window.clearFiltersOnOpen": true,
+		"content.confirmDelete":     false,
+		"content.autoPaste":         "singleClickCopy",
+		"display.density":           "compact",
+		"history.maxCount":          "500",
+		"content.sort":              "createdAtDesc",
 	} {
 		if err := model.Apply(path, value); err != nil {
 			t.Fatalf("apply %s: %v", path, err)
@@ -33,7 +33,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 
 	values := model.Load()
 	if !values.CopyPlain || values.Retention != "7d" || values.SecretHandling != "show" ||
-		values.WindowPosition != "remember" || values.RestoreSelection ||
+		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
 		values.Density != "compact" || values.MaxCount != 500 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
@@ -78,13 +78,13 @@ func TestSettingsModelSignalsListRefresh(t *testing.T) {
 		path  string
 		value any
 	}{
-		{"sort", "useCountDesc"},
+		{"content.sort", "useCountDesc"},
 		{"sensitive.handling", "skip"},
 		{"content.confirmDelete", false},
 		{"content.autoFavorite", true},
 		{"content.showOriginalPreview", false},
 		{"display.density", "comfortable"},
-		{"window.restoreSelection", false},
+		{"window.clearFiltersOnOpen", true},
 	} {
 		if err := model.Apply(change.path, change.value); err != nil {
 			t.Fatal(err)
@@ -324,18 +324,18 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"shortcuts.openPreference", "Command+Shift+J"},
 		{"appearance.theme", "dark"},
 		{"appearance.language", "en-US"},
-		{"copyThenHideWindow", true},
+		{"content.copyThenHideWindow", true},
 		{"capture.maxTextMb", "8"},
 		{"capture.maxImageMb", "200"},
-		{"sort", "createdAtDesc"},
+		{"content.sort", "createdAtDesc"},
 		{"window.position", "center"},
-		{"window.restoreSelection", false},
+		{"window.clearFiltersOnOpen", true},
 		{"display.density", "comfortable"},
 		{"content.autoPaste", "singleClickPaste"},
 		{"content.confirmDelete", false},
 		{"content.autoFavorite", true},
 		{"content.showOriginalPreview", false},
-		{"copyPlain", true},
+		{"content.copyPlain", true},
 		{"history.retention", "3d"},
 		{"history.maxCount", "10000"},
 		{"sensitive.handling", "skip"},
@@ -355,7 +355,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		snapshot.Clipboard.Capture.MaxImageMB != 200 ||
 		!snapshot.Clipboard.Content.AutoFavorite ||
 		snapshot.Clipboard.Content.ShowOriginalPreview ||
-		snapshot.Clipboard.Window.RestoreSelection ||
+		!snapshot.Clipboard.Window.ClearFiltersOnOpen ||
 		snapshot.Clipboard.Display.Density != settings.DensityComfortable ||
 		snapshot.Clipboard.History.Retention.Value != 3 ||
 		snapshot.Clipboard.History.MaxCount != 10000 ||

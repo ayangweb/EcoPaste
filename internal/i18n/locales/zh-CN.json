@@ -456,8 +456,9 @@
     },
     "capture": {
       "limits": "大小限制",
-      "maxText": "文本大小",
-      "maxImage": "图片大小"
+      "hint": "超过上限的文本或图片不会保存到历史记录。",
+      "maxText": "文本上限",
+      "maxImage": "图片上限"
     },
     "data": {
       "backupHint": "将剪贴板历史、资源和设置导出为 .ecopastebak 文件，或从备份恢复。",
@@ -468,6 +469,7 @@
       "import": "导入备份…",
       "maintenance": "维护",
       "open": "打开",
+      "revealDataDir": "在访达中显示",
       "storage": "存储位置",
       "usage": "存储用量",
       "view": "查看"
@@ -533,11 +535,11 @@
       "a11y": "显示说明"
     },
     "interaction": {
-      "intro": "鼠标左键操作在剪贴板面板中生效。自动粘贴需要辅助功能权限。",
+      "intro": "左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。",
       "autoFavorite": "保存备注后自动收藏",
       "showOriginal": "悬停显示原内容",
-      "mouseLeft": "鼠标左键",
-      "disabled": "禁用",
+      "clickAction": "左键操作",
+      "disabled": "无操作",
       "singleClickPaste": "单击粘贴",
       "doubleClickPaste": "双击粘贴",
       "singleClickCopy": "单击复制",
@@ -611,10 +613,9 @@
     },
     "window": {
       "openBehavior": "打开面板时",
-      "restoreSelection": "恢复上次筛选",
-      "hint": "设置重新打开面板时是否恢复上次筛选、回到顶部和清空搜索。",
-      "scrollTop": "滚动到顶部",
-      "searchClear": "清空搜索"
+      "clearFilters": "清空上次筛选",
+      "hint": "重新打开面板时保留上次的筛选、分组和搜索词；开启“清空上次筛选”后从“全部”和列表顶部开始。",
+      "scrollTop": "滚动到顶部"
     },
     "windowTitle": "设置"
   },

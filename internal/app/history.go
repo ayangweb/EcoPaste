@@ -143,7 +143,6 @@ func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
 			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
 			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
 			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
-			ClearOnHide: cfg.Search.ClearOnHide,
 		},
 		Display: displayOf(cfg),
 	}
@@ -159,18 +158,20 @@ func displayOf(cfg settings.Clipboard) presentation.PanelDisplay {
 	}
 }
 
-// OpenBehavior resolves whether the panel restores the collection and content
-// category selected when it was last closed.
+// OpenBehavior resolves whether the panel restores the collection, content
+// category, group and search selected when it was last closed. Clearing
+// filters starts a fresh view, so it returns to the top of the list as well.
 func (m *historyModel) OpenBehavior() presentation.HistoryOpenBehavior {
 	window := m.clipboardConfig().Window
-	if !window.RestoreSelection {
-		return presentation.HistoryOpenBehavior{ScrollTop: window.ScrollToTopOnOpen}
+	behavior := presentation.HistoryOpenBehavior{
+		ScrollTop: window.ScrollToTopOnOpen || window.ClearFiltersOnOpen,
 	}
-	return presentation.HistoryOpenBehavior{
-		ScrollTop: window.ScrollToTopOnOpen,
-		Filter:    "preserve",
-		GroupID:   "preserve",
+	if window.ClearFiltersOnOpen {
+		return behavior
 	}
+	behavior.Filter = "preserve"
+	behavior.GroupID = "preserve"
+	return behavior
 }
 
 func (m *historyModel) OpenSettings(tab string) {

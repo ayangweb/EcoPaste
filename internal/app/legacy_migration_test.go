@@ -111,7 +111,7 @@ func TestPrepareLegacyStorageMigratesSettingsAndDatabase(t *testing.T) {
 		snapshot.Clipboard.History.MaxCount != 100 {
 		t.Fatalf("history = %+v", snapshot.Clipboard.History)
 	}
-	if snapshot.Clipboard.Window.Position != settings.PositionCenter || snapshot.Clipboard.Window.RestoreSelection {
+	if snapshot.Clipboard.Window.Position != settings.PositionCenter || !snapshot.Clipboard.Window.ClearFiltersOnOpen {
 		t.Fatalf("window = %+v", snapshot.Clipboard.Window)
 	}
 

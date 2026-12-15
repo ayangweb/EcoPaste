@@ -18,9 +18,8 @@ type SettingsValues struct {
 	ConfirmDelete          bool
 	Sort                   string
 	WindowPosition         string
-	RestoreSelection       bool
+	ClearFiltersOnOpen     bool
 	ScrollToTopOnOpen      bool
-	SearchClear            bool
 	Density                string
 	SecretHandling         string
 	Retention              string

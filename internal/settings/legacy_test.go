@@ -64,7 +64,7 @@ func TestMigrateLegacyFile(t *testing.T) {
 		got.Clipboard.History.MaxCount != 200 {
 		t.Fatalf("history = %+v", got.Clipboard.History)
 	}
-	if got.Clipboard.Window.Position != PositionRemember || !got.Clipboard.Window.RestoreSelection {
+	if got.Clipboard.Window.Position != PositionRemember || got.Clipboard.Window.ClearFiltersOnOpen {
 		t.Fatalf("window = %+v", got.Clipboard.Window)
 	}
 }

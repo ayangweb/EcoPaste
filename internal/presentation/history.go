@@ -72,7 +72,6 @@ type PanelBehavior struct {
 	SingleClick bool
 	DoubleClick bool
 	Paste       bool
-	ClearOnHide bool
 }
 
 // GroupOption is one custom group in the panel toolbar and item menu.
@@ -166,3 +165,7 @@ type HistoryOpenBehavior struct {
 	Filter    string
 	GroupID   string
 }
+
+// ResetsView reports whether opening drops the previous browsing state: the
+// collection, content category, group and search all return to their defaults.
+func (o HistoryOpenBehavior) ResetsView() bool { return o.Filter != "preserve" }

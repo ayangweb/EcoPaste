@@ -69,7 +69,8 @@ func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 	if got.Clipboard.Display.Density != DensityStandard {
 		t.Errorf("density default lost: %q", got.Clipboard.Display.Density)
 	}
-	if got.Clipboard.Window.Position != PositionFollowCursor || !got.Clipboard.Window.RestoreSelection {
+	if got.Clipboard.Window.Position != PositionFollowCursor ||
+		got.Clipboard.Window.ClearFiltersOnOpen || got.Clipboard.Window.ScrollToTopOnOpen {
 		t.Errorf("window defaults lost: %+v", got.Clipboard.Window)
 	}
 }
@@ -115,7 +116,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 		`"autoStart"`,
 		`"confirmDelete"`,
 		`"density"`,
-		`"restoreSelection"`,
+		`"clearFiltersOnOpen"`,
 		`"handling"`,
 	} {
 		if !strings.Contains(string(data), key) {
@@ -210,7 +211,7 @@ func TestConcurrentUpdatesKeepCompleteSettings(t *testing.T) {
 		{"clipboard": map[string]any{"display": map[string]any{"density": "compact"}}},
 		{"clipboard": map[string]any{"content": map[string]any{"copyPlain": true}}},
 		{"clipboard": map[string]any{"sensitive": map[string]any{"handling": "skip"}}},
-		{"clipboard": map[string]any{"window": map[string]any{"restoreSelection": false}}},
+		{"clipboard": map[string]any{"window": map[string]any{"clearFiltersOnOpen": true}}},
 	}
 	var wg sync.WaitGroup
 	errs := make(chan error, len(patches))
@@ -234,7 +235,7 @@ func TestConcurrentUpdatesKeepCompleteSettings(t *testing.T) {
 		got.Clipboard.Display.Density != DensityCompact ||
 		!got.Clipboard.Content.CopyPlain ||
 		got.Clipboard.Sensitive.Handling != SecretHandlingSkip ||
-		got.Clipboard.Window.RestoreSelection {
+		!got.Clipboard.Window.ClearFiltersOnOpen {
 		t.Errorf("concurrent updates lost fields: %+v", got)
 	}
 }

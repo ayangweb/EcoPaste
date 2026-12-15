@@ -75,7 +75,7 @@ func (v *SettingsView) buildStorageSection(document objc.ID, top float64) {
 	for row := 1; row < 3; row++ {
 		v.addCardSeparatorOffset(document, cardTop, float64(row)*settingsRowHeight)
 	}
-	v.addMaintenanceRow(document, cardTop, i18n.SettingsDataDir, i18n.SettingsOpen,
+	v.addMaintenanceRow(document, cardTop, i18n.SettingsRevealDataDir, i18n.SettingsOpen,
 		"openDataDirPressed:", settingsButtonOutline)
 	v.addMaintenanceRow(document, cardTop+settingsRowHeight, i18n.SettingsStorageUsage, i18n.SettingsView,
 		"storageUsagePressed:", settingsButtonOutline)

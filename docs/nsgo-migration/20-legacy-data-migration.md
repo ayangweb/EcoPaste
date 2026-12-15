@@ -39,7 +39,8 @@
 | `sensitive.collectSecrets` / `redactSecrets` | `collectSecrets=false` → `skip`；`collectSecrets=true` 且 `redactSecrets=true` → `mask`；`collectSecrets=true` 且 `redactSecrets=false` → `show` |
 | `history.retention` / `maxCount` | 同名映射 |
 | `display.textMaxLines` / `imageMaxHeight` / `fileMaxCount` | 近似映射为 `density`：偏小 `compact`、默认 `standard`、偏大 `comfortable` |
-| `window.position` / `scrollToTopOnOpen` / `selectRangeOnOpen` | 同名映射；`selectRangeOnOpen=preserve` 映射为 `restoreSelection=true` |
+| `window.position` / `scrollToTopOnOpen` / `selectRangeOnOpen` | `position`、`scrollToTopOnOpen` 同名映射；`selectRangeOnOpen=preserve` → `clearFiltersOnOpen=false`，其他取值 → `true` |
+| `search.clearOnHide` | 不单独映射：2.0 的 `clearFiltersOnOpen` 会在打开时同时清空筛选与搜索，1.x 的“只清空搜索、保留筛选”组合无法保留，按 `selectRangeOnOpen` 优先 |
 | `filters.excludedAppIds` | `clipboard_app_permissions` 的 `blockCapture` 用户记录 |
 
 映射完成后先校验，再原子写回；原文件复制为 `config/settings.legacy-<UTC 时间>.json`，不覆盖、不删除。

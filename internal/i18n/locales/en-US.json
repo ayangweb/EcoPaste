@@ -456,8 +456,9 @@
     },
     "capture": {
       "limits": "Size Limits",
-      "maxText": "Text Size",
-      "maxImage": "Image Size"
+      "hint": "Text or images above these limits aren’t saved to your history.",
+      "maxText": "Text Limit",
+      "maxImage": "Image Limit"
     },
     "data": {
       "backupHint": "Export clipboard history, resources, and settings to an .ecopastebak file, or restore from a backup.",
@@ -468,6 +469,7 @@
       "import": "Import Backup…",
       "maintenance": "Maintenance",
       "open": "Open",
+      "revealDataDir": "Show in Finder",
       "storage": "Storage Location",
       "usage": "Storage Usage",
       "view": "View"
@@ -533,11 +535,11 @@
       "a11y": "Show help"
     },
     "interaction": {
-      "intro": "Left-click actions apply in the clipboard panel. Automatic pasting requires Accessibility permission.",
+      "intro": "Click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
       "autoFavorite": "Favorite After Saving a Note",
       "showOriginal": "Show Original Content on Hover",
-      "mouseLeft": "Left Mouse Button",
-      "disabled": "Disabled",
+      "clickAction": "Click Action",
+      "disabled": "No Action",
       "singleClickPaste": "Single-click to Paste",
       "doubleClickPaste": "Double-click to Paste",
       "singleClickCopy": "Single-click to Copy",
@@ -611,10 +613,9 @@
     },
     "window": {
       "openBehavior": "When Opening the Panel",
-      "restoreSelection": "Restore Previous Filters",
-      "hint": "Set whether the panel restores your previous filters, scrolls to top, and clears search when reopened.",
-      "scrollTop": "Scroll to Top",
-      "searchClear": "Clear Search"
+      "clearFilters": "Clear Previous Filters",
+      "hint": "The panel keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top.",
+      "scrollTop": "Scroll to Top"
     },
     "windowTitle": "Settings"
   },

@@ -13,7 +13,7 @@ func (v *SettingsView) buildClipboardPage() {
 	document := v.newPage("clipboard")
 	top := 18.0
 
-	_, cardTop := v.addSectionCard(document, top, i18n.SettingsCaptureLimits, 2)
+	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsCaptureLimits, i18n.SettingsCaptureHint, 2)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsMaxText, "capture.maxTextMb",
 		[]settingsOption{
 			{Title: "1 MB", Value: "1"},
@@ -41,7 +41,7 @@ func (v *SettingsView) buildClipboardPage() {
 	top = cardTop + 2*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsHistoryTitle, 3)
-	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsSort, "sort",
+	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsSort, "content.sort",
 		[]settingsOption{
 			{Key: i18n.SettingsSortRecent, Value: "updatedAtDesc"},
 			{Key: i18n.SettingsSortCreated, Value: "createdAtDesc"},

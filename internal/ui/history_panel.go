@@ -345,11 +345,6 @@ func (p *historyPanel) handleListEvent(name string, data any) bool {
 			p.pendingSearch = nil
 			p.reload()
 		})
-	case "searchCleared":
-		p.cancelPendingSearch()
-		p.query = ""
-		p.actions.clearPreview()
-		p.reload()
 	case "filter":
 		value, _ := data.(string)
 		if value == p.filterValue {
@@ -412,11 +407,13 @@ func (p *historyPanel) setVisible(visible bool) {
 	}
 	opening := p.model.OpenBehavior()
 	nextFilter, nextGroup := presentation.OpenSelection(opening, p.filterValue, p.groupID)
-	if opening.Filter != "preserve" {
-		// Restore-selection off resets the whole selection, including the
-		// favorites capsule.
+	if opening.ResetsView() {
+		// A reset drops the whole browsing state, including the favorites
+		// capsule and the search query.
 		p.favoriteOnly = false
 		p.favorite.Set(false)
+		p.query = ""
+		p.ref.Command("clearSearch", nil)
 	}
 	if nextFilter != p.filterValue {
 		p.filterValue = nextFilter

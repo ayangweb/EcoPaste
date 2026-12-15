@@ -105,12 +105,6 @@ func panelWindowDidOrderOffScreen(self objc.ID, _ objc.SEL, note objc.ID) {
 		p.noteClosing = true
 		p.notePopover.Send(sel("close"))
 	}
-	if !p.behavior.ClearOnHide {
-		return
-	}
-	p.clearSearch()
-	syncNavVisibility(p)
-	p.cx.Emit("searchCleared", nil)
 }
 
 func (p *Panel) cancelInteractions() {

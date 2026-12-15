@@ -250,9 +250,6 @@ type legacySettings struct {
 			} `json:"retention"`
 			MaxCount *uint32 `json:"maxCount"`
 		} `json:"history"`
-		Search struct {
-			ClearOnHide *bool `json:"clearOnHide"`
-		} `json:"search"`
 		Window struct {
 			Position          string `json:"position"`
 			ScrollToTopOnOpen *bool  `json:"scrollToTopOnOpen"`
@@ -361,9 +358,6 @@ func (old legacySettings) toSettings() (Settings, []string) {
 	if old.Clipboard.History.MaxCount != nil {
 		next.Clipboard.History.MaxCount = *old.Clipboard.History.MaxCount
 	}
-	if old.Clipboard.Search.ClearOnHide != nil {
-		next.Clipboard.Search.ClearOnHide = *old.Clipboard.Search.ClearOnHide
-	}
 	if position := WindowPosition(old.Clipboard.Window.Position); validWindowPosition(position) {
 		next.Clipboard.Window.Position = position
 	}
@@ -371,7 +365,7 @@ func (old legacySettings) toSettings() (Settings, []string) {
 		next.Clipboard.Window.ScrollToTopOnOpen = *old.Clipboard.Window.ScrollToTopOnOpen
 	}
 	if old.Clipboard.Window.SelectRangeOnOpen != "" {
-		next.Clipboard.Window.RestoreSelection = old.Clipboard.Window.SelectRangeOnOpen == "preserve"
+		next.Clipboard.Window.ClearFiltersOnOpen = old.Clipboard.Window.SelectRangeOnOpen != "preserve"
 	}
 	return next, warnings
 }

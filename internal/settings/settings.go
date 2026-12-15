@@ -45,7 +45,6 @@ type Clipboard struct {
 	Display   Display   `json:"display"`
 	Sensitive Sensitive `json:"sensitive"`
 	History   History   `json:"history"`
-	Search    Search    `json:"search"`
 	Window    Window    `json:"window"`
 }
 
@@ -149,14 +148,13 @@ const (
 	RetentionForever RetentionUnit = "forever"
 )
 
-type Search struct {
-	ClearOnHide bool `json:"clearOnHide"`
-}
-
+// Window controls where the panel opens and which browsing state it keeps.
 type Window struct {
-	Position          WindowPosition `json:"position"`
-	RestoreSelection  bool           `json:"restoreSelection"`
-	ScrollToTopOnOpen bool           `json:"scrollToTopOnOpen"`
+	Position WindowPosition `json:"position"`
+	// ClearFiltersOnOpen resets the collection, content category, group and
+	// search when the panel opens instead of restoring the previous ones.
+	ClearFiltersOnOpen bool `json:"clearFiltersOnOpen"`
+	ScrollToTopOnOpen  bool `json:"scrollToTopOnOpen"`
 }
 
 type WindowPosition string
@@ -186,8 +184,7 @@ func Default() Settings {
 			Display:   Display{Density: DensityStandard},
 			Sensitive: Sensitive{Handling: SecretHandlingMask},
 			History:   History{Retention: Retention{Unit: RetentionForever}},
-			Search:    Search{ClearOnHide: true},
-			Window:    Window{Position: PositionFollowCursor, RestoreSelection: true, ScrollToTopOnOpen: true},
+			Window:    Window{Position: PositionFollowCursor},
 		},
 	}
 }

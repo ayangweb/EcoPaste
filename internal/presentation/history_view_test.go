@@ -182,6 +182,15 @@ func TestHideAfterActionRespectsPinnedPanel(t *testing.T) {
 	}
 }
 
+func TestOpenBehaviorResetsView(t *testing.T) {
+	if !(HistoryOpenBehavior{}).ResetsView() {
+		t.Error("empty behavior should reset the view")
+	}
+	if (HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}).ResetsView() {
+		t.Error("preserve behavior should keep the view")
+	}
+}
+
 func TestOpenSelectionAppliesCategoryAndGroup(t *testing.T) {
 	cases := []struct {
 		name    string

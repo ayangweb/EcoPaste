@@ -11,23 +11,21 @@ func (v *SettingsView) buildInteractionPage() {
 	document := v.newPage("interaction")
 	top := 18.0
 
-	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsWindowOpen, i18n.SettingsWindowHint, 4)
+	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsWindowOpen, i18n.SettingsWindowHint, 3)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsPosition, "window.position",
 		[]settingsOption{
 			{Key: i18n.SettingsPositionFollow, Value: "followCursor"},
 			{Key: i18n.SettingsPositionCenter, Value: "center"},
 			{Key: i18n.SettingsPositionKeep, Value: "remember"},
 		}, func(s presentation.SettingsValues) string { return s.WindowPosition })
-	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsRestoreSelection, "window.restoreSelection",
-		func(s presentation.SettingsValues) bool { return s.RestoreSelection })
+	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsClearFilters, "window.clearFiltersOnOpen",
+		func(s presentation.SettingsValues) bool { return s.ClearFiltersOnOpen })
 	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsScrollTop, "window.scrollToTopOnOpen",
 		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
-	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsSearchClear, "search.clearOnHide",
-		func(s presentation.SettingsValues) bool { return s.SearchClear })
-	top = cardTop + 4*settingsRowHeight + settingsGroupGap
+	top = cardTop + 3*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 5)
-	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsMouseLeft, "content.autoPaste",
+	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsClickAction, "content.autoPaste",
 		[]settingsOption{
 			{Key: i18n.SettingsDisabled, Value: "disabled"},
 			{Key: i18n.SettingsSingleClickPaste, Value: "singleClickPaste"},
@@ -35,13 +33,13 @@ func (v *SettingsView) buildInteractionPage() {
 			{Key: i18n.SettingsSingleClickCopy, Value: "singleClickCopy"},
 			{Key: i18n.SettingsDoubleClickCopy, Value: "doubleClickCopy"},
 		}, func(s presentation.SettingsValues) string { return s.AutoPaste })
-	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsAutoFavorite, "content.autoFavorite",
-		func(s presentation.SettingsValues) bool { return s.AutoFavorite })
-	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsShowOriginal, "content.showOriginalPreview",
-		func(s presentation.SettingsValues) bool { return s.ShowOriginalPreview })
-	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsCopyTextPlain, "copyPlain",
+	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsCopyTextPlain, "content.copyPlain",
 		func(s presentation.SettingsValues) bool { return s.CopyPlain })
-	v.addSwitch(document, settingsRowTop(cardTop, 4), i18n.SettingsCopyThenHide, "copyThenHideWindow",
+	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsCopyThenHide, "content.copyThenHideWindow",
 		func(s presentation.SettingsValues) bool { return s.CopyThenHideWindow })
+	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsAutoFavorite, "content.autoFavorite",
+		func(s presentation.SettingsValues) bool { return s.AutoFavorite })
+	v.addSwitch(document, settingsRowTop(cardTop, 4), i18n.SettingsShowOriginal, "content.showOriginalPreview",
+		func(s presentation.SettingsValues) bool { return s.ShowOriginalPreview })
 	v.finishPage(document)
 }

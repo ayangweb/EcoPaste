@@ -26,21 +26,21 @@ func openBehaviorWith(t *testing.T, window map[string]any) presentation.HistoryO
 
 func TestOpenBehaviorDefaults(t *testing.T) {
 	behavior := openBehaviorWith(t, nil)
-	if !behavior.ScrollTop || behavior.Filter != "preserve" || behavior.GroupID != "preserve" {
-		t.Errorf("behavior = %+v", behavior)
-	}
-}
-
-func TestOpenBehaviorDiscardsSelectionWhenRestoreDisabled(t *testing.T) {
-	behavior := openBehaviorWith(t, map[string]any{"restoreSelection": false})
-	if !behavior.ScrollTop || behavior.Filter != "" || behavior.GroupID != "" {
-		t.Errorf("behavior = %+v", behavior)
-	}
-}
-
-func TestOpenBehaviorDisablesScrollTop(t *testing.T) {
-	behavior := openBehaviorWith(t, map[string]any{"scrollToTopOnOpen": false})
 	if behavior.ScrollTop || behavior.Filter != "preserve" || behavior.GroupID != "preserve" {
+		t.Errorf("behavior = %+v", behavior)
+	}
+}
+
+func TestOpenBehaviorClearsFiltersWhenEnabled(t *testing.T) {
+	behavior := openBehaviorWith(t, map[string]any{"clearFiltersOnOpen": true})
+	if !behavior.ScrollTop || behavior.Filter != "" || behavior.GroupID != "" || !behavior.ResetsView() {
+		t.Errorf("behavior = %+v", behavior)
+	}
+}
+
+func TestOpenBehaviorEnablesScrollTop(t *testing.T) {
+	behavior := openBehaviorWith(t, map[string]any{"scrollToTopOnOpen": true})
+	if !behavior.ScrollTop || behavior.Filter != "preserve" || behavior.GroupID != "preserve" {
 		t.Errorf("behavior = %+v", behavior)
 	}
 }
