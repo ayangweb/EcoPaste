@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 )
 
 const windowStateName = "panel-frame.json"
@@ -94,7 +94,7 @@ func (s *WindowState) SaveFrame(frame WindowFrame) error {
 	if err != nil {
 		return err
 	}
-	if err := renameio.WriteFile(s.path, data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(s.path, data, 0o644); err != nil {
 		return err
 	}
 	s.frame = &frame

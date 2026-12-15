@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -302,5 +302,5 @@ func writeLegacyMarker(paths *storage.Paths, marker legacyMigrationMarker) error
 	if err != nil {
 		return err
 	}
-	return renameio.WriteFile(legacyMarkerPath(paths), data, 0o644)
+	return atomicfile.WriteFile(legacyMarkerPath(paths), data, 0o644)
 }

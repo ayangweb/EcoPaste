@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
@@ -79,7 +79,7 @@ func (m *historyModel) SaveImage(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
 	}
-	if err := renameio.WriteFile(path, data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, data, 0o644); err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorSaveImage), err)
 	}
 	return nil

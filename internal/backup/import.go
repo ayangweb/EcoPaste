@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -411,7 +411,7 @@ func copyMissingFile(ctx context.Context, src, dst string, buffer []byte) error 
 		return err
 	}
 	defer input.Close()
-	temp, err := renameio.TempFile(filepath.Dir(dst), dst)
+	temp, err := atomicfile.TempFile(filepath.Dir(dst), dst)
 	if err != nil {
 		return err
 	}
