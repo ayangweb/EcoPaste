@@ -49,24 +49,23 @@ func (v *SettingsView) buildStorageSection(document objc.ID, top float64) {
 	v.addSectionLabel(document, top, i18n.SettingsBackupIntro)
 	cardTop = top + 24
 	addSettingsListCard(document, CGRect{Origin: CGPoint{X: settingsContentX, Y: cardTop},
-		Size: CGSize{Width: settingsContentWidth, Height: 56}})
-	backupWidth := (settingsContentWidth - 2*settingsRowInset - settingsButtonGap) / 2
-	exportX := settingsContentX + settingsRowInset
-	v.addSettingsButton(document, exportX, cardTop+16, settingsButtonSpec{
-		Title:   i18n.SettingsExportBackup,
-		Action:  "exportBackupPressed:",
-		Variant: settingsButtonPrimary,
-		Help:    i18n.SettingsBackupHint,
-		Width:   backupWidth,
+		Size: CGSize{Width: settingsContentWidth, Height: 2 * settingsRowHeight}})
+	v.addCardSeparatorOffset(document, cardTop, settingsRowHeight)
+	v.addActionRow(document, cardTop, settingsRowSpec{
+		Title:    i18n.SettingsExportBackup,
+		Action:   i18n.SettingsExportBackupAction,
+		Help:     i18n.SettingsExportBackupHint,
+		Selector: "exportBackupPressed:",
+		Variant:  settingsButtonOutline,
 	})
-	v.addSettingsButton(document, exportX+backupWidth+settingsButtonGap, cardTop+16, settingsButtonSpec{
-		Title:   i18n.SettingsImportBackup,
-		Action:  "importBackupPressed:",
-		Variant: settingsButtonOutline,
-		Help:    i18n.SettingsBackupHint,
-		Width:   backupWidth,
+	v.addActionRow(document, cardTop+settingsRowHeight, settingsRowSpec{
+		Title:    i18n.SettingsImportBackup,
+		Action:   i18n.SettingsImportBackupAction,
+		Help:     i18n.SettingsImportBackupHint,
+		Selector: "importBackupPressed:",
+		Variant:  settingsButtonOutline,
 	})
-	top = cardTop + 56 + settingsGroupGap
+	top = cardTop + 2*settingsRowHeight + settingsGroupGap
 
 	v.addSectionLabel(document, top, i18n.SettingsMaintenance)
 	cardTop = top + 24
@@ -75,26 +74,52 @@ func (v *SettingsView) buildStorageSection(document objc.ID, top float64) {
 	for row := 1; row < 3; row++ {
 		v.addCardSeparatorOffset(document, cardTop, float64(row)*settingsRowHeight)
 	}
-	v.addMaintenanceRow(document, cardTop, i18n.SettingsRevealDataDir, i18n.SettingsOpen,
-		"openDataDirPressed:", settingsButtonOutline)
-	v.addMaintenanceRow(document, cardTop+settingsRowHeight, i18n.SettingsStorageUsage, i18n.SettingsView,
-		"storageUsagePressed:", settingsButtonOutline)
-	v.addMaintenanceRow(document, cardTop+2*settingsRowHeight, i18n.SettingsCleanCache, i18n.SettingsClean,
-		"cleanCachePressed:", settingsButtonDestructive)
+	v.addActionRow(document, cardTop, settingsRowSpec{
+		Title:    i18n.SettingsRevealDataDir,
+		Action:   i18n.SettingsOpen,
+		Selector: "openDataDirPressed:",
+		Variant:  settingsButtonOutline,
+	})
+	v.addActionRow(document, cardTop+settingsRowHeight, settingsRowSpec{
+		Title:    i18n.SettingsStorageUsage,
+		Action:   i18n.SettingsView,
+		Selector: "storageUsagePressed:",
+		Variant:  settingsButtonOutline,
+	})
+	v.addActionRow(document, cardTop+2*settingsRowHeight, settingsRowSpec{
+		Title:    i18n.SettingsCleanCache,
+		Action:   i18n.SettingsClean,
+		Selector: "cleanCachePressed:",
+		Variant:  settingsButtonDestructive,
+	})
 }
 
-// addMaintenanceRow places a label on the left and its capsule action on the
-// right of a maintenance card row.
-func (v *SettingsView) addMaintenanceRow(content objc.ID, rowTop float64, title, action i18n.Key, selector string, variant settingsButtonVariant) objc.ID {
+// settingsRowSpec describes one card row: a title with an optional "?" hint on
+// the leading edge and the capsule action that trails it.
+type settingsRowSpec struct {
+	Title    i18n.Key
+	Action   i18n.Key
+	Help     i18n.Key
+	Selector string
+	Variant  settingsButtonVariant
+}
+
+// addActionRow places a row title on the left, its optional hint and its
+// capsule action on the right of a settings card row.
+func (v *SettingsView) addActionRow(content objc.ID, rowTop float64, spec settingsRowSpec) objc.ID {
 	const buttonWidth = 80.0
-	v.addLabelWidth(content, rowTop, title,
+	v.addLabelWidth(content, rowTop, spec.Title,
 		settingsContentWidth-2*settingsRowInset-buttonWidth-12)
+	if spec.Help != "" {
+		v.addInfoAfterText(content, settingsContentX+settingsRowInset,
+			rowTop+settingsRowHeight/2, spec.Title, systemFont(13), spec.Help)
+	}
 	right := settingsContentX + settingsContentWidth - settingsRowInset
 	button := v.addSettingsButton(content, 0, rowTop+(settingsRowHeight-settingsButtonHeight)/2, settingsButtonSpec{
-		Title:     action,
-		Action:    selector,
-		Variant:   variant,
-		A11y:      title,
+		Title:     spec.Action,
+		Action:    spec.Selector,
+		Variant:   spec.Variant,
+		A11y:      spec.Title,
 		Width:     buttonWidth,
 		RightEdge: right,
 	})

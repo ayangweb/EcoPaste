@@ -461,12 +461,15 @@
       "maxImage": "Image Limit"
     },
     "data": {
-      "backupHint": "Export clipboard history, resources, and settings to an .ecopastebak file, or restore from a backup.",
       "backupIntro": "Backup & Restore",
       "clean": "Clean…",
       "cleanCache": "Unused Cache",
-      "export": "Export Backup…",
-      "import": "Import Backup…",
+      "export": "Export Backup",
+      "exportAction": "Export…",
+      "exportHint": "Package clipboard history, resources, and settings into an .ecopastebak file, optionally encrypted, to back up or move to another Mac.",
+      "import": "Import Backup",
+      "importAction": "Import…",
+      "importHint": "Restore clipboard history, resources, and settings from an .ecopastebak file, either merged into or overwriting the current data.",
       "maintenance": "Maintenance",
       "open": "Open",
       "revealDataDir": "Show in Finder",

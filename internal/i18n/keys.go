@@ -371,9 +371,12 @@ const (
 
 	SettingsChooseDataDir      = Key("settings.dataDir.choose")
 	SettingsBackupIntro        = Key("settings.data.backupIntro")
-	SettingsBackupHint         = Key("settings.data.backupHint")
 	SettingsExportBackup       = Key("settings.data.export")
+	SettingsExportBackupAction = Key("settings.data.exportAction")
+	SettingsExportBackupHint   = Key("settings.data.exportHint")
 	SettingsImportBackup       = Key("settings.data.import")
+	SettingsImportBackupAction = Key("settings.data.importAction")
+	SettingsImportBackupHint   = Key("settings.data.importHint")
 	SettingsChangeDataDirTitle = Key("settings.dataDir.changeTitle")
 	SettingsChangeDataDirBody  = Key("settings.dataDir.changeBody")
 	SettingsMigrateRestart     = Key("settings.dataDir.migrateRestart")

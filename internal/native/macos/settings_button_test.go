@@ -246,8 +246,7 @@ func TestSettingsButtonsUseSharedComponentAndVariants(t *testing.T) {
 			t.Fatalf("settings buttons = %d, want 12 page actions and 2 source apps", len(view.buttons))
 		}
 		want := map[settingsButtonVariant]int{
-			settingsButtonPrimary:     1, // Export backup
-			settingsButtonOutline:     6, // Change directory, Import, Open, View, two app rules
+			settingsButtonOutline:     7, // Change directory, Export, Import, Open, View, two app rules
 			settingsButtonDestructive: 2, // Restore default, Clean
 			settingsButtonLink:        5, // Update check, Source, Feedback, Diagnostics, Logs
 		}
@@ -317,8 +316,8 @@ func TestSettingsButtonActionVariantsOnDataPage(t *testing.T) {
 			t.Fatalf("no button for %q", action)
 			return 0
 		}
-		if got := readVariant("exportBackupPressed:"); got != settingsButtonPrimary {
-			t.Errorf("export variant = %d, want primary", got)
+		if got := readVariant("exportBackupPressed:"); got != settingsButtonOutline {
+			t.Errorf("export variant = %d, want outline", got)
 		}
 		if got := readVariant("importBackupPressed:"); got != settingsButtonOutline {
 			t.Errorf("import variant = %d, want outline", got)

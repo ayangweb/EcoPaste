@@ -461,12 +461,15 @@
       "maxImage": "图片上限"
     },
     "data": {
-      "backupHint": "将剪贴板历史、资源和设置导出为 .ecopastebak 文件，或从备份恢复。",
       "backupIntro": "备份与恢复",
       "clean": "清理…",
       "cleanCache": "未使用的缓存",
-      "export": "导出备份…",
-      "import": "导入备份…",
+      "export": "导出备份",
+      "exportAction": "导出…",
+      "exportHint": "将剪贴板历史、资源和设置打包为 .ecopastebak 文件，可加密保存，用于备份或迁移到其他设备。",
+      "import": "导入备份",
+      "importAction": "导入…",
+      "importHint": "从 .ecopastebak 文件恢复剪贴板历史、资源和设置，可选择合并到现有数据或覆盖全部数据。",
       "maintenance": "维护",
       "open": "打开",
       "revealDataDir": "在访达中显示",

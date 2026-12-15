@@ -37,7 +37,6 @@ const (
 	settingsButtonIconSize     = 13.0
 	settingsButtonIconGap      = 6.0
 	settingsButtonTextSlack    = 4.0
-	settingsButtonGap          = 8.0
 	// Outline and destructive keep a hairline edge; a full 1pt stroke reads as
 	// a heavy ring against the soft settings cards.
 	settingsButtonBorderWidth              = 0.5
