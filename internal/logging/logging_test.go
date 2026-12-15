@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -112,7 +113,7 @@ func TestOpenRestrictsLogDirectoryPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := info.Mode().Perm(); got != 0o700 {
+	if got := info.Mode().Perm(); runtime.GOOS != "windows" && got != 0o700 {
 		t.Errorf("log directory permissions = %04o, want 0700", got)
 	}
 	entries, err := os.ReadDir(dir)
@@ -133,7 +134,7 @@ func TestOpenRestrictsLogDirectoryPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := crashInfo.Mode().Perm(); got != 0o600 {
+	if got := crashInfo.Mode().Perm(); runtime.GOOS != "windows" && got != 0o600 {
 		t.Errorf("crash output permissions = %04o, want 0600", got)
 	}
 }
