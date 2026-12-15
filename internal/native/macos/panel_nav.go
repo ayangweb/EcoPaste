@@ -68,7 +68,7 @@ var panelFilters = []panelFilter{
 	{value: "files", label: i18n.PanelFilesCategory, dot: "systemTealColor", icon: clipboardIconFiles, menu: true},
 	{value: "url", label: i18n.SubKindURL, dot: "systemPurpleColor", icon: clipboardIconExternalLink, menu: true},
 	{value: "email", label: i18n.SubKindEmail, dot: "systemGreenColor", icon: clipboardIconMail, menu: true},
-	{value: "color", label: i18n.SubKindColor, dot: "systemRedColor", icon: clipboardIconColorSwatch, menu: true},
+	{value: "color", label: i18n.SubKindColor, dot: "systemRedColor", icon: clipboardIconPalette, menu: true},
 	{value: "path", label: i18n.SubKindPath, dot: "systemBrownColor", icon: clipboardIconFolderOpen, menu: true},
 	{value: "favorite", label: i18n.PanelFavorites, dot: "systemPinkColor", icon: clipboardIconStar, capsule: true},
 }
