@@ -1,0 +1,45 @@
+name: Check
+
+on:
+  push:
+    branches: [master, refactor/nsgo-migration]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Check bilingual changelog
+        run: python3 scripts/check-changelog-sync.py
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install NSGo
+        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l $(git ls-files --cached --others --exclude-standard '*.go'))"
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: NSGo check
+        run: nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
+
+      - name: Build development app
+        run: nsgo build -id com.ayangweb.eco-paste.dev -output build/dev cmd/ecopaste
+
+      - name: Report package sizes
+        run: python3 scripts/measure-package-size.py cmd/ecopaste/build/dev --output build/package-size.json

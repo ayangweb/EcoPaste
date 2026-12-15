@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# Generate GitHub release notes or appcast notes from the bilingual changelogs.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tag=""
+mode="github"
+assets_dir=""
+output=""
+allow_unreleased=false
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/release-notes.sh --tag v<version> [options]
+
+Options:
+  --mode github|appcast   github: bilingual changelogs plus download tables;
+                          appcast: bilingual changelogs only (default: github)
+  --assets-dir <dir>      build/releases directory that holds the actual installers
+  --output <file>         output file (default: build/<mode>-notes.md)
+  --allow-unreleased      allow generating a preview while the changelog says Unreleased
+EOF
+}
+
+fail() {
+  echo "release-notes: $*" >&2
+  exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --tag)
+      tag="${2:-}"
+      shift 2
+      ;;
+    --mode)
+      mode="${2:-}"
+      shift 2
+      ;;
+    --assets-dir)
+      assets_dir="${2:-}"
+      shift 2
+      ;;
+    --output)
+      output="${2:-}"
+      shift 2
+      ;;
+    --allow-unreleased)
+      allow_unreleased=true
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      fail "unknown argument: $1"
+      ;;
+  esac
+done
+
+[[ -n "$tag" ]] || {
+  usage >&2
+  exit 1
+}
+
+version="${tag#v}"
+[[ "$version" =~ ^[0-9] ]] || fail "tag must start with v followed by a version: $tag"
+tag="v${version}"
+
+case "$mode" in
+  github | appcast) ;;
+  *) fail "unknown mode: $mode" ;;
+esac
+
+cd "$root"
+
+repo="${GITHUB_REPOSITORY:-}"
+if [[ -z "$repo" ]]; then
+  repo="$(awk '/^release:/{release=1; next} release && /^[[:space:]]+github:/{print $2; exit}' cmd/ecopaste/nsgo.yaml)"
+fi
+[[ -n "$repo" ]] || fail "cannot resolve the GitHub repository from cmd/ecopaste/nsgo.yaml"
+
+slug="$(awk '/^name:/{print $2; exit}' cmd/ecopaste/nsgo.yaml | tr '[:upper:]' '[:lower:]')"
+[[ -n "$slug" ]] || fail "cannot resolve the application slug from cmd/ecopaste/nsgo.yaml"
+
+extract_section() {
+  local file="$1"
+
+  awk -v version="$version" '
+  function is_target_heading(line) {
+    return line ~ "^##[[:space:]]+\\[?" version "\\]?"
+  }
+
+  /^##[[:space:]]+/ {
+    if (capture) {
+      exit
+    }
+
+    if (is_target_heading($0)) {
+      capture = 1
+      next
+    }
+  }
+
+  capture {
+    print
+  }
+  ' "$file" | sed '/./,$!d'
+}
+
+[[ -f CHANGELOG.md ]] || fail "CHANGELOG.md is missing"
+[[ -f CHANGELOG.zh-CN.md ]] || fail "CHANGELOG.zh-CN.md is missing"
+
+en_notes="$(mktemp)"
+zh_notes="$(mktemp)"
+trap 'rm -f "$en_notes" "$zh_notes"' EXIT
+
+extract_section CHANGELOG.md >"$en_notes"
+extract_section CHANGELOG.zh-CN.md >"$zh_notes"
+
+[[ -s "$en_notes" ]] || fail "CHANGELOG.md does not contain a release section for ${version}"
+[[ -s "$zh_notes" ]] || fail "CHANGELOG.zh-CN.md does not contain a release section for ${version}"
+
+en_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.md || true)"
+zh_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.zh-CN.md || true)"
+if [[ "$en_heading" == *"(Unreleased)"* || "$zh_heading" == *"(未发布)"* ]]; then
+  [[ "$allow_unreleased" == true ]] || fail \
+    "${version} is still marked as unreleased; set the release date in both changelogs before publishing"
+fi
+
+python3 scripts/check-changelog-sync.py --version "$version" >/dev/null
+
+download_table() {
+  local language="$1"
+  local title
+  local header_os
+  local header_download
+
+  if [[ "$language" == "zh" ]]; then
+    title="根据你的操作系统下载："
+    header_os="操作系统"
+    header_download="下载"
+  else
+    title="Download based on your OS:"
+    header_os="OS"
+    header_download="Download"
+  fi
+
+  [[ -n "$assets_dir" ]] || fail "--assets-dir is required for --mode github"
+  [[ -d "$assets_dir" ]] || fail "assets directory does not exist: $assets_dir"
+
+  local found=false
+  local asset base rest arch arch_label badge
+
+  printf '%s\n\n' "$title"
+  printf '| %s | %s |\n' "$header_os" "$header_download"
+  printf '| --- | --- |\n'
+
+  local badges=""
+  for asset in "$assets_dir"/*.dmg; do
+    [[ -f "$asset" ]] || continue
+    base="$(basename "$asset")"
+    [[ "$base" == "${slug}-${version}-"* ]] || continue
+
+    rest="${base#${slug}-${version}-}"
+    rest="${rest%.dmg}"
+    [[ "$rest" == *-* ]] || continue
+    arch="${rest#*-}"
+
+    case "$arch" in
+      arm64) arch_label="Apple Silicon" ;;
+      amd64 | x64) arch_label="Intel" ;;
+      *) arch_label="$arch" ;;
+    esac
+
+    badge="https://img.shields.io/badge/DMG-${arch_label// /%20}-000000?logo=apple&logoColor=white"
+    badges="${badges}${badges:+<br>}[![DMG ${arch_label}](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
+    found=true
+  done
+
+  [[ "$found" == true ]] || fail "no ${slug}-${version}-*.dmg installer found in $assets_dir"
+  printf '| macOS | %s |\n' "$badges"
+}
+
+if [[ -z "$output" ]]; then
+  output="$root/build/${mode}-notes.md"
+fi
+mkdir -p "$(dirname "$output")"
+
+{
+  cat "$en_notes"
+
+  if [[ "$mode" == "github" ]]; then
+    printf '\n\n'
+    download_table en
+  fi
+
+  if [[ "$mode" == "appcast" ]]; then
+    printf '\n\n---\n\n'
+  else
+    printf '\n\n<hr>\n\n'
+  fi
+
+  cat "$zh_notes"
+
+  if [[ "$mode" == "github" ]]; then
+    printf '\n\n'
+    download_table zh
+  fi
+} >"$output"
+
+echo "Wrote ${output} for ${tag} (${mode})"

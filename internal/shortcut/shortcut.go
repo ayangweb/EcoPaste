@@ -1,0 +1,201 @@
+// Package shortcut defines the platform-independent rules for stored global
+// shortcuts: supported key names, standalone function keys, modifier
+// normalization and the recording state machine. Platform layers provide key
+// codes and visible glyphs.
+package shortcut
+
+import (
+	"strconv"
+	"strings"
+)
+
+var modifiers = map[string]struct{}{
+	"command": {}, "control": {}, "alt": {}, "shift": {},
+}
+
+var captureModifiers = []string{"command", "control", "alt", "shift"}
+
+// IsModifier reports whether name is a supported modifier, case-insensitively.
+func IsModifier(name string) bool {
+	_, ok := modifiers[strings.ToLower(name)]
+	return ok
+}
+
+// IsSupportedKey reports whether key can be part of a stored shortcut. key is
+// expected in lower case, matching the recorder's names.
+func IsSupportedKey(key string) bool {
+	if len(key) == 1 && strings.Contains("abcdefghijklmnopqrstuvwxyz0123456789-=[]\\;',./`", key) {
+		return true
+	}
+	switch key {
+	case "space", "tab", "enter", "backspace", "delete", "esc", "escape",
+		"home", "end", "pageup", "pagedown", "arrowup", "arrowdown", "arrowleft", "arrowright":
+		return true
+	}
+	return functionKey(key)
+}
+
+// IsStandaloneKey reports whether key can be used without a primary modifier.
+func IsStandaloneKey(key string) bool {
+	switch strings.ToLower(key) {
+	case "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12":
+		return true
+	}
+	return false
+}
+
+func functionKey(key string) bool {
+	if len(key) < 2 || key[0] != 'f' {
+		return false
+	}
+	for i := 1; i <= 20; i++ {
+		if key == "f"+strconv.Itoa(i) {
+			return true
+		}
+	}
+	return false
+}
+
+// Same reports whether two stored shortcut strings are equal apart from case
+// and surrounding whitespace.
+func Same(left, right string) bool {
+	return strings.EqualFold(strings.TrimSpace(left), strings.TrimSpace(right))
+}
+
+// Recording is one shortcut capture in progress. It is independent of any
+// platform event model so the key sequence and its stored form can be tested
+// with plain values.
+type Recording struct {
+	modifiers []string
+	key       string
+}
+
+// Modifiers returns the currently held modifiers in canonical order.
+func (r *Recording) Modifiers() []string {
+	return r.modifiers
+}
+
+// UpdateModifiers replaces the held modifier set. The non-modifier key is kept,
+// so modifiers can be pressed after the key and still form the same
+// combination.
+func (r *Recording) UpdateModifiers(held []string) {
+	next := make([]string, 0, len(held))
+	set := map[string]bool{}
+	for _, name := range held {
+		set[strings.ToLower(name)] = true
+	}
+	for _, name := range captureModifiers {
+		if set[name] {
+			next = append(next, name)
+		}
+	}
+	r.modifiers = next
+}
+
+// Press records a key that was pressed down. Key repeat does not toggle the
+// key off; release removes it.
+func (r *Recording) Press(name string) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return
+	}
+	if strings.EqualFold(r.key, name) {
+		return
+	}
+	r.key = name
+}
+
+// Key returns the non-modifier key currently down.
+func (r *Recording) Key() string {
+	return r.key
+}
+
+// HoldsKey reports whether name is the non-modifier key currently down.
+func (r *Recording) HoldsKey(name string) bool {
+	return name != "" && strings.EqualFold(r.key, strings.TrimSpace(name))
+}
+
+// Release removes the non-modifier key when it is the one being held.
+func (r *Recording) Release(name string) {
+	if r.HoldsKey(name) {
+		r.key = ""
+	}
+}
+
+// Complete turns the held keys into a stored shortcut. Incomplete or
+// disallowed combinations return an empty value and leave the capture running.
+func (r *Recording) Complete() string {
+	if r.key == "" {
+		return ""
+	}
+	hasPrimary := false
+	for _, name := range r.modifiers {
+		if name != "shift" {
+			hasPrimary = true
+			break
+		}
+	}
+	if !hasPrimary && !IsStandaloneKey(r.key) {
+		return ""
+	}
+	parts := make([]string, 0, len(r.modifiers)+1)
+	for _, name := range r.modifiers {
+		parts = append(parts, strings.ToUpper(name[:1])+name[1:])
+	}
+	parts = append(parts, storageKey(r.key))
+	return strings.Join(parts, "+")
+}
+
+// ModifiersReduced reports whether before contained modifiers that are no
+// longer down in after. Releasing a modifier finalizes the currently held
+// combination instead of dropping the non-modifier key.
+func ModifiersReduced(before, after []string) bool {
+	if len(after) >= len(before) {
+		return false
+	}
+	set := map[string]bool{}
+	for _, name := range after {
+		set[name] = true
+	}
+	for _, name := range before {
+		if !set[name] {
+			return true
+		}
+	}
+	return false
+}
+
+// storageKey maps recorder names to the key names used by stored shortcuts.
+func storageKey(name string) string {
+	switch strings.ToLower(name) {
+	case "enter":
+		return "Enter"
+	case "tab":
+		return "Tab"
+	case "space":
+		return "Space"
+	case "backspace":
+		return "Backspace"
+	case "delete":
+		return "Delete"
+	case "esc":
+		return "Esc"
+	case "arrowup":
+		return "ArrowUp"
+	case "arrowdown":
+		return "ArrowDown"
+	case "arrowleft":
+		return "ArrowLeft"
+	case "arrowright":
+		return "ArrowRight"
+	case "home":
+		return "Home"
+	case "end":
+		return "End"
+	case "pageup":
+		return "PageUp"
+	case "pagedown":
+		return "PageDown"
+	}
+	return strings.ToUpper(name)
+}

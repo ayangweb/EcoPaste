@@ -1,0 +1,47 @@
+name: 功能建议
+description: 为 EcoPaste 提出聚焦的改进建议。
+title: "[Feature]: "
+labels: ["type: feature request", "status: needs triage"]
+
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: 提交前确认
+      options:
+        - label: "我已搜索[已有 Issue](https://github.com/ayangweb/EcoPaste/issues?q=is%3Aissue)，确认这不是重复问题。"
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想解决什么问题？
+      description: 请描述具体场景、阻碍或缺失的能力。具体例子比笼统的需求更有帮助。
+      placeholder: 当我……时，我需要……，但 EcoPaste 目前……
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望的解决方案
+      description: 你希望 EcoPaste 如何实现？尽量聚焦一项能力。
+      placeholder: 我希望 EcoPaste 可以……
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充信息
+      description: 示意图、链接、考虑过的替代方案，或其他应用中的类似做法。
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: 参与贡献
+      options:
+        - label: 我愿意提交 PR 实现这个建议。
+          required: false

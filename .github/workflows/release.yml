@@ -1,273 +1,114 @@
-name: Release CI
+name: Release
 
-"on":
+on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
-      tag_name:
-        description: "Release tag to build, for example v0.6.0-beta.4"
+      tag:
+        description: "Release tag, for example v2.0.0"
         required: true
-        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
 jobs:
-  release-metadata:
-    name: Prepare Release
-    runs-on: ubuntu-latest
-    outputs:
-      prerelease: ${{ steps.release.outputs.prerelease }}
-      release_id: ${{ steps.release.outputs.release_id }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+  macos:
+    runs-on: macos-15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
 
-      - name: Create draft release from changelogs
-        id: release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install NSGo
+        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l $(git ls-files --cached --others --exclude-standard '*.go'))"
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: NSGo check
+        run: nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
+
+      - name: Check release version
         run: |
-          set -euo pipefail
-
-          tag_name="${GITHUB_REF_NAME}"
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            tag_name="${INPUT_TAG_NAME}"
-          fi
-
-          if [[ ! "${tag_name}" =~ ^v[0-9]+ ]]; then
-            echo "::error::Release tag must start with v followed by a version, got '${tag_name}'."
+          version="${TAG#v}"
+          configured=$(awk '/^version:/{print $2}' cmd/ecopaste/nsgo.yaml)
+          test "$version" = "$configured" || {
+            echo "tag $TAG does not match nsgo.yaml version $configured"
             exit 1
-          fi
-
-          git fetch --force --tags
-          if ! git rev-parse --verify --quiet "refs/tags/${tag_name}" >/dev/null; then
-            echo "::error::Tag '${tag_name}' does not exist."
-            exit 1
-          fi
-
-          git checkout --detach "refs/tags/${tag_name}"
-
-          if [[ ! -f CHANGELOG.md ]]; then
-            echo "::error::CHANGELOG.md is required. Run release-it before pushing the release tag."
-            exit 1
-          fi
-          if [[ ! -f CHANGELOG.zh-CN.md ]]; then
-            echo "::error::CHANGELOG.zh-CN.md is required. Run release-it before pushing the release tag."
-            exit 1
-          fi
-
-          version="${tag_name#v}"
-          extract_changelog_section() {
-            local file="$1"
-            local output="$2"
-
-            awk -v version="${version}" '
-            function is_target_heading(line) {
-              return line ~ "^##[[:space:]]+\\[?" version "\\]?"
-            }
-
-            /^##[[:space:]]+/ {
-              if (capture) {
-                exit
-              }
-
-              if (is_target_heading($0)) {
-                capture = 1
-                next
-              }
-            }
-
-            capture {
-              print
-            }
-            ' "${file}" | sed '/./,$!d' > "${output}"
           }
 
-          extract_changelog_section CHANGELOG.md release-body-en.md
-          extract_changelog_section CHANGELOG.zh-CN.md release-body-zh.md
+      - name: Generate appcast notes
+        run: scripts/release-notes.sh --tag "$TAG" --mode appcast
 
-          if [[ ! -s release-body-en.md ]]; then
-            echo "::error::CHANGELOG.md does not contain a release section for ${version}."
-            exit 1
-          fi
-          if [[ ! -s release-body-zh.md ]]; then
-            echo "::error::CHANGELOG.zh-CN.md does not contain a release section for ${version}."
-            exit 1
-          fi
+      - name: Build release
+        env:
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+        run: |
+          test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
+          nsgo build -release-notes build/appcast-notes.md cmd/ecopaste
 
-          {
-            cat release-body-en.md
-            printf '\n\n<hr>\n\n'
-            cat release-body-zh.md
-          } > release-body.md
+      - name: Report package sizes
+        run: python3 scripts/measure-package-size.py cmd/ecopaste/build --output build/package-size.json
 
-          prerelease=false
-          if [[ "${version}" == *-* ]]; then
-            prerelease=true
-          fi
+      - name: Verify app localization
+        run: |
+          for arch in arm64 x64; do
+            app="$(find cmd/ecopaste/build -maxdepth 2 -type d -path "*macos_${arch}/EcoPaste.app" -print -quit)"
+            test -n "$app" || { echo "EcoPaste.app was not built for macos_${arch}"; exit 1; }
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleAllowMixedLocalizations' "$app/Contents/Info.plist")" = true
+          done
 
-          title="${tag_name}"
-          if gh release view "${tag_name}" >/dev/null 2>&1; then
-            if [[ "${prerelease}" == "true" ]]; then
-              gh release edit "${tag_name}" --draft --prerelease --title "${title}" --notes-file release-body.md
-            else
-              gh release edit "${tag_name}" --draft --title "${title}" --notes-file release-body.md
-            fi
+      - name: Verify appcast
+        run: |
+          for arch in arm64 x64; do
+            appcast="cmd/ecopaste/build/releases/appcast-macos_${arch}.xml"
+            test -f "$appcast" || { echo "Missing appcast for macos_${arch}"; exit 1; }
+            grep -q "sparkle:edSignature" "$appcast"
+          done
+          ls -lh cmd/ecopaste/build/releases
+
+      - name: Generate release notes
+        run: scripts/release-notes.sh --tag "$TAG" --mode github --assets-dir cmd/ecopaste/build/releases --output release-body.md
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=()
+          while IFS= read -r file; do
+            assets+=("$file")
+          done < <(find cmd/ecopaste/build/releases -maxdepth 1 -type f \
+            \( -name '*.dmg' -o -name '*.sha256' -o -name 'appcast-*.xml' \
+               -o -name 'install.sh' -o -name 'install.ps1' \) -print)
+          assets+=("cmd/ecopaste/build/releases/homebrew/ecopaste.rb")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            gh release edit "$TAG" \
+              --title "EcoPaste $TAG" \
+              --notes-file release-body.md
           else
-            if [[ "${prerelease}" == "true" ]]; then
-              gh release create "${tag_name}" --draft --prerelease --title "${title}" --notes-file release-body.md --verify-tag
-            else
-              gh release create "${tag_name}" --draft --title "${title}" --notes-file release-body.md --verify-tag
-            fi
+            gh release create "$TAG" \
+              --title "EcoPaste $TAG" \
+              --notes-file release-body.md \
+              "${assets[@]}"
           fi
-
-          release_id="$(gh release view "${tag_name}" --json databaseId --jq .databaseId)"
-
-          {
-            echo "prerelease=${prerelease}"
-            echo "release_id=${release_id}"
-            echo "tag_name=${tag_name}"
-          } >> "${GITHUB_OUTPUT}"
-
-  build-app:
-    name: Build ${{ matrix.label }}
-    needs: release-metadata
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: macOS Apple Silicon
-            os: macos-latest
-            target: aarch64-apple-darwin
-          - label: macOS Intel
-            os: macos-latest
-            target: x86_64-apple-darwin
-          - label: Windows x64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-          - label: Windows ARM64
-            os: windows-latest
-            target: aarch64-pc-windows-msvc
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref }}
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.96.0
-        with:
-          targets: ${{ matrix.target }}
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate Tauri icons
-        run: pnpm build:icon
-        env:
-          PLATFORM: ${{ matrix.os }}
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Extract changelog body
-        id: changelog
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          tag_name="${{ needs.release-metadata.outputs.tag_name }}"
-          version="${tag_name#v}"
-
-          extract_changelog_section() {
-            local file="$1"
-            local output="$2"
-
-            awk -v version="${version}" '
-            function is_target_heading(line) {
-              return line ~ "^##[[:space:]]+\\[?" version "\\]?"
-            }
-
-            /^##[[:space:]]+/ {
-              if (capture) {
-                exit
-              }
-
-              if (is_target_heading($0)) {
-                capture = 1
-                next
-              }
-            }
-
-            capture {
-              print
-            }
-            ' "${file}" | sed '/./,$!d' > "${output}"
-          }
-
-          extract_changelog_section CHANGELOG.md release-body-en.md
-          extract_changelog_section CHANGELOG.zh-CN.md release-body-zh.md
-
-          if [[ ! -s release-body-en.md ]]; then
-            echo "::error::CHANGELOG.md does not contain a release section for ${version}."
-            exit 1
-          fi
-          if [[ ! -s release-body-zh.md ]]; then
-            echo "::error::CHANGELOG.zh-CN.md does not contain a release section for ${version}."
-            exit 1
-          fi
-
-          {
-            cat release-body-en.md
-            printf '\n\n<hr>\n\n'
-            cat release-body-zh.md
-          } > release-body.md
-
-          delimiter="CHANGELOG_BODY_${RANDOM}_${RANDOM}"
-          {
-            echo "body<<${delimiter}"
-            cat release-body.md
-            echo "${delimiter}"
-          } >> "${GITHUB_OUTPUT}"
-
-      - name: Build and upload app
-        uses: tauri-apps/tauri-action@v1
-        env:
-          CI: false
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          PLATFORM: ${{ matrix.os }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          args: --target ${{ matrix.target }}
-          prerelease: ${{ needs.release-metadata.outputs.prerelease }}
-          releaseBody: ${{ steps.changelog.outputs.body }}
-          releaseId: ${{ needs.release-metadata.outputs.release_id }}
-          retryAttempts: 3
-          tagName: ${{ needs.release-metadata.outputs.tag_name }}

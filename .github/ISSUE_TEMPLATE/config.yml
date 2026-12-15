@@ -1,0 +1,7 @@
+# Disable GitHub's blank issue entry so every report uses a structured form.
+blank_issues_enabled: false
+
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/ayangweb/EcoPaste/security/advisories/new
+    about: Report privately instead of opening a public issue. Do not attach clipboard contents, credentials, or backup files.

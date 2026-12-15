@@ -1,0 +1,49 @@
+name: EcoPaste
+id: com.ayangweb.eco-paste
+version: 2.0.0
+build_number: 20000
+
+icon:
+  png: assets/Icon.png
+
+dev:
+  target: native
+
+build:
+  output: build
+  targets: [macos_arm64, macos_x64]
+
+release:
+  github: ayangweb/EcoPaste
+
+updates:
+  key: "ubRh/ZdLbV8yDhAmBvjrH82ZJRpliuUs3zDQ2TPzQz0="
+  automatic: true
+  automatic_downloads: false
+
+apple:
+  info:
+    # Sparkle.framework carries its own zh_CN.lproj; without this key macOS
+    # pins the embedded framework to the app's development language.
+    CFBundleAllowMixedLocalizations: true
+    # The app is a menu-bar agent: NSGo's HideDock would otherwise switch
+    # the process from LaunchServices' Regular policy to Accessory after
+    # the menu bar has already appeared, which makes the whole menu bar
+    # jump on macOS 27. Starting as an agent keeps the policy stable.
+    LSUIElement: true
+
+file_types:
+  - name: EcoPaste Backup
+    extensions: [ecopastebak]
+    id: com.ayangweb.eco-paste.backup
+    role: editor
+    conforms: [public.data]
+
+licenses:
+  allow:
+    - modernc.org/memory
+    - modernc.org/sqlite
+    # The Tabler pack ships icon files named license.go and license-off.go;
+    # nsgo's classifier reads those Go sources as unrecognized license text.
+    # The module's actual LICENSE is the upstream MIT text.
+    - github.com/ayangweb/nsgo-iconify/icons/tabler
