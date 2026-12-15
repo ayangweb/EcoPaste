@@ -10,16 +10,10 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
-// reloadDataState makes the running process observe the data at paths after
+// reloadDataStateLocked makes the running process observe the data at paths after
 // the files behind it were replaced. Every component already holds the same
 // database, store and path-bound store objects, so they are rebound in place
 // instead of rebuilding the graph.
-func (r *clipboardRuntime) reloadDataState(ctx context.Context, paths *storage.Paths) error {
-	r.dataMu.Lock()
-	defer r.dataMu.Unlock()
-	return r.reloadDataStateLocked(ctx, paths)
-}
-
 func (r *clipboardRuntime) reloadDataStateLocked(ctx context.Context, paths *storage.Paths) error {
 	if r.db != nil {
 		if err := r.db.Reopen(filepath.Join(paths.DB, "clipboard.db")); err != nil {
@@ -39,6 +33,7 @@ func (r *clipboardRuntime) reloadDataStateLocked(ctx context.Context, paths *sto
 		if err := r.store.Rebase(filepath.Join(paths.Config, settings.FileName)); err != nil {
 			return err
 		}
+		r.sounds.configure(r.store.Snapshot().Clipboard.Sounds, paths.Resources, true)
 	}
 	if r.apps != nil {
 		if err := r.apps.ReloadPermissions(ctx); err != nil {

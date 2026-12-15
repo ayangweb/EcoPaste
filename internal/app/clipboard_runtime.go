@@ -35,6 +35,7 @@ type clipboardRuntime struct {
 	apps          *appRegistry
 	sourceApps    *sourceapp.Policy
 	watcher       *clipboard.Watcher
+	sounds        *soundPlayer
 	changed       chan struct{}
 
 	dataMu sync.Mutex
@@ -54,6 +55,24 @@ func (r *clipboardRuntime) Signal() {
 func (r *clipboardRuntime) readClipboard(ctx context.Context) error {
 	_, err := r.watcher.Poll(ctx, true)
 	return err
+}
+
+func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp, changed bool) {
+	_, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
+	if err != nil {
+		slog.Error("capture clipboard item", "module", "app.clipboard", "error", err)
+		return
+	}
+	if !captured {
+		return
+	}
+	if changed {
+		r.sounds.trigger(copySound)
+	}
+	slog.Debug("captured clipboard item", "module", "app.clipboard")
+	if shouldRefreshHistory(r.store.Snapshot().Clipboard.Content.Sort, deduplicated) {
+		r.Signal()
+	}
 }
 
 // clearHistory removes all rows, including or excluding protected items,
@@ -123,37 +142,26 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 		Writer:         pasteboardWriter{},
 		CacheFileIcons: fileIconCache.Files,
 	}
-	watcher := &clipboard.Watcher{
-		Source: pasteboardSource{icons: iconCache},
-		Guard:  service.Guard,
-		Capture: func(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
-			_, captured, deduplicated, err := service.CaptureDetailed(ctx, payload, source)
-			if err != nil {
-				slog.Error("capture clipboard item", "module", "app.clipboard", "error", err)
-			} else if captured {
-				slog.Debug("captured clipboard item", "module", "app.clipboard")
-				if shouldRefreshHistory(store.Snapshot().Clipboard.Content.Sort, deduplicated) {
-					select {
-					case changed <- struct{}{}:
-					default:
-					}
-				}
-			}
-		},
-	}
 	// Capture the owner on the graph once; workers must not ask Scope.Context
 	// for whichever computation happens to be active when they run.
 	ctx, cancel := context.WithCancel(app.Context())
-	done := make(chan struct{})
-	go func() {
-		watcher.Run(ctx)
-		close(done)
-	}()
 	runtime := &clipboardRuntime{
 		ctx: ctx, db: db, service: service, images: images, drag: drag, appIcons: appIcons,
 		fileIcons: fileIcons, fileIconCache: fileIconCache, paths: paths,
-		store: store, apps: registry, sourceApps: sourceApps, watcher: watcher, changed: changed,
+		store: store, apps: registry, sourceApps: sourceApps, changed: changed,
+		sounds: newSoundPlayer(app),
 	}
+	runtime.sounds.configure(store.Snapshot().Clipboard.Sounds, paths.Resources, false)
+	runtime.watcher = &clipboard.Watcher{
+		Source:  pasteboardSource{icons: iconCache},
+		Guard:   service.Guard,
+		Capture: runtime.capture,
+	}
+	done := make(chan struct{})
+	go func() {
+		runtime.watcher.Run(ctx)
+		close(done)
+	}()
 	cleanupDone := startCleanup(ctx, runtime, store)
 	cacheCleanupDone := startCacheCleanup(ctx, runtime)
 	app.OnQuit(func(context.Context) {

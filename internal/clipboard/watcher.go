@@ -13,7 +13,7 @@ import (
 type Watcher struct {
 	Source   Source
 	Interval time.Duration
-	Capture  func(ctx context.Context, payload Payload, source SourceApp)
+	Capture  func(ctx context.Context, payload Payload, source SourceApp, changed bool)
 	Guard    *Guard
 
 	mu           sync.Mutex
@@ -98,6 +98,7 @@ func (w *Watcher) Poll(ctx context.Context, force bool) (bool, error) {
 	var payload Payload
 	var source SourceApp
 	readSnapshot := false
+	changed := false
 	read := func(isSelfWrite func(int) bool) error {
 		for attempt := 0; attempt < 3; attempt++ {
 			count := w.Source.ChangeCount()
@@ -117,6 +118,8 @@ func (w *Watcher) Poll(ctx context.Context, force bool) (bool, error) {
 			if after != count {
 				continue
 			}
+			// A manual reread can refresh history without a new copy event.
+			changed = w.last != after
 			w.last = after
 			readSnapshot = true
 			return nil
@@ -136,7 +139,7 @@ func (w *Watcher) Poll(ctx context.Context, force bool) (bool, error) {
 		return false, nil
 	}
 	if w.Capture != nil {
-		w.Capture(ctx, payload, source)
+		w.Capture(ctx, payload, source, changed)
 	}
 	return true, nil
 }

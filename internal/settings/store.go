@@ -252,6 +252,7 @@ func validateDecoded(s Settings) error {
 		validateAppearance,
 		validateCapture,
 		validateContent,
+		validateSounds,
 		validateDisplay,
 		validateSensitive,
 		validateHistory,
@@ -289,6 +290,35 @@ func validateContent(s Settings) error {
 	}
 	return validateOneOf("clipboard.content.sort", s.Clipboard.Content.Sort,
 		SortCreatedAt, SortUpdatedAt, SortUseCount)
+}
+
+func validateSounds(s Settings) error {
+	if err := validateSound("clipboard.sounds.copy", s.Clipboard.Sounds.Copy); err != nil {
+		return err
+	}
+	return validateSound("clipboard.sounds.paste", s.Clipboard.Sounds.Paste)
+}
+
+func validateSound(field string, sound Sound) error {
+	if err := validateOneOf(field+".effect", sound.Effect, SoundTap, SoundDrop, SoundChime, SoundCustom); err != nil {
+		return err
+	}
+	if sound.Effect != SoundCustom && sound.CustomHash == "" && sound.CustomName == "" {
+		return nil
+	}
+	if !ValidSoundHash(sound.CustomHash) {
+		return fmt.Errorf("%s.customHash is invalid", field)
+	}
+	name := sound.CustomName
+	if strings.TrimSpace(name) == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00\r\n") {
+		return fmt.Errorf("%s.customName must be a file name", field)
+	}
+	return nil
+}
+
+// ValidSoundHash accepts the canonical lowercase BLAKE3 digest used as the file name.
+func ValidSoundHash(hash string) bool {
+	return len(hash) == 64 && strings.Trim(hash, "0123456789abcdef") == ""
 }
 
 func validateDisplay(s Settings) error {

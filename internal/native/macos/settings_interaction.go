@@ -41,5 +41,12 @@ func (v *SettingsView) buildInteractionPage() {
 		func(s presentation.SettingsValues) bool { return s.AutoFavorite })
 	v.addSwitch(document, settingsRowTop(cardTop, 4), i18n.SettingsShowOriginal, "content.showOriginalPreview",
 		func(s presentation.SettingsValues) bool { return s.ShowOriginalPreview })
+	top = cardTop + 5*settingsRowHeight + settingsGroupGap
+
+	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsSounds, i18n.SettingsSoundsHint, 2)
+	v.addSoundRow(document, settingsRowTop(cardTop, 0), i18n.SettingsCopySound, i18n.SettingsPreviewCopySound,
+		presentation.CopySoundPath, func(s presentation.SettingsValues) presentation.SoundSettings { return s.CopySound })
+	v.addSoundRow(document, settingsRowTop(cardTop, 1), i18n.SettingsPasteSound, i18n.SettingsPreviewPasteSound,
+		presentation.PasteSoundPath, func(s presentation.SettingsValues) presentation.SoundSettings { return s.PasteSound })
 	v.finishPage(document)
 }

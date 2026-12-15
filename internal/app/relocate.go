@@ -20,6 +20,8 @@ const customDataDirName = "EcoPasteData"
 // repoints the bootstrap manifest and switches every live data consumer to
 // the new root without restarting the process.
 func (r *clipboardRuntime) changeDataDir(ctx context.Context, parent string) (*storage.Paths, error) {
+	r.dataMu.Lock()
+	defer r.dataMu.Unlock()
 	if strings.TrimSpace(parent) == "" {
 		return nil, errors.New(i18n.T(i18n.ErrorDataDirNotSelected))
 	}
@@ -59,8 +61,8 @@ func (r *clipboardRuntime) changeDataDir(ctx context.Context, parent string) (*s
 		_ = storage.CommitRoot(oldPaths.Base, storage.Mode(), oldPaths.Root)
 		return nil, err
 	}
-	if err := r.reloadDataState(ctx, paths); err != nil {
-		_ = r.reloadDataState(ctx, oldPaths)
+	if err := r.reloadDataStateLocked(ctx, paths); err != nil {
+		_ = r.reloadDataStateLocked(ctx, oldPaths)
 		_ = storage.CommitRoot(oldPaths.Base, storage.Mode(), oldPaths.Root)
 		return nil, err
 	}
@@ -75,6 +77,8 @@ func (r *clipboardRuntime) changeDataDir(ctx context.Context, parent string) (*s
 // directory in-process and removes the previous custom directory. The old
 // default directory stays beside it as a timestamped backup.
 func (r *clipboardRuntime) restoreDefaultDataDir(ctx context.Context) (*storage.Paths, error) {
+	r.dataMu.Lock()
+	defer r.dataMu.Unlock()
 	bootstrap := r.paths.Bootstrap
 	current, err := storage.Resolve(r.paths.Base, storage.Mode())
 	if err != nil {
@@ -124,8 +128,8 @@ func (r *clipboardRuntime) restoreDefaultDataDir(ctx context.Context) (*storage.
 	if err != nil {
 		return nil, err
 	}
-	if err := r.reloadDataState(ctx, paths); err != nil {
-		_ = r.reloadDataState(ctx, oldPaths)
+	if err := r.reloadDataStateLocked(ctx, paths); err != nil {
+		_ = r.reloadDataStateLocked(ctx, oldPaths)
 		return nil, err
 	}
 	committed = true
@@ -279,7 +283,7 @@ func copyFileContents(ctx context.Context, src, dst string, buffer []byte) error
 		return fmt.Errorf(i18n.T(i18n.ErrorReadDataFile), src, err)
 	}
 	defer input.Close()
-	output, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	output, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, storage.RestoredFileMode(dst))
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorWriteDataFile), dst, err)
 	}

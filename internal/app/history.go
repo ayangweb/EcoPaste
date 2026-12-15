@@ -130,6 +130,7 @@ func (m *historyModel) copyItem(ctx context.Context, id string, forcePlain bool)
 	if err := m.write(ctx, item, plain); err != nil {
 		return false, err
 	}
+	m.runtime.sounds.trigger(copySound)
 	return cfg.Content.CopyThenHideWindow, nil
 }
 
@@ -223,6 +224,9 @@ func (m *historyModel) activateItem(ctx context.Context, id string, paste bool) 
 	if err := m.write(ctx, item, plain); err != nil {
 		return false, false, err
 	}
+	if !paste {
+		m.runtime.sounds.trigger(copySound)
+	}
 	return paste, paste || cfg.Content.CopyThenHideWindow, nil
 }
 
@@ -240,7 +244,13 @@ func (m *historyModel) SendPaste() error {
 	if !inputTrusted() {
 		return keystroke.ErrPermission
 	}
-	return postPaste()
+	if err := postPaste(); err != nil {
+		return err
+	}
+	if m.runtime != nil {
+		m.runtime.sounds.trigger(pasteSound)
+	}
+	return nil
 }
 
 // Drag builds the pasteboard representation a row offers when it is

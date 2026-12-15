@@ -28,10 +28,12 @@ func (f *pollSource) Read() (Payload, SourceApp, error) {
 func TestWatcherPollReadsOnlyChanges(t *testing.T) {
 	source := &pollSource{payload: Payload{Text: "first"}}
 	var captured []string
+	var changed []bool
 	watcher := &Watcher{
 		Source: source,
-		Capture: func(_ context.Context, payload Payload, _ SourceApp) {
+		Capture: func(_ context.Context, payload Payload, _ SourceApp, newCopy bool) {
 			captured = append(captured, payload.Text)
+			changed = append(changed, newCopy)
 		},
 	}
 	ctx := context.Background()
@@ -51,6 +53,9 @@ func TestWatcherPollReadsOnlyChanges(t *testing.T) {
 	if len(captured) != 2 || captured[0] != "first" || captured[1] != "first" {
 		t.Errorf("captured = %q", captured)
 	}
+	if len(changed) != 2 || !changed[0] || changed[1] {
+		t.Errorf("new copy flags for original and manual reread = %v", changed)
+	}
 }
 
 func TestWatcherPollBypassesPause(t *testing.T) {
@@ -58,7 +63,7 @@ func TestWatcherPollBypassesPause(t *testing.T) {
 	var captured []Payload
 	watcher := &Watcher{
 		Source: source,
-		Capture: func(_ context.Context, payload Payload, _ SourceApp) {
+		Capture: func(_ context.Context, payload Payload, _ SourceApp, _ bool) {
 			captured = append(captured, payload)
 		},
 	}
@@ -81,7 +86,7 @@ func TestWatcherPollBypassesPause(t *testing.T) {
 
 func TestWatcherPollKeepsCountOnReadError(t *testing.T) {
 	source := &pollSource{count: 2, err: errors.New("pasteboard busy")}
-	watcher := &Watcher{Source: source, Capture: func(context.Context, Payload, SourceApp) {}}
+	watcher := &Watcher{Source: source, Capture: func(context.Context, Payload, SourceApp, bool) {}}
 	ctx := context.Background()
 	if _, err := watcher.Poll(ctx, false); err == nil {
 		t.Fatal("expected read error")
@@ -100,7 +105,7 @@ func TestWatcherSkipsInternalWriteButCapturesExternalRepeat(t *testing.T) {
 	watcher := &Watcher{
 		Source: source,
 		Guard:  guard,
-		Capture: func(_ context.Context, payload Payload, _ SourceApp) {
+		Capture: func(_ context.Context, payload Payload, _ SourceApp, _ bool) {
 			captured = append(captured, payload)
 		},
 	}
@@ -138,7 +143,7 @@ func TestWatcherUsesStableSnapshotOnceWhenPasteboardChangesDuringRead(t *testing
 	var captures int
 	watcher := &Watcher{
 		Source: source,
-		Capture: func(_ context.Context, payload Payload, _ SourceApp) {
+		Capture: func(_ context.Context, payload Payload, _ SourceApp, _ bool) {
 			captures++
 			if payload.Text != "external update" {
 				t.Errorf("captured payload = %+v", payload)

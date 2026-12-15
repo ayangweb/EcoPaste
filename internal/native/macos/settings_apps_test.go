@@ -121,6 +121,7 @@ func TestSettingsSourceAppRulesCombineAndEnforceCapturePriority(t *testing.T) {
 func TestSettingsSourceAppRulesDiscardStaleActions(t *testing.T) {
 	onMain(func() {
 		view, changes := newTestSettingsView(t)
+		pageButtons := len(view.buttons)
 		apps := settingsAppsReconcileFixture()
 		view.applyApps(presentation.SettingsValues{Apps: apps})
 		view.toggleSourceAppRulePopover(0)
@@ -137,7 +138,7 @@ func TestSettingsSourceAppRulesDiscardStaleActions(t *testing.T) {
 		if view.appRules != nil || len(*changes) != 0 || settingsViews[first] != nil || settingsViews[second] != nil {
 			t.Error("changing apps or rebuilding rows kept stale rule actions")
 		}
-		if len(view.buttons) != 10 || view.apps[0].Mode != sourceapp.ModeBlockWake {
+		if len(view.buttons) != pageButtons || view.apps[0].Mode != sourceapp.ModeBlockWake {
 			t.Error("rebuilding the list left stale buttons or changed the remaining app")
 		}
 	})

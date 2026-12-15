@@ -141,3 +141,70 @@ func TestSettingsSourceAppEditsStayOrderedAcrossRefreshAndClose(t *testing.T) {
 		}
 	})
 }
+
+type settingsSoundModel struct {
+	settingsNoticeModel
+	started     chan string
+	importDone  chan struct{}
+	previewDone chan struct{}
+}
+
+func (m *settingsSoundModel) Apply(path string, _ any) error {
+	m.started <- path
+	switch path {
+	case "sounds.copy.import":
+		<-m.importDone
+	case "sounds.copy.preview":
+		<-m.previewDone
+	}
+	return nil
+}
+
+func TestSoundPreviewWaitsForImportAndAllowsDisabling(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		posts := make(chan func(), 8)
+		cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { posts <- fn }})
+		defer cx.Dispose()
+		model := &settingsSoundModel{started: make(chan string, 8), importDone: make(chan struct{}, 2), previewDone: make(chan struct{})}
+		defer close(model.importDone)
+		defer close(model.previewDone)
+		window := SettingsWindow(cx, model)
+		owner := cx.Child()
+		tree := core.NewTree(owner, core.ApproxTextEngine{})
+		var native core.Native
+		tree.Mount(func(scope *core.Scope) core.Node {
+			root := window(scope).(core.View)
+			native = root.Children[1].(core.Native)
+			return root
+		})
+		tree.Commit()
+		change := func(path string) {
+			native.OnEvent("change", presentation.SettingsChange{Path: path})
+			synctest.Wait()
+		}
+		expect := func(want ...string) {
+			t.Helper()
+			synctest.Wait()
+			var got []string
+			for len(model.started) != 0 {
+				got = append(got, <-model.started)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("started %v, want %v", got, want)
+			}
+		}
+		change("sounds.copy.import")
+		change("sounds.copy.preview")
+		change("sounds.paste.enabled")
+		expect("sounds.copy.import", "sounds.paste.enabled")
+		model.importDone <- struct{}{}
+		expect("sounds.copy.preview")
+		change("sounds.copy.enabled")
+		expect("sounds.copy.enabled")
+		change("sounds.copy.import")
+		change("sounds.copy.preview")
+		owner.Dispose()
+		model.importDone <- struct{}{}
+		expect("sounds.copy.import")
+	})
+}

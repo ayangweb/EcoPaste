@@ -51,6 +51,7 @@ func settingsTabs() []settingsTab {
 // Each mounted settings window owns its native controls and notifications.
 func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core.Node {
 	pending := make(map[string]sourceAppEdit)
+	soundChanges := make(map[string]chan struct{})
 	load := func() presentation.SettingsValues {
 		next := model.Load()
 		if len(pending) == 0 {
@@ -109,15 +110,30 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 			owner := cx
 			var previous, done chan struct{}
 			selection, ok := change.Value.(presentation.SettingsAppSelection)
-			if change.Path == presentation.SourceAppModePath && ok {
+			appEdit := change.Path == presentation.SourceAppModePath && ok
+			event, command, soundEdit := presentation.SoundCommand(change.Path)
+			preview := soundEdit && command == "preview"
+			if appEdit {
 				owner = app
 				previous = pending[selection.ID].done
 				done = make(chan struct{})
 				pending[selection.ID] = sourceAppEdit{selection: selection, done: done}
+			} else if soundEdit {
+				// A preview must hear the choice made just before it, even if
+				// an import is being saved. It never holds up the next edit.
+				previous = soundChanges[event]
+				if !preview {
+					owner = app
+					done = make(chan struct{})
+					soundChanges[event] = done
+				}
 			}
 			go func() {
 				if previous != nil {
 					<-previous
+				}
+				if preview && ctx.Err() != nil {
+					return
 				}
 				err := model.Apply(change.Path, change.Value)
 				if done != nil {
@@ -127,13 +143,15 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 					slog.Error("apply preference setting", "module", "ui.settings", "setting", change.Path, "error", err)
 				}
 				owner.Post(func() {
-					if done != nil {
+					if appEdit {
 						if pending[selection.ID].done != done {
 							return
 						}
 						delete(pending, selection.ID)
 					}
-					refresh()
+					if !preview {
+						refresh()
+					}
 					if ctx.Err() != nil {
 						return
 					}
@@ -223,6 +241,10 @@ func copyDiagnostics(model SettingsModel, notices *windowNotices, post func(func
 
 func settingsFailureTitle(path string) i18n.Key {
 	switch path {
+	case presentation.CopySoundPath + ".import", presentation.PasteSoundPath + ".import":
+		return i18n.NoticeSoundImportFailed
+	case presentation.CopySoundPath + ".preview", presentation.PasteSoundPath + ".preview":
+		return i18n.NoticeSoundPreviewFailed
 	case "general.dataDir":
 		return i18n.NoticeDataDirMoveFailed
 	case "general.defaultDataDir":

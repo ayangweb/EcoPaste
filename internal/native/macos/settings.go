@@ -62,6 +62,7 @@ type settingsField struct {
 	choices []settingsOption
 	title   i18n.Key
 	get     func(presentation.SettingsValues) any
+	sound   *soundPicker
 }
 
 const (
@@ -311,6 +312,9 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 				field.control.Send(sel("setState:"), state)
 			}
 		case "popup":
+			if field.sound != nil {
+				v.applySoundPicker(field, values)
+			}
 			value, _ := field.get(values).(string)
 			if selectPopup(field, value) {
 				v.layoutPopup(field)

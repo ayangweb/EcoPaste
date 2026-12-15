@@ -62,6 +62,8 @@
 | 悬停显示原内容 `content.showOriginalPreview` | 开关 | 开 | 恢复。关闭后，有备注的记录在悬停时仍显示备注。 |
 | 复制为纯文本 `content.copyPlain` | 开关 | 关 | 保留。影响粘贴到目标应用的结果。 |
 | 复制后隐藏 `content.copyThenHideWindow` | 开关 | 关 | 保留。影响连续取用与单次取用的工作流。 |
+| 复制音效 `sounds.copy` | 开关、选择、试听 | 关，预选轻触 | 剪贴板变化成功入库或从面板复制成功后播放。 |
+| 粘贴音效 `sounds.paste` | 开关、选择、试听 | 关，预选水滴 | 从面板发送粘贴按键成功后播放。两项都可独立导入自定义音效，见 [复制与粘贴音效](./23-clipboard-sounds.md)。 |
 
 ### 数据
 
@@ -80,7 +82,7 @@
 | 原配置 | 处理 | 现在的行为 | 理由 |
 | --- | --- | --- | --- |
 | `logging.level` 日志级别 | 删除 | 固定 `error` | 开发者/诊断项；默认只记录错误，诊断信息可通过设置页复制。 |
-| `feedback.copySound` 复制提示音 | 删除 | 保持静音 | 默认本来就是关闭；音效属于低价值打扰，删除实现与开关。 |
+| `feedback.copySound` 复制提示音 | 删除 | 2026-12-15 新增 `sounds.copy` 和 `sounds.paste` | 原单一提示音随设置精简删除。新设置按动作独立启用，默认静音。 |
 | `preview.spaceEnabled` 空格预览 | 删除 | 空格始终预览 | 原默认即为开启；空格预览是面板的固定键盘约定。 |
 | `content.deleteNormal`、`deleteFavorite`、`deletePinned` | 三个下拉合并为一个开关 | `content.confirmDelete`；收藏/置顶记录固定受保护，取消收藏/置顶后才可删除 | 三套“直接/确认/禁止”组合让删除行为难以预测，也产生大量重复 UI 和策略分支。 |
 | `window.selectRangeOnOpen`、`selectCategoryOnOpen`、`selectGroupOnOpen` | 三个控件合并为一个开关 | `window.clearFiltersOnOpen`；范围、分类、分组与搜索统一保留或统一重置 | 打开面板的筛选细节组合过多，用户只需要决定“是否从默认视图开始”。滚动位置保留独立开关。 |

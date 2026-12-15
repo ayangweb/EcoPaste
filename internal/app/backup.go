@@ -78,6 +78,8 @@ func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mo
 		Module:   "app.backup",
 		Timeout:  5 * time.Minute,
 		Work: func(ctx context.Context) (backup.ExportResult, error) {
+			runtime.dataMu.Lock()
+			defer runtime.dataMu.Unlock()
 			result, err := backup.Export(ctx, backup.Source{
 				Database:   runtime.db,
 				Resources:  runtime.paths.Resources,
@@ -142,10 +144,12 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 	progress := showNotice(macos.Notice{ID: backupOverwriteNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupImporting)})
 	go func() {
 		result, err := runWithTimeoutValue(runtime, 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) (backup.ImportResult, error) {
+			rt.dataMu.Lock()
+			defer rt.dataMu.Unlock()
 			if _, err := backup.StageImport(ctx, path, password, rt.paths.State); err != nil {
 				return backup.ImportResult{}, err
 			}
-			return applyBackupOverwrite(ctx, rt)
+			return applyBackupOverwriteLocked(ctx, rt)
 		})
 		if parent.Err() != nil || errors.Is(err, context.Canceled) {
 			runtime.backupOverwritePending.Store(false)
@@ -185,6 +189,36 @@ type backupMergeOutcome struct {
 	autostartErr error
 }
 
+func (r *clipboardRuntime) mergeBackup(ctx context.Context, path, password string, store *settings.Store) (backupMergeOutcome, error) {
+	r.dataMu.Lock()
+	defer r.dataMu.Unlock()
+	result, err := backup.Merge(ctx, path, password, r.db, r.paths.Resources)
+	if err != nil {
+		return backupMergeOutcome{}, err
+	}
+	if r.apps != nil {
+		if err := r.apps.ReloadPermissions(ctx); err != nil {
+			return backupMergeOutcome{}, err
+		}
+	}
+	r.clearDataCaches()
+	outcome := backupMergeOutcome{result: result}
+	if store == nil || len(result.Settings) == 0 {
+		return outcome, nil
+	}
+	previous := store.Snapshot().Clipboard.Sounds
+	outcome.next, outcome.settingsErr = store.Update(result.Settings)
+	if outcome.settingsErr != nil {
+		slog.Error("apply imported settings", "module", "app.backup", "error", outcome.settingsErr)
+		return outcome, nil
+	}
+	updated := outcome.next.Clipboard.Sounds
+	r.sounds.configure(updated, r.paths.Resources, true)
+	r.removeUnusedSound(ctx, updated, previous.Copy.CustomHash)
+	r.removeUnusedSound(ctx, updated, previous.Paste.CustomHash)
+	return outcome, nil
+}
+
 func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password string, store *settings.Store, reloadHotkeys func() error, autostart *autostartService) {
 	runProgress(app, runtime.ctx, progressTask[backupMergeOutcome]{
 		NoticeID: backupMergeNoticeID,
@@ -194,28 +228,17 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 		Module:   "app.backup",
 		Timeout:  10 * time.Minute,
 		Work: func(ctx context.Context) (backupMergeOutcome, error) {
-			result, err := backup.Merge(ctx, path, password, runtime.db, runtime.paths.Resources)
+			outcome, err := runtime.mergeBackup(ctx, path, password, store)
 			if err != nil {
 				return backupMergeOutcome{}, err
 			}
-			if runtime.apps != nil {
-				if err := runtime.apps.ReloadPermissions(ctx); err != nil {
-					return backupMergeOutcome{}, err
+			result := outcome.result
+			if store != nil && len(result.Settings) > 0 && outcome.settingsErr == nil {
+				if autostart != nil {
+					outcome.autostartErr = autostart.syncStored(ctx, store)
 				}
-			}
-			runtime.clearDataCaches()
-			outcome := backupMergeOutcome{result: result}
-			if store != nil && len(result.Settings) > 0 {
-				outcome.next, outcome.settingsErr = store.Update(result.Settings)
-				if outcome.settingsErr != nil {
-					slog.Error("apply imported settings", "module", "app.backup", "error", outcome.settingsErr)
-				} else {
-					if autostart != nil {
-						outcome.autostartErr = autostart.syncStored(ctx, store)
-					}
-					if reloadHotkeys != nil {
-						outcome.hotKeysErr = reloadHotkeys()
-					}
+				if reloadHotkeys != nil {
+					outcome.hotKeysErr = reloadHotkeys()
 				}
 			}
 			slog.Info("merged backup", "module", "app.backup", "items", result.Items, "skipped", result.Skipped,

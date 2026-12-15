@@ -98,6 +98,11 @@ func drawSettingsSelectSurface(self objc.ID, title string, hover float64, presse
 	textSize := send[CGSize](text, sel("sizeWithAttributes:"), attributes)
 	rect := bounds(self)
 	width := settingsPopupWidthForText(textSize.Width + 0.5)
+	if owner := settingsViews[self]; owner != nil {
+		if field := owner.fieldFor(self); field != nil && field.control == self && field.sound != nil {
+			width = min(width, soundPopupMaxWidth)
+		}
+	}
 	if delta := rect.Size.Width - width; delta < -0.5 || delta > 0.5 {
 		fitSettingsPopupWidth(self, width)
 		rect.Size.Width = width

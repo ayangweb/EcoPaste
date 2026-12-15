@@ -366,6 +366,22 @@ func mergeResources(ctx context.Context, src, dst string) (int, error) {
 		if !entry.Type().IsRegular() || skipName(entry.Name()) {
 			return nil
 		}
+		if filepath.Dir(relative) == storage.SoundDirectory {
+			// A matching filename alone cannot establish that a local sound is intact.
+			if _, err := storage.ReadSound(ctx, dst, entry.Name()); err == nil {
+				return nil
+			}
+			data, err := storage.ReadSound(ctx, src, entry.Name())
+			if err != nil {
+				// A damaged optional sound must not prevent restoring clipboard history.
+				return ctx.Err()
+			}
+			if _, err := storage.SaveSound(ctx, dst, data); err != nil {
+				return err
+			}
+			copied++
+			return nil
+		}
 		if _, err := os.Stat(target); err == nil {
 			return nil
 		} else if !errors.Is(err, os.ErrNotExist) {
@@ -418,7 +434,7 @@ func extractEntry(ctx context.Context, entry *zip.File, path string, buffer []by
 		return fmt.Errorf(i18n.T(i18n.BackupReadEntry), entry.Name, err)
 	}
 	defer src.Close()
-	dst, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	dst, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, storage.RestoredFileMode(path))
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), entry.Name, err)
 	}

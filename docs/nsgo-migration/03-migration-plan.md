@@ -263,8 +263,8 @@ internal/native/macos/
 
 ### 提示音产品调整
 
-- 旧版把 24KB `copy.mp3` 打入二进制并依赖 `rodio` 解码；新版使用系统 `NSSound` 的 `Pop` 音效，避免引入音频解码依赖和额外资源文件。
-- 提示音只在监听或手动读取真正入库成功后播放，跟随 `clipboard.feedback.copySound`；播放失败不影响入库与列表刷新。
+- 复制、粘贴音效独立设置，默认关闭。NSGo 异步加载内置短音或导入的音频，选择和试听入口位于“交互”页。
+- 复制音效跟随剪贴板变化成功入库或从面板复制成功。粘贴音效仅在 EcoPaste 成功发送 ⌘V 后触发，避免准备粘贴时写回剪贴板产生双响。见 [复制与粘贴音效](./23-clipboard-sounds.md)。
 
 ### 退出条件
 
@@ -336,7 +336,7 @@ internal/native/macos/
 
    实现调整：macOS 首版只用单一 stable appcast，不恢复独立更新窗口；设置、应用菜单和托盘共用检查入口，下载/安装/重启/跳过由 Sparkle 管理。beta/nightly 需要独立 appcast 与签名渠道，单独立项后再接入。
 3. 其他：
-   - 复制音效、i18n（zh-CN/en-US）、日志轮转、诊断信息。
+   - 复制与粘贴音效、i18n（zh-CN/en-US）、日志轮转、诊断信息。
    - 缓存清理、存储占用、图片另存、Finder reveal、打开链接/邮件。
 4. 发布：
    - `nsgo build` 生成 `.app` / `.dmg`。

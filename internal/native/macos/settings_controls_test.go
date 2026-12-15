@@ -36,6 +36,7 @@ func settingsControlPaths() map[string]bool {
 		"window.scrollToTopOnOpen",
 		"content.autoFavorite", "content.showOriginalPreview",
 		"content.autoPaste", "content.copyPlain",
+		"sounds.copy.enabled", "sounds.copy.effect", "sounds.paste.enabled", "sounds.paste.effect",
 		"history.retention", "history.maxCount", "history.maxStorageMb",
 		"sensitive.handling", "content.confirmDelete",
 	}
@@ -56,6 +57,10 @@ func testSettingsControlsEmitTheirOwnPath(t *testing.T) {
 		return
 	}
 	want := settingsControlPaths()
+	view.apply(presentation.SettingsValues{
+		CopySound:  presentation.SoundSettings{Enabled: true, Effect: "tap"},
+		PasteSound: presentation.SoundSettings{Enabled: true, Effect: "drop"},
+	})
 	seen := map[string]bool{}
 	record := func(path string) {
 		t.Helper()
@@ -75,7 +80,11 @@ func testSettingsControlsEmitTheirOwnPath(t *testing.T) {
 			field.control.Send(sel("setState:"), int64(1))
 			settingsToggleChanged(0, 0, field.control)
 		case "popup":
-			field.control.Send(sel("selectItemAtIndex:"), int64(len(field.options)-1))
+			index := len(field.choices) - 1
+			if field.sound != nil {
+				index = 2 // Select a preset, not a menu command.
+			}
+			field.control.Send(sel("selectItemAtIndex:"), int64(index))
 			settingsPopupChanged(0, 0, field.control)
 		}
 		if len(*changes) != 1 {
@@ -124,6 +133,8 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 		Language:               "en-US",
 		CopyPlain:              true,
 		CopyThenHideWindow:     true,
+		CopySound:              presentation.SoundSettings{Enabled: true, Effect: "chime"},
+		PasteSound:             presentation.SoundSettings{Effect: "drop"},
 		AutoPaste:              "singleClickPaste",
 		ConfirmDelete:          false,
 		Sort:                   "useCountDesc",

@@ -29,6 +29,7 @@ func settingsTargetMethods() []objc.MethodDef {
 	return []objc.MethodDef{
 		{Cmd: sel("toggleChanged:"), Fn: settingsToggleChanged},
 		{Cmd: sel("popupChanged:"), Fn: settingsPopupChanged},
+		{Cmd: sel("previewSoundPressed:"), Fn: settingsPreviewSoundPressed},
 		{Cmd: sel("dataDirPressed:"), Fn: settingsDataDirPressed},
 		{Cmd: sel("defaultDataDirPressed:"), Fn: settingsDefaultDataDirPressed},
 		{Cmd: sel("accessibilityPermissionPressed:"), Fn: settingsAccessibilityPermissionPressed},
@@ -77,8 +78,11 @@ func settingsPopupChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if index < 0 || index >= len(field.options) {
 		return
 	}
-	v.layoutPopup(field)
 	suppressSettingsPopupHover(sender)
+	if field.sound != nil && v.handleSoundCommand(field, field.options[index]) {
+		return
+	}
+	v.layoutPopup(field)
 	v.cx.Emit("change", presentation.SettingsChange{Path: field.path, Value: field.options[index]})
 }
 

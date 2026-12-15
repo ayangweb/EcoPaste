@@ -42,6 +42,7 @@ type Shortcuts struct {
 type Clipboard struct {
 	Capture   Capture   `json:"capture"`
 	Content   Content   `json:"content"`
+	Sounds    Sounds    `json:"sounds"`
 	Display   Display   `json:"display"`
 	Sensitive Sensitive `json:"sensitive"`
 	History   History   `json:"history"`
@@ -79,6 +80,28 @@ const (
 	SortCreatedAt Sort = "createdAtDesc"
 	SortUpdatedAt Sort = "updatedAtDesc"
 	SortUseCount  Sort = "useCountDesc"
+)
+
+type Sounds struct {
+	Copy  Sound `json:"copy"`
+	Paste Sound `json:"paste"`
+}
+
+// Sound keeps the imported file available when a built-in effect is selected.
+type Sound struct {
+	Enabled    bool        `json:"enabled"`
+	Effect     SoundEffect `json:"effect"`
+	CustomName string      `json:"customName"`
+	CustomHash string      `json:"customHash"`
+}
+
+type SoundEffect string
+
+const (
+	SoundTap    SoundEffect = "tap"
+	SoundDrop   SoundEffect = "drop"
+	SoundChime  SoundEffect = "chime"
+	SoundCustom SoundEffect = "custom"
 )
 
 // Display controls how much of each history item the panel shows.
@@ -180,6 +203,7 @@ func Default() Settings {
 				ConfirmDelete:       true,
 				Sort:                SortUpdatedAt,
 			},
+			Sounds:    Sounds{Copy: Sound{Effect: SoundTap}, Paste: Sound{Effect: SoundDrop}},
 			Display:   Display{Density: DensityStandard},
 			Sensitive: Sensitive{Handling: SecretHandlingMask},
 			History:   History{Retention: Retention{Unit: RetentionForever}},

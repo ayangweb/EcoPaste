@@ -134,6 +134,12 @@ func (m *settingsModel) applyCaptureLimit(field string, value any) error {
 }
 
 func (m *settingsModel) Apply(path string, value any) error {
+	if event, command, ok := presentation.SoundCommand(path); ok {
+		if m.applySound == nil {
+			return clipboardServiceDown()
+		}
+		return m.applySound(soundEvent(event), command, value)
+	}
 	if command, ok := settingsCommands[path]; ok {
 		return command(m, value)
 	}

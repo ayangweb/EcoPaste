@@ -20,6 +20,7 @@ type settingsModel struct {
 	setTrayIcon          func(bool) error
 	setAppearance        func(string) error
 	setLanguage          func(string) error
+	applySound           func(soundEvent, string, any) error
 	sourceAppsChanged    <-chan struct{}
 	listSourceApps       func() ([]sourceApp, error)
 	setSourceAppMode     func(id, name string, mode sourceapp.Mode) error
@@ -55,6 +56,8 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		CanRestoreDataDir:      m.canRestoreDataDir != nil && m.canRestoreDataDir(),
 		CopyPlain:              cfg.Content.CopyPlain,
 		CopyThenHideWindow:     cfg.Content.CopyThenHideWindow,
+		CopySound:              soundValues(cfg.Sounds.Copy),
+		PasteSound:             soundValues(cfg.Sounds.Paste),
 		ShowOriginalPreview:    cfg.Content.ShowOriginalPreview,
 		AutoFavorite:           cfg.Content.AutoFavorite,
 		AutoPaste:              string(cfg.Content.AutoPaste),

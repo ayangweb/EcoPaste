@@ -34,7 +34,7 @@ func newHotKeyTestApp(t *testing.T, options ...nsgotest.Option) (*nsgotest.App, 
 	return app, keys, model
 }
 
-func runHotKeyWorker(t *testing.T, app *nsgotest.App, work func() error) error {
+func runSettingsWorker(t *testing.T, app *nsgotest.App, work func() error) error {
 	t.Helper()
 	done := make(chan error, 1)
 	go func() { done <- work() }()
@@ -85,7 +85,7 @@ func TestHotKeyRegistrationUsesExplicitAppOwner(t *testing.T) {
 
 func TestHotKeyRegistrationChangedBindingIgnoresOtherFailure(t *testing.T) {
 	app, keys, model := newHotKeyTestApp(t, nsgotest.HotKeyTaken("alt+x"))
-	err := runHotKeyWorker(t, app, func() error {
+	err := runSettingsWorker(t, app, func() error {
 		return model.Apply("shortcuts.openClipboard", "Command+Shift+K")
 	})
 	if err != nil {
@@ -106,7 +106,7 @@ func TestHotKeyRegistrationConflictRollsBackWhileRecorderPaused(t *testing.T) {
 	if got := probeHotKey(t, app, keys, "alt+c"); got != desktop.HotKeyRegistered {
 		t.Fatalf("recorder did not release the old shortcut: %v", got)
 	}
-	err := runHotKeyWorker(t, app, func() error {
+	err := runSettingsWorker(t, app, func() error {
 		return model.Apply("shortcuts.openClipboard", "Command+Shift+K")
 	})
 	if err == nil {
@@ -129,7 +129,7 @@ func TestHotKeyRegistrationAcceptsPausedEditAndClearsBindings(t *testing.T) {
 	app, keys, model := newHotKeyTestApp(t)
 	app.Post(func() { keys.suspend(true) })
 	app.Settle()
-	if err := runHotKeyWorker(t, app, func() error {
+	if err := runSettingsWorker(t, app, func() error {
 		return model.Apply("shortcuts.openClipboard", "Control+Esc")
 	}); err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestHotKeyRegistrationAcceptsPausedEditAndClearsBindings(t *testing.T) {
 		t.Fatalf("accepted recording was not registered: %v", got)
 	}
 	for _, path := range []string{"shortcuts.openClipboard", "shortcuts.openPreference"} {
-		if err := runHotKeyWorker(t, app, func() error { return model.Apply(path, "") }); err != nil {
+		if err := runSettingsWorker(t, app, func() error { return model.Apply(path, "") }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -163,7 +163,7 @@ func TestHotKeyRegistrationMapsStoredDirectionKeys(t *testing.T) {
 	} {
 		t.Run(pair[0], func(t *testing.T) {
 			app, keys, model := newHotKeyTestApp(t, nsgotest.HotKeyUnsupported(pair[1]))
-			if err := runHotKeyWorker(t, app, func() error {
+			if err := runSettingsWorker(t, app, func() error {
 				return model.Apply("shortcuts.openClipboard", pair[0])
 			}); err == nil {
 				t.Fatal("stored key did not reach the configured NSGo key")

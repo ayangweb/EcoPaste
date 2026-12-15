@@ -33,7 +33,8 @@
 | 国际化 | NSGo locale/catalog + 本地嵌套 JSON 文案目录 | 已复用成熟方案，不引入额外翻译库 |
 | 菜单/托盘/主题/更新 | 已接入 NSGo desktop/core 服务，macOS 更新由 Sparkle 负责 | 保留当前接入；平台自己的菜单角色、图标与更新 UI 不提前泛化 |
 | 面板/预览/设置 UI | NSGo 窗口壳 + NSPanel、NSTableView、NSPopover、原生控件、统一 Transition | 保留 macOS 原生渲染；未来 renderer 复用业务和数据契约，不共享 AppKit 视图 |
-| 权限、粘贴注入、音效 | AX/FDA/TCC、CGEvent Command-V、NSSound | 保留 macOS 特性；即时权限复核与输入注入之间不插入异步查询 |
+| 权限、粘贴注入 | AX/FDA/TCC、CGEvent Command-V | 保留 macOS 特性；即时权限复核与输入注入之间不插入异步查询 |
+| 复制与粘贴音效 | NSGo `audio`、AppKit 文件选择器 | 应用层负责异步解码调度和播放时机，存储层校验文件并管理导入副本。见 [音效记录](./23-clipboard-sounds.md) |
 | 单实例/窗口状态 | flock + SIGUSR1，AppKit screen points | 保留当前实现，未来平台有实际需要时再定义消费方接口与坐标约定 |
 
 ## NSGo 官方能力复核

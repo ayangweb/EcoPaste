@@ -422,7 +422,7 @@ func TestWatcherReportsChangesOnly(t *testing.T) {
 	w := &Watcher{
 		Source:   source,
 		Interval: 10 * time.Millisecond,
-		Capture: func(_ context.Context, payload Payload, _ SourceApp) {
+		Capture: func(_ context.Context, payload Payload, _ SourceApp, _ bool) {
 			captured <- payload.Text
 		},
 	}
@@ -528,7 +528,7 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 			watcher := &Watcher{
 				Source: source,
 				Guard:  svc.Guard,
-				Capture: func(ctx context.Context, payload Payload, source SourceApp) {
+				Capture: func(ctx context.Context, payload Payload, source SourceApp, _ bool) {
 					if _, _, err := svc.Capture(ctx, payload, source); err != nil {
 						t.Errorf("capture: %v", err)
 					}

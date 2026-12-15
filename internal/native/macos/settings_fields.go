@@ -14,6 +14,9 @@ type settingsOption struct {
 	Value string
 }
 
+// A separator occupies a menu index but never represents a setting value.
+const popupSeparator = "-"
+
 func addSettingsListCard(content objc.ID, frame CGRect) {
 	card := objc.ID(classNSBox).Send(sel("new"))
 	card.Send(sel("setFrame:"), frame)
@@ -28,6 +31,10 @@ func addSettingsListCard(content objc.ID, frame CGRect) {
 
 func (v *SettingsView) addSwitch(content objc.ID, y float64, title i18n.Key, path string, get func(presentation.SettingsValues) bool) {
 	v.addLabelWidth(content, y, title, settingsContentWidth-2*settingsRowInset-100)
+	v.addSwitchControl(content, y, title, path, get)
+}
+
+func (v *SettingsView) addSwitchControl(content objc.ID, y float64, title i18n.Key, path string, get func(presentation.SettingsValues) bool) {
 	control := objc.ID(class("NSSwitch")).Send(sel("new"))
 	control.Send(sel("setControlSize:"), int64(2))
 	control.Send(sel("setFrame:"), CGRect{
@@ -39,6 +46,8 @@ func (v *SettingsView) addSwitch(content objc.ID, y float64, title i18n.Key, pat
 	})
 	control.Send(sel("setTarget:"), settingsTarget)
 	control.Send(sel("setAction:"), sel("toggleChanged:"))
+	control.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(title)))
+	v.bindText(func() { control.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(title))) })
 	v.addField(content, control, &settingsField{
 		path: path, kind: "bool", control: control,
 		get: func(s presentation.SettingsValues) any { return get(s) },
@@ -47,7 +56,6 @@ func (v *SettingsView) addSwitch(content objc.ID, y float64, title i18n.Key, pat
 
 func (v *SettingsView) addPopup(content objc.ID, y float64, title i18n.Key, path string, options []settingsOption, get func(presentation.SettingsValues) string) *settingsField {
 	v.addLabel(content, y, title)
-	values := make([]string, 0, len(options))
 	control := newSettingsPopup(CGRect{
 		Origin: CGPoint{
 			X: settingsContentX + settingsContentWidth - settingsRowInset - settingsPopupMinWidth,
@@ -55,16 +63,10 @@ func (v *SettingsView) addPopup(content objc.ID, y float64, title i18n.Key, path
 		},
 		Size: CGSize{Width: settingsPopupMinWidth, Height: settingsPopupHeight},
 	})
-	for _, option := range options {
-		text := settingsOptionText(option)
-		values = append(values, option.Value)
-		control.Send(sel("addItemWithTitle:"), nsString(text))
-	}
-	control.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(title)))
 	control.Send(sel("setTarget:"), settingsTarget)
 	control.Send(sel("setAction:"), sel("popupChanged:"))
 	field := &settingsField{
-		path: path, kind: "popup", control: control, options: values,
+		path: path, kind: "popup", control: control, options: make([]string, 0, len(options)),
 		title: title, choices: options,
 		get: func(s presentation.SettingsValues) any { return get(s) },
 	}
@@ -72,7 +74,7 @@ func (v *SettingsView) addPopup(content objc.ID, y float64, title i18n.Key, path
 	v.bindText(func() {
 		v.rebuildPopup(field)
 	})
-	v.layoutPopup(field)
+	v.populatePopup(field, "")
 	return field
 }
 
@@ -83,8 +85,13 @@ func (v *SettingsView) layoutPopup(field *settingsField) {
 		return
 	}
 	width := settingsPopupWidth(settingsPopupTitle(field.control))
+	right := settingsContentX + settingsContentWidth - settingsRowInset
+	if field.sound != nil {
+		right = send[CGRect](field.sound.preview, sel("frame")).Origin.X - soundControlGap
+		width = min(width, soundPopupMaxWidth)
+	}
 	frame := send[CGRect](field.control, sel("frame"))
-	frame.Origin.X = settingsContentX + settingsContentWidth - settingsRowInset - width
+	frame.Origin.X = right - width
 	frame.Size.Width = width
 	field.control.Send(sel("setFrame:"), frame)
 }
@@ -99,15 +106,24 @@ func (v *SettingsView) rebuildPopup(field *settingsField) {
 	if index := int(send[int64](field.control, sel("indexOfSelectedItem"))); index >= 0 && index < len(field.options) {
 		selected = field.options[index]
 	}
+	v.populatePopup(field, selected)
+}
+
+func (v *SettingsView) populatePopup(field *settingsField, selected string) {
 	field.control.Send(sel("removeAllItems"))
 	field.options = field.options[:0]
 	for _, choice := range field.choices {
-		text := settingsOptionText(choice)
 		field.options = append(field.options, choice.Value)
-		field.control.Send(sel("addItemWithTitle:"), nsString(text))
+		if choice.Value == popupSeparator {
+			field.control.Send(sel("menu")).Send(sel("addItem:"), objc.ID(class("NSMenuItem")).Send(sel("separatorItem")))
+			continue
+		}
+		field.control.Send(sel("addItemWithTitle:"), nsString(settingsOptionText(choice)))
 	}
 	field.control.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(field.title)))
-	selectPopup(field, selected)
+	if selected != "" {
+		selectPopup(field, selected)
+	}
 	v.layoutPopup(field)
 }
 

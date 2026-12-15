@@ -25,7 +25,7 @@ func TestWatcherStopsPollingWhilePausedAndResumes(t *testing.T) {
 	const interval = 10 * time.Millisecond
 	source := &countingSource{polls: make(chan struct{}, 100)}
 	captures := make(chan Payload, 10)
-	watcher := &Watcher{Source: source, Interval: interval, Capture: func(_ context.Context, payload Payload, _ SourceApp) {
+	watcher := &Watcher{Source: source, Interval: interval, Capture: func(_ context.Context, payload Payload, _ SourceApp, _ bool) {
 		captures <- payload
 	}}
 	watcher.SetPaused(true)

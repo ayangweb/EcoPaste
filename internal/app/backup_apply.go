@@ -9,10 +9,10 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/backup"
 )
 
-// applyBackupOverwrite applies a staged overwrite import to the running data
+// applyBackupOverwriteLocked applies a staged overwrite import to the running data
 // set: the staged database, resources and settings replace the live ones and
 // every in-process connection, cache and policy is refreshed.
-func applyBackupOverwrite(ctx context.Context, r *clipboardRuntime) (backup.ImportResult, error) {
+func applyBackupOverwriteLocked(ctx context.Context, r *clipboardRuntime) (backup.ImportResult, error) {
 	var result backup.ImportResult
 	if r == nil {
 		return result, clipboardServiceDown()
@@ -31,7 +31,7 @@ func applyBackupOverwrite(ctx context.Context, r *clipboardRuntime) (backup.Impo
 	}
 	result, applied, err := backup.ApplyPendingImport(ctx, r.paths)
 	if err == nil && applied {
-		if reloadErr := r.reloadDataState(ctx, r.paths); reloadErr != nil {
+		if reloadErr := r.reloadDataStateLocked(ctx, r.paths); reloadErr != nil {
 			return result, fmt.Errorf("reload after backup import: %w", reloadErr)
 		}
 		return result, nil

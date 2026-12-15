@@ -79,6 +79,11 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.setLanguage = w.setLanguage
 	model.setAppearance = w.setAppearance
 	model.setTrayIcon = w.setTrayIcon
+	model.applySound = func(event soundEvent, command string, value any) error {
+		return runWithTimeout(w.runtime(), 10*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
+			return rt.applySound(ctx, event, command, value)
+		})
+	}
 	if w.autostart != nil {
 		model.setAutoStart = w.autostart.applySetting
 	}

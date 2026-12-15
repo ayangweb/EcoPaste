@@ -1,6 +1,10 @@
 package presentation
 
-import "github.com/ayangweb/EcoPaste/internal/sourceapp"
+import (
+	"strings"
+
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
+)
 
 // SettingsValues is the view state of the settings window.
 type SettingsValues struct {
@@ -12,6 +16,8 @@ type SettingsValues struct {
 	CanRestoreDataDir      bool
 	CopyPlain              bool
 	CopyThenHideWindow     bool
+	CopySound              SoundSettings
+	PasteSound             SoundSettings
 	ShowOriginalPreview    bool
 	AutoFavorite           bool
 	AutoPaste              string
@@ -30,6 +36,32 @@ type SettingsValues struct {
 	Apps                   []SettingsApp
 	OpenClipboardShortcut  string
 	OpenPreferenceShortcut string
+}
+
+// SoundSettings keeps an imported choice available while a preset is selected.
+type SoundSettings struct {
+	Enabled    bool
+	Effect     string
+	CustomName string
+}
+
+const (
+	CopySoundPath  = "sounds.copy"
+	PasteSoundPath = "sounds.paste"
+)
+
+func SoundCommand(path string) (event, command string, ok bool) {
+	if command, ok := strings.CutPrefix(path, CopySoundPath+"."); ok {
+		return "copy", command, true
+	}
+	if command, ok := strings.CutPrefix(path, PasteSoundPath+"."); ok {
+		return "paste", command, true
+	}
+	return "", "", false
+}
+
+func SoundFileExtensions() []string {
+	return []string{"wav", "aif", "aiff", "m4a", "mp3", "flac"}
 }
 
 // SettingsApp is one row in the source application list.
