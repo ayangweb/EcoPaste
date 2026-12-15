@@ -123,6 +123,42 @@ func (s *Store) Replace(next Settings) error {
 	return nil
 }
 
+// Rebase points the store at another settings file and adopts its contents.
+// It is used when the data root changes in-process.
+func (s *Store) Rebase(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("create settings dir: %w", err)
+	}
+	current, exists, err := load(path)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !exists {
+		if err := s.write(current); err != nil {
+			return err
+		}
+	}
+	s.path = path
+	s.current = current
+	s.notifyLocked()
+	return nil
+}
+
+// Reload rereads the current settings file after it was replaced on disk.
+func (s *Store) Reload() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, _, err := load(s.path)
+	if err != nil {
+		return err
+	}
+	s.current = current
+	s.notifyLocked()
+	return nil
+}
+
 // Reset restores the published defaults.
 func (s *Store) Reset() (Settings, error) {
 	next := Default()

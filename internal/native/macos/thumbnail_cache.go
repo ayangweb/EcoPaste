@@ -21,6 +21,13 @@ const (
 // thumbnailCache owns one retain per decoded thumbnail.
 var thumbnailCache = boundedcache.New[string, objc.ID](thumbnailCacheLimit, releaseCachedImage)
 
+// ClearImageCaches releases decoded list thumbnails and icons after the data
+// behind their paths has been replaced.
+func ClearImageCaches() {
+	thumbnailCache.Clear()
+	iconImageCache.Clear()
+}
+
 // loadThumbnail returns a cached list thumbnail when possible and otherwise
 // loads the file directly. The cache owns one retain per image; callers keep
 // using the returned image without releasing it. A cached path is revalidated

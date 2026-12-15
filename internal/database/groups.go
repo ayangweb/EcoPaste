@@ -18,7 +18,7 @@ type Group struct {
 
 // ListGroups returns groups in creation order.
 func (d *DB) ListGroups(ctx context.Context) ([]Group, error) {
-	rows, err := d.sql.QueryContext(ctx, `SELECT id, name, created_at, updated_at
+	rows, err := d.conn().QueryContext(ctx, `SELECT id, name, created_at, updated_at
 		FROM clipboard_groups ORDER BY created_at, id`)
 	if err != nil {
 		return nil, fmt.Errorf("list clipboard groups: %w", err)
@@ -52,7 +52,7 @@ func (d *DB) FindGroup(ctx context.Context, id string) (*Group, error) {
 		createdAt string
 		updatedAt string
 	)
-	err := d.sql.QueryRowContext(ctx, `SELECT id, name, created_at, updated_at
+	err := d.conn().QueryRowContext(ctx, `SELECT id, name, created_at, updated_at
 		FROM clipboard_groups WHERE id = ?`, id).
 		Scan(&group.ID, &group.Name, &createdAt, &updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -71,7 +71,7 @@ func (d *DB) CreateGroup(ctx context.Context, name string) (Group, error) {
 	created := time.Now().UTC()
 	group := Group{ID: NewID(), Name: name, CreatedAt: created, UpdatedAt: created}
 	timestamp := formatTime(created)
-	if _, err := d.sql.ExecContext(ctx, `INSERT INTO clipboard_groups
+	if _, err := d.conn().ExecContext(ctx, `INSERT INTO clipboard_groups
 		(id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
 		group.ID, group.Name, timestamp, timestamp); err != nil {
 		return Group{}, fmt.Errorf("insert clipboard group: %w", err)
@@ -81,7 +81,7 @@ func (d *DB) CreateGroup(ctx context.Context, name string) (Group, error) {
 
 // RenameGroup updates a group's visible name without touching its items.
 func (d *DB) RenameGroup(ctx context.Context, id, name string) error {
-	result, err := d.sql.ExecContext(ctx,
+	result, err := d.conn().ExecContext(ctx,
 		"UPDATE clipboard_groups SET name = ?, updated_at = ? WHERE id = ?",
 		name, now(), id)
 	if err != nil {
@@ -100,7 +100,7 @@ func (d *DB) RenameGroup(ctx context.Context, id, name string) error {
 // DeleteGroup removes a group. The foreign key clears group_id on its
 // items, so clipboard history survives.
 func (d *DB) DeleteGroup(ctx context.Context, id string) error {
-	if _, err := d.sql.ExecContext(ctx, "DELETE FROM clipboard_groups WHERE id = ?", id); err != nil {
+	if _, err := d.conn().ExecContext(ctx, "DELETE FROM clipboard_groups WHERE id = ?", id); err != nil {
 		return fmt.Errorf("delete clipboard group: %w", err)
 	}
 	return nil

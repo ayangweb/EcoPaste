@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -20,6 +21,7 @@ var schema string
 // keeps the watcher, cleanup and UI on a single writer without lock
 // contention.
 type DB struct {
+	mu  sync.RWMutex
 	sql *sql.DB
 }
 
@@ -79,12 +81,39 @@ func databaseURI(path string) string {
 	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
+// conn returns the current connection. The field is replaced by Reopen when
+// the data root changes, so every access goes through the lock.
+func (d *DB) conn() *sql.DB {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.sql
+}
+
 // Close flushes and closes the database.
-func (d *DB) Close() error { return d.sql.Close() }
+func (d *DB) Close() error { return d.conn().Close() }
+
+// Reopen switches the live connection to the database at path. The new
+// connection is opened and validated before the current one is closed, so a
+// failed open leaves the running connection usable.
+func (d *DB) Reopen(path string) error {
+	next, err := Open(path)
+	if err != nil {
+		return err
+	}
+	d.mu.Lock()
+	old := d.sql
+	d.sql = next.sql
+	next.sql = nil
+	d.mu.Unlock()
+	if old != nil {
+		return old.Close()
+	}
+	return nil
+}
 
 // queryStringSet reads one text column into a set, collapsing duplicates.
 func (d *DB) queryStringSet(ctx context.Context, query string, args ...any) (map[string]struct{}, error) {
-	rows, err := d.sql.QueryContext(ctx, query, args...)
+	rows, err := d.conn().QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +134,7 @@ func (d *DB) queryStringSet(ctx context.Context, query string, args ...any) (map
 }
 
 func (d *DB) ensureSchema(ctx context.Context) error {
-	tx, err := d.sql.BeginTx(ctx, nil)
+	tx, err := d.conn().BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin database initialization: %w", err)
 	}

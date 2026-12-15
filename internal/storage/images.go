@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/google/renameio/v2"
@@ -23,6 +24,7 @@ const ThumbnailMaxEdge = 300
 // ImageStore keeps clipboard images as PNG files sharded by the first
 // two hex digits of their content hash.
 type ImageStore struct {
+	mu   sync.RWMutex
 	root string
 }
 
@@ -38,6 +40,19 @@ type StoredImage struct {
 // NewImageStore returns the image store under a data root.
 func NewImageStore(resources string) *ImageStore {
 	return &ImageStore{root: filepath.Join(resources, "clipboard-images")}
+}
+
+// Rebase points the store at the clipboard images under another data root.
+func (s *ImageStore) Rebase(resources string) {
+	s.mu.Lock()
+	s.root = filepath.Join(resources, "clipboard-images")
+	s.mu.Unlock()
+}
+
+func (s *ImageStore) rootDir() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.root
 }
 
 // StorePNG writes pngBytes if absent and returns the file name stored in
@@ -72,19 +87,19 @@ func (s *ImageStore) Read(fileName string) ([]byte, error) {
 
 // OriginPath returns the absolute path of a stored image.
 func (s *ImageStore) OriginPath(fileName string) string {
-	return filepath.Join(s.root, "origin", shardName(fileName), fileName)
+	return filepath.Join(s.rootDir(), "origin", shardName(fileName), fileName)
 }
 
 // ThumbPath returns the absolute path of a stored image's list thumbnail.
 func (s *ImageStore) ThumbPath(fileName string) string {
-	return filepath.Join(s.root, "thumbnails", shardName(fileName), fileName)
+	return filepath.Join(s.rootDir(), "thumbnails", shardName(fileName), fileName)
 }
 
 // Remove deletes an image's original and thumbnail, ignoring missing
 // files.
 func (s *ImageStore) Remove(fileName string) error {
 	for _, dir := range []string{"origin", "thumbnails"} {
-		if err := os.Remove(filepath.Join(s.root, dir, shardName(fileName), fileName)); err != nil && !os.IsNotExist(err) {
+		if err := os.Remove(filepath.Join(s.rootDir(), dir, shardName(fileName), fileName)); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("remove image: %w", err)
 		}
 	}
@@ -114,7 +129,7 @@ func (s *ImageStore) removeUnreferenced(ctx context.Context, referenced map[stri
 		if err := ctx.Err(); err != nil {
 			return files, bytes, err
 		}
-		root := filepath.Join(s.root, dir)
+		root := filepath.Join(s.rootDir(), dir)
 		entries, err := os.ReadDir(root)
 		if err != nil {
 			if os.IsNotExist(err) {

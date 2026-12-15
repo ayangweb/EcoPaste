@@ -15,7 +15,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/desktop"
 )
 
 // exportBackupWithUI runs the export chooser, password prompt and save
@@ -98,8 +97,8 @@ func runBackupExport(app *core.Scope, runtime *clipboardRuntime, path string, mo
 	})
 }
 
-// runBackupImport asks how to apply a backup. Merge updates the running app;
-// overwrite stages a replacement for the next launch.
+// runBackupImport asks how to apply a backup. Merge and overwrite both update
+// the running app in place.
 func runBackupImport(app *core.Scope, runtime *clipboardRuntime, path string, store *settings.Store, reloadHotkeys func() error, autostart *autostartService) {
 	if runtime == nil {
 		return
@@ -142,8 +141,11 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 	parent := runtime.ctx
 	progress := showNotice(macos.Notice{ID: backupOverwriteNoticeID, Kind: macos.NoticeLoading, Title: i18n.T(i18n.NoticeBackupImporting)})
 	go func() {
-		_, err := runWithTimeoutValue(runtime, 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) (backup.ImportPlan, error) {
-			return backup.StageImport(ctx, path, password, rt.paths.State)
+		result, err := runWithTimeoutValue(runtime, 10*time.Minute, func(ctx context.Context, rt *clipboardRuntime) (backup.ImportResult, error) {
+			if _, err := backup.StageImport(ctx, path, password, rt.paths.State); err != nil {
+				return backup.ImportResult{}, err
+			}
+			return applyBackupOverwrite(ctx, rt)
 		})
 		if parent.Err() != nil || errors.Is(err, context.Canceled) {
 			runtime.backupOverwritePending.Store(false)
@@ -151,7 +153,7 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 			return
 		}
 		if err != nil {
-			slog.Error("stage backup import", "module", "app.backup", "error", err)
+			slog.Error("import backup", "module", "app.backup", "error", err)
 		}
 		app.Post(func() {
 			defer runtime.backupOverwritePending.Store(false)
@@ -164,8 +166,12 @@ func runBackupOverwrite(app *core.Scope, runtime *clipboardRuntime, path, passwo
 					Title: i18n.T(i18n.BackupImportFailed), Message: err.Error()})
 				return
 			}
-			progress.Dismiss()
-			desktop.Restart(app)
+			progress.Update(macos.Notice{Kind: macos.NoticeSuccess,
+				Title: i18n.T(i18n.BackupOverwrittenTitle), Message: i18n.Tf(i18n.BackupOverwrittenBody, result.Items)})
+			runtime.Signal()
+			if runtime.apps != nil {
+				runtime.apps.signalChanged()
+			}
 		})
 	}()
 }
@@ -197,6 +203,7 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 					return backupMergeOutcome{}, err
 				}
 			}
+			runtime.clearDataCaches()
 			outcome := backupMergeOutcome{result: result}
 			if store != nil && len(result.Settings) > 0 {
 				outcome.next, outcome.settingsErr = store.Update(result.Settings)

@@ -98,7 +98,17 @@ func (l *Logger) Directory() string {
 	if l == nil || l.rotating == nil {
 		return ""
 	}
+	l.rotating.mu.Lock()
+	defer l.rotating.mu.Unlock()
 	return l.rotating.dir
+}
+
+// Rebase moves file logging to a new directory after a data-root switch.
+func (l *Logger) Rebase(dir string) error {
+	if l == nil || l.rotating == nil {
+		return nil
+	}
+	return l.rotating.rebase(dir)
 }
 
 // Close flushes queued records and restores the process's previous loggers.

@@ -49,6 +49,30 @@ func OpenWindowState(stateDir string) (*WindowState, error) {
 	return state, nil
 }
 
+// Rebase moves the state file to stateDir and adopts its saved frame.
+func (s *WindowState) Rebase(stateDir string) error {
+	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+		return err
+	}
+	path := filepath.Join(stateDir, windowStateName)
+	var frame *WindowFrame
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err == nil {
+		var next WindowFrame
+		if json.Unmarshal(data, &next) == nil && next.Width > 0 && next.Height > 0 {
+			frame = &next
+		}
+	}
+	s.mu.Lock()
+	s.path = path
+	s.frame = frame
+	s.mu.Unlock()
+	return nil
+}
+
 // Frame returns a window's saved frame.
 func (s *WindowState) Frame() (WindowFrame, bool) {
 	s.mu.Lock()

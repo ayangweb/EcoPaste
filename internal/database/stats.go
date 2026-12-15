@@ -17,7 +17,7 @@ type Stats struct {
 // Stats returns the schema version and item counts used by diagnostics.
 func (d *DB) Stats(ctx context.Context) (Stats, error) {
 	var stats Stats
-	if err := d.sql.QueryRowContext(ctx, "PRAGMA user_version").Scan(&stats.SchemaVersion); err != nil {
+	if err := d.conn().QueryRowContext(ctx, "PRAGMA user_version").Scan(&stats.SchemaVersion); err != nil {
 		return Stats{}, fmt.Errorf("read schema version: %w", err)
 	}
 	query := `SELECT COUNT(*),
@@ -25,7 +25,7 @@ func (d *DB) Stats(ctx context.Context) (Stats, error) {
 		COUNT(CASE WHEN kind = ? THEN 1 END),
 		COUNT(CASE WHEN kind = ? THEN 1 END)
 		FROM clipboard_items`
-	if err := d.sql.QueryRowContext(ctx, query, KindText, KindImage, KindFiles).
+	if err := d.conn().QueryRowContext(ctx, query, KindText, KindImage, KindFiles).
 		Scan(&stats.Total, &stats.Text, &stats.Image, &stats.Files); err != nil {
 		return Stats{}, fmt.Errorf("count history items: %w", err)
 	}

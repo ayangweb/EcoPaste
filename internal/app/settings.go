@@ -31,7 +31,6 @@ type settingsModel struct {
 	changeDataDir        func(string) error
 	restoreDataDir       func() error
 	canRestoreDataDir    func() bool
-	restart              func()
 	exportBackup         func()
 	importBackup         func()
 	checkUpdates         func()

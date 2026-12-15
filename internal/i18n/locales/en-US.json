@@ -19,9 +19,13 @@
       "title": "Backup merged"
     },
     "mergedNoSettings": "Backup merged, settings not applied",
+    "overwritten": {
+      "body": "%d items imported.",
+      "title": "Backup imported"
+    },
     "overwrite": {
-      "body": "Clipboard history, settings, and resources will be replaced by the backup, then the app restarts.",
-      "confirm": "Replace and Restart",
+      "body": "Clipboard history, settings, and resources will be replaced by the backup.",
+      "confirm": "Replace",
       "title": "Replace current data with this backup?"
     },
     "password": {
@@ -458,13 +462,13 @@
     },
     "dataDir": {
       "change": "Change…",
-      "changeBody": "Clipboard history, settings, and resources will be copied to the selected folder, then the app restarts. Data in the previous folder is kept.",
+      "changeBody": "Clipboard history, settings, and resources will be moved to the selected folder. Data in the previous folder will be removed.",
       "changeTitle": "Change the data folder?",
       "choose": "Choose Data Folder",
       "hint": "EcoPaste stores your clipboard history, settings, and resources in this folder.",
-      "migrateRestart": "Copy and Restart",
+      "migrate": "Move",
       "restore": "Use Default…",
-      "restoreBody": "Clipboard history, settings, and resources will be copied back to the default folder, then the app restarts. Existing contents there are kept as a backup.",
+      "restoreBody": "Clipboard history, settings, and resources will be moved back to the default folder. Data in the previous folder will be removed; existing contents in the default folder are kept as a backup.",
       "restoreTitle": "Restore the default data folder?"
     },
     "deletion": {

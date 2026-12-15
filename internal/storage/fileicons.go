@@ -17,3 +17,8 @@ func NewFileIconStore(resources string) *FileIconStore {
 	return &FileIconStore{pngIconStore: newPNGIconStore(
 		filepath.Join(resources, "file-icons"), "file icon")}
 }
+
+// Rebase points the store at the file icons under another data root.
+func (s *FileIconStore) Rebase(resources string) {
+	s.rebase(filepath.Join(resources, "file-icons"))
+}

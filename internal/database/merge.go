@@ -22,7 +22,7 @@ func (d *DB) MergeBackup(ctx context.Context, backup *DB) (MergeResult, error) {
 	if backup == nil {
 		return result, fmt.Errorf("backup database is nil")
 	}
-	tx, err := d.sql.BeginTx(ctx, nil)
+	tx, err := d.conn().BeginTx(ctx, nil)
 	if err != nil {
 		return result, fmt.Errorf("begin backup merge: %w", err)
 	}
@@ -50,7 +50,7 @@ func (d *DB) MergeBackup(ctx context.Context, backup *DB) (MergeResult, error) {
 }
 
 func mergeGroups(ctx context.Context, tx *sql.Tx, backup *DB) error {
-	rows, err := backup.sql.QueryContext(ctx, `SELECT id, name, created_at, updated_at FROM clipboard_groups`)
+	rows, err := backup.conn().QueryContext(ctx, `SELECT id, name, created_at, updated_at FROM clipboard_groups`)
 	if err != nil {
 		return fmt.Errorf("read backup groups: %w", err)
 	}
@@ -72,7 +72,7 @@ func mergeGroups(ctx context.Context, tx *sql.Tx, backup *DB) error {
 }
 
 func mergeApps(ctx context.Context, tx *sql.Tx, backup *DB) error {
-	rows, err := backup.sql.QueryContext(ctx, `SELECT id, name, icon_file,
+	rows, err := backup.conn().QueryContext(ctx, `SELECT id, name, icon_file,
 		created_at, updated_at FROM clipboard_apps`)
 	if err != nil {
 		return fmt.Errorf("read backup apps: %w", err)
@@ -109,7 +109,7 @@ func mergeSourceAppPermissions(ctx context.Context, tx *sql.Tx, backup *DB) erro
 }
 
 func mergeFileIcons(ctx context.Context, tx *sql.Tx, backup *DB) error {
-	rows, err := backup.sql.QueryContext(ctx, `SELECT cache_key, icon_file,
+	rows, err := backup.conn().QueryContext(ctx, `SELECT cache_key, icon_file,
 		created_at, updated_at FROM file_type_icons`)
 	if err != nil {
 		return fmt.Errorf("read backup file icons: %w", err)
@@ -133,7 +133,7 @@ func mergeFileIcons(ctx context.Context, tx *sql.Tx, backup *DB) error {
 }
 
 func mergeItems(ctx context.Context, tx *sql.Tx, backup *DB, result *MergeResult) error {
-	rows, err := backup.sql.QueryContext(ctx,
+	rows, err := backup.conn().QueryContext(ctx,
 		"SELECT "+itemColumns+" FROM clipboard_items ORDER BY created_at ASC")
 	if err != nil {
 		return fmt.Errorf("read backup items: %w", err)

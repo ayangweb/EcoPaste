@@ -56,25 +56,13 @@ var settingsCommands = map[string]func(*settingsModel, any) error{
 		if m.changeDataDir == nil {
 			return i18n.Error(i18n.ErrorDataDirChange)
 		}
-		if err := m.changeDataDir(parent); err != nil {
-			return err
-		}
-		if m.restart != nil {
-			m.restart()
-		}
-		return nil
+		return m.changeDataDir(parent)
 	},
 	"general.defaultDataDir": func(m *settingsModel, _ any) error {
 		if m.restoreDataDir == nil {
 			return i18n.Error(i18n.ErrorDataDirRestore)
 		}
-		if err := m.restoreDataDir(); err != nil {
-			return err
-		}
-		if m.restart != nil {
-			m.restart()
-		}
-		return nil
+		return m.restoreDataDir()
 	},
 	"history.retention": func(m *settingsModel, value any) error {
 		text, _ := value.(string)

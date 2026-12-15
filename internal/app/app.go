@@ -49,7 +49,7 @@ func (application *Application) Run(app *core.Scope) {
 			}
 		}, func() { update.CheckNow(app) }))
 	}
-	paths, store, windowState, logger := loadStorage(app)
+	paths, store, windowState, logger, heldLock := loadStorage(app)
 	hotKeys = newHotKeySet(app, store)
 	autostart := newAutostart(app)
 	if store != nil {
@@ -72,6 +72,9 @@ func (application *Application) Run(app *core.Scope) {
 		if startErr != nil {
 			slog.Error("start clipboard service", "module", "app", "error", startErr)
 		} else {
+			runtime.windowState = windowState
+			runtime.logger = logger
+			runtime.instanceLock = heldLock
 			wiring.sourceAppsChanged = runtime.apps.changed
 			stopRunningApps := macos.ObserveRunningApps(runtime.apps.signalChanged)
 			application.nativeCleanup = append(application.nativeCleanup, stopRunningApps)

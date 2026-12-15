@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -146,6 +147,9 @@ func TestChangeDataDirCopiesLiveData(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(paths.State, "instance.lock"), []byte("123"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(paths.Logs, "ecopaste.log"), []byte("log"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	runtime := &clipboardRuntime{db: db, paths: paths}
 	parent := t.TempDir()
@@ -156,6 +160,9 @@ func TestChangeDataDirCopiesLiveData(t *testing.T) {
 	want := filepath.Join(parent, customDataDirName, storage.Dev)
 	if moved.Root != want {
 		t.Fatalf("root = %q, want %q", moved.Root, want)
+	}
+	if runtime.paths.Root != want {
+		t.Errorf("runtime root = %q, want %q", runtime.paths.Root, want)
 	}
 	resolved, err := storage.Resolve(base, storage.Dev)
 	if err != nil {
@@ -176,6 +183,15 @@ func TestChangeDataDirCopiesLiveData(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(moved.State, "instance.lock")); !os.IsNotExist(err) {
 		t.Errorf("instance lock was copied: %v", err)
 	}
+	if _, err := os.Stat(filepath.Join(moved.Logs, "ecopaste.log")); err != nil {
+		t.Errorf("log file not migrated: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.Root, "storage.json")); err != nil {
+		t.Errorf("default directory anchor was removed: %v", err)
+	}
+	if _, err := os.Stat(paths.DB); !os.IsNotExist(err) {
+		t.Errorf("default directory payload was kept: %v", err)
+	}
 	copied, err := database.Open(filepath.Join(moved.DB, "clipboard.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -187,6 +203,13 @@ func TestChangeDataDirCopiesLiveData(t *testing.T) {
 	}
 	if counts.Items != 1 {
 		t.Errorf("copied counts = %+v", counts)
+	}
+	live, err := runtime.db.Counts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if live.Items != 1 {
+		t.Errorf("live connection counts = %+v", live)
 	}
 	if _, err := runtime.changeDataDir(ctx, parent); err == nil {
 		t.Error("existing target directory was accepted")
@@ -265,8 +288,8 @@ func TestRestoreDefaultDataDir(t *testing.T) {
 	if restored.Root != defaultPaths.Root {
 		t.Fatalf("root = %q, want %q", restored.Root, defaultPaths.Root)
 	}
-	if _, err := os.Stat(customPaths.Root); err != nil {
-		t.Errorf("custom source was removed: %v", err)
+	if _, err := os.Stat(customPaths.Root); !os.IsNotExist(err) {
+		t.Errorf("custom source was not removed: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(restored.Config, "settings.json")); err != nil {
 		t.Errorf("settings not restored: %v", err)
@@ -301,5 +324,54 @@ func TestRestoreDefaultDataDir(t *testing.T) {
 	}
 	if _, err := runtime.restoreDefaultDataDir(ctx); err == nil {
 		t.Error("restored default directory was accepted again")
+	}
+}
+
+func TestChangeDataDirFromCustomRemovesOldRootAndReloadsState(t *testing.T) {
+	ctx := context.Background()
+	base := t.TempDir()
+	paths, err := storage.Resolve(base, storage.Dev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "kept"}); err != nil {
+		t.Fatal(err)
+	}
+	store, err := settings.Open(filepath.Join(paths.Config, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime := &clipboardRuntime{ctx: ctx, db: db, paths: paths, store: store}
+	first, err := runtime.changeDataDir(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(first.Resources, "extra.txt"), []byte("extra"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	second, err := runtime.changeDataDir(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(first.Root); !os.IsNotExist(err) {
+		t.Errorf("old custom root was not removed: %v", err)
+	}
+	if runtime.paths.Root != second.Root {
+		t.Errorf("runtime paths = %q, want %q", runtime.paths.Root, second.Root)
+	}
+	if store.Path() != filepath.Join(second.Config, settings.FileName) {
+		t.Errorf("store path = %q, want %q", store.Path(), filepath.Join(second.Config, settings.FileName))
+	}
+	if _, err := os.Stat(filepath.Join(second.Resources, "extra.txt")); err != nil {
+		t.Errorf("file from previous custom root was not migrated: %v", err)
+	}
+	counts, err := runtime.db.Counts(ctx)
+	if err != nil || counts.Items != 1 {
+		t.Fatalf("live connection after switch = %+v, %v", counts, err)
 	}
 }

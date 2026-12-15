@@ -92,7 +92,7 @@ func settingsDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		return
 	}
 	if !Confirm(i18n.T(i18n.SettingsChangeDataDirTitle),
-		i18n.T(i18n.SettingsChangeDataDirBody), i18n.T(i18n.SettingsMigrateRestart)) {
+		i18n.T(i18n.SettingsChangeDataDirBody), i18n.T(i18n.SettingsMigrateConfirm)) {
 		return
 	}
 	v.cx.Emit("change", presentation.SettingsChange{Path: "general.dataDir", Value: parent})
@@ -104,7 +104,7 @@ func settingsDefaultDataDirPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		return
 	}
 	if !Confirm(i18n.T(i18n.SettingsRestoreDirTitle),
-		i18n.T(i18n.SettingsRestoreDirBody), i18n.T(i18n.SettingsMigrateRestart)) {
+		i18n.T(i18n.SettingsRestoreDirBody), i18n.T(i18n.SettingsMigrateConfirm)) {
 		return
 	}
 	v.cx.Emit("change", presentation.SettingsChange{Path: "general.defaultDataDir", Value: true})

@@ -32,7 +32,7 @@ func (d *DB) SaveSourceAppPermission(ctx context.Context, id string, mode source
 }
 
 func (d *DB) storePermissions(ctx context.Context, query string, permissions []sourceapp.Permission) error {
-	tx, err := d.sql.BeginTx(ctx, nil)
+	tx, err := d.conn().BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin source app permission save: %w", err)
 	}
@@ -64,7 +64,7 @@ func (d *DB) ListSourceAppPermissions(ctx context.Context) ([]sourceapp.Permissi
 
 func (d *DB) readPermissions(ctx context.Context, visit func(sourceapp.Permission, string, string) error) error {
 	const query = `SELECT app_id, mode, origin, created_at, updated_at FROM clipboard_app_permissions ORDER BY app_id`
-	rows, err := d.sql.QueryContext(ctx, query)
+	rows, err := d.conn().QueryContext(ctx, query)
 	if err != nil {
 		return fmt.Errorf("list source app permissions: %w", err)
 	}
@@ -148,7 +148,7 @@ func removeSingleModeCheck(ctx context.Context, tx *sql.Tx) error {
 // ResetSourceAppPermissions replaces every permission with the seeded defaults
 // and returns the IDs whose metadata may need cleanup.
 func (d *DB) ResetSourceAppPermissions(ctx context.Context, defaults []sourceapp.Permission) ([]string, error) {
-	tx, err := d.sql.BeginTx(ctx, nil)
+	tx, err := d.conn().BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("begin source app permission reset: %w", err)
 	}

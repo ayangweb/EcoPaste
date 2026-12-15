@@ -32,6 +32,7 @@
 | [18-settings-audit.md](./18-settings-audit.md) | 设置窗口配置项全量审计、合并/删除/内置化决策、保留项理由与验证 |
 | [19-package-size-audit.md](./19-package-size-audit.md) | 双架构应用与 DMG 体积拆解、模板反射依赖精简、逐项构建对比与保留方案 |
 | [20-legacy-data-migration.md](./20-legacy-data-migration.md) | 1.x 数据库与设置的启动静默导入、备份/原子切换、失败兜底与真实数据验证 |
+| [21-hot-data-reload.md](./21-hot-data-reload.md) | 备份导入与数据目录切换的进程内热切换、连接重建、缓存刷新与验证 |
 
 ## 证据来源
 

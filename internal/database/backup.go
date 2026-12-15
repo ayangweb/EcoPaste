@@ -19,7 +19,7 @@ type ItemCounts struct {
 // VACUUM INTO includes committed WAL frames and leaves the live database
 // untouched.
 func (d *DB) Snapshot(ctx context.Context, path string) error {
-	if _, err := d.sql.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
+	if _, err := d.conn().ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
 		return fmt.Errorf(i18n.T(i18n.DatabaseSnapshot), err)
 	}
 	return nil
@@ -28,7 +28,7 @@ func (d *DB) Snapshot(ctx context.Context, path string) error {
 // Counts totals the clipboard rows a backup contains.
 func (d *DB) Counts(ctx context.Context) (ItemCounts, error) {
 	var counts ItemCounts
-	row := d.sql.QueryRowContext(ctx, `
+	row := d.conn().QueryRowContext(ctx, `
 		SELECT COUNT(*),
 			COALESCE(SUM(kind = 'text'), 0),
 			COALESCE(SUM(kind = 'image'), 0),

@@ -64,7 +64,10 @@ func (w *rotatingWriter) startCleanup() {
 }
 
 func (w *rotatingWriter) cleanup() error {
-	entries, err := os.ReadDir(w.dir)
+	w.mu.Lock()
+	dir := w.dir
+	w.mu.Unlock()
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return fmt.Errorf("read log directory: %w", err)
 	}
@@ -80,7 +83,7 @@ func (w *rotatingWriter) cleanup() error {
 			continue
 		}
 		if info.ModTime().Before(cutoff) {
-			_ = os.Remove(filepath.Join(w.dir, name))
+			_ = os.Remove(filepath.Join(dir, name))
 			continue
 		}
 		backups = append(backups, info)
@@ -91,11 +94,30 @@ func (w *rotatingWriter) cleanup() error {
 	sort.Slice(backups, func(i, j int) bool { return backups[i].ModTime().After(backups[j].ModTime()) })
 	var firstErr error
 	for _, info := range backups[20:] {
-		if err := os.Remove(filepath.Join(w.dir, info.Name())); err != nil && firstErr == nil {
+		if err := os.Remove(filepath.Join(dir, info.Name())); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}
 	return firstErr
+}
+
+func (w *rotatingWriter) rebase(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("create log directory: %w", err)
+	}
+	_ = os.Chmod(dir, 0o700)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed || w.dir == dir {
+		return nil
+	}
+	old := w.file
+	w.dir = dir
+	w.file = newRotator(dir)
+	if old != nil {
+		_ = old.Close()
+	}
+	return nil
 }
 
 func isRotatedLog(name string) bool {

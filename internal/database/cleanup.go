@@ -67,7 +67,7 @@ func (d *DB) ClearHistory(ctx context.Context, deleteFavorites, deletePinned boo
 func (d *DB) deleteReturning(ctx context.Context, query string, args ...any) (CleanupResult, error) {
 	// Copy only image file names into SQLite's RETURNING buffer. A text or
 	// file row may contain large content that cleanup never uses.
-	rows, err := d.sql.QueryContext(ctx, query+" RETURNING CASE WHEN kind = 'image' THEN content END", args...)
+	rows, err := d.conn().QueryContext(ctx, query+" RETURNING CASE WHEN kind = 'image' THEN content END", args...)
 	if err != nil {
 		return CleanupResult{}, err
 	}

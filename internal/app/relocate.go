@@ -16,15 +16,18 @@ import (
 
 const customDataDirName = "EcoPasteData"
 
-// changeDataDir copies the live data into parent/EcoPasteData/<mode> and
-// repoints the bootstrap manifest. The process keeps using the old root
-// until it restarts.
+// changeDataDir migrates the live data into parent/EcoPasteData/<mode>,
+// repoints the bootstrap manifest and switches every live data consumer to
+// the new root without restarting the process.
 func (r *clipboardRuntime) changeDataDir(ctx context.Context, parent string) (*storage.Paths, error) {
 	if strings.TrimSpace(parent) == "" {
 		return nil, errors.New(i18n.T(i18n.ErrorDataDirNotSelected))
 	}
 	target := filepath.Join(parent, customDataDirName, storage.Mode())
 	if filepath.Clean(target) == filepath.Clean(r.paths.Root) {
+		return nil, errors.New(i18n.T(i18n.ErrorDataDirInUse))
+	}
+	if pathContains(target, r.paths.Root) || pathContains(r.paths.Root, target) {
 		return nil, errors.New(i18n.T(i18n.ErrorDataDirInUse))
 	}
 	if _, err := os.Stat(target); err == nil {
@@ -38,6 +41,7 @@ func (r *clipboardRuntime) changeDataDir(ctx context.Context, parent string) (*s
 	if err := os.MkdirAll(filepath.Join(target, "db"), 0o755); err != nil {
 		return nil, fmt.Errorf(i18n.T(i18n.ErrorCreateTargetDir), err)
 	}
+	oldPaths := r.paths
 	committed := false
 	defer func() {
 		if !committed {
@@ -50,17 +54,26 @@ func (r *clipboardRuntime) changeDataDir(ctx context.Context, parent string) (*s
 	if err := storage.CommitRoot(r.paths.Base, storage.Mode(), target); err != nil {
 		return nil, err
 	}
-	committed = true
 	paths, err := storage.Resolve(r.paths.Base, storage.Mode())
 	if err != nil {
+		_ = storage.CommitRoot(oldPaths.Base, storage.Mode(), oldPaths.Root)
+		return nil, err
+	}
+	if err := r.reloadDataState(ctx, paths); err != nil {
+		_ = r.reloadDataState(ctx, oldPaths)
+		_ = storage.CommitRoot(oldPaths.Base, storage.Mode(), oldPaths.Root)
+		return nil, err
+	}
+	committed = true
+	if err := removeOldDataRoot(oldPaths); err != nil {
 		return nil, err
 	}
 	return paths, nil
 }
 
-// restoreDefaultDataDir copies the live data back to the bootstrap
-// directory. The previous default directory stays beside it as a
-// timestamped backup.
+// restoreDefaultDataDir migrates the live data back to the default data
+// directory in-process and removes the previous custom directory. The old
+// default directory stays beside it as a timestamped backup.
 func (r *clipboardRuntime) restoreDefaultDataDir(ctx context.Context) (*storage.Paths, error) {
 	bootstrap := r.paths.Bootstrap
 	current, err := storage.Resolve(r.paths.Base, storage.Mode())
@@ -70,6 +83,7 @@ func (r *clipboardRuntime) restoreDefaultDataDir(ctx context.Context) (*storage.
 	if filepath.Clean(bootstrap) == filepath.Clean(current.Root) {
 		return nil, errors.New(i18n.T(i18n.ErrorDefaultDataDirInUse))
 	}
+	oldPaths := r.paths
 	staging, err := os.MkdirTemp(r.paths.Base, ".restore-default-")
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T(i18n.ErrorCreateTempDir), err)
@@ -106,9 +120,16 @@ func (r *clipboardRuntime) restoreDefaultDataDir(ctx context.Context) (*storage.
 	if err := storage.CommitRoot(r.paths.Base, storage.Mode(), bootstrap); err != nil {
 		return nil, err
 	}
-	committed = true
 	paths, err := storage.Resolve(r.paths.Base, storage.Mode())
 	if err != nil {
+		return nil, err
+	}
+	if err := r.reloadDataState(ctx, paths); err != nil {
+		_ = r.reloadDataState(ctx, oldPaths)
+		return nil, err
+	}
+	committed = true
+	if err := removeOldDataRoot(oldPaths); err != nil {
 		return nil, err
 	}
 	return paths, nil
@@ -119,14 +140,8 @@ func (r *clipboardRuntime) copyLiveData(ctx context.Context, target string) erro
 		return fmt.Errorf(i18n.T(i18n.ErrorCreateTargetDir), err)
 	}
 	buffer := make([]byte, copyBufferSize)
-	for _, part := range []struct{ src, dst string }{
-		{r.paths.Resources, filepath.Join(target, "resources")},
-		{r.paths.Config, filepath.Join(target, "config")},
-		{r.paths.State, filepath.Join(target, "state")},
-	} {
-		if err := copyTree(ctx, part.src, part.dst, skipRuntimeState, buffer); err != nil {
-			return err
-		}
+	if err := copyTree(ctx, r.paths.Root, target, skipLiveData, buffer); err != nil {
+		return err
 	}
 	if err := r.db.Snapshot(ctx, filepath.Join(target, "db", "clipboard.db")); err != nil {
 		return err
@@ -155,6 +170,54 @@ func skipRuntimeState(name string) bool {
 		return true
 	}
 	return strings.HasPrefix(name, ".import-")
+}
+
+func pathContains(parent, child string) bool {
+	relative, err := filepath.Rel(parent, child)
+	if err != nil {
+		return false
+	}
+	return relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)))
+}
+
+// skipLiveData leaves out the path anchor files and the live database, which
+// copyLiveData snapshots separately with SQLite's consistent VACUUM INTO.
+func skipLiveData(name string) bool {
+	switch name {
+	case "storage.json", ".ecopaste-storage.json",
+		"clipboard.db", "clipboard.db-wal", "clipboard.db-shm":
+		return true
+	}
+	return skipRuntimeState(name)
+}
+
+// removeOldDataRoot removes the source root after a successful switch. The
+// bootstrap directory only keeps its storage anchors: storage.json and the
+// optional identity file are required to resolve the current data root.
+func removeOldDataRoot(old *storage.Paths) error {
+	if filepath.Clean(old.Root) == filepath.Clean(old.Bootstrap) {
+		entries, err := os.ReadDir(old.Root)
+		if err != nil {
+			return fmt.Errorf("read old data directory: %w", err)
+		}
+		for _, entry := range entries {
+			switch entry.Name() {
+			case "storage.json", ".ecopaste-storage.json":
+				continue
+			}
+			if err := os.RemoveAll(filepath.Join(old.Root, entry.Name())); err != nil {
+				return fmt.Errorf("remove old data: %w", err)
+			}
+		}
+		return nil
+	}
+	if err := os.RemoveAll(old.Root); err != nil {
+		return fmt.Errorf("remove old data directory: %w", err)
+	}
+	if container := filepath.Dir(old.Root); filepath.Base(container) == customDataDirName {
+		_ = os.Remove(container)
+	}
+	return nil
 }
 
 // copyBufferSize is shared by every file in one data-root copy. A fresh
@@ -193,7 +256,7 @@ func copyTree(ctx context.Context, src, dst string, skip func(string) bool, buff
 		from := filepath.Join(src, entry.Name())
 		to := filepath.Join(dst, entry.Name())
 		if entry.IsDir() {
-			if err := copyTree(ctx, from, to, nil, buffer); err != nil {
+			if err := copyTree(ctx, from, to, skip, buffer); err != nil {
 				return err
 			}
 			continue

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/image/draw"
@@ -18,12 +19,25 @@ import (
 // The distinct icon count is bounded by installed apps and file types, so
 // sharding the directory adds complexity without a practical benefit.
 type pngIconStore struct {
+	mu   sync.RWMutex
 	root string
 	kind string
 }
 
 func newPNGIconStore(root, kind string) *pngIconStore {
 	return &pngIconStore{root: root, kind: kind}
+}
+
+func (s *pngIconStore) rebase(root string) {
+	s.mu.Lock()
+	s.root = root
+	s.mu.Unlock()
+}
+
+func (s *pngIconStore) rootDir() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.root
 }
 
 // StorePNG writes an icon if it is not already present and returns the
@@ -33,7 +47,7 @@ func (s *pngIconStore) StorePNG(data []byte) (string, error) {
 		return "", fmt.Errorf("empty %s", s.kind)
 	}
 	name := imageDigest(data) + ".png"
-	if err := writeIfMissing(filepath.Join(s.root, name), data); err != nil {
+	if err := writeIfMissing(filepath.Join(s.rootDir(), name), data); err != nil {
 		return "", fmt.Errorf("store %s: %w", s.kind, err)
 	}
 	return name, nil
@@ -45,7 +59,7 @@ func (s *pngIconStore) Path(name string) string {
 	if name == "" || filepath.Base(name) != name {
 		return ""
 	}
-	return filepath.Join(s.root, name)
+	return filepath.Join(s.rootDir(), name)
 }
 
 // Exists reports whether the icon file is still present.
@@ -76,7 +90,7 @@ func (s *pngIconStore) removeUnreferenced(ctx context.Context, referenced map[st
 	if err := ctx.Err(); err != nil {
 		return 0, 0, err
 	}
-	entries, err := os.ReadDir(s.root)
+	entries, err := os.ReadDir(s.rootDir())
 	if os.IsNotExist(err) {
 		return 0, 0, nil
 	}
@@ -105,7 +119,7 @@ func (s *pngIconStore) removeUnreferenced(ctx context.Context, referenced map[st
 		if !cutoff.IsZero() && !info.ModTime().Before(cutoff) {
 			continue
 		}
-		if err := os.Remove(filepath.Join(s.root, name)); err != nil && !os.IsNotExist(err) {
+		if err := os.Remove(filepath.Join(s.rootDir(), name)); err != nil && !os.IsNotExist(err) {
 			return removed, bytes, fmt.Errorf("remove %s %s: %w", s.kind, name, err)
 		}
 		removed++

@@ -26,6 +26,24 @@ func (l *instanceLock) Close() error {
 	return l.file.Close()
 }
 
+// Rebase takes the instance lock in a new state directory and releases the
+// one held for the previous data root. It is called after a data-root switch.
+func (l *instanceLock) Rebase(dir string) error {
+	if filepath.Clean(filepath.Dir(l.file.Name())) == filepath.Clean(dir) {
+		return nil
+	}
+	next, running, err := lockInstance(dir)
+	if err != nil {
+		return err
+	}
+	if running {
+		return errors.New("another EcoPaste instance is using the target data directory")
+	}
+	old := l.file
+	l.file = next.file
+	return old.Close()
+}
+
 // lockInstance takes the per-data-root lock. The second caller learns that
 // another process is running instead of opening the database a second time.
 func lockInstance(dir string) (*instanceLock, bool, error) {

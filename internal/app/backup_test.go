@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -14,7 +13,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
-	"github.com/nsgo-dev/nsgo/core"
 )
 
 func TestFirstBackupPath(t *testing.T) {
@@ -27,7 +25,48 @@ func TestFirstBackupPath(t *testing.T) {
 	}
 }
 
-func TestBackupOverwriteStagesBeforePostingRestart(t *testing.T) {
+func TestBackupOverwriteAppliesInProcess(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	source, err := database.Open(filepath.Join(root, "source.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.Close()
+	if _, _, err := source.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "from backup"}); err != nil {
+		t.Fatal(err)
+	}
+	sourceStore, err := settings.Open(filepath.Join(root, "source", settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sourceStore.Update(map[string]any{
+		"appearance": map[string]any{"theme": "dark"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(root, "source.ecopastebak")
+	if _, err := backup.Export(ctx, backup.Source{
+		Database: source, Settings: sourceStore.Path(), AppVersion: "2.0.0",
+	}, archive, backup.ExportOptions{Mode: backup.ModePlain}); err != nil {
+		t.Fatal(err)
+	}
+
+	paths, err := storage.Resolve(t.TempDir(), storage.Dev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := target.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "local"}); err != nil {
+		t.Fatal(err)
+	}
+	store, err := settings.Open(filepath.Join(paths.Config, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
 	originalShowNotice := showNotice
 	notices := []macos.Notice{}
 	showNotice = func(notice macos.Notice) *macos.NoticeHandle {
@@ -35,50 +74,44 @@ func TestBackupOverwriteStagesBeforePostingRestart(t *testing.T) {
 		return nil
 	}
 	t.Cleanup(func() { showNotice = originalShowNotice })
-	root := t.TempDir()
-	db, err := database.Open(filepath.Join(root, "source.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	settingsPath := filepath.Join(root, settings.FileName)
-	if _, err := settings.Open(settingsPath); err != nil {
-		t.Fatal(err)
-	}
-	archive := filepath.Join(root, "source.ecopastebak")
-	if _, err := backup.Export(ctx, backup.Source{Database: db, Settings: settingsPath, AppVersion: "2.0.0"}, archive, backup.ExportOptions{Mode: backup.ModePlain}); err != nil {
-		t.Fatal(err)
-	}
-	posts := make(chan func(), 1)
-	app := core.NewRoot(core.RootOptions{Post: func(fn func()) { posts <- fn }})
-	defer app.Dispose()
-	state := filepath.Join(root, "state")
-	runtime := &clipboardRuntime{ctx: ctx, paths: &storage.Paths{State: state}}
+	app, posts := postedScope(t)
+	runtime := &clipboardRuntime{ctx: ctx, db: target, paths: paths, store: store}
 	runBackupOverwrite(app, runtime, archive, "")
 	runBackupOverwrite(app, runtime, archive, "")
 	if len(notices) != 1 || notices[0].Kind != macos.NoticeLoading || notices[0].ID != backupOverwriteNoticeID {
-		t.Fatalf("backup staging feedback = %+v, want one loading notice", notices)
+		t.Fatalf("backup import feedback = %+v, want one loading notice", notices)
 	}
 	select {
 	case complete := <-posts:
-		pending := filepath.Join(state, storage.PendingBackupDir, "db", "clipboard.db")
-		if _, err := os.Stat(pending); err != nil {
-			t.Fatalf("restart posted before validated backup was staged: %v", err)
-		}
-		// Quit after staging but before the graph processes completion. The
-		// queued callback must neither restart nor show native UI on shutdown.
-		cancel()
 		complete()
-		if runtime.backupOverwritePending.Load() {
-			t.Error("canceled completion retained the backup staging guard")
-		}
-		if len(notices) != 1 {
-			t.Fatalf("shutdown completion showed more native UI: %+v", notices)
-		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("backup worker did not post completion")
+	}
+	if runtime.backupOverwritePending.Load() {
+		t.Error("completion retained the backup staging guard")
+	}
+	counts, err := target.Counts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if counts.Items != 1 {
+		t.Fatalf("counts after overwrite = %+v", counts)
+	}
+	items, err := target.Page(context.Background(), database.Query{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items.Items) != 1 {
+		t.Fatalf("history after overwrite = %+v", items)
+	}
+	full, err := target.FindByID(context.Background(), items.Items[0].ID)
+	if err != nil || full == nil || full.Content != "from backup" {
+		t.Fatalf("history item after overwrite = %+v, %v", full, err)
+	}
+	if got := store.Snapshot().Appearance.Theme; got != "dark" {
+		t.Errorf("theme after overwrite = %q, want dark", got)
 	}
 }
 

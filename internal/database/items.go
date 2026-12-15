@@ -130,9 +130,9 @@ func (d *DB) Upsert(ctx context.Context, item *Item) (id string, deduplicated bo
 		item.ContentHash = Hash(item.Kind, item.Content)
 	}
 	const lookup = `SELECT id FROM clipboard_items WHERE content_hash = ? ORDER BY created_at DESC LIMIT 1`
-	err = d.sql.QueryRowContext(ctx, lookup, item.ContentHash).Scan(&id)
+	err = d.conn().QueryRowContext(ctx, lookup, item.ContentHash).Scan(&id)
 	if err == nil {
-		if _, err := d.sql.ExecContext(ctx,
+		if _, err := d.conn().ExecContext(ctx,
 			"UPDATE clipboard_items SET use_count = use_count + 1, updated_at = ? WHERE id = ?", now(), id); err != nil {
 			return "", false, fmt.Errorf("reuse clipboard item: %w", err)
 		}
@@ -153,7 +153,7 @@ func (d *DB) Upsert(ctx context.Context, item *Item) (id string, deduplicated bo
 	if item.UpdatedAt.IsZero() {
 		item.UpdatedAt = item.CreatedAt
 	}
-	if _, err := d.sql.ExecContext(ctx, insertItemSQL, itemArgs(item)...); err != nil {
+	if _, err := d.conn().ExecContext(ctx, insertItemSQL, itemArgs(item)...); err != nil {
 		return "", false, fmt.Errorf("insert clipboard item: %w", err)
 	}
 	return item.ID, false, nil
@@ -189,7 +189,7 @@ const listColumns = `clipboard_items.id, clipboard_items.kind, clipboard_items.s
 
 // FindByID returns the complete row, including content and search text.
 func (d *DB) FindByID(ctx context.Context, id string) (*Item, error) {
-	row := d.sql.QueryRowContext(ctx, "SELECT "+itemColumns+" FROM clipboard_items WHERE id = ?", id)
+	row := d.conn().QueryRowContext(ctx, "SELECT "+itemColumns+" FROM clipboard_items WHERE id = ?", id)
 	item, err := scanItem(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -221,7 +221,7 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 	query := "SELECT " + listColumns + ", clipboard_apps.name, clipboard_apps.icon_file FROM clipboard_items" +
 		" LEFT JOIN clipboard_apps ON clipboard_apps.id = clipboard_items.source_app_id" +
 		where + " ORDER BY " + order + " LIMIT ? OFFSET ?"
-	rows, err := d.sql.QueryContext(ctx, query, append(args, limit, q.Offset)...)
+	rows, err := d.conn().QueryContext(ctx, query, append(args, limit, q.Offset)...)
 	if err != nil {
 		return Page{}, fmt.Errorf("query clipboard items: %w", err)
 	}
@@ -240,7 +240,7 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 	}
 
 	countQuery := "SELECT COUNT(*) FROM clipboard_items" + where
-	if err := d.sql.QueryRowContext(ctx, countQuery, args...).Scan(&page.Total); err != nil {
+	if err := d.conn().QueryRowContext(ctx, countQuery, args...).Scan(&page.Total); err != nil {
 		return Page{}, fmt.Errorf("count clipboard items: %w", err)
 	}
 	page.HasMore = int64(q.Offset+len(page.Items)) < page.Total
@@ -318,7 +318,7 @@ func escapeLike(keyword string) string {
 // ToggleFavorite flips the favorite flag without touching updated_at.
 func (d *DB) ToggleFavorite(ctx context.Context, id string) (bool, error) {
 	var value bool
-	err := d.sql.QueryRowContext(ctx,
+	err := d.conn().QueryRowContext(ctx,
 		"UPDATE clipboard_items SET is_favorite = NOT is_favorite WHERE id = ? RETURNING is_favorite", id).Scan(&value)
 	if err != nil {
 		return false, fmt.Errorf("toggle item favorite: %w", err)
@@ -329,7 +329,7 @@ func (d *DB) ToggleFavorite(ctx context.Context, id string) (bool, error) {
 // TogglePinned flips the pinned flag without touching updated_at.
 func (d *DB) TogglePinned(ctx context.Context, id string) (bool, error) {
 	var value bool
-	err := d.sql.QueryRowContext(ctx,
+	err := d.conn().QueryRowContext(ctx,
 		"UPDATE clipboard_items SET is_pinned = NOT is_pinned WHERE id = ? RETURNING is_pinned", id).Scan(&value)
 	if err != nil {
 		return false, fmt.Errorf("toggle item pinned: %w", err)
@@ -339,7 +339,7 @@ func (d *DB) TogglePinned(ctx context.Context, id string) (bool, error) {
 
 // SetNote replaces an item's note without touching updated_at.
 func (d *DB) SetNote(ctx context.Context, id string, note *string) error {
-	_, err := d.sql.ExecContext(ctx, "UPDATE clipboard_items SET note = ? WHERE id = ?", note, id)
+	_, err := d.conn().ExecContext(ctx, "UPDATE clipboard_items SET note = ? WHERE id = ?", note, id)
 	if err != nil {
 		return fmt.Errorf("update item note: %w", err)
 	}
@@ -348,7 +348,7 @@ func (d *DB) SetNote(ctx context.Context, id string, note *string) error {
 
 // MarkFavorite sets the favorite flag without touching updated_at.
 func (d *DB) MarkFavorite(ctx context.Context, id string) error {
-	if _, err := d.sql.ExecContext(ctx,
+	if _, err := d.conn().ExecContext(ctx,
 		"UPDATE clipboard_items SET is_favorite = 1 WHERE id = ?", id); err != nil {
 		return fmt.Errorf("mark item favorite: %w", err)
 	}
@@ -357,7 +357,7 @@ func (d *DB) MarkFavorite(ctx context.Context, id string) error {
 
 // SetGroup moves an item into a group without touching updated_at.
 func (d *DB) SetGroup(ctx context.Context, id string, groupID *string) error {
-	_, err := d.sql.ExecContext(ctx, "UPDATE clipboard_items SET group_id = ? WHERE id = ?", groupID, id)
+	_, err := d.conn().ExecContext(ctx, "UPDATE clipboard_items SET group_id = ? WHERE id = ?", groupID, id)
 	if err != nil {
 		return fmt.Errorf("update item group: %w", err)
 	}
@@ -366,7 +366,7 @@ func (d *DB) SetGroup(ctx context.Context, id string, groupID *string) error {
 
 // Delete removes one item.
 func (d *DB) Delete(ctx context.Context, id string) error {
-	if _, err := d.sql.ExecContext(ctx, "DELETE FROM clipboard_items WHERE id = ?", id); err != nil {
+	if _, err := d.conn().ExecContext(ctx, "DELETE FROM clipboard_items WHERE id = ?", id); err != nil {
 		return fmt.Errorf("delete clipboard item: %w", err)
 	}
 	return nil

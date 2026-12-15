@@ -30,7 +30,7 @@ func (d *DB) EnsureApp(ctx context.Context, id, name string, iconFile *string) e
 		WHERE clipboard_apps.name <> excluded.name
 			OR (excluded.icon_file IS NOT NULL AND clipboard_apps.icon_file IS NOT excluded.icon_file)`
 	timestamp := now()
-	if _, err := d.sql.ExecContext(ctx, query, id, name, iconFile, timestamp, timestamp); err != nil {
+	if _, err := d.conn().ExecContext(ctx, query, id, name, iconFile, timestamp, timestamp); err != nil {
 		return fmt.Errorf("register source app: %w", err)
 	}
 	return nil
@@ -46,7 +46,7 @@ func (d *DB) FindApp(ctx context.Context, id string) (*App, error) {
 		created  string
 		updated  string
 	)
-	err := d.sql.QueryRowContext(ctx, query, id).
+	err := d.conn().QueryRowContext(ctx, query, id).
 		Scan(&app.ID, &app.Name, &iconFile, &created, &updated)
 	if err != nil {
 		return nil, err
@@ -61,7 +61,7 @@ func (d *DB) FindApp(ctx context.Context, id string) (*App, error) {
 func (d *DB) ListApps(ctx context.Context) ([]App, error) {
 	const query = `SELECT id, name, icon_file, created_at, updated_at
 		FROM clipboard_apps ORDER BY name COLLATE NOCASE ASC, id ASC`
-	rows, err := d.sql.QueryContext(ctx, query)
+	rows, err := d.conn().QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("list source apps: %w", err)
 	}
@@ -94,7 +94,7 @@ func (d *DB) ListApps(ctx context.Context) ([]App, error) {
 func (d *DB) DeleteUnreferencedApps(ctx context.Context, ids []string) ([]string, error) {
 	var deleted []string
 	for _, id := range ids {
-		result, err := d.sql.ExecContext(ctx,
+		result, err := d.conn().ExecContext(ctx,
 			`DELETE FROM clipboard_apps WHERE id = ?
 			 AND NOT EXISTS (SELECT 1 FROM clipboard_items WHERE source_app_id = ? LIMIT 1)`,
 			id, id)

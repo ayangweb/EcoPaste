@@ -4,12 +4,14 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -26,10 +28,16 @@ type clipboardRuntime struct {
 	fileIcons     *storage.FileIconStore
 	fileIconCache *fileIconCache
 	paths         *storage.Paths
+	store         *settings.Store
+	windowState   *storage.WindowState
+	logger        *logging.Logger
+	instanceLock  *instanceLock
 	apps          *appRegistry
 	sourceApps    *sourceapp.Policy
 	watcher       *clipboard.Watcher
 	changed       chan struct{}
+
+	dataMu sync.Mutex
 
 	backupOverwritePending atomic.Bool
 }
@@ -144,7 +152,7 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	runtime := &clipboardRuntime{
 		ctx: ctx, db: db, service: service, images: images, drag: drag, appIcons: appIcons,
 		fileIcons: fileIcons, fileIconCache: fileIconCache, paths: paths,
-		apps: registry, sourceApps: sourceApps, watcher: watcher, changed: changed,
+		store: store, apps: registry, sourceApps: sourceApps, watcher: watcher, changed: changed,
 	}
 	cleanupDone := startCleanup(ctx, runtime, store)
 	cacheCleanupDone := startCacheCleanup(ctx, runtime)

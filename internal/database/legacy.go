@@ -100,7 +100,7 @@ func ImportLegacyDatabase(ctx context.Context, sourcePath, targetPath string, ex
 	}
 	defer db.Close()
 
-	tx, err := db.sql.BeginTx(ctx, nil)
+	tx, err := db.conn().BeginTx(ctx, nil)
 	if err != nil {
 		return stats, fmt.Errorf("begin legacy import: %w", err)
 	}
@@ -251,7 +251,7 @@ func ImportLegacyDatabase(ctx context.Context, sourcePath, targetPath string, ex
 	}
 	// Checkpoint before the directory is renamed so the new database is
 	// self-contained even if the process stops immediately afterwards.
-	_, _ = db.sql.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
+	_, _ = db.conn().ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
 	if err := db.Close(); err != nil {
 		return stats, fmt.Errorf("close imported database: %w", err)
 	}

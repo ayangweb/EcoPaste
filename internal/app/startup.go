@@ -16,13 +16,14 @@ import (
 
 // loadStorage resolves the data directory, takes the single-instance lock,
 // opens logs and settings, and applies any staged backup import.
-func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.WindowState, *logging.Logger) {
+func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.WindowState, *logging.Logger, *instanceLock) {
 	paths, err := storage.Default()
 	if err != nil {
 		slog.Error("resolve storage", "module", "app.startup", "error", err)
-		return nil, nil, nil, nil
+		return nil, nil, nil, nil, nil
 	}
 	lock, running, err := lockInstance(paths.State)
+	var heldLock *instanceLock
 	switch {
 	case err != nil:
 		slog.Error("lock instance", "module", "app.startup", "error", err)
@@ -32,6 +33,7 @@ func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.Win
 		}
 		os.Exit(0)
 	default:
+		heldLock = lock
 		app.Cleanup(func() { lock.Close() })
 	}
 	var logger *logging.Logger
@@ -57,9 +59,9 @@ func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.Win
 	store, err := settings.Open(filepath.Join(paths.Config, settings.FileName))
 	if err != nil {
 		slog.Error("open settings", "module", "app.startup", "error", err)
-		return paths, nil, windowState, logger
+		return paths, nil, windowState, logger, heldLock
 	}
-	return paths, store, windowState, logger
+	return paths, store, windowState, logger, heldLock
 }
 
 func syncStoredSettings(app *core.Scope, store *settings.Store, autostart *autostartService) {

@@ -103,6 +103,8 @@ const (
 	BackupMergedTitle        = Key("backup.merged.title")
 	BackupMergedSettingsNote = Key("backup.merged.settingsNote")
 	BackupMergedDoneTitle    = Key("backup.mergedDone.title")
+	BackupOverwrittenTitle   = Key("backup.overwritten.title")
+	BackupOverwrittenBody    = Key("backup.overwritten.body")
 	BackupShortcutFailed     = Key("backup.shortcutFailed")
 	BackupAutostartFailed    = Key("backup.autostartFailed")
 	BackupMergeSummary       = Key("backup.mergeSummary")
@@ -362,7 +364,7 @@ const (
 	SettingsImportBackupHint   = Key("settings.data.importHint")
 	SettingsChangeDataDirTitle = Key("settings.dataDir.changeTitle")
 	SettingsChangeDataDirBody  = Key("settings.dataDir.changeBody")
-	SettingsMigrateRestart     = Key("settings.dataDir.migrateRestart")
+	SettingsMigrateConfirm     = Key("settings.dataDir.migrate")
 	SettingsRestoreDirTitle    = Key("settings.dataDir.restoreTitle")
 	SettingsRestoreDirBody     = Key("settings.dataDir.restoreBody")
 

@@ -85,7 +85,6 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.exportBackup = w.exportBackup
 	model.importBackup = w.importBackup
 	model.checkUpdates = w.checkUpdates
-	model.restart = w.restart
 	model.openLogs = w.openLogs
 	model.openDataDir = w.openDataDir
 	model.diagnostics = w.diagnostics
@@ -227,8 +226,4 @@ func (w *settingsWiring) importBackup() {
 
 func (w *settingsWiring) checkUpdates() {
 	w.app.Post(func() { update.CheckNow(w.app) })
-}
-
-func (w *settingsWiring) restart() {
-	w.app.Post(func() { desktop.Restart(w.app) })
 }

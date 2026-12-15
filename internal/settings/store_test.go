@@ -289,3 +289,34 @@ func TestWriteIsAtomicAndReadable(t *testing.T) {
 		t.Errorf("theme = %q", parsed.Appearance.Theme)
 	}
 }
+
+func TestRebaseAndReloadAdoptAnotherSettingsFile(t *testing.T) {
+	first := filepath.Join(t.TempDir(), FileName)
+	store, err := Open(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := filepath.Join(t.TempDir(), FileName)
+	other, err := Open(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Update(map[string]any{"appearance": map[string]any{"theme": "dark"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Rebase(second); err != nil {
+		t.Fatal(err)
+	}
+	if store.Path() != second || store.Snapshot().Appearance.Theme != ThemeDark {
+		t.Fatalf("rebased store = %q, %q", store.Path(), store.Snapshot().Appearance.Theme)
+	}
+	if _, err := other.Update(map[string]any{"appearance": map[string]any{"theme": "light"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if store.Snapshot().Appearance.Theme != ThemeLight {
+		t.Fatalf("reloaded theme = %q", store.Snapshot().Appearance.Theme)
+	}
+}
