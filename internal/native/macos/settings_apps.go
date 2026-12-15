@@ -133,16 +133,14 @@ func (v *SettingsView) rebuildSourceApps(apps []presentation.SettingsApp) {
 		row.Send(sel("addSubview:"), name)
 
 		summary, detail := settingsAppModeText(app.Mode)
-		control := v.addSettingsButton(row, 0, (settingsAppRowHeight-settingsButtonHeight)/2, settingsButtonSpec{
-			Text:      summary,
-			Variant:   settingsButtonOutline,
-			Icon:      "checklist",
-			RightEdge: settingsContentWidth - settingsRowInset,
-			Target:    settingsAppsTarget,
-			Action:    "appRulesPressed:",
-		})
+		control := newSettingsAppRuleControl(summary)
+		control.Send(sel("setTarget:"), settingsAppsTarget)
+		control.Send(sel("setAction:"), sel("appRulesPressed:"))
 		control.Send(sel("setTag:"), int64(i))
 		control.Send(sel("setAccessibilityLabel:"), nsString(i18n.Tf(i18n.SettingsAppModeA11y, app.Name)))
+		settingsViews[control] = v
+		row.Send(sel("addSubview:"), control)
+		control.Send(sel("release"))
 		entry := settingsAppRowView{view: row, name: name, control: control}
 		entry.layout(detail)
 		v.appsRowViews = append(v.appsRowViews, entry)
@@ -161,7 +159,7 @@ func (v *SettingsView) rebuildSourceApps(apps []presentation.SettingsApp) {
 func (v *SettingsView) discardSourceAppRows() {
 	v.closeSourceAppRules()
 	for _, row := range v.appsRowViews {
-		discardSettingsButton(row.control)
+		discardSettingsAppRuleControl(row.control)
 		delete(settingsViews, row.control)
 	}
 	v.buttons = slices.DeleteFunc(v.buttons, func(button objc.ID) bool {

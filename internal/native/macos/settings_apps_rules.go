@@ -59,7 +59,7 @@ func (v *SettingsView) updateSourceAppRuleControls(row int) {
 	entry := v.appsRowViews[row]
 	mode := v.apps[row].Mode
 	summary, detail := settingsAppModeText(mode)
-	setSettingsButtonTitle(entry.control, summary)
+	setSettingsAppRuleControlTitle(entry.control, summary)
 	entry.layout(detail)
 	if v.appRules != nil && v.appRules.row == row {
 		v.appRules.update(mode, v.lastValues.SecretHandling)

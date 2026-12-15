@@ -43,20 +43,8 @@ func registerSettingsPopupClass() {
 					sendSuper[objc.ID](self, settingsPopupClass, sel("updateTrackingAreas"))
 					ensureHoverTracking(self)
 				}},
-				{Cmd: sel("mouseEntered:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
-					if until, ok := suppressedPopupHover[self]; ok && time.Now().Before(until) {
-						return
-					}
-					delete(suppressedPopupHover, self)
-					if hover := settingsPopupHovers[self]; hover != nil {
-						hover.setTarget(1)
-					}
-				}},
-				{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
-					if hover := settingsPopupHovers[self]; hover != nil {
-						hover.setTarget(0)
-					}
-				}},
+				{Cmd: sel("mouseEntered:"), Fn: settingsPopupHoverEntered},
+				{Cmd: sel("mouseExited:"), Fn: settingsPopupHoverExited},
 				{Cmd: sel("mouseDown:"), Fn: func(self objc.ID, cmd objc.SEL, event objc.ID) {
 					suppressSettingsPopupHover(self)
 					sendSuper[objc.ID](self, settingsPopupClass, cmd, event)
@@ -72,6 +60,22 @@ func registerSettingsPopupClass() {
 	})
 }
 
+func settingsPopupHoverEntered(self objc.ID, _ objc.SEL, _ objc.ID) {
+	if until, ok := suppressedPopupHover[self]; ok && time.Now().Before(until) {
+		return
+	}
+	delete(suppressedPopupHover, self)
+	if hover := settingsPopupHovers[self]; hover != nil {
+		hover.setTarget(1)
+	}
+}
+
+func settingsPopupHoverExited(self objc.ID, _ objc.SEL, _ objc.ID) {
+	if hover := settingsPopupHovers[self]; hover != nil {
+		hover.setTarget(0)
+	}
+}
+
 func newSettingsPopup(frame CGRect) objc.ID {
 	registerSettingsPopupClass()
 	control := objc.ID(settingsPopupClass).Send(sel("alloc")).Send(sel("initWithFrame:pullsDown:"), frame, false)
@@ -81,7 +85,14 @@ func newSettingsPopup(frame CGRect) objc.ID {
 }
 
 func drawSettingsPopup(self objc.ID, _ objc.SEL, _ CGRect) {
-	text := nsString(settingsPopupTitle(self))
+	drawSettingsSelectSurface(self, settingsPopupTitle(self), settingsPopupHoverValue(self), false)
+}
+
+// drawSettingsSelectSurface paints the collapsed select-style control shared by
+// the settings popups and the source-app rule triggers: an optional hover or
+// pressed wash, the trailing label and the paired chevron badge.
+func drawSettingsSelectSurface(self objc.ID, title string, hover float64, pressed bool) {
+	text := nsString(title)
 	attributes := objc.ID(class("NSMutableDictionary")).Send(sel("dictionary"))
 	attributes.Send(sel("setObject:forKey:"), systemFont(settingsPopupTextSize), nsString("NSFont"))
 	textSize := send[CGSize](text, sel("sizeWithAttributes:"), attributes)
@@ -93,9 +104,11 @@ func drawSettingsPopup(self objc.ID, _ objc.SEL, _ CGRect) {
 	}
 	radius := rect.Size.Height / 2
 	fill := settingsPopupFill(self)
-	hover := settingsPopupHoverValue(self)
 
-	if hover > 0.001 {
+	switch {
+	case pressed:
+		fillRoundedRect(rect, radius, settingsSelectPressedFill(self))
+	case hover > 0.001:
 		fillRoundedRect(rect, radius, fadeColor(fill, hover))
 	}
 
@@ -107,7 +120,7 @@ func drawSettingsPopup(self objc.ID, _ objc.SEL, _ CGRect) {
 		Size: CGSize{Width: settingsPopupIconSize, Height: settingsPopupIconSize},
 	}
 	iconPath := objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithOvalInRect:"), iconRect)
-	if hover < 0.999 {
+	if !pressed && hover < 0.999 {
 		fadeColor(fill, 1-hover).Send(sel("setFill"))
 		iconPath.Send(sel("fill"))
 	}
@@ -128,6 +141,15 @@ func drawSettingsPopup(self objc.ID, _ objc.SEL, _ CGRect) {
 	}
 
 	drawSettingsPopupChevrons(self, iconRect)
+}
+
+// settingsSelectPressedFill is the deeper wash shown while a select-style
+// control is held down, one step above its hover fill.
+func settingsSelectPressedFill(view objc.ID) objc.ID {
+	if settingsPopupDark(view) {
+		return objc.ID(classNSColor).Send(sel("whiteColor")).Send(sel("colorWithAlphaComponent:"), 0.22)
+	}
+	return objc.ID(classNSColor).Send(sel("blackColor")).Send(sel("colorWithAlphaComponent:"), 0.16)
 }
 
 func drawSettingsPopupChevrons(view objc.ID, rect CGRect) {

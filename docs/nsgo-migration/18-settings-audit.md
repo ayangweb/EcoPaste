@@ -266,3 +266,14 @@
 - 保留时长只保留天、月、年尺度的 5 个时段与“永久”，删去 1 小时、6 小时、3 天、2 周这几个在实际清理（15 分钟周期）中区分度低的档位。
 - 最大记录数补上 500 和 2,000 两档，使 500 → 1,000 → 2,000 → 5,000 → 10,000 的梯度更连贯，补足低端与中段。
 - 同步删除不再使用的 `settings.retention.1h/6h/3d/2w` 文案和 `SettingsRetention*` 常量，新增 `settings.history.maxCount500/2000` 的中英文文案与 `SettingsMaxCount500/2000` 常量。新增 `TestSettingsNumericOptionSets` 锁定 5 组数字选项的取值与 4–7 档的均衡区间。
+
+## 14. 2026-12-15 来源应用规则控件统一为配置项样式
+
+来源应用行右侧原来使用带 `checklist` 图标的 outline 胶囊按钮，与上方「大小限制」「历史记录」卡片的下拉选择控件视觉不一致。按用户要求把规则选择控件统一为普通配置项样式，同时保留原有的 Popover 多选交互：
+
+- 新增共享的 `drawSettingsSelectSurface`（`settings_popup.go`）：字号 13pt、`labelColor`、12pt 文本内边距、15pt 双箭头徽标、24pt 高度、按文本自适应宽度并固定右边缘的算法，与现有 `NSPopUpButton` 下拉完全一致。`drawSettingsPopup` 与来源应用规则控件共用这一绘制和度量。
+- 来源应用规则控件改为专用 `NSButton` 子类 `EcoPasteSettingsAppRuleControl`：移除 `checklist` 图标与 outline 胶囊描边，文字直接展示当前规则摘要；行高、分隔线、应用图标和左侧应用名的布局不变。
+- 点击仍由 `appRulesPressed:` 打开现有 `NSPopover`，五条规则 checkbox、选项状态、规则优先级与联动逻辑均未改动；控件宽度随摘要变化并保持右边缘对齐。
+- Hover 复用配置项下拉的共享 `transition`，Pressed 读取 `NSButtonCell.isHighlighted` 并加深底色；无障碍标签与 tooltip 保持原样。
+
+验证：`gofmt`、`go vet ./...`、`go test ./...` 通过；新增 `TestSettingsSourceAppRuleControlUsesPopupSurface`、`TestSettingsSourceAppRuleControlTracksSummaryWidth`、`TestSettingsSourceAppRuleControlKeepsHoverAndPressedFeedback` 覆盖控件类、宽度/右边缘、hover/pressed；原有 Popover 多选与规则联动测试保持通过。
