@@ -97,7 +97,8 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 		return nil, nil
 	}
 	collectSecrets := cfg.Sensitive.CollectsSecrets() && !mode.Has(sourceapp.ModeSkipSensitive)
-	plain := strings.TrimSpace(payload.Text)
+	rawPlain := payload.Text
+	plain := strings.TrimSpace(rawPlain)
 	// Block the whole snapshot before writing images or choosing a representation.
 	if !collectSecrets && ContainsSecret(plain) {
 		return nil, nil
@@ -123,10 +124,10 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 			return s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets), nil
 		}
 	}
-	if plain == "" {
+	if rawPlain == "" {
 		return nil, nil
 	}
-	return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil
+	return s.textItem(rawPlain, rawPlain, "", policy.maxTextBytes, source, collectSecrets), nil
 }
 
 func filesItem(payload Payload) *database.Item {
@@ -165,7 +166,7 @@ func (s *Service) textItem(content, plain string, sub database.SubKind, maxBytes
 		return nil
 	}
 	size := int64(len(content))
-	search := plain
+	search := strings.TrimSpace(plain)
 	summary := summarize(plain)
 	item := &database.Item{
 		Kind:        database.KindText,
@@ -199,7 +200,11 @@ func exceeds(size int, maxBytes int64) bool {
 func summarize(plain string) *string {
 	trimmed := strings.TrimSpace(plain)
 	if trimmed == "" {
-		return nil
+		if plain == "" {
+			return nil
+		}
+		visible := visibleWhitespace(plain)
+		return &visible
 	}
 	characters := 0
 	for offset := range trimmed {
@@ -255,4 +260,30 @@ func DecodeFiles(content string) []string {
 		return append([]string(nil), paths[:count]...)
 	}
 	return paths
+}
+
+// visibleWhitespace gives a summary to text that would otherwise render as an
+// empty row, while keeping the stored clipboard content unchanged.
+func visibleWhitespace(value string) string {
+	var builder strings.Builder
+	runes := []rune(value)
+	characters := 0
+	for index := 0; index < len(runes) && characters < SummaryMaxChars; index++ {
+		r := runes[index]
+		if r == '\r' && index+1 < len(runes) && runes[index+1] == '\n' {
+			continue
+		}
+		switch r {
+		case '\n':
+			builder.WriteRune('↵')
+		case '\r':
+			builder.WriteRune('␍')
+		case '\t':
+			builder.WriteRune('⇥')
+		default:
+			builder.WriteRune('␣')
+		}
+		characters++
+	}
+	return builder.String()
 }

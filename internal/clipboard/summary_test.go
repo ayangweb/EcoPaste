@@ -8,16 +8,14 @@ import (
 func TestSummarizeTruncatesAtCharacterBoundary(t *testing.T) {
 	prefix := strings.Repeat("字", SummaryMaxChars-2)
 	for _, tc := range []struct{ input, want string }{
-		{"  \n", ""},
+		{"  \n", "␣␣↵"},
+		{"\r\n\t ", "↵⇥␣"},
 		{" " + prefix + "🙂a\n ", prefix + "🙂a"},
 		{prefix + "🙂ab", prefix + "🙂a"},
 		{prefix + "\xff\xfe", prefix + "\xff\xfe"},
 		{prefix + "\xff\xfeextra", prefix + "\ufffd\ufffd"},
 	} {
 		got := summarize(tc.input)
-		if tc.want == "" && got == nil {
-			continue
-		}
 		if got == nil || *got != tc.want {
 			t.Fatalf("summarize did not preserve the expected prefix")
 		}

@@ -31,11 +31,14 @@ func (s *Service) BuildWrite(item *database.Item, plainText bool) (WritePayload,
 	}
 	switch item.Kind {
 	case database.KindText:
+		if item.SubKind == nil {
+			return WritePayload{Text: item.Content}, nil
+		}
 		plain := item.Content
 		if item.SearchText != nil && *item.SearchText != "" {
 			plain = *item.SearchText
 		}
-		if plainText || item.SubKind == nil {
+		if plainText {
 			return WritePayload{Text: plain}, nil
 		}
 		switch *item.SubKind {

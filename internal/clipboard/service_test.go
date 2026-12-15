@@ -499,6 +499,47 @@ func TestBuildWritePreservesRepresentations(t *testing.T) {
 	}
 }
 
+func TestCapturePreservesTextWhitespace(t *testing.T) {
+	cfg := settings.Default().Clipboard
+	svc, db, _ := testService(t, cfg)
+	ctx := context.Background()
+	for _, tc := range []struct{ input, summary string }{
+		{"\r\n\t ", "↵⇥␣"},
+		{"  code\n", "code"},
+		{"\n", "↵"},
+	} {
+		id, changed, err := svc.Capture(ctx, Payload{Text: tc.input}, SourceApp{})
+		if err != nil || !changed {
+			t.Fatalf("capture %q = %q, %t, %v", tc.input, id, changed, err)
+		}
+		item, err := db.FindByID(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if item.Content != tc.input {
+			t.Errorf("content = %q, want %q", item.Content, tc.input)
+		}
+		if item.SearchText == nil || *item.SearchText != strings.TrimSpace(tc.input) {
+			t.Errorf("search text = %v, want %q", item.SearchText, strings.TrimSpace(tc.input))
+		}
+		if item.Summary == nil || *item.Summary != tc.summary {
+			t.Errorf("summary = %v, want %q", item.Summary, tc.summary)
+		}
+		for _, plainText := range []bool{false, true} {
+			write, err := svc.BuildWrite(item, plainText)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if write.Text != tc.input {
+				t.Errorf("write plain=%t text = %q, want %q", plainText, write.Text, tc.input)
+			}
+		}
+	}
+	if _, changed, err := svc.Capture(ctx, Payload{Text: ""}, SourceApp{}); err != nil || changed {
+		t.Errorf("empty text capture = changed %t, %v", changed, err)
+	}
+}
+
 func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
