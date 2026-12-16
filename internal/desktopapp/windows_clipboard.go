@@ -15,7 +15,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/desktop"
 )
 
 // windowsClipboardSource adapts Win32 clipboard snapshots to the shared
@@ -121,12 +120,12 @@ func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard
 	}
 }
 
-// hideAndPaste hides the main window so Windows returns focus to the previous
+// hideAndPaste hides the panel so Windows returns focus to the previous
 // application, then injects Ctrl+V after the focus transition settles.
-func hideAndPaste(app *core.Scope, window *desktop.Window) {
+func hideAndPaste(app *core.Scope, hide func()) {
 	app.Post(func() {
-		if window != nil {
-			window.Hide()
+		if hide != nil {
+			hide()
 		}
 		go func() {
 			time.Sleep(120 * time.Millisecond)

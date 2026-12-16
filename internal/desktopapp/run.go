@@ -26,6 +26,8 @@ type runner struct {
 	theme       string
 	language    string
 	startHidden bool
+	placer      *panelPlacer
+	hidePanel   func()
 	beforeView  func(app *core.Scope)
 	onApp       func(app *core.Scope, navigate func(page string), togglePanel func())
 	onPanel     func(app *core.Scope, panel *desktop.Window)
@@ -64,10 +66,21 @@ func Run() error {
 		current.model.Pinned = pinned
 
 		var panel *desktop.Window
+		var panelScope *core.Scope
+		var showSeq uint64
+		hidePanel := func() {
+			showSeq++
+			if panel == nil {
+				return
+			}
+			current.placer.save(panel)
+			panel.Hide()
+		}
+		current.hidePanel = hidePanel
 		showSettings := func() {
 			app.Post(func() {
 				if panel != nil && panel.Visible() {
-					panel.Hide()
+					hidePanel()
 				}
 				window := app.MainWindow()
 				if window == nil {
@@ -83,11 +96,25 @@ func Run() error {
 					return
 				}
 				if toggle && panel.Visible() {
-					panel.Hide()
+					hidePanel()
 					return
 				}
-				panel.Show()
-				panel.Focus()
+				showSeq++
+				seq := showSeq
+				reveal := func() {
+					if seq != showSeq || panel == nil {
+						return
+					}
+					if !panel.Visible() {
+						panel.Show()
+					}
+					panel.Focus()
+				}
+				if current.placer == nil || panelScope == nil {
+					reveal()
+					return
+				}
+				current.placer.place(app, panelScope, panelPlacementSize(panel), reveal)
 			})
 		}
 		navigate := func(page string) {
@@ -104,14 +131,14 @@ func Run() error {
 		current.model.OnFocusLost = func() {
 			app.Post(func() {
 				if panel != nil && panel.Visible() {
-					panel.Hide()
+					hidePanel()
 				}
 			})
 		}
 		current.model.OnHide = func() {
 			app.Post(func() {
 				if panel != nil {
-					panel.Hide()
+					hidePanel()
 				}
 			})
 		}
@@ -123,12 +150,16 @@ func Run() error {
 				window.Hide()
 			})
 		}
+		panelView := desktopui.ClipboardPanel(current.model)
 		panel = desktop.OpenPanel(app, desktop.PanelOptions{
 			Width:       panelWidth,
 			Height:      panelHeight,
 			Transparent: true,
 			NoAnimation: true,
-		}, desktopui.ClipboardPanel(current.model))
+		}, func(cx *core.Scope) core.Node {
+			panelScope = cx
+			return panelView(cx)
+		})
 		if panel != nil {
 			panel.Hide()
 		}

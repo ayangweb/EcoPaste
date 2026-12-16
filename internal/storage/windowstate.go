@@ -12,7 +12,7 @@ import (
 
 const windowStateName = "panel-frame.json"
 
-// WindowFrame is the clipboard panel's frame in AppKit screen points.
+// WindowFrame is the clipboard panel's frame in desktop screen points.
 type WindowFrame struct {
 	X      int64 `json:"x"`
 	Y      int64 `json:"y"`

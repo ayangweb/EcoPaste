@@ -46,6 +46,11 @@ func newPlatformRunner() (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
+	windowState, err := storage.OpenWindowState(paths.State)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
 	policy := sourceapp.NewPolicy()
 	initCtx := context.Background()
 	if err := db.SeedSourceAppPermissions(initCtx, sourceapp.Defaults()); err != nil {
@@ -75,6 +80,9 @@ func newPlatformRunner() (*runner, error) {
 		theme:       string(snapshot.Appearance.Theme),
 		language:    string(snapshot.Appearance.Language),
 		startHidden: true,
+		placer: newPanelPlacer(windowState, func() string {
+			return string(store.Snapshot().Clipboard.Window.Position)
+		}),
 		closeFunc: func() error {
 			runtime.stop()
 			return db.Close()
@@ -101,12 +109,18 @@ func newPlatformRunner() (*runner, error) {
 	current.onPanel = func(app *core.Scope, panel *desktop.Window) {
 		history.onHide = func() {
 			app.Post(func() {
-				if panel != nil && !current.model.Pinned.Get() {
-					panel.Hide()
+				if panel != nil && !current.model.Pinned.Get() && current.hidePanel != nil {
+					current.hidePanel()
 				}
 			})
 		}
-		history.onPaste = func() { hideAndPaste(app, panel) }
+		history.onPaste = func() {
+			hideAndPaste(app, func() {
+				if current.hidePanel != nil {
+					current.hidePanel()
+				}
+			})
+		}
 	}
 	return current, nil
 }

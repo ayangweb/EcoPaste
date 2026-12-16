@@ -123,6 +123,7 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 			Borders:    core.Edges{Bottom: 1},
 			FlexShrink: core.NoShrink,
 		},
+		Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn},
 		StyleFunc: func() core.Style {
 			return core.Style{BorderColor: colors.Line()}
 		},
