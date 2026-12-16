@@ -180,7 +180,8 @@ download_table() {
   done
 
   [[ "$found" == true ]] || fail "no ${slug}-${version}-*.dmg installer found in $assets_dir"
-  printf '| macOS | %s |\n' "$badges"
+  local homebrew_badge="[![Homebrew](https://img.shields.io/badge/Homebrew-Install-FBB040?logo=homebrew&logoColor=white)](https://github.com/ayangweb/Homebrew-EcoPaste)"
+  printf '| macOS 13+ | %s<br>%s |\n' "$badges" "$homebrew_badge"
 }
 
 if [[ -z "$output" ]]; then
