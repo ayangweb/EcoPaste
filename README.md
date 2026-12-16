@@ -118,24 +118,27 @@ Both global shortcuts can be re-recorded in Settings.
 
 ## Build from source
 
-Requires macOS 13+, Xcode Command Line Tools, Go matching `go.mod` (1.27.5 or newer), and the NSGo CLI pinned to the same version (`v0.6.0`). CGO is not used.
+Requires macOS 13+, Xcode Command Line Tools, Go matching `go.mod` (1.27.5 or newer), the NSGo CLI pinned to the same version (`v0.6.0`), and Task (go-task) **v3.55.0**. CGO is not used.
 
 ```bash
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
 CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
-make help        # list every target
-make verify      # changelog + gofmt + vet + tests
-make dev         # run with the development identity
-make build-dev   # build build/dev/EcoPaste.app
-make check       # NSGo view/bridge/package checks for arm64 and x64
+task help        # list every task
+task verify      # changelog + gofmt + vet + tests
+task dev         # run with the development identity
+task build-dev   # build build/dev/EcoPaste.app
+task check       # NSGo view/bridge/package checks for arm64 and x64
 ```
+
+Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` is needed and the same `task <name>` commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` still require the macOS toolchain and NSGo CLI. If `task` is not found after `go install`, add the Go bin directory (`go env GOPATH` + `/bin`) to `PATH`; Homebrew (`brew install go-task`) and winget (`winget install Task.Task`) are alternatives.
 
 Development builds use bundle ID `com.ayangweb.eco-paste.dev` and only read and write `.../dev`. A development binary started with the release bundle ID exits immediately, so a checkout can never touch a real installation's LaunchServices entry, login item or history.
 
-`make build` produces a release-identity app for signed distribution; use it for release verification, not daily development.
+`task build` produces a release-identity app for signed distribution; use it for release verification, not daily development.
 
 ## Architecture
 

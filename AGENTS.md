@@ -242,7 +242,7 @@ go test -race ./...
 
 平台构建、窗口、打包检查按平台规则执行；macOS 见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“构建与验证”章节。
 
-旧栈不参与自动检查；不要为了跑旧检查而恢复旧前端或 Tauri 工程。提交前可运行 `make verify`（changelog + fmt + vet + test）。
+旧栈不参与自动检查；不要为了跑旧检查而恢复旧前端或 Tauri 工程。跨平台任务定义在 `Taskfile.yml`（Task / go-task v3.55.0），`task --list` 查看全部任务；提交前可运行 `task verify`（changelog + fmt + vet + test）。
 
 ### 6.2 手工验收
 
@@ -294,7 +294,7 @@ go test -race ./...
 ### 9.3 校验
 
 ```bash
-python3 scripts/check-changelog-sync.py
+task changelog
 ```
 
 校验覆盖版本顺序、发布状态、章节数量与顺序、条目数量与类型、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。

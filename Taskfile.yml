@@ -1,0 +1,77 @@
+version: '3'
+
+vars:
+  DEV_ID: com.ayangweb.eco-paste.dev
+  DEV_OUTPUT: build/dev
+  PACKAGE_OUTPUT: cmd/ecopaste/build
+
+tasks:
+  default:
+    desc: 显示全部任务
+    cmds:
+      - task --list
+
+  help:
+    desc: 查看全部任务
+    cmds:
+      - task --list
+
+  dev:
+    desc: 启动开发模式（macOS，开发身份，Alt+C 打开剪贴板面板）
+    cmds:
+      - nsgo dev -id {{.DEV_ID}} cmd/ecopaste
+
+  build-dev:
+    desc: 构建独立身份的本地开发应用，产物在 build/dev/（macOS）
+    cmds:
+      - nsgo build -id {{.DEV_ID}} -output {{.DEV_OUTPUT}} cmd/ecopaste
+
+  build:
+    desc: 构建使用正式身份的 macOS 应用，产物在 build/（macOS）
+    cmds:
+      - nsgo build cmd/ecopaste
+
+  size:
+    desc: 统计双架构应用与 DMG 体积，可指定 PACKAGE_OUTPUT（macOS）
+    cmds:
+      - python3 scripts/measure-package-size.py "{{.PACKAGE_OUTPUT}}"
+
+  check:
+    desc: NSGo 检查：视图、桥接、打包配置改动后运行（macOS）
+    cmds:
+      - nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
+
+  fmt:
+    desc: 格式化检查
+    cmds:
+      - |
+        files="$(git ls-files --cached --others --exclude-standard '*.go')"
+        test -z "$(gofmt -l $files)" || { gofmt -l $files; exit 1; }
+
+  vet:
+    desc: 静态分析
+    cmds:
+      - go vet ./...
+
+  test:
+    desc: 运行 Go 单元测试
+    cmds:
+      - go test ./...
+
+  race:
+    desc: 并发、剪贴板监听、数据库 worker 改动后运行
+    cmds:
+      - go test -race ./...
+
+  changelog:
+    desc: 校验中英文 Changelog 结构与链接一致
+    cmds:
+      - go run ./scripts/changelog
+
+  verify:
+    desc: 本地提交前完整检查（changelog + fmt + vet + test）
+    cmds:
+      - task: changelog
+      - task: fmt
+      - task: vet
+      - task: test
