@@ -42,9 +42,10 @@ type HistoryRow struct {
 }
 
 // DragPayload contains the representations offered when a history row is dragged.
-// Files remain separate items so a drop target receives every path. Images keep
-// their bytes and, when the model could stage a file, the path that lets targets
-// which only accept files (Finder, chat apps, office suites) resolve one.
+// Files remain separate items so a drop target receives every path. Images and
+// text keep their original representations and, when the model could stage a
+// file, the path that lets targets which only accept files (Finder, chat apps,
+// office suites) resolve one.
 type DragPayload struct {
 	Text      string
 	HTML      string
@@ -52,6 +53,7 @@ type DragPayload struct {
 	URL       string
 	ImageData []byte
 	ImageFile string
+	TextFile  string
 	Files     []string
 }
 

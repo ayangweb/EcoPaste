@@ -55,6 +55,47 @@ func TestDragOffersRichText(t *testing.T) {
 	if payload.URL != "" {
 		t.Errorf("rich text drag offered a link %q", payload.URL)
 	}
+	if payload.TextFile == "" {
+		t.Fatal("rich text drag staged no text file")
+	}
+	if staged, err := os.ReadFile(payload.TextFile); err != nil || string(staged) != plain {
+		t.Errorf("staged rich text file = %q, %v; want %q", staged, err, plain)
+	}
+}
+
+func TestDragOffersTextFile(t *testing.T) {
+	model, _ := newDragModel(t)
+	text := "第一行\nsecond line\n"
+	id, _, err := model.runtime.db.Upsert(context.Background(), &database.Item{
+		Kind:    database.KindText,
+		Content: text,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := model.Drag(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload.Text != text {
+		t.Errorf("text = %q, want %q", payload.Text, text)
+	}
+	if payload.TextFile == "" {
+		t.Fatal("text drag staged no file, so file-only targets receive nothing")
+	}
+	if filepath.Ext(payload.TextFile) != ".txt" {
+		t.Errorf("staged text path = %q, want a .txt file", payload.TextFile)
+	}
+	staged, err := os.ReadFile(payload.TextFile)
+	if err != nil {
+		t.Fatalf("read staged text file: %v", err)
+	}
+	if string(staged) != text {
+		t.Errorf("staged text differs: got %q, want %q", staged, text)
+	}
+	if payload.ImageFile != "" {
+		t.Errorf("text drag staged image file %q", payload.ImageFile)
+	}
 }
 
 func TestDragOffersLinkForBareAddress(t *testing.T) {
@@ -99,6 +140,9 @@ func TestDragKeepsOnlyReadableFiles(t *testing.T) {
 	}
 	if payload.Text != "" {
 		t.Errorf("file drag offered text %q", payload.Text)
+	}
+	if payload.TextFile != "" {
+		t.Errorf("file drag staged text file %q", payload.TextFile)
 	}
 }
 

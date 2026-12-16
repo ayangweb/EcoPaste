@@ -15,6 +15,8 @@ import (
 // the targets that resolve a drop through a file URL: Finder writes nothing,
 // chat apps attach nothing. Staging the same bytes as a real file lets one
 // drag satisfy both, so images leave the panel as a file and as image data.
+// Text entries likewise stage a .txt file alongside their original text
+// representations, so long text can be dropped into Finder as a document.
 //
 // The files are throwaway artifacts, so they live in the system temporary
 // directory rather than the data root: backups and restores never see them.

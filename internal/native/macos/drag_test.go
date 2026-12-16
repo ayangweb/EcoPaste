@@ -93,6 +93,32 @@ func TestDragTextCarriesPlainRichAndLink(t *testing.T) {
 	}
 }
 
+func TestDragTextCarriesStagedFileURL(t *testing.T) {
+	pasteboard := dragTestPasteboard(t, "EcoPasteDragTextFile")
+	text := "long text\nsecond line"
+	staged := filepath.Join(t.TempDir(), "text.txt")
+	if err := os.WriteFile(staged, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	payload := presentation.DragPayload{Text: text, TextFile: staged}
+	if !writeDragRow(t, pasteboard, payload) {
+		t.Fatal("text payload produced no drag")
+	}
+	items := pasteboardItems(t, pasteboard)
+	if len(items) != 1 {
+		t.Fatalf("drag items = %d, want 1", len(items))
+	}
+	if got := itemString(items[0], TypeString); got != text {
+		t.Errorf("plain text = %q, want %q", got, text)
+	}
+	if got := itemString(items[0], TypeFileURL); got != "file://"+staged {
+		t.Errorf("file url = %q, want file://%s", got, staged)
+	}
+	if names := filenameList(t, pasteboard); len(names) != 1 || names[0] != staged {
+		t.Errorf("filename list = %v, want [%s]", names, staged)
+	}
+}
+
 func TestDragImageCarriesDataAndFileURL(t *testing.T) {
 	pasteboard := dragTestPasteboard(t, "EcoPasteDragImage")
 	png := testPNGImage(t)
