@@ -99,6 +99,7 @@ func Run() error {
 		}
 		togglePanel := func() { showPanel(true) }
 
+		current.model.Post = app.Post
 		current.model.OpenSettings = showSettings
 		current.model.OnFocusLost = func() {
 			app.Post(func() {

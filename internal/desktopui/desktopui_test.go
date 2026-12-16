@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
@@ -140,13 +142,18 @@ type fakeSettings struct {
 	values       presentation.SettingsValues
 	applied      []string
 	openDirCalls atomic.Int32
+	applyFn      func(path string, value any)
+	applyErr     error
 }
 
 func (f *fakeSettings) Load() presentation.SettingsValues { return f.values }
 
-func (f *fakeSettings) Apply(path string, _ any) error {
+func (f *fakeSettings) Apply(path string, value any) error {
 	f.applied = append(f.applied, path)
-	return nil
+	if f.applyFn != nil {
+		f.applyFn(path, value)
+	}
+	return f.applyErr
 }
 
 func (f *fakeSettings) OpenDataDir() error {
@@ -164,7 +171,7 @@ func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {
 			Text:    "Hello from preview",
 		},
 	}
-	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "system", Language: "en-US", Sort: "updatedAtDesc"}}
+	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "auto", Language: "en-US", Sort: "updatedAtDesc"}}
 	model := Model{History: history, Settings: settings, Version: "2.0.0"}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(model)(cx)
@@ -281,7 +288,7 @@ func TestPanelCategoriesAndFilterMenu(t *testing.T) {
 }
 
 func TestSettingsWindowTabsAndActions(t *testing.T) {
-	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "system", Language: "en-US", Sort: "updatedAtDesc"}}
+	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "auto", Language: "en-US", Sort: "updatedAtDesc"}}
 	model := Model{Settings: settings, Version: "2.0.0"}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return SettingsWindow(model)(cx)
@@ -305,6 +312,98 @@ func TestSettingsWindowTabsAndActions(t *testing.T) {
 	app.WaitFor("text:2.0.0", 2*time.Second)
 	if !app.Exists("text:2.0.0") {
 		t.Fatal("about tab did not show the version")
+	}
+}
+
+func TestSettingsSelectsRenderStoredValues(t *testing.T) {
+	defaults := settings.Default()
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{
+		Theme:          string(defaults.Appearance.Theme),
+		Language:       string(defaults.Appearance.Language),
+		Density:        string(defaults.Clipboard.Display.Density),
+		WindowPosition: string(defaults.Clipboard.Window.Position),
+		Sort:           string(defaults.Clipboard.Content.Sort),
+		AutoPaste:      string(defaults.Clipboard.Content.AutoPaste),
+		SecretHandling: string(defaults.Clipboard.Sensitive.Handling),
+	}}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(Model{Settings: settingsModel, Version: "2.0.0"})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+	for _, key := range []i18n.Key{i18n.SettingsThemeAuto, i18n.SettingsLanguageAuto} {
+		label := i18n.T(key)
+		app.WaitFor("text:"+label+" >> nth=0", 2*time.Second)
+		if !app.Exists("text:" + label) {
+			t.Fatalf("general tab does not show the stored %q value", label)
+		}
+	}
+	app.Press("id:settings-tab-appearance")
+	for _, key := range []i18n.Key{i18n.SettingsDensityStandard, i18n.SettingsPositionFollow} {
+		label := i18n.T(key)
+		app.WaitFor("text:"+label+" >> nth=0", 2*time.Second)
+		if !app.Exists("text:" + label) {
+			t.Fatalf("appearance tab does not show the stored %q value", label)
+		}
+	}
+}
+
+func TestSettingsSelectAppliesAndShowsNewValue(t *testing.T) {
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{Theme: "auto", Language: "auto"}}
+	settingsModel.applyFn = func(path string, value any) {
+		theme, ok := value.(string)
+		if !ok {
+			return
+		}
+		switch path {
+		case "appearance.theme":
+			settingsModel.values.Theme = theme
+		case "appearance.language":
+			settingsModel.values.Language = theme
+		}
+	}
+	var app *nsgotest.App
+	model := Model{Settings: settingsModel, Version: "2.0.0"}
+	model.Post = func(fn func()) { app.Post(fn) }
+	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+	app.Press("id:settings-appearance-theme")
+	app.WaitFor("id:settings-appearance-theme-1", 2*time.Second)
+	app.Press("id:settings-appearance-theme-1")
+	label := i18n.T(i18n.SettingsThemeLight)
+	field := "id:settings-appearance-theme >> text:" + label
+	app.WaitFor(field, 2*time.Second)
+	if !app.Exists(field) {
+		t.Fatalf("theme select did not show the applied value %q; texts: %v", label, app.Texts())
+	}
+	if app.Exists("text:" + label + " >> nth=1") {
+		t.Fatalf("popup option remained after selection; texts: %v", app.Texts())
+	}
+	settingsModel.applied = append(settingsModel.applied, "")
+	if got := settingsModel.values.Theme; got != "light" {
+		t.Fatalf("stored theme = %q, want light", got)
+	}
+}
+
+func TestSettingsSelectRollsBackOnApplyFailure(t *testing.T) {
+	settingsModel := &fakeSettings{
+		values:   presentation.SettingsValues{Theme: "auto", Language: "auto"},
+		applyErr: errors.New("write failed"),
+	}
+	var app *nsgotest.App
+	model := Model{Settings: settingsModel, Version: "2.0.0"}
+	model.Post = func(fn func()) { app.Post(fn) }
+	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+	app.Press("id:settings-appearance-theme")
+	app.WaitFor("id:settings-appearance-theme-1", 2*time.Second)
+	app.Press("id:settings-appearance-theme-1")
+	app.WaitFor("text:"+i18n.T(i18n.NoticeSettingsFailed)+" >> nth=0", 2*time.Second)
+	label := i18n.T(i18n.SettingsThemeAuto)
+	field := "id:settings-appearance-theme >> text:" + label
+	app.WaitFor(field, 2*time.Second)
+	if !app.Exists(field) {
+		t.Fatalf("failed apply did not restore %q; texts: %v", label, app.Texts())
 	}
 }
 

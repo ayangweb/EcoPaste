@@ -2,9 +2,11 @@ package desktopui
 
 import (
 	"log/slog"
+	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -12,6 +14,7 @@ import (
 
 type settingsState struct {
 	model    SettingsModel
+	post     func(func())
 	readOnly bool
 	values   *core.Signal[presentation.SettingsValues]
 	tab      *core.Signal[string]
@@ -19,8 +22,13 @@ type settingsState struct {
 }
 
 func newSettingsState(cx *core.Scope, model Model) *settingsState {
+	post := model.Post
+	if post == nil && cx != nil {
+		post = cx.Post
+	}
 	state := &settingsState{
 		model:    model.Settings,
+		post:     post,
 		readOnly: model.ReadOnly || model.Settings == nil,
 		tab:      core.NewSignal(cx, "general"),
 		failure:  core.NewSignal(cx, ""),
@@ -33,39 +41,86 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 	return state
 }
 
-func (s *settingsState) apply(cx *core.Scope, path string, value any) {
-	if s.readOnly || s.model == nil {
+func (s *settingsState) apply(path string, value any) {
+	if s.readOnly || s.model == nil || s.post == nil {
 		return
 	}
-	ctx := cx.Context()
+	// Update locally first: an appearance change rebuilds the window scope, which
+	// can drop a scope-bound completion post and leave the field showing the old value.
+	s.values.Update(func(v presentation.SettingsValues) presentation.SettingsValues {
+		return applySettingValue(v, path, value)
+	})
 	go func() {
 		err := s.model.Apply(path, value)
-		cx.Post(func() {
-			if ctx.Err() != nil {
-				return
-			}
+		s.post(func() {
 			if err != nil {
 				slog.Error("apply desktop setting", "module", "desktopui.settings", "setting", path, "error", err)
 				s.failure.Set(i18n.T(i18n.NoticeSettingsFailed))
-			} else {
-				s.failure.Set("")
+				s.values.Set(s.model.Load())
+				return
 			}
-			s.values.Set(s.model.Load())
+			s.failure.Set("")
 		})
 	}()
 }
 
-func (s *settingsState) openDataDir(cx *core.Scope) {
-	if s.readOnly || s.model == nil {
+func applySettingValue(v presentation.SettingsValues, path string, value any) presentation.SettingsValues {
+	switch path {
+	case "general.autoStart":
+		v.AutoStart = value == true
+	case "general.trayIcon":
+		v.TrayIcon = value == true
+	case "appearance.theme":
+		if s, ok := value.(string); ok {
+			v.Theme = s
+		}
+	case "appearance.language":
+		if s, ok := value.(string); ok {
+			v.Language = s
+		}
+	case "content.copyThenHideWindow":
+		v.CopyThenHideWindow = value == true
+	case "content.confirmDelete":
+		v.ConfirmDelete = value == true
+	case "content.autoFavorite":
+		v.AutoFavorite = value == true
+	case "content.showOriginalPreview":
+		v.ShowOriginalPreview = value == true
+	case "content.sort":
+		if s, ok := value.(string); ok {
+			v.Sort = s
+		}
+	case "content.autoPaste":
+		if s, ok := value.(string); ok {
+			v.AutoPaste = s
+		}
+	case "display.density":
+		if s, ok := value.(string); ok {
+			v.Density = s
+		}
+	case "window.position":
+		if s, ok := value.(string); ok {
+			v.WindowPosition = s
+		}
+	case "window.clearFiltersOnOpen":
+		v.ClearFiltersOnOpen = value == true
+	case "window.scrollToTopOnOpen":
+		v.ScrollToTopOnOpen = value == true
+	case "sensitive.handling":
+		if s, ok := value.(string); ok {
+			v.SecretHandling = s
+		}
+	}
+	return v
+}
+
+func (s *settingsState) openDataDir() {
+	if s.readOnly || s.model == nil || s.post == nil {
 		return
 	}
-	ctx := cx.Context()
 	go func() {
 		err := s.model.OpenDataDir()
-		cx.Post(func() {
-			if ctx.Err() != nil {
-				return
-			}
+		s.post(func() {
 			if err != nil {
 				slog.Error("open desktop data folder", "module", "desktopui.settings", "error", err)
 				s.failure.Set(i18n.T(i18n.OpenDataDirFailed))
@@ -97,7 +152,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			dark := cx.Env().Dark()
 			output := ui.ColorsOf(cx)
 			disabled := func() bool { return state.readOnly }
-			apply := func(path string, value any) { state.apply(cx, path, value) }
+			apply := func(path string, value any) { state.apply(path, value) }
 			var children []core.Node
 			if state.readOnly {
 				children = append(children, readOnlyBanner(output))
@@ -112,7 +167,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			case "interaction":
 				children = append(children, interactionSettings(values, output, dark, disabled, apply)...)
 			case "data":
-				children = append(children, dataSettings(cx, values, output, dark, disabled, func() { state.openDataDir(cx) })...)
+				children = append(children, dataSettings(cx, values, output, dark, disabled, func() { state.openDataDir() })...)
 			case "about":
 				children = append(children, aboutSettings(model, output, dark)...)
 			}
@@ -367,6 +422,7 @@ func selectRow[T comparable](icon func() *kubai.Symbol, tint func(bool) core.Col
 			Disabled: disabled,
 			OnChange: func(v T) { apply(path, v) },
 			Style:    core.Style{Width: core.Pt(160)},
+			TestID:   "settings-" + strings.ReplaceAll(path, ".", "-"),
 		},
 	}
 }
@@ -387,16 +443,16 @@ func generalSettings(values presentation.SettingsValues, output ui.Colors, dark 
 				selectRow(kubai.Palette, pinkTint, dark, i18n.T(i18n.SettingsTheme), "", "appearance.theme",
 					func() string { return values.Theme },
 					[]ui.Option[string]{
-						{Value: "system", LabelFunc: func() string { return i18n.T(i18n.SettingsThemeAuto) }},
-						{Value: "light", LabelFunc: func() string { return i18n.T(i18n.SettingsThemeLight) }},
-						{Value: "dark", LabelFunc: func() string { return i18n.T(i18n.SettingsThemeDark) }},
+						{Value: string(settings.ThemeAuto), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeAuto) }},
+						{Value: string(settings.ThemeLight), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeLight) }},
+						{Value: string(settings.ThemeDark), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeDark) }},
 					}, disabled, apply),
 				selectRow(kubai.Languages, greenTint, dark, i18n.T(i18n.SettingsLanguage), "", "appearance.language",
 					func() string { return values.Language },
 					[]ui.Option[string]{
-						{Value: "system", LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageAuto) }},
-						{Value: "zh-CN", LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageZh) }},
-						{Value: "en-US", LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageEn) }},
+						{Value: string(settings.LanguageAuto), LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageAuto) }},
+						{Value: string(settings.LanguageZhCN), LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageZh) }},
+						{Value: string(settings.LanguageEnUS), LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageEn) }},
 					}, disabled, apply),
 			},
 		},
@@ -418,9 +474,9 @@ func appearanceSettings(values presentation.SettingsValues, output ui.Colors, da
 				selectRow(kubai.MapPin, orangeTint, dark, i18n.T(i18n.SettingsPosition), "", "window.position",
 					func() string { return values.WindowPosition },
 					[]ui.Option[string]{
-						{Value: "follow", LabelFunc: func() string { return i18n.T(i18n.SettingsPositionFollow) }},
-						{Value: "center", LabelFunc: func() string { return i18n.T(i18n.SettingsPositionCenter) }},
-						{Value: "remember", LabelFunc: func() string { return i18n.T(i18n.SettingsPositionKeep) }},
+						{Value: string(settings.PositionFollowCursor), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionFollow) }},
+						{Value: string(settings.PositionCenter), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionCenter) }},
+						{Value: string(settings.PositionRemember), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionKeep) }},
 					}, disabled, apply),
 			},
 		},

@@ -37,7 +37,9 @@ type Model struct {
 	OnFocusLost  func()
 	OnHide       func()
 	OpenSettings func()
-	Pinned       *core.Signal[bool]
+	// Post schedules UI work on the host's app scope so it survives window rerenders.
+	Post   func(func())
+	Pinned *core.Signal[bool]
 }
 
 const (
