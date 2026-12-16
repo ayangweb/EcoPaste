@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (Unreleased)
+
+### 🐛 Bug Fixes
+
+* Preserve whitespace-only text captures ([8ba59b76](https://github.com/ayangweb/EcoPaste/commit/8ba59b7628dfc7e3a293aee5061e9966ecd37aab))
+
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
 EcoPaste 2.0.0 is a ground-up rewrite as a native macOS app built with Go, NSGo and AppKit. The core clipboard workflow is unchanged; the interface, rendering and system integration are new.
