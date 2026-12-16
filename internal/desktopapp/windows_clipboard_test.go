@@ -92,6 +92,8 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 	history := &windowsHistory{db: db, store: store, images: images, runtime: runtime, changed: runtime.changed}
 	pasteCalls := 0
 	history.onPaste = func() { pasteCalls++ }
+	hideCalls := 0
+	history.onHide = func() { hideCalls++ }
 	page, err := history.List(ctx, presentation.HistoryQuery{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
@@ -124,6 +126,18 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 		t.Fatalf("writer writes = %+v", writer.writes)
 	}
 	writer.mu.Unlock()
+	if hideCalls != 0 {
+		t.Fatalf("copy hid the window without the setting: %d", hideCalls)
+	}
+	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"content": map[string]any{"copyThenHideWindow": true}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := history.Copy(ctx, page.Items[0].ID, false); err != nil {
+		t.Fatalf("Copy then hide: %v", err)
+	}
+	if hideCalls != 1 {
+		t.Fatalf("hide calls = %d, want 1", hideCalls)
+	}
 	if err := history.Paste(ctx, page.Items[0].ID); err != nil {
 		t.Fatalf("Paste: %v", err)
 	}
@@ -131,7 +145,9 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 		t.Fatalf("paste trigger calls = %d, want 1", pasteCalls)
 	}
 	writer.mu.Lock()
-	if len(writer.writes) != 3 || writer.writes[2].Text != "hello windows clipboard" {
+	if len(writer.writes) != 4 ||
+		writer.writes[2].Text != "hello windows clipboard" ||
+		writer.writes[3].Text != "hello windows clipboard" {
 		t.Fatalf("writer writes after paste = %+v", writer.writes)
 	}
 	writer.mu.Unlock()

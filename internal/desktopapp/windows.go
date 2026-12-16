@@ -28,6 +28,7 @@ type windowsHistory struct {
 	runtime *windowsClipboardRuntime
 	changed <-chan struct{}
 	onPaste func()
+	onHide  func()
 }
 
 func newPlatformRunner() (*runner, error) {
@@ -76,13 +77,23 @@ func newPlatformRunner() (*runner, error) {
 			return db.Close()
 		},
 	}
-	current.onReady = func(cx *core.Scope) {
-		history.onPaste = func() { pasteAfterMinimize(cx) }
+	current.onApp = func(app *core.Scope, navigate func(string)) {
+		window := app.MainWindow()
+		if window != nil {
+			history.onHide = func() {
+				app.Post(func() { window.Hide() })
+			}
+			history.onPaste = func() { hideAndPaste(app, window) }
+		}
 		config.onAppearance = func(theme, language string) {
-			cx.Post(func() {
-				applyTheme(cx, theme)
+			app.Post(func() {
+				applyTheme(app, theme)
 				i18n.Publish(i18n.ResolveLanguage(language, ""))
 			})
+		}
+		desktopShell := newShell(app, snapshot, navigate)
+		config.onTrayIcon = func(visible bool) {
+			app.Post(func() { desktopShell.setTray(visible) })
 		}
 	}
 	return current, nil
@@ -101,7 +112,13 @@ func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error 
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
-	return h.runtime.service.WriteItem(ctx, entry, plain)
+	if err := h.runtime.service.WriteItem(ctx, entry, plain); err != nil {
+		return err
+	}
+	if h.store.Snapshot().Clipboard.Content.CopyThenHideWindow && h.onHide != nil {
+		h.onHide()
+	}
+	return nil
 }
 
 func (h *windowsHistory) Paste(ctx context.Context, id string) error {

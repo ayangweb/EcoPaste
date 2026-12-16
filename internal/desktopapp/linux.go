@@ -47,7 +47,7 @@ func (placeholderHistory) Updates() <-chan struct{} { return nil }
 func newPlatformRunner() (*runner, error) {
 	config := &desktopSettings{}
 	snapshot := settings.Default()
-	return &runner{
+	current := &runner{
 		model: desktopui.Model{
 			History:  placeholderHistory{},
 			Settings: config,
@@ -56,5 +56,6 @@ func newPlatformRunner() (*runner, error) {
 		},
 		theme:    string(snapshot.Appearance.Theme),
 		language: string(snapshot.Appearance.Language),
-	}, nil
+	}
+	return current, nil
 }

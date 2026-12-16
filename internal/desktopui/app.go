@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	pageHistory  = "history"
-	pageSettings = "settings"
+	PageHistory  = "history"
+	PageSettings = "settings"
 )
 
 // App is the shared Windows/Linux interface. Its zero value is not ready to
@@ -25,7 +25,31 @@ func (a App) Render(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
 		cx.SetTitle("EcoPaste")
 	})
-	page := core.NewSignal(cx, pageHistory)
+	page := core.NewSignal(cx, PageHistory)
+	if a.Model.Navigate != nil {
+		navigation := a.Model.Navigate
+		ctx := cx.Context()
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case next, open := <-navigation:
+					if !open {
+						return
+					}
+					if next != PageHistory && next != PageSettings {
+						continue
+					}
+					cx.Post(func() {
+						if ctx.Err() == nil {
+							page.Set(next)
+						}
+					})
+				}
+			}
+		}()
+	}
 	historyView := newHistoryPage(cx, a.Model)
 	settingsView := newSettingsPage(cx, a.Model)
 
@@ -47,8 +71,8 @@ func (a App) Render(cx *core.Scope) core.Node {
 		}
 		children := []core.Node{
 			core.Text{Content: "EcoPaste", Style: core.Style{FontSize: 18, FontWeight: ui.Bold, Padding: core.Symmetric(6, 8)}},
-			nav(pageHistory, i18n.PanelHistoryLabel),
-			nav(pageSettings, i18n.SettingsWindowTitle),
+			nav(PageHistory, i18n.PanelHistoryLabel),
+			nav(PageSettings, i18n.SettingsWindowTitle),
 		}
 		if a.Model.Version != "" {
 			children = append(children, core.View{
@@ -68,7 +92,7 @@ func (a App) Render(cx *core.Scope) core.Node {
 	})
 
 	content := core.Dynamic(func(cx *core.Scope) core.Node {
-		if page.Get() == pageSettings {
+		if page.Get() == PageSettings {
 			return settingsView(cx)
 		}
 		return historyView(cx)

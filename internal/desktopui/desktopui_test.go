@@ -251,3 +251,26 @@ func TestReadOnlyShellShowsPlaceholder(t *testing.T) {
 		t.Fatal("read-only placeholder was not shown")
 	}
 }
+
+func TestNavigationChannelRequestsPage(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "Clip"}},
+	}
+	navigate := make(chan string, 2)
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return App{Model: Model{History: history, Navigate: navigate}}.Render(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
+	app.WaitFor("role:option >> text:Clip", 2*time.Second)
+
+	navigate <- PageSettings
+	app.WaitFor("id:settings-tab-general", 2*time.Second)
+	if !app.Exists("id:settings-tab-general") {
+		t.Fatal("host navigation did not open settings")
+	}
+
+	navigate <- PageHistory
+	app.WaitFor("role:option >> text:Clip", 2*time.Second)
+	if !app.Exists("role:option >> text:Clip") {
+		t.Fatal("host navigation did not return to history")
+	}
+}

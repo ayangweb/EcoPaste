@@ -35,6 +35,9 @@ type SettingsModel interface {
 type Model struct {
 	History  HistoryModel
 	Settings SettingsModel
+	// Navigate requests a page from the host, such as a tray menu or global
+	// shortcut; nil disables host navigation.
+	Navigate <-chan string
 	// ReadOnly marks a platform shell that has no services behind it.
 	ReadOnly bool
 	Version  string

@@ -155,6 +155,7 @@ func generalSettings(values presentation.SettingsValues, output ui.Colors, disab
 			Title: i18n.T(i18n.SettingsStartup),
 			Children: []core.Node{
 				boolRow(i18n.T(i18n.SettingsAutoStart), "", "general.autoStart", func() bool { return values.AutoStart }, disabled, apply),
+				boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
 				boolRow(i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
 			},
 		},

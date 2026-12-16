@@ -62,6 +62,31 @@ func Same(left, right string) bool {
 	return strings.EqualFold(strings.TrimSpace(left), strings.TrimSpace(right))
 }
 
+// NSGoKey formats a stored shortcut for NSGo's RegisterHotKey and OnKey. NSGo
+// already normalizes modifiers; its key vocabulary uses direction names while
+// the settings contract uses Arrow names, and Escape instead of Esc.
+func NSGoKey(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	parts := strings.Split(strings.ToLower(strings.ReplaceAll(value, " ", "")), "+")
+	last := len(parts) - 1
+	switch parts[last] {
+	case "arrowup":
+		parts[last] = "up"
+	case "arrowdown":
+		parts[last] = "down"
+	case "arrowleft":
+		parts[last] = "left"
+	case "arrowright":
+		parts[last] = "right"
+	case "esc":
+		parts[last] = "escape"
+	}
+	return strings.Join(parts, "+")
+}
+
 // Recording is one shortcut capture in progress. It is independent of any
 // platform event model so the key sequence and its stored form can be tested
 // with plain values.

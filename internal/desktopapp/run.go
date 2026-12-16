@@ -12,11 +12,13 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
+const navigationBuffer = 4
+
 type runner struct {
 	model     desktopui.Model
 	theme     string
 	language  string
-	onReady   func(*core.Scope)
+	onApp     func(app *core.Scope, navigate func(page string))
 	closeFunc func() error
 }
 
@@ -29,14 +31,24 @@ func Run() error {
 	if current.closeFunc != nil {
 		defer current.closeFunc()
 	}
-	nsgo.Run(func(cx *core.Scope) core.Node {
-		i18n.Bind(cx)
-		if current.onReady != nil {
-			current.onReady(cx)
+	navigate := make(chan string, navigationBuffer)
+	current.model.Navigate = navigate
+	sendPage := func(page string) {
+		select {
+		case navigate <- page:
+		default:
 		}
-		applyTheme(cx, current.theme)
+	}
+	nsgo.Run(func(app *core.Scope) {
+		i18n.Bind(app)
+		applyTheme(app, current.theme)
 		i18n.Publish(i18n.ResolveLanguage(current.language, ""))
-		return desktopui.App{Model: current.model}.Render(cx)
+		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
+			return desktopui.App{Model: current.model}.Render(cx)
+		})
+		if current.onApp != nil {
+			current.onApp(app, sendPage)
+		}
 	}, nsgo.WindowSize(960, 640))
 	return nil
 }

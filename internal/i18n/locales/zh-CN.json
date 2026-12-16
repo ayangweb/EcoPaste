@@ -674,6 +674,7 @@
     "placeholder": "当前仅为界面壳子，功能正在适配中。",
     "selectHint": "选择一条记录查看内容。",
     "unavailable": "该功能暂未可用。",
-    "readOnlyNote": "当前为只读预览，暂不支持修改设置。"
+    "readOnlyNote": "当前为只读预览，暂不支持修改设置。",
+    "showTrayIcon": "显示托盘图标"
   }
 }

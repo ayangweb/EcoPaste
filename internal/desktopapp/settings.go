@@ -33,6 +33,7 @@ type desktopSettings struct {
 	store        *settings.Store
 	dataDir      string
 	onAppearance func(theme, language string)
+	onTrayIcon   func(visible bool)
 }
 
 func (s *desktopSettings) Load() presentation.SettingsValues {
@@ -64,6 +65,9 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	if (path == "appearance.theme" || path == "appearance.language") && s.onAppearance != nil {
 		snapshot := s.store.Snapshot()
 		s.onAppearance(string(snapshot.Appearance.Theme), string(snapshot.Appearance.Language))
+	}
+	if path == "general.trayIcon" && s.onTrayIcon != nil {
+		s.onTrayIcon(s.store.Snapshot().General.TrayIcon)
 	}
 	return nil
 }

@@ -9,7 +9,7 @@
 - 不使用 WebView、React、Electron 或其他跨平台 UI 框架；不为 Windows 单独维护一套与 Linux 不同的视图代码。
 - 与 macOS 一样保持 `CGO_ENABLED=0`；确需例外时在本文件说明原因。
 - 当前阶段优先 Windows 核心功能：数据与设置 → 剪贴板管线 → 系统能力 → 更新与发布；Linux 只保留 UI 壳子。
-- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）；历史预览支持“复制 / 复制为纯文本 / 粘贴”动作（写回剪贴板并抑制自身写入；粘贴先最小化主窗口再注入 Ctrl+V）、收藏/置顶标记持久化与删除（遵守收藏/置顶保护、确认删除设置，图片同时清理图片存储）。尚未接入失焦隐藏、托盘、快捷键与更新。
+- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640，`nsgo.Run` app scope），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）；历史预览支持“复制 / 复制为纯文本 / 粘贴”动作（写回剪贴板并抑制自身写入；粘贴隐藏主窗口后注入 Ctrl+V；复制时按 `content.copyThenHideWindow` 设置隐藏主窗口）、收藏/置顶标记持久化与删除（遵守收藏/置顶保护、确认删除设置，图片同时清理图片存储）；共享桌面壳已接入系统托盘（打开剪贴板/设置/退出）与启动期注册的全局快捷键（显示托盘图标设置可动态生效）。尚未接入失焦隐藏、快捷键录制与动态重绑、备份、更新与窗口位置保持。
 
 ## 2. 目录与桥接边界
 
@@ -29,10 +29,10 @@
 
 ## 4. 系统能力与平台限制
 
-- 剪贴板：**已落地** `internal/native/windows` 的同步读取/写入（`internal/native/windows/clipboard.go`、`dib.go`、`htmlfmt.go`、`foreground.go`），使用 `syscall.NewLazyDLL` 调用 `OpenClipboard`/`GetClipboardData`/`SetClipboardData`/`GetClipboardSequenceNumber` 等 Win32 API（未新增 `golang.org/x/sys` 依赖）。读取覆盖 Unicode 文本、CF_HTML、RTF、DIB/V5（转 PNG）与 `CF_HDROP`；写入按文件 → 图片 → 文本/富文本优先级写入。`desktopapp/windows_clipboard.go` 实现 `clipboard.Source`/`Writer` 并复用共享 `clipboard.Watcher`/`Guard`/`Service` 轮询采集与自写抑制。NSGo 异步剪贴板 API 仍不用于“写入后立即读取序列号再发送粘贴”的时序；**粘贴注入（`SendInput` Ctrl+V）尚未实现**。
-- 粘贴注入：**已落地** `internal/native/windows/keystroke.go` 的 `SendPaste`，使用 `SendInput` 注入 Ctrl+V（VK_CONTROL/VK_V 按下与抬起四个键盘 INPUT 记录）；与 macOS 的 AX 权限不同，Windows 不要求辅助功能授权。共享历史页“粘贴”动作先写回剪贴板、通过 `cx.MinimizeWindow()` 最小化自身窗口，再延迟 120ms 调用 `SendPaste` 让焦点回到前一个应用；完整应用内粘贴交互待真机验收。
-- 全局快捷键：优先使用 NSGo `desktop.RegisterHotKey`；快捷键显示与录制规则复用 `internal/shortcut` 的键名词汇，平台显示名称后续按 Windows 键盘惯例映射。
-- 托盘与菜单：使用 NSGo `desktop.NewTray`、`desktop.SetApplicationMenu`；托盘图标使用打包 PNG 资源，不复制 macOS template 图标。
+- 剪贴板：**已落地** `internal/native/windows` 的同步读取/写入（`internal/native/windows/clipboard.go`、`dib.go`、`htmlfmt.go`、`foreground.go`），使用 `syscall.NewLazyDLL` 调用 `OpenClipboard`/`GetClipboardData`/`SetClipboardData`/`GetClipboardSequenceNumber` 等 Win32 API（未新增 `golang.org/x/sys` 依赖）。读取覆盖 Unicode 文本、CF_HTML、RTF、DIB/V5（转 PNG）与 `CF_HDROP`；写入按文件 → 图片 → 文本/富文本优先级写入。`desktopapp/windows_clipboard.go` 实现 `clipboard.Source`/`Writer` 并复用共享 `clipboard.Watcher`/`Guard`/`Service` 轮询采集与自写抑制。NSGo 异步剪贴板 API 仍不用于“写入后立即读取序列号再发送粘贴”的时序。
+- 粘贴注入：**已落地** `internal/native/windows/keystroke.go` 的 `SendPaste`，使用 `SendInput` 注入 Ctrl+V（VK_CONTROL/VK_V 按下与抬起四个键盘 INPUT 记录）；与 macOS 的 AX 权限不同，Windows 不要求辅助功能授权。共享历史页“粘贴”动作先通过 `Service.WriteItem` 写回剪贴板，再在 `app.Post` 中隐藏自身主窗口（`window.Hide()`），延迟 120ms 调用 `SendPaste` 让焦点回到前一个应用；完整应用内粘贴交互待真机验收。
+- 全局快捷键：**已落地启动期注册**：`internal/desktopapp/shell.go` 用 NSGo `desktop.RegisterHotKey` 在 app scope 注册 `shortcuts.openClipboard`（默认 Alt+C）与 `shortcuts.openPreference`（默认 Alt+X），通过共享 `desktopui` 的 `Navigate` 通道切换历史/设置页并聚焦主窗口；键名归一化复用 `internal/shortcut.NSGoKey`（macOS 的快捷键注册同步改用同一实现）。快捷键录制与设置页动态重绑尚未接入。
+- 托盘与菜单：**已落地** `desktop.NewTray`（嵌入 256×256 ARGB PNG 图标 `internal/desktopapp/assets/tray.png`，非 macOS template），左键打开历史页，右键菜单提供“打开剪贴板 / 设置 / 退出”；`general.trayIcon` 设置变更经 `desktopSettings.onTrayIcon` 动态创建或移除托盘。暂停采集、检查更新、版本、重启等菜单项与关闭窗口隐藏到托盘尚未接入；应用菜单后续按需接入 `desktop.SetApplicationMenu`。
 - 文件与图标：文件选择/保存对话框优先使用 NSGo `core`/`desktop` 官方能力；应用图标与文件图标由 `internal/native/windows` 提供，复杂能力（Shell 图标）按需评估。
 - 权限：Windows 无 TCC/AX 等价授权流程；`core.Permission` 不适用的项目在共享 UI 中按平台能力隐藏或禁用，不伪造授权状态。
 - 单实例与窗口状态：不复用 macOS `flock`/`SIGUSR1`；单实例与窗口坐标后续按 Windows 事实实现，不恢复 macOS 的窗口状态文件格式。
@@ -49,7 +49,7 @@
 
 - 构建：`go build ./...`；NSGo 检查：`nsgo check -target windows_x64 cmd/ecopaste`；开发构建使用 `nsgo build -installers=false`（测试阶段）。
 - 自动检查：`gofmt`、`go vet ./...`、`go test ./...`；涉及并发/剪贴板监听/数据库 worker 时追加 `go test -race ./...`（Windows 上按可用环境执行）。
-- 手工验收基线（随功能逐步补齐）：启动与单实例、面板显示/失焦隐藏、全局快捷键、复制文本/图片/文件后历史更新、点击历史写回并粘贴、搜索/筛选/分组/收藏、设置持久化、备份导出导入、托盘菜单与退出。
+- 手工验收基线（随功能逐步补齐）：启动与单实例、面板显示/失焦隐藏、全局快捷键（Alt+C/Alt+X 打开共享 UI 对应页面）、复制文本/图片/文件后历史更新、点击历史写回并粘贴（隐藏主窗口 + Ctrl+V）、开启“复制后隐藏窗口”后复制隐藏主窗口、搜索/筛选/分组/收藏、设置持久化（托盘图标开关实时生效）、备份导出导入、托盘菜单与退出。自动测试在 headless `nsgotest` 中覆盖托盘菜单项、快捷键回调、动态托盘开关与 `Navigate` 页面切换；真实桌面托盘图标、快捷键系统占用与焦点回退需 Windows 真机验收。
 - 未完成真机验收的功能不得在 PR 或文档中标记为完成。
 
 ## 7. 官方参考

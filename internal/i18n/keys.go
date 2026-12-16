@@ -579,4 +579,5 @@ const (
 	ShellSelectHint            = Key("shell.selectHint")
 	ShellUnavailable           = Key("shell.unavailable")
 	ShellReadOnlyNote          = Key("shell.readOnlyNote")
+	ShellShowTrayIcon          = Key("shell.showTrayIcon")
 )

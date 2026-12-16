@@ -674,6 +674,7 @@
     "placeholder": "Interface shell only — features are coming soon.",
     "selectHint": "Select an item to preview its contents.",
     "unavailable": "This feature isn't available yet.",
-    "readOnlyNote": "Preview mode. Editing is not available in this build."
+    "readOnlyNote": "Preview mode. Editing is not available in this build.",
+    "showTrayIcon": "Show Tray Icon"
   }
 }
