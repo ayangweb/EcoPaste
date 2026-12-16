@@ -532,6 +532,7 @@
     },
     "interaction": {
       "intro": "Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
+      "introWindows": "Mouse left-click actions apply inside the clipboard panel.",
       "autoFavorite": "Favorite After Saving a Note",
       "showOriginal": "Show Original Content on Hover",
       "clickAction": "Mouse Left-Click Action",

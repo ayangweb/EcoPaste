@@ -532,6 +532,7 @@
     },
     "interaction": {
       "intro": "鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。",
+      "introWindows": "鼠标左键操作只在剪贴板面板内生效。",
       "autoFavorite": "保存备注后自动收藏",
       "showOriginal": "悬停显示原内容",
       "clickAction": "鼠标左键操作",

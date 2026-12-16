@@ -584,20 +584,27 @@ func TestSettingsSelectsRenderStoredValues(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return SettingsWindow(Model{Settings: settingsModel, Version: "2.0.0"})(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
-	for _, key := range []i18n.Key{i18n.SettingsThemeAuto, i18n.SettingsLanguageAuto} {
-		label := i18n.T(key)
-		app.WaitFor("text:"+label+" >> nth=0", 2*time.Second)
-		if !app.Exists("text:" + label) {
-			t.Fatalf("general tab does not show the stored %q value", label)
-		}
-	}
 	app.Press("id:settings-tab-appearance")
-	for _, key := range []i18n.Key{i18n.SettingsDensityStandard, i18n.SettingsPositionFollow} {
+	for _, key := range []i18n.Key{i18n.SettingsThemeAuto, i18n.SettingsLanguageAuto, i18n.SettingsDensityStandard} {
 		label := i18n.T(key)
 		app.WaitFor("text:"+label+" >> nth=0", 2*time.Second)
 		if !app.Exists("text:" + label) {
 			t.Fatalf("appearance tab does not show the stored %q value", label)
 		}
+	}
+	app.Press("id:settings-tab-interaction")
+	for _, key := range []i18n.Key{i18n.SettingsPositionFollow, i18n.SettingsDoubleClickPaste} {
+		label := i18n.T(key)
+		app.WaitFor("text:"+label+" >> nth=0", 2*time.Second)
+		if !app.Exists("text:" + label) {
+			t.Fatalf("interaction tab does not show the stored %q value", label)
+		}
+	}
+	app.Press("id:settings-tab-data")
+	label := i18n.T(i18n.SettingsSecretMask)
+	app.WaitFor("text:"+label+" >> nth=0", 2*time.Second)
+	if !app.Exists("text:" + label) {
+		t.Fatalf("data tab does not show the stored %q value", label)
 	}
 }
 
@@ -621,6 +628,7 @@ func TestSettingsSelectAppliesAndShowsNewValue(t *testing.T) {
 	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return SettingsWindow(model)(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+	app.Press("id:settings-tab-appearance")
 	app.Press("id:settings-appearance-theme")
 	app.WaitFor("id:settings-appearance-theme-1", 2*time.Second)
 	app.Press("id:settings-appearance-theme-1")
@@ -650,6 +658,7 @@ func TestSettingsSelectRollsBackOnApplyFailure(t *testing.T) {
 	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return SettingsWindow(model)(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+	app.Press("id:settings-tab-appearance")
 	app.Press("id:settings-appearance-theme")
 	app.WaitFor("id:settings-appearance-theme-1", 2*time.Second)
 	app.Press("id:settings-appearance-theme-1")
