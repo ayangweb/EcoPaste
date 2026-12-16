@@ -31,6 +31,8 @@ type HistoryModel interface {
 type SettingsModel interface {
 	Load() presentation.SettingsValues
 	Apply(path string, value any) error
+	// OpenDataDir opens the active data folder in the system file manager.
+	OpenDataDir() error
 }
 
 // Model is the data the shared interface presents.

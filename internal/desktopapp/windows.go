@@ -85,6 +85,7 @@ func newPlatformRunner() (*runner, error) {
 		loginItem := autostart.New(app)
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
+		config.openDataDir = func() error { return openFolder(app, paths.Root) }
 		window := app.MainWindow()
 		if window != nil {
 			history.onHide = func() {

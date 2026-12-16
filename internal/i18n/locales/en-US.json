@@ -675,6 +675,7 @@
     "selectHint": "Select an item to preview its contents.",
     "unavailable": "This feature isn't available yet.",
     "readOnlyNote": "Preview mode. Editing is not available in this build.",
-    "showTrayIcon": "Show Tray Icon"
+    "showTrayIcon": "Show Tray Icon",
+    "openDataFolder": "Open Data Folder"
   }
 }

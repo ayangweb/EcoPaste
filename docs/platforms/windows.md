@@ -33,7 +33,7 @@
 - 粘贴注入：**已落地** `internal/native/windows/keystroke.go` 的 `SendPaste`，使用 `SendInput` 注入 Ctrl+V（VK_CONTROL/VK_V 按下与抬起四个键盘 INPUT 记录）；与 macOS 的 AX 权限不同，Windows 不要求辅助功能授权。共享历史页“粘贴”动作先通过 `Service.WriteItem` 写回剪贴板，再在 `app.Post` 中隐藏自身主窗口（`window.Hide()`），延迟 120ms 调用 `SendPaste` 让焦点回到前一个应用；完整应用内粘贴交互待真机验收。
 - 全局快捷键：**已落地启动期注册**：`internal/desktopapp/shell.go` 用 NSGo `desktop.RegisterHotKey` 在 app scope 注册 `shortcuts.openClipboard`（默认 Alt+C）与 `shortcuts.openPreference`（默认 Alt+X），通过共享 `desktopui` 的 `Navigate` 通道切换历史/设置页并聚焦主窗口；键名归一化复用 `internal/shortcut.NSGoKey`（macOS 的快捷键注册同步改用同一实现）。快捷键录制与设置页动态重绑尚未接入。
 - 托盘与菜单：**已落地** `desktop.NewTray`（嵌入 256×256 ARGB PNG 图标 `internal/desktopapp/assets/tray.png`，非 macOS template），左键打开历史页，右键菜单提供“打开剪贴板 / 设置 / 退出”；`general.trayIcon` 设置变更经 `desktopSettings.onTrayIcon` 动态创建或移除托盘。暂停采集、检查更新、版本、重启等菜单项与关闭窗口隐藏到托盘尚未接入；应用菜单后续按需接入 `desktop.SetApplicationMenu`。
-- 文件与图标：文件选择/保存对话框优先使用 NSGo `core`/`desktop` 官方能力；应用图标与文件图标由 `internal/native/windows` 提供，复杂能力（Shell 图标）按需评估。
+- 文件与图标：文件选择/保存对话框优先使用 NSGo `core`/`desktop` 官方能力；设置页“数据”分组已提供“打开数据目录”按钮（经 `desktopSettings.OpenDataDir` → `core.Scope.OpenFile` 在资源管理器打开当前数据根，失败显示统一提示，Linux 只读壳子禁用）；应用图标与文件图标由 `internal/native/windows` 提供，复杂能力（Shell 图标）按需评估。
 - 权限：Windows 无 TCC/AX 等价授权流程；`core.Permission` 不适用的项目在共享 UI 中按平台能力隐藏或禁用，不伪造授权状态。
 - 开机自启：**已落地** `internal/autostart`（从 macOS `internal/app/autostart.go` 抽出的共享服务）在 app scope 调用 NSGo `desktop.SetLaunchAtLogin`/`LaunchAtLogin`；Windows 下写入用户 Run 键（MSIX 使用 StartupTask），不覆盖用户或策略禁用的启动项。设置页切换 `general.autoStart` 时先校验系统状态再持久化，失败不写入设置；启动时异步按已存设置对齐系统登录项。NSGo 会记录系统调用失败日志；真实登录自启与“用户禁用启动项”场景待真机验收。
 - 失焦隐藏：**已落地** 共享 `desktopui` 监听 `cx.Env().Lifecycle()`，仅在窗口经历过 `LifecycleActive` 后转为 `LifecycleInactive` 时经 `Model.OnFocusLost` 通知宿主；Windows 在 `beforeView` 安装 `wireFocusLossHide`，于 app scope `Post` 中调用 `window.Hide()`（隐藏/最小化进入 `LifecycleBackground` 不误触发，重新聚焦由 `Window.Focus` 显示并恢复）。headless 测试覆盖“首次激活前不隐藏、失焦隐藏、重复失焦不重复触发、后台不触发、重新聚焦后再次失焦隐藏”与 Windows 主窗口隐藏/恢复；真实桌面焦点切换待真机验收。Linux 壳子不安装该回调，避免无托盘/快捷键入口时无法恢复窗口。
@@ -51,7 +51,7 @@
 
 - 构建：`go build ./...`；NSGo 检查：`nsgo check -target windows_x64 cmd/ecopaste`；开发构建使用 `nsgo build -installers=false`（测试阶段）。
 - 自动检查：`gofmt`、`go vet ./...`、`go test ./...`；涉及并发/剪贴板监听/数据库 worker 时追加 `go test -race ./...`（Windows 上按可用环境执行）。
-- 手工验收基线（随功能逐步补齐）：启动与单实例、面板显示/失焦隐藏、全局快捷键（Alt+C/Alt+X 打开共享 UI 对应页面）、开机自启开关（Run 键写入/删除、重登验证、用户禁用后不被覆盖）、复制文本/图片/文件后历史更新、点击历史写回并粘贴（隐藏主窗口 + Ctrl+V）、开启“复制后隐藏窗口”后复制隐藏主窗口、搜索/筛选/分组/收藏、清空历史（保留收藏置顶与清除全部两种确认动作）、设置持久化（托盘图标开关实时生效）、备份导出导入、托盘菜单与退出。自动测试在 headless `nsgotest` 中覆盖托盘菜单项、快捷键回调、动态托盘开关与 `Navigate` 页面切换；真实桌面托盘图标、快捷键系统占用与焦点回退需 Windows 真机验收。
+- 手工验收基线（随功能逐步补齐）：启动与单实例、面板显示/失焦隐藏、全局快捷键（Alt+C/Alt+X 打开共享 UI 对应页面）、开机自启开关（Run 键写入/删除、重登验证、用户禁用后不被覆盖）、复制文本/图片/文件后历史更新、点击历史写回并粘贴（隐藏主窗口 + Ctrl+V）、开启“复制后隐藏窗口”后复制隐藏主窗口、搜索/筛选/分组/收藏、清空历史（保留收藏置顶与清除全部两种确认动作）、设置持久化（托盘图标开关实时生效、数据页按钮打开数据目录）、备份导出导入、托盘菜单与退出。自动测试在 headless `nsgotest` 中覆盖托盘菜单项、快捷键回调、动态托盘开关与 `Navigate` 页面切换；真实桌面托盘图标、快捷键系统占用与焦点回退需 Windows 真机验收。
 - 未完成真机验收的功能不得在 PR 或文档中标记为完成。
 
 ## 7. 官方参考

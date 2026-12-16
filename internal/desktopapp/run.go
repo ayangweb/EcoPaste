@@ -6,6 +6,8 @@
 package desktopapp
 
 import (
+	"time"
+
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/nsgo-dev/nsgo"
@@ -67,6 +69,30 @@ func wireFocusLossHide(app *core.Scope, model *desktopui.Model) {
 				window.Hide()
 			}
 		})
+	}
+}
+
+// openFolder asks the system file manager to open path through NSGo's
+// OpenFile, waiting for the platform answer so settings can report failures.
+func openFolder(app *core.Scope, path string) error {
+	done := make(chan error, 1)
+	app.Post(func() {
+		app.OpenFile(core.SharedFile{Path: path}, func(opened bool, err error) {
+			switch {
+			case err != nil:
+				done <- err
+			case !opened:
+				done <- i18n.Error(i18n.OpenDataDirFailed)
+			default:
+				done <- nil
+			}
+		})
+	})
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(5 * time.Second):
+		return i18n.Error(i18n.OpenDataDirFailed)
 	}
 }
 

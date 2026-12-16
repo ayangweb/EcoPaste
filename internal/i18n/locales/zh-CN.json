@@ -675,6 +675,7 @@
     "selectHint": "选择一条记录查看内容。",
     "unavailable": "该功能暂未可用。",
     "readOnlyNote": "当前为只读预览，暂不支持修改设置。",
-    "showTrayIcon": "显示托盘图标"
+    "showTrayIcon": "显示托盘图标",
+    "openDataFolder": "打开数据目录"
   }
 }

@@ -124,6 +124,27 @@ func TestFocusLossHidesMainWindow(t *testing.T) {
 	}
 }
 
+func TestOpenDataFolderUsesNSGoOpenFile(t *testing.T) {
+	dir := t.TempDir()
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		i18n.Bind(app)
+		config := &desktopSettings{dataDir: dir}
+		config.openDataDir = func() error { return openFolder(app, dir) }
+		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
+			return desktopui.App{Model: desktopui.Model{Settings: config}}.Render(cx)
+		})
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}), nsgotest.Size(960, 640))
+	app.Press("id:nav-settings")
+	app.WaitFor("id:settings-tab-data", 2*time.Second)
+	app.Press("id:settings-tab-data")
+	app.WaitFor("id:settings-open-data-dir", 2*time.Second)
+	app.Press("id:settings-open-data-dir")
+	app.WaitUntil(time.Second, func() bool { return len(app.OpenedFiles) == 1 })
+	if len(app.OpenedFiles) != 1 || app.OpenedFiles[0].Path != dir {
+		t.Fatalf("opened files = %+v, want %s", app.OpenedFiles, dir)
+	}
+}
+
 type fakeShellHistory struct{}
 
 func (*fakeShellHistory) List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error) {

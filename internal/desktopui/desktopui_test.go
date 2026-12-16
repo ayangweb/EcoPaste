@@ -3,6 +3,7 @@ package desktopui
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -128,14 +129,20 @@ func (f *fakeHistory) Clear(_ context.Context, all bool) error {
 func (f *fakeHistory) Updates() <-chan struct{} { return nil }
 
 type fakeSettings struct {
-	values  presentation.SettingsValues
-	applied []string
+	values       presentation.SettingsValues
+	applied      []string
+	openDirCalls atomic.Int32
 }
 
 func (f *fakeSettings) Load() presentation.SettingsValues { return f.values }
 
 func (f *fakeSettings) Apply(path string, _ any) error {
 	f.applied = append(f.applied, path)
+	return nil
+}
+
+func (f *fakeSettings) OpenDataDir() error {
+	f.openDirCalls.Add(1)
 	return nil
 }
 
@@ -220,6 +227,16 @@ func TestShellShowsHistoryAndSettings(t *testing.T) {
 	app.WaitFor("id:settings-tab-general", 2*time.Second)
 	if !app.Exists("id:settings-tab-general") {
 		t.Fatal("settings page did not open")
+	}
+	app.Press("id:settings-tab-data")
+	app.WaitFor("id:settings-open-data-dir", 2*time.Second)
+	app.Press("id:settings-open-data-dir")
+	deadline = time.Now().Add(time.Second)
+	for time.Now().Before(deadline) && settings.openDirCalls.Load() == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if settings.openDirCalls.Load() != 1 {
+		t.Fatalf("OpenDataDir calls = %d, want 1", settings.openDirCalls.Load())
 	}
 }
 

@@ -32,9 +32,17 @@ var settingPaths = map[string][]string{
 type desktopSettings struct {
 	store        *settings.Store
 	dataDir      string
+	openDataDir  func() error
 	onAppearance func(theme, language string)
 	onTrayIcon   func(visible bool)
 	onAutoStart  func(enabled bool, persist func() error) error
+}
+
+func (s *desktopSettings) OpenDataDir() error {
+	if s.openDataDir == nil {
+		return i18n.Error(i18n.OpenDataDirFailed)
+	}
+	return s.openDataDir()
 }
 
 func (s *desktopSettings) Load() presentation.SettingsValues {

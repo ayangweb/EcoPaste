@@ -580,4 +580,5 @@ const (
 	ShellUnavailable           = Key("shell.unavailable")
 	ShellReadOnlyNote          = Key("shell.readOnlyNote")
 	ShellShowTrayIcon          = Key("shell.showTrayIcon")
+	ShellOpenDataFolder        = Key("shell.openDataFolder")
 )

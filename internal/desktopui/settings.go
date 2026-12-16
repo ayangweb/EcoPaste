@@ -54,6 +54,27 @@ func (s *settingsState) apply(cx *core.Scope, path string, value any) {
 	}()
 }
 
+func (s *settingsState) openDataDir(cx *core.Scope) {
+	if s.readOnly || s.model == nil {
+		return
+	}
+	ctx := cx.Context()
+	go func() {
+		err := s.model.OpenDataDir()
+		cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				slog.Error("open desktop data folder", "module", "desktopui.settings", "error", err)
+				s.failure.Set(i18n.T(i18n.OpenDataDirFailed))
+				return
+			}
+			s.failure.Set("")
+		})
+	}()
+}
+
 func newSettingsPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 	state := newSettingsState(cx, model)
 	return func(cx *core.Scope) core.Node {
@@ -90,7 +111,7 @@ func newSettingsPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 			case "interaction":
 				children = append(children, interactionSettings(values, output, disabled, apply)...)
 			case "data":
-				children = append(children, dataSettings(values, output)...)
+				children = append(children, dataSettings(values, output, disabled, func() { state.openDataDir(cx) })...)
 			case "about":
 				children = append(children, aboutSettings(model, output)...)
 			}
@@ -265,7 +286,7 @@ func interactionSettings(values presentation.SettingsValues, output ui.Colors, d
 	}
 }
 
-func dataSettings(values presentation.SettingsValues, output ui.Colors) []core.Node {
+func dataSettings(values presentation.SettingsValues, output ui.Colors, disabled func() bool, open func()) []core.Node {
 	dir := values.DataDir
 	if dir == "" {
 		dir = "—"
@@ -275,7 +296,16 @@ func dataSettings(values presentation.SettingsValues, output ui.Colors) []core.N
 			Title:  i18n.T(i18n.SettingsStorage),
 			Footer: i18n.T(i18n.SettingsDataDirHint),
 			Children: []core.Node{
-				ui.FormRow{Title: i18n.T(i18n.SettingsDataDir), Detail: dir},
+				ui.FormRow{
+					Title:  i18n.T(i18n.SettingsDataDir),
+					Detail: dir,
+					Control: ui.Button{
+						TextFunc: func() string { return i18n.T(i18n.ShellOpenDataFolder) },
+						TestID:   "settings-open-data-dir",
+						Disabled: disabled,
+						OnPress:  open,
+					},
+				},
 			},
 		},
 	}
