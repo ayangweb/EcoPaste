@@ -10,6 +10,7 @@
 * 为 Windows 新增分组管理与行右键菜单：可在胶囊栏新建、重命名和删除分组，放不下的分组收进溢出菜单，按分组筛选历史，并通过右键菜单粘贴、复制、收藏、置顶、移动到分组或删除记录；菜单与对话框保持浮层或居中显示，不再降级为底部面板 ([6300d7ee](https://github.com/ayangweb/EcoPaste/commit/6300d7ee0b9a5d3fc02961c2d8aaeeae360dd40c))
 * 将 Windows 剪贴板面板的功能性图标与 macOS 统一为同一套 nsgo-iconify 图标（Tabler 与 Lets Icons 的 Pin/PinFill）：胶囊、搜索框、工具栏、筛选菜单、分组与行右键菜单（含移动到分组子菜单）、预览动作以及收藏/置顶标记改为一致线型图标，Kubai 展示类图标保持不变 ([2506fef0](https://github.com/ayangweb/EcoPaste/commit/2506fef075217413538ec9f12642d7bf94cd9b1a))
 * 在 Windows 剪贴板面板显示来源应用图标：按前景应用可执行路径提取一次 64×64 PNG 图标并随应用记录保存，在历史行与预览头部展示，缺失时回退为 Kubai 类型图标 ([2752dfdd](https://github.com/ayangweb/EcoPaste/commit/2752dfdd56c764587766f51cb52affac6e379c30))
+* 为 Windows 设置窗口新增快捷键录制与动态重绑：点击字段可录制或清除打开剪贴板与打开设置的快捷键，拒绝重复组合键，录制期间暂停全局热键，并在保存后立即应用新绑定 ([8984f784](https://github.com/ayangweb/EcoPaste/commit/8984f784e4a0ec9d384b38e5a6ebdc8febeeca35))
 
 ### 🐛 问题修复
 
