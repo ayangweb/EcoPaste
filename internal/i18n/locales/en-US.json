@@ -667,5 +667,13 @@
       "body": "You’re running version %s.",
       "title": "You’re up to date"
     }
+  },
+  "shell": {
+    "readOnly": "Read-only preview",
+    "intro": "Windows and Linux share this NSGo interface.",
+    "placeholder": "Interface shell only — features are coming soon.",
+    "selectHint": "Select an item to preview its contents.",
+    "unavailable": "This feature isn't available yet.",
+    "readOnlyNote": "Preview mode. Editing is not available in this build."
   }
 }

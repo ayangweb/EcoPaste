@@ -667,5 +667,13 @@
       "body": "当前版本为 %s。",
       "title": "已是最新版本"
     }
+  },
+  "shell": {
+    "readOnly": "只读预览",
+    "intro": "Windows 与 Linux 共用这套 NSGo 界面。",
+    "placeholder": "当前仅为界面壳子，功能正在适配中。",
+    "selectHint": "选择一条记录查看内容。",
+    "unavailable": "该功能暂未可用。",
+    "readOnlyNote": "当前为只读预览，暂不支持修改设置。"
   }
 }

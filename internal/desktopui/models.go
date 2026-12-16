@@ -1,0 +1,34 @@
+// Package desktopui renders the NSGo interface shared by the Windows and
+// Linux builds. It owns no platform APIs and no storage: the host injects a
+// model, so the same view tree runs with real services on Windows and with a
+// read-only placeholder on Linux.
+package desktopui
+
+import (
+	"context"
+
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+)
+
+// HistoryModel supplies the history list and item previews.
+type HistoryModel interface {
+	List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error)
+	Preview(ctx context.Context, id string) (presentation.HistoryPreview, error)
+	// Updates wakes the list when stored history changes; nil disables it.
+	Updates() <-chan struct{}
+}
+
+// SettingsModel reads and writes persisted settings by control path.
+type SettingsModel interface {
+	Load() presentation.SettingsValues
+	Apply(path string, value any) error
+}
+
+// Model is the data the shared interface presents.
+type Model struct {
+	History  HistoryModel
+	Settings SettingsModel
+	// ReadOnly marks a platform shell that has no services behind it.
+	ReadOnly bool
+	Version  string
+}

@@ -9,6 +9,7 @@
 - 不使用 WebView、React、Electron 或其他跨平台 UI 框架；不为 Windows 单独维护一套与 Linux 不同的视图代码。
 - 与 macOS 一样保持 `CGO_ENABLED=0`；确需例外时在本文件说明原因。
 - 当前阶段优先 Windows 核心功能：数据与设置 → 剪贴板管线 → 系统能力 → 更新与发布；Linux 只保留 UI 壳子。
+- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（只读列表/搜索/筛选/预览）；尚未接入剪贴板采集、写回粘贴、托盘、快捷键与更新。
 
 ## 2. 目录与桥接边界
 
@@ -39,7 +40,7 @@
 
 ## 5. 数据、身份与发布
 
-- 数据根按平台约定规划：正式/开发版使用独立应用标识与独立数据目录；具体路径、目录布局和 `storage.Mode` 的平台打包事实随启动装配落地并在实施时回写本节。
+- 数据根按平台约定规划：正式/开发版使用独立应用标识与独立数据目录；具体路径、目录布局和 `storage.Mode` 的平台打包事实随启动装配落地并在实施时回写本节。当前壳子阶段复用 `storage.Default()`：`os.UserConfigDir()/com.ayangweb.eco-paste/dev`（Windows 下即 `%AppData%\com.ayangweb.eco-paste\dev`，可用 `ECOPASTE_HOME` 覆盖），因尚未具备 Windows 打包事实，`storage.Mode()` 现阶段回退为 `dev`；正式/开发身份区分与 `%LocalAppData%` 根路径在发布配置阶段落地后回写本节。
 - 开发版与正式版必须隔离；测试使用临时目录或 `ECOPASTE_HOME`，禁止读写正式用户数据。
 - 历史、备份格式可复用；外部文件路径、来源应用 ID 与窗口坐标属于 Windows 本机事实，不做跨系统迁移或旧格式探测。
 - 打包与安装包格式在发布链路阶段确定；未验证前不宣称自动更新、文件关联与安装器可用。

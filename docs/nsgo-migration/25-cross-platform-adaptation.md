@@ -55,13 +55,14 @@ cmd/ecopaste/
   main_desktop.go       # Windows/Linux 共用入口，启动 internal/desktopapp
   nsgo.yaml             # 平台构建配置（macOS 现有；Windows/Linux 目标逐步接入）
 internal/desktopui/     # Windows + Linux 共用的 NSGo 官方 UI
-  app.go                # 壳子框架：导航、标题栏/窗口内容、i18n、主题
-  history.go            # 历史列表/搜索/筛选/预览/操作区
+  app.go                # 壳子框架：导航侧栏、页面切换、主题、i18n、版本信息
+  history.go            # 历史列表/搜索/筛选/只读预览
   settings.go           # 设置页（共享字段与控件映射）
-  models.go             # 消费方窄接口（HistoryModel / SettingsModel / NoticeSink）
+  models.go             # 消费方窄接口（HistoryModel / SettingsModel / Model）
 internal/desktopapp/    # Windows/Linux 共用装配与平台实现注入
-  run.go                # 生命周期、窗口/托盘/快捷键装配
-  windows.go / linux.go # 平台服务组装（Windows 真服务，Linux 空壳占位）
+  run.go                # nsgo.Run 启动、主题/语言应用
+  settings.go           # 设置路径映射、设置值读取与持久化
+  windows.go / linux.go # 平台服务组装（Windows 接设置与历史数据库，Linux 空壳占位）
 internal/native/windows/ # Windows 原生叶子层（同步剪贴板、粘贴注入、平台事实）
 internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 ```
@@ -84,10 +85,10 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 
 | 顺序 | 模块 | 内容 | 验证 |
 | --- | --- | --- | --- |
-| 0 | 分支、规则与调研 | 长期分支 + PR；平台规则、平台矩阵、本文件 | `git status`、文档一致性 |
+| 0 | 分支、规则与调研 | **已完成（2026-12-16）**：长期分支 + PR；平台规则、平台矩阵、本文件 | `git status`、文档一致性 |
 | 1 | 跨平台原子写入 | 用标准库实现的原子写替换 `renameio/v2`，保留 macOS/Linux 的目录 fsync 与 Windows 的 ReplaceFile/MoveFileEx 语义 | 全仓 `go vet ./...`、`go test ./...`、Windows/Linux 交叉编译共享包 |
-| 2 | 共享 NSGo UI 壳子 | 新增 `internal/desktopui` 与 `internal/desktopapp`、平台入口拆分；Windows/Linux 可构建并显示同一套壳子，Linux 为占位模型 | `go build` Windows/Linux、`nsgo check -target windows_x64,linux_x64`、共享 UI 单元测试 |
-| 3 | Windows 数据与设置 | Windows 接真实数据根、设置存储与历史查询；共享 UI 显示真实历史/设置值，Linux 仍占位 | Windows 构建/单测；临时数据根运行验证 |
+| 2 | 共享 NSGo UI 壳子 | **已完成（2026-12-16）**：新增 `internal/desktopui` 与 `internal/desktopapp`、平台入口拆分；Windows/Linux 可构建并显示同一套壳子，Linux 为占位模型 | `go build` Windows/Linux、`nsgo check -target windows_x64,linux_x64`、共享 UI 单元测试 |
+| 3 | Windows 数据与设置 | Windows 接真实数据根、设置存储与历史查询；共享 UI 显示真实历史/设置值，Linux 仍占位（设置读写与历史只读查询已随步骤 2 接入，剩余数据根与身份规则） | Windows 构建/单测；临时数据根运行验证 |
 | 4 | Windows 剪贴板管线 | `internal/native/windows` 同步剪贴板读写、变更监听（轮询序列号）、来源应用与粘贴注入（SendInput） | 剪贴板单测 + Windows 真机复制/粘贴验收 |
 | 5 | Windows 系统能力 | 托盘、面板热键、失焦隐藏、权限/设置入口、文件对话框、备份导出导入、图标与来源应用 | Windows 真机手工验收 |
 | 6 | Windows 更新与发布 | 更新检查、`nsgo.yaml` Windows 目标、安装包与 CI | `nsgo check/build`、安装包安装/卸载/自启验收 |
@@ -106,3 +107,5 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 - **2026-12-16 · UI 引擎**：Windows 与 Linux 统一使用 NSGo 官方 `ui` 组件（Windows Direct2D/DirectWrite，Linux GTK4/Pango/Cairo）；不使用 WebView/自绘跨平台 UI，不改 macOS AppKit 视图。
 - **2026-12-16 · 原子写入**：移除 `renameio/v2`，以标准库实现 `internal/atomicfile`（写入同目录临时文件、Sync、原子替换），Windows 用 `MoveFileExW(MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)`，Unix 保留目录 fsync；同步更新 `go.mod`、`go.sum` 与文档中的依赖记录。
 - **2026-12-16 · Linux 范围**：只做共享 UI 壳子与基础窗口运行，使用占位模型，不接入真实数据/剪贴板/快捷键。
+- **2026-12-16 · 共享 UI 壳子（步骤 2）**：新增 `internal/desktopui`（NSGo `ui` 组件，导航侧栏 + 历史列表/搜索/筛选/只读预览 + 设置分组页）与 `internal/desktopapp`（`nsgo.Run` 装配、主题/语言应用）；`cmd/ecopaste` 拆为 `main_darwin.go` 与 `main_desktop.go`。Linux 注入只读占位模型；Windows 同步接入现有 `settings.Store` 读写与 `database`/`storage` 历史只读查询，作为步骤 3 的首个切片。Windows 打包身份与数据根仍沿用现有 `storage.Default()` 开发模式，待发布配置阶段实现并回写 `docs/platforms/windows.md`。
+- **2026-12-16 · 主题与语言**：共享 UI 设置页的 `appearance.theme` / `appearance.language` 经 `desktopSettings` 持久化后，通过 `cx.Post` 在 UI 图线程调用 `cx.SetAppearance` 与 `i18n.Publish`，与 macOS 的“保存在先、运行态随后应用”策略一致。

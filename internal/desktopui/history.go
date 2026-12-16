@@ -1,0 +1,314 @@
+package desktopui
+
+import (
+	"log/slog"
+	"strings"
+	"sync/atomic"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+type historyState struct {
+	model      HistoryModel
+	query      *core.Signal[string]
+	filter     *core.Signal[string]
+	items      *core.Signal[[]presentation.HistoryItem]
+	rows       *core.Signal[[]presentation.HistoryRow]
+	total      *core.Signal[int64]
+	loading    *core.Signal[bool]
+	failure    *core.Signal[string]
+	preview    *core.Signal[presentation.HistoryPreview]
+	selected   *ui.Selection
+	listSeq    atomic.Int64
+	previewSeq atomic.Int64
+}
+
+func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
+	state := &historyState{
+		model:    model,
+		query:    core.NewSignal(cx, ""),
+		filter:   core.NewSignal(cx, ""),
+		items:    core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
+		rows:     core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
+		total:    core.NewSignal(cx, int64(0)),
+		loading:  core.NewSignal(cx, false),
+		failure:  core.NewSignal(cx, ""),
+		preview:  core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
+		selected: ui.NewSelection(cx, false),
+	}
+	if model != nil {
+		state.reload(cx)
+		updates := model.Updates()
+		if updates != nil {
+			ctx := cx.Context()
+			go func() {
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case _, open := <-updates:
+						if !open {
+							return
+						}
+						cx.Post(func() { state.reload(cx) })
+					}
+				}
+			}()
+		}
+	}
+	return state
+}
+
+func (s *historyState) reload(cx *core.Scope) {
+	if s.model == nil {
+		return
+	}
+	seq := s.listSeq.Add(1)
+	query := presentation.HistoryQuery{
+		Keyword: strings.TrimSpace(s.query.Get()),
+		Filter:  s.filter.Get(),
+		Limit:   100,
+	}
+	ctx := cx.Context()
+	s.loading.Set(true)
+	go func() {
+		page, err := s.model.List(ctx, query)
+		cx.Post(func() {
+			if s.listSeq.Load() != seq || ctx.Err() != nil {
+				return
+			}
+			s.loading.Set(false)
+			if err != nil {
+				slog.Error("load desktop history", "module", "desktopui.history", "error", err)
+				s.failure.Set(i18n.T(i18n.NoticeHistoryLoadFailed))
+				return
+			}
+			s.failure.Set("")
+			s.items.Set(page.Items)
+			s.rows.Set(presentation.HistoryRows(page.Items))
+			s.total.Set(page.Total)
+		})
+	}()
+}
+
+func (s *historyState) selectItem(cx *core.Scope, id string) {
+	if s.model == nil || id == "" {
+		return
+	}
+	ctx := cx.Context()
+	seq := s.previewSeq.Add(1)
+	go func() {
+		preview, err := s.model.Preview(ctx, id)
+		cx.Post(func() {
+			if s.previewSeq.Load() != seq || ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				slog.Error("load desktop preview", "module", "desktopui.history", "error", err)
+				s.preview.Set(presentation.HistoryPreview{})
+				return
+			}
+			s.preview.Set(preview)
+		})
+	}()
+}
+
+func (s *historyState) clearSelection() {
+	s.preview.Set(presentation.HistoryPreview{})
+}
+
+func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
+	state := newHistoryState(cx, model.History)
+	return func(cx *core.Scope) core.Node {
+		colors := ui.ColorsOf(cx)
+		i18n.Watch(cx)
+		search := ui.Input{
+			Value: func() string { return state.query.Get() },
+			OnChange: func(value string) {
+				state.query.Set(value)
+				state.reload(cx)
+			},
+			Placeholder: i18n.T(i18n.PanelSearchPlaceholder),
+			Style:       core.Style{FlexGrow: 1, MinWidth: core.Pt(160)},
+		}
+		filters := ui.Tabs[string]{
+			Value: func() string { return state.filter.Get() },
+			Options: []ui.Option[string]{
+				{Value: "", LabelFunc: func() string { return i18n.T(i18n.PanelAll) }},
+				{Value: "text", LabelFunc: func() string { return i18n.T(i18n.PanelTextCategory) }},
+				{Value: "image", LabelFunc: func() string { return i18n.T(i18n.PanelImageCategory) }},
+				{Value: "files", LabelFunc: func() string { return i18n.T(i18n.PanelFilesCategory) }},
+			},
+			OnChange: func(value string) {
+				state.filter.Set(value)
+				state.reload(cx)
+			},
+		}
+		header := core.View{
+			Style: core.Style{Direction: core.Row, Gap: 8, AlignItems: core.AlignCenter, Padding: core.All(12), BorderWidth: 1},
+			StyleFunc: func() core.Style {
+				return core.Style{BorderColor: colors.Border()}
+			},
+			Children: []core.Node{search, filters},
+		}
+
+		list := ui.List{
+			Count:         func() int { return len(state.rows.Get()) },
+			Key:           func(i int) any { return state.rows.Get()[i].ID },
+			EstimatedSize: 64,
+			Selection:     state.selected,
+			OnSelectionChange: func(_ *ui.Selection) {
+				if keys := state.selected.Keys(); len(keys) > 0 {
+					if id, ok := keys[0].(string); ok {
+						state.selectItem(cx, id)
+					}
+				}
+			},
+			OnActivate: func(i int) {
+				if rows := state.rows.Get(); i >= 0 && i < len(rows) {
+					state.selected.Set(rows[i].ID)
+					state.selectItem(cx, rows[i].ID)
+				}
+			},
+			RowLabel: func(i int) string { return state.rows.Get()[i].Title },
+			Row: func(cx *core.Scope, row core.ListRow) core.Node {
+				rows := state.rows.Get()
+				index := row.Index()
+				if index < 0 || index >= len(rows) {
+					return core.View{}
+				}
+				item := rows[index]
+				output := ui.ColorsOf(cx)
+				title := item.Title
+				if title == "" {
+					title = i18n.T(i18n.PanelEmpty)
+				}
+				parts := []core.Node{
+					ui.Text(title, 13, ui.Medium, output.Text),
+				}
+				detail := strings.TrimSpace(item.Preview)
+				if detail == "" {
+					detail = strings.TrimSpace(item.Detail)
+				}
+				if detail == "" {
+					detail = i18n.T(i18n.ShellSelectHint)
+				}
+				parts = append(parts, ui.Text(detail, 12, ui.Regular, output.Muted))
+				if item.Favorite || item.Pinned {
+					mark := ""
+					if item.Favorite {
+						mark = i18n.T(i18n.PanelFavorites)
+					}
+					if item.Pinned {
+						if mark != "" {
+							mark += " · "
+						}
+						mark += i18n.T(i18n.PanelPinWindow)
+					}
+					parts = append(parts, ui.Text(mark, 11, ui.Regular, output.Accent))
+				}
+				return core.View{
+					Style:    core.Style{FlexGrow: 1, Gap: 2, MinWidth: core.Pt(0)},
+					Children: parts,
+				}
+			},
+			Empty: ui.Textf(func() string {
+				if state.loading.Get() {
+					return i18n.T(i18n.PanelLoading)
+				}
+				if state.failure.Get() != "" {
+					return state.failure.Get()
+				}
+				return i18n.T(i18n.PanelEmptyDetail)
+			}, 13, ui.Regular, colors.Muted),
+			Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(240)},
+		}
+
+		preview := core.Dynamic(func(cx *core.Scope) core.Node {
+			i18n.Watch(cx)
+			value := state.preview.Get()
+			output := ui.ColorsOf(cx)
+			var children []core.Node
+			children = append(children, ui.Text(i18n.T(i18n.PanelHistoryLabel), 12, ui.Medium, output.Muted))
+			if !value.Enabled {
+				children = append(children, ui.Text(i18n.T(i18n.ShellSelectHint), 13, ui.Regular, output.Muted))
+			} else {
+				title := value.Title
+				children = append(children, ui.Text(title, 14, ui.Medium, output.Text))
+				if value.Meta != "" {
+					children = append(children, ui.Text(value.Meta, 12, ui.Regular, output.Muted))
+				}
+				body := value.Text
+				if body == "" {
+					body = value.RichText
+				}
+				if body == "" {
+					body = value.RichFormat
+				}
+				children = append(children, ui.ScrollView{
+					Style:    core.Style{FlexGrow: 1},
+					Children: []core.Node{ui.Text(body, 13, ui.Regular, output.Text)},
+				})
+			}
+			return core.View{
+				Style: core.Style{Width: core.Pt(300), Height: core.Pct(100), Padding: core.All(12), Gap: 8, BorderWidth: 1},
+				StyleFunc: func() core.Style {
+					return core.Style{Background: output.Surface(), BorderColor: output.Border()}
+				},
+				Children: children,
+			}
+		})
+
+		count := core.Dynamic(func(cx *core.Scope) core.Node {
+			i18n.Watch(cx)
+			output := ui.ColorsOf(cx)
+			return ui.Textf(func() string {
+				if state.total.Get() > 0 {
+					return labelCount(state.total.Get())
+				}
+				return i18n.T(i18n.PanelHistoryLabel)
+			}, 12, ui.Regular, output.Muted)
+		})
+
+		return core.View{
+			Style:    core.Style{FlexGrow: 1, Height: core.Pct(100), MinWidth: core.Pt(0)},
+			Children: []core.Node{header, count, core.View{Style: core.Style{FlexGrow: 1, Direction: core.Row, MinHeight: core.Pt(0)}, Children: []core.Node{list, preview}}},
+		}
+	}
+}
+
+func labelCount(total int64) string {
+	text := i18n.T(i18n.PanelCount)
+	if strings.Contains(text, "%d") {
+		return strings.Replace(text, "%d", formatInt(total), 1)
+	}
+	if strings.Contains(text, "%s") {
+		return strings.Replace(text, "%s", formatInt(total), 1)
+	}
+	return text + " " + formatInt(total)
+}
+
+func formatInt(value int64) string {
+	if value == 0 {
+		return "0"
+	}
+	var digits [20]byte
+	i := len(digits)
+	negative := value < 0
+	if negative {
+		value = -value
+	}
+	for value > 0 {
+		i--
+		digits[i] = byte('0' + value%10)
+		value /= 10
+	}
+	if negative {
+		i--
+		digits[i] = '-'
+	}
+	return string(digits[i:])
+}

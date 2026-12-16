@@ -7,7 +7,7 @@
 
 - 使用 **Go + NSGo**：UI 使用 NSGo 官方 `ui` 组件（GTK4/Pango/Cairo 后端），与 Windows 共用 `internal/desktopui` 代码，不单独维护 Linux 视图。
 - 不使用 WebView、React、GTK 自绘或另起跨平台 UI 框架；不为 Linux 复制 AppKit/macOS 视图。
-- 当前只实现 UI 壳子与基础窗口运行：展示与 Windows 相同的导航、历史与设置布局，使用占位模型和禁用写操作；不接数据库、不监听剪贴板、不注册全局快捷键、不实现托盘/备份/更新等实际功能。
+- 当前只实现 UI 壳子与基础窗口运行：`internal/desktopapp/linux.go` 注入只读占位模型，展示与 Windows 相同的导航、历史（空状态）与设置（禁用写操作）布局；不接数据库、不监听剪贴板、不注册全局快捷键、不实现托盘/备份/更新等实际功能。
 - 保持 `CGO_ENABLED=0`；NSGo Linux 后端通过 purego 动态加载 GTK4，运行环境需要系统安装 GTK4 与其依赖（以 NSGo 官方文档为准）。
 
 ## 2. 目录与桥接边界

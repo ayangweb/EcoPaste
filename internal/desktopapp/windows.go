@@ -1,0 +1,217 @@
+//go:build windows
+
+package desktopapp
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/desktopui"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/storage"
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+type windowsHistory struct {
+	db     *database.DB
+	store  *settings.Store
+	images *storage.ImageStore
+}
+
+func newPlatformRunner() (*runner, error) {
+	paths, err := storage.Default()
+	if err != nil {
+		return nil, err
+	}
+	store, err := settings.Open(filepath.Join(paths.Config, settings.FileName))
+	if err != nil {
+		return nil, err
+	}
+	db, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
+	if err != nil {
+		return nil, err
+	}
+	history := &windowsHistory{db: db, store: store, images: storage.NewImageStore(paths.Resources)}
+	config := &desktopSettings{store: store, dataDir: paths.Root}
+	snapshot := store.Snapshot()
+	current := &runner{
+		model: desktopui.Model{
+			History:  history,
+			Settings: config,
+			Version:  core.App().Version,
+		},
+		theme:     string(snapshot.Appearance.Theme),
+		language:  string(snapshot.Appearance.Language),
+		closeFunc: db.Close,
+	}
+	current.onReady = func(cx *core.Scope) {
+		config.onAppearance = func(theme, language string) {
+			cx.Post(func() {
+				applyTheme(cx, theme)
+				i18n.Publish(i18n.ResolveLanguage(language, ""))
+			})
+		}
+	}
+	return current, nil
+}
+
+func (h *windowsHistory) Updates() <-chan struct{} { return nil }
+
+func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
+	cfg := h.store.Snapshot().Clipboard
+	var favorite *bool
+	if query.FavoriteOnly {
+		value := true
+		favorite = &value
+	}
+	var groupID *string
+	if query.GroupID != "" {
+		groupID = &query.GroupID
+	}
+	page, err := h.db.Page(ctx, database.Query{
+		GroupID:  groupID,
+		Filter:   query.Filter,
+		Favorite: favorite,
+		Keyword:  query.Keyword,
+		Sort:     database.Sort(cfg.Content.Sort),
+		Limit:    query.Limit,
+		Offset:   query.Offset,
+	})
+	if err != nil {
+		return presentation.HistoryPage{}, err
+	}
+	items := make([]presentation.HistoryItem, 0, len(page.Items))
+	for _, item := range page.Items {
+		items = append(items, h.item(item, cfg))
+	}
+	return presentation.HistoryPage{Items: items, Total: page.Total, HasMore: page.HasMore}, nil
+}
+
+func (h *windowsHistory) item(entry database.Item, cfg settings.Clipboard) presentation.HistoryItem {
+	row := presentation.HistoryItem{
+		ID:        entry.ID,
+		Kind:      string(entry.Kind),
+		CreatedAt: entry.CreatedAt,
+		Favorite:  entry.IsFavorite,
+		Pinned:    entry.IsPinned,
+		CanDelete: !entry.IsFavorite && !entry.IsPinned,
+	}
+	if entry.GroupID != nil {
+		row.GroupID = *entry.GroupID
+	}
+	if entry.SubKind != nil {
+		row.SubKind = string(*entry.SubKind)
+	}
+	if entry.SourceAppName != nil {
+		row.SourceApp = *entry.SourceAppName
+	}
+	if entry.Note != nil {
+		row.Note = *entry.Note
+	}
+	switch entry.Kind {
+	case database.KindText:
+		if entry.Summary != nil {
+			row.Title = *entry.Summary
+		}
+		if entry.IsSensitive && cfg.Sensitive.RedactsSecrets() {
+			row.Title = clipboard.MaskSecret(row.Title)
+		}
+	case database.KindImage:
+		if entry.Width != nil && entry.Height != nil {
+			row.Title = i18n.Tf(i18n.ImageSizeTitle, *entry.Width, *entry.Height)
+			row.ImageWidth = int(*entry.Width)
+			row.ImageHeight = int(*entry.Height)
+		} else {
+			row.Title = i18n.T(i18n.KindImage)
+		}
+		thumb := h.images.ThumbPath(entry.Content)
+		if _, err := os.Stat(thumb); err == nil {
+			row.ImagePath = thumb
+		} else {
+			row.ImagePath = h.images.OriginPath(entry.Content)
+		}
+	case database.KindFiles:
+		files := clipboard.DecodeFiles(entry.Content)
+		row.Title = presentation.FileTitle(files, 3)
+	}
+	return row
+}
+
+func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.HistoryPreview, error) {
+	entry, err := h.db.FindByID(ctx, id)
+	if err != nil {
+		return presentation.HistoryPreview{}, err
+	}
+	if entry == nil {
+		return presentation.HistoryPreview{}, fmt.Errorf("history item %q not found", id)
+	}
+	cfg := h.store.Snapshot().Clipboard
+	redact := entry.IsSensitive && cfg.Sensitive.RedactsSecrets()
+	preview := presentation.HistoryPreview{Enabled: true, Kind: string(entry.Kind)}
+	switch entry.Kind {
+	case database.KindImage:
+		preview.Title = i18n.T(i18n.PreviewTitleImage)
+		preview.Meta = previewMeta(entry, "")
+		preview.ImagePath = h.images.OriginPath(entry.Content)
+	case database.KindFiles:
+		preview.Title = i18n.T(i18n.PreviewTitleFiles)
+		files := clipboard.DecodeFiles(entry.Content)
+		preview.Meta = previewMeta(entry, "")
+		preview.Text = strings.Join(files, "\n")
+		list := &presentation.FilePreviewList{Files: make([]presentation.HistoryFile, 0, len(files))}
+		for _, path := range files {
+			file := presentation.HistoryFile{Name: filepath.Base(path), Path: path}
+			if info, statErr := os.Stat(path); statErr != nil {
+				file.Missing = true
+			} else {
+				file.IsDir = info.IsDir()
+			}
+			list.Files = append(list.Files, file)
+		}
+		preview.FileList = list
+	default:
+		preview.Title = i18n.T(i18n.PreviewTitleText)
+		preview.Meta = previewMeta(entry, "")
+		preview.Text = entry.Content
+		if entry.SubKind != nil && (*entry.SubKind == database.SubHTML || *entry.SubKind == database.SubRTF) {
+			preview.RichFormat = string(*entry.SubKind)
+			preview.RichText = entry.Content
+			if entry.SearchText != nil {
+				preview.Text = *entry.SearchText
+			}
+		}
+		if redact {
+			preview.Text = clipboard.MaskSecret(preview.Text)
+			preview.RichText = clipboard.MaskSecret(preview.RichText)
+		}
+	}
+	return preview, nil
+}
+
+func previewMeta(item *database.Item, leading string) string {
+	subKind := ""
+	if item.SubKind != nil {
+		subKind = string(*item.SubKind)
+	}
+	label := leading
+	if label == "" || subKind != "" {
+		label = presentation.TypeName(string(item.Kind), subKind)
+	}
+	parts := []string{label}
+	if item.Size != nil && item.Kind != database.KindImage {
+		parts = append(parts, presentation.FormatBytes(*item.Size))
+	}
+	if item.SourceAppName != nil && *item.SourceAppName != "" {
+		parts = append(parts, *item.SourceAppName)
+	}
+	parts = append(parts, item.CreatedAt.Local().Format(time.DateTime))
+	return strings.Join(parts, " · ")
+}

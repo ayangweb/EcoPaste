@@ -1,0 +1,39 @@
+//go:build linux
+
+package desktopapp
+
+import (
+	"context"
+
+	"github.com/ayangweb/EcoPaste/internal/desktopui"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+type placeholderHistory struct{}
+
+func (placeholderHistory) List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error) {
+	return presentation.HistoryPage{}, nil
+}
+
+func (placeholderHistory) Preview(context.Context, string) (presentation.HistoryPreview, error) {
+	return presentation.HistoryPreview{}, nil
+}
+
+func (placeholderHistory) Updates() <-chan struct{} { return nil }
+
+func newPlatformRunner() (*runner, error) {
+	config := &desktopSettings{}
+	snapshot := settings.Default()
+	return &runner{
+		model: desktopui.Model{
+			History:  placeholderHistory{},
+			Settings: config,
+			ReadOnly: true,
+			Version:  core.App().Version,
+		},
+		theme:    string(snapshot.Appearance.Theme),
+		language: string(snapshot.Appearance.Language),
+	}, nil
+}
