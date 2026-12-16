@@ -69,7 +69,7 @@ func newPlatformRunner() (*runner, error) {
 	iconCache := newWindowsAppIconCache(appIcons)
 	runtime := newWindowsClipboardRuntime(
 		db, images, store, policy,
-		windowsClipboardSource{icons: iconCache}, windowsClipboardWriter{}, 0,
+		windowsClipboardSource{icons: iconCache}, windowsClipboardWriter{}, 0, historyCleanupInterval,
 	)
 	history := &windowsHistory{db: db, store: store, images: images, appIcons: appIcons, runtime: runtime, changed: runtime.changed}
 	config := &desktopSettings{store: store, dataDir: paths.Root}

@@ -17,6 +17,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
+const historyCleanupInterval = 15 * time.Minute
+
 // windowsClipboardSource adapts Win32 clipboard snapshots to the shared
 // clipboard package.
 type windowsClipboardSource struct {
@@ -65,9 +67,10 @@ type windowsClipboardRuntime struct {
 	store   *settings.Store
 	changed chan struct{}
 
-	cancel context.CancelFunc
-	done   <-chan struct{}
-	once   sync.Once
+	cancel      context.CancelFunc
+	done        <-chan struct{}
+	cleanupDone <-chan struct{}
+	once        sync.Once
 }
 
 func newWindowsClipboardRuntime(
@@ -78,6 +81,7 @@ func newWindowsClipboardRuntime(
 	source clipboard.Source,
 	writer clipboard.Writer,
 	interval time.Duration,
+	cleanupInterval time.Duration,
 ) *windowsClipboardRuntime {
 	changed := make(chan struct{}, 1)
 	guard := clipboard.NewGuard()
@@ -103,7 +107,15 @@ func newWindowsClipboardRuntime(
 		Capture:  runtime.capture,
 	}
 	runtime.done = runtime.watcher.Start(ctx)
+	runtime.cleanupDone = clipboard.StartCleanupLoop(ctx, service, store, cleanupInterval, time.Now, runtime.signal)
 	return runtime
+}
+
+func (r *windowsClipboardRuntime) signal() {
+	select {
+	case r.changed <- struct{}{}:
+	default:
+	}
 }
 
 func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
@@ -119,10 +131,7 @@ func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard
 	// lists do not move when an existing row is reused.
 	sortOrder := r.store.Snapshot().Clipboard.Content.Sort
 	if !deduplicated || sortOrder == settings.SortUpdatedAt || sortOrder == settings.SortUseCount {
-		select {
-		case r.changed <- struct{}{}:
-		default:
-		}
+		r.signal()
 	}
 }
 
@@ -148,9 +157,14 @@ func (r *windowsClipboardRuntime) stop() {
 	}
 	r.once.Do(func() {
 		r.cancel()
-		select {
-		case <-r.done:
-		case <-time.After(500 * time.Millisecond):
+		for _, done := range []<-chan struct{}{r.done, r.cleanupDone} {
+			if done == nil {
+				continue
+			}
+			select {
+			case <-done:
+			case <-time.After(500 * time.Millisecond):
+			}
 		}
 	})
 }
