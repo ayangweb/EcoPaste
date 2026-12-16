@@ -7,6 +7,7 @@
 * Align the Windows and Linux desktop UI with the macOS dual-window layout: a settings window with six Kubai-icon tabs and a separate borderless clipboard panel with categories, search, a filter menu, a rich history list, a preview overlay and pinned window behavior ([193e75de](https://github.com/ayangweb/EcoPaste/commit/193e75deef294938905c35e90575a63a0d7e177a))
 * Add clipboard panel keyboard shortcuts and a Kubai-icon shortcut help popover on Windows and Linux: auto-focused search, arrow navigation, Enter and numbered paste, copy, favorite, pin, fixed window, search focus, preview, delete and layered Escape handling ([a07d2d3c](https://github.com/ayangweb/EcoPaste/commit/a07d2d3c19370bad6efc78a618fcec1ac465fd21))
 * Place the Windows clipboard panel at the cursor, screen center or its remembered position, with drag-to-move and frame persistence across restarts ([9831cd34](https://github.com/ayangweb/EcoPaste/commit/9831cd3425f77de6d40e8352fe833cb484216436))
+* Add group management and row context menus on Windows: create, rename and delete groups from the capsule bar with overflow access to hidden groups, filter history by group, and use a right-click menu to paste, copy, favorite, pin, move to a group or delete items; menus and dialogs stay anchored instead of collapsing into bottom sheets ([6300d7ee](https://github.com/ayangweb/EcoPaste/commit/6300d7ee0b9a5d3fc02961c2d8aaeeae360dd40c))
 
 ### 🐛 Bug Fixes
 
