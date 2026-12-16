@@ -25,11 +25,6 @@ type DB struct {
 	sql *sql.DB
 }
 
-// schemaVersion is the 2.0.0 baseline. A released 1.x database is imported
-// into a fresh 2.0.0 database at startup; Open itself only accepts an empty
-// database or the current schema.
-const schemaVersion = 2
-
 // Open opens the clipboard database, initializing a new database when empty.
 func Open(path string) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -143,9 +138,6 @@ func (d *DB) ensureSchema(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return fmt.Errorf("read database schema version: %w", err)
 	}
-	if version != 0 && version != schemaVersion {
-		return fmt.Errorf("unsupported database schema version: %d", version)
-	}
 	if version == 0 {
 		var hasSchema bool
 		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_schema)").Scan(&hasSchema); err != nil {
@@ -157,9 +149,16 @@ func (d *DB) ensureSchema(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, schema); err != nil {
 			return fmt.Errorf("create database schema: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
-			return fmt.Errorf("set database schema version: %w", err)
-		}
+		version = baselineSchemaVersion
+	}
+	if version < baselineSchemaVersion || version > schemaVersion {
+		return fmt.Errorf("unsupported database schema version: %d", version)
+	}
+	if err := applyMigrations(ctx, tx, version); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
+		return fmt.Errorf("set database schema version: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit database schema: %w", err)

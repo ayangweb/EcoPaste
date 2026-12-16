@@ -60,13 +60,29 @@ func (p *Panel) writeDragItems(pasteboard, rowIndexes objc.ID) bool {
 //     the receiver picks the one it reads.
 func dragPasteboardItems(payload presentation.DragPayload) (objc.ID, bool) {
 	items := objc.ID(class("NSMutableArray")).Send(sel("array"))
-	switch {
-	case len(payload.Files) > 0:
-		for _, path := range payload.Files {
-			items.Send(sel("addObject:"), objc.ID(class("NSURL")).Send(sel("fileURLWithPath:"), nsString(path)))
+	hasText := payload.Text != "" || payload.HTML != "" || payload.RTF != "" || payload.URL != ""
+	hasMedia := hasText || len(payload.ImageData) > 0
+	if len(payload.Files) > 0 {
+		for index, path := range payload.Files {
+			item := newPasteboardItem()
+			item.Send(sel("setString:forType:"), fileURLString(path), nsString(TypeFileURL))
+			if index == 0 {
+				setDragText(item, payload)
+				if len(payload.ImageData) > 0 {
+					item.Send(sel("setData:forType:"), nsData(payload.ImageData), nsString(TypePNG))
+				}
+			}
+			items.Send(sel("addObject:"), item)
+			item.Send(sel("release"))
 		}
-	case len(payload.ImageData) > 0:
-		item := newPasteboardItem()
+		return items, true
+	}
+	if !hasMedia {
+		return 0, false
+	}
+	item := newPasteboardItem()
+	setDragText(item, payload)
+	if len(payload.ImageData) > 0 {
 		// AppKit derives the TIFF flavour itself when the item is written, so
 		// only PNG has to be set; encoding TIFF here would decode and re-encode
 		// a full screenshot on every drag start.
@@ -74,28 +90,25 @@ func dragPasteboardItems(payload presentation.DragPayload) (objc.ID, bool) {
 		if payload.ImageFile != "" {
 			item.Send(sel("setString:forType:"), fileURLString(payload.ImageFile), nsString(TypeFileURL))
 		}
-		items.Send(sel("addObject:"), item)
-		item.Send(sel("release"))
-	case payload.Text != "" || payload.HTML != "" || payload.RTF != "" || payload.URL != "":
-		item := newPasteboardItem()
-		if payload.Text != "" {
-			item.Send(sel("setString:forType:"), nsString(payload.Text), nsString(TypeString))
-		}
-		if payload.URL != "" {
-			item.Send(sel("setString:forType:"), nsString(payload.URL), nsString(TypeURL))
-		}
-		if payload.HTML != "" {
-			item.Send(sel("setString:forType:"), nsString(payload.HTML), nsString(TypeHTML))
-		}
-		if payload.RTF != "" {
-			item.Send(sel("setString:forType:"), nsString(payload.RTF), nsString(TypeRTF))
-		}
-		items.Send(sel("addObject:"), item)
-		item.Send(sel("release"))
-	default:
-		return 0, false
 	}
+	items.Send(sel("addObject:"), item)
+	item.Send(sel("release"))
 	return items, true
+}
+
+func setDragText(item objc.ID, payload presentation.DragPayload) {
+	if payload.Text != "" {
+		item.Send(sel("setString:forType:"), nsString(payload.Text), nsString(TypeString))
+	}
+	if payload.URL != "" {
+		item.Send(sel("setString:forType:"), nsString(payload.URL), nsString(TypeURL))
+	}
+	if payload.HTML != "" {
+		item.Send(sel("setString:forType:"), nsString(payload.HTML), nsString(TypeHTML))
+	}
+	if payload.RTF != "" {
+		item.Send(sel("setString:forType:"), nsString(payload.RTF), nsString(TypeRTF))
+	}
 }
 
 // newPasteboardItem returns a retained empty item; the caller releases it

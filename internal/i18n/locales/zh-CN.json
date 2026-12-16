@@ -452,7 +452,10 @@
       "limits": "大小限制",
       "hint": "超过上限的文本或图片不会保存到历史记录。",
       "maxText": "文本上限",
-      "maxImage": "图片上限"
+      "maxImage": "图片上限",
+      "formats": "格式保留",
+      "formatsHint": "开启后，同一条记录会同时保留剪贴板中的文本、HTML、RTF、图片和文件等格式，粘贴时由目标应用选择合适的格式；关闭时按固定优先级只保留主要格式。",
+      "keepAllFormats": "多格式同时保留"
     },
     "data": {
       "backupIntro": "备份与恢复",

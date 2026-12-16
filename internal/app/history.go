@@ -213,7 +213,7 @@ func (m *historyModel) activateItem(ctx context.Context, id string, paste bool) 
 		return false, false, keystroke.ErrPermission
 	}
 	plain := false
-	if item.Kind == database.KindText && paste {
+	if paste {
 		plain = m.pastePlainText()
 	}
 	if err := m.write(ctx, item, plain); err != nil {
@@ -363,8 +363,8 @@ func (m *historyModel) Delete(ctx context.Context, id string) error {
 	if err := m.runtime.db.Delete(ctx, id); err != nil {
 		return err
 	}
-	if item.Kind == database.KindImage {
-		if err := m.runtime.images.Remove(item.Content); err != nil {
+	for _, file := range item.ImageRefs() {
+		if err := m.runtime.images.Remove(file); err != nil {
 			return fmt.Errorf(i18n.T(i18n.ErrorDeleteImage), err)
 		}
 	}

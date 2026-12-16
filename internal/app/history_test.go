@@ -346,6 +346,41 @@ func TestDeleteRemovesImageFile(t *testing.T) {
 	}
 }
 
+func TestDeleteRemovesAlternateImageFile(t *testing.T) {
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "db", "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+
+	images := storage.NewImageStore(filepath.Join(root, "resources"))
+	stored, err := images.StorePNG(testPNG(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _, err := db.Upsert(context.Background(), &database.Item{
+		ID:      database.NewID(),
+		Kind:    database.KindFiles,
+		Content: "/tmp/a",
+		Formats: []database.ItemFormat{{Kind: database.FormatImage, Content: stored.FileName}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := &historyModel{runtime: &clipboardRuntime{db: db, images: images}}
+	if err := model.Delete(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(images.OriginPath(stored.FileName)); !os.IsNotExist(err) {
+		t.Errorf("alternate image still exists: %v", err)
+	}
+	found, err := db.FindByID(context.Background(), id)
+	if err != nil || found != nil {
+		t.Errorf("item after delete = %+v, %v", found, err)
+	}
+}
+
 func TestDeleteUnknownItemIsNoop(t *testing.T) {
 	root := t.TempDir()
 	db, err := database.Open(filepath.Join(root, "clipboard.db"))

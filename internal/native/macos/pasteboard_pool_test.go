@@ -51,6 +51,13 @@ func TestPasteboardPoolsPreservePrivateRoundTrips(t *testing.T) {
 			want: Reading{Text: "fallback", HTML: "<b>fallback</b>", RTF: `{\rtf1\ansi fallback}`}},
 		{name: "png", content: WriteContent{ImagePNG: imageBytes}, want: Reading{PNG: imageBytes}},
 		{name: "files", content: WriteContent{Files: files}, want: Reading{Files: files}},
+		{name: "combined", content: WriteContent{
+			Text: "combined fallback", HTML: "<b>combined fallback</b>", RTF: `{\rtf1 combined fallback}`,
+			ImagePNG: imageBytes, Files: files,
+		}, want: Reading{
+			Text: "combined fallback", HTML: "<b>combined fallback</b>", RTF: `{\rtf1 combined fallback}`,
+			PNG: imageBytes, Files: files,
+		}},
 		{name: "empty"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -76,6 +83,29 @@ func TestPasteboardPoolsPreservePrivateRoundTrips(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestPasteboardCombinedPreservesFilenameList(t *testing.T) {
+	files := []string{
+		filepath.Join(t.TempDir(), "combined file 文件.txt"),
+		filepath.Join(t.TempDir(), "second.txt"),
+	}
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 2, 3))); err != nil {
+		t.Fatal(err)
+	}
+	withPrivatePasteboard(t, func(board objc.ID, drained func()) {
+		if err := WritePasteboard(WriteContent{
+			Text: "combined", HTML: "<b>combined</b>", RTF: `{\rtf1 combined}`,
+			ImagePNG: encoded.Bytes(), Files: files,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		drained()
+		if names := filenameList(t, board); !reflect.DeepEqual(names, files) {
+			t.Errorf("filename list = %v, want %v", names, files)
+		}
+	})
 }
 
 func TestPasteboardPoolPreservesTIFFFallback(t *testing.T) {

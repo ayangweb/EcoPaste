@@ -29,32 +29,69 @@ func (s *Service) BuildWrite(item *database.Item, plainText bool) (WritePayload,
 	if item == nil {
 		return WritePayload{}, fmt.Errorf("nil clipboard item")
 	}
+	var payload WritePayload
 	switch item.Kind {
 	case database.KindText:
 		plain := item.Content
 		if item.SearchText != nil && *item.SearchText != "" {
 			plain = *item.SearchText
 		}
-		if plainText || item.SubKind == nil {
-			return WritePayload{Text: plain}, nil
+		payload.Text = plain
+		if !plainText && item.SubKind != nil {
+			switch *item.SubKind {
+			case database.SubHTML:
+				payload.HTML = item.Content
+			case database.SubRTF:
+				payload.RTF = item.Content
+			}
 		}
-		switch *item.SubKind {
-		case database.SubHTML:
-			return WritePayload{Text: plain, HTML: item.Content}, nil
-		case database.SubRTF:
-			return WritePayload{Text: plain, RTF: item.Content}, nil
-		}
-		return WritePayload{Text: plain}, nil
 	case database.KindImage:
 		png, err := s.Images.Read(item.Content)
 		if err != nil {
 			return WritePayload{}, fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
 		}
-		return WritePayload{PNG: png}, nil
+		payload.PNG = png
 	case database.KindFiles:
-		return WritePayload{Files: DecodeFiles(item.Content)}, nil
+		payload.Files = DecodeFiles(item.Content)
+	default:
+		return WritePayload{}, fmt.Errorf("unknown clipboard kind %q", item.Kind)
 	}
-	return WritePayload{}, fmt.Errorf("unknown clipboard kind %q", item.Kind)
+	if err := s.applyFormats(&payload, item.Formats, plainText); err != nil {
+		return WritePayload{}, err
+	}
+	return payload, nil
+}
+
+func (s *Service) applyFormats(payload *WritePayload, formats []database.ItemFormat, plainText bool) error {
+	for _, format := range formats {
+		switch format.Kind {
+		case database.FormatText:
+			if payload.Text == "" {
+				payload.Text = format.Content
+			}
+		case database.FormatHTML:
+			if !plainText && payload.HTML == "" {
+				payload.HTML = format.Content
+			}
+		case database.FormatRTF:
+			if !plainText && payload.RTF == "" {
+				payload.RTF = format.Content
+			}
+		case database.FormatImage:
+			if len(payload.PNG) == 0 {
+				png, err := s.Images.Read(format.Content)
+				if err != nil {
+					return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
+				}
+				payload.PNG = png
+			}
+		case database.FormatFiles:
+			if len(payload.Files) == 0 {
+				payload.Files = DecodeFiles(format.Content)
+			}
+		}
+	}
+	return nil
 }
 
 // WriteItem puts an item back on the pasteboard and suppresses the

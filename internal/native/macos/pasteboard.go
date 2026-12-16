@@ -132,19 +132,36 @@ func WritePasteboard(content WriteContent) error {
 func writePasteboard(p objc.ID, content WriteContent) error {
 	p.Send(sel("clearContents"))
 
+	hasText := content.Text != "" || content.HTML != "" || content.RTF != ""
 	if len(content.Files) > 0 {
-		urls := objc.ID(class("NSMutableArray")).Send(sel("array"))
-		for _, path := range content.Files {
-			u := objc.ID(class("NSURL")).Send(sel("fileURLWithPath:"), nsString(path))
-			urls.Send(sel("addObject:"), u)
+		if !hasText && len(content.ImagePNG) == 0 {
+			urls := objc.ID(class("NSMutableArray")).Send(sel("array"))
+			for _, path := range content.Files {
+				u := objc.ID(class("NSURL")).Send(sel("fileURLWithPath:"), nsString(path))
+				urls.Send(sel("addObject:"), u)
+			}
+			if p.Send(sel("writeObjects:"), urls) == 0 {
+				return i18n.Error(i18n.ErrorPasteboardFilesWrite)
+			}
+			return nil
 		}
-		if p.Send(sel("writeObjects:"), urls) == 0 {
+		items := objc.ID(class("NSMutableArray")).Send(sel("array"))
+		for index, path := range content.Files {
+			item := newPasteboardItem()
+			item.Send(sel("setString:forType:"), fileURLString(path), nsString(TypeFileURL))
+			if index == 0 {
+				setWriteRepresentations(item, content)
+			}
+			items.Send(sel("addObject:"), item)
+			item.Send(sel("release"))
+		}
+		if p.Send(sel("writeObjects:"), items) == 0 {
 			return i18n.Error(i18n.ErrorPasteboardFilesWrite)
 		}
 		return nil
 	}
 
-	if len(content.ImagePNG) > 0 {
+	if len(content.ImagePNG) > 0 && content.Text == "" && content.HTML == "" && content.RTF == "" {
 		p.Send(sel("setData:forType:"), nsData(content.ImagePNG), nsString(TypePNG))
 		return nil
 	}
@@ -152,13 +169,23 @@ func writePasteboard(p objc.ID, content WriteContent) error {
 	if content.Text == "" && content.HTML == "" && content.RTF == "" {
 		return nil
 	}
-	if content.HTML == "" && content.RTF == "" {
+	if content.HTML == "" && content.RTF == "" && len(content.ImagePNG) == 0 {
 		p.Send(sel("setString:forType:"), nsString(content.Text), nsString(TypeString))
 		return nil
 	}
 
-	item := objc.ID(class("NSPasteboardItem")).Send(sel("new"))
-	defer item.Send(sel("release"))
+	item := newPasteboardItem()
+	setWriteRepresentations(item, content)
+	items := objc.ID(class("NSMutableArray")).Send(sel("array"))
+	items.Send(sel("addObject:"), item)
+	item.Send(sel("release"))
+	if p.Send(sel("writeObjects:"), items) == 0 {
+		return i18n.Error(i18n.ErrorPasteboardTextWrite)
+	}
+	return nil
+}
+
+func setWriteRepresentations(item objc.ID, content WriteContent) {
 	if content.Text != "" {
 		item.Send(sel("setString:forType:"), nsString(content.Text), nsString(TypeString))
 	}
@@ -168,12 +195,9 @@ func writePasteboard(p objc.ID, content WriteContent) error {
 	if content.RTF != "" {
 		item.Send(sel("setString:forType:"), nsString(content.RTF), nsString(TypeRTF))
 	}
-	items := objc.ID(class("NSMutableArray")).Send(sel("array"))
-	items.Send(sel("addObject:"), item)
-	if p.Send(sel("writeObjects:"), items) == 0 {
-		return i18n.Error(i18n.ErrorPasteboardTextWrite)
+	if len(content.ImagePNG) > 0 {
+		item.Send(sel("setData:forType:"), nsData(content.ImagePNG), nsString(TypePNG))
 	}
-	return nil
 }
 
 func boardString(p objc.ID, kind string) string {

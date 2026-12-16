@@ -133,6 +133,10 @@ func mergeFileIcons(ctx context.Context, tx *sql.Tx, backup *DB) error {
 }
 
 func mergeItems(ctx context.Context, tx *sql.Tx, backup *DB, result *MergeResult) error {
+	formats, err := backup.allItemFormats(ctx)
+	if err != nil {
+		return err
+	}
 	rows, err := backup.conn().QueryContext(ctx,
 		"SELECT "+itemColumns+" FROM clipboard_items ORDER BY created_at ASC")
 	if err != nil {
@@ -169,6 +173,9 @@ func mergeItems(ctx context.Context, tx *sql.Tx, backup *DB, result *MergeResult
 		if affected == 0 {
 			result.Skipped++
 		} else {
+			if err := writeFormats(ctx, tx, item.ID, formats[item.ID]); err != nil {
+				return err
+			}
 			result.Items++
 		}
 	}
@@ -176,4 +183,25 @@ func mergeItems(ctx context.Context, tx *sql.Tx, backup *DB, result *MergeResult
 		return fmt.Errorf("read backup items: %w", err)
 	}
 	return nil
+}
+
+func (d *DB) allItemFormats(ctx context.Context) (map[string][]ItemFormat, error) {
+	rows, err := d.conn().QueryContext(ctx,
+		"SELECT item_id, format, content FROM clipboard_item_formats ORDER BY item_id, format")
+	if err != nil {
+		return nil, fmt.Errorf("read backup item formats: %w", err)
+	}
+	defer rows.Close()
+	formats := map[string][]ItemFormat{}
+	for rows.Next() {
+		var itemID, kind, content string
+		if err := rows.Scan(&itemID, &kind, &content); err != nil {
+			return nil, fmt.Errorf("scan backup item format: %w", err)
+		}
+		formats[itemID] = append(formats[itemID], ItemFormat{Kind: Format(kind), Content: content})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read backup item formats: %w", err)
+	}
+	return formats, nil
 }

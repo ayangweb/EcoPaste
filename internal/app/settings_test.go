@@ -61,9 +61,12 @@ func TestSettingsModelAppliesCaptureLimits(t *testing.T) {
 			t.Fatalf("apply %s: %v", path, err)
 		}
 	}
+	if err := model.Apply("capture.keepAllFormats", true); err != nil {
+		t.Fatalf("apply capture.keepAllFormats: %v", err)
+	}
 	capture := store.Snapshot().Clipboard.Capture
-	if capture.MaxTextMB != 32 || capture.MaxImageMB != 200 {
-		t.Fatalf("capture limits = %+v", capture)
+	if capture.MaxTextMB != 32 || capture.MaxImageMB != 200 || !capture.KeepAllFormats {
+		t.Fatalf("capture settings = %+v", capture)
 	}
 	for _, path := range []string{"capture.maxTextMb", "capture.maxImageMb"} {
 		if err := model.Apply(path, "0"); err != nil {
@@ -355,6 +358,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"content.copyThenHideWindow", true},
 		{"capture.maxTextMb", "8"},
 		{"capture.maxImageMb", "200"},
+		{"capture.keepAllFormats", true},
 		{"content.sort", "createdAtDesc"},
 		{"window.position", "center"},
 		{"window.clearFiltersOnOpen", true},
@@ -381,6 +385,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 	if snapshot.General.TrayIcon ||
 		snapshot.Clipboard.Capture.MaxTextMB != 8 ||
 		snapshot.Clipboard.Capture.MaxImageMB != 200 ||
+		!snapshot.Clipboard.Capture.KeepAllFormats ||
 		!snapshot.Clipboard.Content.AutoFavorite ||
 		snapshot.Clipboard.Content.ShowOriginalPreview ||
 		!snapshot.Clipboard.Window.ClearFiltersOnOpen ||

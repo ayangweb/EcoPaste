@@ -103,6 +103,9 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 		return nil, nil
 	}
 	policy := s.capturePolicy(cfg)
+	if cfg.Capture.KeepAllFormats {
+		return s.buildMultiFormatItem(payload, plain, source, mode, policy, collectSecrets)
+	}
 	if item := filesItem(payload); item != nil {
 		return s.withSource(item, source), nil
 	}
@@ -127,6 +130,82 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 		return nil, nil
 	}
 	return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil
+}
+
+// buildMultiFormatItem keeps every eligible representation on one history
+// row. The primary kind still follows the fixed precedence so lists and
+// previews keep their existing shape; the remaining formats are stored as
+// alternates and written back together.
+func (s *Service) buildMultiFormatItem(payload Payload, plain string, source SourceApp, mode sourceapp.Mode, policy capturePolicy, collectSecrets bool) (*database.Item, error) {
+	copyPlain := mode.Has(sourceapp.ModeCopyPlain)
+	filesContent := strings.Join(payload.Files, "\n")
+	hasFiles := len(payload.Files) > 0 && filesContent != ""
+	htmlAccepted := !copyPlain && strings.TrimSpace(payload.HTML) != "" && !exceeds(len(payload.HTML), policy.maxTextBytes)
+	rtfAccepted := !copyPlain && strings.TrimSpace(payload.RTF) != "" && !exceeds(len(payload.RTF), policy.maxTextBytes)
+	plainAccepted := plain != "" && !exceeds(len(plain), policy.maxTextBytes)
+	image, imageErr := s.imageItem(payload, policy.maxImageBytes)
+	if imageErr != nil {
+		if !hasFiles && !htmlAccepted && !rtfAccepted && !plainAccepted {
+			return nil, imageErr
+		}
+		// A malformed image should not discard the other usable formats.
+		image = nil
+	}
+
+	var item *database.Item
+	switch {
+	case hasFiles:
+		item = filesItem(Payload{Files: payload.Files})
+	case image != nil:
+		item = image
+	case htmlAccepted:
+		item = s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets)
+	case rtfAccepted:
+		item = s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets)
+	case plainAccepted:
+		item = s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets)
+	default:
+		return nil, nil
+	}
+	if item == nil {
+		return nil, nil
+	}
+	item = s.withSource(item, source)
+	if item.Kind != database.KindText && collectSecrets && ContainsSecret(plain) {
+		item.IsSensitive = true
+	}
+
+	var formats []database.ItemFormat
+	if item.Kind == database.KindText {
+		subKind := ""
+		if item.SubKind != nil {
+			subKind = string(*item.SubKind)
+		}
+		if htmlAccepted && subKind != string(database.SubHTML) {
+			formats = append(formats, database.ItemFormat{Kind: database.FormatHTML, Content: payload.HTML})
+		}
+		if rtfAccepted && subKind != string(database.SubRTF) {
+			formats = append(formats, database.ItemFormat{Kind: database.FormatRTF, Content: payload.RTF})
+		}
+	} else {
+		if plainAccepted {
+			formats = append(formats, database.ItemFormat{Kind: database.FormatText, Content: plain})
+		}
+		if htmlAccepted {
+			formats = append(formats, database.ItemFormat{Kind: database.FormatHTML, Content: payload.HTML})
+		}
+		if rtfAccepted {
+			formats = append(formats, database.ItemFormat{Kind: database.FormatRTF, Content: payload.RTF})
+		}
+	}
+	if image != nil && item.Kind != database.KindImage {
+		formats = append(formats, database.ItemFormat{Kind: database.FormatImage, Content: image.Content})
+	}
+	if hasFiles && item.Kind != database.KindFiles {
+		formats = append(formats, database.ItemFormat{Kind: database.FormatFiles, Content: filesContent})
+	}
+	item.Formats = formats
+	return item, nil
 }
 
 func filesItem(payload Payload) *database.Item {

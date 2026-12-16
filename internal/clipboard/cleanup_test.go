@@ -83,6 +83,40 @@ func TestCleanupRemovesExpiredImage(t *testing.T) {
 	}
 }
 
+func TestCleanupRemovesExpiredAlternateImage(t *testing.T) {
+	cfg := settings.Default().Clipboard
+	cfg.History.Retention = settings.Retention{Value: 1, Unit: settings.RetentionDays}
+	svc, db, images := testService(t, cfg)
+	ctx := context.Background()
+	now := time.Now().UTC()
+
+	stored, err := images.StorePNG(cleanupPNG(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := &database.Item{
+		Kind:      database.KindFiles,
+		Content:   "/tmp/a",
+		Formats:   []database.ItemFormat{{Kind: database.FormatImage, Content: stored.FileName}},
+		CreatedAt: now.Add(-48 * time.Hour),
+	}
+	item.UpdatedAt = item.CreatedAt
+	if _, _, err := db.Upsert(ctx, item); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := svc.Cleanup(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Removed != 1 {
+		t.Errorf("removed = %d, want 1", result.Removed)
+	}
+	if _, err := images.Read(stored.FileName); err == nil {
+		t.Error("alternate image file still exists")
+	}
+}
+
 func TestStorageLimitBytes(t *testing.T) {
 	if got := storageLimitBytes(0); got != 0 {
 		t.Errorf("disabled limit = %d, want 0", got)

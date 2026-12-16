@@ -32,6 +32,7 @@ type SettingsValues struct {
 	MaxStorageMB           uint32
 	MaxTextMB              uint32
 	MaxImageMB             uint32
+	KeepAllFormats         bool
 	Apps                   []SettingsApp
 	OpenClipboardShortcut  string
 	OpenPreferenceShortcut string

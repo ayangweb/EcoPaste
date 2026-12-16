@@ -452,7 +452,10 @@
       "limits": "Size Limits",
       "hint": "Text or images above these limits aren’t saved to your history.",
       "maxText": "Text Limit",
-      "maxImage": "Image Limit"
+      "maxImage": "Image Limit",
+      "formats": "Format Retention",
+      "formatsHint": "Keep every available representation in one history item and write them back together when pasted. When off, one representation is kept by fixed priority.",
+      "keepAllFormats": "Keep All Formats"
     },
     "data": {
       "backupIntro": "Backup & Restore",

@@ -187,6 +187,64 @@ func TestDragImageWithoutStagedFileKeepsData(t *testing.T) {
 	}
 }
 
+func TestDragCombinedFormatsKeepsEveryRepresentation(t *testing.T) {
+	pasteboard := dragTestPasteboard(t, "EcoPasteDragCombined")
+	png := testPNGImage(t)
+	files := []string{"/tmp/a.txt", "/tmp/b.txt"}
+	payload := presentation.DragPayload{
+		Text: "combined", HTML: "<b>combined</b>", RTF: `{\rtf1 combined}`,
+		ImageData: png, Files: files,
+	}
+	if !writeDragRow(t, pasteboard, payload) {
+		t.Fatal("combined payload produced no drag")
+	}
+	items := pasteboardItems(t, pasteboard)
+	if len(items) != len(files) {
+		t.Fatalf("drag items = %d, want %d", len(items), len(files))
+	}
+	if got := itemString(items[0], TypeString); got != payload.Text {
+		t.Errorf("plain text = %q, want %q", got, payload.Text)
+	}
+	if got := itemString(items[0], TypeHTML); got != payload.HTML {
+		t.Errorf("html = %q, want %q", got, payload.HTML)
+	}
+	if got := itemString(items[0], TypeRTF); got != payload.RTF {
+		t.Errorf("rtf = %q, want %q", got, payload.RTF)
+	}
+	if items[0].Send(sel("dataForType:"), nsString(TypePNG)) == 0 {
+		t.Error("combined drag lost PNG data")
+	}
+	for i, path := range files {
+		if got := itemString(items[i], TypeFileURL); got != "file://"+path {
+			t.Errorf("item %d file url = %q, want file://%s", i, got, path)
+		}
+	}
+	reading := readBoard(pasteboard)
+	if reading.Text != payload.Text || reading.HTML != payload.HTML || reading.RTF != payload.RTF ||
+		string(reading.PNG) != string(png) || len(reading.Files) != len(files) {
+		t.Errorf("combined drag round trip = %+v", reading)
+	}
+}
+
+func TestDragCombinedTextAndImageCarriesBoth(t *testing.T) {
+	pasteboard := dragTestPasteboard(t, "EcoPasteDragTextImage")
+	png := testPNGImage(t)
+	payload := presentation.DragPayload{Text: "caption", HTML: "<b>caption</b>", ImageData: png}
+	if !writeDragRow(t, pasteboard, payload) {
+		t.Fatal("text and image payload produced no drag")
+	}
+	items := pasteboardItems(t, pasteboard)
+	if len(items) != 1 {
+		t.Fatalf("drag items = %d, want 1", len(items))
+	}
+	if got := itemString(items[0], TypeString); got != payload.Text {
+		t.Errorf("plain text = %q, want %q", got, payload.Text)
+	}
+	if items[0].Send(sel("dataForType:"), nsString(TypePNG)) == 0 {
+		t.Error("text and image drag lost PNG data")
+	}
+}
+
 func TestDragFilesWritesEveryURL(t *testing.T) {
 	files := []string{"/tmp/a.txt", "/tmp/b.txt", "/tmp/c.txt"}
 	pasteboard := dragTestPasteboard(t, "EcoPasteDragFiles")

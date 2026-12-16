@@ -35,10 +35,30 @@ const (
 	SubPath  SubKind = "path"
 )
 
+// Format is an additional representation kept alongside an item's main kind.
+type Format string
+
+const (
+	FormatText  Format = "text"
+	FormatHTML  Format = "html"
+	FormatRTF   Format = "rtf"
+	FormatImage Format = "image"
+	FormatFiles Format = "files"
+)
+
+// ItemFormat is one stored alternate representation.
+type ItemFormat struct {
+	Kind    Format `json:"kind"`
+	Content string `json:"content"`
+}
+
 // ImageFiles lists the image file names clipboard rows reference.
 func (d *DB) ImageFiles(ctx context.Context) (map[string]struct{}, error) {
 	files, err := d.queryStringSet(ctx,
-		"SELECT content FROM clipboard_items WHERE kind = ?", string(KindImage))
+		`SELECT content FROM clipboard_items WHERE kind = ?
+		 UNION
+		 SELECT content FROM clipboard_item_formats WHERE format = ?`,
+		string(KindImage), string(FormatImage))
 	if err != nil {
 		return nil, fmt.Errorf("list image files: %w", err)
 	}
@@ -47,28 +67,57 @@ func (d *DB) ImageFiles(ctx context.Context) (map[string]struct{}, error) {
 
 // Item is one clipboard history row.
 type Item struct {
-	ID            string    `json:"id"`
-	Kind          Kind      `json:"kind"`
-	SubKind       *SubKind  `json:"subKind,omitempty"`
-	GroupID       *string   `json:"groupId,omitempty"`
-	SourceAppID   *string   `json:"sourceAppId,omitempty"`
-	Content       string    `json:"content"`
-	ContentHash   string    `json:"contentHash"`
-	SearchText    *string   `json:"searchText,omitempty"`
-	Summary       *string   `json:"summary,omitempty"`
-	FileTypes     *string   `json:"fileTypes,omitempty"`
-	Size          *int64    `json:"size,omitempty"`
-	Width         *int64    `json:"width,omitempty"`
-	Height        *int64    `json:"height,omitempty"`
-	UseCount      int64     `json:"useCount"`
-	IsFavorite    bool      `json:"isFavorite"`
-	IsPinned      bool      `json:"isPinned"`
-	IsSensitive   bool      `json:"isSensitive"`
-	Note          *string   `json:"note,omitempty"`
-	CreatedAt     time.Time `json:"createdAt"`
-	UpdatedAt     time.Time `json:"updatedAt"`
-	SourceAppName *string   `json:"sourceAppName,omitempty"`
-	SourceAppIcon *string   `json:"sourceAppIconFile,omitempty"`
+	ID            string       `json:"id"`
+	Kind          Kind         `json:"kind"`
+	SubKind       *SubKind     `json:"subKind,omitempty"`
+	GroupID       *string      `json:"groupId,omitempty"`
+	SourceAppID   *string      `json:"sourceAppId,omitempty"`
+	Content       string       `json:"content"`
+	ContentHash   string       `json:"contentHash"`
+	SearchText    *string      `json:"searchText,omitempty"`
+	Summary       *string      `json:"summary,omitempty"`
+	FileTypes     *string      `json:"fileTypes,omitempty"`
+	Size          *int64       `json:"size,omitempty"`
+	Width         *int64       `json:"width,omitempty"`
+	Height        *int64       `json:"height,omitempty"`
+	UseCount      int64        `json:"useCount"`
+	IsFavorite    bool         `json:"isFavorite"`
+	IsPinned      bool         `json:"isPinned"`
+	IsSensitive   bool         `json:"isSensitive"`
+	Note          *string      `json:"note,omitempty"`
+	CreatedAt     time.Time    `json:"createdAt"`
+	UpdatedAt     time.Time    `json:"updatedAt"`
+	SourceAppName *string      `json:"sourceAppName,omitempty"`
+	SourceAppIcon *string      `json:"sourceAppIconFile,omitempty"`
+	Formats       []ItemFormat `json:"formats,omitempty"`
+}
+
+// ImageRefs returns every stored image file referenced by the item.
+func (item *Item) ImageRefs() []string {
+	if item == nil {
+		return nil
+	}
+	var refs []string
+	seen := map[string]struct{}{}
+	add := func(name string) {
+		if name == "" {
+			return
+		}
+		if _, ok := seen[name]; ok {
+			return
+		}
+		seen[name] = struct{}{}
+		refs = append(refs, name)
+	}
+	if item.Kind == KindImage {
+		add(item.Content)
+	}
+	for _, format := range item.Formats {
+		if format.Kind == FormatImage {
+			add(format.Content)
+		}
+	}
+	return refs
 }
 
 const insertItemSQL = `INSERT INTO clipboard_items
@@ -124,17 +173,30 @@ func NewID() string {
 }
 
 // Upsert inserts item, or when its content hash already exists bumps the
-// existing row's use count and updated_at. The bool reports a dedupe hit.
+// existing row's use count and updated_at. Alternate formats are merged into
+// the stored item so a later capture cannot drop an existing representation.
+// The bool reports a dedupe hit.
 func (d *DB) Upsert(ctx context.Context, item *Item) (id string, deduplicated bool, err error) {
 	if item.ContentHash == "" {
 		item.ContentHash = Hash(item.Kind, item.Content)
 	}
+	tx, err := d.conn().BeginTx(ctx, nil)
+	if err != nil {
+		return "", false, fmt.Errorf("begin clipboard item upsert: %w", err)
+	}
+	defer tx.Rollback()
 	const lookup = `SELECT id FROM clipboard_items WHERE content_hash = ? ORDER BY created_at DESC LIMIT 1`
-	err = d.conn().QueryRowContext(ctx, lookup, item.ContentHash).Scan(&id)
+	err = tx.QueryRowContext(ctx, lookup, item.ContentHash).Scan(&id)
 	if err == nil {
-		if _, err := d.conn().ExecContext(ctx,
+		if _, err := tx.ExecContext(ctx,
 			"UPDATE clipboard_items SET use_count = use_count + 1, updated_at = ? WHERE id = ?", now(), id); err != nil {
 			return "", false, fmt.Errorf("reuse clipboard item: %w", err)
+		}
+		if err := writeFormats(ctx, tx, id, item.Formats); err != nil {
+			return "", false, err
+		}
+		if err := tx.Commit(); err != nil {
+			return "", false, fmt.Errorf("commit reused clipboard item: %w", err)
 		}
 		return id, true, nil
 	}
@@ -153,10 +215,32 @@ func (d *DB) Upsert(ctx context.Context, item *Item) (id string, deduplicated bo
 	if item.UpdatedAt.IsZero() {
 		item.UpdatedAt = item.CreatedAt
 	}
-	if _, err := d.conn().ExecContext(ctx, insertItemSQL, itemArgs(item)...); err != nil {
+	if _, err := tx.ExecContext(ctx, insertItemSQL, itemArgs(item)...); err != nil {
 		return "", false, fmt.Errorf("insert clipboard item: %w", err)
 	}
+	if err := writeFormats(ctx, tx, item.ID, item.Formats); err != nil {
+		return "", false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", false, fmt.Errorf("commit clipboard item: %w", err)
+	}
 	return item.ID, false, nil
+}
+
+const upsertFormatSQL = `INSERT INTO clipboard_item_formats (item_id, format, content)
+	VALUES (?, ?, ?)
+	ON CONFLICT(item_id, format) DO UPDATE SET content = excluded.content`
+
+func writeFormats(ctx context.Context, tx *sql.Tx, itemID string, formats []ItemFormat) error {
+	for _, format := range formats {
+		if format.Kind == "" || format.Content == "" {
+			return errors.New("invalid clipboard item format")
+		}
+		if _, err := tx.ExecContext(ctx, upsertFormatSQL, itemID, string(format.Kind), format.Content); err != nil {
+			return fmt.Errorf("store clipboard item format: %w", err)
+		}
+	}
+	return nil
 }
 
 const itemColumns = `id, kind, sub_kind, group_id, source_app_id, content, content_hash,
@@ -197,7 +281,33 @@ func (d *DB) FindByID(ctx context.Context, id string) (*Item, error) {
 	if err != nil {
 		return nil, fmt.Errorf("find clipboard item: %w", err)
 	}
+	formats, err := d.loadFormats(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	item.Formats = formats
 	return item, nil
+}
+
+func (d *DB) loadFormats(ctx context.Context, id string) ([]ItemFormat, error) {
+	rows, err := d.conn().QueryContext(ctx,
+		"SELECT format, content FROM clipboard_item_formats WHERE item_id = ? ORDER BY format", id)
+	if err != nil {
+		return nil, fmt.Errorf("load clipboard item formats: %w", err)
+	}
+	defer rows.Close()
+	var formats []ItemFormat
+	for rows.Next() {
+		var kind, content string
+		if err := rows.Scan(&kind, &content); err != nil {
+			return nil, fmt.Errorf("scan clipboard item format: %w", err)
+		}
+		formats = append(formats, ItemFormat{Kind: Format(kind), Content: content})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read clipboard item formats: %w", err)
+	}
+	return formats, nil
 }
 
 // Page returns one page and the total that matches its filters. Text

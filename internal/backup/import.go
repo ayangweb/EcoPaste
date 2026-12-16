@@ -177,7 +177,9 @@ func Merge(ctx context.Context, path, password string, target *database.DB, reso
 }
 
 func openSnapshot(ctx context.Context, root string) (*database.DB, error) {
-	db, err := database.OpenSnapshot(ctx, filepath.Join(root, "db", "clipboard.db"))
+	// The extracted copy is writable and temporary: Open migrates a 2.0.0
+	// backup snapshot to the current schema before it is merged or swapped in.
+	db, err := database.Open(filepath.Join(root, "db", "clipboard.db"))
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T(i18n.BackupOpenDatabase), err)
 	}

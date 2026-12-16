@@ -212,6 +212,93 @@ func TestMergeImport(t *testing.T) {
 	}
 }
 
+func TestImportMigratesVersion2Snapshot(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	dbPath := filepath.Join(root, "clipboard.db")
+	source, err := database.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _, err := source.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "from 2.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `DROP TABLE clipboard_item_formats`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `PRAGMA user_version = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dbData, err := os.ReadFile(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data bytes.Buffer
+	archive := zip.NewWriter(&data)
+	for name, contents := range map[string][]byte{
+		"manifest.json":        fmt.Appendf(nil, `{"formatVersion":%d}`, formatVersion),
+		"db/clipboard.db":      dbData,
+		"config/settings.json": []byte(`{}`),
+	} {
+		entry, err := archive.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write(contents); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	backupPath := filepath.Join(root, "v2.ecopastebak")
+	if err := os.WriteFile(backupPath, data.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	paths := testImportPaths(t)
+	if _, err := StageImport(ctx, backupPath, "", paths.State); err != nil {
+		t.Fatalf("stage 2.0.0 backup: %v", err)
+	}
+	if _, applied, err := ApplyPendingImport(ctx, paths); err != nil || !applied {
+		t.Fatalf("apply 2.0.0 backup: applied=%t err=%v", applied, err)
+	}
+	restored, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	item, err := restored.FindByID(ctx, id)
+	if err != nil || item == nil || item.Content != "from 2.0.0" {
+		t.Fatalf("restored item = %+v, %v", item, err)
+	}
+
+	mergeTarget, err := database.Open(filepath.Join(t.TempDir(), "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mergeTarget.Close()
+	result, err := Merge(ctx, backupPath, "", mergeTarget, t.TempDir())
+	if err != nil || result.Items != 1 {
+		t.Fatalf("merge 2.0.0 backup: result=%+v err=%v", result, err)
+	}
+	merged, err := mergeTarget.FindByID(ctx, id)
+	if err != nil || merged == nil || merged.Content != "from 2.0.0" {
+		t.Fatalf("merged item = %+v, %v", merged, err)
+	}
+}
+
 func TestApplyImportRejectsInvalidSourceAppRules(t *testing.T) {
 	ctx := t.Context()
 	paths := testImportPaths(t)

@@ -89,12 +89,16 @@ func (s *Service) cleanupByStorage(ctx context.Context, limit int64) (database.C
 }
 
 func (s *Service) cleanupCandidateBytes(candidate database.CleanupCandidate) int64 {
-	if candidate.Kind == database.KindImage && s.Images != nil && candidate.Content != "" {
-		if size, err := s.Images.FileSize(candidate.Content); err == nil {
-			return size
+	total := candidate.Bytes
+	if s.Images == nil {
+		return total
+	}
+	for _, file := range candidate.ImageFiles {
+		if size, err := s.Images.FileSize(file); err == nil {
+			total += size
 		}
 	}
-	return candidate.Bytes
+	return total
 }
 
 func (s *Service) historyStorageBytes(ctx context.Context) (int64, error) {

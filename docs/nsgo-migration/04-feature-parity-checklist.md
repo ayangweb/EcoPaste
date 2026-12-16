@@ -18,7 +18,7 @@
 | C-04 | P0 | RTF 采集 | `read.rs`、`ingest.rs` | `public.rtf` 读取，plain 作文本回退 | 已通过 | `TestCaptureOrder`；待真机 Pages/Word |
 | C-05 | P0 | 图片采集 | `read.rs`、`storage.rs` | PNG 直通，其他 `NSImage` 转 PNG | 已通过 | 真机 NSImage → TIFF → PNG，尺寸 520×520 |
 | C-06 | P0 | 文件/文件夹采集 | `read.rs`、`ingest.rs` | `public.file-url` 列表 | 已通过 | 真机多文件 URL；`TestCaptureFiles` |
-| C-07 | P0 | 采集优先级 | `settings::Capture.order` | 固定 files → image → html → rtf → text，同一 pasteboard 多表示时选最具体的一种 | 已移除（2026-12-14 产品调整） | 设置项与 `internal/capture` 一并删除，不再提供优先级配置；`TestCaptureKeepsMostSpecificRepresentation` |
+| C-07 | P0 | 采集优先级 | `settings::Capture.order` | 固定 files → image → html → rtf → text，同一 pasteboard 多表示时默认选最具体的一种；开启 `capture.keepAllFormats` 后同时保留全部可用表示并在写回/拖拽时一起提供 | 已通过（2026-12-16 多格式保留） | 设置项与 `internal/capture` 一并删除，不再提供优先级配置；`TestCaptureKeepsMostSpecificRepresentation`、`TestMultiFormat*`、`TestPasteboardPoolsPreservePrivateRoundTrips`（combined）、`TestDragCombined*`；详见 [25-multi-format-capture.md](./25-multi-format-capture.md) |
 | C-08 | P0 | 类型开关 | `settings::Capture` | 已移除（产品调整）：默认采集全部类型，不再提供逐类开关 | 已通过（产品调整） | 默认捕获 text/html/rtf/image/files；`TestCaptureKeepsMostSpecificRepresentation` |
 | C-09 | P0 | 文本大小上限 | `max_text_mb` | 字节数判断，0 为不限 | 已通过 | `TestTextSizeLimit` |
 | C-10 | P0 | 图片大小上限 | `max_image_mb` | 解码前/后大小判断，0 为不限 | 已通过 | `TestImageSizeLimit` |
@@ -38,7 +38,7 @@
 | ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
 | D-01 | P0 | SQLite 主库 | `db/init.rs`、`db/path.rs` | `modernc.org/sqlite`；空库初始化，时间统一写为定长 UTC | 已通过 | `go test ./internal/database` 覆盖新库创建与仓储操作 |
-| D-02 | P0 | Schema 版本 | 历史 SQLx 仅供参考 | `Open` 只接受空库或 `user_version=2`；已发布 1.x 在启动时导入全新 v2 库，不原地改 schema | 已通过 | 空库初始化、仓储与备份导入测试；`TestImportLegacyDatabase`、`TestIsLegacyDatabaseRejectsCurrentSchema` 覆盖 1.x schema 检测、导入与当前库拒绝；无其他旧版本 schema 分支 |
+| D-02 | P0 | Schema 版本 | 历史 SQLx 仅供参考 | 空库按 v2 基线创建后执行迁移；`Open` 接受 v2 并事务迁移到当前 v3（`clipboard_item_formats`），其他未知版本拒绝；已发布 1.x 在启动时导入全新库 | 已通过 | 空库初始化、v2→v3 迁移、备份导入测试；`TestImportLegacyDatabase`、`TestOpenMigratesVersion2Database`、`TestImportMigratesVersion2Snapshot` 覆盖 1.x 检测与导入、2.0.0 库/备份迁移和未知版本拒绝 |
 | D-03 | P0 | 全文搜索 | FTS5 trigram | FTS 表与触发器；仅索引值变化时重建该行 | 已通过 | `TestSearchUsesFTSAndLikeFallback`、`TestMetadataUpdatesDoNotRewriteSearchIndex`、`TestSearchIndexTracksIndexedValuesAndRowID`；覆盖 FTS 完整性 |
 | D-04 | P0 | 短词搜索 | `LIKE` 兜底 | 1–2 字符走 `LIKE` | 已通过 | 中文单字、英文双字测试 |
 | D-05 | P0 | 历史筛选 | `db/items.rs` | kind/subkind/group/favorite/pinned/keyword | 已通过 | 仓储层 `Query` 已覆盖 kind、文本子类型（链接/邮箱/颜色/路径）与 `Favorite`；顶部集合胶囊（全部/收藏/分组）和内容类型筛选是两个独立维度，`收藏 + 图片`、`分组 + 图片` 会叠加查询；`TestPageFiltersTextSubKinds` 覆盖子类型，`TestPageCombinesCollectionAndContentCategory` 覆盖集合与类型组合 |
@@ -253,7 +253,7 @@
 
 | ID | 优先级 | 契约 | 现有定义 | 迁移要求 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
-| X-01 | P0 | SQLite | `internal/database/schema.sql` | `user_version=2`；初始 schema 一次性包含全部表、索引与触发器，无运行时补表/替换触发器 | 已通过 | 仓储、备份快照和恢复测试 |
+| X-01 | P0 | SQLite | `internal/database/schema.sql`、`migrations.go` | `schema.sql` 固定为 2.0.0 的 v2 基线；顺序迁移 v3 增加 `clipboard_item_formats` 及索引，空库与 v2 库统一经迁移到 `user_version=3` | 已通过 | 仓储、迁移、备份快照和恢复测试；`TestOpenMigratesVersion2Database`、`TestSnapshotPreservesFormats` |
 | X-02 | P0 | `updated_at` 语义 | 最近一次复用时间 | 备注/收藏/置顶/分组不刷新 | 已通过 | `TestMetadataUpdatesKeepUpdatedAt` |
 | X-03 | P0 | `content_hash` | `blake3("<kind>:<content>")` | 字节级一致 | 已通过 | `TestHashMatchesPublishedFormat` |
 | X-04 | P0 | 图片文件名 | `<blake3>.png` 分片 | 路径与命名一致 | 已通过 | `TestImageStoreUsesPublishedBLAKE3NameAndShard`：BLAKE3 空输入向量、文件名 `<digest>.png`、`origin/<digest[:2]>/` 路径符合当前布局 |

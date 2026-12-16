@@ -6,6 +6,37 @@ import (
 	"testing"
 )
 
+func TestSnapshotPreservesFormats(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	id, _, err := db.Upsert(ctx, &Item{
+		Kind:    KindFiles,
+		Content: "/tmp/a",
+		Formats: []ItemFormat{{Kind: FormatImage, Content: "alt.png"}, {Kind: FormatText, Content: "caption"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := filepath.Join(t.TempDir(), "snapshot.db")
+	if err := db.Snapshot(ctx, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	copyDB, err := OpenSnapshot(ctx, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer copyDB.Close()
+	copied, err := copyDB.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied == nil || len(copied.Formats) != 2 ||
+		formatByKind(copied.Formats)[FormatImage] != "alt.png" ||
+		formatByKind(copied.Formats)[FormatText] != "caption" {
+		t.Fatalf("snapshot formats = %+v", copied)
+	}
+}
+
 func TestSnapshotAndCounts(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()

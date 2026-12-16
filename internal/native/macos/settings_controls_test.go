@@ -29,7 +29,7 @@ func settingsControlPaths() map[string]bool {
 	paths := []string{
 		"general.autoStart", "general.trayIcon",
 		"shortcuts.openClipboard", "shortcuts.openPreference",
-		"capture.maxTextMb", "capture.maxImageMb",
+		"capture.maxTextMb", "capture.maxImageMb", "capture.keepAllFormats",
 		"appearance.theme", "appearance.language",
 		"content.copyThenHideWindow", "content.sort", "window.position",
 		"display.density", "window.clearFiltersOnOpen",
@@ -127,6 +127,7 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 		TrayIcon:               true,
 		MaxTextMB:              16,
 		MaxImageMB:             200,
+		KeepAllFormats:         true,
 		AutoFavorite:           true,
 		ShowOriginalPreview:    true,
 		Theme:                  "dark",

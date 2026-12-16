@@ -36,6 +36,7 @@
 | [22-history-storage-limit.md](./22-history-storage-limit.md) | 历史记录存储空间上限的容量口径、清理策略、配置与验证 |
 | [23-clipboard-sounds.md](./23-clipboard-sounds.md) | 复制与粘贴音效的触发时机、资源授权、自定义文件和验收记录 |
 | [24-file-preview-presentation.md](./24-file-preview-presentation.md) | 文件预览的图标 + 文件名展示、路径辅助信息与验证 |
+| [25-multi-format-capture.md](./25-multi-format-capture.md) | 多格式同时保留配置、附加格式存储、v3 迁移与写回/拖拽/清理/备份行为 |
 
 ## 证据来源
 
