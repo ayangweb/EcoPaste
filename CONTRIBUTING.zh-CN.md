@@ -33,7 +33,7 @@ task dev         # 以开发身份运行
 task build-dev   # 构建 build/dev/EcoPaste.app
 ```
 
-项目任务定义在 `Taskfile.yml`，由 Task（go-task）执行，不需要安装 `make`，macOS、Linux 与 Windows 使用同一组 `task <任务名>` 命令；`task --list` 中标注 macOS 的任务仍需要 macOS 工具链与 NSGo CLI。
+项目任务定义在 `Taskfile.yml`，由 Task（go-task）执行，不需要安装 `make`，macOS、Linux 与 Windows 使用同一组 `task <任务名>` 命令；`task --list` 中标注 macOS 的任务仍需要 macOS 工具链与 NSGo CLI。如果 `go install` 后找不到 `task`，把 Go 的 bin 目录（`go env GOPATH` 下的 `bin`）加入 `PATH`；也可以使用 Homebrew（`brew install go-task`）或 winget（`winget install Task.Task`）。
 
 开发运行使用 bundle ID `com.ayangweb.eco-paste.dev`，数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`。开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
 
@@ -48,10 +48,18 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 | `internal/ui/` | NSGo 视图：布局、状态、事件转发 |
 | `internal/presentation/` | app、UI 与 AppKit 视图共享的纯数据契约 |
 | `internal/native/macos/` | AppKit/CoreGraphics 桥接，叶子层 |
-| `internal/clipboard/` | 表示选取、监听、写回、敏感内容 |
-| `internal/database/`、`internal/settings/`、`internal/storage/` | 持久化与数据根 |
-| `internal/backup/`、`internal/update/`、`internal/i18n/` | 备份、Sparkle、本地化 |
-| `internal/menu/`、`internal/tray/`、`internal/shortcut/`、`internal/keystroke/` | 系统集成 |
+| `internal/clipboard/` | 监听、表示选取、写回、去重、敏感内容 |
+| `internal/database/` | SQLite schema 初始化、版本校验与仓储 |
+| `internal/settings/` | 设置模型、patch 合并与持久化 |
+| `internal/sourceapp/` | 来源应用识别与按应用规则 |
+| `internal/backup/` | `.ecopastebak` 导出与导入 |
+| `internal/storage/` | 数据根、图片与图标存储 |
+| `internal/keystroke/` | 粘贴注入 |
+| `internal/menu/`、`internal/tray/`、`internal/shortcut/` | 菜单、状态栏菜单项、全局快捷键 |
+| `internal/update/` | Sparkle 更新接入 |
+| `internal/i18n/` | 中英文文案目录 |
+| `internal/boundedcache/` | 内存有界缓存 |
+| `internal/logging/`、`internal/permission/` | 日志与隐私权限 |
 
 依赖方向单向：`cmd` → `app` → 业务模块。`native` 不读数据库、不写设置、不驱动 UI；`ui` 不直接访问 SQLite、文件系统或 AppKit 原始指针。
 
@@ -87,7 +95,7 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 新增一个设置项需要打通每一层：
 
 1. `internal/settings/settings.go`：camelCase 字段、`Default()` 默认值、`Update` 校验。
-2. 设置窗口：一个控件绑定自己的路径，并且只归入七个分类中的一个（通用、外观、剪贴板、交互、数据、系统、关于）。
+2. 设置窗口：一个控件绑定自己的路径，并且只归入六个分类中的一个（通用、外观、剪贴板、交互、数据、关于）。
 3. `TestSettingsModelAcceptsEveryVisiblePath`、`TestSettingsControlsEmitTheirOwnPath`、`TestEveryScalarSettingBelongsToOneCategory` 必须继续通过。
 4. 两份文案目录：`internal/i18n/locales/zh-CN.json` 与 `en-US.json`。
 
