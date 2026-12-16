@@ -131,6 +131,51 @@ func (s *historyState) clearSelection() {
 	s.preview.Set(presentation.HistoryPreview{})
 }
 
+func (s *historyState) selectedItem() (presentation.HistoryItem, bool) {
+	id := s.selectedID.Get()
+	for _, item := range s.items.Get() {
+		if item.ID == id {
+			return item, true
+		}
+	}
+	return presentation.HistoryItem{}, false
+}
+
+func (s *historyState) toggle(favorite bool) {
+	if s.model == nil {
+		return
+	}
+	id := s.selectedID.Get()
+	if id == "" {
+		return
+	}
+	s.notice.Set("")
+	ctx := s.ctx
+	go func() {
+		var err error
+		if favorite {
+			_, err = s.model.ToggleFavorite(ctx, id)
+		} else {
+			_, err = s.model.TogglePinned(ctx, id)
+		}
+		s.scope.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				slog.Error("update desktop history flag", "module", "desktopui.history", "error", err)
+				if favorite {
+					s.notice.Set(i18n.T(i18n.NoticeFavoriteFailed))
+				} else {
+					s.notice.Set(i18n.T(i18n.NoticePinFailed))
+				}
+				return
+			}
+			s.reload(s.scope)
+		})
+	}()
+}
+
 func (s *historyState) copyItem(cx *core.Scope, plain bool) {
 	if s.model == nil {
 		return
@@ -298,6 +343,33 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 					children = append(children, core.View{
 						Style:    core.Style{Direction: core.Row, Gap: 8},
 						Children: actions,
+					})
+					flagButton := func(testID string, favorite bool, onLabel, offLabel i18n.Key) core.Node {
+						return ui.Button{
+							TextFunc: func() string {
+								item, ok := state.selectedItem()
+								if ok {
+									flag := item.Pinned
+									if favorite {
+										flag = item.Favorite
+									}
+									if flag {
+										return i18n.T(onLabel)
+									}
+								}
+								return i18n.T(offLabel)
+							},
+							TestID:   testID,
+							Disabled: copyDisabled,
+							OnPress:  func() { state.toggle(favorite) },
+						}
+					}
+					children = append(children, core.View{
+						Style: core.Style{Direction: core.Row, Gap: 8},
+						Children: []core.Node{
+							flagButton("history-favorite", true, i18n.MenuUnfavorite, i18n.MenuFavorite),
+							flagButton("history-pin", false, i18n.MenuUnpin, i18n.MenuPin),
+						},
 					})
 				}
 				if state.notice.Get() != "" {

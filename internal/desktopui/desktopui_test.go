@@ -24,6 +24,8 @@ type fakeHistory struct {
 	previewedID string
 	copiedID    string
 	copyPlain   bool
+	favoriteTog int
+	pinnedTog   int
 }
 
 func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
@@ -55,6 +57,32 @@ func (f *fakeHistory) Copy(_ context.Context, id string, plain bool) error {
 	f.copiedID = id
 	f.copyPlain = plain
 	return nil
+}
+
+func (f *fakeHistory) ToggleFavorite(_ context.Context, id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.favoriteTog++
+	for i := range f.items {
+		if f.items[i].ID == id {
+			f.items[i].Favorite = !f.items[i].Favorite
+			return f.items[i].Favorite, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeHistory) TogglePinned(_ context.Context, id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pinnedTog++
+	for i := range f.items {
+		if f.items[i].ID == id {
+			f.items[i].Pinned = !f.items[i].Pinned
+			return f.items[i].Pinned, nil
+		}
+	}
+	return false, nil
 }
 
 func (f *fakeHistory) Updates() <-chan struct{} { return nil }
@@ -122,6 +150,16 @@ func TestShellShowsHistoryAndSettings(t *testing.T) {
 	history.mu.Unlock()
 	if !plain {
 		t.Fatal("plain copy was not requested")
+	}
+	app.Press("id:history-favorite")
+	app.WaitFor("text:"+i18n.T(i18n.MenuUnfavorite), 2*time.Second)
+	app.Press("id:history-pin")
+	app.WaitFor("text:"+i18n.T(i18n.MenuUnpin), 2*time.Second)
+	history.mu.Lock()
+	favoriteTog, pinnedTog := history.favoriteTog, history.pinnedTog
+	history.mu.Unlock()
+	if favoriteTog != 1 || pinnedTog != 1 {
+		t.Fatalf("toggles = (%d, %d), want (1, 1)", favoriteTog, pinnedTog)
 	}
 	app.Press("id:nav-settings")
 	app.WaitFor("id:settings-tab-general", 2*time.Second)

@@ -102,6 +102,14 @@ func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error 
 	return h.runtime.service.WriteItem(ctx, entry, plain)
 }
 
+func (h *windowsHistory) ToggleFavorite(ctx context.Context, id string) (bool, error) {
+	return h.db.ToggleFavorite(ctx, id)
+}
+
+func (h *windowsHistory) TogglePinned(ctx context.Context, id string) (bool, error) {
+	return h.db.TogglePinned(ctx, id)
+}
+
 func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
 	cfg := h.store.Snapshot().Clipboard
 	var favorite *bool

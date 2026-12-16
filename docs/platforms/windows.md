@@ -9,7 +9,7 @@
 - 不使用 WebView、React、Electron 或其他跨平台 UI 框架；不为 Windows 单独维护一套与 Linux 不同的视图代码。
 - 与 macOS 一样保持 `CGO_ENABLED=0`；确需例外时在本文件说明原因。
 - 当前阶段优先 Windows 核心功能：数据与设置 → 剪贴板管线 → 系统能力 → 更新与发布；Linux 只保留 UI 壳子。
-- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）；历史预览支持“复制 / 复制为纯文本”写回剪贴板并抑制自身写入。尚未接入粘贴注入、托盘、快捷键与更新。
+- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）；历史预览支持“复制 / 复制为纯文本”写回剪贴板并抑制自身写入，以及收藏/置顶标记持久化。尚未接入粘贴注入、删除/清空、托盘、快捷键与更新。
 
 ## 2. 目录与桥接边界
 

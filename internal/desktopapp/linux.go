@@ -26,6 +26,14 @@ func (placeholderHistory) Copy(context.Context, string, bool) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (placeholderHistory) ToggleFavorite(context.Context, string) (bool, error) {
+	return false, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (placeholderHistory) TogglePinned(context.Context, string) (bool, error) {
+	return false, i18n.Error(i18n.ShellUnavailable)
+}
+
 func (placeholderHistory) Updates() <-chan struct{} { return nil }
 
 func newPlatformRunner() (*runner, error) {

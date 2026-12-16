@@ -132,6 +132,27 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 		t.Fatalf("self write created extra row: %+v, %v", entries.Items, err)
 	}
 
+	if favorite, err := history.ToggleFavorite(ctx, page.Items[0].ID); err != nil || !favorite {
+		t.Fatalf("ToggleFavorite() = %v, %v", favorite, err)
+	}
+	if pinned, err := history.TogglePinned(ctx, page.Items[0].ID); err != nil || !pinned {
+		t.Fatalf("TogglePinned() = %v, %v", pinned, err)
+	}
+	reloaded, err := history.Preview(ctx, page.Items[0].ID)
+	if err != nil || !reloaded.Enabled {
+		t.Fatalf("Preview after flags = %+v, %v", reloaded, err)
+	}
+	stored, err := db.FindByID(ctx, page.Items[0].ID)
+	if err != nil || stored == nil || !stored.IsFavorite || !stored.IsPinned {
+		t.Fatalf("stored flags = %+v, %v", stored, err)
+	}
+	if favorite, err := history.ToggleFavorite(ctx, page.Items[0].ID); err != nil || favorite {
+		t.Fatalf("ToggleFavorite() off = %v, %v", favorite, err)
+	}
+	if pinned, err := history.TogglePinned(ctx, page.Items[0].ID); err != nil || pinned {
+		t.Fatalf("TogglePinned() off = %v, %v", pinned, err)
+	}
+
 	source.set(clipboard.Payload{Text: "second copy"}, clipboard.SourceApp{ID: "app2", Name: "App 2"})
 	captured, err = runtime.watcher.Poll(ctx)
 	if err != nil || !captured {

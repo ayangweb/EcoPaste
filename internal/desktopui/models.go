@@ -16,6 +16,8 @@ type HistoryModel interface {
 	Preview(ctx context.Context, id string) (presentation.HistoryPreview, error)
 	// Copy puts a stored item back on the clipboard, optionally as plain text.
 	Copy(ctx context.Context, id string, plain bool) error
+	ToggleFavorite(ctx context.Context, id string) (bool, error)
+	TogglePinned(ctx context.Context, id string) (bool, error)
 	// Updates wakes the list when stored history changes; nil disables it.
 	Updates() <-chan struct{}
 }
