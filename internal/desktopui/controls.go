@@ -29,7 +29,7 @@ func trimmedTile(symbol func() *kubai.Symbol, tint func(bool) core.Color, dark b
 }
 
 type iconButtonSpec struct {
-	symbol   func() *kubai.Symbol
+	icon     functionalIcon
 	label    func() string
 	testID   string
 	selected func() bool
@@ -38,16 +38,14 @@ type iconButtonSpec struct {
 	onPress  func()
 	size     core.Points
 	tooltip  func() string
-	variant  kubai.Variant
 }
 
-func kubaiIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
+func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 	size := spec.size
 	if size == 0 {
 		size = 28
 	}
 	colors := ui.ColorsOf(cx)
-	glyph := size * 0.64
 	btn := base.Button{
 		LabelFunc: spec.label,
 		Selected:  spec.selected,
@@ -82,7 +80,9 @@ func kubaiIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 				Pressed:    &core.Style{Background: pressed},
 			}
 		},
-		Children: []core.Node{kubai.Icon{Symbol: spec.symbol(), Size: glyph, Color: iconButtonColor(colors, spec), Variant: spec.variant}},
+		Children: []core.Node{ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
+			return iconButtonColor(colors, spec)
+		})},
 	}
 	if spec.tooltip == nil {
 		return btn
@@ -90,9 +90,9 @@ func kubaiIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 	return ui.Tooltip{TextFunc: spec.tooltip, Placement: core.PlaceBottom, Trigger: btn}
 }
 
-// kubaiMenuFace draws the trigger of a menu (Menus handle the presses and
+// panelMenuFace draws the trigger of a menu (Menus handle the presses and
 // accessibility on their wrapper, so the face must not be a button).
-func kubaiMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
+func panelMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 	size := spec.size
 	if size == 0 {
 		size = 28
@@ -125,7 +125,9 @@ func kubaiMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 				Expanded:   &core.Style{Background: hover},
 			}
 		},
-		Children: []core.Node{kubai.Icon{Symbol: spec.symbol(), Size: size * 0.64, Color: iconButtonColor(colors, spec), Variant: spec.variant}},
+		Children: []core.Node{ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
+			return iconButtonColor(colors, spec)
+		})},
 	}
 }
 
@@ -149,7 +151,7 @@ const (
 )
 
 type pillButtonSpec struct {
-	symbol   func() *kubai.Symbol
+	icon     func(core.Color) core.Node
 	text     func() string
 	testID   string
 	variant  pillVariant
@@ -158,7 +160,19 @@ type pillButtonSpec struct {
 	onPress  func()
 }
 
-func kubaiPillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
+func functionalPillIcon(icon functionalIcon) func(core.Color) core.Node {
+	return func(color core.Color) core.Node {
+		return ui.IconOf(icon, panelPillIconSize, func() core.Color { return color })
+	}
+}
+
+func kubaiPillIcon(symbol func() *kubai.Symbol) func(core.Color) core.Node {
+	return func(color core.Color) core.Node {
+		return kubai.Icon{Symbol: symbol(), Size: panelPillIconSize, Color: color}
+	}
+}
+
+func pillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
 	var fg, rest, hover, pressed, border core.Color
 	switch spec.variant {
@@ -190,8 +204,8 @@ func kubaiPillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 		pressed = ui.Alpha(colors.Accent(), 0.25)
 	}
 	var children []core.Node
-	if spec.symbol != nil {
-		children = append(children, kubai.Icon{Symbol: spec.symbol(), Size: 15, Color: fg})
+	if spec.icon != nil {
+		children = append(children, spec.icon(fg))
 	}
 	children = append(children, core.Text{
 		ContentFunc: spec.text,
@@ -241,7 +255,7 @@ func borderWidthFor(v pillVariant) core.Points {
 }
 
 type segmentButtonSpec struct {
-	symbol   func() *kubai.Symbol
+	icon     functionalIcon
 	dot      func() core.Color
 	text     func() string
 	label    func() string
@@ -305,8 +319,8 @@ func segmentLeading(spec segmentButtonSpec, fg core.Color) core.Node {
 			},
 		}
 	}
-	if spec.symbol == nil {
+	if spec.icon == nil {
 		return core.View{}
 	}
-	return kubai.Icon{Symbol: spec.symbol(), Size: 14, Color: fg}
+	return ui.IconOf(spec.icon, panelNavIconSize, func() core.Color { return fg })
 }

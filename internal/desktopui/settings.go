@@ -558,8 +558,8 @@ func dataSettings(cx *core.Scope, values presentation.SettingsValues, output ui.
 					LeadingWidth: 24,
 					Title:        i18n.T(i18n.SettingsDataDir),
 					Detail:       dir,
-					Control: kubaiPillButton(cx, pillButtonSpec{
-						symbol:   kubai.FolderOpen,
+					Control: pillButton(cx, pillButtonSpec{
+						icon:     kubaiPillIcon(kubai.FolderOpen),
 						text:     func() string { return i18n.T(i18n.ShellOpenDataFolder) },
 						testID:   "settings-open-data-dir",
 						variant:  pillBordered,

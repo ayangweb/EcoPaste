@@ -2,7 +2,6 @@ package desktopui
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -134,14 +133,14 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 		},
 		Children: []core.Node{
 			segmentedButton(cx, segmentButtonSpec{
-				symbol:   kubai.Clipboard,
+				icon:     iconClipboard,
 				text:     allLabel,
 				testID:   "capsule-all",
 				selected: func() bool { return !state.favoriteOnly.Get() && state.groupID.Get() == "" },
 				onPress:  func() { state.setCollection("", false) },
 			}),
 			segmentedButton(cx, segmentButtonSpec{
-				symbol:   kubai.Star,
+				icon:     iconStar,
 				text:     favLabel,
 				testID:   "capsule-favorite",
 				selected: func() bool { return state.favoriteOnly.Get() },
@@ -181,19 +180,19 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 					Width: core.Pt(16), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
 				},
 				PointerEvents: core.PointerEventsNone,
-				Children:      []core.Node{kubai.Icon{Symbol: kubai.Search(), Size: 15, Color: colors.Muted()}},
+				Children:      []core.Node{ui.Icon(iconSearch, 15, colors.Muted)},
 			},
 			core.Show{
 				When: func() bool { return state.query.Get() != "" },
 				Then: func(*core.Scope) core.Node {
 					return core.View{
 						Style: core.Style{Position: core.Absolute, Right: core.Pt(2), Top: core.Pt(2)},
-						Children: []core.Node{kubaiIconButton(cx, iconButtonSpec{
-							symbol:  kubai.CircleX,
+						Children: []core.Node{panelIconButton(cx, iconButtonSpec{
+							icon:    iconCircleX,
 							label:   func() string { return i18n.T(i18n.CommonCancel) },
 							testID:  "history-search-clear",
 							size:    24,
-							variant: kubai.VariantSoft,
+							tint:    func() core.Color { return colors.Muted() },
 							onPress: func() { state.setQuery("") },
 						})},
 					}
@@ -213,6 +212,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		spec := spec
 		filterItems = append(filterItems, ui.MenuItem{
 			TextFunc: spec.label,
+			Icon:     spec.menuIcon,
 			Checked:  func() bool { return state.filter.Get() == spec.value },
 			TestID:   "filter-" + filterName(spec.value),
 			OnSelect: func() { state.setFilter(spec.value) },
@@ -221,8 +221,8 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	filterMenu := ui.Menu{
 		Open:         func() bool { return state.filterMenuOpen.Get() },
 		OnOpenChange: func(open bool, _ base.Reason) { state.filterMenuOpen.Set(open) },
-		Face: kubaiMenuFace(cx, iconButtonSpec{
-			symbol:   kubai.Sliders,
+		Face: panelMenuFace(cx, iconButtonSpec{
+			icon:     iconFilter,
 			selected: filterActive,
 			tint:     func() core.Color { return filterIconColor(colors, filterActive()) },
 		}),
@@ -236,12 +236,12 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	var tools []core.Node
 	tools = append(tools, filterMenu)
 	if !state.model.ReadOnly {
-		tools = append(tools, kubaiIconButton(cx, iconButtonSpec{
-			symbol: func() *kubai.Symbol {
+		tools = append(tools, panelIconButton(cx, iconButtonSpec{
+			icon: func() *core.SVG {
 				if state.pinned.Get() {
-					return kubai.PinOff()
+					return iconPinFilled()
 				}
-				return kubai.Pin()
+				return iconPin()
 			},
 			label:    func() string { return pinLabel(state.pinned.Get()) },
 			tooltip:  func() string { return pinLabel(state.pinned.Get()) },
@@ -249,8 +249,8 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 			testID:   "history-pin-window",
 			onPress:  func() { state.pinned.Set(!state.pinned.Get()) },
 		}))
-		tools = append(tools, kubaiIconButton(cx, iconButtonSpec{
-			symbol:   kubai.Trash,
+		tools = append(tools, panelIconButton(cx, iconButtonSpec{
+			icon:     iconTrash,
 			label:    func() string { return i18n.T(i18n.PanelClearHistory) },
 			tooltip:  func() string { return i18n.T(i18n.PanelClearHistory) },
 			tint:     func() core.Color { return colors.Danger() },
@@ -260,8 +260,8 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		}))
 	}
 	if state.model.OpenSettings != nil {
-		tools = append(tools, kubaiIconButton(cx, iconButtonSpec{
-			symbol:  kubai.Settings,
+		tools = append(tools, panelIconButton(cx, iconButtonSpec{
+			icon:    iconSettings,
 			label:   func() string { return i18n.T(i18n.SettingsWindowTitle) },
 			tooltip: func() string { return i18n.T(i18n.SettingsWindowTitle) },
 			testID:  "history-open-settings",

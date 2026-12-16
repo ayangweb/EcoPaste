@@ -34,23 +34,24 @@ func settingsTabID(tab settingsTab) string {
 }
 
 type filterSpec struct {
-	value string
-	icon  func() *kubai.Symbol
-	tint  func(bool) core.Color
-	label func() string
+	value    string
+	icon     func() *kubai.Symbol
+	menuIcon functionalIcon
+	tint     func(bool) core.Color
+	label    func() string
 }
 
 func filterSpecs() []filterSpec {
 	return []filterSpec{
-		{value: "", icon: kubai.Clipboard, tint: neutralTint, label: func() string { return i18n.T(i18n.PanelAll) }},
-		{value: "text", icon: kubai.FileText, tint: blueTint, label: func() string { return i18n.T(i18n.PanelTextCategory) }},
-		{value: "image", icon: kubai.Image, tint: orangeTint, label: func() string { return i18n.T(i18n.PanelImageCategory) }},
-		{value: "files", icon: kubai.Folders, tint: tealTint, label: func() string { return i18n.T(i18n.PanelFilesCategory) }},
-		{value: "url", icon: kubai.Link, tint: purpleTint, label: func() string { return presentation.TypeName("text", "url") }},
-		{value: "email", icon: kubai.Mail, tint: greenTint, label: func() string { return presentation.TypeName("text", "email") }},
-		{value: "color", icon: kubai.Palette, tint: pinkTint, label: func() string { return presentation.TypeName("text", "color") }},
-		{value: "path", icon: kubai.FolderOpen, tint: amberTint, label: func() string { return presentation.TypeName("text", "path") }},
-		{value: "favorite", icon: kubai.Star, tint: starTint, label: func() string { return i18n.T(i18n.PanelFavorites) }},
+		{value: "", icon: kubai.Clipboard, menuIcon: iconClipboard, tint: neutralTint, label: func() string { return i18n.T(i18n.PanelAll) }},
+		{value: "text", icon: kubai.FileText, menuIcon: iconFileText, tint: blueTint, label: func() string { return i18n.T(i18n.PanelTextCategory) }},
+		{value: "image", icon: kubai.Image, menuIcon: iconPhoto, tint: orangeTint, label: func() string { return i18n.T(i18n.PanelImageCategory) }},
+		{value: "files", icon: kubai.Folders, menuIcon: iconFiles, tint: tealTint, label: func() string { return i18n.T(i18n.PanelFilesCategory) }},
+		{value: "url", icon: kubai.Link, menuIcon: iconExternalLink, tint: purpleTint, label: func() string { return presentation.TypeName("text", "url") }},
+		{value: "email", icon: kubai.Mail, menuIcon: iconMail, tint: greenTint, label: func() string { return presentation.TypeName("text", "email") }},
+		{value: "color", icon: kubai.Palette, menuIcon: iconPalette, tint: pinkTint, label: func() string { return presentation.TypeName("text", "color") }},
+		{value: "path", icon: kubai.FolderOpen, menuIcon: iconFolderOpen, tint: amberTint, label: func() string { return presentation.TypeName("text", "path") }},
+		{value: "favorite", icon: kubai.Star, menuIcon: iconStar, tint: starTint, label: func() string { return i18n.T(i18n.PanelFavorites) }},
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -193,9 +192,8 @@ func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 			},
 		})
 	}
-	trigger := kubaiMenuFace(cx, iconButtonSpec{
-		symbol:   kubai.Keyboard,
-		variant:  kubai.VariantSoft,
+	trigger := panelMenuFace(cx, iconButtonSpec{
+		icon:     iconKeyboard,
 		selected: func() bool { return state.shortcutHelpOpen.Get() },
 		size:     26,
 	})

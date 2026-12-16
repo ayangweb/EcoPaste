@@ -139,10 +139,10 @@ func historyRow(cx *core.Scope, item presentation.HistoryRow) core.Node {
 
 	var marks []core.Node
 	if item.Favorite {
-		marks = append(marks, kubai.Icon{Symbol: kubai.Star(), Size: 15, Color: starTint(dark)})
+		marks = append(marks, ui.Icon(iconStarFilled, 15, func() core.Color { return starTint(dark) }))
 	}
 	if item.Pinned {
-		marks = append(marks, kubai.Icon{Symbol: kubai.Pin(), Size: 15, Color: colors.Accent()})
+		marks = append(marks, ui.Icon(iconPinFilled, 15, colors.Accent))
 	}
 	children := []core.Node{
 		leading,

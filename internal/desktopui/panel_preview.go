@@ -48,11 +48,11 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 								}},
 							},
 						},
-						kubaiIconButton(cx, iconButtonSpec{
-							symbol:  kubai.CircleX,
+						panelIconButton(cx, iconButtonSpec{
+							icon:    iconX,
 							label:   func() string { return i18n.T(i18n.PanelShortcutClose) },
 							testID:  "history-preview-close",
-							variant: kubai.VariantSoft,
+							tint:    func() core.Color { return colors.Muted() },
 							onPress: func() { state.previewOpen.Set(false) },
 						}),
 					},
@@ -109,16 +109,16 @@ func previewActions(cx *core.Scope, state *panelState, item presentation.History
 	disabled := func() bool { return state.selectedID.Get() == "" }
 	var actions []core.Node
 	actions = append(actions,
-		kubaiPillButton(cx, pillButtonSpec{
-			symbol:   kubai.ClipboardCheck,
+		pillButton(cx, pillButtonSpec{
+			icon:     functionalPillIcon(iconClipboard),
 			text:     func() string { return i18n.T(i18n.MenuPaste) },
 			testID:   "history-paste",
 			variant:  pillAccent,
 			disabled: disabled,
 			onPress:  state.pasteItem,
 		}),
-		kubaiPillButton(cx, pillButtonSpec{
-			symbol:   kubai.Copy,
+		pillButton(cx, pillButtonSpec{
+			icon:     functionalPillIcon(iconCopy),
 			text:     func() string { return i18n.T(i18n.MenuCopy) },
 			testID:   "history-copy",
 			variant:  pillBordered,
@@ -127,8 +127,8 @@ func previewActions(cx *core.Scope, state *panelState, item presentation.History
 		}),
 	)
 	if value.Kind == "text" {
-		actions = append(actions, kubaiPillButton(cx, pillButtonSpec{
-			symbol:   kubai.FileText,
+		actions = append(actions, pillButton(cx, pillButtonSpec{
+			icon:     functionalPillIcon(iconFileText),
 			text:     func() string { return i18n.T(i18n.MenuCopyPlain) },
 			testID:   "history-copy-plain",
 			variant:  pillGhost,
@@ -148,9 +148,17 @@ func previewActions(cx *core.Scope, state *panelState, item presentation.History
 		}
 		return i18n.T(i18n.MenuPin)
 	}
+	favoriteIcon := iconStar
+	if item.Favorite {
+		favoriteIcon = iconStarFilled
+	}
+	pinIcon := iconPin
+	if item.Pinned {
+		pinIcon = iconPinFilled
+	}
 	actions = append(actions,
-		kubaiPillButton(cx, pillButtonSpec{
-			symbol:   kubai.Star,
+		pillButton(cx, pillButtonSpec{
+			icon:     functionalPillIcon(favoriteIcon),
 			text:     favText,
 			testID:   "history-favorite",
 			variant:  pillGhost,
@@ -158,8 +166,8 @@ func previewActions(cx *core.Scope, state *panelState, item presentation.History
 			disabled: disabled,
 			onPress:  func() { state.toggle(true) },
 		}),
-		kubaiPillButton(cx, pillButtonSpec{
-			symbol:   kubai.Pin,
+		pillButton(cx, pillButtonSpec{
+			icon:     functionalPillIcon(pinIcon),
 			text:     pinText,
 			testID:   "history-pin",
 			variant:  pillGhost,
@@ -167,8 +175,8 @@ func previewActions(cx *core.Scope, state *panelState, item presentation.History
 			disabled: disabled,
 			onPress:  func() { state.toggle(false) },
 		}),
-		kubaiPillButton(cx, pillButtonSpec{
-			symbol:   kubai.Trash,
+		pillButton(cx, pillButtonSpec{
+			icon:     functionalPillIcon(iconTrash),
 			text:     func() string { return i18n.T(i18n.CommonDelete) },
 			testID:   "history-delete",
 			variant:  pillDanger,
@@ -255,7 +263,7 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 		return core.View{
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6},
 			Children: []core.Node{
-				kubai.Icon{Symbol: kubai.Clipboard(), Size: 14, Color: c.Muted()},
+				ui.Icon(iconClipboard, 14, c.Muted),
 				core.Text{
 					ContentFunc: func() string {
 						if state.total.Get() > 0 {

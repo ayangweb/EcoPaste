@@ -3,7 +3,6 @@ package desktopui
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
-	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -28,46 +27,49 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 }
 
 func historyRowMenu(cx *core.Scope, state *panelState, item presentation.HistoryRow) []core.Node {
-	colors := ui.ColorsOf(cx)
 	favoriteLabel := i18n.T(i18n.MenuFavorite)
+	favoriteIcon := iconStar
 	if item.Favorite {
 		favoriteLabel = i18n.T(i18n.MenuUnfavorite)
+		favoriteIcon = iconStarFilled
 	}
 	pinLabel := i18n.T(i18n.MenuPin)
+	pinIcon := iconPin
 	if item.Pinned {
 		pinLabel = i18n.T(i18n.MenuUnpin)
+		pinIcon = iconPinFilled
 	}
 	children := []core.Node{
 		ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.MenuPaste) },
-			Leading:  kubai.Icon{Symbol: kubai.Clipboard(), Size: 14, Color: colors.Muted()},
+			Icon:     iconClipboard,
 			TestID:   "row-menu-paste",
 			OnSelect: func() { state.pasteItem() },
 		},
 		ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.MenuCopy) },
-			Leading:  kubai.Icon{Symbol: kubai.Copy(), Size: 14, Color: colors.Muted()},
+			Icon:     iconCopy,
 			Shortcut: "mod+c",
 			TestID:   "row-menu-copy",
 			OnSelect: func() { state.copyItem(false) },
 		},
 		ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.MenuCopyPlain) },
-			Leading:  kubai.Icon{Symbol: kubai.Copy(), Size: 14, Color: colors.Muted()},
+			Icon:     iconFileText,
 			TestID:   "row-menu-copy-plain",
 			OnSelect: func() { state.copyItem(true) },
 		},
 		ui.MenuSeparator{},
 		ui.MenuItem{
 			Text:     favoriteLabel,
-			Leading:  kubai.Icon{Symbol: kubai.Star(), Size: 14, Color: colors.Muted()},
+			Icon:     favoriteIcon,
 			Shortcut: "mod+d",
 			TestID:   "row-menu-favorite",
 			OnSelect: func() { state.toggle(true) },
 		},
 		ui.MenuItem{
 			Text:     pinLabel,
-			Leading:  kubai.Icon{Symbol: kubai.Pin(), Size: 14, Color: colors.Muted()},
+			Icon:     pinIcon,
 			Shortcut: "mod+t",
 			TestID:   "row-menu-pin",
 			OnSelect: func() { state.toggle(false) },
@@ -76,7 +78,7 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 		ui.MenuSeparator{},
 		ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
-			Leading:  kubai.Icon{Symbol: kubai.Trash(), Size: 14, Color: colors.Danger()},
+			Icon:     iconTrash,
 			Shortcut: "delete",
 			Variant:  ui.MenuItemDanger,
 			Disabled: func() bool { return !item.CanDelete },
@@ -108,6 +110,7 @@ func moveToGroupMenu(cx *core.Scope, state *panelState, item presentation.Histor
 	return ui.Submenu{
 		TextFunc: func() string { return i18n.T(i18n.MenuMoveToGroup) },
 		Key:      "row-move-group",
+		Icon:     iconFolder,
 		Children: children,
 		TestID:   "row-menu-move-group",
 	}

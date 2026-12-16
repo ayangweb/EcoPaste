@@ -5,7 +5,6 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
-	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -133,9 +132,9 @@ func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.
 		})
 	}
 	return ui.Menu{
-		Face: kubaiMenuFace(cx, iconButtonSpec{
-			symbol: kubai.MoreHorizontal,
-			size:   panelCapsuleActionSize,
+		Face: panelMenuFace(cx, iconButtonSpec{
+			icon: iconDots,
+			size: panelCapsuleActionSize,
 		}),
 		Placement: core.PlaceBottom,
 		Align:     core.AlignEnd,
@@ -146,7 +145,6 @@ func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.
 }
 
 func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOption) core.Node {
-	colors := ui.ColorsOf(cx)
 	selected := func() bool { return state.groupID.Get() == group.ID }
 	button := segmentedButton(cx, segmentButtonSpec{
 		dot:      func() core.Color { return ui.Alpha(core.RGB(groupDotHex), 1) },
@@ -162,13 +160,13 @@ func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOpt
 		Children: []core.Node{
 			ui.MenuItem{
 				TextFunc: func() string { return i18n.T(i18n.PanelRenameGroup) },
-				Leading:  kubai.Icon{Symbol: kubai.Pencil(), Size: 14, Color: colors.Muted()},
+				Icon:     iconPencil,
 				TestID:   "group-rename-" + group.ID,
 				OnSelect: func() { state.openRenameGroup(group) },
 			},
 			ui.MenuItem{
 				TextFunc: func() string { return i18n.T(i18n.PanelDeleteGroup) },
-				Leading:  kubai.Icon{Symbol: kubai.Trash(), Size: 14, Color: colors.Danger()},
+				Icon:     iconTrash,
 				Variant:  ui.MenuItemDanger,
 				TestID:   "group-delete-" + group.ID,
 				OnSelect: func() { state.openDeleteGroup(group) },
@@ -235,7 +233,7 @@ func panelGroupPopover(cx *core.Scope, state *panelState) core.Node {
 				Width:   core.Pt(260),
 			})
 		},
-		Trigger: kubai.Icon{Symbol: kubai.CirclePlus(), Size: 16, Color: colors.Muted()},
+		Trigger: ui.Icon(iconPlus, panelNavIconSize, colors.Muted),
 		Children: []core.Node{
 			core.Text{
 				ContentFunc: func() string {
