@@ -16,6 +16,7 @@ Thanks for taking the time to improve EcoPaste. It is a native macOS clipboard m
 - Xcode Command Line Tools (`xcode-select --install`).
 - Go matching `go.mod` — currently **1.27.5 or newer**.
 - NSGo CLI pinned to the same version as `go.mod` — currently **v0.6.0**.
+- Task (go-task) — currently **v3.55.0**.
 - No CGO: every command runs with `CGO_ENABLED=0`.
 
 ## Local development
@@ -25,15 +26,18 @@ git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
 CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
-make help        # list every target
-make dev         # run the app with the development identity
-make build-dev   # build build/dev/EcoPaste.app
+task help        # list every task
+task dev         # run the app with the development identity
+task build-dev   # build build/dev/EcoPaste.app
 ```
+
+Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` installation is required and the same commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` still need macOS tooling and the NSGo CLI.
 
 A development run uses bundle ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev`. It refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
 
-`make build` builds the release identity. Keep it for release verification; daily work belongs on `make dev` or `make build-dev`.
+`task build` builds the release identity. Keep it for release verification; daily work belongs on `task dev` or `task build-dev`.
 
 ## Project layout
 
@@ -109,12 +113,12 @@ Run the checks that match your change before asking for review.
 
 | Change | Command |
 | --- | --- |
-| Any Go change | `make fmt`, `make vet`, `make test` |
-| Concurrency, watcher, database workers | `make race` |
-| NSGo views, windows, packaging | `make check`, `nsgo test cmd/ecopaste`, `make build-dev` |
-| Settings, i18n, Changelog | `make verify`, `make changelog` |
+| Any Go change | `task fmt`, `task vet`, `task test` |
+| Concurrency, watcher, database workers | `task race` |
+| NSGo views, windows, packaging | `task check`, `nsgo test cmd/ecopaste`, `task build-dev` |
+| Settings, i18n, Changelog | `task verify`, `task changelog` |
 
-`make verify` is the standard pre-commit gate: bilingual Changelog, `gofmt`, `go vet`, `go test`. CI runs the same checks plus `nsgo check` and a development build.
+`task verify` is the standard pre-commit gate: bilingual Changelog, `gofmt`, `go vet`, `go test`. CI runs the same checks plus `nsgo check` and a development build.
 
 Formatting is not negotiable — `gofmt -l` must print nothing.
 
@@ -151,13 +155,13 @@ State what you actually verified, and what you did not, in the pull request.
 - Only `feat`, `fix`, `perf` and `revert` are recorded. `docs`, `chore`, `test` and internal refactors stay out.
 - Section order is fixed: `✨ Features`, `🐛 Bug Fixes`, `⚡️ Performance`, `⏪ Reverts`, `⚠️ Upgrade Notice`. Chinese uses the existing mapped titles (`✨ 新功能`, `🐛 问题修复`, `⚡️ 性能优化`, `⏪ 回退`, `⚠️ 升级说明`).
 - Keep the release status as `Unreleased` / `未发布` until the release is tagged, then replace it with the date in both files.
-- Run `python3 scripts/check-changelog-sync.py` (or `make changelog`) after editing either file.
+- Run `task changelog` after editing either file.
 
 ## Release process (maintainers)
 
 1. Set `version` and `build_number` together in `cmd/ecopaste/nsgo.yaml`.
 2. Update both Changelogs: move the version status from `Unreleased` / `未发布` to the release date.
-3. Run `make verify`.
+3. Run `task verify`.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
    - builds Apple Silicon and Intel DMGs,
@@ -170,8 +174,8 @@ State what you actually verified, and what you did not, in the pull request.
 ## Pull request checklist
 
 - [ ] The change is scoped to one feature or fix and respects the macOS-only, native-UI boundaries.
-- [ ] `make verify` passes; `make race` added for concurrency, watcher or database changes.
-- [ ] `make check` and `make build-dev` pass for view, window or packaging changes.
+- [ ] `task verify` passes; `task race` added for concurrency, watcher or database changes.
+- [ ] `task check` and `task build-dev` pass for view, window or packaging changes.
 - [ ] New or changed strings exist in both `zh-CN.json` and `en-US.json`.
 - [ ] New settings fields are wired end to end: model, default, validation, UI control, category and tests.
 - [ ] The affected paths were exercised manually on a real Mac, and untested paths are called out.

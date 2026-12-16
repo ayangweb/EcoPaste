@@ -33,20 +33,17 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Install Task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
+
       - name: Install NSGo
         run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
 
-      - name: Check formatting
-        run: test -z "$(gofmt -l $(git ls-files --cached --others --exclude-standard '*.go'))"
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test ./...
+      - name: Verify
+        run: task verify
 
       - name: NSGo check
-        run: nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
+        run: task check
 
       - name: Check release version
         run: |

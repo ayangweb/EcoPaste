@@ -1,0 +1,201 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const (
+	englishChangelog = `# Changelog
+
+## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (Unreleased)
+
+### ✨ Features
+
+- Add cross-platform task runner ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234))
+`
+
+	chineseChangelog = `# Changelog
+
+## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (未发布)
+
+### ✨ 新功能
+
+- 添加跨平台任务入口 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234))
+`
+)
+
+func TestRepositoryChangelogsSynchronized(t *testing.T) {
+	root := filepath.Join("..", "..")
+	source, err := parseReleases(filepath.Join(root, "CHANGELOG.md"))
+	if err != nil {
+		t.Fatalf("parse English changelog: %v", err)
+	}
+	target, err := parseReleases(filepath.Join(root, "CHANGELOG.zh-CN.md"))
+	if err != nil {
+		t.Fatalf("parse Chinese changelog: %v", err)
+	}
+
+	issues := validateReleaseOrder(source, target)
+	for _, item := range source {
+		sourceRelease, err := findRelease(source, item.version)
+		if err != nil {
+			t.Fatalf("find English release %s: %v", item.version, err)
+		}
+		targetRelease, err := findRelease(target, item.version)
+		if err != nil {
+			t.Fatalf("find Chinese release %s: %v", item.version, err)
+		}
+		issues = append(issues, validateRelease(sourceRelease, targetRelease)...)
+	}
+	if len(issues) > 0 {
+		t.Fatalf("changelog issues:\n%s", strings.Join(issues, "\n"))
+	}
+}
+
+func TestValidateReleaseAcceptsSynchronizedPair(t *testing.T) {
+	dir := t.TempDir()
+	writeChangelogPair(t, dir, englishChangelog, chineseChangelog)
+
+	if issues := validateChangelogDir(t, dir); len(issues) > 0 {
+		t.Fatalf("unexpected issues:\n%s", strings.Join(issues, "\n"))
+	}
+}
+
+func TestValidateReleaseDetectsDifferences(t *testing.T) {
+	tests := []struct {
+		name  string
+		zh    string
+		wants string
+	}{
+		{
+			name: "markdown link differs",
+			zh: strings.Replace(
+				chineseChangelog,
+				"commit/abc1234",
+				"commit/def5678",
+				1,
+			),
+			wants: "Markdown links differ",
+		},
+		{
+			name: "section heading differs",
+			zh: strings.Replace(
+				chineseChangelog,
+				"### ✨ 新功能",
+				"### ✨ 功能",
+				1,
+			),
+			wants: "expected heading",
+		},
+		{
+			name:  "section count differs",
+			zh:    chineseChangelog + "\n### ⏪ 回退\n\n- 回退某项改动\n",
+			wants: "section count differs",
+		},
+		{
+			name: "status differs",
+			zh: strings.Replace(
+				chineseChangelog,
+				"(未发布)",
+				"(2026-12-16)",
+				1,
+			),
+			wants: "release status differs",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeChangelogPair(t, dir, englishChangelog, test.zh)
+
+			issues := validateChangelogDir(t, dir)
+			if !strings.Contains(strings.Join(issues, "\n"), test.wants) {
+				t.Fatalf("expected %q in issues, got:\n%s", test.wants, strings.Join(issues, "\n"))
+			}
+		})
+	}
+}
+
+func TestParseReleasesMissingFile(t *testing.T) {
+	_, err := parseReleases(filepath.Join(t.TempDir(), "CHANGELOG.md"))
+	if err == nil || !strings.Contains(err.Error(), "missing changelog") {
+		t.Fatalf("expected missing changelog error, got %v", err)
+	}
+}
+
+func TestValidateReleaseOrder(t *testing.T) {
+	source := []changelogRelease{{version: "2.0.0"}, {version: "1.0.0"}}
+	target := []changelogRelease{{version: "1.0.0"}, {version: "2.0.0"}}
+
+	issues := validateReleaseOrder(source, target)
+	if len(issues) != 1 || !strings.Contains(issues[0], "release order differs") {
+		t.Fatalf("unexpected issues: %v", issues)
+	}
+}
+
+func TestParseVersionFlag(t *testing.T) {
+	tests := []struct {
+		args    []string
+		version string
+		wantErr bool
+	}{
+		{args: nil, version: ""},
+		{args: []string{"--version", "2.0.0"}, version: "2.0.0"},
+		{args: []string{"--version=2.0.0"}, version: "2.0.0"},
+		{args: []string{"-version=2.0.0"}, version: "2.0.0"},
+		{args: []string{"--version"}, wantErr: true},
+		{args: []string{"--version="}, wantErr: true},
+		{args: []string{"unexpected"}, wantErr: true},
+	}
+
+	for _, test := range tests {
+		version, err := parseVersionFlag(test.args)
+		if test.wantErr {
+			if err == nil {
+				t.Fatalf("parseVersionFlag(%v) expected error", test.args)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("parseVersionFlag(%v): %v", test.args, err)
+		}
+		if version != test.version {
+			t.Fatalf("parseVersionFlag(%v) = %q, want %q", test.args, version, test.version)
+		}
+	}
+}
+
+func writeChangelogPair(t *testing.T, dir, english, chinese string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "CHANGELOG.md"), []byte(english), 0o644); err != nil {
+		t.Fatalf("write English changelog: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "CHANGELOG.zh-CN.md"), []byte(chinese), 0o644); err != nil {
+		t.Fatalf("write Chinese changelog: %v", err)
+	}
+}
+
+func validateChangelogDir(t *testing.T, dir string) []string {
+	t.Helper()
+	source, err := parseReleases(filepath.Join(dir, "CHANGELOG.md"))
+	if err != nil {
+		t.Fatalf("parse English changelog: %v", err)
+	}
+	target, err := parseReleases(filepath.Join(dir, "CHANGELOG.zh-CN.md"))
+	if err != nil {
+		t.Fatalf("parse Chinese changelog: %v", err)
+	}
+
+	issues := validateReleaseOrder(source, target)
+	if len(source) != len(target) {
+		return issues
+	}
+	for index := range source {
+		issues = append(issues, validateRelease(source[index], target[index])...)
+	}
+	return issues
+}

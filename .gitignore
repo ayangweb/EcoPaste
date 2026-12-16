@@ -11,3 +11,4 @@ coverage.out
 # Local editor settings
 .idea/
 .vscode/
+.winc/
