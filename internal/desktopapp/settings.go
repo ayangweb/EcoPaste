@@ -34,6 +34,7 @@ type desktopSettings struct {
 	dataDir      string
 	onAppearance func(theme, language string)
 	onTrayIcon   func(visible bool)
+	onAutoStart  func(enabled bool, persist func() error) error
 }
 
 func (s *desktopSettings) Load() presentation.SettingsValues {
@@ -59,6 +60,16 @@ func (s *desktopSettings) Apply(path string, value any) error {
 		node = next
 	}
 	node[keys[len(keys)-1]] = value
+	if path == "general.autoStart" && s.onAutoStart != nil {
+		enabled, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), path)
+		}
+		return s.onAutoStart(enabled, func() error {
+			_, err := s.store.Update(patch)
+			return err
+		})
+	}
 	if _, err := s.store.Update(patch); err != nil {
 		return err
 	}

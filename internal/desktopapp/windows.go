@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/autostart"
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
@@ -78,6 +79,9 @@ func newPlatformRunner() (*runner, error) {
 		},
 	}
 	current.onApp = func(app *core.Scope, navigate func(string)) {
+		loginItem := autostart.New(app)
+		loginItem.SyncAsync(store)
+		config.onAutoStart = loginItem.ApplySetting
 		window := app.MainWindow()
 		if window != nil {
 			history.onHide = func() {
