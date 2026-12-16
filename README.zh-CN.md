@@ -3,16 +3,24 @@
 </div>
 
 <div align="center">
-  <a href="./README.md">English</a> | 简体中文
-  <br><br>
-  <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="macOS" src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" /></a>
-  <br><br>
-  <a href="https://github.com/ayangweb/EcoPaste/blob/master/LICENSE"><img alt="License Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-2EA043?style=flat-square" /></a> <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ayangweb/EcoPaste?style=flat-square&color=2F6FEB&label=release" /></a> <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ayangweb/EcoPaste/total?style=flat-square&color=0E8A8A&label=downloads" /></a>
-  <!--
-  Windows 和 Linux 支持后再启用以下徽标：
-  <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" /></a>
-  <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" /></a>
-  -->
+  <p>
+    <a href="./README.md">English</a> | 简体中文
+  </p>
+
+  <div>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="macOS" src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" /></a>
+    <!--
+    Windows 和 Linux 支持后再启用以下徽标：
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" /></a>
+    -->
+  </div>
+
+  <p>
+    <a href="https://github.com/ayangweb/EcoPaste/blob/master/LICENSE"><img alt="License Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-2EA043?style=flat-square" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ayangweb/EcoPaste?style=flat-square&color=2F6FEB&label=release" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ayangweb/EcoPaste/total?style=flat-square&color=0E8A8A&label=downloads" /></a>
+  </p>
 </div>
 
 ## 简介
