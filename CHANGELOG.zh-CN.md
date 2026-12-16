@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (未发布)
+
+### ✨ 新功能
+
+* 新增「多格式同时保留」采集设置 ([94326b18](https://github.com/ayangweb/EcoPaste/commit/94326b18c179fdcb820aada4c2378880613aae9c))
+
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
 EcoPaste 2.0.0 是一次彻底重写：应用现在是使用 Go、NSGo 与 AppKit 开发的原生 macOS 程序。采集、搜索、预览与粘贴的主流程保持不变，变化集中在界面呈现、渲染方式与系统集成。
