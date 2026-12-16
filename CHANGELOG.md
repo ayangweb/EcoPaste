@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (Unreleased)
+
+### ✨ Features
+
+* Offer dragged text as a text file ([710ac8a4](https://github.com/ayangweb/EcoPaste/commit/710ac8a4eb69c5840836664ab8cf39fa175eecd7))
+
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
 EcoPaste 2.0.0 is a ground-up rewrite as a native macOS app built with Go, NSGo and AppKit. The core clipboard workflow is unchanged; the interface, rendering and system integration are new.
