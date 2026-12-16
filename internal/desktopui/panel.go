@@ -10,10 +10,12 @@ import (
 
 type panelState struct {
 	*historyState
-	model          Model
-	previewOpen    *core.Signal[bool]
-	filterMenuOpen *core.Signal[bool]
-	pinned         *core.Signal[bool]
+	model            Model
+	previewOpen      *core.Signal[bool]
+	filterMenuOpen   *core.Signal[bool]
+	shortcutHelpOpen *core.Signal[bool]
+	pinned           *core.Signal[bool]
+	searchRef        *core.Ref
 }
 
 func newPanelState(cx *core.Scope, model Model) *panelState {
@@ -22,11 +24,13 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		pinned = core.NewSignal(cx, false)
 	}
 	return &panelState{
-		historyState:   newHistoryState(cx, model.History),
-		model:          model,
-		previewOpen:    core.NewSignal(cx, false),
-		filterMenuOpen: core.NewSignal(cx, false),
-		pinned:         pinned,
+		historyState:     newHistoryState(cx, model.History),
+		model:            model,
+		previewOpen:      core.NewSignal(cx, false),
+		filterMenuOpen:   core.NewSignal(cx, false),
+		shortcutHelpOpen: core.NewSignal(cx, false),
+		pinned:           pinned,
+		searchRef:        new(core.Ref),
 	}
 }
 
@@ -45,24 +49,29 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			i18n.Watch(cx)
 			cx.SetTitle(i18n.T(i18n.PanelHistoryLabel))
 		})
-		if onFocusLost := model.OnFocusLost; onFocusLost != nil {
-			focused := false
-			cx.Effect(func() {
-				switch cx.Env().Lifecycle() {
-				case core.LifecycleActive:
+		focused := false
+		cx.Effect(func() {
+			switch cx.Env().Lifecycle() {
+			case core.LifecycleActive:
+				if !focused {
 					focused = true
-				case core.LifecycleInactive:
-					if focused {
-						focused = false
-						if !state.pinned.Get() {
-							onFocusLost()
-						}
+					if state.searchRef != nil {
+						state.searchRef.Focus()
 					}
-				default:
-					focused = false
 				}
-			})
-		}
+			case core.LifecycleInactive:
+				if focused {
+					focused = false
+					state.shortcutHelpOpen.Set(false)
+					if !state.pinned.Get() && model.OnFocusLost != nil {
+						model.OnFocusLost()
+					}
+				}
+			default:
+				focused = false
+			}
+		})
+		bindPanelShortcuts(cx, state)
 		colors := ui.ColorsOf(cx)
 		card := core.View{
 			Style: core.Style{
@@ -146,6 +155,9 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 				OnChange:    state.setQuery,
 				Placeholder: i18n.T(i18n.PanelSearchPlaceholder),
 				TestID:      "history-search",
+				AutoFocus:   true,
+				Ref:         state.searchRef,
+				OnSubmit:    func(string) { state.activateSelection() },
 				Style: core.Style{
 					Height:       core.Pt(32),
 					Padding:      core.Edges{Left: 30, Right: 30},

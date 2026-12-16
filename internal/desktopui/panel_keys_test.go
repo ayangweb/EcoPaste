@@ -1,0 +1,205 @@
+package desktopui
+
+import (
+	"testing"
+	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+)
+
+func panelTestEnv(lifecycle core.Lifecycle) core.Environment {
+	return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}
+}
+
+func startPanel(t *testing.T, model Model) *nsgotest.App {
+	t.Helper()
+	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ClipboardPanel(model)(cx)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(436, 576))
+}
+
+func TestPanelShortcutHelpPopover(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{
+			{ID: "one", Kind: "text", Title: "First clip"},
+			{ID: "two", Kind: "text", Title: "Second clip"},
+		},
+	}
+	hidden := 0
+	model := Model{History: history, OnHide: func() { hidden++ }}
+	app := startPanel(t, model)
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Press("id:history-shortcuts")
+	app.WaitFor("text:"+i18n.T(i18n.PanelShortcutsTitle)+" >> nth=0", 2*time.Second)
+	app.WaitFor("text:"+i18n.T(i18n.PanelShortcutPasteNth)+" >> nth=0", 2*time.Second)
+	app.WaitFor("text:Ctrl+1–0", 2*time.Second)
+	app.Key("escape")
+	app.WaitUntil(2*time.Second, func() bool {
+		return !app.Exists("text:" + i18n.T(i18n.PanelShortcutPasteNth))
+	})
+	if hidden != 0 {
+		t.Fatalf("escape closed the panel instead of only the shortcut sheet: %d", hidden)
+	}
+	app.Key("mod+k")
+	app.WaitFor("text:"+i18n.T(i18n.PanelShortcutPasteNth)+" >> nth=0", 2*time.Second)
+	app.Key("mod+k")
+	app.WaitUntil(2*time.Second, func() bool {
+		return !app.Exists("text:" + i18n.T(i18n.PanelShortcutPasteNth))
+	})
+}
+
+func TestPanelKeyboardNavigationAndPaste(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{
+			{ID: "one", Kind: "text", Title: "First clip"},
+			{ID: "two", Kind: "text", Title: "Second clip"},
+		},
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Key("down")
+	app.Key("down")
+	if app.Exists("id:history-preview") {
+		t.Fatal("keyboard navigation opened the preview overlay")
+	}
+	app.Key("enter")
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		history.mu.Lock()
+		pasted := history.pastedID
+		history.mu.Unlock()
+		if pasted == "two" {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("enter did not paste the selected row")
+}
+
+func TestPanelNumberShortcutPastesNthRow(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{
+			{ID: "one", Kind: "text", Title: "First clip"},
+			{ID: "two", Kind: "text", Title: "Second clip"},
+		},
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:Second clip", 2*time.Second)
+	app.Key("mod+2")
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		history.mu.Lock()
+		pasted := history.pastedID
+		history.mu.Unlock()
+		if pasted == "two" {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("mod+2 did not paste the second row")
+}
+
+func TestPanelShortcutFlagsAndWindowPin(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
+	}
+	var pinned *core.Signal[bool]
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		pinned = core.NewSignal(cx, false)
+		return ClipboardPanel(Model{History: history, Pinned: pinned})(cx)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(436, 576))
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Key("down")
+	app.Key("mod+d")
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return history.favoriteTog == 1
+	})
+	app.Key("mod+t")
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return history.pinnedTog == 1
+	})
+	app.Key("mod+p")
+	app.WaitUntil(2*time.Second, func() bool { return pinned.Get() })
+	if !pinned.Get() {
+		t.Fatal("mod+p did not pin the panel window")
+	}
+}
+
+func TestPanelSearchAutofocusAndEscape(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{
+			{ID: "one", Kind: "text", Title: "First clip"},
+			{ID: "two", Kind: "text", Title: "Second clip"},
+		},
+		preview: presentation.HistoryPreview{Enabled: true, Kind: "text", Title: "First clip", Text: "Preview body"},
+	}
+	hidden := 0
+	app := startPanel(t, Model{History: history, OnHide: func() { hidden++ }})
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Type("id:history-search", "Second")
+	app.WaitFor("text:Second clip", 2*time.Second)
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:First clip") })
+	app.Key("escape")
+	app.WaitUntil(2*time.Second, func() bool { return hidden == 1 })
+	if hidden != 1 {
+		t.Fatalf("escape hid panel %d times, want 1", hidden)
+	}
+}
+
+func TestPanelCopyShortcutFromList(t *testing.T) {
+	history := &fakeHistory{
+		items:   []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
+		preview: presentation.HistoryPreview{Enabled: true, Kind: "text", Title: "First clip", Text: "Preview body"},
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Focus("id:history-list")
+	app.Key("down")
+	app.WaitFor("text:Preview body", 2*time.Second)
+	app.Key("mod+c")
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		history.mu.Lock()
+		copied := history.copiedID
+		history.mu.Unlock()
+		if copied == "one" {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("mod+c did not copy the focused list row")
+}
+
+func TestPanelEscapeClosesPreviewBeforeHiding(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
+		preview: presentation.HistoryPreview{
+			Enabled: true,
+			Kind:    "text",
+			Title:   "First clip",
+			Text:    "Preview body",
+		},
+	}
+	hidden := 0
+	app := startPanel(t, Model{History: history, OnHide: func() { hidden++ }})
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Press("text:First clip")
+	app.WaitFor("text:Preview body", 2*time.Second)
+	app.Key("escape")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
+	if hidden != 0 {
+		t.Fatalf("escape hid panel while preview was open: %d", hidden)
+	}
+	app.Key("escape")
+	app.WaitUntil(2*time.Second, func() bool { return hidden == 1 })
+	if hidden != 1 {
+		t.Fatalf("second escape hid panel %d times, want 1", hidden)
+	}
+}

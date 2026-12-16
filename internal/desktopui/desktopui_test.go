@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -39,24 +40,19 @@ func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.queries = append(f.queries, query)
-	if query.FavoriteOnly {
-		items := make([]presentation.HistoryItem, 0, len(f.items))
-		for _, item := range f.items {
-			if item.Favorite {
-				items = append(items, item)
-			}
+	items := make([]presentation.HistoryItem, 0, len(f.items))
+	keyword := strings.ToLower(strings.TrimSpace(query.Keyword))
+	for _, item := range f.items {
+		if query.FavoriteOnly && !item.Favorite {
+			continue
 		}
-		return presentation.HistoryPage{Items: items, Total: int64(len(items))}, nil
-	}
-	items := f.items
-	if query.Filter != "" {
-		filtered := make([]presentation.HistoryItem, 0, len(items))
-		for _, item := range items {
-			if item.Kind == query.Filter {
-				filtered = append(filtered, item)
-			}
+		if query.Filter != "" && item.Kind != query.Filter {
+			continue
 		}
-		items = filtered
+		if keyword != "" && !strings.Contains(strings.ToLower(item.Title), keyword) {
+			continue
+		}
+		items = append(items, item)
 	}
 	return presentation.HistoryPage{Items: items, Total: int64(len(items))}, nil
 }

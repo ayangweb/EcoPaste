@@ -1,0 +1,224 @@
+package desktopui
+
+import (
+	"strings"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+type shortcutHelpItem struct {
+	label string
+	keys  string
+}
+
+func (s *panelState) shortcutBlocked() bool {
+	return s.shortcutHelpOpen.Get() || s.filterMenuOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get()
+}
+
+func (s *panelState) toggleShortcutHelp() {
+	s.shortcutHelpOpen.Set(!s.shortcutHelpOpen.Get())
+}
+
+func (s *panelState) toggleWindowPinned() {
+	if s.model.ReadOnly {
+		return
+	}
+	s.pinned.Set(!s.pinned.Get())
+}
+
+func bindPanelShortcuts(cx *core.Scope, state *panelState) {
+	always := core.KeyOptions{When: core.KeyAlways}
+
+	cx.OnKeyWith("mod+k", always, state.toggleShortcutHelp)
+	cx.OnKeyWith("escape", always, func() {
+		if state.clearOpen.Get() || state.deleteOpen.Get() {
+			return
+		}
+		switch {
+		case state.shortcutHelpOpen.Get():
+			state.shortcutHelpOpen.Set(false)
+		case state.previewOpen.Get():
+			state.previewOpen.Set(false)
+		default:
+			if state.model.OnHide != nil {
+				state.model.OnHide()
+			}
+		}
+	})
+	cx.OnKeyWith("mod+f", always, func() {
+		if state.shortcutBlocked() {
+			return
+		}
+		if state.searchRef != nil {
+			state.searchRef.Focus()
+		}
+	})
+	cx.OnKeyWith("mod+p", always, func() {
+		if state.shortcutBlocked() {
+			return
+		}
+		state.toggleWindowPinned()
+	})
+	cx.OnKeyWith("mod+d", always, func() {
+		if state.shortcutBlocked() || state.model.ReadOnly {
+			return
+		}
+		state.toggle(true)
+	})
+	cx.OnKeyWith("mod+t", always, func() {
+		if state.shortcutBlocked() || state.model.ReadOnly {
+			return
+		}
+		state.toggle(false)
+	})
+	cx.OnKeyWith("mod+c", core.KeyOptions{}, func() {
+		if state.shortcutBlocked() {
+			return
+		}
+		state.copyItem(false)
+	})
+
+	// While the search field owns the keyboard, Up/Down move through the
+	// results the way the macOS panel's field forwards them, and Enter
+	// pastes through the field's OnSubmit.
+	cx.OnKeyWith("up", core.KeyOptions{
+		When: core.KeyAlways, Repeat: true, FocusWithin: state.searchRef,
+	}, func() {
+		if state.shortcutBlocked() {
+			return
+		}
+		state.moveSelection(-1)
+	})
+	cx.OnKeyWith("down", core.KeyOptions{
+		When: core.KeyAlways, Repeat: true, FocusWithin: state.searchRef,
+	}, func() {
+		if state.shortcutBlocked() {
+			return
+		}
+		state.moveSelection(1)
+	})
+
+	cx.OnKey("space", func() {
+		if state.shortcutBlocked() {
+			return
+		}
+		if state.selectedID.Get() == "" {
+			return
+		}
+		state.previewOpen.Set(!state.previewOpen.Get())
+	})
+	cx.OnKeyWith("delete", core.KeyOptions{}, func() {
+		if state.shortcutBlocked() || state.model.ReadOnly {
+			return
+		}
+		state.requestDelete()
+	})
+
+	for _, digit := range []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"} {
+		digit := digit
+		cx.OnKeyWith("mod+"+digit, always, func() {
+			if state.shortcutBlocked() || state.model.ReadOnly {
+				return
+			}
+			index := int(digit[0] - '1')
+			if digit == "0" {
+				index = 9
+			}
+			state.pasteNth(index)
+		})
+	}
+}
+
+func shortcutHelpLabel(cx *core.Scope) string {
+	return i18n.T(i18n.PanelShortcutsTitle) + " (" + cx.KeyLabel("mod+k") + ")"
+}
+
+func shortcutHelpItems(cx *core.Scope) []shortcutHelpItem {
+	return []shortcutHelpItem{
+		{i18n.T(i18n.MenuPaste), cx.KeyLabel("enter")},
+		{i18n.T(i18n.PanelShortcutPasteNth), numberRangeLabel(cx)},
+		{i18n.T(i18n.PanelShortcutPreview), cx.KeyLabel("space")},
+		{i18n.T(i18n.MenuCopy), cx.KeyLabel("mod+c")},
+		{i18n.T(i18n.PanelShortcutFavorite), cx.KeyLabel("mod+d")},
+		{i18n.T(i18n.MenuPin), cx.KeyLabel("mod+t")},
+		{i18n.T(i18n.CommonDelete), cx.KeyLabel("delete")},
+		{i18n.T(i18n.PanelShortcutNavigate), cx.KeyLabel("up") + " " + cx.KeyLabel("down")},
+		{i18n.T(i18n.PanelShortcutSearch), cx.KeyLabel("mod+f")},
+		{i18n.T(i18n.PanelPinWindow), cx.KeyLabel("mod+p")},
+		{i18n.T(i18n.PanelShortcutClose), cx.KeyLabel("escape")},
+	}
+}
+
+func numberRangeLabel(cx *core.Scope) string {
+	first := cx.KeyLabel("mod+1")
+	prefix := strings.TrimSuffix(first, "1")
+	if prefix == first {
+		return first + "–" + cx.KeyLabel("mod+0")
+	}
+	return prefix + "1–0"
+}
+
+// panelShortcutHelp is the footer keyboard button and the cheat sheet it
+// opens, mirroring the macOS panel's shortcut popover.
+func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
+	colors := ui.ColorsOf(cx)
+	items := shortcutHelpItems(cx)
+	rows := make([]core.Node, 0, len(items)+1)
+	rows = append(rows, core.Text{
+		ContentFunc: func() string { return i18n.T(i18n.PanelShortcutsTitle) },
+		Style:       core.Style{FontSize: 13, FontWeight: ui.Semibold, Color: colors.Text(), Margin: core.Edges{Bottom: 4}},
+	})
+	for _, item := range items {
+		item := item
+		rows = append(rows, core.View{
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Height: core.Pt(22), Gap: 12},
+			Children: []core.Node{
+				core.Text{
+					Content:  item.label,
+					MaxLines: 1,
+					Style: core.Style{
+						FontSize: 12, Color: colors.Text(),
+						FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
+					},
+				},
+				core.Text{
+					Content:  item.keys,
+					MaxLines: 1,
+					Style:    core.Style{FontSize: 11.5, Color: colors.Muted(), FlexShrink: core.NoShrink},
+				},
+			},
+		})
+	}
+	trigger := kubaiMenuFace(cx, iconButtonSpec{
+		symbol:   kubai.Keyboard,
+		variant:  kubai.VariantSoft,
+		selected: func() bool { return state.shortcutHelpOpen.Get() },
+		size:     26,
+	})
+	return base.Popover{
+		Open:         func() bool { return state.shortcutHelpOpen.Get() },
+		OnOpenChange: func(open bool, _ base.Reason) { state.shortcutHelpOpen.Set(open) },
+		Placement:    core.PlaceTop,
+		Align:        core.AlignEnd,
+		Offset:       8,
+		Margin:       8,
+		Trigger:      trigger,
+		LabelFunc:    func() string { return shortcutHelpLabel(cx) },
+		TestID:       "history-shortcuts",
+		PopupStyleFunc: func() core.Style {
+			return ui.FinOf(cx).Menu().Over(core.Style{
+				Padding:      core.All(12),
+				MinWidth:     core.Pt(288),
+				MaxWidth:     core.Pt(300),
+				CornerRadius: 12,
+				BorderWidth:  1,
+				Color:        ui.ColorsOf(cx).Text(),
+			})
+		},
+		Children: rows,
+	}
+}

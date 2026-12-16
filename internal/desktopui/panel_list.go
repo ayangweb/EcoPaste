@@ -30,6 +30,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			EstimatedSize: 62,
 			Gap:           2,
 			Selection:     state.selected,
+			Ref:           state.listRef,
 			TestID:        "history-list",
 			OnSelectionChange: func(_ *ui.Selection) {
 				keys := state.selected.Keys()
@@ -45,9 +46,11 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 				state.selectItem(id)
 			},
 			OnActivate: func(i int) {
-				if i >= 0 && i < len(rows) {
-					state.selected.Set(rows[i].ID)
+				if i < 0 || i >= len(rows) {
+					return
 				}
+				state.selectRow(rows[i].ID)
+				state.pasteItem()
 			},
 			RowLabel: func(i int) string { return rows[i].Title },
 			Row: func(cx *core.Scope, row core.ListRow) core.Node {

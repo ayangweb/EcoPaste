@@ -283,16 +283,23 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 			},
 		}
 	})
+	right := core.View{
+		Style: core.Style{
+			Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd,
+			FlexGrow: 1, MinWidth: core.Pt(0), Gap: 8,
+		},
+		Children: []core.Node{notice, panelShortcutHelp(cx, state)},
+	}
 	return core.View{
 		Style: core.Style{
-			Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween,
+			Direction: core.Row, AlignItems: core.AlignCenter,
 			Height: core.Pt(34), Padding: core.Symmetric(0, 14), Gap: 8,
 			Borders: core.Edges{Top: 1}, FlexShrink: core.NoShrink,
 		},
 		StyleFunc: func() core.Style {
 			return core.Style{BorderColor: colors.Line(), Background: core.Color(0)}
 		},
-		Children: []core.Node{count, notice},
+		Children: []core.Node{count, right},
 	}
 }
 

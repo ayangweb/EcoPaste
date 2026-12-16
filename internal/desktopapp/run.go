@@ -107,6 +107,13 @@ func Run() error {
 				}
 			})
 		}
+		current.model.OnHide = func() {
+			app.Post(func() {
+				if panel != nil {
+					panel.Hide()
+				}
+			})
+		}
 
 		nsgo.SetMainView(app, desktopui.SettingsWindow(current.model))
 		if window := app.MainWindow(); window != nil {

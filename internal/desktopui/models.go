@@ -35,6 +35,7 @@ type Model struct {
 	ReadOnly     bool
 	Version      string
 	OnFocusLost  func()
+	OnHide       func()
 	OpenSettings func()
 	Pinned       *core.Signal[bool]
 }

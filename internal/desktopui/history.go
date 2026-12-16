@@ -31,6 +31,7 @@ type historyState struct {
 	clearOpen    *core.Signal[bool]
 	notice       *core.Signal[string]
 	selected     *ui.Selection
+	listRef      *core.Ref
 	listSeq      atomic.Int64
 	previewSeq   atomic.Int64
 }
@@ -55,6 +56,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		clearOpen:    core.NewSignal(cx, false),
 		notice:       core.NewSignal(cx, ""),
 		selected:     ui.NewSelection(cx, false),
+		listRef:      new(core.Ref),
 	}
 	if model != nil {
 		state.reload()
@@ -180,6 +182,55 @@ func (s *historyState) clearSelection() {
 	s.selected.Clear()
 	s.preview.Set(presentation.HistoryPreview{})
 	s.previewSeq.Add(1)
+}
+
+// selectRow moves the selection and loads its preview without changing
+// whether the preview overlay is open, matching keyboard navigation in a
+// list whose preview follows the selection when it is already visible.
+func (s *historyState) selectRow(id string) {
+	if id == "" {
+		return
+	}
+	s.selected.Set(id)
+	s.selectItem(id)
+}
+
+func (s *historyState) moveSelection(delta int) {
+	rows := s.rows.Get()
+	if len(rows) == 0 {
+		return
+	}
+	current := -1
+	id := s.selectedID.Get()
+	for i, row := range rows {
+		if row.ID == id {
+			current = i
+			break
+		}
+	}
+	next := presentation.NextRowIndex(current, delta, len(rows))
+	if next < 0 {
+		return
+	}
+	s.selectRow(rows[next].ID)
+	if s.listRef != nil {
+		s.listRef.ScrollToIndex(next, false)
+	}
+}
+
+func (s *historyState) activateSelection() {
+	if s.selectedID.Get() != "" {
+		s.pasteItem()
+	}
+}
+
+func (s *historyState) pasteNth(index int) {
+	rows := s.rows.Get()
+	if index < 0 || index >= len(rows) {
+		return
+	}
+	s.selectRow(rows[index].ID)
+	s.pasteItem()
 }
 
 func (s *historyState) selectedItem() (presentation.HistoryItem, bool) {

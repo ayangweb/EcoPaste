@@ -125,7 +125,7 @@ func kubaiMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 				Expanded:   &core.Style{Background: hover},
 			}
 		},
-		Children: []core.Node{kubai.Icon{Symbol: spec.symbol(), Size: size * 0.64, Color: iconButtonColor(colors, spec)}},
+		Children: []core.Node{kubai.Icon{Symbol: spec.symbol(), Size: size * 0.64, Color: iconButtonColor(colors, spec), Variant: spec.variant}},
 	}
 }
 
