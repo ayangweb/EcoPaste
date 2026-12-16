@@ -1,7 +1,9 @@
 package desktopapp
 
 import (
+	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -16,6 +18,9 @@ var settingPaths = map[string][]string{
 	"appearance.language":         {"appearance", "language"},
 	"capture.maxTextMb":           {"clipboard", "capture", "maxTextMb"},
 	"capture.maxImageMb":          {"clipboard", "capture", "maxImageMb"},
+	"history.retention":           {"clipboard", "history", "retention"},
+	"history.maxCount":            {"clipboard", "history", "maxCount"},
+	"history.maxStorageMb":        {"clipboard", "history", "maxStorageMb"},
 	"content.copyThenHideWindow":  {"clipboard", "content", "copyThenHideWindow"},
 	"content.confirmDelete":       {"clipboard", "content", "confirmDelete"},
 	"content.autoPaste":           {"clipboard", "content", "autoPaste"},
@@ -70,6 +75,10 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	if !ok {
 		return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), path)
 	}
+	value, err := normalizeSettingValue(path, value)
+	if err != nil {
+		return err
+	}
 	patch := map[string]any{}
 	node := patch
 	for _, key := range keys[:len(keys)-1] {
@@ -104,6 +113,55 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	return nil
 }
 
+func normalizeSettingValue(path string, value any) (any, error) {
+	switch path {
+	case "capture.maxTextMb", "capture.maxImageMb":
+		mb, err := parseSettingUint(value)
+		if err != nil || mb > 1024 {
+			return nil, i18n.Error(i18n.ErrorInvalidCaptureSize)
+		}
+		return mb, nil
+	case "history.maxCount":
+		count, err := parseSettingUint(value)
+		if err != nil {
+			return nil, i18n.Error(i18n.ErrorInvalidHistoryCount)
+		}
+		return count, nil
+	case "history.maxStorageMb":
+		mb, err := parseSettingUint(value)
+		if err != nil {
+			return nil, i18n.Error(i18n.ErrorInvalidHistoryStorage)
+		}
+		return mb, nil
+	case "history.retention":
+		text, ok := value.(string)
+		if !ok {
+			return nil, i18n.Error(i18n.ErrorInvalidRetention)
+		}
+		retention, err := settings.ParseRetention(text)
+		if err != nil {
+			if errors.Is(err, settings.ErrInvalidRetentionUnit) {
+				return nil, i18n.Error(i18n.ErrorInvalidRetentionUnit)
+			}
+			return nil, i18n.Error(i18n.ErrorInvalidRetention)
+		}
+		return retention, nil
+	}
+	return value, nil
+}
+
+func parseSettingUint(value any) (uint32, error) {
+	text, ok := value.(string)
+	if !ok {
+		return 0, fmt.Errorf("expected string value")
+	}
+	n, err := strconv.ParseUint(text, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+	return uint32(n), nil
+}
+
 func settingsValues(snapshot settings.Settings, dataDir string) presentation.SettingsValues {
 	cfg := snapshot.Clipboard
 	return presentation.SettingsValues{
@@ -123,6 +181,7 @@ func settingsValues(snapshot settings.Settings, dataDir string) presentation.Set
 		ScrollToTopOnOpen:      cfg.Window.ScrollToTopOnOpen,
 		Density:                string(cfg.Display.Density),
 		SecretHandling:         string(cfg.Sensitive.Handling),
+		Retention:              settings.FormatRetention(cfg.History.Retention),
 		MaxCount:               cfg.History.MaxCount,
 		MaxStorageMB:           cfg.History.MaxStorageMB,
 		MaxTextMB:              cfg.Capture.MaxTextMB,

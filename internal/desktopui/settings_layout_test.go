@@ -33,7 +33,12 @@ func TestSettingsPagesFollowMacOSLayout(t *testing.T) {
 	}
 
 	app.Press("id:settings-tab-clipboard")
-	app.WaitFor("text:"+i18n.T(i18n.SettingsSort), 2*time.Second)
+	for _, key := range []i18n.Key{
+		i18n.SettingsMaxText, i18n.SettingsMaxImage,
+		i18n.SettingsSort, i18n.SettingsRetention, i18n.SettingsMaxCount, i18n.SettingsMaxStorage,
+	} {
+		app.WaitFor("text:"+i18n.T(key)+" >> nth=0", 2*time.Second)
+	}
 	if app.Exists("text:" + i18n.T(i18n.SettingsSecretHandling)) {
 		t.Fatal("clipboard tab still shows a data setting")
 	}
@@ -53,5 +58,44 @@ func TestSettingsPagesFollowMacOSLayout(t *testing.T) {
 	app.WaitFor("id:settings-open-data-dir", 2*time.Second)
 	if app.Exists("text:" + i18n.T(i18n.SettingsSort)) {
 		t.Fatal("data tab still shows a clipboard setting")
+	}
+}
+
+func TestClipboardSelectAppliesCaptureAndHistoryLimits(t *testing.T) {
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{
+		Sort: "updatedAtDesc", Retention: "forever",
+	}}
+	settingsModel.applyFn = func(path string, value any) {
+		text, ok := value.(string)
+		if !ok {
+			return
+		}
+		switch path {
+		case "capture.maxTextMb":
+			settingsModel.values.MaxTextMB = 32
+		case "history.retention":
+			settingsModel.values.Retention = text
+		}
+	}
+	var app *nsgotest.App
+	model := Model{Settings: settingsModel, Version: "2.0.0"}
+	model.Post = func(fn func()) { app.Post(fn) }
+	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+
+	app.Press("id:settings-tab-clipboard")
+	app.Press("id:settings-capture-maxTextMb")
+	app.WaitFor("id:settings-capture-maxTextMb-6", 2*time.Second)
+	app.Press("id:settings-capture-maxTextMb-6")
+	app.WaitFor("id:settings-capture-maxTextMb >> text:32 MB", 2*time.Second)
+
+	app.Press("id:settings-history-retention")
+	app.WaitFor("id:settings-history-retention-4", 2*time.Second)
+	app.Press("id:settings-history-retention-4")
+	label := i18n.T(i18n.SettingsRetention3Months)
+	app.WaitFor("id:settings-history-retention >> text:"+label, 2*time.Second)
+	if settingsModel.values.MaxTextMB != 32 || settingsModel.values.Retention != "3mo" {
+		t.Fatalf("values = %+v, want MaxTextMB 32 and retention 3mo", settingsModel.values)
 	}
 }

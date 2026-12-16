@@ -125,6 +125,52 @@ func TestDesktopSettingsAutostartGoesThroughNativeServiceBeforePersisting(t *tes
 	}
 }
 
+func TestDesktopSettingsAppliesCaptureAndHistoryLimits(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := &desktopSettings{store: store}
+	for path, value := range map[string]string{
+		"capture.maxTextMb":    "32",
+		"capture.maxImageMb":   "200",
+		"history.retention":    "3mo",
+		"history.maxCount":     "5000",
+		"history.maxStorageMb": "8192",
+	} {
+		if err := config.Apply(path, value); err != nil {
+			t.Fatalf("Apply(%q, %q): %v", path, value, err)
+		}
+	}
+	snapshot := store.Snapshot()
+	if snapshot.Clipboard.Capture.MaxTextMB != 32 || snapshot.Clipboard.Capture.MaxImageMB != 200 {
+		t.Fatalf("stored capture limits = %+v", snapshot.Clipboard.Capture)
+	}
+	if snapshot.Clipboard.History.Retention != (settings.Retention{Value: 3, Unit: settings.RetentionMonths}) ||
+		snapshot.Clipboard.History.MaxCount != 5000 || snapshot.Clipboard.History.MaxStorageMB != 8192 {
+		t.Fatalf("stored history limits = %+v", snapshot.Clipboard.History)
+	}
+	values := config.Load()
+	if values.MaxTextMB != 32 || values.MaxImageMB != 200 || values.Retention != "3mo" ||
+		values.MaxCount != 5000 || values.MaxStorageMB != 8192 {
+		t.Fatalf("loaded values = %+v", values)
+	}
+	for path, value := range map[string]string{
+		"capture.maxTextMb":    "2048",
+		"capture.maxImageMb":   "bad",
+		"history.retention":    "2y",
+		"history.maxCount":     "many",
+		"history.maxStorageMb": "NaN",
+	} {
+		if err := config.Apply(path, value); err == nil {
+			t.Errorf("Apply(%q, %q) was accepted", path, value)
+		}
+	}
+	if after := store.Snapshot(); after.Clipboard != snapshot.Clipboard {
+		t.Fatalf("invalid values changed settings: %+v", after.Clipboard)
+	}
+}
+
 func TestDesktopSettingsWithoutStoreIsReadOnly(t *testing.T) {
 	config := &desktopSettings{}
 	if err := config.Apply("content.autoFavorite", true); err != nil {

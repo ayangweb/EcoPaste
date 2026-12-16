@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"log/slog"
+	"strconv"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -102,6 +103,26 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 	case "content.sort":
 		if s, ok := value.(string); ok {
 			v.Sort = s
+		}
+	case "capture.maxTextMb":
+		if n, ok := settingUint(value); ok {
+			v.MaxTextMB = n
+		}
+	case "capture.maxImageMb":
+		if n, ok := settingUint(value); ok {
+			v.MaxImageMB = n
+		}
+	case "history.retention":
+		if s, ok := value.(string); ok {
+			v.Retention = s
+		}
+	case "history.maxCount":
+		if n, ok := settingUint(value); ok {
+			v.MaxCount = n
+		}
+	case "history.maxStorageMb":
+		if n, ok := settingUint(value); ok {
+			v.MaxStorageMB = n
 		}
 	case "content.autoPaste":
 		if s, ok := value.(string); ok {
@@ -506,6 +527,33 @@ func appearanceSettings(values presentation.SettingsValues, output ui.Colors, da
 func clipboardSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
+			Title:  i18n.T(i18n.SettingsCaptureLimits),
+			Footer: i18n.T(i18n.SettingsCaptureHint),
+			Children: []core.Node{
+				selectRow(kubai.FileText, blueTint, dark, i18n.T(i18n.SettingsMaxText), "", "capture.maxTextMb",
+					func() string { return mbValue(values.MaxTextMB) },
+					[]ui.Option[string]{
+						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
+						{Value: "1", LabelFunc: mbLabel(1)},
+						{Value: "2", LabelFunc: mbLabel(2)},
+						{Value: "4", LabelFunc: mbLabel(4)},
+						{Value: "8", LabelFunc: mbLabel(8)},
+						{Value: "16", LabelFunc: mbLabel(16)},
+						{Value: "32", LabelFunc: mbLabel(32)},
+					}, disabled, apply),
+				selectRow(kubai.Image, purpleTint, dark, i18n.T(i18n.SettingsMaxImage), "", "capture.maxImageMb",
+					func() string { return mbValue(values.MaxImageMB) },
+					[]ui.Option[string]{
+						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
+						{Value: "10", LabelFunc: mbLabel(10)},
+						{Value: "25", LabelFunc: mbLabel(25)},
+						{Value: "50", LabelFunc: mbLabel(50)},
+						{Value: "100", LabelFunc: mbLabel(100)},
+						{Value: "200", LabelFunc: mbLabel(200)},
+					}, disabled, apply),
+			},
+		},
+		ui.FormSection{
 			Title: i18n.T(i18n.SettingsHistoryTitle),
 			Children: []core.Node{
 				selectRow(kubai.Sort, blueTint, dark, i18n.T(i18n.SettingsSort), "", "content.sort",
@@ -515,9 +563,65 @@ func clipboardSettings(values presentation.SettingsValues, output ui.Colors, dar
 						{Value: "createdAtDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortCreated) }},
 						{Value: "useCountDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortUseCount) }},
 					}, disabled, apply),
+				selectRow(kubai.History, orangeTint, dark, i18n.T(i18n.SettingsRetention), "", "history.retention",
+					func() string { return values.Retention },
+					[]ui.Option[string]{
+						{Value: "forever", LabelFunc: func() string { return i18n.T(i18n.SettingsRetentionForever) }},
+						{Value: "1d", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention1Day) }},
+						{Value: "7d", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention7Days) }},
+						{Value: "1mo", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention1Month) }},
+						{Value: "3mo", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention3Months) }},
+						{Value: "365d", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention1Year) }},
+					}, disabled, apply),
+				selectRow(kubai.List, tealTint, dark, i18n.T(i18n.SettingsMaxCount), "", "history.maxCount",
+					func() string { return mbValue(values.MaxCount) },
+					[]ui.Option[string]{
+						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
+						{Value: "500", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount500) }},
+						{Value: "1000", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount1000) }},
+						{Value: "2000", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount2000) }},
+						{Value: "5000", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount5000) }},
+						{Value: "10000", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount10000) }},
+					}, disabled, apply),
+				selectRow(kubai.HardDrive, orangeTint, dark, i18n.T(i18n.SettingsMaxStorage), "", "history.maxStorageMb",
+					func() string { return mbValue(values.MaxStorageMB) },
+					[]ui.Option[string]{
+						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
+						{Value: "1024", LabelFunc: gbLabel(1)},
+						{Value: "2048", LabelFunc: gbLabel(2)},
+						{Value: "4096", LabelFunc: gbLabel(4)},
+						{Value: "8192", LabelFunc: gbLabel(8)},
+						{Value: "16384", LabelFunc: gbLabel(16)},
+					}, disabled, apply),
 			},
 		},
 	}
+}
+
+func settingUint(value any) (uint32, bool) {
+	text, ok := value.(string)
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(text, 10, 32)
+	if err != nil {
+		return 0, false
+	}
+	return uint32(n), true
+}
+
+func mbValue(mb uint32) string {
+	return strconv.FormatUint(uint64(mb), 10)
+}
+
+func mbLabel(mb uint32) func() string {
+	label := strconv.FormatUint(uint64(mb), 10) + " MB"
+	return func() string { return label }
+}
+
+func gbLabel(gb uint32) func() string {
+	label := strconv.FormatUint(uint64(gb), 10) + " GB"
+	return func() string { return label }
 }
 
 func interactionSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
