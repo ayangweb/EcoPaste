@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (Unreleased)
+
+### ✨ Features
+
+* Align the Windows and Linux desktop UI with the macOS dual-window layout: a settings window with six Kubai-icon tabs and a separate borderless clipboard panel with categories, search, a filter menu, a rich history list, a preview overlay and pinned window behavior ([193e75de](https://github.com/ayangweb/EcoPaste/commit/193e75deef294938905c35e90575a63a0d7e177a))
+
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
 EcoPaste 2.0.0 is a ground-up rewrite as a native macOS app built with Go, NSGo and AppKit. The core clipboard workflow is unchanged; the interface, rendering and system integration are new.

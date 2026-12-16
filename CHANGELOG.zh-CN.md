@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (未发布)
+
+### ✨ 新功能
+
+* 将 Windows 与 Linux 桌面界面与 macOS 双窗口布局对齐：包含六个 Kubai 图标标签页的设置窗口，以及独立的无边框剪贴板面板，支持分类胶囊、搜索、筛选菜单、富历史列表、预览浮层与窗口置顶行为 ([193e75de](https://github.com/ayangweb/EcoPaste/commit/193e75deef294938905c35e90575a63a0d7e177a))
+
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
 EcoPaste 2.0.0 是一次彻底重写：应用现在是使用 Go、NSGo 与 AppKit 开发的原生 macOS 程序。采集、搜索、预览与粘贴的主流程保持不变，变化集中在界面呈现、渲染方式与系统集成。
