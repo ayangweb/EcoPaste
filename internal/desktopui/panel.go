@@ -41,7 +41,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 	var state *panelState
 	return func(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
-		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto, System: ui.SystemAuto})
+		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactOff, System: ui.SystemAuto})
 		if state == nil {
 			state = newPanelState(cx, model)
 		}
@@ -113,6 +113,11 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
 	allLabel := func() string { return i18n.T(i18n.PanelAll) }
 	favLabel := func() string { return i18n.T(i18n.PanelFavorites) }
+	groupAvailable := float64(panelCardWidth-2*panelCapsuleRailPaddingX) -
+		float64(panelCapsuleRailChildren*panelCapsuleGap) -
+		segmentCapsuleWidth(cx, allLabel(), panelCapsuleLeadingIcon) -
+		segmentCapsuleWidth(cx, favLabel(), panelCapsuleLeadingIcon) -
+		panelCapsuleActionSize
 	return core.View{
 		Style: core.Style{
 			Direction:  core.Row,
@@ -132,16 +137,19 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 				symbol:   kubai.Clipboard,
 				text:     allLabel,
 				testID:   "capsule-all",
-				selected: func() bool { return !state.favoriteOnly.Get() && state.filter.Get() == "" },
-				onPress:  func() { state.setCategory("") },
+				selected: func() bool { return !state.favoriteOnly.Get() && state.groupID.Get() == "" },
+				onPress:  func() { state.setCollection("", false) },
 			}),
 			segmentedButton(cx, segmentButtonSpec{
 				symbol:   kubai.Star,
 				text:     favLabel,
 				testID:   "capsule-favorite",
 				selected: func() bool { return state.favoriteOnly.Get() },
-				onPress:  func() { state.setCategory("favorite") },
+				onPress:  func() { state.setCollection("", true) },
 			}),
+			panelGroupCapsules(cx, state, groupAvailable),
+			core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}},
+			panelGroupPopover(cx, state),
 		},
 	}
 }
@@ -195,16 +203,19 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	}
 
 	filterLabel := func() string { return i18n.T(i18n.PanelFilter) }
-	filterActive := func() bool { return state.filter.Get() != "" || state.favoriteOnly.Get() }
+	filterActive := func() bool { return state.filter.Get() != "" }
 	filterSpecs := filterSpecs()
 	filterItems := make([]core.Node, 0, len(filterSpecs))
 	for _, spec := range filterSpecs {
+		if spec.value == "favorite" {
+			continue
+		}
 		spec := spec
 		filterItems = append(filterItems, ui.MenuItem{
 			TextFunc: spec.label,
-			Checked:  func() bool { return state.activeCategory() == spec.value },
+			Checked:  func() bool { return state.filter.Get() == spec.value },
 			TestID:   "filter-" + filterName(spec.value),
-			OnSelect: func() { state.setCategory(spec.value) },
+			OnSelect: func() { state.setFilter(spec.value) },
 		})
 	}
 	filterMenu := ui.Menu{

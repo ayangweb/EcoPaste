@@ -58,7 +58,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 				if index < 0 || index >= len(rows) {
 					return core.View{}
 				}
-				return historyRow(cx, rows[index])
+				return historyRowNode(cx, state, rows[index])
 			},
 			Empty: panelEmptyState(cx, state),
 			Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
@@ -180,6 +180,14 @@ func panelEmptyState(cx *core.Scope, state *panelState) core.Node {
 			icon = kubai.Search
 			title = i18n.T(i18n.PanelNoMatches)
 			detail = i18n.T(i18n.PanelNoMatchesDetail)
+		case state.groupID.Get() != "" && state.filter.Get() != "":
+			icon = kubai.Folders
+			title = i18n.Tf(i18n.PanelEmptyGroupFilter, filterTypeName(state.filter.Get()))
+			detail = i18n.T(i18n.PanelEmptyGroupFilterDetail)
+		case state.groupID.Get() != "":
+			icon = kubai.Folders
+			title = i18n.T(i18n.PanelEmptyGroup)
+			detail = i18n.T(i18n.PanelEmptyGroupDetail)
 		case state.favoriteOnly.Get() && state.filter.Get() != "":
 			icon = kubai.Star
 			title = i18n.Tf(i18n.PanelEmptyFavoriteFilter, filterTypeName(state.filter.Get()))

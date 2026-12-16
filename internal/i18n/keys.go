@@ -152,6 +152,7 @@ const (
 	PanelEmptyGroupFilter          = Key("panel.emptyGroupFilter")
 	PanelEmptyGroupFilterDetail    = Key("panel.emptyGroupFilterDetail")
 	PanelNewGroup                  = Key("panel.newGroup")
+	PanelMoreGroups                = Key("panel.moreGroups")
 	PanelRenameGroup               = Key("panel.renameGroup")
 	PanelDeleteGroup               = Key("panel.deleteGroup")
 	PanelNoMatches                 = Key("panel.noMatches")

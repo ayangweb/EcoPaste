@@ -224,4 +224,24 @@ func (*fakeShellHistory) Clear(context.Context, bool) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) Groups(context.Context) ([]presentation.GroupOption, error) {
+	return nil, nil
+}
+
+func (*fakeShellHistory) CreateGroup(context.Context, string) (*presentation.GroupOption, error) {
+	return nil, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (*fakeShellHistory) RenameGroup(context.Context, string, string) (bool, error) {
+	return false, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (*fakeShellHistory) DeleteGroup(context.Context, string) (bool, error) {
+	return false, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (*fakeShellHistory) MoveToGroup(context.Context, string, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) Updates() <-chan struct{} { return nil }

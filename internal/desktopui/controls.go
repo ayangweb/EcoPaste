@@ -242,7 +242,9 @@ func borderWidthFor(v pillVariant) core.Points {
 
 type segmentButtonSpec struct {
 	symbol   func() *kubai.Symbol
+	dot      func() core.Color
 	text     func() string
+	label    func() string
 	testID   string
 	selected func() bool
 	onPress  func()
@@ -258,8 +260,12 @@ func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 		rest = ui.Alpha(colors.Accent(), 0.13)
 		hover = ui.Alpha(colors.Accent(), 0.19)
 	}
+	label := spec.text
+	if spec.label != nil {
+		label = spec.label
+	}
 	return base.Button{
-		LabelFunc: spec.text,
+		LabelFunc: label,
 		TestID:    spec.testID,
 		Selected:  spec.selected,
 		OnPress: func(core.PressEvent) {
@@ -284,8 +290,23 @@ func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 			}
 		},
 		Children: []core.Node{
-			kubai.Icon{Symbol: spec.symbol(), Size: 14, Color: fg},
+			segmentLeading(spec, fg),
 			core.Text{ContentFunc: spec.text, MaxLines: 1, Style: core.Style{Color: fg, FontSize: 13, FontWeight: ui.Medium}},
 		},
 	}
+}
+
+func segmentLeading(spec segmentButtonSpec, fg core.Color) core.Node {
+	if spec.dot != nil {
+		return core.View{
+			Style: core.Style{
+				Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 4,
+				Background: spec.dot(), FlexShrink: core.NoShrink,
+			},
+		}
+	}
+	if spec.symbol == nil {
+		return core.View{}
+	}
+	return kubai.Icon{Symbol: spec.symbol(), Size: 14, Color: fg}
 }

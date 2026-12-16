@@ -13,53 +13,69 @@ import (
 )
 
 type historyState struct {
-	model        HistoryModel
-	scope        *core.Scope
-	ctx          context.Context
-	query        *core.Signal[string]
-	filter       *core.Signal[string]
-	favoriteOnly *core.Signal[bool]
-	items        *core.Signal[[]presentation.HistoryItem]
-	rows         *core.Signal[[]presentation.HistoryRow]
-	total        *core.Signal[int64]
-	loading      *core.Signal[bool]
-	failure      *core.Signal[string]
-	preview      *core.Signal[presentation.HistoryPreview]
-	selectedID   *core.Signal[string]
-	pendingID    *core.Signal[string]
-	deleteOpen   *core.Signal[bool]
-	clearOpen    *core.Signal[bool]
-	notice       *core.Signal[string]
-	selected     *ui.Selection
-	listRef      *core.Ref
-	listSeq      atomic.Int64
-	previewSeq   atomic.Int64
+	model               HistoryModel
+	scope               *core.Scope
+	ctx                 context.Context
+	query               *core.Signal[string]
+	filter              *core.Signal[string]
+	favoriteOnly        *core.Signal[bool]
+	groupID             *core.Signal[string]
+	groups              *core.Signal[[]presentation.GroupOption]
+	groupPromptOpen     *core.Signal[bool]
+	groupPromptName     *core.Signal[string]
+	groupPromptRenameID *core.Signal[string]
+	groupDeleteOpen     *core.Signal[bool]
+	groupDeleteID       *core.Signal[string]
+	items               *core.Signal[[]presentation.HistoryItem]
+	rows                *core.Signal[[]presentation.HistoryRow]
+	total               *core.Signal[int64]
+	loading             *core.Signal[bool]
+	failure             *core.Signal[string]
+	preview             *core.Signal[presentation.HistoryPreview]
+	selectedID          *core.Signal[string]
+	pendingID           *core.Signal[string]
+	deleteOpen          *core.Signal[bool]
+	clearOpen           *core.Signal[bool]
+	notice              *core.Signal[string]
+	selected            *ui.Selection
+	listRef             *core.Ref
+	listSeq             atomic.Int64
+	previewSeq          atomic.Int64
+	groupsSeq           atomic.Int64
 }
 
 func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 	state := &historyState{
-		model:        model,
-		scope:        cx,
-		ctx:          cx.Context(),
-		query:        core.NewSignal(cx, ""),
-		filter:       core.NewSignal(cx, ""),
-		favoriteOnly: core.NewSignal(cx, false),
-		items:        core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
-		rows:         core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
-		total:        core.NewSignal(cx, int64(0)),
-		loading:      core.NewSignal(cx, false),
-		failure:      core.NewSignal(cx, ""),
-		preview:      core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
-		selectedID:   core.NewSignal(cx, ""),
-		pendingID:    core.NewSignal(cx, ""),
-		deleteOpen:   core.NewSignal(cx, false),
-		clearOpen:    core.NewSignal(cx, false),
-		notice:       core.NewSignal(cx, ""),
-		selected:     ui.NewSelection(cx, false),
-		listRef:      new(core.Ref),
+		model:               model,
+		scope:               cx,
+		ctx:                 cx.Context(),
+		query:               core.NewSignal(cx, ""),
+		filter:              core.NewSignal(cx, ""),
+		favoriteOnly:        core.NewSignal(cx, false),
+		groupID:             core.NewSignal(cx, ""),
+		groups:              core.NewSignalFunc(cx, []presentation.GroupOption(nil), nil),
+		groupPromptOpen:     core.NewSignal(cx, false),
+		groupPromptName:     core.NewSignal(cx, ""),
+		groupPromptRenameID: core.NewSignal(cx, ""),
+		groupDeleteOpen:     core.NewSignal(cx, false),
+		groupDeleteID:       core.NewSignal(cx, ""),
+		items:               core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
+		rows:                core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
+		total:               core.NewSignal(cx, int64(0)),
+		loading:             core.NewSignal(cx, false),
+		failure:             core.NewSignal(cx, ""),
+		preview:             core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
+		selectedID:          core.NewSignal(cx, ""),
+		pendingID:           core.NewSignal(cx, ""),
+		deleteOpen:          core.NewSignal(cx, false),
+		clearOpen:           core.NewSignal(cx, false),
+		notice:              core.NewSignal(cx, ""),
+		selected:            ui.NewSelection(cx, false),
+		listRef:             new(core.Ref),
 	}
 	if model != nil {
 		state.reload()
+		state.reloadGroups()
 		updates := model.Updates()
 		if updates != nil {
 			ctx := cx.Context()
@@ -72,7 +88,10 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 						if !open {
 							return
 						}
-						cx.Post(func() { state.reload() })
+						cx.Post(func() {
+							state.reloadGroups()
+							state.reload()
+						})
 					}
 				}
 			}()
@@ -90,6 +109,7 @@ func (s *historyState) reload() {
 		Keyword:      strings.TrimSpace(s.query.Get()),
 		Filter:       s.filter.Get(),
 		FavoriteOnly: s.favoriteOnly.Get(),
+		GroupID:      s.groupID.Get(),
 		Limit:        100,
 	}
 	ctx := s.ctx
@@ -115,21 +135,14 @@ func (s *historyState) reload() {
 	}()
 }
 
-func (s *historyState) activeCategory() string {
-	if s.favoriteOnly.Get() {
-		return "favorite"
-	}
-	return s.filter.Get()
+func (s *historyState) setCollection(groupID string, favorite bool) {
+	s.groupID.Set(groupID)
+	s.favoriteOnly.Set(favorite)
+	s.reload()
 }
 
-func (s *historyState) setCategory(value string) {
-	if value == "favorite" {
-		s.favoriteOnly.Set(true)
-		s.filter.Set("")
-	} else {
-		s.favoriteOnly.Set(false)
-		s.filter.Set(value)
-	}
+func (s *historyState) setFilter(value string) {
+	s.filter.Set(value)
 	s.reload()
 }
 
@@ -254,6 +267,14 @@ func (s *historyState) requestDelete() {
 		return
 	}
 	s.deleteSelected()
+}
+
+func (s *historyState) requestDeleteFor(id string) {
+	if id == "" {
+		return
+	}
+	s.selectRow(id)
+	s.requestDelete()
 }
 
 func (s *historyState) deleteSelected() {

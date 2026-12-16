@@ -138,7 +138,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 	var state *settingsState
 	return func(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
-		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto, System: ui.SystemAuto})
+		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactOff, System: ui.SystemAuto})
 		if state == nil {
 			state = newSettingsState(cx, model)
 		}

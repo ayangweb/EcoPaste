@@ -46,6 +46,26 @@ func (placeholderHistory) TogglePinned(context.Context, string) (bool, error) {
 	return false, i18n.Error(i18n.ShellUnavailable)
 }
 
+func (placeholderHistory) Groups(context.Context) ([]presentation.GroupOption, error) {
+	return nil, nil
+}
+
+func (placeholderHistory) CreateGroup(context.Context, string) (*presentation.GroupOption, error) {
+	return nil, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (placeholderHistory) RenameGroup(context.Context, string, string) (bool, error) {
+	return false, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (placeholderHistory) DeleteGroup(context.Context, string) (bool, error) {
+	return false, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (placeholderHistory) MoveToGroup(context.Context, string, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (placeholderHistory) Updates() <-chan struct{} { return nil }
 
 func newPlatformRunner() (*runner, error) {

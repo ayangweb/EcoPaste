@@ -358,8 +358,40 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 			},
 		},
 	}
+	confirmDeleteGroup := ui.AlertDialog{
+		Open: func() bool { return state.groupDeleteOpen.Get() },
+		OnOpenChange: func(open bool, _ base.Reason) {
+			state.groupDeleteOpen.Set(open)
+			if !open {
+				state.groupDeleteID.Set("")
+			}
+		},
+		TitleFunc: func() string {
+			return i18n.Tf(i18n.GroupDeleteTitle, state.groupName(state.groupDeleteID.Get()))
+		},
+		DescriptionFunc: func() string { return i18n.T(i18n.GroupDeleteBody) },
+		TestID:          "group-delete-confirm",
+		Actions: []ui.AlertAction{
+			{
+				TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
+				Role:     core.AlertCancel,
+				TestID:   "group-delete-cancel",
+				OnPress: func() {
+					state.groupDeleteOpen.Set(false)
+					state.groupDeleteID.Set("")
+				},
+			},
+			{
+				TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
+				Variant:  ui.ButtonDanger,
+				Role:     core.AlertDestructive,
+				TestID:   "group-delete-confirm-action",
+				OnPress:  func() { state.deleteGroup() },
+			},
+		},
+	}
 	return core.View{
 		Style:    core.Style{Position: core.Absolute, Width: core.Pt(0), Height: core.Pt(0)},
-		Children: []core.Node{confirmClear, confirmDelete},
+		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup},
 	}
 }

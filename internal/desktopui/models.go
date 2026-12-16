@@ -17,6 +17,11 @@ type HistoryModel interface {
 	TogglePinned(context.Context, string) (bool, error)
 	Delete(context.Context, string) error
 	Clear(context.Context, bool) error
+	Groups(context.Context) ([]presentation.GroupOption, error)
+	CreateGroup(context.Context, string) (*presentation.GroupOption, error)
+	RenameGroup(context.Context, string, string) (bool, error)
+	DeleteGroup(context.Context, string) (bool, error)
+	MoveToGroup(context.Context, string, string) error
 	Updates() <-chan struct{}
 }
 

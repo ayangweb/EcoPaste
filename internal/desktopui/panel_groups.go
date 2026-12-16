@@ -1,0 +1,268 @@
+package desktopui
+
+import (
+	"strings"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+const (
+	groupCapsuleMaxChars = 10
+	groupDotHex          = 0x5E5CE6
+
+	// panelCardWidth mirrors the fixed clipboard panel width (436) minus the
+	// outer 8-point padding on both sides. The capsule widths below mirror
+	// segmentedButton so the rail can decide which groups fit before layout.
+	panelCardWidth           = 420
+	panelCapsulePadX         = 11
+	panelCapsuleGap          = 6
+	panelCapsuleLeadingIcon  = 14
+	panelCapsuleLeadingDot   = 7
+	panelCapsuleActionSize   = 28
+	panelCapsuleRailPaddingX = 12
+	panelCapsuleRailChildren = 4
+)
+
+func panelGroupCapsules(cx *core.Scope, state *panelState, available float64) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		groups := state.groups.Get()
+		if len(groups) == 0 {
+			return core.View{}
+		}
+		visible, hidden, overflow := fitGroupCapsules(cx, groups, state.groupID.Get(), available)
+		children := make([]core.Node, 0, len(visible)+1)
+		for _, group := range visible {
+			children = append(children, groupCapsule(cx, state, group))
+		}
+		if overflow {
+			children = append(children, groupOverflowMenu(cx, state, hidden))
+		}
+		return core.View{
+			Style: core.Style{
+				Direction: core.Row, AlignItems: core.AlignCenter, Gap: panelCapsuleGap,
+				FlexShrink: core.NoShrink,
+			},
+			Children: children,
+		}
+	})
+}
+
+func segmentCapsuleWidth(cx *core.Scope, label string, leading float64) float64 {
+	text := float64(cx.MeasureText(label, core.Font{Size: 13, Weight: core.FontWeightMedium}).Width)
+	return 2*panelCapsulePadX + leading + panelCapsuleGap + text + 1
+}
+
+// fitGroupCapsules picks the group capsules that fit beside the fixed
+// collection capsules. The selected group always stays visible; groups that
+// do not fit move into the overflow menu so the add button is never pushed
+// out of the rail.
+func fitGroupCapsules(cx *core.Scope, groups []presentation.GroupOption, selectedID string, available float64) (visible, hidden []presentation.GroupOption, overflow bool) {
+	widths := make([]float64, len(groups))
+	total := 0.0
+	for i, group := range groups {
+		widths[i] = segmentCapsuleWidth(cx, groupCapsuleLabel(group.Name), panelCapsuleLeadingDot)
+		total += widths[i]
+		if i > 0 {
+			total += panelCapsuleGap
+		}
+	}
+	if total <= available {
+		return groups, nil, false
+	}
+
+	budget := available - panelCapsuleActionSize
+	shown := make([]bool, len(groups))
+	used := 0.0
+	for i, group := range groups {
+		if group.ID != selectedID || widths[i]+panelCapsuleGap > budget {
+			continue
+		}
+		shown[i] = true
+		used += widths[i] + panelCapsuleGap
+	}
+	for i := range groups {
+		if shown[i] || groups[i].ID == selectedID {
+			continue
+		}
+		if used+widths[i]+panelCapsuleGap > budget {
+			continue
+		}
+		shown[i] = true
+		used += widths[i] + panelCapsuleGap
+	}
+	for i, group := range groups {
+		if shown[i] {
+			visible = append(visible, group)
+		} else {
+			hidden = append(hidden, group)
+		}
+	}
+	if len(hidden) == 0 {
+		return groups, nil, false
+	}
+	return visible, hidden, true
+}
+
+func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.GroupOption) core.Node {
+	items := make([]core.Node, 0, len(hidden))
+	for _, group := range hidden {
+		items = append(items, ui.MenuItem{
+			TextFunc: func() string { return group.Name },
+			Leading: core.View{
+				Style: core.Style{
+					Width: core.Pt(panelCapsuleLeadingIcon), Height: core.Pt(panelCapsuleLeadingIcon),
+					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+				},
+				Children: []core.Node{core.View{
+					Style: core.Style{
+						Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 4,
+						Background: core.RGB(groupDotHex),
+					},
+				}},
+			},
+			Checked: func() bool { return state.groupID.Get() == group.ID },
+			TestID:  "group-overflow-" + group.ID,
+			OnSelect: func() {
+				state.setCollection(group.ID, false)
+			},
+		})
+	}
+	return ui.Menu{
+		Face: kubaiMenuFace(cx, iconButtonSpec{
+			symbol: kubai.MoreHorizontal,
+			size:   panelCapsuleActionSize,
+		}),
+		Placement: core.PlaceBottom,
+		Align:     core.AlignEnd,
+		LabelFunc: func() string { return i18n.T(i18n.PanelMoreGroups) },
+		TestID:    "group-overflow",
+		Children:  items,
+	}
+}
+
+func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOption) core.Node {
+	colors := ui.ColorsOf(cx)
+	selected := func() bool { return state.groupID.Get() == group.ID }
+	button := segmentedButton(cx, segmentButtonSpec{
+		dot:      func() core.Color { return ui.Alpha(core.RGB(groupDotHex), 1) },
+		text:     func() string { return groupCapsuleLabel(group.Name) },
+		label:    func() string { return group.Name },
+		testID:   "capsule-group-" + group.ID,
+		selected: selected,
+		onPress:  func() { state.setCollection(group.ID, false) },
+	})
+	return ui.ContextMenu{
+		Trigger: button,
+		TestID:  "group-menu-" + group.ID,
+		Children: []core.Node{
+			ui.MenuItem{
+				TextFunc: func() string { return i18n.T(i18n.PanelRenameGroup) },
+				Leading:  kubai.Icon{Symbol: kubai.Pencil(), Size: 14, Color: colors.Muted()},
+				TestID:   "group-rename-" + group.ID,
+				OnSelect: func() { state.openRenameGroup(group) },
+			},
+			ui.MenuItem{
+				TextFunc: func() string { return i18n.T(i18n.PanelDeleteGroup) },
+				Leading:  kubai.Icon{Symbol: kubai.Trash(), Size: 14, Color: colors.Danger()},
+				Variant:  ui.MenuItemDanger,
+				TestID:   "group-delete-" + group.ID,
+				OnSelect: func() { state.openDeleteGroup(group) },
+			},
+		},
+	}
+}
+
+func groupCapsuleLabel(name string) string {
+	runes := []rune(strings.TrimSpace(name))
+	if len(runes) <= groupCapsuleMaxChars {
+		return string(runes)
+	}
+	return string(runes[:groupCapsuleMaxChars-1]) + "…"
+}
+
+func panelGroupPopover(cx *core.Scope, state *panelState) core.Node {
+	colors := ui.ColorsOf(cx)
+	label := func() string { return i18n.T(i18n.PanelNewGroup) }
+	plus := base.Popover{
+		Open:         state.groupPromptOpen.Get,
+		OnOpenChange: func(open bool, _ base.Reason) { state.setGroupPromptOpen(open) },
+		OnPress: func() bool {
+			state.groupPromptRenameID.Set("")
+			state.groupPromptName.Set("")
+			return true
+		},
+		Placement: core.PlaceBottom,
+		Align:     core.AlignEnd,
+		Offset:    4,
+		Margin:    8,
+		LabelFunc: label,
+		TestID:    "group-add",
+		Style: core.Style{
+			Width:          core.Pt(28),
+			Height:         core.Pt(28),
+			CornerRadius:   8,
+			BorderCurve:    core.BorderCurveContinuous,
+			FlexShrink:     core.NoShrink,
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifyCenter,
+			Disabled:       &core.Style{Opacity: core.Alpha(0.35)},
+		},
+		StyleFunc: func() core.Style {
+			rest := core.Color(0)
+			if state.groupPromptOpen.Get() {
+				rest = ui.Alpha(colors.Text(), 0.08)
+			}
+			return core.Style{
+				Background: rest,
+				Hover:      &core.Style{Background: ui.Alpha(colors.Text(), 0.08)},
+				Pressed:    &core.Style{Background: ui.Alpha(colors.Text(), 0.14)},
+				Expanded:   &core.Style{Background: ui.Alpha(colors.Text(), 0.08)},
+			}
+		},
+		PopupStyleFunc: func() core.Style {
+			return ui.FinOf(cx).Menu().Over(core.Style{
+				CornerRadius: 12,
+				BorderWidth:  1,
+				Color:        colors.Text(),
+			}).Merge(core.Style{
+				Padding: core.All(12),
+				Gap:     8,
+				Width:   core.Pt(260),
+			})
+		},
+		Trigger: kubai.Icon{Symbol: kubai.CirclePlus(), Size: 16, Color: colors.Muted()},
+		Children: []core.Node{
+			core.Text{
+				ContentFunc: func() string {
+					if state.groupPromptRenameID.Get() != "" {
+						return i18n.T(i18n.GroupRenameTitle)
+					}
+					return i18n.T(i18n.GroupNewTitle)
+				},
+				MaxLines: 1,
+				Style:    core.Style{FontSize: 13, FontWeight: ui.Semibold, Color: colors.Text()},
+			},
+			ui.Input{
+				Value:       state.groupPromptName.Get,
+				OnChange:    func(value string) { state.groupPromptName.Set(value) },
+				Placeholder: i18n.T(i18n.GroupNamePlaceholder),
+				TestID:      "group-name-input",
+				AutoFocus:   true,
+				OnSubmit:    func(string) { state.submitGroupPrompt() },
+				Style: core.Style{
+					Height:       core.Pt(32),
+					Padding:      core.Edges{Left: 10, Right: 10},
+					CornerRadius: 8,
+					BorderCurve:  core.BorderCurveContinuous,
+					Background:   colors.Field(),
+				},
+			},
+		},
+	}
+	return ui.Tooltip{TextFunc: label, Placement: core.PlaceBottom, Trigger: plus}
+}
