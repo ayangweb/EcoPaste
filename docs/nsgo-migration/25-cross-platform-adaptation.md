@@ -96,9 +96,10 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 
 ## 5. 构建与检查基线
 
-- 工具链：Go 1.27.5、NSGo CLI v0.6.0（与 `go.mod` 一致）；`CGO_ENABLED=0`。
-- Windows 本机构建：`go build ./...`、`go test ./...`；交叉检查：`GOOS=linux go build ./...`、`nsgo check -target windows_x64,linux_x64 cmd/ecopaste`。
-- 每次推送前至少运行：`gofmt -l`（改动文件）、`go vet ./...`、`go test ./...`；涉及并发追加 `go test -race ./...`；涉及 NSGo 入口运行 `nsgo check` 与开发构建。
+- 工具链：Go 1.27.5、NSGo CLI v0.6.0（与 `go.mod` 一致）、Task（go-task）v3.55.0；`CGO_ENABLED=0`。
+- 任务入口：仓库根目录的 `Taskfile.yml` 提供跨平台任务，Windows/macOS/Linux 统一用 `task <name>`，不依赖 make。`task vet`/`task test`/`task race` 通过 `scripts/pkglist` 只针对当前平台可构建的包执行（仅跳过 `build constraints exclude all Go files` 类错误，真实依赖/编译错误仍会失败）；`task check`、`task build-dev` 与 `task build` 按宿主平台选择 NSGo target。
+- Windows 本机构建：`task verify`、`task check`（`nsgo check -target windows_x64,linux_x64 cmd/ecopaste`）、`task build-dev`（`-target windows_x64 -installers=false`）；只编译入口用 `go build ./cmd/ecopaste`。
+- 每次推送前至少运行：`task verify`（changelog + fmt + vet + test）；涉及并发追加 `task race`；涉及 NSGo 入口运行 `task check` 与 `task build-dev`。
 - macOS 回归：仅修改共享模块时，在可用的 macOS 环境/CI 上运行对应检查；本机 Windows 无法运行 AppKit 测试时需在汇报中明确未验证项。
 
 ## 6. 决策记录
@@ -114,4 +115,5 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 - **2026-12-16 · 开机自启**：把 macOS `internal/app/autostart.go` 的并发/时序逻辑抽到共享 `internal/autostart.Service`（gate 串行化、5 秒超时、系统状态查询/设置均在 app scope 的临时 child scope 执行、验证系统状态后再持久化、启动时异步同步），macOS `internal/app` 保留薄适配层与原有测试；Windows 在 `desktopapp` app 启动时创建并 `SyncAsync`，`desktopSettings.Apply("general.autoStart")` 经 `Service.ApplySetting` 先调用 NSGo `desktop.SetLaunchAtLogin`/`LaunchAtLogin` 再写入 `settings.json`，失败不落盘。Windows Run 键/MSIX StartupTask 由 NSGo 处理，不覆盖用户或策略禁用的启动项；NSGo 系统调用失败按日志记录，设置页显示通用保存失败提示。
 - **2026-12-16 · 清空历史**：共享 `desktopui` 历史页在非只读模式提供“清除历史”按钮与三动作确认框（取消 / 保留收藏和置顶 / 清除全部，后两者分别调用 `HistoryModel.Clear(ctx, false)` 与 `Clear(ctx, true)`），成功后将列表选择与预览清空并重载，失败在列表上方显示统一错误提示；Windows `windowsHistory.Clear` 复用 `clipboard.Service.Clear`（删除数据库行并清理对应图片文件）并触发历史刷新信号；Linux 占位模型返回不可用。只读壳子不显示该按钮。
 - **2026-12-16 · 打开数据目录**：共享设置页“数据”分组新增“打开数据目录”按钮（`shell.openDataFolder`），`SettingsModel` 增加 `OpenDataDir() error`；`desktopSettings` 委托宿主回调，Windows 在 app scope 通过 `core.Scope.OpenFile(core.SharedFile{Path: paths.Root})` 打开资源管理器并等待平台结果（5 秒超时与失败提示），Linux 只读壳子按钮禁用。headless 测试验证按钮触发 `OpenDataDir` 以及 NSGo `OpenedFiles` 记录到当前数据根。
+- **2026-12-16 · 跨平台任务入口**：master 用 `Taskfile.yml` 替换 Makefile 后，为 Windows 补齐跨平台行为：`vet`/`test`/`race` 经 `scripts/pkglist` 过滤当前平台可构建的 Go 包；`check`/`build-dev`/`build` 根据宿主平台选择 NSGo target，Windows/Linux 开发构建附加 `-installers=false`；Windows/Linux 平台规则同步改用 `task` 命令。
 - **2026-12-16 · 托盘暂停采集**：共享桌面壳 `shell` 增加 `paused`/`onTogglePause` 回调，托盘菜单在“打开剪贴板”与“设置”之间插入“暂停 / 恢复采集”项（按当前状态动态显示 `TrayPause` 或 `TrayResume`）；Windows 在 `onApp` 绑定到 `windowsClipboardRuntime.watcher` 的 `Paused()` / `SetPaused(!Paused())`，复用共享 `clipboard.Watcher` 的暂停与唤醒逻辑（暂停后停止轮询且不写入历史）。Linux 壳子不安装托盘服务。headless 测试覆盖菜单切换与恢复。同时为共享 `clipboard.Watcher` 增加 `Start(ctx) <-chan struct{}`（在返回前同步记录当前剪贴板计数基线并启动 goroutine），Windows 运行时改用 `Start`，避免 watcher 启动调度窗口吞掉构造后立即发生的首次复制；新增单测覆盖基线捕获与取消退出。

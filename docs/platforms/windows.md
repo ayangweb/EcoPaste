@@ -49,8 +49,9 @@
 
 ## 6. 构建、测试与手工验收
 
-- 构建：`go build ./...`；NSGo 检查：`nsgo check -target windows_x64 cmd/ecopaste`；开发构建使用 `nsgo build -installers=false`（测试阶段）。
-- 自动检查：`gofmt`、`go vet ./...`、`go test ./...`；涉及并发/剪贴板监听/数据库 worker 时追加 `go test -race ./...`（Windows 上按可用环境执行）。
+- 任务入口：在仓库根目录运行 `task help` 查看全部任务（Task / go-task v3.55.0，不依赖 make）。
+- 构建与检查：`task check`（等价 `nsgo check -target windows_x64,linux_x64 cmd/ecopaste`）；`task build-dev`（`-target windows_x64 -installers=false`，开发身份）；只编译入口可用 `go build ./cmd/ecopaste`（`go build ./...` 会包含 macOS 专属包并失败）。
+- 自动检查：`task verify`（changelog + fmt + vet + test）；涉及并发/剪贴板监听/数据库 worker 时追加 `task race`（Windows 上 `-race` 需要可用的 C 工具链，不可用时按可用环境执行）。`vet`/`test`/`race` 通过 `scripts/pkglist` 仅检查当前平台可构建的包，自动跳过依赖 macOS 专属包的包。
 - 手工验收基线（随功能逐步补齐）：启动与单实例、面板显示/失焦隐藏、全局快捷键（Alt+C/Alt+X 打开共享 UI 对应页面）、开机自启开关（Run 键写入/删除、重登验证、用户禁用后不被覆盖）、复制文本/图片/文件后历史更新、点击历史写回并粘贴（隐藏主窗口 + Ctrl+V）、开启“复制后隐藏窗口”后复制隐藏主窗口、搜索/筛选/分组/收藏、清空历史（保留收藏置顶与清除全部两种确认动作）、托盘暂停/恢复采集、设置持久化（托盘图标开关实时生效、数据页按钮打开数据目录）、备份导出导入、托盘菜单与退出。自动测试在 headless `nsgotest` 中覆盖托盘菜单项、快捷键回调、动态托盘开关与 `Navigate` 页面切换；真实桌面托盘图标、快捷键系统占用与焦点回退需 Windows 真机验收。
 - 未完成真机验收的功能不得在 PR 或文档中标记为完成。
 

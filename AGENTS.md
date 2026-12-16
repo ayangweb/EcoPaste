@@ -279,7 +279,7 @@ go test -race ./...
 ### 9.1 文件与版本状态
 
 - `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者必须逐版本、逐章节、逐条目对应。
-- **PR 必须同步更新 Changelog**：只要 PR 包含用户需要知道或能感知的改动（新功能、问题修复、性能改进、行为/界面/文案变化等 `feat`、`fix`、`perf`、`revert` 提交），必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `Unreleased` / `未发布` 下的对应章节补充条目并通过 `make changelog`；不得等合并后再补或拆到单独的文档 PR。纯 `docs`、`chore`、`test` 或内部重构 PR 不写条目。
+- **PR 必须同步更新 Changelog**：只要 PR 包含用户需要知道或能感知的改动（新功能、问题修复、性能改进、行为/界面/文案变化等 `feat`、`fix`、`perf`、`revert` 提交），必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `Unreleased` / `未发布` 下的对应章节补充条目并通过 `task changelog`；不得等合并后再补或拆到单独的文档 PR。纯 `docs`、`chore`、`test` 或内部重构 PR 不写条目。
 - 版本标题统一为 `## [<version>](<url>) (<status>)`：英文状态使用 `Unreleased` 或 `YYYY-MM-DD`，中文使用 `未发布` 或同一日期。
 - 2.0.0 在正式打 tag 前必须保持 `Unreleased` / `未发布`；发布时只把该版本状态改成实际日期，不改动条目内容。
 - 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
