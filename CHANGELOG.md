@@ -8,6 +8,7 @@
 * Add clipboard panel keyboard shortcuts and a Kubai-icon shortcut help popover on Windows and Linux: auto-focused search, arrow navigation, Enter and numbered paste, copy, favorite, pin, fixed window, search focus, preview, delete and layered Escape handling ([a07d2d3c](https://github.com/ayangweb/EcoPaste/commit/a07d2d3c19370bad6efc78a618fcec1ac465fd21))
 * Place the Windows clipboard panel at the cursor, screen center or its remembered position, with drag-to-move and frame persistence across restarts ([9831cd34](https://github.com/ayangweb/EcoPaste/commit/9831cd3425f77de6d40e8352fe833cb484216436))
 * Add group management and row context menus on Windows: create, rename and delete groups from the capsule bar with overflow access to hidden groups, filter history by group, and use a right-click menu to paste, copy, favorite, pin, move to a group or delete items; menus and dialogs stay anchored instead of collapsing into bottom sheets ([6300d7ee](https://github.com/ayangweb/EcoPaste/commit/6300d7ee0b9a5d3fc02961c2d8aaeeae360dd40c))
+* Unify the Windows clipboard panel's functional icons with macOS using the same nsgo-iconify Tabler and Lets Icons Pin/PinFill set: capsules, search, toolbar, filter menu, group and row menus (including the move-to-group submenu), preview actions and favorite/pin markers now share consistent line icons, while Kubai display icons stay unchanged ([2506fef0](https://github.com/ayangweb/EcoPaste/commit/2506fef075217413538ec9f12642d7bf94cd9b1a))
 
 ### 🐛 Bug Fixes
 

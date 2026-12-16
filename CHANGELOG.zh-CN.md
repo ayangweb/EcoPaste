@@ -8,6 +8,7 @@
 * 为 Windows 与 Linux 剪贴板面板新增键盘快捷键与 Kubai 图标快捷键帮助弹层：搜索框自动聚焦、方向键选择、Enter 与序号粘贴、复制、收藏、置顶、固定窗口、聚焦搜索、预览、删除与 Esc 逐级关闭 ([a07d2d3c](https://github.com/ayangweb/EcoPaste/commit/a07d2d3c19370bad6efc78a618fcec1ac465fd21))
 * 让 Windows 剪贴板面板按跟随光标、屏幕居中或记住的位置打开，支持拖拽移动并在重启后保留面板位置 ([9831cd34](https://github.com/ayangweb/EcoPaste/commit/9831cd3425f77de6d40e8352fe833cb484216436))
 * 为 Windows 新增分组管理与行右键菜单：可在胶囊栏新建、重命名和删除分组，放不下的分组收进溢出菜单，按分组筛选历史，并通过右键菜单粘贴、复制、收藏、置顶、移动到分组或删除记录；菜单与对话框保持浮层或居中显示，不再降级为底部面板 ([6300d7ee](https://github.com/ayangweb/EcoPaste/commit/6300d7ee0b9a5d3fc02961c2d8aaeeae360dd40c))
+* 将 Windows 剪贴板面板的功能性图标与 macOS 统一为同一套 nsgo-iconify 图标（Tabler 与 Lets Icons 的 Pin/PinFill）：胶囊、搜索框、工具栏、筛选菜单、分组与行右键菜单（含移动到分组子菜单）、预览动作以及收藏/置顶标记改为一致线型图标，Kubai 展示类图标保持不变 ([2506fef0](https://github.com/ayangweb/EcoPaste/commit/2506fef075217413538ec9f12642d7bf94cd9b1a))
 
 ### 🐛 问题修复
 
