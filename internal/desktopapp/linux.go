@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
@@ -19,6 +20,10 @@ func (placeholderHistory) List(context.Context, presentation.HistoryQuery) (pres
 
 func (placeholderHistory) Preview(context.Context, string) (presentation.HistoryPreview, error) {
 	return presentation.HistoryPreview{}, nil
+}
+
+func (placeholderHistory) Copy(context.Context, string, bool) error {
+	return i18n.Error(i18n.ShellUnavailable)
 }
 
 func (placeholderHistory) Updates() <-chan struct{} { return nil }

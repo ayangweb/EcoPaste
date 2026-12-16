@@ -89,7 +89,7 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("history did not signal after capture")
 	}
-	history := &windowsHistory{db: db, store: store, images: images, changed: runtime.changed}
+	history := &windowsHistory{db: db, store: store, images: images, runtime: runtime, changed: runtime.changed}
 	page, err := history.List(ctx, presentation.HistoryQuery{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
@@ -109,11 +109,16 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 	if err != nil || item == nil {
 		t.Fatalf("FindByID() = %+v, %v", item, err)
 	}
-	if err := runtime.service.WriteItem(ctx, item, false); err != nil {
-		t.Fatalf("WriteItem: %v", err)
+	if err := history.Copy(ctx, page.Items[0].ID, false); err != nil {
+		t.Fatalf("Copy: %v", err)
+	}
+	if err := history.Copy(ctx, page.Items[0].ID, true); err != nil {
+		t.Fatalf("Copy plain: %v", err)
 	}
 	writer.mu.Lock()
-	if len(writer.writes) != 1 || writer.writes[0].Text != "hello windows clipboard" {
+	if len(writer.writes) != 2 ||
+		writer.writes[0].Text != "hello windows clipboard" ||
+		writer.writes[1].Text != "hello windows clipboard" {
 		t.Fatalf("writer writes = %+v", writer.writes)
 	}
 	writer.mu.Unlock()

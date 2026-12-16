@@ -25,6 +25,7 @@ type windowsHistory struct {
 	db      *database.DB
 	store   *settings.Store
 	images  *storage.ImageStore
+	runtime *windowsClipboardRuntime
 	changed <-chan struct{}
 }
 
@@ -58,7 +59,7 @@ func newPlatformRunner() (*runner, error) {
 		db, images, store, policy,
 		windowsClipboardSource{}, windowsClipboardWriter{}, 0,
 	)
-	history := &windowsHistory{db: db, store: store, images: images, changed: runtime.changed}
+	history := &windowsHistory{db: db, store: store, images: images, runtime: runtime, changed: runtime.changed}
 	config := &desktopSettings{store: store, dataDir: paths.Root}
 	snapshot := store.Snapshot()
 	current := &runner{
@@ -86,6 +87,20 @@ func newPlatformRunner() (*runner, error) {
 }
 
 func (h *windowsHistory) Updates() <-chan struct{} { return h.changed }
+
+func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error {
+	entry, err := h.db.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if entry == nil {
+		return i18n.Error(i18n.HistoryItemMissing)
+	}
+	if h.runtime == nil || h.runtime.service == nil {
+		return i18n.Error(i18n.ClipboardServiceDown)
+	}
+	return h.runtime.service.WriteItem(ctx, entry, plain)
+}
 
 func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
 	cfg := h.store.Snapshot().Clipboard

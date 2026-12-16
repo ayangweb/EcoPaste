@@ -14,6 +14,8 @@ import (
 type HistoryModel interface {
 	List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error)
 	Preview(ctx context.Context, id string) (presentation.HistoryPreview, error)
+	// Copy puts a stored item back on the clipboard, optionally as plain text.
+	Copy(ctx context.Context, id string, plain bool) error
 	// Updates wakes the list when stored history changes; nil disables it.
 	Updates() <-chan struct{}
 }

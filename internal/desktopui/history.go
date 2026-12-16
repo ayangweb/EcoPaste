@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"context"
 	"log/slog"
 	"strings"
 	"sync/atomic"
@@ -13,6 +14,8 @@ import (
 
 type historyState struct {
 	model      HistoryModel
+	scope      *core.Scope
+	ctx        context.Context
 	query      *core.Signal[string]
 	filter     *core.Signal[string]
 	items      *core.Signal[[]presentation.HistoryItem]
@@ -21,6 +24,8 @@ type historyState struct {
 	loading    *core.Signal[bool]
 	failure    *core.Signal[string]
 	preview    *core.Signal[presentation.HistoryPreview]
+	selectedID *core.Signal[string]
+	notice     *core.Signal[string]
 	selected   *ui.Selection
 	listSeq    atomic.Int64
 	previewSeq atomic.Int64
@@ -28,16 +33,20 @@ type historyState struct {
 
 func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 	state := &historyState{
-		model:    model,
-		query:    core.NewSignal(cx, ""),
-		filter:   core.NewSignal(cx, ""),
-		items:    core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
-		rows:     core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
-		total:    core.NewSignal(cx, int64(0)),
-		loading:  core.NewSignal(cx, false),
-		failure:  core.NewSignal(cx, ""),
-		preview:  core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
-		selected: ui.NewSelection(cx, false),
+		model:      model,
+		scope:      cx,
+		ctx:        cx.Context(),
+		query:      core.NewSignal(cx, ""),
+		filter:     core.NewSignal(cx, ""),
+		items:      core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
+		rows:       core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
+		total:      core.NewSignal(cx, int64(0)),
+		loading:    core.NewSignal(cx, false),
+		failure:    core.NewSignal(cx, ""),
+		preview:    core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
+		selectedID: core.NewSignal(cx, ""),
+		notice:     core.NewSignal(cx, ""),
+		selected:   ui.NewSelection(cx, false),
 	}
 	if model != nil {
 		state.reload(cx)
@@ -72,11 +81,11 @@ func (s *historyState) reload(cx *core.Scope) {
 		Filter:  s.filter.Get(),
 		Limit:   100,
 	}
-	ctx := cx.Context()
+	ctx := s.ctx
 	s.loading.Set(true)
 	go func() {
 		page, err := s.model.List(ctx, query)
-		cx.Post(func() {
+		s.scope.Post(func() {
 			if s.listSeq.Load() != seq || ctx.Err() != nil {
 				return
 			}
@@ -98,11 +107,13 @@ func (s *historyState) selectItem(cx *core.Scope, id string) {
 	if s.model == nil || id == "" {
 		return
 	}
-	ctx := cx.Context()
+	s.selectedID.Set(id)
+	s.notice.Set("")
+	ctx := s.ctx
 	seq := s.previewSeq.Add(1)
 	go func() {
 		preview, err := s.model.Preview(ctx, id)
-		cx.Post(func() {
+		s.scope.Post(func() {
 			if s.previewSeq.Load() != seq || ctx.Err() != nil {
 				return
 			}
@@ -118,6 +129,32 @@ func (s *historyState) selectItem(cx *core.Scope, id string) {
 
 func (s *historyState) clearSelection() {
 	s.preview.Set(presentation.HistoryPreview{})
+}
+
+func (s *historyState) copyItem(cx *core.Scope, plain bool) {
+	if s.model == nil {
+		return
+	}
+	id := s.selectedID.Get()
+	if id == "" {
+		return
+	}
+	s.notice.Set("")
+	ctx := s.ctx
+	go func() {
+		err := s.model.Copy(ctx, id, plain)
+		s.scope.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				slog.Error("copy desktop history item", "module", "desktopui.history", "error", err)
+				s.notice.Set(i18n.T(i18n.NoticeCopyFailed))
+				return
+			}
+			s.notice.Set(i18n.T(i18n.NoticeCopied))
+		})
+	}()
 }
 
 func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
@@ -240,6 +277,31 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 				children = append(children, ui.Text(title, 14, ui.Medium, output.Text))
 				if value.Meta != "" {
 					children = append(children, ui.Text(value.Meta, 12, ui.Regular, output.Muted))
+				}
+				if !model.ReadOnly {
+					copyDisabled := func() bool { return state.selectedID.Get() == "" }
+					actions := []core.Node{ui.Button{
+						TextFunc: func() string { return i18n.T(i18n.MenuCopy) },
+						Variant:  ui.ButtonTinted,
+						TestID:   "history-copy",
+						Disabled: copyDisabled,
+						OnPress:  func() { state.copyItem(cx, false) },
+					}}
+					if value.Kind == "text" {
+						actions = append(actions, ui.Button{
+							TextFunc: func() string { return i18n.T(i18n.MenuCopyPlain) },
+							TestID:   "history-copy-plain",
+							Disabled: copyDisabled,
+							OnPress:  func() { state.copyItem(cx, true) },
+						})
+					}
+					children = append(children, core.View{
+						Style:    core.Style{Direction: core.Row, Gap: 8},
+						Children: actions,
+					})
+				}
+				if state.notice.Get() != "" {
+					children = append(children, ui.Text(state.notice.Get(), 12, ui.Regular, output.Accent))
 				}
 				body := value.Text
 				if body == "" {

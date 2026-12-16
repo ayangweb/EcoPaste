@@ -89,7 +89,7 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 | 1 | 跨平台原子写入 | 用标准库实现的原子写替换 `renameio/v2`，保留 macOS/Linux 的目录 fsync 与 Windows 的 ReplaceFile/MoveFileEx 语义 | 全仓 `go vet ./...`、`go test ./...`、Windows/Linux 交叉编译共享包 |
 | 2 | 共享 NSGo UI 壳子 | **已完成（2026-12-16）**：新增 `internal/desktopui` 与 `internal/desktopapp`、平台入口拆分；Windows/Linux 可构建并显示同一套壳子，Linux 为占位模型 | `go build` Windows/Linux、`nsgo check -target windows_x64,linux_x64`、共享 UI 单元测试 |
 | 3 | Windows 数据与设置 | Windows 接真实数据根、设置存储与历史查询；共享 UI 显示真实历史/设置值，Linux 仍占位（设置读写与历史只读查询已随步骤 2 接入，剩余数据根与身份规则） | Windows 构建/单测；临时数据根运行验证 |
-| 4 | Windows 剪贴板管线 | **进行中（2026-12-16）**：`internal/native/windows` 同步剪贴板读写（文本/HTML/RTF/DIB→PNG/文件）、`ForegroundApp` 来源应用、`desktopapp` 轮询监听与自动入库已接入；剩余 `SendInput` 粘贴注入与历史写回/粘贴交互 | 剪贴板单测 + Windows 真机复制/粘贴验收 |
+| 4 | Windows 剪贴板管线 | **进行中（2026-12-16）**：`internal/native/windows` 同步剪贴板读写（文本/HTML/RTF/DIB→PNG/文件）、`ForegroundApp` 来源应用、`desktopapp` 轮询监听与自动入库已接入；共享历史页支持“复制 / 复制为纯文本”写回（经 `Service.WriteItem` 与自写抑制）。剩余 `SendInput` 粘贴注入与完整交互（粘贴/失焦隐藏） | 剪贴板单测 + Windows 真机复制/粘贴验收 |
 | 5 | Windows 系统能力 | 托盘、面板热键、失焦隐藏、权限/设置入口、文件对话框、备份导出导入、图标与来源应用 | Windows 真机手工验收 |
 | 6 | Windows 更新与发布 | 更新检查、`nsgo.yaml` Windows 目标、安装包与 CI | `nsgo check/build`、安装包安装/卸载/自启验收 |
 | 7 | Linux 收尾 | 共用 UI 跟随 Windows 功能演进；后续再立项 Linux 核心功能 | `nsgo check -target linux_x64`、Linux 桌面手工验收 |
