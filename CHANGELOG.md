@@ -11,6 +11,7 @@
 * Unify the Windows clipboard panel's functional icons with macOS using the same nsgo-iconify Tabler and Lets Icons Pin/PinFill set: capsules, search, toolbar, filter menu, group and row menus (including the move-to-group submenu), preview actions and favorite/pin markers now share consistent line icons, while Kubai display icons stay unchanged ([2506fef0](https://github.com/ayangweb/EcoPaste/commit/2506fef075217413538ec9f12642d7bf94cd9b1a))
 * Show source application icons in the Windows clipboard panel: extract a 64×64 PNG icon from the foreground executable once per path, store it with the app record, and display it on history rows and preview headers with Kubai type-icon fallback ([2752dfdd](https://github.com/ayangweb/EcoPaste/commit/2752dfdd56c764587766f51cb52affac6e379c30))
 * Add shortcut recording and dynamic rebinding to the Windows settings window: click a shortcut field to record or clear the open-clipboard and open-settings shortcuts, reject duplicates, pause global hotkeys while recording, and apply new bindings immediately ([8984f784](https://github.com/ayangweb/EcoPaste/commit/8984f784e4a0ec9d384b38e5a6ebdc8febeeca35))
+* Align the Windows settings window's page layout with macOS: group startup, menu bar and shortcuts on General; theme, language and display density on Appearance; history sorting on Clipboard; panel opening and content actions on Interaction; sensitive content, deletion behavior and storage on Data ([6199263b](https://github.com/ayangweb/EcoPaste/commit/6199263b7952c4f448ea15935bf799d571bd88be))
 
 ### 🐛 Bug Fixes
 
