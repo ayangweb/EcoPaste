@@ -206,4 +206,26 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 	if err != nil || len(entries.Items) != 1 {
 		t.Fatalf("second capture items = %+v, %v", entries.Items, err)
 	}
+	favoriteID := entries.Items[0].ID
+	if _, err := history.ToggleFavorite(ctx, favoriteID); err != nil {
+		t.Fatalf("favorite second item: %v", err)
+	}
+	source.set(clipboard.Payload{Text: "third copy"}, clipboard.SourceApp{ID: "app3", Name: "App 3"})
+	if captured, err = runtime.watcher.Poll(ctx); err != nil || !captured {
+		t.Fatalf("Poll() third = %v, %v", captured, err)
+	}
+	if err := history.Clear(ctx, false); err != nil {
+		t.Fatalf("Clear keeping protected: %v", err)
+	}
+	entries, err = db.Page(ctx, database.Query{Limit: 10})
+	if err != nil || len(entries.Items) != 1 || entries.Items[0].ID != favoriteID {
+		t.Fatalf("after clearing unprotected = %+v, %v", entries.Items, err)
+	}
+	if err := history.Clear(ctx, true); err != nil {
+		t.Fatalf("Clear all: %v", err)
+	}
+	entries, err = db.Page(ctx, database.Query{Limit: 10})
+	if err != nil || len(entries.Items) != 0 {
+		t.Fatalf("after clearing all = %+v, %v", entries.Items, err)
+	}
 }

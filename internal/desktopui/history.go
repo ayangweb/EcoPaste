@@ -28,6 +28,7 @@ type historyState struct {
 	selectedID *core.Signal[string]
 	pendingID  *core.Signal[string]
 	deleteOpen *core.Signal[bool]
+	clearOpen  *core.Signal[bool]
 	notice     *core.Signal[string]
 	selected   *ui.Selection
 	listSeq    atomic.Int64
@@ -50,6 +51,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		selectedID: core.NewSignal(cx, ""),
 		pendingID:  core.NewSignal(cx, ""),
 		deleteOpen: core.NewSignal(cx, false),
+		clearOpen:  core.NewSignal(cx, false),
 		notice:     core.NewSignal(cx, ""),
 		selected:   ui.NewSelection(cx, false),
 	}
@@ -194,6 +196,32 @@ func (s *historyState) deleteSelected() {
 	}()
 }
 
+func (s *historyState) clearHistory(all bool) {
+	if s.model == nil {
+		return
+	}
+	s.clearOpen.Set(false)
+	s.notice.Set("")
+	ctx := s.ctx
+	go func() {
+		err := s.model.Clear(ctx, all)
+		s.scope.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				slog.Error("clear desktop history", "module", "desktopui.history", "error", err)
+				s.notice.Set(i18n.T(i18n.NoticeHistoryClearFailed))
+				return
+			}
+			s.selectedID.Set("")
+			s.selected.Clear()
+			s.preview.Set(presentation.HistoryPreview{})
+			s.reload(s.scope)
+		})
+	}()
+}
+
 func (s *historyState) toggle(favorite bool) {
 	if s.model == nil {
 		return
@@ -304,12 +332,21 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 				state.reload(cx)
 			},
 		}
+		headerChildren := []core.Node{search, filters}
+		if !model.ReadOnly {
+			headerChildren = append(headerChildren, ui.Button{
+				TextFunc: func() string { return i18n.T(i18n.PanelClearHistory) },
+				TestID:   "history-clear",
+				Disabled: func() bool { return state.total.Get() == 0 },
+				OnPress:  func() { state.clearOpen.Set(true) },
+			})
+		}
 		header := core.View{
 			Style: core.Style{Direction: core.Row, Gap: 8, AlignItems: core.AlignCenter, Padding: core.All(12), BorderWidth: 1},
 			StyleFunc: func() core.Style {
 				return core.Style{BorderColor: colors.Border()}
 			},
-			Children: []core.Node{search, filters},
+			Children: headerChildren,
 		}
 
 		list := ui.List{
@@ -462,9 +499,6 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 						},
 					})
 				}
-				if state.notice.Get() != "" {
-					children = append(children, ui.Text(state.notice.Get(), 12, ui.Regular, output.Accent))
-				}
 				body := value.Text
 				if body == "" {
 					body = value.RichText
@@ -497,6 +531,45 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 			}, 12, ui.Regular, output.Muted)
 		})
 
+		notice := core.Dynamic(func(cx *core.Scope) core.Node {
+			i18n.Watch(cx)
+			text := state.notice.Get()
+			if text == "" {
+				return core.View{}
+			}
+			return ui.Text(text, 12, ui.Regular, ui.ColorsOf(cx).Accent)
+		})
+
+		confirmClear := ui.AlertDialog{
+			Open: func() bool { return state.clearOpen.Get() },
+			OnOpenChange: func(open bool, _ base.Reason) {
+				state.clearOpen.Set(open)
+			},
+			TitleFunc:       func() string { return i18n.T(i18n.ClearHistoryTitle) },
+			DescriptionFunc: func() string { return i18n.T(i18n.ClearHistoryBody) },
+			TestID:          "clear-confirm",
+			Actions: []ui.AlertAction{
+				{
+					TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
+					Role:     core.AlertCancel,
+					TestID:   "clear-cancel",
+					OnPress:  func() { state.clearOpen.Set(false) },
+				},
+				{
+					TextFunc: func() string { return i18n.T(i18n.ClearHistoryProtected) },
+					TestID:   "clear-protected",
+					OnPress:  func() { state.clearHistory(false) },
+				},
+				{
+					TextFunc: func() string { return i18n.T(i18n.ClearHistoryAll) },
+					Variant:  ui.ButtonDanger,
+					Role:     core.AlertDestructive,
+					TestID:   "clear-all",
+					OnPress:  func() { state.clearHistory(true) },
+				},
+			},
+		}
+
 		confirmDelete := ui.AlertDialog{
 			Open: func() bool { return state.deleteOpen.Get() },
 			OnOpenChange: func(open bool, _ base.Reason) {
@@ -527,7 +600,7 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 
 		return core.View{
 			Style:    core.Style{FlexGrow: 1, Height: core.Pct(100), MinWidth: core.Pt(0)},
-			Children: []core.Node{header, count, core.View{Style: core.Style{FlexGrow: 1, Direction: core.Row, MinHeight: core.Pt(0)}, Children: []core.Node{list, preview}}, confirmDelete},
+			Children: []core.Node{header, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Symmetric(4, 12), Gap: 8}, Children: []core.Node{count, notice}}, core.View{Style: core.Style{FlexGrow: 1, Direction: core.Row, MinHeight: core.Pt(0)}, Children: []core.Node{list, preview}}, confirmDelete, confirmClear},
 		}
 	}
 }

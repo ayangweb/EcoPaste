@@ -116,4 +116,8 @@ func (*fakeShellHistory) Delete(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) Clear(context.Context, bool) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) Updates() <-chan struct{} { return nil }

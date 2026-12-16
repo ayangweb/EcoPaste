@@ -154,6 +154,20 @@ func (h *windowsHistory) TogglePinned(ctx context.Context, id string) (bool, err
 	return h.db.TogglePinned(ctx, id)
 }
 
+func (h *windowsHistory) Clear(ctx context.Context, all bool) error {
+	if h.runtime == nil || h.runtime.service == nil {
+		return i18n.Error(i18n.ClipboardServiceDown)
+	}
+	if _, err := h.runtime.service.Clear(ctx, all, all); err != nil {
+		return err
+	}
+	select {
+	case h.runtime.changed <- struct{}{}:
+	default:
+	}
+	return nil
+}
+
 func (h *windowsHistory) Delete(ctx context.Context, id string) error {
 	entry, err := h.db.FindByID(ctx, id)
 	if err != nil {

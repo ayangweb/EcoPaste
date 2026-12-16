@@ -21,6 +21,8 @@ type HistoryModel interface {
 	ToggleFavorite(ctx context.Context, id string) (bool, error)
 	TogglePinned(ctx context.Context, id string) (bool, error)
 	Delete(ctx context.Context, id string) error
+	// Clear removes stored history; all=false keeps favorites and pinned items.
+	Clear(ctx context.Context, all bool) error
 	// Updates wakes the list when stored history changes; nil disables it.
 	Updates() <-chan struct{}
 }

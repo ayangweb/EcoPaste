@@ -28,6 +28,8 @@ type fakeHistory struct {
 	favoriteTog int
 	pinnedTog   int
 	deletedID   string
+	clearCalls  int
+	clearAll    bool
 }
 
 func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
@@ -101,6 +103,21 @@ func (f *fakeHistory) Delete(_ context.Context, id string) error {
 	kept := f.items[:0]
 	for _, item := range f.items {
 		if item.ID != id {
+			kept = append(kept, item)
+		}
+	}
+	f.items = kept
+	return nil
+}
+
+func (f *fakeHistory) Clear(_ context.Context, all bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.clearCalls++
+	f.clearAll = all
+	kept := f.items[:0]
+	for _, item := range f.items {
+		if !all && (item.Favorite || item.Pinned) {
 			kept = append(kept, item)
 		}
 	}
@@ -241,10 +258,67 @@ func TestHistoryDeleteConfirmation(t *testing.T) {
 	}
 }
 
+func TestHistoryClearConfirmation(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{
+			{ID: "keep", Kind: "text", Title: "Keep me", Favorite: true},
+			{ID: "drop", Kind: "text", Title: "Drop me"},
+		},
+	}
+	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "system", Language: "en-US"}}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return App{Model: Model{History: history, Settings: settings}}.Render(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
+	app.WaitFor("text:Drop me", 2*time.Second)
+	app.Press("id:history-clear")
+	app.WaitFor("id:clear-confirm", 2*time.Second)
+	history.mu.Lock()
+	calls := history.clearCalls
+	history.mu.Unlock()
+	if calls != 0 {
+		t.Fatalf("clear ran before confirmation: %d", calls)
+	}
+	app.Press("id:clear-protected")
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		history.mu.Lock()
+		calls = history.clearCalls
+		history.mu.Unlock()
+		if calls == 1 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	history.mu.Lock()
+	calls, all := history.clearCalls, history.clearAll
+	history.mu.Unlock()
+	if calls != 1 || all {
+		t.Fatalf("clear protected = (calls %d, all %v), want (1, false)", calls, all)
+	}
+	app.WaitFor("text:Keep me", 2*time.Second)
+	if app.Exists("text:Drop me") {
+		t.Fatal("unprotected item remained after clear")
+	}
+	app.Press("id:history-clear")
+	app.WaitFor("id:clear-confirm", 2*time.Second)
+	app.Press("id:clear-all")
+	app.WaitFor("text:"+i18n.T(i18n.PanelEmptyDetail), 2*time.Second)
+	history.mu.Lock()
+	calls, all = history.clearCalls, history.clearAll
+	remaining := len(history.items)
+	history.mu.Unlock()
+	if calls != 2 || !all || remaining != 0 {
+		t.Fatalf("clear all = (calls %d, all %v, remaining %d), want (2, true, 0)", calls, all, remaining)
+	}
+}
+
 func TestReadOnlyShellShowsPlaceholder(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return App{Model: Model{ReadOnly: true}}.Render(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
+	if app.Exists("id:history-clear") {
+		t.Fatal("read-only shell exposed clear action")
+	}
 	app.Press("id:nav-settings")
 	app.WaitFor("text:"+i18n.T(i18n.ShellPlaceholder), 2*time.Second)
 	if !app.Exists("text:" + i18n.T(i18n.ShellPlaceholder)) {
