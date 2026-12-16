@@ -25,6 +25,22 @@ func (a App) Render(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
 		cx.SetTitle("EcoPaste")
 	})
+	if onFocusLost := a.Model.OnFocusLost; onFocusLost != nil {
+		focused := false
+		cx.Effect(func() {
+			switch cx.Env().Lifecycle() {
+			case core.LifecycleActive:
+				focused = true
+			case core.LifecycleInactive:
+				if focused {
+					focused = false
+					onFocusLost()
+				}
+			default:
+				focused = false
+			}
+		})
+	}
 	page := core.NewSignal(cx, PageHistory)
 	if a.Model.Navigate != nil {
 		navigation := a.Model.Navigate

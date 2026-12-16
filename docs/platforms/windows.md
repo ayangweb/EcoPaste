@@ -9,7 +9,7 @@
 - 不使用 WebView、React、Electron 或其他跨平台 UI 框架；不为 Windows 单独维护一套与 Linux 不同的视图代码。
 - 与 macOS 一样保持 `CGO_ENABLED=0`；确需例外时在本文件说明原因。
 - 当前阶段优先 Windows 核心功能：数据与设置 → 剪贴板管线 → 系统能力 → 更新与发布；Linux 只保留 UI 壳子。
-- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640，`nsgo.Run` app scope），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）；历史预览支持“复制 / 复制为纯文本 / 粘贴”动作（写回剪贴板并抑制自身写入；粘贴隐藏主窗口后注入 Ctrl+V；复制时按 `content.copyThenHideWindow` 设置隐藏主窗口）、收藏/置顶标记持久化与删除（遵守收藏/置顶保护、确认删除设置，图片同时清理图片存储）、清空历史（共享确认框提供“保留收藏和置顶 / 清除全部 / 取消”，经 `clipboard.Service.Clear` 删除并清理图片资源）；共享桌面壳已接入系统托盘（打开剪贴板/设置/退出）与启动期注册的全局快捷键（显示托盘图标设置可动态生效）；开机自启通过 NSGo `desktop.SetLaunchAtLogin`/`LaunchAtLogin` 同步系统登录项与 `general.autoStart` 设置（共用 `internal/autostart` 服务，启动时与设置修改时均验证系统状态）。尚未接入失焦隐藏、快捷键录制与动态重绑、备份、更新与窗口位置保持。
+- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640，`nsgo.Run` app scope），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）；历史预览支持“复制 / 复制为纯文本 / 粘贴”动作（写回剪贴板并抑制自身写入；粘贴隐藏主窗口后注入 Ctrl+V；复制时按 `content.copyThenHideWindow` 设置隐藏主窗口）、收藏/置顶标记持久化与删除（遵守收藏/置顶保护、确认删除设置，图片同时清理图片存储）、清空历史（共享确认框提供“保留收藏和置顶 / 清除全部 / 取消”，经 `clipboard.Service.Clear` 删除并清理图片资源）；共享桌面壳已接入系统托盘（打开剪贴板/设置/退出）与启动期注册的全局快捷键（显示托盘图标设置可动态生效）；开机自启通过 NSGo `desktop.SetLaunchAtLogin`/`LaunchAtLogin` 同步系统登录项与 `general.autoStart` 设置（共用 `internal/autostart` 服务，启动时与设置修改时均验证系统状态）；主窗口失焦隐藏通过共享 UI 监听生命周期并在 Windows 侧调用 `window.Hide()`（首次激活前不会误隐藏）。尚未接入快捷键录制与动态重绑、备份、更新与窗口位置保持。
 
 ## 2. 目录与桥接边界
 
@@ -36,6 +36,7 @@
 - 文件与图标：文件选择/保存对话框优先使用 NSGo `core`/`desktop` 官方能力；应用图标与文件图标由 `internal/native/windows` 提供，复杂能力（Shell 图标）按需评估。
 - 权限：Windows 无 TCC/AX 等价授权流程；`core.Permission` 不适用的项目在共享 UI 中按平台能力隐藏或禁用，不伪造授权状态。
 - 开机自启：**已落地** `internal/autostart`（从 macOS `internal/app/autostart.go` 抽出的共享服务）在 app scope 调用 NSGo `desktop.SetLaunchAtLogin`/`LaunchAtLogin`；Windows 下写入用户 Run 键（MSIX 使用 StartupTask），不覆盖用户或策略禁用的启动项。设置页切换 `general.autoStart` 时先校验系统状态再持久化，失败不写入设置；启动时异步按已存设置对齐系统登录项。NSGo 会记录系统调用失败日志；真实登录自启与“用户禁用启动项”场景待真机验收。
+- 失焦隐藏：**已落地** 共享 `desktopui` 监听 `cx.Env().Lifecycle()`，仅在窗口经历过 `LifecycleActive` 后转为 `LifecycleInactive` 时经 `Model.OnFocusLost` 通知宿主；Windows 在 `beforeView` 安装 `wireFocusLossHide`，于 app scope `Post` 中调用 `window.Hide()`（隐藏/最小化进入 `LifecycleBackground` 不误触发，重新聚焦由 `Window.Focus` 显示并恢复）。headless 测试覆盖“首次激活前不隐藏、失焦隐藏、重复失焦不重复触发、后台不触发、重新聚焦后再次失焦隐藏”与 Windows 主窗口隐藏/恢复；真实桌面焦点切换待真机验收。Linux 壳子不安装该回调，避免无托盘/快捷键入口时无法恢复窗口。
 - 单实例与窗口状态：不复用 macOS `flock`/`SIGUSR1`；单实例与窗口坐标后续按 Windows 事实实现，不恢复 macOS 的窗口状态文件格式。
 - 更新：不复用 Sparkle/appcast；后续按 NSGo 更新能力与 Windows 发布链路单独接入。
 

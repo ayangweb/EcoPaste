@@ -78,6 +78,9 @@ func newPlatformRunner() (*runner, error) {
 			return db.Close()
 		},
 	}
+	current.beforeView = func(app *core.Scope) {
+		wireFocusLossHide(app, &current.model)
+	}
 	current.onApp = func(app *core.Scope, navigate func(string)) {
 		loginItem := autostart.New(app)
 		loginItem.SyncAsync(store)

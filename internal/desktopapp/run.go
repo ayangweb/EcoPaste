@@ -15,11 +15,12 @@ import (
 const navigationBuffer = 4
 
 type runner struct {
-	model     desktopui.Model
-	theme     string
-	language  string
-	onApp     func(app *core.Scope, navigate func(page string))
-	closeFunc func() error
+	model      desktopui.Model
+	theme      string
+	language   string
+	beforeView func(app *core.Scope)
+	onApp      func(app *core.Scope, navigate func(page string))
+	closeFunc  func() error
 }
 
 // Run starts the desktop application and blocks until it exits.
@@ -43,6 +44,9 @@ func Run() error {
 		i18n.Bind(app)
 		applyTheme(app, current.theme)
 		i18n.Publish(i18n.ResolveLanguage(current.language, ""))
+		if current.beforeView != nil {
+			current.beforeView(app)
+		}
 		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
 			return desktopui.App{Model: current.model}.Render(cx)
 		})
@@ -51,6 +55,19 @@ func Run() error {
 		}
 	}, nsgo.WindowSize(960, 640))
 	return nil
+}
+
+// wireFocusLossHide hides the main window after it loses focus, matching the
+// macOS clipboard panel. The UI reports focus loss from the shared lifecycle
+// signal; the host owns the window command.
+func wireFocusLossHide(app *core.Scope, model *desktopui.Model) {
+	model.OnFocusLost = func() {
+		app.Post(func() {
+			if window := app.MainWindow(); window != nil && window.Visible() {
+				window.Hide()
+			}
+		})
+	}
 }
 
 func applyTheme(cx *core.Scope, theme string) {

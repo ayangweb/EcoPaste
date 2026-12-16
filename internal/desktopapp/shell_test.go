@@ -86,6 +86,44 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	}
 }
 
+func TestFocusLossHidesMainWindow(t *testing.T) {
+	env := func(lifecycle core.Lifecycle) core.Environment {
+		return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}
+	}
+	var mainWindow *core.Window
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		i18n.Bind(app)
+		var model desktopui.Model
+		wireFocusLossHide(app, &model)
+		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
+			return desktopui.App{Model: model}.Render(cx)
+		})
+		mainWindow = app.MainWindow()
+	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(960, 640))
+	if mainWindow == nil {
+		t.Fatal("main window was not opened")
+	}
+	if !mainWindow.Visible() {
+		t.Fatal("main window should start visible")
+	}
+	app.SetEnvironment(env(core.LifecycleInactive))
+	app.WaitUntil(time.Second, func() bool { return !mainWindow.Visible() })
+	if mainWindow.Visible() {
+		t.Fatal("focus loss did not hide the main window")
+	}
+	app.SetEnvironment(env(core.LifecycleActive))
+	mainWindow.Focus()
+	app.WaitUntil(time.Second, mainWindow.Visible)
+	if !mainWindow.Visible() {
+		t.Fatal("focus did not show the main window again")
+	}
+	app.SetEnvironment(env(core.LifecycleInactive))
+	app.WaitUntil(time.Second, func() bool { return !mainWindow.Visible() })
+	if mainWindow.Visible() {
+		t.Fatal("second focus loss did not hide the main window")
+	}
+}
+
 type fakeShellHistory struct{}
 
 func (*fakeShellHistory) List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error) {

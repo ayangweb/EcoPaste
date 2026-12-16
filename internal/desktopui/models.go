@@ -40,6 +40,9 @@ type Model struct {
 	// Navigate requests a page from the host, such as a tray menu or global
 	// shortcut; nil disables host navigation.
 	Navigate <-chan string
+	// OnFocusLost runs when a visible window loses focus after having been
+	// active; nil disables hiding on focus loss.
+	OnFocusLost func()
 	// ReadOnly marks a platform shell that has no services behind it.
 	ReadOnly bool
 	Version  string

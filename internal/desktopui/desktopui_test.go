@@ -312,6 +312,45 @@ func TestHistoryClearConfirmation(t *testing.T) {
 	}
 }
 
+func TestFocusLostCallbackOnlyAfterActive(t *testing.T) {
+	lost := 0
+	env := func(lifecycle core.Lifecycle) core.Environment {
+		return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return App{Model: Model{
+			ReadOnly:    true,
+			OnFocusLost: func() { lost++ },
+		}}.Render(cx)
+	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(960, 640))
+	if lost != 0 {
+		t.Fatalf("focus lost ran on mount: %d", lost)
+	}
+	app.SetEnvironment(env(core.LifecycleInactive))
+	if lost != 1 {
+		t.Fatalf("focus lost after active = %d, want 1", lost)
+	}
+	app.SetEnvironment(env(core.LifecycleInactive))
+	if lost != 1 {
+		t.Fatalf("repeated inactive fired again: %d", lost)
+	}
+	app.SetEnvironment(env(core.LifecycleActive))
+	app.SetEnvironment(env(core.LifecycleInactive))
+	if lost != 2 {
+		t.Fatalf("focus lost after reactivation = %d, want 2", lost)
+	}
+	app.SetEnvironment(env(core.LifecycleBackground))
+	app.SetEnvironment(env(core.LifecycleInactive))
+	if lost != 2 {
+		t.Fatalf("inactive after background fired without focus: %d", lost)
+	}
+	app.SetEnvironment(env(core.LifecycleActive))
+	app.SetEnvironment(env(core.LifecycleInactive))
+	if lost != 3 {
+		t.Fatalf("focus lost after background cycle = %d, want 3", lost)
+	}
+}
+
 func TestReadOnlyShellShowsPlaceholder(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return App{Model: Model{ReadOnly: true}}.Render(cx)
