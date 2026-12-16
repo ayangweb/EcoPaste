@@ -3,48 +3,60 @@
 </div>
 
 <div align="center">
+  <p>
+    <a href="./README.md">English</a> | 简体中文
+  </p>
 
-**本地优先的 macOS 剪贴板管理器，使用 Go + NSGo + AppKit 原生实现。**
+  <div>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="macOS" src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" /></a>
+    <!--
+    Windows 和 Linux 支持后再启用以下徽标：
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" /></a>
+    -->
+  </div>
 
-[English](./README.md) | 简体中文
-
-<br />
-
-<a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="最新版本" src="https://img.shields.io/github/v/release/ayangweb/EcoPaste?style=flat-square&color=2F6FEB&label=%E7%89%88%E6%9C%AC" /></a>
-<img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-000000?style=flat-square&logo=apple&logoColor=white" />
-<img alt="License Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-D22128?style=flat-square" />
-
+  <p>
+    <a href="https://github.com/ayangweb/EcoPaste/blob/master/LICENSE"><img alt="License Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-2EA043?style=flat-square" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ayangweb/EcoPaste?style=flat-square&color=2F6FEB&label=release" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ayangweb/EcoPaste/total?style=flat-square&color=0E8A8A&label=downloads" /></a>
+  </p>
 </div>
 
 ## 简介
 
-EcoPaste 常驻菜单栏，记住你复制过的内容——文本、图片、文件和文件夹。按 `⌥C` 唤起面板，搜索、用空格预览，回车即可粘贴回目标应用。所有数据都保存在你 Mac 本地的 SQLite 数据库中：没有账号、没有云同步，也没有遥测。
+EcoPaste 常驻菜单栏，记住你复制过的内容——文本、图片、文件和文件夹。按 `⌥C` 唤起面板，搜索、用空格预览，回车即可粘贴回目标应用。所有数据都保存在你 Mac 本地：没有账号、没有云同步，也没有遥测。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-zh-CN-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-zh-CN-light.png" />
+    <img src="./docs/assets/readme/panel-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板" />
+  </picture>
+</p>
 
 ## 功能
 
 - **采集** — 从任意应用采集纯文本、富文本、图片、文件和文件夹；重复复制合并为一条记录，并可在菜单栏暂停或继续采集。
 - **查找** — 支持中文词和短关键词的全文搜索，内置分类、自定义分组、收藏、置顶和备注。
-- **复用** — 回车直接粘贴到最前台应用，`⌘1`–`⌘0` 粘贴前十条记录，还可复制、拖出、在 Finder 中显示或另存为文件。
+- **复用** — 回车粘贴到最前台应用，`⌘1`–`⌘0` 粘贴前十条记录，支持复制、复制为纯文本、将文本、图片或文件拖出到其他应用、在 Finder 中显示以及将图片另存到磁盘。
 - **预览** — 空格打开原生预览浮层，查看富文本、图片和文件，同时用方向键继续切换条目。
-- **隐私** — 可跳过或脱敏私钥、Token 和密码；支持按应用设置采集规则，macOS 密码类应用默认不收录。
+- **隐私** — 可跳过或脱敏私钥、Token 和密码；支持按应用设置不记录、复制为纯文本、粘贴为纯文本、跳过敏感内容以及禁用面板快捷键，macOS 密码管理类应用默认不收录。
 - **清理** — 支持按保留时长、条数或存储上限自动清理，收藏和置顶记录始终受保护。
-- **设置** — 主题、语言、复制与粘贴音效、自定义数据目录、登录启动、全局快捷键以及 Sparkle 自动更新。
+- **设置** — 主题、语言、列表密度、复制与粘贴音效、自定义数据目录、登录启动、全局快捷键以及 Sparkle 更新。
 - **备份** — 通过 `.ecopastebak` 导出明文 ZIP 或密码加密备份，可按合并或覆盖方式恢复。
-
-## 系统要求
-
-- macOS 13 Ventura 或更高版本。
-- Apple Silicon 或 Intel 芯片的 Mac。
-- 向其他应用粘贴需要辅助功能权限。
-- 只有需要预览磁盘上的图片文件时才需要完全磁盘访问权限。
 
 ## 安装
 
+EcoPaste 需要 macOS 13 Ventura 或更高版本，支持 Apple Silicon 和 Intel 芯片。
+
 1. 从 [Releases](https://github.com/ayangweb/EcoPaste/releases) 下载对应架构的 DMG。
 2. 将 EcoPaste 拖入「应用程序」并启动，它会常驻菜单栏运行。
-3. 首次粘贴时 macOS 会请求辅助功能权限，请在「系统设置 → 隐私与安全性 → 辅助功能」中允许 EcoPaste。
+3. 首次粘贴时 macOS 会请求辅助功能权限，请在**系统设置 → 隐私与安全性 → 辅助功能**中允许 EcoPaste。
 
-正式版使用临时签名，未经过公证。如果首次启动被 macOS 拦截，请在「系统设置 → 隐私与安全性 → 仍要打开」中放行。
+向其他应用粘贴需要辅助功能权限；只有预览磁盘上的图片文件时才需要完全磁盘访问权限。
+
+正式版使用临时签名，未经过公证。如果首次启动被 macOS 拦截，请在**系统设置 → 隐私与安全性 → 仍要打开**中放行。
 
 从 1.x 升级？首次启动会自动导入历史记录（含分组）、设置和应用排除规则。旧版 `.ecopastebak` 备份和窗口状态不会导入。
 
@@ -53,7 +65,7 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——文本、图片、�
 | 快捷键 | 动作 |
 | --- | --- |
 | `⌥C`（Alt+C） | 打开或隐藏剪贴板面板 |
-| `⌥X`（Alt+X） | 打开偏好设置 |
+| `⌥X`（Alt+X） | 打开设置 |
 | `↑` / `↓`、Page Up/Down、Home/End | 在历史中移动 |
 | 回车 / `⌘V` | 粘贴选中条目 |
 | `⌘1`–`⌘0` | 粘贴当前可见的前十条记录之一 |
@@ -91,6 +103,18 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——文本、图片、�
 遇到问题或有想法？欢迎[提交 issue](https://github.com/ayangweb/EcoPaste/issues)。发现安全问题时，请通过 GitHub 的私密安全公告提交，不要开公开 issue。
 
 想从源码构建或提交 PR？请阅读 [CONTRIBUTING.zh-CN.md](./CONTRIBUTING.zh-CN.md)，其中包含工具链、项目结构、检查命令和提交规范。
+
+## Star History
+
+<div align="center">
+  <a href="https://star-history.com/#ayangweb/EcoPaste&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ayangweb/EcoPaste&type=Date&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=ayangweb/EcoPaste&type=Date" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=ayangweb/EcoPaste&type=Date" />
+    </picture>
+  </a>
+</div>
 
 ## 许可证
 
