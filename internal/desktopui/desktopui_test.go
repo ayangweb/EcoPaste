@@ -26,6 +26,7 @@ type fakeHistory struct {
 	copyPlain   bool
 	favoriteTog int
 	pinnedTog   int
+	deletedID   string
 }
 
 func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
@@ -83,6 +84,20 @@ func (f *fakeHistory) TogglePinned(_ context.Context, id string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+func (f *fakeHistory) Delete(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deletedID = id
+	kept := f.items[:0]
+	for _, item := range f.items {
+		if item.ID != id {
+			kept = append(kept, item)
+		}
+	}
+	f.items = kept
+	return nil
 }
 
 func (f *fakeHistory) Updates() <-chan struct{} { return nil }
@@ -165,6 +180,41 @@ func TestShellShowsHistoryAndSettings(t *testing.T) {
 	app.WaitFor("id:settings-tab-general", 2*time.Second)
 	if !app.Exists("id:settings-tab-general") {
 		t.Fatal("settings page did not open")
+	}
+}
+
+func TestHistoryDeleteConfirmation(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "two", Kind: "text", Title: "Second clip", CanDelete: true, DeleteConfirm: true}},
+		preview: presentation.HistoryPreview{
+			Enabled: true,
+			Kind:    "text",
+			Title:   "Second clip",
+			Text:    "Delete me",
+		},
+	}
+	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "system", Language: "en-US"}}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return App{Model: Model{History: history, Settings: settings}}.Render(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
+	app.WaitFor("text:Second clip", 2*time.Second)
+	app.Press("text:Second clip")
+	app.WaitFor("text:Delete me", 2*time.Second)
+	app.Press("id:history-delete")
+	app.WaitFor("id:delete-confirm", 2*time.Second)
+	history.mu.Lock()
+	deleted := history.deletedID
+	history.mu.Unlock()
+	if deleted != "" {
+		t.Fatalf("delete ran before confirmation: %q", deleted)
+	}
+	app.Press("id:delete-confirm-action")
+	app.WaitFor("text:"+i18n.T(i18n.PanelEmptyDetail), 2*time.Second)
+	history.mu.Lock()
+	deleted = history.deletedID
+	history.mu.Unlock()
+	if deleted != "two" {
+		t.Fatalf("deleted = %q, want two", deleted)
 	}
 }
 

@@ -110,6 +110,31 @@ func (h *windowsHistory) TogglePinned(ctx context.Context, id string) (bool, err
 	return h.db.TogglePinned(ctx, id)
 }
 
+func (h *windowsHistory) Delete(ctx context.Context, id string) error {
+	entry, err := h.db.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if entry == nil {
+		return nil
+	}
+	if entry.IsPinned {
+		return i18n.Error(i18n.ErrorDeletePinned)
+	}
+	if entry.IsFavorite {
+		return i18n.Error(i18n.ErrorDeleteFavorite)
+	}
+	if err := h.db.Delete(ctx, id); err != nil {
+		return err
+	}
+	if entry.Kind == database.KindImage {
+		if err := h.images.Remove(entry.Content); err != nil {
+			return fmt.Errorf(i18n.T(i18n.ErrorDeleteImage), err)
+		}
+	}
+	return nil
+}
+
 func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
 	cfg := h.store.Snapshot().Clipboard
 	var favorite *bool
@@ -142,12 +167,13 @@ func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQue
 
 func (h *windowsHistory) item(entry database.Item, cfg settings.Clipboard) presentation.HistoryItem {
 	row := presentation.HistoryItem{
-		ID:        entry.ID,
-		Kind:      string(entry.Kind),
-		CreatedAt: entry.CreatedAt,
-		Favorite:  entry.IsFavorite,
-		Pinned:    entry.IsPinned,
-		CanDelete: !entry.IsFavorite && !entry.IsPinned,
+		ID:            entry.ID,
+		Kind:          string(entry.Kind),
+		CreatedAt:     entry.CreatedAt,
+		Favorite:      entry.IsFavorite,
+		Pinned:        entry.IsPinned,
+		CanDelete:     !entry.IsFavorite && !entry.IsPinned,
+		DeleteConfirm: cfg.Content.ConfirmDelete,
 	}
 	if entry.GroupID != nil {
 		row.GroupID = *entry.GroupID

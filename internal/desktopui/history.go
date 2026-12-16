@@ -8,6 +8,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -25,6 +26,8 @@ type historyState struct {
 	failure    *core.Signal[string]
 	preview    *core.Signal[presentation.HistoryPreview]
 	selectedID *core.Signal[string]
+	pendingID  *core.Signal[string]
+	deleteOpen *core.Signal[bool]
 	notice     *core.Signal[string]
 	selected   *ui.Selection
 	listSeq    atomic.Int64
@@ -45,6 +48,8 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		failure:    core.NewSignal(cx, ""),
 		preview:    core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
 		selectedID: core.NewSignal(cx, ""),
+		pendingID:  core.NewSignal(cx, ""),
+		deleteOpen: core.NewSignal(cx, false),
 		notice:     core.NewSignal(cx, ""),
 		selected:   ui.NewSelection(cx, false),
 	}
@@ -139,6 +144,54 @@ func (s *historyState) selectedItem() (presentation.HistoryItem, bool) {
 		}
 	}
 	return presentation.HistoryItem{}, false
+}
+
+func (s *historyState) requestDelete() {
+	item, ok := s.selectedItem()
+	if !ok || !item.CanDelete {
+		return
+	}
+	s.pendingID.Set(item.ID)
+	if item.DeleteConfirm {
+		s.deleteOpen.Set(true)
+		return
+	}
+	s.deleteSelected()
+}
+
+func (s *historyState) deleteSelected() {
+	if s.model == nil {
+		return
+	}
+	id := s.pendingID.Get()
+	if id == "" {
+		id = s.selectedID.Get()
+	}
+	if id == "" {
+		return
+	}
+	s.deleteOpen.Set(false)
+	s.pendingID.Set("")
+	s.notice.Set("")
+	ctx := s.ctx
+	go func() {
+		err := s.model.Delete(ctx, id)
+		s.scope.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				slog.Error("delete desktop history item", "module", "desktopui.history", "error", err)
+				s.notice.Set(i18n.T(i18n.NoticeDeleteFailed))
+				return
+			}
+			if s.selectedID.Get() == id {
+				s.selectedID.Set("")
+				s.preview.Set(presentation.HistoryPreview{})
+			}
+			s.reload(s.scope)
+		})
+	}()
 }
 
 func (s *historyState) toggle(favorite bool) {
@@ -369,6 +422,16 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 						Children: []core.Node{
 							flagButton("history-favorite", true, i18n.MenuUnfavorite, i18n.MenuFavorite),
 							flagButton("history-pin", false, i18n.MenuUnpin, i18n.MenuPin),
+							ui.Button{
+								TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
+								Variant:  ui.ButtonDanger,
+								TestID:   "history-delete",
+								Disabled: func() bool {
+									item, ok := state.selectedItem()
+									return state.selectedID.Get() == "" || !ok || !item.CanDelete
+								},
+								OnPress: func() { state.requestDelete() },
+							},
 						},
 					})
 				}
@@ -407,9 +470,37 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 			}, 12, ui.Regular, output.Muted)
 		})
 
+		confirmDelete := ui.AlertDialog{
+			Open: func() bool { return state.deleteOpen.Get() },
+			OnOpenChange: func(open bool, _ base.Reason) {
+				state.deleteOpen.Set(open)
+				if !open {
+					state.pendingID.Set("")
+				}
+			},
+			TitleFunc:       func() string { return i18n.T(i18n.DeleteItemTitle) },
+			DescriptionFunc: func() string { return i18n.T(i18n.DeleteItemDetail) },
+			TestID:          "delete-confirm",
+			Actions: []ui.AlertAction{
+				{
+					TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
+					Role:     core.AlertCancel,
+					TestID:   "delete-cancel",
+					OnPress:  func() { state.pendingID.Set("") },
+				},
+				{
+					TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
+					Variant:  ui.ButtonDanger,
+					Role:     core.AlertDestructive,
+					TestID:   "delete-confirm-action",
+					OnPress:  func() { state.deleteSelected() },
+				},
+			},
+		}
+
 		return core.View{
 			Style:    core.Style{FlexGrow: 1, Height: core.Pct(100), MinWidth: core.Pt(0)},
-			Children: []core.Node{header, count, core.View{Style: core.Style{FlexGrow: 1, Direction: core.Row, MinHeight: core.Pt(0)}, Children: []core.Node{list, preview}}},
+			Children: []core.Node{header, count, core.View{Style: core.Style{FlexGrow: 1, Direction: core.Row, MinHeight: core.Pt(0)}, Children: []core.Node{list, preview}}, confirmDelete},
 		}
 	}
 }

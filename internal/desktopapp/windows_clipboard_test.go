@@ -152,6 +152,21 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 	if pinned, err := history.TogglePinned(ctx, page.Items[0].ID); err != nil || pinned {
 		t.Fatalf("TogglePinned() off = %v, %v", pinned, err)
 	}
+	if _, err := history.ToggleFavorite(ctx, page.Items[0].ID); err != nil {
+		t.Fatalf("ToggleFavorite() on: %v", err)
+	}
+	if err := history.Delete(ctx, page.Items[0].ID); err == nil {
+		t.Fatal("Delete removed a favorite item")
+	}
+	if _, err := history.ToggleFavorite(ctx, page.Items[0].ID); err != nil {
+		t.Fatalf("ToggleFavorite() off again: %v", err)
+	}
+	if err := history.Delete(ctx, page.Items[0].ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if gone, err := db.FindByID(ctx, page.Items[0].ID); err != nil || gone != nil {
+		t.Fatalf("deleted item still present: %+v, %v", gone, err)
+	}
 
 	source.set(clipboard.Payload{Text: "second copy"}, clipboard.SourceApp{ID: "app2", Name: "App 2"})
 	captured, err = runtime.watcher.Poll(ctx)
@@ -159,7 +174,7 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 		t.Fatalf("Poll() second = %v, %v", captured, err)
 	}
 	entries, err = db.Page(ctx, database.Query{Limit: 10})
-	if err != nil || len(entries.Items) != 2 {
+	if err != nil || len(entries.Items) != 1 {
 		t.Fatalf("second capture items = %+v, %v", entries.Items, err)
 	}
 }

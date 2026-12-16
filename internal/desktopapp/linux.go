@@ -26,6 +26,10 @@ func (placeholderHistory) Copy(context.Context, string, bool) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (placeholderHistory) Delete(context.Context, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (placeholderHistory) ToggleFavorite(context.Context, string) (bool, error) {
 	return false, i18n.Error(i18n.ShellUnavailable)
 }
