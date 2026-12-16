@@ -16,14 +16,16 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
 type windowsHistory struct {
-	db     *database.DB
-	store  *settings.Store
-	images *storage.ImageStore
+	db      *database.DB
+	store   *settings.Store
+	images  *storage.ImageStore
+	changed <-chan struct{}
 }
 
 func newPlatformRunner() (*runner, error) {
@@ -39,7 +41,24 @@ func newPlatformRunner() (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	history := &windowsHistory{db: db, store: store, images: storage.NewImageStore(paths.Resources)}
+	policy := sourceapp.NewPolicy()
+	initCtx := context.Background()
+	if err := db.SeedSourceAppPermissions(initCtx, sourceapp.Defaults()); err != nil {
+		db.Close()
+		return nil, err
+	}
+	permissions, err := db.ListSourceAppPermissions(initCtx)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	policy.Replace(permissions)
+	images := storage.NewImageStore(paths.Resources)
+	runtime := newWindowsClipboardRuntime(
+		db, images, store, policy,
+		windowsClipboardSource{}, windowsClipboardWriter{}, 0,
+	)
+	history := &windowsHistory{db: db, store: store, images: images, changed: runtime.changed}
 	config := &desktopSettings{store: store, dataDir: paths.Root}
 	snapshot := store.Snapshot()
 	current := &runner{
@@ -48,9 +67,12 @@ func newPlatformRunner() (*runner, error) {
 			Settings: config,
 			Version:  core.App().Version,
 		},
-		theme:     string(snapshot.Appearance.Theme),
-		language:  string(snapshot.Appearance.Language),
-		closeFunc: db.Close,
+		theme:    string(snapshot.Appearance.Theme),
+		language: string(snapshot.Appearance.Language),
+		closeFunc: func() error {
+			runtime.stop()
+			return db.Close()
+		},
 	}
 	current.onReady = func(cx *core.Scope) {
 		config.onAppearance = func(theme, language string) {
@@ -63,7 +85,7 @@ func newPlatformRunner() (*runner, error) {
 	return current, nil
 }
 
-func (h *windowsHistory) Updates() <-chan struct{} { return nil }
+func (h *windowsHistory) Updates() <-chan struct{} { return h.changed }
 
 func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
 	cfg := h.store.Snapshot().Clipboard

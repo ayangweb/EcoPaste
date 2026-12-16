@@ -1,0 +1,342 @@
+//go:build windows
+
+// Package windows holds the Win32 leaf bridges used by the Windows desktop
+// build. It performs synchronous clipboard work the asynchronous NSGo
+// clipboard API cannot guarantee for write-then-paste timing.
+package windows
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"syscall"
+	"time"
+	"unicode/utf16"
+	"unsafe"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+)
+
+var (
+	user32   = syscall.NewLazyDLL("user32.dll")
+	kernel32 = syscall.NewLazyDLL("kernel32.dll")
+	shell32  = syscall.NewLazyDLL("shell32.dll")
+
+	openClipboard      = user32.NewProc("OpenClipboard")
+	closeClipboard     = user32.NewProc("CloseClipboard")
+	emptyClipboard     = user32.NewProc("EmptyClipboard")
+	getClipboardData   = user32.NewProc("GetClipboardData")
+	setClipboardData   = user32.NewProc("SetClipboardData")
+	registerFormatW    = user32.NewProc("RegisterClipboardFormatW")
+	isFormatAvailable  = user32.NewProc("IsClipboardFormatAvailable")
+	enumClipboard      = user32.NewProc("EnumClipboardFormats")
+	getClipboardSerial = user32.NewProc("GetClipboardSequenceNumber")
+
+	globalAlloc  = kernel32.NewProc("GlobalAlloc")
+	globalLock   = kernel32.NewProc("GlobalLock")
+	globalUnlock = kernel32.NewProc("GlobalUnlock")
+	globalSize   = kernel32.NewProc("GlobalSize")
+	globalFree   = kernel32.NewProc("GlobalFree")
+
+	dragQueryFileW = shell32.NewProc("DragQueryFileW")
+)
+
+const (
+	cfText        = 1
+	cfDIB         = 8
+	cfUnicodeText = 13
+	cfHDrop       = 15
+	cfDIBV5       = 17
+
+	gmemMoveable = 0x0002
+	gmemZeroInit = 0x0040
+)
+
+// Reading is one clipboard snapshot copied into Go memory.
+type Reading struct {
+	Text  string
+	HTML  string
+	RTF   string
+	PNG   []byte
+	Files []string
+}
+
+// WriteContent is the content to place on the clipboard.
+type WriteContent struct {
+	Text     string
+	HTML     string
+	RTF      string
+	ImagePNG []byte
+	Files    []string
+}
+
+// PasteboardChangeCount returns the clipboard sequence number used for polling.
+func PasteboardChangeCount() int {
+	count, _, _ := getClipboardSerial.Call()
+	return int(uint32(count))
+}
+
+func open() error {
+	var last error
+	for attempt := 0; attempt < 5; attempt++ {
+		ok, _, err := openClipboard.Call(0)
+		if ok != 0 {
+			return nil
+		}
+		last = err
+		time.Sleep(time.Duration(5+attempt*5) * time.Millisecond)
+	}
+	if last == nil {
+		last = errors.New("clipboard is busy")
+	}
+	return fmt.Errorf("open clipboard: %w", last)
+}
+
+// ReadPasteboard snapshots every representation EcoPaste can store.
+func ReadPasteboard() (Reading, error) {
+	if err := open(); err != nil {
+		return Reading{}, err
+	}
+	defer closeClipboard.Call()
+
+	var out Reading
+	if raw, ok := clipboardBytes(cfUnicodeText); ok {
+		out.Text = decodeUTF16Z(raw)
+	}
+	if format := clipboardFormat("HTML Format"); format != 0 {
+		if raw, ok := clipboardBytes(format); ok {
+			out.HTML = extractHTMLFragment(raw)
+		}
+	}
+	if format := clipboardFormat("Rich Text Format"); format != 0 {
+		if raw, ok := clipboardBytes(format); ok {
+			out.RTF = string(trimNUL(raw))
+		}
+	}
+	if raw, ok := clipboardBytes(cfDIBV5); ok {
+		out.PNG, _ = dibToPNG(raw)
+	} else if raw, ok := clipboardBytes(cfDIB); ok {
+		out.PNG, _ = dibToPNG(raw)
+	}
+	if handle, _, _ := getClipboardData.Call(cfHDrop); handle != 0 {
+		out.Files = readDropFiles(handle)
+	}
+	if out.Text == "" && out.HTML == "" && out.RTF == "" && len(out.PNG) == 0 && len(out.Files) == 0 {
+		return Reading{}, nil
+	}
+	return out, nil
+}
+
+func clipboardFormat(name string) uintptr {
+	ptr, err := syscall.UTF16PtrFromString(name)
+	if err != nil {
+		return 0
+	}
+	id, _, _ := registerFormatW.Call(uintptr(unsafe.Pointer(ptr)))
+	return id
+}
+
+func clipboardBytes(format uintptr) ([]byte, bool) {
+	handle, _, _ := getClipboardData.Call(format)
+	if handle == 0 {
+		return nil, false
+	}
+	size, _, _ := globalSize.Call(handle)
+	if size == 0 {
+		return nil, false
+	}
+	ptr, _, _ := globalLock.Call(handle)
+	if ptr == 0 {
+		return nil, false
+	}
+	defer globalUnlock.Call(handle)
+	data := make([]byte, size)
+	copy(data, ptrBytes(ptr, int(size)))
+	return data, true
+}
+
+func ptrBytes(ptr uintptr, size int) []byte {
+	p := *(*unsafe.Pointer)(unsafe.Pointer(&ptr))
+	return unsafe.Slice((*byte)(p), size)
+}
+
+func trimNUL(data []byte) []byte {
+	for len(data) > 0 && data[len(data)-1] == 0 {
+		data = data[:len(data)-1]
+	}
+	return data
+}
+
+func decodeUTF16Z(raw []byte) string {
+	count := len(raw) / 2
+	if count == 0 {
+		return ""
+	}
+	units := make([]uint16, 0, count)
+	for i := 0; i+1 < len(raw); i += 2 {
+		value := binary.LittleEndian.Uint16(raw[i : i+2])
+		if value == 0 {
+			break
+		}
+		units = append(units, value)
+	}
+	return string(utf16.Decode(units))
+}
+
+func encodeUTF16Z(text string) []byte {
+	units := utf16.Encode([]rune(text))
+	buf := make([]byte, (len(units)+1)*2)
+	for i, unit := range units {
+		binary.LittleEndian.PutUint16(buf[i*2:], unit)
+	}
+	return buf
+}
+
+func readDropFiles(handle uintptr) []string {
+	count, _, _ := dragQueryFileW.Call(handle, ^uintptr(0), 0, 0)
+	if count == 0 {
+		return nil
+	}
+	paths := make([]string, 0, count)
+	for i := uintptr(0); i < count; i++ {
+		length, _, _ := dragQueryFileW.Call(handle, i, 0, 0)
+		if length == 0 {
+			continue
+		}
+		buf := make([]uint16, length+1)
+		copied, _, _ := dragQueryFileW.Call(handle, i, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+		if copied == 0 {
+			continue
+		}
+		paths = append(paths, syscall.UTF16ToString(buf[:copied]))
+	}
+	return paths
+}
+
+// WritePasteboard replaces the clipboard with content.
+func WritePasteboard(content WriteContent) error {
+	type pending struct {
+		format uintptr
+		handle uintptr
+	}
+	var entries []pending
+	freePending := func() {
+		for _, entry := range entries {
+			if entry.handle != 0 {
+				globalFree.Call(entry.handle)
+			}
+		}
+		entries = nil
+	}
+	defer freePending()
+
+	add := func(format uintptr, data []byte) error {
+		if format == 0 {
+			return errors.New("clipboard format is unavailable")
+		}
+		size := max(1, len(data))
+		handle, _, err := globalAlloc.Call(gmemMoveable|gmemZeroInit, uintptr(size))
+		if handle == 0 {
+			return fmt.Errorf("allocate clipboard buffer: %w", err)
+		}
+		if len(data) > 0 {
+			ptr, _, err := globalLock.Call(handle)
+			if ptr == 0 {
+				globalFree.Call(handle)
+				return fmt.Errorf("lock clipboard buffer: %w", err)
+			}
+			copy(ptrBytes(ptr, len(data)), data)
+			globalUnlock.Call(handle)
+		}
+		entries = append(entries, pending{format, handle})
+		return nil
+	}
+
+	switch {
+	case len(content.Files) > 0:
+		if err := add(cfHDrop, encodeDropFiles(content.Files)); err != nil {
+			return err
+		}
+	case len(content.ImagePNG) > 0:
+		dib, err := pngToDIB(content.ImagePNG)
+		if err != nil {
+			return err
+		}
+		if err := add(cfDIB, dib); err != nil {
+			return err
+		}
+		if format := clipboardFormat("PNG"); format != 0 {
+			_ = add(format, content.ImagePNG)
+		}
+	default:
+		if content.Text == "" && content.HTML == "" && content.RTF == "" {
+			return nil
+		}
+		if err := add(cfUnicodeText, encodeUTF16Z(content.Text)); err != nil {
+			return err
+		}
+		if content.HTML != "" {
+			if format := clipboardFormat("HTML Format"); format != 0 {
+				if err := add(format, []byte(wrapHTML(content.HTML))); err != nil {
+					return err
+				}
+			}
+		}
+		if content.RTF != "" {
+			if format := clipboardFormat("Rich Text Format"); format != 0 {
+				if err := add(format, append([]byte(content.RTF), 0)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	if err := open(); err != nil {
+		return err
+	}
+	defer closeClipboard.Call()
+	if ok, _, err := emptyClipboard.Call(); ok == 0 {
+		return fmt.Errorf("empty clipboard: %w", err)
+	}
+	for i := range entries {
+		ok, _, err := setClipboardData.Call(entries[i].format, entries[i].handle)
+		if ok == 0 {
+			return fmt.Errorf("set clipboard data: %w", err)
+		}
+		// Ownership moved to the system; do not free this handle.
+		entries[i].handle = 0
+	}
+	if len(entries) == 0 {
+		return i18n.Error(i18n.ErrorPasteboardTextWrite)
+	}
+	return nil
+}
+
+type dropFilesHeader struct {
+	PFiles uint32
+	PtX    int32
+	PtY    int32
+	FNC    int32
+	FWide  int32
+}
+
+func encodeDropFiles(files []string) []byte {
+	size := 20
+	for _, path := range files {
+		size += (len(utf16.Encode([]rune(path))) + 1) * 2
+	}
+	size += 2
+	buf := make([]byte, size)
+	binary.LittleEndian.PutUint32(buf[0:4], 20)
+	binary.LittleEndian.PutUint32(buf[12:16], 0)
+	binary.LittleEndian.PutUint32(buf[16:20], 1)
+	offset := 20
+	for _, path := range files {
+		for _, unit := range utf16.Encode([]rune(path)) {
+			binary.LittleEndian.PutUint16(buf[offset:], unit)
+			offset += 2
+		}
+		offset += 2
+	}
+	return buf
+}

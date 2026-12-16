@@ -89,7 +89,7 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 | 1 | 跨平台原子写入 | 用标准库实现的原子写替换 `renameio/v2`，保留 macOS/Linux 的目录 fsync 与 Windows 的 ReplaceFile/MoveFileEx 语义 | 全仓 `go vet ./...`、`go test ./...`、Windows/Linux 交叉编译共享包 |
 | 2 | 共享 NSGo UI 壳子 | **已完成（2026-12-16）**：新增 `internal/desktopui` 与 `internal/desktopapp`、平台入口拆分；Windows/Linux 可构建并显示同一套壳子，Linux 为占位模型 | `go build` Windows/Linux、`nsgo check -target windows_x64,linux_x64`、共享 UI 单元测试 |
 | 3 | Windows 数据与设置 | Windows 接真实数据根、设置存储与历史查询；共享 UI 显示真实历史/设置值，Linux 仍占位（设置读写与历史只读查询已随步骤 2 接入，剩余数据根与身份规则） | Windows 构建/单测；临时数据根运行验证 |
-| 4 | Windows 剪贴板管线 | `internal/native/windows` 同步剪贴板读写、变更监听（轮询序列号）、来源应用与粘贴注入（SendInput） | 剪贴板单测 + Windows 真机复制/粘贴验收 |
+| 4 | Windows 剪贴板管线 | **进行中（2026-12-16）**：`internal/native/windows` 同步剪贴板读写（文本/HTML/RTF/DIB→PNG/文件）、`ForegroundApp` 来源应用、`desktopapp` 轮询监听与自动入库已接入；剩余 `SendInput` 粘贴注入与历史写回/粘贴交互 | 剪贴板单测 + Windows 真机复制/粘贴验收 |
 | 5 | Windows 系统能力 | 托盘、面板热键、失焦隐藏、权限/设置入口、文件对话框、备份导出导入、图标与来源应用 | Windows 真机手工验收 |
 | 6 | Windows 更新与发布 | 更新检查、`nsgo.yaml` Windows 目标、安装包与 CI | `nsgo check/build`、安装包安装/卸载/自启验收 |
 | 7 | Linux 收尾 | 共用 UI 跟随 Windows 功能演进；后续再立项 Linux 核心功能 | `nsgo check -target linux_x64`、Linux 桌面手工验收 |
@@ -109,3 +109,4 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 - **2026-12-16 · Linux 范围**：只做共享 UI 壳子与基础窗口运行，使用占位模型，不接入真实数据/剪贴板/快捷键。
 - **2026-12-16 · 共享 UI 壳子（步骤 2）**：新增 `internal/desktopui`（NSGo `ui` 组件，导航侧栏 + 历史列表/搜索/筛选/只读预览 + 设置分组页）与 `internal/desktopapp`（`nsgo.Run` 装配、主题/语言应用）；`cmd/ecopaste` 拆为 `main_darwin.go` 与 `main_desktop.go`。Linux 注入只读占位模型；Windows 同步接入现有 `settings.Store` 读写与 `database`/`storage` 历史只读查询，作为步骤 3 的首个切片。Windows 打包身份与数据根仍沿用现有 `storage.Default()` 开发模式，待发布配置阶段实现并回写 `docs/platforms/windows.md`。
 - **2026-12-16 · 主题与语言**：共享 UI 设置页的 `appearance.theme` / `appearance.language` 经 `desktopSettings` 持久化后，通过 `cx.Post` 在 UI 图线程调用 `cx.SetAppearance` 与 `i18n.Publish`，与 macOS 的“保存在先、运行态随后应用”策略一致。
+- **2026-12-16 · Windows 剪贴板桥接**：`internal/native/windows` 使用 `syscall.NewLazyDLL`（与 NSGo 相同，不引入 `golang.org/x/sys` 等新依赖）调用 Win32 剪贴板 API；读支持 `CF_UNICODETEXT`、`HTML Format`（按 CF_HTML 偏移取 fragment）、`Rich Text Format`、`CF_DIB`/`CF_DIBV5`（24/32 位 BI_RGB 与 32 位 BI_BITFIELDS，转 PNG）、`CF_HDROP`；写按 文件 → 图片（`CF_DIB` + 注册格式 `PNG`）→ 文本/HTML/RTF 的优先级写入，文本附带 `HTML Format`（标准 CF_HTML 头）与 `Rich Text Format`。来源应用取前台窗口进程可执行路径（ID）与去扩展名文件名（展示名），暂不缓存应用图标。`desktopapp` 复用共享 `clipboard.Watcher`/`Guard`/`Service` 轮询 `GetClipboardSequenceNumber` 并自动入库，通过 `changed` 通道驱动共享 UI 刷新。`SendInput` 粘贴注入、系统托盘/快捷键等仍留待后续切片。

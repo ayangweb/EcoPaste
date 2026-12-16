@@ -9,7 +9,7 @@
 - 不使用 WebView、React、Electron 或其他跨平台 UI 框架；不为 Windows 单独维护一套与 Linux 不同的视图代码。
 - 与 macOS 一样保持 `CGO_ENABLED=0`；确需例外时在本文件说明原因。
 - 当前阶段优先 Windows 核心功能：数据与设置 → 剪贴板管线 → 系统能力 → 更新与发布；Linux 只保留 UI 壳子。
-- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（只读列表/搜索/筛选/预览）；尚未接入剪贴板采集、写回粘贴、托盘、快捷键与更新。
+- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）。尚未接入历史写回/粘贴注入、托盘、快捷键与更新。
 
 ## 2. 目录与桥接边界
 
@@ -29,7 +29,7 @@
 
 ## 4. 系统能力与平台限制
 
-- 剪贴板：需要同步读写与变更监听。NSGo 异步剪贴板 API 不能替代“写入后立即读取序列号再发送粘贴”的时序；在 `internal/native/windows` 用 Win32 API（`OpenClipboard`/`GetClipboardData`/`SetClipboardData`/`GetClipboardSequenceNumber` 等）实现 `clipboard.Source`、`clipboard.Writer` 与轮询 watcher。
+- 剪贴板：**已落地** `internal/native/windows` 的同步读取/写入（`internal/native/windows/clipboard.go`、`dib.go`、`htmlfmt.go`、`foreground.go`），使用 `syscall.NewLazyDLL` 调用 `OpenClipboard`/`GetClipboardData`/`SetClipboardData`/`GetClipboardSequenceNumber` 等 Win32 API（未新增 `golang.org/x/sys` 依赖）。读取覆盖 Unicode 文本、CF_HTML、RTF、DIB/V5（转 PNG）与 `CF_HDROP`；写入按文件 → 图片 → 文本/富文本优先级写入。`desktopapp/windows_clipboard.go` 实现 `clipboard.Source`/`Writer` 并复用共享 `clipboard.Watcher`/`Guard`/`Service` 轮询采集与自写抑制。NSGo 异步剪贴板 API 仍不用于“写入后立即读取序列号再发送粘贴”的时序；**粘贴注入（`SendInput` Ctrl+V）尚未实现**。
 - 粘贴注入：使用 `SendInput` 注入 Ctrl+V；与 macOS 的 AX 权限不同，Windows 不要求辅助功能授权；需要处理前台窗口与输入目标。
 - 全局快捷键：优先使用 NSGo `desktop.RegisterHotKey`；快捷键显示与录制规则复用 `internal/shortcut` 的键名词汇，平台显示名称后续按 Windows 键盘惯例映射。
 - 托盘与菜单：使用 NSGo `desktop.NewTray`、`desktop.SetApplicationMenu`；托盘图标使用打包 PNG 资源，不复制 macOS template 图标。
