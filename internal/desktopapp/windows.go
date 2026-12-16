@@ -100,6 +100,8 @@ func newPlatformRunner() (*runner, error) {
 			})
 		}
 		desktopShell := newShell(app, snapshot, navigate)
+		desktopShell.paused = runtime.watcher.Paused
+		desktopShell.onTogglePause = func() { runtime.watcher.SetPaused(!runtime.watcher.Paused()) }
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}

@@ -61,7 +61,7 @@ type windowsClipboardRuntime struct {
 	changed chan struct{}
 
 	cancel context.CancelFunc
-	done   chan struct{}
+	done   <-chan struct{}
 	once   sync.Once
 }
 
@@ -90,7 +90,6 @@ func newWindowsClipboardRuntime(
 		store:   store,
 		changed: changed,
 		cancel:  cancel,
-		done:    make(chan struct{}),
 	}
 	runtime.watcher = &clipboard.Watcher{
 		Source:   source,
@@ -98,10 +97,7 @@ func newWindowsClipboardRuntime(
 		Guard:    guard,
 		Capture:  runtime.capture,
 	}
-	go func() {
-		defer close(runtime.done)
-		runtime.watcher.Run(ctx)
-	}()
+	runtime.done = runtime.watcher.Start(ctx)
 	return runtime
 }
 

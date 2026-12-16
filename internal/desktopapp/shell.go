@@ -16,10 +16,12 @@ import (
 // interface. Windows installs it at startup; Linux compiles the same code to
 // keep it portable but does not register platform services in the shell phase.
 type shell struct {
-	app       *core.Scope
-	shortcuts settings.Shortcuts
-	navigate  func(string)
-	tray      *desktop.Tray
+	app           *core.Scope
+	shortcuts     settings.Shortcuts
+	navigate      func(string)
+	tray          *desktop.Tray
+	paused        func() bool
+	onTogglePause func()
 }
 
 func newShell(app *core.Scope, cfg settings.Settings, navigate func(string)) *shell {
@@ -53,20 +55,29 @@ func (s *shell) setTray(visible bool) {
 }
 
 func (s *shell) trayMenu() []desktop.MenuItem {
-	return []desktop.MenuItem{
+	items := []desktop.MenuItem{
 		{
 			Label:    i18n.T(i18n.TrayOpenClipboard),
 			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenClipboard),
 			OnSelect: func() { s.show(desktopui.PageHistory) },
 		},
-		{
+	}
+	if s.onTogglePause != nil {
+		label := i18n.T(i18n.TrayPause)
+		if s.paused != nil && s.paused() {
+			label = i18n.T(i18n.TrayResume)
+		}
+		items = append(items, desktop.MenuItem{Label: label, OnSelect: s.onTogglePause})
+	}
+	return append(items,
+		desktop.MenuItem{
 			Label:    i18n.T(i18n.TraySettings),
 			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenPreference),
 			OnSelect: func() { s.show(desktopui.PageSettings) },
 		},
-		{Separator: true},
-		{Label: i18n.T(i18n.TrayQuit), OnSelect: s.app.Quit},
-	}
+		desktop.MenuItem{Separator: true},
+		desktop.MenuItem{Label: i18n.T(i18n.TrayQuit), OnSelect: s.app.Quit},
+	)
 }
 
 func (s *shell) registerHotKeys(bindings settings.Shortcuts) {

@@ -39,6 +39,9 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 			}}.Render(cx)
 		})
 		desktopShell = newShell(app, settings.Default(), sendPage)
+		paused := false
+		desktopShell.paused = func() bool { return paused }
+		desktopShell.onTogglePause = func() { paused = !paused }
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(960, 640))
 
 	trays := app.Trays()
@@ -64,6 +67,17 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	app.ClickTray("index:0", core.MouseButtonRight)
 	app.ChoosePopup(i18n.T(i18n.TrayOpenClipboard))
 	waitPage(desktopui.PageHistory)
+	app.ClickTray("index:0", core.MouseButtonRight)
+	app.ChoosePopup(i18n.T(i18n.TrayPause))
+	if !desktopShell.paused() {
+		t.Fatal("pause menu item did not pause clipboard watching")
+	}
+	app.ClickTray("index:0", core.MouseButtonRight)
+	app.ChoosePopup(i18n.T(i18n.TrayResume))
+	if desktopShell.paused() {
+		t.Fatal("resume menu item did not resume clipboard watching")
+	}
+
 	app.ClickTray("index:0", core.MouseButtonRight)
 	app.ChoosePopup(i18n.T(i18n.TraySettings))
 	waitPage(desktopui.PageSettings)
