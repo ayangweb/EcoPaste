@@ -5,6 +5,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -75,78 +76,276 @@ func (s *settingsState) openDataDir(cx *core.Scope) {
 	}()
 }
 
-func newSettingsPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
-	state := newSettingsState(cx, model)
+// SettingsWindow returns the view of the settings window. It mirrors the
+// macOS settings window: a fixed-width page with a top tab bar and grouped
+// cards, rendered with NSGo components.
+func SettingsWindow(model Model) func(*core.Scope) core.Node {
+	var state *settingsState
 	return func(cx *core.Scope) core.Node {
-		colors := ui.ColorsOf(cx)
-		tabs := ui.Tabs[string]{
-			Value: func() string { return state.tab.Get() },
-			Options: []ui.Option[string]{
-				{Value: "general", LabelFunc: func() string { return i18n.T(i18n.SettingsTabGeneral) }, TestID: "settings-tab-general"},
-				{Value: "appearance", LabelFunc: func() string { return i18n.T(i18n.SettingsTabAppearance) }, TestID: "settings-tab-appearance"},
-				{Value: "clipboard", LabelFunc: func() string { return i18n.T(i18n.SettingsTabClipboard) }, TestID: "settings-tab-clipboard"},
-				{Value: "interaction", LabelFunc: func() string { return i18n.T(i18n.SettingsTabInteraction) }, TestID: "settings-tab-interaction"},
-				{Value: "data", LabelFunc: func() string { return i18n.T(i18n.SettingsTabData) }, TestID: "settings-tab-data"},
-				{Value: "about", LabelFunc: func() string { return i18n.T(i18n.SettingsTabAbout) }, TestID: "settings-tab-about"},
-			},
-			OnChange: func(value string) { state.tab.Set(value) },
+		i18n.Watch(cx)
+		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto, System: ui.SystemAuto})
+		if state == nil {
+			state = newSettingsState(cx, model)
 		}
+		cx.Effect(func() {
+			i18n.Watch(cx)
+			cx.SetTitle(i18n.T(i18n.SettingsWindowTitle))
+		})
 		body := core.Dynamic(func(cx *core.Scope) core.Node {
 			i18n.Watch(cx)
 			values := state.values.Get()
+			dark := cx.Env().Dark()
 			output := ui.ColorsOf(cx)
 			disabled := func() bool { return state.readOnly }
 			apply := func(path string, value any) { state.apply(cx, path, value) }
 			var children []core.Node
 			if state.readOnly {
-				children = append(children, ui.Text(i18n.T(i18n.ShellReadOnlyNote), 12, ui.Regular, output.Muted))
+				children = append(children, readOnlyBanner(output))
 			}
 			switch state.tab.Get() {
 			case "general":
-				children = append(children, generalSettings(values, output, disabled, apply)...)
+				children = append(children, generalSettings(values, output, dark, disabled, apply)...)
 			case "appearance":
-				children = append(children, appearanceSettings(values, output, disabled, apply)...)
+				children = append(children, appearanceSettings(values, output, dark, disabled, apply)...)
 			case "clipboard":
-				children = append(children, clipboardSettings(values, output, disabled, apply)...)
+				children = append(children, clipboardSettings(values, output, dark, disabled, apply)...)
 			case "interaction":
-				children = append(children, interactionSettings(values, output, disabled, apply)...)
+				children = append(children, interactionSettings(values, output, dark, disabled, apply)...)
 			case "data":
-				children = append(children, dataSettings(values, output, disabled, func() { state.openDataDir(cx) })...)
+				children = append(children, dataSettings(cx, values, output, dark, disabled, func() { state.openDataDir(cx) })...)
 			case "about":
-				children = append(children, aboutSettings(model, output)...)
+				children = append(children, aboutSettings(model, output, dark)...)
 			}
-			return core.View{Style: core.Style{Gap: 12, FlexGrow: 1, MinWidth: core.Pt(0)}, Children: children}
+			return core.View{
+				Style:    core.Style{Width: core.Pct(100), MaxWidth: core.Pt(480), Gap: 24, Padding: core.Edges{Left: 28, Right: 28, Top: 20, Bottom: 28}, AlignSelf: core.AlignCenter},
+				Children: children,
+			}
 		})
 		footer := core.Dynamic(func(cx *core.Scope) core.Node {
 			i18n.Watch(cx)
 			output := ui.ColorsOf(cx)
-			if state.failure.Get() != "" {
-				return ui.Text(state.failure.Get(), 12, ui.Regular, output.Danger)
+			if state.failure.Get() == "" {
+				return core.View{}
 			}
-			if state.readOnly {
-				return ui.Text(i18n.T(i18n.ShellPlaceholder), 12, ui.Regular, output.Muted)
+			return core.View{
+				Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(10, 28),
+					Borders: core.Edges{Top: 1}, BorderColor: output.Border()},
+				Children: []core.Node{
+					kubai.Icon{Symbol: kubai.TriangleAlert(), Size: 16, Color: output.Danger()},
+					ui.Text(state.failure.Get(), 12, ui.Regular, output.Danger),
+				},
 			}
-			return core.View{}
 		})
 		return core.View{
-			Style: core.Style{FlexGrow: 1, Height: core.Pct(100), Padding: core.All(16), Gap: 12, MinWidth: core.Pt(0)},
+			Style: core.Style{
+				Width:     core.Pct(100),
+				Height:    core.Pct(100),
+				Direction: core.Column,
+				MinWidth:  core.Pt(480),
+			},
+			StyleFunc: func() core.Style {
+				return core.Style{Background: ui.ColorsOf(cx).Background()}
+			},
 			Children: []core.Node{
-				ui.Textf(func() string { return i18n.T(i18n.SettingsWindowTitle) }, 18, ui.Bold, colors.Text),
-				tabs,
-				ui.ScrollView{Style: core.Style{FlexGrow: 1}, Children: []core.Node{body}},
+				settingsTabBar(cx, state.tab),
+				ui.ScrollView{
+					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
+					Children: []core.Node{body},
+				},
 				footer,
 			},
 		}
 	}
 }
 
+func readOnlyBanner(output ui.Colors) core.Node {
+	return core.View{
+		Style: core.Style{
+			Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10,
+			Padding: core.Symmetric(10, 12), CornerRadius: 10, BorderCurve: core.BorderCurveContinuous, BorderWidth: 1,
+		},
+		StyleFunc: func() core.Style {
+			return core.Style{Background: output.Raised(), BorderColor: output.Border()}
+		},
+		Children: []core.Node{
+			kubai.Icon{Symbol: kubai.Lock(), Size: 16, Color: output.Muted()},
+			core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
+				ui.Text(i18n.T(i18n.ShellReadOnlyNote), 12, ui.Regular, output.Muted),
+			}},
+		},
+	}
+}
+
+func settingsTabBar(cx *core.Scope, selected *core.Signal[string]) core.Node {
+	dark := cx.Env().Dark()
+	muted := core.RGB(0x6E6E73)
+	divider := core.RGBA(0x000000, 0.08)
+	if dark {
+		muted = core.RGB(0x98989D)
+		divider = core.RGBA(0xFFFFFF, 0.10)
+	}
+	tabs := settingsTabs()
+	buttons := make([]core.Node, 0, len(tabs))
+	for _, tab := range tabs {
+		tab := tab
+		title := func() string {
+			i18n.Watch(cx)
+			return i18n.T(tab.title)
+		}
+		buttons = append(buttons, core.View{
+			TestID: "settings-tab-" + settingsTabID(tab),
+			StyleFunc: func() core.Style {
+				return settingsTabButtonStyle(selected.Get() == tab.id, dark)
+			},
+			Role:      core.RoleTab,
+			LabelFunc: title,
+			OnPress: func(core.PressEvent) {
+				selected.Set(tab.id)
+			},
+			Children: []core.Node{
+				settingsTabIcon(tab, selected, dark),
+				core.Text{
+					ContentFunc: title,
+					StyleFunc: func() core.Style {
+						return settingsTabTextStyle(selected.Get() == tab.id, muted, dark)
+					},
+				},
+			},
+		})
+	}
+	return core.View{
+		Style: core.Style{
+			Direction:      core.Row,
+			Height:         core.Pt(80),
+			Padding:        core.Symmetric(6, 4),
+			Gap:            2,
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifyCenter,
+			Borders:        core.Edges{Bottom: 1},
+			BorderColor:    divider,
+			FlexShrink:     core.NoShrink,
+		},
+		Children: buttons,
+	}
+}
+
+func settingsTabButtonStyle(active, dark bool) core.Style {
+	return core.Style{
+		Direction:      core.Column,
+		AlignItems:     core.AlignCenter,
+		JustifyContent: core.JustifyCenter,
+		Width:          core.Pt(64),
+		Height:         core.Pt(64),
+		Gap:            2,
+		CornerRadius:   13,
+		Background:     settingsTabBackground(active, dark),
+	}
+}
+
+func settingsTabTextStyle(active bool, muted core.Color, dark bool) core.Style {
+	return core.Style{
+		FontSize:   11,
+		FontWeight: core.FontWeightMedium,
+		Color:      settingsTabTextColor(active, muted, dark),
+	}
+}
+
+func settingsTabIcon(tab settingsTab, selected *core.Signal[string], dark bool) core.Node {
+	active := func() bool { return selected.Get() == tab.id }
+	return core.View{
+		Style: core.Style{Position: core.Relative, Width: core.Pt(32), Height: core.Pt(32)},
+		Children: []core.Node{
+			core.View{
+				StyleFunc: func() core.Style {
+					style := settingsTabIconLayerStyle()
+					if active() {
+						style.Opacity = core.Alpha(0)
+					} else {
+						style.Opacity = core.Alpha(1)
+					}
+					return style
+				},
+				Children: []core.Node{
+					kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(false, dark), Hovered: active},
+				},
+			},
+			core.Show{
+				When: active,
+				Then: func(*core.Scope) core.Node {
+					return core.View{
+						Style: settingsTabIconLayerStyle(),
+						Children: []core.Node{
+							kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(true, dark), Hovered: func() bool { return true }},
+						},
+					}
+				},
+			},
+		},
+	}
+}
+
+func settingsTabIconLayerStyle() core.Style {
+	return core.Style{
+		Position:       core.Absolute,
+		Top:            core.Pt(0),
+		Left:           core.Pt(0),
+		Width:          core.Pt(32),
+		Height:         core.Pt(32),
+		AlignItems:     core.AlignCenter,
+		JustifyContent: core.JustifyCenter,
+	}
+}
+
+func settingsTabBackground(active, dark bool) core.Color {
+	if active {
+		alpha := float32(0.13)
+		if dark {
+			alpha = 0.20
+		}
+		return core.RGBA(0x5393FF, alpha)
+	}
+	return 0
+}
+
+func settingsTabIconColor(active, dark bool) core.Color {
+	if active {
+		if dark {
+			return core.RGB(0x64A8FF)
+		}
+		return core.RGB(0x3478F6)
+	}
+	if dark {
+		return core.RGB(0x98989D)
+	}
+	return core.RGB(0x8E8E93)
+}
+
+func settingsTabTextColor(active bool, muted core.Color, dark bool) core.Color {
+	if active {
+		if dark {
+			return core.RGB(0x64A8FF)
+		}
+		return core.RGB(0x3478F6)
+	}
+	return muted
+}
+
 type applyFunc func(path string, value any)
 
-func boolRow(title, detail, path string, value func() bool, disabled func() bool, apply applyFunc) ui.FormRow {
+func settingsLeading(icon func() *kubai.Symbol, tint func(bool) core.Color, dark bool) core.Node {
+	if icon == nil {
+		return nil
+	}
+	return trimmedTile(icon, tint, dark, 24)
+}
+
+func boolRow(icon func() *kubai.Symbol, tint func(bool) core.Color, dark bool, title, detail, path string, value func() bool, disabled func() bool, apply applyFunc) ui.FormRow {
 	return ui.FormRow{
-		Title:    title,
-		Detail:   detail,
-		Disabled: disabled,
+		Leading:      settingsLeading(icon, tint, dark),
+		LeadingWidth: 24,
+		Title:        title,
+		Detail:       detail,
+		Disabled:     disabled,
 		Control: ui.Switch{
 			Checked:  value,
 			Disabled: disabled,
@@ -155,11 +354,13 @@ func boolRow(title, detail, path string, value func() bool, disabled func() bool
 	}
 }
 
-func selectRow[T comparable](title, detail, path string, value func() T, options []ui.Option[T], disabled func() bool, apply applyFunc) ui.FormRow {
+func selectRow[T comparable](icon func() *kubai.Symbol, tint func(bool) core.Color, dark bool, title, detail, path string, value func() T, options []ui.Option[T], disabled func() bool, apply applyFunc) ui.FormRow {
 	return ui.FormRow{
-		Title:    title,
-		Detail:   detail,
-		Disabled: disabled,
+		Leading:      settingsLeading(icon, tint, dark),
+		LeadingWidth: 24,
+		Title:        title,
+		Detail:       detail,
+		Disabled:     disabled,
 		Control: ui.Select[T]{
 			Value:    value,
 			Options:  options,
@@ -170,27 +371,27 @@ func selectRow[T comparable](title, detail, path string, value func() T, options
 	}
 }
 
-func generalSettings(values presentation.SettingsValues, output ui.Colors, disabled func() bool, apply applyFunc) []core.Node {
+func generalSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsStartup),
 			Children: []core.Node{
-				boolRow(i18n.T(i18n.SettingsAutoStart), "", "general.autoStart", func() bool { return values.AutoStart }, disabled, apply),
-				boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
-				boolRow(i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
+				boolRow(kubai.Rocket, blueTint, dark, i18n.T(i18n.SettingsAutoStart), "", "general.autoStart", func() bool { return values.AutoStart }, disabled, apply),
+				boolRow(kubai.AppWindow, tealTint, dark, i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
+				boolRow(kubai.ClipboardCheck, purpleTint, dark, i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
 			},
 		},
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsAppearanceGroup),
 			Children: []core.Node{
-				selectRow(i18n.T(i18n.SettingsTheme), "", "appearance.theme",
+				selectRow(kubai.Palette, pinkTint, dark, i18n.T(i18n.SettingsTheme), "", "appearance.theme",
 					func() string { return values.Theme },
 					[]ui.Option[string]{
 						{Value: "system", LabelFunc: func() string { return i18n.T(i18n.SettingsThemeAuto) }},
 						{Value: "light", LabelFunc: func() string { return i18n.T(i18n.SettingsThemeLight) }},
 						{Value: "dark", LabelFunc: func() string { return i18n.T(i18n.SettingsThemeDark) }},
 					}, disabled, apply),
-				selectRow(i18n.T(i18n.SettingsLanguage), "", "appearance.language",
+				selectRow(kubai.Languages, greenTint, dark, i18n.T(i18n.SettingsLanguage), "", "appearance.language",
 					func() string { return values.Language },
 					[]ui.Option[string]{
 						{Value: "system", LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageAuto) }},
@@ -202,19 +403,19 @@ func generalSettings(values presentation.SettingsValues, output ui.Colors, disab
 	}
 }
 
-func appearanceSettings(values presentation.SettingsValues, output ui.Colors, disabled func() bool, apply applyFunc) []core.Node {
+func appearanceSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsAppearanceGroup),
 			Children: []core.Node{
-				selectRow(i18n.T(i18n.SettingsDisplayDensity), i18n.T(i18n.SettingsDensityHint), "display.density",
+				selectRow(kubai.Rows, blueTint, dark, i18n.T(i18n.SettingsDisplayDensity), i18n.T(i18n.SettingsDensityHint), "display.density",
 					func() string { return values.Density },
 					[]ui.Option[string]{
 						{Value: "compact", LabelFunc: func() string { return i18n.T(i18n.SettingsDensityCompact) }},
 						{Value: "standard", LabelFunc: func() string { return i18n.T(i18n.SettingsDensityStandard) }},
 						{Value: "comfortable", LabelFunc: func() string { return i18n.T(i18n.SettingsDensityComfortable) }},
 					}, disabled, apply),
-				selectRow(i18n.T(i18n.SettingsPosition), "", "window.position",
+				selectRow(kubai.MapPin, orangeTint, dark, i18n.T(i18n.SettingsPosition), "", "window.position",
 					func() string { return values.WindowPosition },
 					[]ui.Option[string]{
 						{Value: "follow", LabelFunc: func() string { return i18n.T(i18n.SettingsPositionFollow) }},
@@ -227,33 +428,33 @@ func appearanceSettings(values presentation.SettingsValues, output ui.Colors, di
 			Title:  i18n.T(i18n.SettingsWindowOpen),
 			Footer: i18n.T(i18n.SettingsWindowHint),
 			Children: []core.Node{
-				boolRow(i18n.T(i18n.SettingsClearFilters), "", "window.clearFiltersOnOpen", func() bool { return values.ClearFiltersOnOpen }, disabled, apply),
-				boolRow(i18n.T(i18n.SettingsScrollTop), "", "window.scrollToTopOnOpen", func() bool { return values.ScrollToTopOnOpen }, disabled, apply),
+				boolRow(kubai.FilterOff, tealTint, dark, i18n.T(i18n.SettingsClearFilters), "", "window.clearFiltersOnOpen", func() bool { return values.ClearFiltersOnOpen }, disabled, apply),
+				boolRow(kubai.ArrowUp, purpleTint, dark, i18n.T(i18n.SettingsScrollTop), "", "window.scrollToTopOnOpen", func() bool { return values.ScrollToTopOnOpen }, disabled, apply),
 			},
 		},
 	}
 }
 
-func clipboardSettings(values presentation.SettingsValues, output ui.Colors, disabled func() bool, apply applyFunc) []core.Node {
+func clipboardSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsHistoryTitle),
 			Children: []core.Node{
-				selectRow(i18n.T(i18n.SettingsSort), "", "content.sort",
+				selectRow(kubai.Sort, blueTint, dark, i18n.T(i18n.SettingsSort), "", "content.sort",
 					func() string { return values.Sort },
 					[]ui.Option[string]{
 						{Value: "updatedAtDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortRecent) }},
 						{Value: "createdAtDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortCreated) }},
 						{Value: "useCountDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortUseCount) }},
 					}, disabled, apply),
-				boolRow(i18n.T(i18n.SettingsShowOriginal), "", "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
+				boolRow(kubai.Eye, orangeTint, dark, i18n.T(i18n.SettingsShowOriginal), "", "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
 			},
 		},
 		ui.FormSection{
 			Title:  i18n.T(i18n.SettingsHistorySensitive),
 			Footer: i18n.T(i18n.SettingsHistoryHint),
 			Children: []core.Node{
-				selectRow(i18n.T(i18n.SettingsSecretHandling), "", "sensitive.handling",
+				selectRow(kubai.ShieldCheck, greenTint, dark, i18n.T(i18n.SettingsSecretHandling), "", "sensitive.handling",
 					func() string { return values.SecretHandling },
 					[]ui.Option[string]{
 						{Value: "skip", LabelFunc: func() string { return i18n.T(i18n.SettingsSecretSkip) }},
@@ -265,14 +466,14 @@ func clipboardSettings(values presentation.SettingsValues, output ui.Colors, dis
 	}
 }
 
-func interactionSettings(values presentation.SettingsValues, output ui.Colors, disabled func() bool, apply applyFunc) []core.Node {
+func interactionSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsTabInteraction),
 			Children: []core.Node{
-				boolRow(i18n.T(i18n.SettingsAutoFavorite), "", "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
-				boolRow(i18n.T(i18n.SettingsDeleteConfirm), "", "content.confirmDelete", func() bool { return values.ConfirmDelete }, disabled, apply),
-				selectRow(i18n.T(i18n.SettingsClickAction), "", "content.autoPaste",
+				boolRow(kubai.Star, starTint, dark, i18n.T(i18n.SettingsAutoFavorite), "", "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
+				boolRow(kubai.TriangleAlert, orangeTint, dark, i18n.T(i18n.SettingsDeleteConfirm), "", "content.confirmDelete", func() bool { return values.ConfirmDelete }, disabled, apply),
+				selectRow(kubai.MousePointerClick, blueTint, dark, i18n.T(i18n.SettingsClickAction), "", "content.autoPaste",
 					func() string { return values.AutoPaste },
 					[]ui.Option[string]{
 						{Value: "disabled", LabelFunc: func() string { return i18n.T(i18n.SettingsDisabled) }},
@@ -286,7 +487,7 @@ func interactionSettings(values presentation.SettingsValues, output ui.Colors, d
 	}
 }
 
-func dataSettings(values presentation.SettingsValues, output ui.Colors, disabled func() bool, open func()) []core.Node {
+func dataSettings(cx *core.Scope, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, open func()) []core.Node {
 	dir := values.DataDir
 	if dir == "" {
 		dir = "—"
@@ -297,21 +498,25 @@ func dataSettings(values presentation.SettingsValues, output ui.Colors, disabled
 			Footer: i18n.T(i18n.SettingsDataDirHint),
 			Children: []core.Node{
 				ui.FormRow{
-					Title:  i18n.T(i18n.SettingsDataDir),
-					Detail: dir,
-					Control: ui.Button{
-						TextFunc: func() string { return i18n.T(i18n.ShellOpenDataFolder) },
-						TestID:   "settings-open-data-dir",
-						Disabled: disabled,
-						OnPress:  open,
-					},
+					Leading:      settingsLeading(kubai.FolderOpen, amberTint, dark),
+					LeadingWidth: 24,
+					Title:        i18n.T(i18n.SettingsDataDir),
+					Detail:       dir,
+					Control: kubaiPillButton(cx, pillButtonSpec{
+						symbol:   kubai.FolderOpen,
+						text:     func() string { return i18n.T(i18n.ShellOpenDataFolder) },
+						testID:   "settings-open-data-dir",
+						variant:  pillBordered,
+						disabled: disabled,
+						onPress:  open,
+					}),
 				},
 			},
 		},
 	}
 }
 
-func aboutSettings(model Model, output ui.Colors) []core.Node {
+func aboutSettings(model Model, output ui.Colors, dark bool) []core.Node {
 	version := model.Version
 	if version == "" {
 		version = "—"
@@ -320,8 +525,8 @@ func aboutSettings(model Model, output ui.Colors) []core.Node {
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsTabAbout),
 			Children: []core.Node{
-				ui.FormRow{Title: i18n.T(i18n.SettingsAboutVersion), Detail: version},
-				ui.FormRow{Title: "EcoPaste", Detail: i18n.T(i18n.ShellIntro)},
+				ui.FormRow{Leading: settingsLeading(kubai.Info, blueTint, dark), LeadingWidth: 24, Title: i18n.T(i18n.SettingsAboutVersion), Detail: version},
+				ui.FormRow{Leading: settingsLeading(kubai.Sparkles, purpleTint, dark), LeadingWidth: 24, Title: "EcoPaste", Detail: i18n.T(i18n.ShellIntro)},
 			},
 		},
 	}

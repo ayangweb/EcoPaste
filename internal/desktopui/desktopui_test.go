@@ -31,11 +31,23 @@ type fakeHistory struct {
 	deletedID   string
 	clearCalls  int
 	clearAll    bool
+	queries     []presentation.HistoryQuery
+	updates     chan struct{}
 }
 
 func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.queries = append(f.queries, query)
+	if query.FavoriteOnly {
+		items := make([]presentation.HistoryItem, 0, len(f.items))
+		for _, item := range f.items {
+			if item.Favorite {
+				items = append(items, item)
+			}
+		}
+		return presentation.HistoryPage{Items: items, Total: int64(len(items))}, nil
+	}
 	items := f.items
 	if query.Filter != "" {
 		filtered := make([]presentation.HistoryItem, 0, len(items))
@@ -126,7 +138,7 @@ func (f *fakeHistory) Clear(_ context.Context, all bool) error {
 	return nil
 }
 
-func (f *fakeHistory) Updates() <-chan struct{} { return nil }
+func (f *fakeHistory) Updates() <-chan struct{} { return f.updates }
 
 type fakeSettings struct {
 	values       presentation.SettingsValues
@@ -146,7 +158,7 @@ func (f *fakeSettings) OpenDataDir() error {
 	return nil
 }
 
-func TestShellShowsHistoryAndSettings(t *testing.T) {
+func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {
 	history := &fakeHistory{
 		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
 		preview: presentation.HistoryPreview{
@@ -159,8 +171,8 @@ func TestShellShowsHistoryAndSettings(t *testing.T) {
 	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "system", Language: "en-US", Sort: "updatedAtDesc"}}
 	model := Model{History: history, Settings: settings, Version: "2.0.0"}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return App{Model: model}.Render(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
+		return ClipboardPanel(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
 	app.WaitFor("text:First clip", 2*time.Second)
 	if !app.Exists("text:First clip") {
 		t.Fatal("history item was not rendered")
@@ -189,9 +201,14 @@ func TestShellShowsHistoryAndSettings(t *testing.T) {
 	if copied != "one" || plain {
 		t.Fatalf("copy = (%q, %v), want (one, false)", copied, plain)
 	}
-	app.WaitFor("text:"+i18n.T(i18n.NoticeCopied), 2*time.Second)
+	app.WaitFor("text:"+i18n.T(i18n.NoticeCopied)+" >> nth=0", 2*time.Second)
 	app.Press("id:history-copy-plain")
-	app.WaitFor("text:"+i18n.T(i18n.NoticeCopied), 2*time.Second)
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return history.copyPlain
+	})
+	app.WaitFor("text:"+i18n.T(i18n.NoticeCopied)+" >> nth=0", 2*time.Second)
 	history.mu.Lock()
 	plain = history.copyPlain
 	history.mu.Unlock()
@@ -223,20 +240,112 @@ func TestShellShowsHistoryAndSettings(t *testing.T) {
 	if favoriteTog != 1 || pinnedTog != 1 {
 		t.Fatalf("toggles = (%d, %d), want (1, 1)", favoriteTog, pinnedTog)
 	}
-	app.Press("id:nav-settings")
-	app.WaitFor("id:settings-tab-general", 2*time.Second)
-	if !app.Exists("id:settings-tab-general") {
-		t.Fatal("settings page did not open")
+	app.Press("id:history-preview-close")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Hello from preview") })
+	if app.Exists("text:Hello from preview") {
+		t.Fatal("preview did not close")
+	}
+}
+
+func TestPanelCategoriesAndFilterMenu(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{
+			{ID: "text", Kind: "text", Title: "Text clip", Favorite: true},
+			{ID: "image", Kind: "image", Title: "Image clip"},
+		},
+	}
+	model := Model{History: history}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ClipboardPanel(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	app.WaitFor("text:Text clip", 2*time.Second)
+	app.Press("id:capsule-favorite")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Image clip") })
+	if app.Exists("text:Image clip") {
+		t.Fatal("favorite capsule kept a non-favorite item")
+	}
+	history.mu.Lock()
+	lastQuery := history.queries[len(history.queries)-1]
+	history.mu.Unlock()
+	if !lastQuery.FavoriteOnly {
+		t.Fatalf("favorite capsule query = %+v, want FavoriteOnly", lastQuery)
+	}
+	app.Press("id:capsule-all")
+	app.WaitFor("text:Image clip", 2*time.Second)
+	app.Press("id:history-filter")
+	app.WaitFor("id:filter-image", 2*time.Second)
+	app.Press("id:filter-image")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Text clip") })
+	if app.Exists("text:Text clip") {
+		t.Fatal("image filter kept a text item")
+	}
+	if !app.Exists("text:Image clip") {
+		t.Fatal("image filter dropped the image item")
+	}
+}
+
+func TestSettingsWindowTabsAndActions(t *testing.T) {
+	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "system", Language: "en-US", Sort: "updatedAtDesc"}}
+	model := Model{Settings: settings, Version: "2.0.0"}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+	for _, tab := range []string{"general", "appearance", "clipboard", "interaction", "data", "about"} {
+		if !app.Exists("id:settings-tab-" + tab) {
+			t.Fatalf("settings tab %q is missing", tab)
+		}
 	}
 	app.Press("id:settings-tab-data")
 	app.WaitFor("id:settings-open-data-dir", 2*time.Second)
 	app.Press("id:settings-open-data-dir")
-	deadline = time.Now().Add(time.Second)
+	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) && settings.openDirCalls.Load() == 0 {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if settings.openDirCalls.Load() != 1 {
 		t.Fatalf("OpenDataDir calls = %d, want 1", settings.openDirCalls.Load())
+	}
+	app.Press("id:settings-tab-about")
+	app.WaitFor("text:2.0.0", 2*time.Second)
+	if !app.Exists("text:2.0.0") {
+		t.Fatal("about tab did not show the version")
+	}
+}
+
+func TestPanelRefreshesRowsFromUpdates(t *testing.T) {
+	history := &fakeHistory{
+		items:   []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
+		updates: make(chan struct{}, 1),
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ClipboardPanel(Model{History: history})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	app.WaitFor("text:First clip", 2*time.Second)
+	history.mu.Lock()
+	history.items = append([]presentation.HistoryItem{{ID: "two", Kind: "text", Title: "Second clip"}}, history.items...)
+	history.mu.Unlock()
+	history.updates <- struct{}{}
+	app.WaitFor("text:Second clip", 2*time.Second)
+	if !app.Exists("text:First clip") {
+		t.Fatal("refresh dropped the earlier item")
+	}
+	app.WaitFor("text:"+labelCount(2), 2*time.Second)
+}
+
+func TestPanelOpenSettingsCallback(t *testing.T) {
+	opened := make(chan struct{}, 1)
+	model := Model{
+		History:      &fakeHistory{},
+		OpenSettings: func() { opened <- struct{}{} },
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ClipboardPanel(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	app.Press("id:history-open-settings")
+	select {
+	case <-opened:
+	case <-time.After(time.Second):
+		t.Fatal("open settings callback was not called")
 	}
 }
 
@@ -250,10 +359,9 @@ func TestHistoryDeleteConfirmation(t *testing.T) {
 			Text:    "Delete me",
 		},
 	}
-	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "system", Language: "en-US"}}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return App{Model: Model{History: history, Settings: settings}}.Render(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
+		return ClipboardPanel(Model{History: history})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
 	app.WaitFor("text:Second clip", 2*time.Second)
 	app.Press("text:Second clip")
 	app.WaitFor("text:Delete me", 2*time.Second)
@@ -282,10 +390,9 @@ func TestHistoryClearConfirmation(t *testing.T) {
 			{ID: "drop", Kind: "text", Title: "Drop me"},
 		},
 	}
-	settings := &fakeSettings{values: presentation.SettingsValues{Theme: "system", Language: "en-US"}}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return App{Model: Model{History: history, Settings: settings}}.Render(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
+		return ClipboardPanel(Model{History: history})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
 	app.WaitFor("text:Drop me", 2*time.Second)
 	app.Press("id:history-clear")
 	app.WaitFor("id:clear-confirm", 2*time.Second)
@@ -329,17 +436,21 @@ func TestHistoryClearConfirmation(t *testing.T) {
 	}
 }
 
-func TestFocusLostCallbackOnlyAfterActive(t *testing.T) {
+func TestPanelFocusLostRespectsPin(t *testing.T) {
 	lost := 0
 	env := func(lifecycle core.Lifecycle) core.Environment {
 		return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}
 	}
+	var pinned *core.Signal[bool]
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return App{Model: Model{
+		pinned = core.NewSignal(cx, false)
+		return ClipboardPanel(Model{
+			History:     &fakeHistory{},
 			ReadOnly:    true,
+			Pinned:      pinned,
 			OnFocusLost: func() { lost++ },
-		}}.Render(cx)
-	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(960, 640))
+		})(cx)
+	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(436, 576))
 	if lost != 0 {
 		t.Fatalf("focus lost ran on mount: %d", lost)
 	}
@@ -352,55 +463,31 @@ func TestFocusLostCallbackOnlyAfterActive(t *testing.T) {
 		t.Fatalf("repeated inactive fired again: %d", lost)
 	}
 	app.SetEnvironment(env(core.LifecycleActive))
+	pinned.Set(true)
 	app.SetEnvironment(env(core.LifecycleInactive))
-	if lost != 2 {
-		t.Fatalf("focus lost after reactivation = %d, want 2", lost)
+	if lost != 1 {
+		t.Fatalf("pinned panel still fired focus lost: %d", lost)
 	}
-	app.SetEnvironment(env(core.LifecycleBackground))
-	app.SetEnvironment(env(core.LifecycleInactive))
-	if lost != 2 {
-		t.Fatalf("inactive after background fired without focus: %d", lost)
-	}
+	pinned.Set(false)
 	app.SetEnvironment(env(core.LifecycleActive))
 	app.SetEnvironment(env(core.LifecycleInactive))
-	if lost != 3 {
-		t.Fatalf("focus lost after background cycle = %d, want 3", lost)
+	if lost != 2 {
+		t.Fatalf("focus lost after unpin = %d, want 2", lost)
 	}
 }
 
-func TestReadOnlyShellShowsPlaceholder(t *testing.T) {
+func TestReadOnlyPanelHidesWriteActions(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return App{Model: Model{ReadOnly: true}}.Render(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
+		return ClipboardPanel(Model{ReadOnly: true})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
 	if app.Exists("id:history-clear") {
-		t.Fatal("read-only shell exposed clear action")
+		t.Fatal("read-only panel exposed clear action")
 	}
-	app.Press("id:nav-settings")
-	app.WaitFor("text:"+i18n.T(i18n.ShellPlaceholder), 2*time.Second)
-	if !app.Exists("text:" + i18n.T(i18n.ShellPlaceholder)) {
-		t.Fatal("read-only placeholder was not shown")
+	if app.Exists("id:history-pin-window") {
+		t.Fatal("read-only panel exposed pin window action")
 	}
-}
-
-func TestNavigationChannelRequestsPage(t *testing.T) {
-	history := &fakeHistory{
-		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "Clip"}},
-	}
-	navigate := make(chan string, 2)
-	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return App{Model: Model{History: history, Navigate: navigate}}.Render(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(960, 640))
-	app.WaitFor("role:option >> text:Clip", 2*time.Second)
-
-	navigate <- PageSettings
-	app.WaitFor("id:settings-tab-general", 2*time.Second)
-	if !app.Exists("id:settings-tab-general") {
-		t.Fatal("host navigation did not open settings")
-	}
-
-	navigate <- PageHistory
-	app.WaitFor("role:option >> text:Clip", 2*time.Second)
-	if !app.Exists("role:option >> text:Clip") {
-		t.Fatal("host navigation did not return to history")
-	}
+	settings := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(Model{ReadOnly: true})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 700))
+	settings.WaitFor("text:"+i18n.T(i18n.ShellReadOnlyNote), 2*time.Second)
 }

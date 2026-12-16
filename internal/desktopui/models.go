@@ -1,51 +1,45 @@
-// Package desktopui renders the NSGo interface shared by the Windows and
-// Linux builds. It owns no platform APIs and no storage: the host injects a
-// model, so the same view tree runs with real services on Windows and with a
-// read-only placeholder on Linux.
 package desktopui
 
 import (
 	"context"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
-// HistoryModel supplies the history list and item previews.
+// HistoryModel is the subset of the clipboard service the panel needs.
 type HistoryModel interface {
-	List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error)
-	Preview(ctx context.Context, id string) (presentation.HistoryPreview, error)
-	// Copy puts a stored item back on the clipboard, optionally as plain text.
-	Copy(ctx context.Context, id string, plain bool) error
-	// Paste copies an item and pastes it into the application behind the window.
-	Paste(ctx context.Context, id string) error
-	ToggleFavorite(ctx context.Context, id string) (bool, error)
-	TogglePinned(ctx context.Context, id string) (bool, error)
-	Delete(ctx context.Context, id string) error
-	// Clear removes stored history; all=false keeps favorites and pinned items.
-	Clear(ctx context.Context, all bool) error
-	// Updates wakes the list when stored history changes; nil disables it.
+	List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error)
+	Preview(context.Context, string) (presentation.HistoryPreview, error)
+	Copy(context.Context, string, bool) error
+	Paste(context.Context, string) error
+	ToggleFavorite(context.Context, string) (bool, error)
+	TogglePinned(context.Context, string) (bool, error)
+	Delete(context.Context, string) error
+	Clear(context.Context, bool) error
 	Updates() <-chan struct{}
 }
 
-// SettingsModel reads and writes persisted settings by control path.
+// SettingsModel reads and writes the persisted settings.
 type SettingsModel interface {
 	Load() presentation.SettingsValues
 	Apply(path string, value any) error
-	// OpenDataDir opens the active data folder in the system file manager.
 	OpenDataDir() error
 }
 
-// Model is the data the shared interface presents.
+// Model carries the services shared by the clipboard panel and the settings
+// window. A nil History or Settings gives a read-only view.
 type Model struct {
-	History  HistoryModel
-	Settings SettingsModel
-	// Navigate requests a page from the host, such as a tray menu or global
-	// shortcut; nil disables host navigation.
-	Navigate <-chan string
-	// OnFocusLost runs when a visible window loses focus after having been
-	// active; nil disables hiding on focus loss.
-	OnFocusLost func()
-	// ReadOnly marks a platform shell that has no services behind it.
-	ReadOnly bool
-	Version  string
+	History      HistoryModel
+	Settings     SettingsModel
+	ReadOnly     bool
+	Version      string
+	OnFocusLost  func()
+	OpenSettings func()
+	Pinned       *core.Signal[bool]
 }
+
+const (
+	PageHistory  = "history"
+	PageSettings = "settings"
+)

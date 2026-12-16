@@ -8,55 +8,56 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
-	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
 type historyState struct {
-	model      HistoryModel
-	scope      *core.Scope
-	ctx        context.Context
-	query      *core.Signal[string]
-	filter     *core.Signal[string]
-	items      *core.Signal[[]presentation.HistoryItem]
-	rows       *core.Signal[[]presentation.HistoryRow]
-	total      *core.Signal[int64]
-	loading    *core.Signal[bool]
-	failure    *core.Signal[string]
-	preview    *core.Signal[presentation.HistoryPreview]
-	selectedID *core.Signal[string]
-	pendingID  *core.Signal[string]
-	deleteOpen *core.Signal[bool]
-	clearOpen  *core.Signal[bool]
-	notice     *core.Signal[string]
-	selected   *ui.Selection
-	listSeq    atomic.Int64
-	previewSeq atomic.Int64
+	model        HistoryModel
+	scope        *core.Scope
+	ctx          context.Context
+	query        *core.Signal[string]
+	filter       *core.Signal[string]
+	favoriteOnly *core.Signal[bool]
+	items        *core.Signal[[]presentation.HistoryItem]
+	rows         *core.Signal[[]presentation.HistoryRow]
+	total        *core.Signal[int64]
+	loading      *core.Signal[bool]
+	failure      *core.Signal[string]
+	preview      *core.Signal[presentation.HistoryPreview]
+	selectedID   *core.Signal[string]
+	pendingID    *core.Signal[string]
+	deleteOpen   *core.Signal[bool]
+	clearOpen    *core.Signal[bool]
+	notice       *core.Signal[string]
+	selected     *ui.Selection
+	listSeq      atomic.Int64
+	previewSeq   atomic.Int64
 }
 
 func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 	state := &historyState{
-		model:      model,
-		scope:      cx,
-		ctx:        cx.Context(),
-		query:      core.NewSignal(cx, ""),
-		filter:     core.NewSignal(cx, ""),
-		items:      core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
-		rows:       core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
-		total:      core.NewSignal(cx, int64(0)),
-		loading:    core.NewSignal(cx, false),
-		failure:    core.NewSignal(cx, ""),
-		preview:    core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
-		selectedID: core.NewSignal(cx, ""),
-		pendingID:  core.NewSignal(cx, ""),
-		deleteOpen: core.NewSignal(cx, false),
-		clearOpen:  core.NewSignal(cx, false),
-		notice:     core.NewSignal(cx, ""),
-		selected:   ui.NewSelection(cx, false),
+		model:        model,
+		scope:        cx,
+		ctx:          cx.Context(),
+		query:        core.NewSignal(cx, ""),
+		filter:       core.NewSignal(cx, ""),
+		favoriteOnly: core.NewSignal(cx, false),
+		items:        core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
+		rows:         core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
+		total:        core.NewSignal(cx, int64(0)),
+		loading:      core.NewSignal(cx, false),
+		failure:      core.NewSignal(cx, ""),
+		preview:      core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
+		selectedID:   core.NewSignal(cx, ""),
+		pendingID:    core.NewSignal(cx, ""),
+		deleteOpen:   core.NewSignal(cx, false),
+		clearOpen:    core.NewSignal(cx, false),
+		notice:       core.NewSignal(cx, ""),
+		selected:     ui.NewSelection(cx, false),
 	}
 	if model != nil {
-		state.reload(cx)
+		state.reload()
 		updates := model.Updates()
 		if updates != nil {
 			ctx := cx.Context()
@@ -69,7 +70,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 						if !open {
 							return
 						}
-						cx.Post(func() { state.reload(cx) })
+						cx.Post(func() { state.reload() })
 					}
 				}
 			}()
@@ -78,15 +79,16 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 	return state
 }
 
-func (s *historyState) reload(cx *core.Scope) {
+func (s *historyState) reload() {
 	if s.model == nil {
 		return
 	}
 	seq := s.listSeq.Add(1)
 	query := presentation.HistoryQuery{
-		Keyword: strings.TrimSpace(s.query.Get()),
-		Filter:  s.filter.Get(),
-		Limit:   100,
+		Keyword:      strings.TrimSpace(s.query.Get()),
+		Filter:       s.filter.Get(),
+		FavoriteOnly: s.favoriteOnly.Get(),
+		Limit:        100,
 	}
 	ctx := s.ctx
 	s.loading.Set(true)
@@ -106,11 +108,50 @@ func (s *historyState) reload(cx *core.Scope) {
 			s.items.Set(page.Items)
 			s.rows.Set(presentation.HistoryRows(page.Items))
 			s.total.Set(page.Total)
+			s.dropMissingSelection()
 		})
 	}()
 }
 
-func (s *historyState) selectItem(cx *core.Scope, id string) {
+func (s *historyState) activeCategory() string {
+	if s.favoriteOnly.Get() {
+		return "favorite"
+	}
+	return s.filter.Get()
+}
+
+func (s *historyState) setCategory(value string) {
+	if value == "favorite" {
+		s.favoriteOnly.Set(true)
+		s.filter.Set("")
+	} else {
+		s.favoriteOnly.Set(false)
+		s.filter.Set(value)
+	}
+	s.reload()
+}
+
+func (s *historyState) setQuery(value string) {
+	s.query.Set(value)
+	s.reload()
+}
+
+func (s *historyState) dropMissingSelection() {
+	id := s.selectedID.Get()
+	if id == "" {
+		return
+	}
+	for _, item := range s.items.Get() {
+		if item.ID == id {
+			return
+		}
+	}
+	s.selectedID.Set("")
+	s.selected.Clear()
+	s.preview.Set(presentation.HistoryPreview{})
+}
+
+func (s *historyState) selectItem(id string) {
 	if s.model == nil || id == "" {
 		return
 	}
@@ -135,7 +176,10 @@ func (s *historyState) selectItem(cx *core.Scope, id string) {
 }
 
 func (s *historyState) clearSelection() {
+	s.selectedID.Set("")
+	s.selected.Clear()
 	s.preview.Set(presentation.HistoryPreview{})
+	s.previewSeq.Add(1)
 }
 
 func (s *historyState) selectedItem() (presentation.HistoryItem, bool) {
@@ -188,10 +232,9 @@ func (s *historyState) deleteSelected() {
 				return
 			}
 			if s.selectedID.Get() == id {
-				s.selectedID.Set("")
-				s.preview.Set(presentation.HistoryPreview{})
+				s.clearSelection()
 			}
-			s.reload(s.scope)
+			s.reload()
 		})
 	}()
 }
@@ -214,10 +257,8 @@ func (s *historyState) clearHistory(all bool) {
 				s.notice.Set(i18n.T(i18n.NoticeHistoryClearFailed))
 				return
 			}
-			s.selectedID.Set("")
-			s.selected.Clear()
-			s.preview.Set(presentation.HistoryPreview{})
-			s.reload(s.scope)
+			s.clearSelection()
+			s.reload()
 		})
 	}()
 }
@@ -252,7 +293,7 @@ func (s *historyState) toggle(favorite bool) {
 				}
 				return
 			}
-			s.reload(s.scope)
+			s.reload()
 		})
 	}()
 }
@@ -279,7 +320,7 @@ func (s *historyState) pasteItem() {
 	}()
 }
 
-func (s *historyState) copyItem(cx *core.Scope, plain bool) {
+func (s *historyState) copyItem(plain bool) {
 	if s.model == nil {
 		return
 	}
@@ -303,306 +344,6 @@ func (s *historyState) copyItem(cx *core.Scope, plain bool) {
 			s.notice.Set(i18n.T(i18n.NoticeCopied))
 		})
 	}()
-}
-
-func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
-	state := newHistoryState(cx, model.History)
-	return func(cx *core.Scope) core.Node {
-		colors := ui.ColorsOf(cx)
-		i18n.Watch(cx)
-		search := ui.Input{
-			Value: func() string { return state.query.Get() },
-			OnChange: func(value string) {
-				state.query.Set(value)
-				state.reload(cx)
-			},
-			Placeholder: i18n.T(i18n.PanelSearchPlaceholder),
-			Style:       core.Style{FlexGrow: 1, MinWidth: core.Pt(160)},
-		}
-		filters := ui.Tabs[string]{
-			Value: func() string { return state.filter.Get() },
-			Options: []ui.Option[string]{
-				{Value: "", LabelFunc: func() string { return i18n.T(i18n.PanelAll) }},
-				{Value: "text", LabelFunc: func() string { return i18n.T(i18n.PanelTextCategory) }},
-				{Value: "image", LabelFunc: func() string { return i18n.T(i18n.PanelImageCategory) }},
-				{Value: "files", LabelFunc: func() string { return i18n.T(i18n.PanelFilesCategory) }},
-			},
-			OnChange: func(value string) {
-				state.filter.Set(value)
-				state.reload(cx)
-			},
-		}
-		headerChildren := []core.Node{search, filters}
-		if !model.ReadOnly {
-			headerChildren = append(headerChildren, ui.Button{
-				TextFunc: func() string { return i18n.T(i18n.PanelClearHistory) },
-				TestID:   "history-clear",
-				Disabled: func() bool { return state.total.Get() == 0 },
-				OnPress:  func() { state.clearOpen.Set(true) },
-			})
-		}
-		header := core.View{
-			Style: core.Style{Direction: core.Row, Gap: 8, AlignItems: core.AlignCenter, Padding: core.All(12), BorderWidth: 1},
-			StyleFunc: func() core.Style {
-				return core.Style{BorderColor: colors.Border()}
-			},
-			Children: headerChildren,
-		}
-
-		list := ui.List{
-			Count:         func() int { return len(state.rows.Get()) },
-			Key:           func(i int) any { return state.rows.Get()[i].ID },
-			EstimatedSize: 64,
-			Selection:     state.selected,
-			OnSelectionChange: func(_ *ui.Selection) {
-				if keys := state.selected.Keys(); len(keys) > 0 {
-					if id, ok := keys[0].(string); ok {
-						state.selectItem(cx, id)
-					}
-				}
-			},
-			OnActivate: func(i int) {
-				if rows := state.rows.Get(); i >= 0 && i < len(rows) {
-					state.selected.Set(rows[i].ID)
-					state.selectItem(cx, rows[i].ID)
-				}
-			},
-			RowLabel: func(i int) string { return state.rows.Get()[i].Title },
-			Row: func(cx *core.Scope, row core.ListRow) core.Node {
-				rows := state.rows.Get()
-				index := row.Index()
-				if index < 0 || index >= len(rows) {
-					return core.View{}
-				}
-				item := rows[index]
-				output := ui.ColorsOf(cx)
-				title := item.Title
-				if title == "" {
-					title = i18n.T(i18n.PanelEmpty)
-				}
-				parts := []core.Node{
-					ui.Text(title, 13, ui.Medium, output.Text),
-				}
-				detail := strings.TrimSpace(item.Preview)
-				if detail == "" {
-					detail = strings.TrimSpace(item.Detail)
-				}
-				if detail == "" {
-					detail = i18n.T(i18n.ShellSelectHint)
-				}
-				parts = append(parts, ui.Text(detail, 12, ui.Regular, output.Muted))
-				if item.Favorite || item.Pinned {
-					mark := ""
-					if item.Favorite {
-						mark = i18n.T(i18n.PanelFavorites)
-					}
-					if item.Pinned {
-						if mark != "" {
-							mark += " · "
-						}
-						mark += i18n.T(i18n.PanelPinWindow)
-					}
-					parts = append(parts, ui.Text(mark, 11, ui.Regular, output.Accent))
-				}
-				return core.View{
-					Style:    core.Style{FlexGrow: 1, Gap: 2, MinWidth: core.Pt(0)},
-					Children: parts,
-				}
-			},
-			Empty: ui.Textf(func() string {
-				if state.loading.Get() {
-					return i18n.T(i18n.PanelLoading)
-				}
-				if state.failure.Get() != "" {
-					return state.failure.Get()
-				}
-				return i18n.T(i18n.PanelEmptyDetail)
-			}, 13, ui.Regular, colors.Muted),
-			Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(240)},
-		}
-
-		preview := core.Dynamic(func(cx *core.Scope) core.Node {
-			i18n.Watch(cx)
-			value := state.preview.Get()
-			output := ui.ColorsOf(cx)
-			var children []core.Node
-			children = append(children, ui.Text(i18n.T(i18n.PanelHistoryLabel), 12, ui.Medium, output.Muted))
-			if !value.Enabled {
-				children = append(children, ui.Text(i18n.T(i18n.ShellSelectHint), 13, ui.Regular, output.Muted))
-			} else {
-				title := value.Title
-				children = append(children, ui.Text(title, 14, ui.Medium, output.Text))
-				if value.Meta != "" {
-					children = append(children, ui.Text(value.Meta, 12, ui.Regular, output.Muted))
-				}
-				if !model.ReadOnly {
-					copyDisabled := func() bool { return state.selectedID.Get() == "" }
-					actions := []core.Node{ui.Button{
-						TextFunc: func() string { return i18n.T(i18n.MenuPaste) },
-						TestID:   "history-paste",
-						Disabled: copyDisabled,
-						OnPress:  func() { state.pasteItem() },
-					}, ui.Button{
-						TextFunc: func() string { return i18n.T(i18n.MenuCopy) },
-						Variant:  ui.ButtonTinted,
-						TestID:   "history-copy",
-						Disabled: copyDisabled,
-						OnPress:  func() { state.copyItem(cx, false) },
-					}}
-					if value.Kind == "text" {
-						actions = append(actions, ui.Button{
-							TextFunc: func() string { return i18n.T(i18n.MenuCopyPlain) },
-							TestID:   "history-copy-plain",
-							Disabled: copyDisabled,
-							OnPress:  func() { state.copyItem(cx, true) },
-						})
-					}
-					children = append(children, core.View{
-						Style:    core.Style{Direction: core.Row, Gap: 8, Wrap: core.Wrap},
-						Children: actions,
-					})
-					flagButton := func(testID string, favorite bool, onLabel, offLabel i18n.Key) core.Node {
-						return ui.Button{
-							TextFunc: func() string {
-								item, ok := state.selectedItem()
-								if ok {
-									flag := item.Pinned
-									if favorite {
-										flag = item.Favorite
-									}
-									if flag {
-										return i18n.T(onLabel)
-									}
-								}
-								return i18n.T(offLabel)
-							},
-							TestID:   testID,
-							Disabled: copyDisabled,
-							OnPress:  func() { state.toggle(favorite) },
-						}
-					}
-					children = append(children, core.View{
-						Style: core.Style{Direction: core.Row, Gap: 8},
-						Children: []core.Node{
-							flagButton("history-favorite", true, i18n.MenuUnfavorite, i18n.MenuFavorite),
-							flagButton("history-pin", false, i18n.MenuUnpin, i18n.MenuPin),
-							ui.Button{
-								TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
-								Variant:  ui.ButtonDanger,
-								TestID:   "history-delete",
-								Disabled: func() bool {
-									item, ok := state.selectedItem()
-									return state.selectedID.Get() == "" || !ok || !item.CanDelete
-								},
-								OnPress: func() { state.requestDelete() },
-							},
-						},
-					})
-				}
-				body := value.Text
-				if body == "" {
-					body = value.RichText
-				}
-				if body == "" {
-					body = value.RichFormat
-				}
-				children = append(children, ui.ScrollView{
-					Style:    core.Style{FlexGrow: 1},
-					Children: []core.Node{ui.Text(body, 13, ui.Regular, output.Text)},
-				})
-			}
-			return core.View{
-				Style: core.Style{Width: core.Pt(300), Height: core.Pct(100), Padding: core.All(12), Gap: 8, BorderWidth: 1},
-				StyleFunc: func() core.Style {
-					return core.Style{Background: output.Surface(), BorderColor: output.Border()}
-				},
-				Children: children,
-			}
-		})
-
-		count := core.Dynamic(func(cx *core.Scope) core.Node {
-			i18n.Watch(cx)
-			output := ui.ColorsOf(cx)
-			return ui.Textf(func() string {
-				if state.total.Get() > 0 {
-					return labelCount(state.total.Get())
-				}
-				return i18n.T(i18n.PanelHistoryLabel)
-			}, 12, ui.Regular, output.Muted)
-		})
-
-		notice := core.Dynamic(func(cx *core.Scope) core.Node {
-			i18n.Watch(cx)
-			text := state.notice.Get()
-			if text == "" {
-				return core.View{}
-			}
-			return ui.Text(text, 12, ui.Regular, ui.ColorsOf(cx).Accent)
-		})
-
-		confirmClear := ui.AlertDialog{
-			Open: func() bool { return state.clearOpen.Get() },
-			OnOpenChange: func(open bool, _ base.Reason) {
-				state.clearOpen.Set(open)
-			},
-			TitleFunc:       func() string { return i18n.T(i18n.ClearHistoryTitle) },
-			DescriptionFunc: func() string { return i18n.T(i18n.ClearHistoryBody) },
-			TestID:          "clear-confirm",
-			Actions: []ui.AlertAction{
-				{
-					TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
-					Role:     core.AlertCancel,
-					TestID:   "clear-cancel",
-					OnPress:  func() { state.clearOpen.Set(false) },
-				},
-				{
-					TextFunc: func() string { return i18n.T(i18n.ClearHistoryProtected) },
-					TestID:   "clear-protected",
-					OnPress:  func() { state.clearHistory(false) },
-				},
-				{
-					TextFunc: func() string { return i18n.T(i18n.ClearHistoryAll) },
-					Variant:  ui.ButtonDanger,
-					Role:     core.AlertDestructive,
-					TestID:   "clear-all",
-					OnPress:  func() { state.clearHistory(true) },
-				},
-			},
-		}
-
-		confirmDelete := ui.AlertDialog{
-			Open: func() bool { return state.deleteOpen.Get() },
-			OnOpenChange: func(open bool, _ base.Reason) {
-				state.deleteOpen.Set(open)
-				if !open {
-					state.pendingID.Set("")
-				}
-			},
-			TitleFunc:       func() string { return i18n.T(i18n.DeleteItemTitle) },
-			DescriptionFunc: func() string { return i18n.T(i18n.DeleteItemDetail) },
-			TestID:          "delete-confirm",
-			Actions: []ui.AlertAction{
-				{
-					TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
-					Role:     core.AlertCancel,
-					TestID:   "delete-cancel",
-					OnPress:  func() { state.pendingID.Set("") },
-				},
-				{
-					TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
-					Variant:  ui.ButtonDanger,
-					Role:     core.AlertDestructive,
-					TestID:   "delete-confirm-action",
-					OnPress:  func() { state.deleteSelected() },
-				},
-			},
-		}
-
-		return core.View{
-			Style:    core.Style{FlexGrow: 1, Height: core.Pct(100), MinWidth: core.Pt(0)},
-			Children: []core.Node{header, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Symmetric(4, 12), Gap: 8}, Children: []core.Node{count, notice}}, core.View{Style: core.Style{FlexGrow: 1, Direction: core.Row, MinHeight: core.Pt(0)}, Children: []core.Node{list, preview}}, confirmDelete, confirmClear},
-		}
-	}
 }
 
 func labelCount(total int64) string {

@@ -13,6 +13,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
@@ -23,26 +24,27 @@ func TestMain(m *testing.M) {
 
 func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	pages := make(chan string, 8)
+	toggles := make(chan struct{}, 8)
 	requests := make(chan string, 8)
 	sendPage := func(page string) {
 		requests <- page
 		pages <- page
 	}
+	sendToggle := func() { toggles <- struct{}{} }
 	var desktopShell *shell
 	app := nsgotest.StartApp(t, func(app *core.Scope) {
 		i18n.Bind(app)
 		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
-			return desktopui.App{Model: desktopui.Model{
+			return desktopui.SettingsWindow(desktopui.Model{
 				History:  &fakeShellHistory{},
-				Navigate: pages,
 				ReadOnly: true,
-			}}.Render(cx)
+			})(cx)
 		})
-		desktopShell = newShell(app, settings.Default(), sendPage)
+		desktopShell = newShell(app, settings.Default(), sendPage, sendToggle)
 		paused := false
 		desktopShell.paused = func() bool { return paused }
 		desktopShell.onTogglePause = func() { paused = !paused }
-	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(960, 640))
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620))
 
 	trays := app.Trays()
 	if len(trays) != 1 {
@@ -64,6 +66,17 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 		}
 	}
 
+	waitToggle := func() {
+		t.Helper()
+		select {
+		case <-toggles:
+		case <-time.After(time.Second):
+			t.Fatal("tray click did not toggle the clipboard panel")
+		}
+	}
+
+	app.ClickTray("index:0", core.MouseButtonLeft)
+	waitToggle()
 	app.ClickTray("index:0", core.MouseButtonRight)
 	app.ChoosePopup(i18n.T(i18n.TrayOpenClipboard))
 	waitPage(desktopui.PageHistory)
@@ -83,7 +96,7 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	waitPage(desktopui.PageSettings)
 
 	app.HotKey("alt+c")
-	waitPage(desktopui.PageHistory)
+	waitToggle()
 	app.HotKey("alt+x")
 	waitPage(desktopui.PageSettings)
 
@@ -100,41 +113,62 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	}
 }
 
-func TestFocusLossHidesMainWindow(t *testing.T) {
+func TestPanelFocusLossHidesOnlyPanel(t *testing.T) {
 	env := func(lifecycle core.Lifecycle) core.Environment {
 		return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}
 	}
 	var mainWindow *core.Window
+	var panel *desktop.Window
 	app := nsgotest.StartApp(t, func(app *core.Scope) {
 		i18n.Bind(app)
-		var model desktopui.Model
-		wireFocusLossHide(app, &model)
-		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
-			return desktopui.App{Model: model}.Render(cx)
-		})
+		pinned := core.NewSignal(app, false)
+		model := desktopui.Model{
+			History:  &fakeShellHistory{},
+			ReadOnly: true,
+			Pinned:   pinned,
+		}
+		model.OnFocusLost = func() {
+			app.Post(func() {
+				if panel != nil && panel.Visible() {
+					panel.Hide()
+				}
+			})
+		}
+		nsgo.SetMainView(app, desktopui.SettingsWindow(model))
 		mainWindow = app.MainWindow()
-	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(960, 640))
-	if mainWindow == nil {
-		t.Fatal("main window was not opened")
+		panel = desktop.OpenPanel(app, desktop.PanelOptions{
+			Width:       panelWidth,
+			Height:      panelHeight,
+			Transparent: true,
+		}, desktopui.ClipboardPanel(model))
+	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(480, 620))
+	if mainWindow == nil || panel == nil {
+		t.Fatal("settings window or clipboard panel was not opened")
 	}
 	if !mainWindow.Visible() {
-		t.Fatal("main window should start visible")
+		t.Fatal("settings window should start visible")
+	}
+	if panel.Visible() {
+		t.Fatal("clipboard panel should start hidden")
+	}
+	panel.Show()
+	app.WaitUntil(time.Second, panel.Visible)
+	if !panel.Visible() {
+		t.Fatal("panel did not show")
 	}
 	app.SetEnvironment(env(core.LifecycleInactive))
-	app.WaitUntil(time.Second, func() bool { return !mainWindow.Visible() })
-	if mainWindow.Visible() {
-		t.Fatal("focus loss did not hide the main window")
+	app.WaitUntil(time.Second, func() bool { return !panel.Visible() })
+	if panel.Visible() {
+		t.Fatal("focus loss did not hide the clipboard panel")
+	}
+	if !mainWindow.Visible() {
+		t.Fatal("focus loss hid the settings window")
 	}
 	app.SetEnvironment(env(core.LifecycleActive))
-	mainWindow.Focus()
-	app.WaitUntil(time.Second, mainWindow.Visible)
-	if !mainWindow.Visible() {
-		t.Fatal("focus did not show the main window again")
-	}
-	app.SetEnvironment(env(core.LifecycleInactive))
-	app.WaitUntil(time.Second, func() bool { return !mainWindow.Visible() })
-	if mainWindow.Visible() {
-		t.Fatal("second focus loss did not hide the main window")
+	panel.Show()
+	app.WaitUntil(time.Second, panel.Visible)
+	if !panel.Visible() {
+		t.Fatal("panel did not show again")
 	}
 }
 
@@ -144,11 +178,8 @@ func TestOpenDataFolderUsesNSGoOpenFile(t *testing.T) {
 		i18n.Bind(app)
 		config := &desktopSettings{dataDir: dir}
 		config.openDataDir = func() error { return openFolder(app, dir) }
-		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
-			return desktopui.App{Model: desktopui.Model{Settings: config}}.Render(cx)
-		})
-	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}), nsgotest.Size(960, 640))
-	app.Press("id:nav-settings")
+		nsgo.SetMainView(app, desktopui.SettingsWindow(desktopui.Model{Settings: config}))
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}), nsgotest.Size(480, 900))
 	app.WaitFor("id:settings-tab-data", 2*time.Second)
 	app.Press("id:settings-tab-data")
 	app.WaitFor("id:settings-open-data-dir", 2*time.Second)

@@ -1,0 +1,358 @@
+package desktopui
+
+import (
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
+	return core.Show{
+		When: func() bool { return state.previewOpen.Get() && state.selectedID.Get() != "" },
+		Then: func(cx *core.Scope) core.Node {
+			return core.Dynamic(func(cx *core.Scope) core.Node {
+				i18n.Watch(cx)
+				colors := ui.ColorsOf(cx)
+				dark := cx.Env().Dark()
+				value := state.preview.Get()
+				item, hasItem := state.selectedItem()
+				if !value.Enabled {
+					return previewCard(cx, state,
+						core.View{
+							Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 10},
+							Children: []core.Node{
+								kubai.Icon{Symbol: kubai.Loader(), Size: 28, Color: colors.Muted()},
+								ui.Text(i18n.T(i18n.PanelLoading), 13, ui.Regular, colors.Muted),
+							},
+						},
+					)
+				}
+				kind := value.Kind
+				subKind := item.SubKind
+				if kind == "" && hasItem {
+					kind = item.Kind
+				}
+				header := core.View{
+					Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink},
+					Children: []core.Node{
+						trimmedTile(kindSymbol(kind, subKind), kindTint(kind, subKind), dark, 32),
+						core.View{
+							Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 1},
+							Children: []core.Node{
+								core.Text{Content: value.Title, MaxLines: 2, Style: core.Style{FontSize: 14, FontWeight: ui.Semibold, Color: colors.Text()}},
+								core.Show{When: func() bool { return value.Meta != "" }, Then: func(*core.Scope) core.Node {
+									return core.Text{Content: value.Meta, MaxLines: 2, Style: core.Style{FontSize: 11.5, LineHeight: 15, Color: colors.Muted()}}
+								}},
+							},
+						},
+						kubaiIconButton(cx, iconButtonSpec{
+							symbol:  kubai.CircleX,
+							label:   func() string { return i18n.T(i18n.PanelShortcutClose) },
+							testID:  "history-preview-close",
+							variant: kubai.VariantSoft,
+							onPress: func() { state.previewOpen.Set(false) },
+						}),
+					},
+				}
+				children := []core.Node{header}
+				if !state.model.ReadOnly && hasItem {
+					children = append(children, previewActions(cx, state, item, value))
+				}
+				if notice := state.notice.Get(); notice != "" {
+					children = append(children, core.View{
+						Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6},
+						Children: []core.Node{
+							kubai.Icon{Symbol: kubai.CircleCheck(), Size: 15, Color: colors.Accent()},
+							ui.Text(notice, 12, ui.Regular, colors.Accent),
+						},
+					})
+				}
+				children = append(children, previewBody(cx, value))
+				return previewCard(cx, state, children...)
+			})
+		},
+	}
+}
+
+func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.Node {
+	return core.View{
+		Style: core.Style{
+			Position:     core.Absolute,
+			Top:          core.Pt(4),
+			Left:         core.Pt(8),
+			Right:        core.Pt(8),
+			Bottom:       core.Pt(6),
+			Padding:      core.All(14),
+			Gap:          10,
+			CornerRadius: 12,
+			BorderCurve:  core.BorderCurveContinuous,
+			BorderWidth:  1,
+			MinHeight:    core.Pt(0),
+		},
+		StyleFunc: func() core.Style {
+			p := ui.ColorsOf(cx).Now()
+			return core.Style{
+				Background:  p.Surface,
+				BorderColor: p.Border,
+				Shadows:     []core.BoxShadow{ui.Shadow(0, 8, 24, -6, ui.Alpha(0x000000, 0.28))},
+			}
+		},
+		TestID:   "history-preview",
+		Children: children,
+	}
+}
+
+func previewActions(cx *core.Scope, state *panelState, item presentation.HistoryItem, value presentation.HistoryPreview) core.Node {
+	disabled := func() bool { return state.selectedID.Get() == "" }
+	var actions []core.Node
+	actions = append(actions,
+		kubaiPillButton(cx, pillButtonSpec{
+			symbol:   kubai.ClipboardCheck,
+			text:     func() string { return i18n.T(i18n.MenuPaste) },
+			testID:   "history-paste",
+			variant:  pillAccent,
+			disabled: disabled,
+			onPress:  state.pasteItem,
+		}),
+		kubaiPillButton(cx, pillButtonSpec{
+			symbol:   kubai.Copy,
+			text:     func() string { return i18n.T(i18n.MenuCopy) },
+			testID:   "history-copy",
+			variant:  pillBordered,
+			disabled: disabled,
+			onPress:  func() { state.copyItem(false) },
+		}),
+	)
+	if value.Kind == "text" {
+		actions = append(actions, kubaiPillButton(cx, pillButtonSpec{
+			symbol:   kubai.FileText,
+			text:     func() string { return i18n.T(i18n.MenuCopyPlain) },
+			testID:   "history-copy-plain",
+			variant:  pillGhost,
+			disabled: disabled,
+			onPress:  func() { state.copyItem(true) },
+		}))
+	}
+	favText := func() string {
+		if item.Favorite {
+			return i18n.T(i18n.MenuUnfavorite)
+		}
+		return i18n.T(i18n.MenuFavorite)
+	}
+	pinText := func() string {
+		if item.Pinned {
+			return i18n.T(i18n.MenuUnpin)
+		}
+		return i18n.T(i18n.MenuPin)
+	}
+	actions = append(actions,
+		kubaiPillButton(cx, pillButtonSpec{
+			symbol:   kubai.Star,
+			text:     favText,
+			testID:   "history-favorite",
+			variant:  pillGhost,
+			selected: func() bool { return item.Favorite },
+			disabled: disabled,
+			onPress:  func() { state.toggle(true) },
+		}),
+		kubaiPillButton(cx, pillButtonSpec{
+			symbol:   kubai.Pin,
+			text:     pinText,
+			testID:   "history-pin",
+			variant:  pillGhost,
+			selected: func() bool { return item.Pinned },
+			disabled: disabled,
+			onPress:  func() { state.toggle(false) },
+		}),
+		kubaiPillButton(cx, pillButtonSpec{
+			symbol:   kubai.Trash,
+			text:     func() string { return i18n.T(i18n.CommonDelete) },
+			testID:   "history-delete",
+			variant:  pillDanger,
+			disabled: func() bool { return !item.CanDelete },
+			onPress:  state.requestDelete,
+		}),
+	)
+	return core.View{
+		Style:    core.Style{Direction: core.Row, Gap: 6, Wrap: core.Wrap, FlexShrink: core.NoShrink},
+		Children: actions,
+	}
+}
+
+func previewBody(cx *core.Scope, value presentation.HistoryPreview) core.Node {
+	colors := ui.ColorsOf(cx)
+	var children []core.Node
+	if value.ImagePath != "" {
+		children = append(children, ui.Image{
+			Source:      core.ImageSource{URI: fileURI(value.ImagePath)},
+			ResizeMode:  core.Contain,
+			AspectRatio: 1.5,
+			Style:       core.Style{Width: core.Pct(100), CornerRadius: 8, MaxHeight: core.Pt(220)},
+			Placeholder: trimmedTile(kubai.Image, orangeTint, cx.Env().Dark(), 44),
+		})
+	}
+	if value.FileList != nil && len(value.FileList.Files) > 0 {
+		files := make([]core.Node, 0, len(value.FileList.Files))
+		for _, file := range value.FileList.Files {
+			symbol := kubai.File
+			if file.IsDir {
+				symbol = kubai.Folder
+			}
+			tint := blueTint
+			if file.IsDir {
+				tint = amberTint
+			}
+			if file.Missing {
+				symbol = kubai.CircleAlert
+				tint = dangerTint
+			}
+			files = append(files, core.View{
+				Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 9, Padding: core.Symmetric(4, 0)},
+				Children: []core.Node{
+					trimmedTile(symbol, tint, cx.Env().Dark(), 26),
+					core.View{
+						Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 1},
+						Children: []core.Node{
+							core.Text{Content: file.Name, MaxLines: 1, Style: core.Style{FontSize: 12.5, FontWeight: ui.Medium, Color: colors.Text()}},
+							core.Text{Content: file.Path, MaxLines: 1, Style: core.Style{FontSize: 11, Color: colors.Muted()}},
+						},
+					},
+				},
+			})
+		}
+		children = append(children, core.View{
+			Style:    core.Style{Gap: 4, Padding: core.All(8), CornerRadius: 8, Background: colors.Inset()},
+			Children: files,
+		})
+	}
+	body := value.Text
+	if body == "" {
+		body = value.RichText
+	}
+	if body == "" {
+		body = value.RichFormat
+	}
+	if body != "" {
+		children = append(children, core.View{
+			Style:    core.Style{Padding: core.All(10), CornerRadius: 8, Background: colors.Inset()},
+			Children: []core.Node{core.Text{Content: body, Style: core.Style{FontSize: 13, LineHeight: 19, Color: colors.Text()}}},
+		})
+	}
+	return ui.ScrollView{
+		Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
+		Children: []core.Node{core.View{Style: core.Style{Gap: 10}, Children: children}},
+	}
+}
+
+func panelFooter(cx *core.Scope, state *panelState) core.Node {
+	colors := ui.ColorsOf(cx)
+	count := core.Dynamic(func(cx *core.Scope) core.Node {
+		i18n.Watch(cx)
+		c := ui.ColorsOf(cx)
+		return core.View{
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6},
+			Children: []core.Node{
+				kubai.Icon{Symbol: kubai.Clipboard(), Size: 14, Color: c.Muted()},
+				core.Text{
+					ContentFunc: func() string {
+						if state.total.Get() > 0 {
+							return labelCount(state.total.Get())
+						}
+						return i18n.T(i18n.PanelHistoryLabel)
+					},
+					Style: core.Style{FontSize: 12, Color: c.Muted()},
+				},
+			},
+		}
+	})
+	notice := core.Dynamic(func(cx *core.Scope) core.Node {
+		i18n.Watch(cx)
+		text := state.notice.Get()
+		if text == "" {
+			return core.View{}
+		}
+		c := ui.ColorsOf(cx)
+		return core.View{
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
+			Children: []core.Node{
+				kubai.Icon{Symbol: kubai.CircleCheck(), Size: 14, Color: c.Accent()},
+				core.Text{Content: text, MaxLines: 1, Style: core.Style{FontSize: 12, Color: c.Accent()}},
+			},
+		}
+	})
+	return core.View{
+		Style: core.Style{
+			Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween,
+			Height: core.Pt(34), Padding: core.Symmetric(0, 14), Gap: 8,
+			Borders: core.Edges{Top: 1}, FlexShrink: core.NoShrink,
+		},
+		StyleFunc: func() core.Style {
+			return core.Style{BorderColor: colors.Line(), Background: core.Color(0)}
+		},
+		Children: []core.Node{count, notice},
+	}
+}
+
+func panelDialogs(cx *core.Scope, state *panelState) core.Node {
+	confirmClear := ui.AlertDialog{
+		Open:            func() bool { return state.clearOpen.Get() },
+		OnOpenChange:    func(open bool, _ base.Reason) { state.clearOpen.Set(open) },
+		TitleFunc:       func() string { return i18n.T(i18n.ClearHistoryTitle) },
+		DescriptionFunc: func() string { return i18n.T(i18n.ClearHistoryBody) },
+		TestID:          "clear-confirm",
+		Actions: []ui.AlertAction{
+			{
+				TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
+				Role:     core.AlertCancel,
+				TestID:   "clear-cancel",
+				OnPress:  func() { state.clearOpen.Set(false) },
+			},
+			{
+				TextFunc: func() string { return i18n.T(i18n.ClearHistoryProtected) },
+				TestID:   "clear-protected",
+				OnPress:  func() { state.clearHistory(false) },
+			},
+			{
+				TextFunc: func() string { return i18n.T(i18n.ClearHistoryAll) },
+				Variant:  ui.ButtonDanger,
+				Role:     core.AlertDestructive,
+				TestID:   "clear-all",
+				OnPress:  func() { state.clearHistory(true) },
+			},
+		},
+	}
+	confirmDelete := ui.AlertDialog{
+		Open: func() bool { return state.deleteOpen.Get() },
+		OnOpenChange: func(open bool, _ base.Reason) {
+			state.deleteOpen.Set(open)
+			if !open {
+				state.pendingID.Set("")
+			}
+		},
+		TitleFunc:       func() string { return i18n.T(i18n.DeleteItemTitle) },
+		DescriptionFunc: func() string { return i18n.T(i18n.DeleteItemDetail) },
+		TestID:          "delete-confirm",
+		Actions: []ui.AlertAction{
+			{
+				TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
+				Role:     core.AlertCancel,
+				TestID:   "delete-cancel",
+				OnPress:  func() { state.pendingID.Set("") },
+			},
+			{
+				TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
+				Variant:  ui.ButtonDanger,
+				Role:     core.AlertDestructive,
+				TestID:   "delete-confirm-action",
+				OnPress:  func() { state.deleteSelected() },
+			},
+		},
+	}
+	return core.View{
+		Style:    core.Style{Position: core.Absolute, Width: core.Pt(0), Height: core.Pt(0)},
+		Children: []core.Node{confirmClear, confirmDelete},
+	}
+}

@@ -54,13 +54,18 @@ cmd/ecopaste/
   main_darwin.go        # macOS 现有入口（AppKit 组件）
   main_desktop.go       # Windows/Linux 共用入口，启动 internal/desktopapp
   nsgo.yaml             # 平台构建配置（macOS 现有；Windows/Linux 目标逐步接入）
-internal/desktopui/     # Windows + Linux 共用的 NSGo 官方 UI
-  app.go                # 壳子框架：导航侧栏、页面切换、主题、i18n、版本信息
-  history.go            # 历史列表/搜索/筛选/只读预览
-  settings.go           # 设置页（共享字段与控件映射）
+internal/desktopui/     # Windows + Linux 共用的 NSGo 官方 UI（双窗口视图）
   models.go             # 消费方窄接口（HistoryModel / SettingsModel / Model）
+  history.go            # 历史状态层：列表/搜索/筛选/收藏/预览/复制粘贴/删除/清空
+  icons.go              # Kubai 图标、颜色映射、设置 tab 与筛选定义
+  controls.go           # Kubai 图标按钮、菜单触发面、胶囊按钮、分段按钮
+  settings.go           # 设置主窗口视图（macOS 同款顶部 6 tab + 分组卡片）
+  panel.go              # 剪贴板面板根视图：胶囊栏/搜索/筛选/工具栏/失焦隐藏
+  panel_list.go         # 面板列表、富行与空状态
+  panel_preview.go      # 预览浮层、操作按钮、底部计数条与确认框
 internal/desktopapp/    # Windows/Linux 共用装配与平台实现注入
-  run.go                # nsgo.Run 启动、主题/语言应用
+  run.go                # nsgo.Run 启动、双窗口创建与切换、主题/语言应用
+  shell.go              # 托盘/全局快捷键到面板与设置窗口的路由
   settings.go           # 设置路径映射、设置值读取与持久化
   windows.go / linux.go # 平台服务组装（Windows 接设置与历史数据库，Linux 空壳占位）
 internal/native/windows/ # Windows 原生叶子层（同步剪贴板、粘贴注入、平台事实）
@@ -89,8 +94,8 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 | 1 | 跨平台原子写入 | 用标准库实现的原子写替换 `renameio/v2`，保留 macOS/Linux 的目录 fsync 与 Windows 的 ReplaceFile/MoveFileEx 语义 | 全仓 `go vet ./...`、`go test ./...`、Windows/Linux 交叉编译共享包 |
 | 2 | 共享 NSGo UI 壳子 | **已完成（2026-12-16）**：新增 `internal/desktopui` 与 `internal/desktopapp`、平台入口拆分；Windows/Linux 可构建并显示同一套壳子，Linux 为占位模型 | `go build` Windows/Linux、`nsgo check -target windows_x64,linux_x64`、共享 UI 单元测试 |
 | 3 | Windows 数据与设置 | Windows 接真实数据根、设置存储与历史查询；共享 UI 显示真实历史/设置值，Linux 仍占位（设置读写、数据目录打开与历史只读查询已随步骤 2 接入，剩余数据根与身份规则） | Windows 构建/单测；临时数据根运行验证 |
-| 4 | Windows 剪贴板管线 | **进行中（2026-12-16）**：`internal/native/windows` 同步剪贴板读写（文本/HTML/RTF/DIB→PNG/文件）、`ForegroundApp` 来源应用、`desktopapp` 轮询监听与自动入库已接入；共享历史页支持“复制 / 复制为纯文本 / 粘贴”动作（写回经 `Service.WriteItem` 与自写抑制）、收藏/置顶切换、删除（受收藏/置顶保护，按设置弹确认框；图片同步清理资源）与清空历史（确认框提供保留收藏置顶/清除全部/取消，经 `clipboard.Service.Clear` 删除并清理图片文件）。`SendPaste` 使用 `SendInput` 注入 Ctrl+V，已完成一次性文本框真机验证；粘贴动作隐藏自身主窗口后由 `SendInput` 粘贴；主窗口失焦隐藏经共享 `desktopui` 生命周期回调 + Windows `wireFocusLossHide` 接入，托盘菜单支持暂停/恢复采集，完整应用内交互与真机失焦隐藏仍待真机验收 | 剪贴板单测 + Windows 真机复制/粘贴验收 |
-| 5 | Windows 系统能力 | **进行中（2026-12-16）**：已接入 NSGo 托盘（打开剪贴板/设置/退出、显示托盘图标开关动态生效）、app scope 启动与全局快捷键（Alt+C/Alt+X 切换共享 UI 页面）、复制后隐藏主窗口（`content.copyThenHideWindow`）与开机自启（`internal/autostart` 共享服务 + NSGo `SetLaunchAtLogin`/`LaunchAtLogin`）；剩余快捷键录制与动态重绑、文件与确认对话框、备份导出导入、应用/文件图标、单实例、窗口位置保持与分组管理 | Windows 真机手工验收 |
+| 4 | Windows 剪贴板管线 | **进行中（2026-12-16）**：`internal/native/windows` 同步剪贴板读写（文本/HTML/RTF/DIB→PNG/文件）、`ForegroundApp` 来源应用、`desktopapp` 轮询监听与自动入库已接入；共享剪贴板面板支持“复制 / 复制为纯文本 / 粘贴”动作（写回经 `Service.WriteItem` 与自写抑制）、收藏/置顶切换、删除（受收藏/置顶保护，按设置弹确认框；图片同步清理资源）与清空历史（确认框提供保留收藏置顶/清除全部/取消，经 `clipboard.Service.Clear` 删除并清理图片文件）。`SendPaste` 使用 `SendInput` 注入 Ctrl+V，已完成一次性文本框真机验证；粘贴动作隐藏剪贴板面板后由 `SendInput` 粘贴；面板失焦隐藏经共享 `desktopui` 生命周期回调 + 宿主 `panel.Hide()` 接入并支持置顶，托盘菜单支持暂停/恢复采集，完整应用内交互与真机失焦隐藏仍待真机验收 | 剪贴板单测 + Windows 真机复制/粘贴验收 |
+| 5 | Windows 系统能力 | **进行中（2026-12-16）**：已接入 NSGo 托盘（左键切换面板、菜单打开剪贴板/暂停恢复采集/设置/退出、显示托盘图标开关动态生效）、app scope 启动与全局快捷键（Alt+C 切换面板、Alt+X 显示设置窗口）、复制后隐藏面板（`content.copyThenHideWindow`）与开机自启（`internal/autostart` 共享服务 + NSGo `SetLaunchAtLogin`/`LaunchAtLogin`）；设置窗口关闭拦截为隐藏回托盘；剩余快捷键录制与动态重绑、文件与确认对话框、备份导出导入、应用/文件图标、单实例、窗口位置保持与分组管理 | Windows 真机手工验收 |
 | 6 | Windows 更新与发布 | 更新检查、`nsgo.yaml` Windows 目标、安装包与 CI | `nsgo check/build`、安装包安装/卸载/自启验收 |
 | 7 | Linux 收尾 | 共用 UI 跟随 Windows 功能演进；后续再立项 Linux 核心功能 | `nsgo check -target linux_x64`、Linux 桌面手工验收 |
 
@@ -117,3 +122,4 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 - **2026-12-16 · 打开数据目录**：共享设置页“数据”分组新增“打开数据目录”按钮（`shell.openDataFolder`），`SettingsModel` 增加 `OpenDataDir() error`；`desktopSettings` 委托宿主回调，Windows 在 app scope 通过 `core.Scope.OpenFile(core.SharedFile{Path: paths.Root})` 打开资源管理器并等待平台结果（5 秒超时与失败提示），Linux 只读壳子按钮禁用。headless 测试验证按钮触发 `OpenDataDir` 以及 NSGo `OpenedFiles` 记录到当前数据根。
 - **2026-12-16 · 跨平台任务入口**：master 用 `Taskfile.yml` 替换 Makefile 后，为 Windows 补齐跨平台行为：`vet`/`test`/`race` 经 `scripts/pkglist` 过滤当前平台可构建的 Go 包；`check`/`build-dev`/`build` 根据宿主平台选择 NSGo target，Windows/Linux 开发构建附加 `-installers=false`；Windows/Linux 平台规则同步改用 `task` 命令。
 - **2026-12-16 · 托盘暂停采集**：共享桌面壳 `shell` 增加 `paused`/`onTogglePause` 回调，托盘菜单在“打开剪贴板”与“设置”之间插入“暂停 / 恢复采集”项（按当前状态动态显示 `TrayPause` 或 `TrayResume`）；Windows 在 `onApp` 绑定到 `windowsClipboardRuntime.watcher` 的 `Paused()` / `SetPaused(!Paused())`，复用共享 `clipboard.Watcher` 的暂停与唤醒逻辑（暂停后停止轮询且不写入历史）。Linux 壳子不安装托盘服务。headless 测试覆盖菜单切换与恢复。同时为共享 `clipboard.Watcher` 增加 `Start(ctx) <-chan struct{}`（在返回前同步记录当前剪贴板计数基线并启动 goroutine），Windows 运行时改用 `Start`，避免 watcher 启动调度窗口吞掉构造后立即发生的首次复制；新增单测覆盖基线捕获与取消退出。
+- **2026-12-16 · 双窗口 UI 对齐（首个 UI 模块）**：把共享桌壳从 960×640 侧栏单窗口重构为与 macOS 一致的双窗口架构：主窗口是固定宽 480、最小高 420 的设置窗口（顶部 6 个 Kubai 图标 tab，视觉尺寸/颜色/双图层选中图标沿用 `internal/ui/settings.go` 的 NSGo 版本；内容区 6 页分组卡片保留全部既有设置项、TestID 与 Apply 路径，每条设置增加 Kubai 图标色块；只读提示与错误条使用 Kubai 图标）；剪贴板面板改用独立 `desktop.OpenPanel` 透明无边框面板（436×576，含 8pt 阴影留白，内容为 420×560 连续圆角卡片），包含顶部“全部/收藏”胶囊、带 Kubai 图标的搜索框、筛选菜单、窗口置顶/清空/设置工具按钮、富行列表（图片缩略图/Kubai 类型图标块、标题/预览/meta/收藏与置顶标记）、选中行绝对定位预览浮层（标题/meta/关闭、Kubai 图标动作 pill、加载/图片/文件/文本/富文本内容、通知）、底部计数/通知条与清空/删除确认框；空状态按加载/失败/搜索无结果/收藏/类型分别配 Kubai 图标与文案。`Model` 改为 `OpenSettings func()`、`OnFocusLost func()`、`Pinned *core.Signal[bool]` 等双窗口回调；`historyState` 改为纯状态层并新增 `FavoriteOnly`、筛选/搜索与选择清理；`panelList` 用 `core.Dynamic` 订阅 `rows` 信号，修复列表数据刷新不重绘（新增更新通道回归测试）。宿主 `desktopapp` 用 `nsgo.StartHidden` 隐藏启动主设置窗口、`desktop.ShutdownOnExplicit` 常驻托盘、拦截设置窗口关闭改为隐藏；托盘左键与 Alt+C 切换面板，托盘菜单/Alt+X/面板设置按钮显示设置窗口；面板失焦经 `Model.OnFocusLost` 在非置顶时隐藏，复制/粘贴隐藏面板后注入 Ctrl+V。Windows/Linux 共用该双窗口视图；Linux 仍无托盘/快捷键且启动显示设置窗口。headless 测试覆盖面板渲染与预览动作、分类胶囊与筛选菜单、列表更新刷新、删除/清空确认、设置六页 tab 与打开数据目录、失焦仅隐藏面板与置顶保护、托盘/快捷键路由；Windows 真机已目视检查设置窗口与面板布局、搜索/列表/预览浮层（截图验收，不含高 DPI/多显示器）。下一步继续 UI 对齐：图标字重与空状态、窗口定位/记忆、键盘导航与更多 macOS 交互细节，再补功能细节。

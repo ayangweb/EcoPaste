@@ -20,6 +20,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 )
 
 type windowsHistory struct {
@@ -71,40 +72,41 @@ func newPlatformRunner() (*runner, error) {
 			Settings: config,
 			Version:  core.App().Version,
 		},
-		theme:    string(snapshot.Appearance.Theme),
-		language: string(snapshot.Appearance.Language),
+		theme:       string(snapshot.Appearance.Theme),
+		language:    string(snapshot.Appearance.Language),
+		startHidden: true,
 		closeFunc: func() error {
 			runtime.stop()
 			return db.Close()
 		},
 	}
-	current.beforeView = func(app *core.Scope) {
-		wireFocusLossHide(app, &current.model)
-	}
-	current.onApp = func(app *core.Scope, navigate func(string)) {
+	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
 		loginItem := autostart.New(app)
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
 		config.openDataDir = func() error { return openFolder(app, paths.Root) }
-		window := app.MainWindow()
-		if window != nil {
-			history.onHide = func() {
-				app.Post(func() { window.Hide() })
-			}
-			history.onPaste = func() { hideAndPaste(app, window) }
-		}
 		config.onAppearance = func(theme, language string) {
 			app.Post(func() {
 				applyTheme(app, theme)
 				i18n.Publish(i18n.ResolveLanguage(language, ""))
 			})
 		}
-		desktopShell := newShell(app, snapshot, navigate)
+		desktopShell := newShell(app, snapshot, navigate, togglePanel)
 		desktopShell.paused = runtime.watcher.Paused
 		desktopShell.onTogglePause = func() { runtime.watcher.SetPaused(!runtime.watcher.Paused()) }
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
+	}
+	current.onPanel = func(app *core.Scope, panel *desktop.Window) {
+		history.onHide = func() {
+			app.Post(func() {
+				if panel != nil && !current.model.Pinned.Get() {
+					panel.Hide()
+				}
+			})
+		}
+		history.onPaste = func() { hideAndPaste(app, panel) }
 	}
 	return current, nil
 }

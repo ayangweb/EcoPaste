@@ -1,0 +1,291 @@
+package desktopui
+
+import (
+	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+func iconTile(symbol func() *kubai.Symbol, size core.Points, fg, bg core.Color) core.Node {
+	return core.View{
+		Style: core.Style{
+			Width:          core.Pt(size),
+			Height:         core.Pt(size),
+			CornerRadius:   size * 0.28,
+			BorderCurve:    core.BorderCurveContinuous,
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifyCenter,
+			FlexShrink:     core.NoShrink,
+			Background:     bg,
+		},
+		Children: []core.Node{kubai.Icon{Symbol: symbol(), Size: size * 0.58, Color: fg}},
+	}
+}
+
+func trimmedTile(symbol func() *kubai.Symbol, tint func(bool) core.Color, dark bool, size core.Points) core.Node {
+	fg := tint(dark)
+	return iconTile(symbol, size, fg, tintFill(fg, dark))
+}
+
+type iconButtonSpec struct {
+	symbol   func() *kubai.Symbol
+	label    func() string
+	testID   string
+	selected func() bool
+	disabled func() bool
+	tint     func() core.Color
+	onPress  func()
+	size     core.Points
+	tooltip  func() string
+	variant  kubai.Variant
+}
+
+func kubaiIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
+	size := spec.size
+	if size == 0 {
+		size = 28
+	}
+	colors := ui.ColorsOf(cx)
+	glyph := size * 0.64
+	btn := base.Button{
+		LabelFunc: spec.label,
+		Selected:  spec.selected,
+		Disabled:  spec.disabled,
+		TestID:    spec.testID,
+		OnPress: func(core.PressEvent) {
+			if spec.onPress != nil {
+				spec.onPress()
+			}
+		},
+		Style: core.Style{
+			Width:        core.Pt(size),
+			Height:       core.Pt(size),
+			CornerRadius: 8,
+			BorderCurve:  core.BorderCurveContinuous,
+			FlexShrink:   core.NoShrink,
+			Disabled:     &core.Style{Opacity: core.Alpha(0.35)},
+		},
+		StyleFunc: func() core.Style {
+			active := spec.selected != nil && spec.selected()
+			rest := core.Color(0)
+			hover := ui.Alpha(colors.Text(), 0.08)
+			pressed := ui.Alpha(colors.Text(), 0.14)
+			if active {
+				rest = ui.Alpha(colors.Accent(), 0.14)
+				hover = ui.Alpha(colors.Accent(), 0.20)
+				pressed = ui.Alpha(colors.Accent(), 0.26)
+			}
+			return core.Style{
+				Background: rest,
+				Hover:      &core.Style{Background: hover},
+				Pressed:    &core.Style{Background: pressed},
+			}
+		},
+		Children: []core.Node{kubai.Icon{Symbol: spec.symbol(), Size: glyph, Color: iconButtonColor(colors, spec), Variant: spec.variant}},
+	}
+	if spec.tooltip == nil {
+		return btn
+	}
+	return ui.Tooltip{TextFunc: spec.tooltip, Placement: core.PlaceBottom, Trigger: btn}
+}
+
+// kubaiMenuFace draws the trigger of a menu (Menus handle the presses and
+// accessibility on their wrapper, so the face must not be a button).
+func kubaiMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
+	size := spec.size
+	if size == 0 {
+		size = 28
+	}
+	colors := ui.ColorsOf(cx)
+	return core.View{
+		Style: core.Style{
+			Width:          core.Pt(size),
+			Height:         core.Pt(size),
+			CornerRadius:   8,
+			BorderCurve:    core.BorderCurveContinuous,
+			FlexShrink:     core.NoShrink,
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifyCenter,
+		},
+		StyleFunc: func() core.Style {
+			active := spec.selected != nil && spec.selected()
+			rest := core.Color(0)
+			hover := ui.Alpha(colors.Text(), 0.08)
+			pressed := ui.Alpha(colors.Text(), 0.14)
+			if active {
+				rest = ui.Alpha(colors.Accent(), 0.14)
+				hover = ui.Alpha(colors.Accent(), 0.20)
+				pressed = ui.Alpha(colors.Accent(), 0.26)
+			}
+			return core.Style{
+				Background: rest,
+				Hover:      &core.Style{Background: hover},
+				Pressed:    &core.Style{Background: pressed},
+				Expanded:   &core.Style{Background: hover},
+			}
+		},
+		Children: []core.Node{kubai.Icon{Symbol: spec.symbol(), Size: size * 0.64, Color: iconButtonColor(colors, spec)}},
+	}
+}
+
+func iconButtonColor(colors ui.Colors, spec iconButtonSpec) core.Color {
+	if spec.tint != nil {
+		return spec.tint()
+	}
+	if spec.selected != nil && spec.selected() {
+		return colors.Accent()
+	}
+	return colors.Text()
+}
+
+type pillVariant uint8
+
+const (
+	pillGhost pillVariant = iota
+	pillAccent
+	pillBordered
+	pillDanger
+)
+
+type pillButtonSpec struct {
+	symbol   func() *kubai.Symbol
+	text     func() string
+	testID   string
+	variant  pillVariant
+	selected func() bool
+	disabled func() bool
+	onPress  func()
+}
+
+func kubaiPillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
+	colors := ui.ColorsOf(cx)
+	var fg, rest, hover, pressed, border core.Color
+	switch spec.variant {
+	case pillAccent:
+		fg = colors.Accent()
+		rest = ui.Alpha(colors.Accent(), 0.12)
+		hover = ui.Alpha(colors.Accent(), 0.18)
+		pressed = ui.Alpha(colors.Accent(), 0.24)
+	case pillDanger:
+		fg = colors.Danger()
+		rest = ui.Alpha(colors.Danger(), 0.09)
+		hover = ui.Alpha(colors.Danger(), 0.15)
+		pressed = ui.Alpha(colors.Danger(), 0.22)
+	case pillBordered:
+		fg = colors.Text()
+		rest = colors.Raised()
+		hover = colors.Hover()
+		pressed = colors.Pressed()
+		border = colors.Border()
+	default:
+		fg = colors.Muted()
+		hover = ui.Alpha(colors.Text(), 0.07)
+		pressed = ui.Alpha(colors.Text(), 0.12)
+	}
+	if spec.selected != nil && spec.selected() && (spec.variant == pillGhost || spec.variant == pillBordered) {
+		fg = colors.Accent()
+		rest = ui.Alpha(colors.Accent(), 0.13)
+		hover = ui.Alpha(colors.Accent(), 0.19)
+		pressed = ui.Alpha(colors.Accent(), 0.25)
+	}
+	var children []core.Node
+	if spec.symbol != nil {
+		children = append(children, kubai.Icon{Symbol: spec.symbol(), Size: 15, Color: fg})
+	}
+	children = append(children, core.Text{
+		ContentFunc: spec.text,
+		MaxLines:    1,
+		Style:       core.Style{Color: fg, FontSize: 12, FontWeight: ui.Medium},
+	})
+	return base.Button{
+		LabelFunc: spec.text,
+		TestID:    spec.testID,
+		Disabled:  spec.disabled,
+		Selected:  spec.selected,
+		OnPress: func(core.PressEvent) {
+			if spec.onPress != nil {
+				spec.onPress()
+			}
+		},
+		Style: core.Style{
+			Height:         core.Pt(28),
+			Padding:        core.Symmetric(0, 10),
+			CornerRadius:   8,
+			BorderCurve:    core.BorderCurveContinuous,
+			BorderWidth:    borderWidthFor(spec.variant),
+			BorderColor:    border,
+			Direction:      core.Row,
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifyCenter,
+			Gap:            6,
+			FlexShrink:     core.NoShrink,
+			Disabled:       &core.Style{Opacity: core.Alpha(0.4)},
+		},
+		StyleFunc: func() core.Style {
+			return core.Style{
+				Background: rest,
+				Hover:      &core.Style{Background: hover},
+				Pressed:    &core.Style{Background: pressed},
+			}
+		},
+		Children: children,
+	}
+}
+
+func borderWidthFor(v pillVariant) core.Points {
+	if v == pillBordered {
+		return 1
+	}
+	return 0
+}
+
+type segmentButtonSpec struct {
+	symbol   func() *kubai.Symbol
+	text     func() string
+	testID   string
+	selected func() bool
+	onPress  func()
+}
+
+func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
+	colors := ui.ColorsOf(cx)
+	fg := colors.Muted()
+	rest := core.Color(0)
+	hover := ui.Alpha(colors.Text(), 0.06)
+	if spec.selected != nil && spec.selected() {
+		fg = colors.Accent()
+		rest = ui.Alpha(colors.Accent(), 0.13)
+		hover = ui.Alpha(colors.Accent(), 0.19)
+	}
+	return base.Button{
+		LabelFunc: spec.text,
+		TestID:    spec.testID,
+		Selected:  spec.selected,
+		OnPress: func(core.PressEvent) {
+			if spec.onPress != nil {
+				spec.onPress()
+			}
+		},
+		Style: core.Style{
+			Height:       core.Pt(30),
+			Padding:      core.Symmetric(0, 11),
+			CornerRadius: 15,
+			BorderCurve:  core.BorderCurveContinuous,
+			Direction:    core.Row,
+			AlignItems:   core.AlignCenter,
+			Gap:          6,
+			FlexShrink:   core.NoShrink,
+		},
+		StyleFunc: func() core.Style {
+			return core.Style{
+				Background: rest,
+				Hover:      &core.Style{Background: hover},
+			}
+		},
+		Children: []core.Node{
+			kubai.Icon{Symbol: spec.symbol(), Size: 14, Color: fg},
+			core.Text{ContentFunc: spec.text, MaxLines: 1, Style: core.Style{Color: fg, FontSize: 13, FontWeight: ui.Medium}},
+		},
+	}
+}

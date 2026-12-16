@@ -6,23 +6,30 @@
 package desktopapp
 
 import (
+	"os"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 )
 
-const navigationBuffer = 4
+const (
+	panelWidth  = 436
+	panelHeight = 576
+)
 
 type runner struct {
-	model      desktopui.Model
-	theme      string
-	language   string
-	beforeView func(app *core.Scope)
-	onApp      func(app *core.Scope, navigate func(page string))
-	closeFunc  func() error
+	model       desktopui.Model
+	theme       string
+	language    string
+	startHidden bool
+	beforeView  func(app *core.Scope)
+	onApp       func(app *core.Scope, navigate func(page string), togglePanel func())
+	onPanel     func(app *core.Scope, panel *desktop.Window)
+	closeFunc   func() error
 }
 
 // Run starts the desktop application and blocks until it exits.
@@ -34,42 +41,103 @@ func Run() error {
 	if current.closeFunc != nil {
 		defer current.closeFunc()
 	}
-	navigate := make(chan string, navigationBuffer)
-	current.model.Navigate = navigate
-	sendPage := func(page string) {
-		select {
-		case navigate <- page:
-		default:
-		}
+	showSettingsEnv := os.Getenv("ECOPASTE_SHOW_SETTINGS") == "1"
+	showPanelEnv := os.Getenv("ECOPASTE_SHOW_ON_LAUNCH") == "1"
+	options := []nsgo.Option{
+		nsgo.WindowSize(480, 620),
+		nsgo.WindowConstraints(desktop.WindowConstraints{
+			MinWidth: 480, MaxWidth: 480, MinHeight: 420, NoMaximize: true,
+		}),
+	}
+	if current.startHidden {
+		options = append(options, nsgo.StartHidden())
 	}
 	nsgo.Run(func(app *core.Scope) {
 		i18n.Bind(app)
 		applyTheme(app, current.theme)
 		i18n.Publish(i18n.ResolveLanguage(current.language, ""))
+		desktop.SetShutdownMode(app, desktop.ShutdownOnExplicit)
 		if current.beforeView != nil {
 			current.beforeView(app)
 		}
-		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
-			return desktopui.App{Model: current.model}.Render(cx)
-		})
-		if current.onApp != nil {
-			current.onApp(app, sendPage)
-		}
-	}, nsgo.WindowSize(960, 640))
-	return nil
-}
+		pinned := core.NewSignal(app, false)
+		current.model.Pinned = pinned
 
-// wireFocusLossHide hides the main window after it loses focus, matching the
-// macOS clipboard panel. The UI reports focus loss from the shared lifecycle
-// signal; the host owns the window command.
-func wireFocusLossHide(app *core.Scope, model *desktopui.Model) {
-	model.OnFocusLost = func() {
-		app.Post(func() {
-			if window := app.MainWindow(); window != nil && window.Visible() {
-				window.Hide()
+		var panel *desktop.Window
+		showSettings := func() {
+			app.Post(func() {
+				if panel != nil && panel.Visible() {
+					panel.Hide()
+				}
+				window := app.MainWindow()
+				if window == nil {
+					return
+				}
+				window.Show()
+				window.Focus()
+			})
+		}
+		showPanel := func(toggle bool) {
+			app.Post(func() {
+				if panel == nil {
+					return
+				}
+				if toggle && panel.Visible() {
+					panel.Hide()
+					return
+				}
+				panel.Show()
+				panel.Focus()
+			})
+		}
+		navigate := func(page string) {
+			if page == desktopui.PageSettings {
+				showSettings()
+				return
 			}
-		})
-	}
+			showPanel(false)
+		}
+		togglePanel := func() { showPanel(true) }
+
+		current.model.OpenSettings = showSettings
+		current.model.OnFocusLost = func() {
+			app.Post(func() {
+				if panel != nil && panel.Visible() {
+					panel.Hide()
+				}
+			})
+		}
+
+		nsgo.SetMainView(app, desktopui.SettingsWindow(current.model))
+		if window := app.MainWindow(); window != nil {
+			window.OnClosing(app, func(closing *desktop.WindowClosing) {
+				closing.Cancel()
+				window.Hide()
+			})
+		}
+		panel = desktop.OpenPanel(app, desktop.PanelOptions{
+			Width:       panelWidth,
+			Height:      panelHeight,
+			Transparent: true,
+			NoAnimation: true,
+		}, desktopui.ClipboardPanel(current.model))
+		if panel != nil {
+			panel.Hide()
+		}
+		if current.onPanel != nil {
+			current.onPanel(app, panel)
+		}
+		if current.onApp != nil {
+			current.onApp(app, navigate, togglePanel)
+		}
+		switch {
+		case showPanelEnv:
+			showPanel(false)
+		case showSettingsEnv:
+			showSettings()
+		}
+	}, options...)
+	return nil
 }
 
 // openFolder asks the system file manager to open path through NSGo's
