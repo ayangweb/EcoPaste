@@ -19,23 +19,29 @@ import (
 
 // windowsClipboardSource adapts Win32 clipboard snapshots to the shared
 // clipboard package.
-type windowsClipboardSource struct{}
+type windowsClipboardSource struct {
+	icons *windowsAppIconCache
+}
 
 func (windowsClipboardSource) ChangeCount() int { return windows.PasteboardChangeCount() }
 
-func (windowsClipboardSource) Read() (clipboard.Payload, clipboard.SourceApp, error) {
+func (s windowsClipboardSource) Read() (clipboard.Payload, clipboard.SourceApp, error) {
 	reading, err := windows.ReadPasteboard()
 	if err != nil {
 		return clipboard.Payload{}, clipboard.SourceApp{}, err
 	}
 	id, name := windows.ForegroundApp()
+	var iconFile *string
+	if s.icons != nil {
+		iconFile = s.icons.File(id)
+	}
 	return clipboard.Payload{
 		Text:  reading.Text,
 		HTML:  reading.HTML,
 		RTF:   reading.RTF,
 		PNG:   reading.PNG,
 		Files: reading.Files,
-	}, clipboard.SourceApp{ID: id, Name: name}, nil
+	}, clipboard.SourceApp{ID: id, Name: name, IconFile: iconFile}, nil
 }
 
 type windowsClipboardWriter struct{}

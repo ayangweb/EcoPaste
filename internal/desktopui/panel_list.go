@@ -98,6 +98,12 @@ func historyRow(cx *core.Scope, item presentation.HistoryRow) core.Node {
 			Style:       core.Style{Width: core.Pt(36), Height: core.Pt(36), CornerRadius: 8, BorderCurve: core.BorderCurveContinuous, FlexShrink: core.NoShrink},
 			Placeholder: trimmedTile(kubai.Image, orangeTint, dark, 32),
 		}
+	} else if item.SourceIconPath != "" {
+		leading = sourceAppIconWell(item.SourceIconPath, kubai.Icon{
+			Symbol: kindSymbol(item.Kind, item.SubKind)(),
+			Size:   19,
+			Color:  kindTint(item.Kind, item.SubKind)(dark),
+		}, 34)
 	} else {
 		leading = trimmedTile(kindSymbol(item.Kind, item.SubKind), kindTint(item.Kind, item.SubKind), dark, 34)
 	}
@@ -157,6 +163,18 @@ func historyRow(cx *core.Scope, item presentation.HistoryRow) core.Node {
 	return core.View{
 		Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Width: core.Pct(100), MinWidth: core.Pt(0)},
 		Children: children,
+	}
+}
+
+// sourceAppIconWell shows the source application's icon in a rounded well,
+// keeping the kind icon as its loading and failure fallback.
+func sourceAppIconWell(path string, fallback core.Node, size core.Points) core.Node {
+	return ui.Image{
+		Source:      core.ImageSource{URI: fileURI(path)},
+		ResizeMode:  core.Contain,
+		AspectRatio: 1,
+		Style:       core.Style{Width: core.Pt(size), Height: core.Pt(size), CornerRadius: 8, BorderCurve: core.BorderCurveContinuous, FlexShrink: core.NoShrink},
+		Placeholder: fallback,
 	}
 }
 

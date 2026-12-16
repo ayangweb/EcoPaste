@@ -35,10 +35,18 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 				if kind == "" && hasItem {
 					kind = item.Kind
 				}
+				headerIcon := trimmedTile(kindSymbol(kind, subKind), kindTint(kind, subKind), dark, 32)
+				if hasItem && item.SourceAppIcon != "" {
+					headerIcon = sourceAppIconWell(item.SourceAppIcon, kubai.Icon{
+						Symbol: kindSymbol(kind, subKind)(),
+						Size:   18,
+						Color:  kindTint(kind, subKind)(dark),
+					}, 32)
+				}
 				header := core.View{
 					Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink},
 					Children: []core.Node{
-						trimmedTile(kindSymbol(kind, subKind), kindTint(kind, subKind), dark, 32),
+						headerIcon,
 						core.View{
 							Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 1},
 							Children: []core.Node{

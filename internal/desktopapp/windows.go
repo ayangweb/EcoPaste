@@ -24,13 +24,14 @@ import (
 )
 
 type windowsHistory struct {
-	db      *database.DB
-	store   *settings.Store
-	images  *storage.ImageStore
-	runtime *windowsClipboardRuntime
-	changed <-chan struct{}
-	onPaste func()
-	onHide  func()
+	db       *database.DB
+	store    *settings.Store
+	images   *storage.ImageStore
+	appIcons *storage.AppIconStore
+	runtime  *windowsClipboardRuntime
+	changed  <-chan struct{}
+	onPaste  func()
+	onHide   func()
 }
 
 func newPlatformRunner() (*runner, error) {
@@ -64,11 +65,13 @@ func newPlatformRunner() (*runner, error) {
 	}
 	policy.Replace(permissions)
 	images := storage.NewImageStore(paths.Resources)
+	appIcons := storage.NewAppIconStore(paths.Resources)
+	iconCache := newWindowsAppIconCache(appIcons)
 	runtime := newWindowsClipboardRuntime(
 		db, images, store, policy,
-		windowsClipboardSource{}, windowsClipboardWriter{}, 0,
+		windowsClipboardSource{icons: iconCache}, windowsClipboardWriter{}, 0,
 	)
-	history := &windowsHistory{db: db, store: store, images: images, runtime: runtime, changed: runtime.changed}
+	history := &windowsHistory{db: db, store: store, images: images, appIcons: appIcons, runtime: runtime, changed: runtime.changed}
 	config := &desktopSettings{store: store, dataDir: paths.Root}
 	snapshot := store.Snapshot()
 	current := &runner{
@@ -263,6 +266,9 @@ func (h *windowsHistory) item(entry database.Item, cfg settings.Clipboard) prese
 	}
 	if entry.SourceAppName != nil {
 		row.SourceApp = *entry.SourceAppName
+	}
+	if entry.SourceAppIcon != nil && h.appIcons != nil && h.appIcons.Exists(*entry.SourceAppIcon) {
+		row.SourceAppIcon = h.appIcons.Path(*entry.SourceAppIcon)
 	}
 	if entry.Note != nil {
 		row.Note = *entry.Note
