@@ -12,6 +12,7 @@
 * 在 Windows 剪贴板面板显示来源应用图标：按前景应用可执行路径提取一次 64×64 PNG 图标并随应用记录保存，在历史行与预览头部展示，缺失时回退为 Kubai 类型图标 ([2752dfdd](https://github.com/ayangweb/EcoPaste/commit/2752dfdd56c764587766f51cb52affac6e379c30))
 * 为 Windows 设置窗口新增快捷键录制与动态重绑：点击字段可录制或清除打开剪贴板与打开设置的快捷键，拒绝重复组合键，录制期间暂停全局热键，并在保存后立即应用新绑定 ([8984f784](https://github.com/ayangweb/EcoPaste/commit/8984f784e4a0ec9d384b38e5a6ebdc8febeeca35))
 * 将 Windows 设置窗口的页面布局与 macOS 对齐：通用页分组为启动、菜单栏与快捷键；外观页为外观与显示密度；剪贴板页为历史排序；交互页为打开面板与内容处理；数据页为敏感内容、删除行为与存储 ([6199263b](https://github.com/ayangweb/EcoPaste/commit/6199263b7952c4f448ea15935bf799d571bd88be))
+* 为 Windows 剪贴板设置页新增采集限制与历史记录选项：可配置文本与图片大小上限，以及历史保留时间、最大记录数与存储空间上限，选项与 macOS 一致并持久化保存 ([2265a09f](https://github.com/ayangweb/EcoPaste/commit/2265a09f075b078ac7de62b8107672ec02b7fec8))
 
 ### 🐛 问题修复
 
