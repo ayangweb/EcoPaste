@@ -27,6 +27,7 @@ type windowsHistory struct {
 	images  *storage.ImageStore
 	runtime *windowsClipboardRuntime
 	changed <-chan struct{}
+	onPaste func()
 }
 
 func newPlatformRunner() (*runner, error) {
@@ -76,6 +77,7 @@ func newPlatformRunner() (*runner, error) {
 		},
 	}
 	current.onReady = func(cx *core.Scope) {
+		history.onPaste = func() { pasteAfterMinimize(cx) }
 		config.onAppearance = func(theme, language string) {
 			cx.Post(func() {
 				applyTheme(cx, theme)
@@ -100,6 +102,27 @@ func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error 
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
 	return h.runtime.service.WriteItem(ctx, entry, plain)
+}
+
+func (h *windowsHistory) Paste(ctx context.Context, id string) error {
+	if h.onPaste == nil {
+		return i18n.Error(i18n.ShellUnavailable)
+	}
+	entry, err := h.db.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if entry == nil {
+		return i18n.Error(i18n.HistoryItemMissing)
+	}
+	if h.runtime == nil || h.runtime.service == nil {
+		return i18n.Error(i18n.ClipboardServiceDown)
+	}
+	if err := h.runtime.service.WriteItem(ctx, entry, false); err != nil {
+		return err
+	}
+	h.onPaste()
+	return nil
 }
 
 func (h *windowsHistory) ToggleFavorite(ctx context.Context, id string) (bool, error) {

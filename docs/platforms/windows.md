@@ -9,7 +9,7 @@
 - 不使用 WebView、React、Electron 或其他跨平台 UI 框架；不为 Windows 单独维护一套与 Linux 不同的视图代码。
 - 与 macOS 一样保持 `CGO_ENABLED=0`；确需例外时在本文件说明原因。
 - 当前阶段优先 Windows 核心功能：数据与设置 → 剪贴板管线 → 系统能力 → 更新与发布；Linux 只保留 UI 壳子。
-- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）；历史预览支持“复制 / 复制为纯文本”写回剪贴板并抑制自身写入，以及收藏/置顶标记持久化与删除（遵守收藏/置顶保护、确认删除设置，图片同时清理图片存储）。尚未接入粘贴注入、托盘、快捷键与更新。
+- 当前已落地：`cmd/ecopaste/main_desktop.go` 经 `internal/desktopapp` 启动 NSGo 主窗口（960×640），共享 `internal/desktopui` 壳子读取真实 `settings.Store`（主题/语言/排序/交互等设置可写并持久化）与历史数据库（列表/搜索/筛选/预览）；`internal/native/windows` 已接入同步剪贴板读写与前台应用识别，`desktopapp` 轮询剪贴板变更并自动写入历史（含文本/HTML/RTF/图片/文件）；历史预览支持“复制 / 复制为纯文本 / 粘贴”动作（写回剪贴板并抑制自身写入；粘贴先最小化主窗口再注入 Ctrl+V）、收藏/置顶标记持久化与删除（遵守收藏/置顶保护、确认删除设置，图片同时清理图片存储）。尚未接入失焦隐藏、托盘、快捷键与更新。
 
 ## 2. 目录与桥接边界
 
@@ -30,7 +30,7 @@
 ## 4. 系统能力与平台限制
 
 - 剪贴板：**已落地** `internal/native/windows` 的同步读取/写入（`internal/native/windows/clipboard.go`、`dib.go`、`htmlfmt.go`、`foreground.go`），使用 `syscall.NewLazyDLL` 调用 `OpenClipboard`/`GetClipboardData`/`SetClipboardData`/`GetClipboardSequenceNumber` 等 Win32 API（未新增 `golang.org/x/sys` 依赖）。读取覆盖 Unicode 文本、CF_HTML、RTF、DIB/V5（转 PNG）与 `CF_HDROP`；写入按文件 → 图片 → 文本/富文本优先级写入。`desktopapp/windows_clipboard.go` 实现 `clipboard.Source`/`Writer` 并复用共享 `clipboard.Watcher`/`Guard`/`Service` 轮询采集与自写抑制。NSGo 异步剪贴板 API 仍不用于“写入后立即读取序列号再发送粘贴”的时序；**粘贴注入（`SendInput` Ctrl+V）尚未实现**。
-- 粘贴注入：使用 `SendInput` 注入 Ctrl+V；与 macOS 的 AX 权限不同，Windows 不要求辅助功能授权；需要处理前台窗口与输入目标。
+- 粘贴注入：**已落地** `internal/native/windows/keystroke.go` 的 `SendPaste`，使用 `SendInput` 注入 Ctrl+V（VK_CONTROL/VK_V 按下与抬起四个键盘 INPUT 记录）；与 macOS 的 AX 权限不同，Windows 不要求辅助功能授权。共享历史页“粘贴”动作先写回剪贴板、通过 `cx.MinimizeWindow()` 最小化自身窗口，再延迟 120ms 调用 `SendPaste` 让焦点回到前一个应用；完整应用内粘贴交互待真机验收。
 - 全局快捷键：优先使用 NSGo `desktop.RegisterHotKey`；快捷键显示与录制规则复用 `internal/shortcut` 的键名词汇，平台显示名称后续按 Windows 键盘惯例映射。
 - 托盘与菜单：使用 NSGo `desktop.NewTray`、`desktop.SetApplicationMenu`；托盘图标使用打包 PNG 资源，不复制 macOS template 图标。
 - 文件与图标：文件选择/保存对话框优先使用 NSGo `core`/`desktop` 官方能力；应用图标与文件图标由 `internal/native/windows` 提供，复杂能力（Shell 图标）按需评估。

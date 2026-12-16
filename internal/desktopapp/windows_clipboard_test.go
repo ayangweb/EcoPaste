@@ -90,6 +90,8 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 		t.Fatal("history did not signal after capture")
 	}
 	history := &windowsHistory{db: db, store: store, images: images, runtime: runtime, changed: runtime.changed}
+	pasteCalls := 0
+	history.onPaste = func() { pasteCalls++ }
 	page, err := history.List(ctx, presentation.HistoryQuery{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +122,17 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 		writer.writes[0].Text != "hello windows clipboard" ||
 		writer.writes[1].Text != "hello windows clipboard" {
 		t.Fatalf("writer writes = %+v", writer.writes)
+	}
+	writer.mu.Unlock()
+	if err := history.Paste(ctx, page.Items[0].ID); err != nil {
+		t.Fatalf("Paste: %v", err)
+	}
+	if pasteCalls != 1 {
+		t.Fatalf("paste trigger calls = %d, want 1", pasteCalls)
+	}
+	writer.mu.Lock()
+	if len(writer.writes) != 3 || writer.writes[2].Text != "hello windows clipboard" {
+		t.Fatalf("writer writes after paste = %+v", writer.writes)
 	}
 	writer.mu.Unlock()
 

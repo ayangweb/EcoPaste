@@ -16,6 +16,8 @@ type HistoryModel interface {
 	Preview(ctx context.Context, id string) (presentation.HistoryPreview, error)
 	// Copy puts a stored item back on the clipboard, optionally as plain text.
 	Copy(ctx context.Context, id string, plain bool) error
+	// Paste copies an item and pastes it into the application behind the window.
+	Paste(ctx context.Context, id string) error
 	ToggleFavorite(ctx context.Context, id string) (bool, error)
 	TogglePinned(ctx context.Context, id string) (bool, error)
 	Delete(ctx context.Context, id string) error

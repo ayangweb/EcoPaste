@@ -23,6 +23,7 @@ type fakeHistory struct {
 	preview     presentation.HistoryPreview
 	previewedID string
 	copiedID    string
+	pastedID    string
 	copyPlain   bool
 	favoriteTog int
 	pinnedTog   int
@@ -57,6 +58,13 @@ func (f *fakeHistory) Copy(_ context.Context, id string, plain bool) error {
 	defer f.mu.Unlock()
 	f.copiedID = id
 	f.copyPlain = plain
+	return nil
+}
+
+func (f *fakeHistory) Paste(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pastedID = id
 	return nil
 }
 
@@ -165,6 +173,21 @@ func TestShellShowsHistoryAndSettings(t *testing.T) {
 	history.mu.Unlock()
 	if !plain {
 		t.Fatal("plain copy was not requested")
+	}
+	app.Press("id:history-paste")
+	deadline = time.Now().Add(time.Second)
+	var pasted string
+	for time.Now().Before(deadline) {
+		history.mu.Lock()
+		pasted = history.pastedID
+		history.mu.Unlock()
+		if pasted != "" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if pasted != "one" {
+		t.Fatalf("pasted = %q, want one", pasted)
 	}
 	app.Press("id:history-favorite")
 	app.WaitFor("text:"+i18n.T(i18n.MenuUnfavorite), 2*time.Second)

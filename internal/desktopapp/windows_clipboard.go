@@ -14,6 +14,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // windowsClipboardSource adapts Win32 clipboard snapshots to the shared
@@ -121,6 +122,21 @@ func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard
 		default:
 		}
 	}
+}
+
+// pasteAfterMinimize minimizes the foreground app window so Windows returns
+// focus to the previous application, then injects Ctrl+V after the focus
+// transition settles.
+func pasteAfterMinimize(cx *core.Scope) {
+	cx.Post(func() {
+		cx.MinimizeWindow()
+		go func() {
+			time.Sleep(120 * time.Millisecond)
+			if err := windows.SendPaste(); err != nil {
+				slog.Error("paste into foreground app", "module", "desktopapp.clipboard", "error", err)
+			}
+		}()
+	})
 }
 
 func (r *windowsClipboardRuntime) stop() {

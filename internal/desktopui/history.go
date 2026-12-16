@@ -229,6 +229,28 @@ func (s *historyState) toggle(favorite bool) {
 	}()
 }
 
+func (s *historyState) pasteItem() {
+	if s.model == nil {
+		return
+	}
+	id := s.selectedID.Get()
+	if id == "" {
+		return
+	}
+	s.notice.Set("")
+	ctx := s.ctx
+	go func() {
+		err := s.model.Paste(ctx, id)
+		s.scope.Post(func() {
+			if ctx.Err() != nil || err == nil {
+				return
+			}
+			slog.Error("paste desktop history item", "module", "desktopui.history", "error", err)
+			s.notice.Set(i18n.T(i18n.NoticePasteFailed))
+		})
+	}()
+}
+
 func (s *historyState) copyItem(cx *core.Scope, plain bool) {
 	if s.model == nil {
 		return
@@ -379,6 +401,11 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 				if !model.ReadOnly {
 					copyDisabled := func() bool { return state.selectedID.Get() == "" }
 					actions := []core.Node{ui.Button{
+						TextFunc: func() string { return i18n.T(i18n.MenuPaste) },
+						TestID:   "history-paste",
+						Disabled: copyDisabled,
+						OnPress:  func() { state.pasteItem() },
+					}, ui.Button{
 						TextFunc: func() string { return i18n.T(i18n.MenuCopy) },
 						Variant:  ui.ButtonTinted,
 						TestID:   "history-copy",
@@ -394,7 +421,7 @@ func newHistoryPage(cx *core.Scope, model Model) func(*core.Scope) core.Node {
 						})
 					}
 					children = append(children, core.View{
-						Style:    core.Style{Direction: core.Row, Gap: 8},
+						Style:    core.Style{Direction: core.Row, Gap: 8, Wrap: core.Wrap},
 						Children: actions,
 					})
 					flagButton := func(testID string, favorite bool, onLabel, offLabel i18n.Key) core.Node {
