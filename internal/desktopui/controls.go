@@ -29,15 +29,18 @@ func trimmedTile(symbol func() *kubai.Symbol, tint func(bool) core.Color, dark b
 }
 
 type iconButtonSpec struct {
-	icon     functionalIcon
-	label    func() string
-	testID   string
-	selected func() bool
-	disabled func() bool
-	tint     func() core.Color
-	onPress  func()
-	size     core.Points
-	tooltip  func() string
+	icon functionalIcon
+	// Eagerly resolved SVG draws correctly on the first paint of windows
+	// mounted hidden, such as the settings window.
+	staticIcon bool
+	label      func() string
+	testID     string
+	selected   func() bool
+	disabled   func() bool
+	tint       func() core.Color
+	onPress    func()
+	size       core.Points
+	tooltip    func() string
 }
 
 func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
@@ -80,14 +83,20 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 				Pressed:    &core.Style{Background: pressed},
 			}
 		},
-		Children: []core.Node{ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
-			return iconButtonColor(colors, spec)
-		})},
+		Children: []core.Node{panelIconNode(spec, colors)},
 	}
 	if spec.tooltip == nil {
 		return btn
 	}
 	return ui.Tooltip{TextFunc: spec.tooltip, Placement: core.PlaceBottom, Trigger: btn}
+}
+
+func panelIconNode(spec iconButtonSpec, colors ui.Colors) core.Node {
+	tint := func() core.Color { return iconButtonColor(colors, spec) }
+	if spec.staticIcon {
+		return ui.Icon(spec.icon, panelToolbarIconSize, tint)
+	}
+	return ui.IconOf(spec.icon, panelToolbarIconSize, tint)
 }
 
 // panelMenuFace draws the trigger of a menu (Menus handle the presses and

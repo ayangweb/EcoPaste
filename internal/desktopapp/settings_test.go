@@ -46,6 +46,54 @@ func TestDesktopSettingsApplyPersistsAndNotifies(t *testing.T) {
 	}
 }
 
+func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := &desktopSettings{store: store}
+	var notified []settings.Shortcuts
+	config.onShortcuts = func(bindings settings.Shortcuts) {
+		notified = append(notified, bindings)
+	}
+	var suspended []bool
+	config.onShortcutRecording = func(recording bool) {
+		suspended = append(suspended, recording)
+	}
+	config.SetShortcutsSuspended(true)
+	config.SetShortcutsSuspended(false)
+	if len(suspended) != 2 || !suspended[0] || suspended[1] {
+		t.Fatalf("suspension callbacks = %v, want [true false]", suspended)
+	}
+	if err := config.Apply("shortcuts.openClipboard", "Control+Shift+K"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Control+Shift+K" {
+		t.Fatalf("stored openClipboard = %q, want Control+Shift+K", got)
+	}
+	if got := config.Load().OpenClipboardShortcut; got != "Control+Shift+K" {
+		t.Fatalf("Load openClipboard = %q", got)
+	}
+	if len(notified) != 1 || notified[0].OpenClipboard != "Control+Shift+K" {
+		t.Fatalf("shortcut notifications = %+v", notified)
+	}
+	if err := config.Apply("shortcuts.openPreference", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.OpenPreference; got != "" {
+		t.Fatalf("stored openPreference = %q, want empty", got)
+	}
+	if len(notified) != 2 || notified[1].OpenPreference != "" {
+		t.Fatalf("shortcut notifications after clear = %+v", notified)
+	}
+	if err := config.Apply("shortcuts.openPreference", "Control+Shift+K"); err == nil {
+		t.Fatal("duplicate shortcut was accepted")
+	}
+	if len(notified) != 2 {
+		t.Fatalf("failed shortcut update notified listeners: %+v", notified)
+	}
+}
+
 func TestDesktopSettingsAutostartGoesThroughNativeServiceBeforePersisting(t *testing.T) {
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {

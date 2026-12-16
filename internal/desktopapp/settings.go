@@ -27,15 +27,25 @@ var settingPaths = map[string][]string{
 	"window.clearFiltersOnOpen":   {"clipboard", "window", "clearFiltersOnOpen"},
 	"window.scrollToTopOnOpen":    {"clipboard", "window", "scrollToTopOnOpen"},
 	"sensitive.handling":          {"clipboard", "sensitive", "handling"},
+	"shortcuts.openClipboard":     {"shortcuts", "openClipboard"},
+	"shortcuts.openPreference":    {"shortcuts", "openPreference"},
 }
 
 type desktopSettings struct {
-	store        *settings.Store
-	dataDir      string
-	openDataDir  func() error
-	onAppearance func(theme, language string)
-	onTrayIcon   func(visible bool)
-	onAutoStart  func(enabled bool, persist func() error) error
+	store               *settings.Store
+	dataDir             string
+	openDataDir         func() error
+	onAppearance        func(theme, language string)
+	onTrayIcon          func(visible bool)
+	onAutoStart         func(enabled bool, persist func() error) error
+	onShortcuts         func(bindings settings.Shortcuts)
+	onShortcutRecording func(recording bool)
+}
+
+func (s *desktopSettings) SetShortcutsSuspended(suspended bool) {
+	if s.onShortcutRecording != nil {
+		s.onShortcutRecording(suspended)
+	}
 }
 
 func (s *desktopSettings) OpenDataDir() error {
@@ -87,6 +97,9 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	}
 	if path == "general.trayIcon" && s.onTrayIcon != nil {
 		s.onTrayIcon(s.store.Snapshot().General.TrayIcon)
+	}
+	if (path == "shortcuts.openClipboard" || path == "shortcuts.openPreference") && s.onShortcuts != nil {
+		s.onShortcuts(s.store.Snapshot().Shortcuts)
 	}
 	return nil
 }

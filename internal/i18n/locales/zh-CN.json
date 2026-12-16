@@ -578,7 +578,8 @@
       "openClipboard": "打开剪贴板",
       "openPreference": "打开设置",
       "recording": "请按下快捷键",
-      "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。"
+      "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。",
+      "ruleWindows": "快捷键需包含 Ctrl、Alt 或 Win；F1–F12 可单独使用。"
     },
     "sort": {
       "created": "创建时间",

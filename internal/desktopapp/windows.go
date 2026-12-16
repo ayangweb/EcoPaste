@@ -108,6 +108,10 @@ func newPlatformRunner() (*runner, error) {
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
+		config.onShortcuts = func(bindings settings.Shortcuts) {
+			app.Post(func() { desktopShell.updateShortcuts(bindings) })
+		}
+		config.onShortcutRecording = desktopShell.setShortcutsSuspended
 	}
 	current.onPanel = func(app *core.Scope, panel *desktop.Window) {
 		history.onHide = func() {

@@ -113,6 +113,42 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	}
 }
 
+func TestShellRebindsAndSuspendsHotKeys(t *testing.T) {
+	toggles := make(chan struct{}, 8)
+	var desktopShell *shell
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		i18n.Bind(app)
+		desktopShell = newShell(app, settings.Default(), nil, func() { toggles <- struct{}{} })
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620))
+
+	expectToggle := func(want bool) {
+		t.Helper()
+		select {
+		case <-toggles:
+			if !want {
+				t.Fatal("hotkey fired while it should be inactive")
+			}
+		case <-time.After(150 * time.Millisecond):
+			if want {
+				t.Fatal("hotkey did not fire")
+			}
+		}
+	}
+
+	app.HotKey("alt+c")
+	expectToggle(true)
+
+	desktopShell.updateShortcuts(settings.Shortcuts{OpenClipboard: "Control+Alt+K", OpenPreference: "Alt+X"})
+	app.HotKey("ctrl+alt+k")
+	expectToggle(true)
+
+	desktopShell.setShortcutsSuspended(true)
+	desktopShell.updateShortcuts(settings.Shortcuts{OpenClipboard: "Control+Alt+J", OpenPreference: "Alt+X"})
+	desktopShell.setShortcutsSuspended(false)
+	app.HotKey("ctrl+alt+j")
+	expectToggle(true)
+}
+
 func TestPanelFocusLossHidesOnlyPanel(t *testing.T) {
 	env := func(lifecycle core.Lifecycle) core.Environment {
 		return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}

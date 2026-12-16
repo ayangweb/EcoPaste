@@ -7,6 +7,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -19,6 +20,12 @@ type settingsState struct {
 	values   *core.Signal[presentation.SettingsValues]
 	tab      *core.Signal[string]
 	failure  *core.Signal[string]
+
+	shortcutTarget    *core.Signal[string]
+	shortcutPreview   *core.Signal[string]
+	shortcutRefs      map[string]*core.Ref
+	shortcutDraft     shortcut.Recording
+	shortcutSuspended bool
 }
 
 func newSettingsState(cx *core.Scope, model Model) *settingsState {
@@ -27,11 +34,17 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		post = cx.Post
 	}
 	state := &settingsState{
-		model:    model.Settings,
-		post:     post,
-		readOnly: model.ReadOnly || model.Settings == nil,
-		tab:      core.NewSignal(cx, "general"),
-		failure:  core.NewSignal(cx, ""),
+		model:           model.Settings,
+		post:            post,
+		readOnly:        model.ReadOnly || model.Settings == nil,
+		tab:             core.NewSignal(cx, "general"),
+		failure:         core.NewSignal(cx, ""),
+		shortcutTarget:  core.NewSignal(cx, ""),
+		shortcutPreview: core.NewSignal(cx, ""),
+		shortcutRefs: map[string]*core.Ref{
+			"shortcuts.openClipboard":  new(core.Ref),
+			"shortcuts.openPreference": new(core.Ref),
+		},
 	}
 	initial := presentation.SettingsValues{}
 	if state.model != nil {
@@ -110,6 +123,14 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if s, ok := value.(string); ok {
 			v.SecretHandling = s
 		}
+	case "shortcuts.openClipboard":
+		if s, ok := value.(string); ok {
+			v.OpenClipboardShortcut = s
+		}
+	case "shortcuts.openPreference":
+		if s, ok := value.(string); ok {
+			v.OpenPreferenceShortcut = s
+		}
 	}
 	return v
 }
@@ -159,7 +180,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			}
 			switch state.tab.Get() {
 			case "general":
-				children = append(children, generalSettings(values, output, dark, disabled, apply)...)
+				children = append(children, generalSettings(cx, state, values, output, dark, disabled, apply)...)
 			case "appearance":
 				children = append(children, appearanceSettings(values, output, dark, disabled, apply)...)
 			case "clipboard":
@@ -427,7 +448,7 @@ func selectRow[T comparable](icon func() *kubai.Symbol, tint func(bool) core.Col
 	}
 }
 
-func generalSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
+func generalSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsStartup),
@@ -437,6 +458,7 @@ func generalSettings(values presentation.SettingsValues, output ui.Colors, dark 
 				boolRow(kubai.ClipboardCheck, purpleTint, dark, i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
 			},
 		},
+		shortcutSettings(cx, state, values, output, dark, disabled),
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsAppearanceGroup),
 			Children: []core.Node{

@@ -578,7 +578,8 @@
       "openClipboard": "Open Clipboard",
       "openPreference": "Open Settings",
       "recording": "Press Shortcut",
-      "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone."
+      "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone.",
+      "ruleWindows": "Include Ctrl, Alt, or Win in the shortcut. F1–F12 can be used alone."
     },
     "sort": {
       "created": "Date Created",

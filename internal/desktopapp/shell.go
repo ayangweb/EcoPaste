@@ -17,13 +17,15 @@ import (
 // same code to keep it portable but does not register platform services in
 // the shell phase.
 type shell struct {
-	app           *core.Scope
-	shortcuts     settings.Shortcuts
-	navigate      func(page string)
-	togglePanel   func()
-	tray          *desktop.Tray
-	paused        func() bool
-	onTogglePause func()
+	app              *core.Scope
+	shortcuts        settings.Shortcuts
+	navigate         func(page string)
+	togglePanel      func()
+	tray             *desktop.Tray
+	paused           func() bool
+	onTogglePause    func()
+	hotkeyOwner      *core.Scope
+	hotkeysSuspended bool
 }
 
 func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string), togglePanel func()) *shell {
@@ -100,24 +102,67 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 }
 
 func (s *shell) registerHotKeys(bindings settings.Shortcuts) {
-	openClipboard := shortcut.NSGoKey(bindings.OpenClipboard)
-	if openClipboard != "" {
-		desktop.RegisterHotKey(s.app, openClipboard, func() {
-			if s.togglePanel != nil {
-				s.togglePanel()
-				return
-			}
-			if s.navigate != nil {
-				s.navigate(desktopui.PageHistory)
-			}
-		})
+	s.releaseHotKeys()
+	if s.app == nil {
+		return
 	}
-	openPreference := shortcut.NSGoKey(bindings.OpenPreference)
-	if openPreference != "" {
-		desktop.RegisterHotKey(s.app, openPreference, func() {
-			if s.navigate != nil {
-				s.navigate(desktopui.PageSettings)
-			}
-		})
+	var owner *core.Scope
+	s.app.Run(func() { owner = s.app.Child() })
+	s.hotkeyOwner = owner
+	owner.Run(func() {
+		openClipboard := shortcut.NSGoKey(bindings.OpenClipboard)
+		if openClipboard != "" {
+			desktop.RegisterHotKey(owner, openClipboard, func() {
+				if s.togglePanel != nil {
+					s.togglePanel()
+					return
+				}
+				if s.navigate != nil {
+					s.navigate(desktopui.PageHistory)
+				}
+			})
+		}
+		openPreference := shortcut.NSGoKey(bindings.OpenPreference)
+		if openPreference != "" {
+			desktop.RegisterHotKey(owner, openPreference, func() {
+				if s.navigate != nil {
+					s.navigate(desktopui.PageSettings)
+				}
+			})
+		}
+	})
+}
+
+func (s *shell) releaseHotKeys() {
+	if s.hotkeyOwner == nil {
+		return
 	}
+	s.hotkeyOwner.Dispose()
+	s.hotkeyOwner = nil
+}
+
+// updateShortcuts re-registers the global shortcuts after the settings change
+// and keeps the tray menu labels in sync. HotKeys are owned by a child scope
+// because NSGo has no single unregister call; disposing it removes the old set.
+func (s *shell) updateShortcuts(bindings settings.Shortcuts) {
+	s.shortcuts = bindings
+	if s.hotkeysSuspended {
+		return
+	}
+	s.registerHotKeys(bindings)
+}
+
+// setShortcutsSuspended releases the global shortcuts while a shortcut is
+// being recorded so the recorder receives keys that would otherwise trigger
+// an action. It restores the current bindings when recording ends.
+func (s *shell) setShortcutsSuspended(suspended bool) {
+	if s.hotkeysSuspended == suspended {
+		return
+	}
+	s.hotkeysSuspended = suspended
+	if suspended {
+		s.releaseHotKeys()
+		return
+	}
+	s.registerHotKeys(s.shortcuts)
 }
