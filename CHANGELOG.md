@@ -13,6 +13,7 @@
 * Add shortcut recording and dynamic rebinding to the Windows settings window: click a shortcut field to record or clear the open-clipboard and open-settings shortcuts, reject duplicates, pause global hotkeys while recording, and apply new bindings immediately ([8984f784](https://github.com/ayangweb/EcoPaste/commit/8984f784e4a0ec9d384b38e5a6ebdc8febeeca35))
 * Align the Windows settings window's page layout with macOS: group startup, menu bar and shortcuts on General; theme, language and display density on Appearance; history sorting on Clipboard; panel opening and content actions on Interaction; sensitive content, deletion behavior and storage on Data ([6199263b](https://github.com/ayangweb/EcoPaste/commit/6199263b7952c4f448ea15935bf799d571bd88be))
 * Add capture limits and history controls to the Windows clipboard settings page: configure maximum text and image sizes, plus history retention, item count and storage limits with macOS-matching options and persistent settings ([2265a09f](https://github.com/ayangweb/EcoPaste/commit/2265a09f075b078ac7de62b8107672ec02b7fec8))
+* Run the Windows history cleanup loop to enforce retention, item-count and storage limits at startup, on settings changes and periodically, refreshing the panel after removed items ([dc1c552b](https://github.com/ayangweb/EcoPaste/commit/dc1c552b450f90637148b8e756b660cba1ddde9d))
 
 ### 🐛 Bug Fixes
 
