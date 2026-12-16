@@ -154,24 +154,24 @@
 - 涉及视图、桥接或打包配置时运行：
 
 ```bash
-make check
+task check
 nsgo test cmd/ecopaste
 nsgo build cmd/ecopaste
 ```
 
-`make check` 等价于 `nsgo check -target macos_arm64,macos_x64 cmd/ecopaste`。
+`task check` 等价于 `nsgo check -target macos_arm64,macos_x64 cmd/ecopaste`。
 
 - 本地开发与构建：
 
 ```bash
-make dev        # 开发模式，开发身份，Alt+C 打开剪贴板面板
-make build-dev  # 开发身份应用，产物在 build/dev/
-make build      # 正式身份 macOS 应用
-make size       # 统计双架构应用与 DMG 体积
+task dev        # 开发模式，开发身份，Alt+C 打开剪贴板面板
+task build-dev  # 开发身份应用，产物在 build/dev/
+task build      # 正式身份 macOS 应用
+task size       # 统计双架构应用与 DMG 体积
 ```
 
 - 每次构建、运行和测试使用开发 bundle ID 与独立数据目录，不操作用户正式数据。
-- 提交前运行 `make verify`（changelog + fmt + vet + test）。
+- 提交前运行 `task verify`（changelog + fmt + vet + test）。
 - 依赖升级时，除 `AGENTS.md` §4.2 的通用位置外，还要同步 `cmd/ecopaste/nsgo.yaml`、`07-nsgo-upgrade-log.md` 顶部当前版本、`docs/nsgo-migration/README.md` 与各模块文档中的当前依赖表述，以及 README/CONTRIBUTING/CI 的 NSGo CLI 与 Go 版本。
 
 ## 7. 手工验收

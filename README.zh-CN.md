@@ -118,24 +118,27 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——纯文本、富文�
 
 ## 从源码构建
 
-需要 macOS 13+、Xcode Command Line Tools、与 `go.mod` 一致的 Go（1.27.5 或更新），以及锁定到同一版本的 NSGo CLI（`v0.6.0`）。项目不使用 CGO。
+需要 macOS 13+、Xcode Command Line Tools、与 `go.mod` 一致的 Go（1.27.5 或更新）、锁定到同一版本的 NSGo CLI（`v0.6.0`），以及 Task（go-task）**v3.55.0**。项目不使用 CGO。
 
 ```bash
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
 CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
-make help        # 查看全部目标
-make verify      # Changelog + gofmt + vet + 测试
-make dev         # 以开发身份运行
-make build-dev   # 构建 build/dev/EcoPaste.app
-make check       # 对 arm64 与 x64 运行 NSGo 视图、桥接与打包检查
+task help        # 查看全部任务
+task verify      # Changelog + gofmt + vet + 测试
+task dev         # 以开发身份运行
+task build-dev   # 构建 build/dev/EcoPaste.app
+task check       # 对 arm64 与 x64 运行 NSGo 视图、桥接与打包检查
 ```
+
+项目任务定义在 `Taskfile.yml`，由 Task（go-task）执行，不需要安装 `make`，macOS、Linux 与 Windows 使用同一组 `task <任务名>` 命令；`task --list` 中标注 macOS 的任务仍需要 macOS 工具链与 NSGo CLI。如果 `go install` 后找不到 `task`，把 Go 的 bin 目录（`go env GOPATH` 下的 `bin`）加入 `PATH`；也可以使用 Homebrew（`brew install go-task`）或 winget（`winget install Task.Task`）。
 
 开发构建使用 bundle ID `com.ayangweb.eco-paste.dev`，只读写 `.../dev`。如果开发二进制误用正式 bundle ID，会直接退出，因此本地检出不会影响已安装版本的 LaunchServices 记录、登录项或历史数据。
 
-`make build` 构建使用正式身份的安装包，用于签名发布验收，不建议日常开发使用。
+`task build` 构建使用正式身份的安装包，用于签名发布验收，不建议日常开发使用。
 
 ## 架构
 

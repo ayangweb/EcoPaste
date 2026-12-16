@@ -16,6 +16,7 @@
 - Xcode Command Line Tools（`xcode-select --install`）。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
 - 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.6.0**。
+- Task（go-task），当前为 **v3.55.0**。
 - 不使用 CGO：所有命令都在 `CGO_ENABLED=0` 下运行。
 
 ## 本地开发
@@ -25,15 +26,18 @@ git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
 CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
-make help        # 查看全部目标
-make dev         # 以开发身份运行
-make build-dev   # 构建 build/dev/EcoPaste.app
+task help        # 查看全部任务
+task dev         # 以开发身份运行
+task build-dev   # 构建 build/dev/EcoPaste.app
 ```
+
+项目任务定义在 `Taskfile.yml`，由 Task（go-task）执行，不需要安装 `make`，macOS、Linux 与 Windows 使用同一组 `task <任务名>` 命令；`task --list` 中标注 macOS 的任务仍需要 macOS 工具链与 NSGo CLI。
 
 开发运行使用 bundle ID `com.ayangweb.eco-paste.dev`，数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`。开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
 
-`make build` 构建正式身份，仅用于发布验收；日常开发请使用 `make dev` 或 `make build-dev`。
+`task build` 构建正式身份，仅用于发布验收；日常开发请使用 `task dev` 或 `task build-dev`。
 
 ## 目录结构
 
@@ -109,12 +113,12 @@ make build-dev   # 构建 build/dev/EcoPaste.app
 
 | 改动 | 命令 |
 | --- | --- |
-| 任意 Go 改动 | `make fmt`、`make vet`、`make test` |
-| 并发、监听、数据库 worker | `make race` |
-| NSGo 视图、窗口、打包 | `make check`、`nsgo test cmd/ecopaste`、`make build-dev` |
-| 设置、i18n、Changelog | `make verify`、`make changelog` |
+| 任意 Go 改动 | `task fmt`、`task vet`、`task test` |
+| 并发、监听、数据库 worker | `task race` |
+| NSGo 视图、窗口、打包 | `task check`、`nsgo test cmd/ecopaste`、`task build-dev` |
+| 设置、i18n、Changelog | `task verify`、`task changelog` |
 
-`make verify` 是标准提交门禁：双语 Changelog、`gofmt`、`go vet`、`go test`。CI 还会运行 `nsgo check` 和开发构建。
+`task verify` 是标准提交门禁：双语 Changelog、`gofmt`、`go vet`、`go test`。CI 还会运行 `nsgo check` 和开发构建。
 
 格式化没有例外：`gofmt -l` 必须没有输出。
 
@@ -151,13 +155,13 @@ make build-dev   # 构建 build/dev/EcoPaste.app
 - 只记录 `feat`、`fix`、`perf`、`revert`；`docs`、`chore`、`test` 与纯内部重构不进入 Changelog。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 - 打完标签前版本状态保持 `Unreleased` / `未发布`；发布时在两边同时改成实际日期。
-- 改完任一文件后运行 `python3 scripts/check-changelog-sync.py`（或 `make changelog`）。
+- 改完任一文件后运行 `task changelog`。
 
 ## 发布流程（维护者）
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
 2. 更新两份 Changelog，把版本状态从 `Unreleased` / `未发布` 改为发布日期。
-3. 运行 `make verify`。
+3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
    - 构建 Apple Silicon 与 Intel 两个架构的 DMG；
@@ -170,8 +174,8 @@ make build-dev   # 构建 build/dev/EcoPaste.app
 ## PR 检查清单
 
 - [ ] 改动聚焦于一个功能或修复，并遵守“只支持 macOS、只做原生 UI”的边界。
-- [ ] `make verify` 通过；涉及并发、监听或数据库时补跑 `make race`。
-- [ ] 涉及视图、窗口或打包时，`make check` 与 `make build-dev` 通过。
+- [ ] `task verify` 通过；涉及并发、监听或数据库时补跑 `task race`。
+- [ ] 涉及视图、窗口或打包时，`task check` 与 `task build-dev` 通过。
 - [ ] 新增或修改的文案同时存在于 `zh-CN.json` 与 `en-US.json`。
 - [ ] 新增设置字段已端到端接通：模型、默认值、校验、UI 控件、分类与测试。
 - [ ] 受影响的路径已在真机手动验证，未覆盖的路径已明确说明。

@@ -129,7 +129,7 @@ if [[ "$en_heading" == *"(Unreleased)"* || "$zh_heading" == *"(未发布)"* ]]; 
     "${version} is still marked as unreleased; set the release date in both changelogs before publishing"
 fi
 
-python3 scripts/check-changelog-sync.py --version "$version" >/dev/null
+go run ./scripts/changelog --version "$version" >/dev/null
 
 download_table() {
   local language="$1"
