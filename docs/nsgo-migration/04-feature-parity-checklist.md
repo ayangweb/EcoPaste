@@ -13,7 +13,7 @@
 | ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
 | C-01 | P0 | 系统剪贴板监听 | `clipboard/watcher.rs` | 后台轮询 `NSPasteboard.changeCount`，120ms | 已通过 | `TestWatcherReportsChangesOnly` + 真机连续复制 |
-| C-02 | P0 | 纯文本采集 | `read.rs`、`ingest.rs` | `NSPasteboard.string(forType:)` | 已通过 | 真机复制中英文、多行 |
+| C-02 | P0 | 纯文本采集 | `read.rs`、`ingest.rs` | `NSPasteboard.string(forType:)`，保留非空原文及首尾空白 | 已通过 | 真机复制中英文、多行；`TestCaptureWhitespaceRoundTrip`、`TestHistoryWhitespacePreservesOriginalContent` 覆盖纯空白、边缘空白与各复用动作，见本页 Issue #1446 记录 |
 | C-03 | P0 | HTML 采集 | `read.rs`、`ingest.rs` | `public.html` 读取，plain 作文本回退 | 已通过 | 真机 `NSPasteboardItem` 写入 html + plain |
 | C-04 | P0 | RTF 采集 | `read.rs`、`ingest.rs` | `public.rtf` 读取，plain 作文本回退 | 已通过 | `TestCaptureOrder`；待真机 Pages/Word |
 | C-05 | P0 | 图片采集 | `read.rs`、`storage.rs` | PNG 直通，其他 `NSImage` 转 PNG | 已通过 | 真机 NSImage → TIFF → PNG，尺寸 520×520 |
@@ -74,7 +74,7 @@
 | P-02 | P1 | Email 识别 | `detect.rs` | 常见 local-part 字符，支持中文 | 已通过 | `TestDetectTextSubKind` 覆盖 ASCII/中文/标签邮箱与反例 |
 | P-03 | P1 | 颜色识别 | `detect.rs` | hex/rgb/hsl/hwb/lab/lch/oklab/oklch/color-mix/gradient | 已通过 | `TestDetectTextSubKind` 覆盖 hex、rgb、gradient 与注入反例 |
 | P-04 | P1 | 路径识别 | `detect.rs` | 仅绝对路径且存在 | 已通过 | `TestDetectTextSubKind`；真机复制存在的目录后入库 `sub_kind=path` |
-| P-05 | P1 | 列表摘要 | `ingest.rs` | trim 后最多 256 字符 | 已通过 | `summarize` + `TestPageStripsTextContent` |
+| P-05 | P1 | 列表摘要 | `ingest.rs` | 普通文本 trim 后最多 256 字符；纯空白保留最多 256 个原始字符并显示可见符号 | 已通过 | `summarize` + `TestPageStripsTextContent`；`TestSummarizeTruncatesAtCharacterBoundary`、`TestHistoryRowMakesWhitespaceOnlyTextVisible` |
 | P-06 | P1 | 列表内容裁剪 | `commands/clipboard.rs` | 列表不返回完整 HTML/RTF content | 已通过 | `Page` 对 text 行返回空 content |
 | P-07 | P1 | 图片缩略图 | `storage.rs` | 最长边 300px，缺失时懒生成 | 已通过 | `TestImageStoreCreatesBoundedThumbnail`、`TestEnsureThumbnailBackfillsMissingFile`；真机 3456×2234 截图使用 300×193 缩略图 |
 | P-08 | P1 | 文件条目 | `commands/clipboard.rs` | 路径、名称、目录/图片标记、存在性、大小；列表用删除线表达丢失状态 | 已通过（产品调整，本轮自动回归） | `TestDescribeFileEntries`；2026-12-08 移除列表名称中的“已丢失”，使用 AppKit 原生单删除线、次级语义色与尾部省略，保留缓存图标、无障碍提示及详细预览信息。`TestHistoryMissingFileNameFollowsSelectionAppearanceAndRecovery` 覆盖中英文/emoji、搜索、选中、主题、恢复及复用；原生合成面板位图复核普通/丢失/多文件和 Kubai 回退。本轮物理交互与 VoiceOver 人工验收待完成，详见 [文件丢失展示](./13-missing-file-presentation.md) |
@@ -420,3 +420,24 @@
 按用户要求彻底移除设置“数据”页的「维护」区域及存储用量、未使用的缓存相关界面与代码。删除设置页维护卡片和两个操作按钮，以及 `storage.usage` / `storage.clean` 设置命令、`settingsModel.showStorageUsage` / `cleanCache`、`settingsWiring.showStorageUsage` / `cleanCache`、`internal/app/settings_maintenance.go`、`internal/storage/usage.go` 与相关 i18n 文案和 Key。
 
 未使用缓存清理能力保留并改为后台自动运行：`startCacheCleanup` 随 `startClipboard` 启动，立即执行一次后每 24 小时执行；按数据库引用只删除未被引用的图片、应用图标和文件图标，并跳过最近 1 小时内修改的文件，避免误删刚写入而记录尚未提交的缓存。无手动入口，也不在界面展示。
+
+## 17. Issue #1446：空白文本采集与展示（2026-12-17）
+
+Issue 在 1.1.0 中反馈 IDEA 复制换行、Tab 等内容后无记录；当前采集链路也先对 `payload.Text` 执行 `TrimSpace`，纯空白因此被判为空字符串，普通文本的首尾空白则在持久化前丢失。
+
+修复后的约定：
+
+- 采集保存原始文本，仅真正的空字符串不生成记录。正文、富文本的纯文本回退、搜索文本、内容哈希和字节大小均以原文为准；不同空白保持独立，相同内容继续去重。
+- 普通文本摘要沿用 trim 与 256 字符上限；纯空白摘要保留原始前 256 个字符。展示层将空格、Tab、LF、CR、VT、FF 显示为 `␠`、`␉`、`␊`、`␍`、`␋`、`␌`，其他 Unicode 空白显示对应转义编码。
+- 列表标题和纯空白预览标题使用可见摘要；预览正文保留原文，选区复制继续由 `NSTextView` 处理。纯空白的 HTML/RTF 预览使用原始纯文本回退，避免富文本解析折叠字符；整条复制、纯文本复制、粘贴及拖出仍使用各自原始表示。
+- 预览不使用 `NSLayoutManager.showsInvisibleCharacters` / `showsControlCharacters`：本机强制重建字形布局后，单独 Tab、LF、CRLF 在开关前后的原生位图没有差异，无法稳定解决内容不可见的问题。标题使用系统文本控件，保持正文的原生选择和复制语义。
+
+针对性回归：
+
+- `TestCaptureWhitespaceRoundTrip`、`TestCaptureWhitespaceDistinguishesDifferentContent`、`TestCaptureEmptyTextRemainsExcluded`、`TestCaptureRichTextPreservesWhitespaceFallback`、`TestCaptureWhitespaceCountsTowardsTextLimit` 覆盖真实 SQLite 往返、哈希/大小、空串、去重、HTML/RTF、来源应用纯文本规则和大小边界；既有 Guard 用例补充空白及富文本空白写回。
+- `TestHistoryWhitespacePreservesOriginalContent` 覆盖 Capture → List → Preview → Drag → Copy/CopyPlain → Activate → Delete，确认符号只参与展示。
+- `TestPreviewWhitespacePreservesSelectedText` 使用独立命名 pasteboard 验证真实 AppKit 选区写回；`TestPreviewWhitespaceLabelsRenderInBothAppearances` 检查深浅色原生位图中的可见标题；`TestPreviewLongWhitespaceRemainsScrollable` 检查长空白滚动、尺寸限制和切回普通文本。
+
+本轮检查通过：`CGO_ENABLED=0 task verify`（Changelog、格式、vet、全仓 Go 测试）、`CGO_ENABLED=1 go test -race ./...`、`CGO_ENABLED=0 task check` 与 `CGO_ENABLED=0 task build-dev`（arm64/x64 应用与 DMG，均为 `com.ayangweb.eco-paste.dev`）。`nsgo test -env ECOPASTE_HOME=/tmp/ecopaste-1446-validation/nsgo-runtime cmd/ecopaste` 执行成功但为 0 个场景；原生回归覆盖来自上面的 Go 测试。
+
+IDEA 内的真实复制/回贴、Intel 硬件运行仍待人工验收。原生测试使用合成内容、独立窗口与命名 pasteboard，应用构建使用开发身份。

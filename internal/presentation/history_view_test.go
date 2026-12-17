@@ -95,6 +95,30 @@ func TestHistoryRowTitlePreviewSpacing(t *testing.T) {
 	}
 }
 
+func TestHistoryRowMakesWhitespaceOnlyTextVisible(t *testing.T) {
+	for _, test := range []struct {
+		name, text, want string
+	}{
+		{"space", " ", "␠"},
+		{"tab", "\t", "␉"},
+		{"newline", "\n", "␊"},
+		{"CRLF", "\r\n", "␍␊"},
+		{"mixed", " \t\n\r\v\f", "␠␉␊␍␋␌"},
+		{"unicode", "\u0085\u00a0\u2003\u2028\u2029\u3000", `\u0085\u00a0\u2003\u2028\u2029\u3000`},
+		{"literal escapes", `a[\n\t]a`, `a[\n\t]a`},
+		{"ordinary text", " \t body \n", "body"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, note := range []string{"", "note"} {
+				row := historyRow(HistoryItem{Kind: "text", Title: test.text, Note: note})
+				if row.Title != test.want || row.Preview != "" || row.Note != note {
+					t.Errorf("row = %+v, want title %q with note %q", row, test.want, note)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkHistoryRowTitlePreview(b *testing.B) {
 	items := []HistoryItem{
 		{Kind: "text", Title: "A short copied title"},

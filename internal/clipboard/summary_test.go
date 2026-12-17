@@ -8,7 +8,9 @@ import (
 func TestSummarizeTruncatesAtCharacterBoundary(t *testing.T) {
 	prefix := strings.Repeat("字", SummaryMaxChars-2)
 	for _, tc := range []struct{ input, want string }{
-		{"  \n", ""},
+		{"", ""},
+		{"  \n", "  \n"},
+		{strings.Repeat("\u3000", SummaryMaxChars+1), strings.Repeat("\u3000", SummaryMaxChars)},
 		{" " + prefix + "🙂a\n ", prefix + "🙂a"},
 		{prefix + "🙂ab", prefix + "🙂a"},
 		{prefix + "\xff\xfe", prefix + "\xff\xfe"},
