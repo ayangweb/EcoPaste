@@ -171,6 +171,8 @@ func newPlatformRunner() (*runner, error) {
 		desktopShell := newShell(app, snapshot, navigate, togglePanel)
 		desktopShell.paused = runtime.watcher.Paused
 		desktopShell.onTogglePause = func() { runtime.watcher.SetPaused(!runtime.watcher.Paused()) }
+		desktopShell.onCheckUpdates = func() { checkWindowsUpdates(app) }
+		desktopShell.onRestart = func() { desktop.Restart(app) }
 		desktopShell.wakeBlocked = func() bool {
 			id, _ := windows.ForegroundApp()
 			return policy.BlocksWake(id)

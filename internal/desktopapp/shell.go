@@ -24,6 +24,8 @@ type shell struct {
 	tray             *desktop.Tray
 	paused           func() bool
 	onTogglePause    func()
+	onCheckUpdates   func()
+	onRestart        func()
 	wakeBlocked      func() bool
 	hotkeyOwner      *core.Scope
 	hotkeysSuspended bool
@@ -95,6 +97,27 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 				if s.navigate != nil {
 					s.navigate(desktopui.PageSettings)
 				}
+			},
+		},
+		desktop.MenuItem{Separator: true},
+		desktop.MenuItem{
+			Label:    i18n.T(i18n.TrayCheckUpdates),
+			Disabled: s.onCheckUpdates == nil,
+			OnSelect: func() {
+				if s.onCheckUpdates != nil {
+					s.onCheckUpdates()
+				}
+			},
+		},
+		desktop.MenuItem{Label: i18n.Tf(i18n.TrayVersion, core.App().Version), Disabled: true},
+		desktop.MenuItem{
+			Label: i18n.T(i18n.TrayRestart),
+			OnSelect: func() {
+				if s.onRestart != nil {
+					s.onRestart()
+					return
+				}
+				desktop.Restart(s.app)
 			},
 		},
 		desktop.MenuItem{Separator: true},

@@ -26,6 +26,8 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	pages := make(chan string, 8)
 	toggles := make(chan struct{}, 8)
 	requests := make(chan string, 8)
+	updates := make(chan struct{}, 4)
+	restarts := make(chan struct{}, 4)
 	sendPage := func(page string) {
 		requests <- page
 		pages <- page
@@ -44,6 +46,8 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 		paused := false
 		desktopShell.paused = func() bool { return paused }
 		desktopShell.onTogglePause = func() { paused = !paused }
+		desktopShell.onCheckUpdates = func() { updates <- struct{}{} }
+		desktopShell.onRestart = func() { restarts <- struct{}{} }
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620))
 
 	trays := app.Trays()
@@ -94,6 +98,49 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	app.ClickTray("index:0", core.MouseButtonRight)
 	app.ChoosePopup(i18n.T(i18n.TraySettings))
 	waitPage(desktopui.PageSettings)
+
+	menu := desktopShell.trayMenu()
+	versionLabel := i18n.Tf(i18n.TrayVersion, core.App().Version)
+	var labels []string
+	versionDisabled := false
+	for _, item := range menu {
+		if item.Separator {
+			continue
+		}
+		labels = append(labels, item.Label)
+		if item.Label == versionLabel {
+			versionDisabled = item.Disabled && item.OnSelect == nil
+		}
+	}
+	wantLabels := []string{
+		i18n.T(i18n.TrayOpenClipboard), i18n.T(i18n.TrayPause), i18n.T(i18n.TraySettings),
+		i18n.T(i18n.TrayCheckUpdates), versionLabel, i18n.T(i18n.TrayRestart), i18n.T(i18n.TrayQuit),
+	}
+	if len(labels) != len(wantLabels) {
+		t.Fatalf("tray labels = %q, want %q", labels, wantLabels)
+	}
+	for i := range wantLabels {
+		if labels[i] != wantLabels[i] {
+			t.Fatalf("tray label %d = %q, want %q", i, labels[i], wantLabels[i])
+		}
+	}
+	if !versionDisabled {
+		t.Fatal("tray version item must be disabled without an action")
+	}
+	app.ClickTray("index:0", core.MouseButtonRight)
+	app.ChoosePopup(i18n.T(i18n.TrayCheckUpdates))
+	select {
+	case <-updates:
+	case <-time.After(time.Second):
+		t.Fatal("tray update check did not run")
+	}
+	app.ClickTray("index:0", core.MouseButtonRight)
+	app.ChoosePopup(i18n.T(i18n.TrayRestart))
+	select {
+	case <-restarts:
+	case <-time.After(time.Second):
+		t.Fatal("tray restart did not run")
+	}
 
 	app.HotKey("alt+c")
 	waitToggle()
