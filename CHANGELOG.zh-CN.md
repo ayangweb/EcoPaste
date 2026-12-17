@@ -27,6 +27,7 @@
 * 为 Windows 启用未引用缓存清理：在启动时与每日定期清理超过 1 小时宽限期且未被历史记录引用的图片、来源应用图标与文件类型图标，并与历史清理、备份恢复及数据目录变更串行执行 ([b83595b4](https://github.com/ayangweb/EcoPaste/commit/b83595b444668e198b305c393330b7278edd0e35))
 * 为 Windows 新增原生应用菜单：自动隐藏的菜单栏提供打开剪贴板、检查更新、设置、重启与退出等 EcoPaste 动作，以及本地化的编辑与窗口标准菜单角色，菜单快捷键与文案随界面语言及备份恢复同步刷新 ([3e643b63](https://github.com/ayangweb/EcoPaste/commit/3e643b633ee0862744fe2b7dedb88fe2ad64be81))
 * 为 Windows 新增任务栏 Jump List 快速操作：提供“打开剪贴板”与“设置”任务，界面语言切换或备份恢复后同步重建 ([81eec562](https://github.com/ayangweb/EcoPaste/commit/81eec562b36b2f901c68cc9f897a35ea1dd74eb7))
+* 将 Windows 剪贴板面板的选择与点击行为与 macOS 对齐：打开面板和切换筛选后自动选中首行，刷新时保留选中项，删除后选中邻近行，按设置执行清空筛选与滚动到顶部，支持用 Space 切换预览（包括在空搜索框中），延迟单击动作使双击只触发双击动作，并新增 Ctrl+N 新建分组与 Esc 逐级关闭 ([12863f20](https://github.com/ayangweb/EcoPaste/commit/12863f20b3ff47a9b872b75f005a7ef7e158afba))
 
 ### 🐛 问题修复
 
