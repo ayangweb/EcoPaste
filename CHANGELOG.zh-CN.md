@@ -43,6 +43,7 @@
 * 让 Windows 与 Linux 面板空状态与 macOS 一致：使用无底纹 44pt Kubai 插图，标题改为 13pt 次要色、说明改为 11pt 弱化色，图标与标题间距 8pt、标题与说明间距 4pt，并统一分组与文件空状态图标 ([a1e9f3ae](https://github.com/ayangweb/EcoPaste/commit/a1e9f3ae0686ceb5f9c66e9eabdcd3d66a51afa0))
 * 将 Windows 与 Linux 面板工具栏图标按钮与 macOS 对齐：常态图标使用次要文字色且不显示常驻底色（包括清空历史按钮），筛选、置顶与快捷键处于激活态时仅以强调色着色，圆角改为 6pt，悬停与按下底色分别改为 6% / 12% 文字色 ([222a23a7](https://github.com/ayangweb/EcoPaste/commit/222a23a7a768f2ce84f43fd3503c523586c4dd5d))
 * 将 Windows 与 Linux 胶囊栏外观与 macOS 对齐：未选中胶囊使用淡中性底色与 66% 透明度文字，选中胶囊改为更深的底色与全浓度文字（不再使用强调色着色），并同步浅色/深色下的悬停底色 ([e19b1abb](https://github.com/ayangweb/EcoPaste/commit/e19b1abbce3994b1d20cb35c6167794923a50859))
+* 将 Windows 与 Linux 设置窗口标签栏颜色改为跟随应用主题：选中标签底色、激活与未激活的图标和文字颜色以及底部分隔线均取自 NSGo 主题色板，替换原先写死的蓝色与灰色值 ([6b4bae4f](https://github.com/ayangweb/EcoPaste/commit/6b4bae4f74b3c9da7505d1842dc8fdbbe2a69fe7))
 
 ### 🐛 问题修复
 
