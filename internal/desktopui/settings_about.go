@@ -74,17 +74,15 @@ func aboutSettings(state *settingsState, model Model, output ui.Colors, dark boo
 
 func aboutHeroIcon(model Model, dark bool) core.Node {
 	if len(model.AppIcon) > 0 {
-		return core.View{
-			Style: core.Style{Width: core.Pt(aboutIconSize), Height: core.Pt(aboutIconSize)},
-			Children: []core.Node{
-				ui.Image{
-					Source:      core.ImageSource{Data: model.AppIcon},
-					Label:       "EcoPaste",
-					AspectRatio: 1,
-					TestID:      "settings-about-icon",
-					Style:       core.Style{Width: core.Pt(aboutIconSize), Height: core.Pt(aboutIconSize)},
-				},
-			},
+		// Render the app icon without ui.Image's inset well: the icon asset
+		// carries its own transparent margin and shadow, and macOS shows the
+		// raw applicationIconImage with no backdrop behind it.
+		return core.Image{
+			Source:     core.ImageSource{Data: model.AppIcon},
+			ResizeMode: core.Contain,
+			Label:      "EcoPaste",
+			TestID:     "settings-about-icon",
+			Style:      core.Style{Width: core.Pt(aboutIconSize), Height: core.Pt(aboutIconSize)},
 		}
 	}
 	tint := blueTint(dark)
