@@ -99,7 +99,7 @@
 | A-11 | P1 | 图片另存 | `save_clipboard_image_to_file` | `NSSavePanel`，默认文件名规则 | 已通过 | `TestSaveImageWritesChosenFile`；真机保存 3456×2234 PNG，文件头与尺寸校验通过 |
 | A-12 | P1 | 拖出文件 | `drag_out/macos.rs` | `tableView:writeRowsWithIndexes:toPasteboard:` 在会话开始前一次性写入：每个路径一个 `NSURL`，不依赖拖拽会话回调补写 | 已通过（自动化） | `TestDragFilesWritesEveryURL`、`TestDragWithoutRepresentationDoesNotStart`；应用层 `TestDragKeepsOnlyReadableFiles` 验证缺失文件被过滤，避免整批拖放失败。改写前的旧机制曾真机拖入 Finder 双文件 SHA-256 一致，改写后的数据契约只由 pasteboard 级测试覆盖，仍需真机复核一次 |
 | A-13 | P1 | 拖出图片 | `drag_out/macos.rs` | 同一 item 同时提供 `public.png` 与暂存文件的 `public.file-url`（`NSImage` 写入时由系统派生 `public.tiff`） | 已通过（自动化） | 根因：旧实现只写 `public.png`，以文件 URL 解析落点的目标（Finder、聊天类应用、部分编辑器）收不到文件，拖出无反应或粘贴为空。修复后 `TestDragImageCarriesDataAndFileURL` 校验 PNG 字节一致、`public.file-url` 指向暂存文件、且 `public.tiff` 可从拖拽剪贴板读取；`TestDragImageWithoutStagedFileKeepsData` 覆盖暂存失败仍保留图像数据；`TestDragOffersImageBytesAndStagedFile`、`TestDragReplacesStaleFiles` 覆盖暂存文件内容与条目图片一致。真机跨应用拖放待复核 |
-| A-14 | P1 | 拖出文本 | `drag_out/macos.rs` | plain/HTML/RTF 多表示同一 `NSPasteboardItem`，整条内容为链接时追加 `public.url` | 已通过（自动化） | `TestDragTextCarriesPlainRichAndLink` 覆盖四种表示与纯文本条目只写 plain；`TestLinkURL` 表驱动覆盖仅 http/https 且无空白才识别为链接，避免把普通文本误标成 URL；应用层 `TestDragOffersRichText`、`TestDragOffersLinkForBareAddress` 覆盖 HTML + RTF 同条拖出。改写前真机 HTML 条目拖入 TextEdit 保留粗体与红色前景；改写后需真机复核富文本仍未被纯文本回退替换 |
+| A-14 | P1 | 拖出文本 | `drag_out/macos.rs` | plain/HTML/RTF 多表示同一 `NSPasteboardItem`，整条内容为链接时追加 `public.url`；同时附带暂存 `.txt` 文件的 `public.file-url`（Issue #1448），Finder/仅接受文件的目标把文本落成文本文件，编辑器仍读取文本/富文本表示 | 已通过（自动化） | `TestDragTextCarriesPlainRichAndLink` 覆盖四种表示与无暂存文件时不写 `file-url`；`TestDragTextCarriesStagedFile` 校验同一 item 保留 plain/HTML/RTF，同时提供 `.txt` 的 `public.file-url` 与 `NSFilenamesPboardType`；`TestLinkURL` 表驱动覆盖仅 http/https 且无空白才识别为链接，避免把普通文本误标成 URL；应用层 `TestDragOffersRichText`、`TestDragOffersLinkForBareAddress`、`TestDragStagesTextFile` 覆盖富文本、链接与含中文/多行/空白原文的 `.txt` 暂存文件。改写前真机 HTML 条目拖入 TextEdit 保留粗体与红色前景；改写后的富文本与文本文件拖放需真机复核 |
 | A-15 | P1 | 备注编辑 | `NoteModal` | 面板侧边 `NSPopover` 内联编辑，256 字符上限 | 已通过 | `TestSaveNoteNormalizesAndAutoFavorites`、`TestSaveNoteClears`、`TestSaveNoteLimitsLength`；保存/取消/空值/自动收藏已覆盖；备注改为多行 Popover：箭头与目标卡片垂直中心对齐，按屏幕空间显示在面板左侧或右侧，含灰色取消与蓝色确定按钮，`⌘M`、右键菜单与悬停动作共用 |
 | A-16 | P1 | 移动到分组 | 右键子菜单 | `NSMenu` 动态分组列表与当前分组勾选 | 已通过 | `TestMoveToGroupAndBackToUngrouped`；真机移动到“工作”后分组筛选仅显示 1 条 |
 | A-17 | P0 | 删除条目 | `delete_clipboard_item` | 删除 DB 行 + 图片文件 | 已通过 | 右键/Delete 按设置确认；`TestDeleteRemovesImageFile`、`TestDeletePolicyHonorsProtectionSettings`；删除策略统一为“数据”页“删除行为”中的三个下拉（`deleteNormal`/`deleteFavorite`/`deletePinned`，取值 `direct`/`confirm`/`forbidden`）：普通条目支持直接删除、删除前确认；收藏/置顶额外支持禁止删除，禁止后该类型不显示删除入口。原“收藏项仅在收藏分组可删除”独立开关与“禁止删除”语义重叠，随本次整合移除，收藏条目删除行为统一由下拉控制。列表、右键与 Delete 键共用同一策略 |
@@ -441,3 +441,22 @@ Issue 在 1.1.0 中反馈 IDEA 复制换行、Tab 等内容后无记录；当前
 本轮检查通过：`CGO_ENABLED=0 task verify`（Changelog、格式、vet、全仓 Go 测试）、`CGO_ENABLED=1 go test -race ./...`、`CGO_ENABLED=0 task check` 与 `CGO_ENABLED=0 task build-dev`（arm64/x64 应用与 DMG，均为 `com.ayangweb.eco-paste.dev`）。`nsgo test -env ECOPASTE_HOME=/tmp/ecopaste-1446-validation/nsgo-runtime cmd/ecopaste` 执行成功但为 0 个场景；原生回归覆盖来自上面的 Go 测试。
 
 IDEA 内的真实复制/回贴、Intel 硬件运行仍待人工验收。原生测试使用合成内容、独立窗口与命名 pasteboard，应用构建使用开发身份。
+
+## 18. Issue #1448：拖拽文本输出文本文件（2026-12-17）
+
+Issue 希望拖拽文本条目时能直接得到 `.txt` 文件，参考 PinStack 在桌面/Finder 落点为文件的交互：长文本可直接落盘或在聊天、办公应用中作为文件发送，同时不破坏拖入编辑器时仍获得文本。
+
+实现约定：
+
+- 文本条目构建拖拽负载时，除现有 Text/HTML/RTF/URL 外，将纯文本原文暂存为 `文本 <时间>.txt`（英文界面为 `Text <时间>.txt`，UTF-8 原样字节），并通过 `DragPayload.TextFile` 传给原生层。
+- 原生层沿用图片拖出的同一 `NSPasteboardItem` 多表示模式：文本/HTML/RTF/URL 与 `public.file-url` 同 item 提供，AppKit 同时合成 `NSFilenamesPboardType`。Finder/桌面等只解析文件 URL 的落点复制暂存 `.txt`；编辑器按原有优先级取得文本与富文本，普通文本拖拽数据不变。
+- 暂存文件继续使用 `os.TempDir()/EcoPaste/drag` 与 1 小时清理，文本与图片共用 `stageDragFile`，每次拖拽前清理过期文件；暂存失败只失去文件表示，文本拖拽保持可用。
+- 文本条目仍保留整条链接的 `public.url` 识别；不新增设置项。
+
+针对性回归：
+
+- `TestDragStagesTextFile` 覆盖中文、多行、制表符与首尾空白原文写入 `.txt` 且扩展名正确；`TestDragOffersRichText`、`TestDragOffersLinkForBareAddress`、`TestDragReplacesStaleFiles` 保持既有表示与暂存清理。
+- `TestDragTextCarriesStagedFile` 在独立命名 pasteboard 上验证同一 item 同时提供 plain/HTML/RTF、`public.file-url` 和文件名列表；`TestDragTextCarriesPlainRichAndLink` 补充无暂存文件时不写 `public.file-url`。
+- 真机拖入 Finder/桌面与 TextEdit/聊天应用仍待人工验收；本轮以 pasteboard 级数据契约覆盖。
+
+本轮检查通过：`CGO_ENABLED=0 task verify`（Changelog、格式、vet、全仓 Go 测试）、`CGO_ENABLED=1 go test -race ./internal/app ./internal/native/macos`、`CGO_ENABLED=0 task check` 与 `CGO_ENABLED=0 task build-dev`（arm64/x64 应用与 DMG，均为 `com.ayangweb.eco-paste.dev`）。原生测试使用合成内容、独立窗口与命名 pasteboard，应用构建使用开发身份。

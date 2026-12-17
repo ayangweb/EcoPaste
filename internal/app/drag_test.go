@@ -57,6 +57,41 @@ func TestDragOffersRichText(t *testing.T) {
 	}
 }
 
+func TestDragStagesTextFile(t *testing.T) {
+	model, _ := newDragModel(t)
+	plain := "第一行\nsecond line\t trailing "
+	sub := database.SubHTML
+	id, _, err := model.runtime.db.Upsert(context.Background(), &database.Item{
+		Kind:       database.KindText,
+		SubKind:    &sub,
+		Content:    "<p>第一行\nsecond line\t trailing </p>",
+		SearchText: &plain,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := model.Drag(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload.Text != plain {
+		t.Errorf("text = %q, want %q", payload.Text, plain)
+	}
+	if payload.TextFile == "" {
+		t.Fatal("text drag staged no file, so Finder and file-only targets receive nothing")
+	}
+	if filepath.Ext(payload.TextFile) != ".txt" {
+		t.Errorf("staged text file %q has the wrong extension", payload.TextFile)
+	}
+	staged, err := os.ReadFile(payload.TextFile)
+	if err != nil {
+		t.Fatalf("read staged text file: %v", err)
+	}
+	if string(staged) != plain {
+		t.Errorf("staged text file = %q, want plain text %q", staged, plain)
+	}
+}
+
 func TestDragOffersLinkForBareAddress(t *testing.T) {
 	model, _ := newDragModel(t)
 	id, _, err := model.runtime.db.Upsert(context.Background(), &database.Item{

@@ -22,6 +22,8 @@ import (
 // outlive the drop that copies it, so leftovers from earlier sessions can go.
 const dragFileLifetime = time.Hour
 
+const dragFileTimestamp = "2006-01-02 15.04.05"
+
 type historyModel struct {
 	permissions  *permissionManager
 	runtime      *clipboardRuntime
@@ -268,6 +270,9 @@ func (m *historyModel) Drag(ctx context.Context, id string) (presentation.DragPa
 	}
 	if item.Kind == database.KindText {
 		payload.URL = linkURL(write.Text)
+		if write.Text != "" {
+			payload.TextFile = m.stageDragText(write.Text)
+		}
 	}
 	if len(write.PNG) > 0 {
 		payload.ImageFile = m.stageDragImage(write.PNG)
@@ -279,6 +284,18 @@ func (m *historyModel) Drag(ctx context.Context, id string) (presentation.DragPa
 // file URL. Targets that resolve drops as files see a real .png; failure only
 // costs that representation, so the image bytes stay available.
 func (m *historyModel) stageDragImage(png []byte) string {
+	return m.stageDragFile(fmt.Sprintf("%s %s.png", i18n.T(i18n.KindImage), time.Now().Format(dragFileTimestamp)), png)
+}
+
+// stageDragText writes the plain text to a staged .txt file so targets that
+// resolve drops as files (Finder, chat apps) receive the text as a file, while
+// editors keep reading the text representations. Failure only costs the file
+// representation.
+func (m *historyModel) stageDragText(text string) string {
+	return m.stageDragFile(fmt.Sprintf("%s %s.txt", i18n.T(i18n.KindText), time.Now().Format(dragFileTimestamp)), []byte(text))
+}
+
+func (m *historyModel) stageDragFile(name string, data []byte) string {
 	if m.runtime == nil || m.runtime.drag == nil {
 		return ""
 	}
@@ -286,10 +303,9 @@ func (m *historyModel) stageDragImage(png []byte) string {
 	if _, err := m.runtime.drag.RemoveStale(now, dragFileLifetime); err != nil {
 		slog.Warn("clean staged drag files", "module", "app.history", "error", err)
 	}
-	name := fmt.Sprintf("%s %s.png", i18n.T(i18n.KindImage), now.Format("2006-01-02 15.04.05"))
-	path, err := m.runtime.drag.Write(name, png)
+	path, err := m.runtime.drag.Write(name, data)
 	if err != nil {
-		slog.Warn("stage drag image", "module", "app.history", "error", err)
+		slog.Warn("stage drag file", "module", "app.history", "error", err)
 		return ""
 	}
 	return path
