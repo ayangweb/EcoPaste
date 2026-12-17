@@ -61,6 +61,8 @@ func (f *shortcutTestSettings) OpenSource() error { return nil }
 
 func (f *shortcutTestSettings) OpenIssues() error { return nil }
 
+func (f *shortcutTestSettings) ResizeSettings(float64) {}
+
 func (f *shortcutTestSettings) InspectBackup(string) (string, error) {
 	return presentation.BackupModePlain, nil
 }

@@ -65,6 +65,13 @@ type desktopSettings struct {
 	onShortcutRecording   func(recording bool)
 	sounds                *windowsSounds
 	backup                settingsBackup
+	resizeSettings        func(float64)
+}
+
+func (s *desktopSettings) ResizeSettings(height float64) {
+	if s.resizeSettings != nil {
+		s.resizeSettings(height)
+	}
 }
 
 func (s *desktopSettings) SetShortcutsSuspended(suspended bool) {

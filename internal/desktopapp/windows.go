@@ -170,6 +170,7 @@ func newPlatformRunner() (*runner, error) {
 			return openFolderWithFailure(app, pathBox.Load().Logs, i18n.OpenLogsFailed)
 		}
 		config.openLink = func(target string) error { return openExternalURL(app, target) }
+		config.resizeSettings = func(height float64) { resizeSettingsWindow(app, height) }
 		history.openURL = func(target string) error { return openExternalURL(app, target) }
 		history.openPath = func(path string) error {
 			return openFileWithFailure(app, path, i18n.ErrorOpenFile)

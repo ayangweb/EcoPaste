@@ -15,13 +15,14 @@ import (
 )
 
 type settingsState struct {
-	model    SettingsModel
-	post     func(func())
-	readOnly bool
-	scope    *core.Scope
-	values   *core.Signal[presentation.SettingsValues]
-	tab      *core.Signal[string]
-	failure  *core.Signal[string]
+	model      SettingsModel
+	post       func(func())
+	readOnly   bool
+	scope      *core.Scope
+	values     *core.Signal[presentation.SettingsValues]
+	tab        *core.Signal[string]
+	failure    *core.Signal[string]
+	pageHeight float64
 
 	appRulesOpen      *core.Signal[string]
 	aboutNotice       *core.Signal[string]
@@ -90,6 +91,21 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		}()
 	}
 	return state
+}
+
+// reportPageHeight forwards the active page's measured height so the host
+// window can follow the macOS settings window's per-page resize behavior.
+func (s *settingsState) reportPageHeight(height core.Points) {
+	h := float64(height)
+	if h <= 0 || h == s.pageHeight || s.model == nil || s.scope == nil {
+		return
+	}
+	s.pageHeight = h
+	s.scope.Post(func() {
+		if s.pageHeight == h {
+			s.model.ResizeSettings(h)
+		}
+	})
 }
 
 // openBackupRequest shows the backup section and starts the import flow for a
@@ -320,6 +336,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			}
 			return core.View{
 				Style:    core.Style{Width: core.Pct(100), MaxWidth: core.Pt(480), Gap: 24, Padding: core.Edges{Left: 28, Right: 28, Top: 20, Bottom: 28}, AlignSelf: core.AlignCenter},
+				OnLayout: func(bounds core.Bounds) { state.reportPageHeight(bounds.Size.Height) },
 				Children: children,
 			}
 		})

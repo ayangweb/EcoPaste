@@ -297,6 +297,8 @@ type fakeSettings struct {
 	applyFn          func(path string, value any)
 	applyErr         error
 	loadCalls        atomic.Int32
+	resizeCalls      atomic.Int32
+	resizeHeight     atomic.Int64
 
 	backupInspectMode  string
 	backupInspectErr   error
@@ -384,6 +386,11 @@ func (f *fakeSettings) OpenSource() error {
 func (f *fakeSettings) OpenIssues() error {
 	f.issuesCalls.Add(1)
 	return f.aboutErr
+}
+
+func (f *fakeSettings) ResizeSettings(height float64) {
+	f.resizeCalls.Add(1)
+	f.resizeHeight.Store(int64(height))
 }
 
 func (f *fakeSettings) InspectBackup(path string) (string, error) {

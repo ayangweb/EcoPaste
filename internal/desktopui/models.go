@@ -46,6 +46,7 @@ type SettingsModel interface {
 	InspectBackup(path string) (string, error)
 	ExportBackup(mode, password string) (presentation.BackupExportResult, error)
 	ImportBackup(path, password, action string) (presentation.BackupImportResult, error)
+	ResizeSettings(height float64)
 }
 
 // Model carries the services shared by the clipboard panel and the settings
