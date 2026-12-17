@@ -55,6 +55,18 @@ func (f *shortcutTestSettings) OpenSource() error { return nil }
 
 func (f *shortcutTestSettings) OpenIssues() error { return nil }
 
+func (f *shortcutTestSettings) InspectBackup(string) (string, error) {
+	return presentation.BackupModePlain, nil
+}
+
+func (f *shortcutTestSettings) ExportBackup(string, string) (presentation.BackupExportResult, error) {
+	return presentation.BackupExportResult{}, nil
+}
+
+func (f *shortcutTestSettings) ImportBackup(string, string, string) (presentation.BackupImportResult, error) {
+	return presentation.BackupImportResult{}, nil
+}
+
 func (f *shortcutTestSettings) SetShortcutsSuspended(suspended bool) {
 	f.suspend <- suspended
 }

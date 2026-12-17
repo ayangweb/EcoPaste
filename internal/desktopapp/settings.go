@@ -61,6 +61,7 @@ type desktopSettings struct {
 	onShortcuts         func(bindings settings.Shortcuts)
 	onShortcutRecording func(recording bool)
 	sounds              *windowsSounds
+	backup              settingsBackup
 }
 
 func (s *desktopSettings) SetShortcutsSuspended(suspended bool) {

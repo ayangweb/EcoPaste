@@ -462,7 +462,7 @@
       "backupIntro": "Backup & Restore",
       "export": "Export Backup",
       "exportAction": "Export…",
-      "exportHint": "Package clipboard history, resources, and settings into an .ecopastebak file, optionally encrypted, to back up or move to another Mac.",
+      "exportHint": "Package clipboard history, resources, and settings into an .ecopastebak file, optionally encrypted, to back up or move to another device.",
       "import": "Import Backup",
       "importAction": "Import…",
       "importHint": "Restore clipboard history, resources, and settings from an .ecopastebak file, either merged into or overwriting the current data.",

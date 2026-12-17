@@ -132,6 +132,18 @@ func (s *windowsSounds) Apply(ctx context.Context, event sound.Event, command st
 	return nil
 }
 
+func (s *windowsSounds) Reload(ctx context.Context, previous settings.Sounds) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current := s.store.Snapshot().Clipboard.Sounds
+	s.player.Configure(current, s.resources, true)
+	s.removeUnusedSound(ctx, current, previous.Copy.CustomHash)
+	s.removeUnusedSound(ctx, current, previous.Paste.CustomHash)
+}
+
 func (s *windowsSounds) removeUnusedSound(ctx context.Context, values settings.Sounds, hash string) {
 	if hash == "" || hash == values.Copy.CustomHash || hash == values.Paste.CustomHash {
 		return

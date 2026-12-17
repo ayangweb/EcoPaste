@@ -18,6 +18,7 @@ type settingsState struct {
 	model    SettingsModel
 	post     func(func())
 	readOnly bool
+	scope    *core.Scope
 	values   *core.Signal[presentation.SettingsValues]
 	tab      *core.Signal[string]
 	failure  *core.Signal[string]
@@ -29,6 +30,12 @@ type settingsState struct {
 	shortcutRefs      map[string]*core.Ref
 	shortcutDraft     shortcut.Recording
 	shortcutSuspended bool
+
+	backupBusy           *core.Signal[bool]
+	backupNotice         *core.Signal[backupNotice]
+	backupPasswordOpen   *core.Signal[bool]
+	backupPasswordValue  *core.Signal[string]
+	backupPasswordAction func(string)
 }
 
 func newSettingsState(cx *core.Scope, model Model) *settingsState {
@@ -37,15 +44,20 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		post = cx.Post
 	}
 	state := &settingsState{
-		model:           model.Settings,
-		post:            post,
-		readOnly:        model.ReadOnly || model.Settings == nil,
-		tab:             core.NewSignal(cx, "general"),
-		failure:         core.NewSignal(cx, ""),
-		appRulesOpen:    core.NewSignal(cx, ""),
-		aboutNotice:     core.NewSignal(cx, ""),
-		shortcutTarget:  core.NewSignal(cx, ""),
-		shortcutPreview: core.NewSignal(cx, ""),
+		model:               model.Settings,
+		post:                post,
+		readOnly:            model.ReadOnly || model.Settings == nil,
+		scope:               cx,
+		tab:                 core.NewSignal(cx, "general"),
+		failure:             core.NewSignal(cx, ""),
+		appRulesOpen:        core.NewSignal(cx, ""),
+		aboutNotice:         core.NewSignal(cx, ""),
+		backupBusy:          core.NewSignal(cx, false),
+		backupNotice:        core.NewSignal(cx, backupNotice{}),
+		backupPasswordOpen:  core.NewSignal(cx, false),
+		backupPasswordValue: core.NewSignal(cx, ""),
+		shortcutTarget:      core.NewSignal(cx, ""),
+		shortcutPreview:     core.NewSignal(cx, ""),
 		shortcutRefs: map[string]*core.Ref{
 			"shortcuts.openClipboard":  new(core.Ref),
 			"shortcuts.openPreference": new(core.Ref),
@@ -267,7 +279,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 				children = append(children, interactionSettings(cx, state, values, output, dark, disabled, apply)...)
 				children = append(children, interactionSoundSettings(cx, state, values, dark, disabled, apply)...)
 			case "data":
-				children = append(children, dataSettings(cx, values, output, dark, disabled, apply, func() { state.openDataDir() })...)
+				children = append(children, dataSettings(cx, state, values, output, dark, disabled, apply, func() { state.openDataDir() })...)
 			case "about":
 				children = append(children, aboutSettings(state, model, output, dark, disabled))
 			}
@@ -315,6 +327,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 					Children: []core.Node{body},
 				},
 				footer,
+				backupPasswordDialog(state, ui.ColorsOf(cx)),
 			},
 		}
 	}
@@ -747,7 +760,7 @@ func interactionSoundSettings(cx *core.Scope, state *settingsState, values prese
 	}
 }
 
-func dataSettings(cx *core.Scope, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc, open func()) []core.Node {
+func dataSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc, open func()) []core.Node {
 	dir := values.DataDir
 	if dir == "" {
 		dir = "—"
@@ -793,5 +806,7 @@ func dataSettings(cx *core.Scope, values presentation.SettingsValues, output ui.
 				},
 			},
 		},
+		backupSettingsSection(state, output, dark, disabled),
+		backupNoticeCard(state, output, dark),
 	}
 }

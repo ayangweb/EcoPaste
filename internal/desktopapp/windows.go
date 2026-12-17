@@ -171,6 +171,19 @@ func newPlatformRunner() (*runner, error) {
 			app.Post(func() { desktopShell.updateShortcuts(bindings) })
 		}
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
+		config.backup = &windowsBackup{
+			app: app, paths: paths, store: store, db: db, runtime: runtime,
+			policy: policy, images: images, appIcons: appIcons, iconCache: iconCache,
+			sounds: sounds,
+			syncAutostart: func(ctx context.Context) error {
+				return loginItem.SyncStored(ctx, store)
+			},
+			applyRuntime: func(next settings.Settings) {
+				config.onAppearance(string(next.Appearance.Theme), string(next.Appearance.Language))
+				config.onTrayIcon(next.General.TrayIcon)
+				config.onShortcuts(next.Shortcuts)
+			},
+		}
 	}
 	current.onPanel = func(app *core.Scope, panel *desktop.Window) {
 		history.onHide = func() {

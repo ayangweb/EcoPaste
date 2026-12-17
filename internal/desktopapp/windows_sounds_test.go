@@ -230,6 +230,84 @@ func TestWindowsSoundImportValidationAndRemove(t *testing.T) {
 	}
 }
 
+func TestWindowsSoundReloadReconfiguresAndCleansCustomClip(t *testing.T) {
+	app, env, config, _ := newWindowsSoundTest(t, true)
+	app.AudioDurations["short"] = time.Second
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "custom.m4a")
+	if err := os.WriteFile(path, []byte("short"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyWindowsSound(t, app, config, "sounds.copy.enabled", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyWindowsSound(t, app, config, "sounds.copy.import", path); err != nil {
+		t.Fatal(err)
+	}
+	app.WaitUntil(2*time.Second, func() bool {
+		loaded := 0
+		for _, clip := range app.Sounds {
+			if !clip.Unloaded {
+				loaded++
+			}
+		}
+		return loaded == 1
+	})
+	var oldClip *nsgotest.Sound
+	for _, clip := range app.Sounds {
+		if !clip.Unloaded {
+			oldClip = clip
+		}
+	}
+	previous := env.store.Snapshot().Clipboard.Sounds
+	if _, err := env.store.Update(map[string]any{"clipboard": map[string]any{"sounds": map[string]any{
+		"copy":  map[string]any{"enabled": true, "effect": "tap", "customName": "", "customHash": ""},
+		"paste": map[string]any{"enabled": true, "effect": "drop", "customName": "", "customHash": ""},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
+	sounds := env.runtime.sounds.Load()
+	if sounds == nil {
+		t.Fatal("runtime has no sound player")
+	}
+	sounds.Reload(ctx, previous)
+	app.Settle()
+	if !oldClip.Unloaded {
+		t.Fatal("reload kept the old custom clip loaded")
+	}
+	if _, err := storage.ReadSound(ctx, env.paths.Resources, previous.Copy.CustomHash); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("reload kept the replaced custom file: %v", err)
+	}
+	app.WaitUntil(2*time.Second, func() bool {
+		loaded := 0
+		for _, clip := range app.Sounds {
+			if !clip.Unloaded {
+				loaded++
+			}
+		}
+		return loaded == 2
+	})
+	var reloaded []*nsgotest.Sound
+	for _, clip := range app.Sounds {
+		if !clip.Unloaded {
+			reloaded = append(reloaded, clip)
+		}
+	}
+	if len(reloaded) != 2 {
+		t.Fatalf("reloaded sounds = %d, want 2", len(reloaded))
+	}
+	env.runtime.triggerSound(sound.Copy)
+	app.Settle()
+	if len(reloaded[0].Plays)+len(reloaded[1].Plays) != 1 {
+		t.Fatalf("copy play after reload = %d/%d", len(reloaded[0].Plays), len(reloaded[1].Plays))
+	}
+	env.runtime.triggerSound(sound.Paste)
+	app.Settle()
+	if len(reloaded[0].Plays) != 1 || len(reloaded[1].Plays) != 1 {
+		t.Fatalf("reloaded clips plays = %d/%d", len(reloaded[0].Plays), len(reloaded[1].Plays))
+	}
+}
+
 func TestWindowsSoundPreviewUnavailable(t *testing.T) {
 	app, _, config, _ := newWindowsSoundTest(t, false)
 	if err := applyWindowsSound(t, app, config, "sounds.copy.enabled", true); err != nil {

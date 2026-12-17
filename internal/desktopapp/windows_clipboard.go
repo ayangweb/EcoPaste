@@ -73,6 +73,7 @@ type windowsClipboardRuntime struct {
 	store   *settings.Store
 	changed chan struct{}
 	sounds  atomic.Pointer[windowsSounds]
+	dataMu  sync.Mutex
 
 	cancel      context.CancelFunc
 	done        <-chan struct{}
@@ -141,7 +142,9 @@ func (r *windowsClipboardRuntime) triggerSound(event sound.Event) {
 }
 
 func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
+	r.dataMu.Lock()
 	_, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
+	r.dataMu.Unlock()
 	if err != nil {
 		slog.Error("capture clipboard item", "module", "desktopapp.clipboard", "error", err)
 		return

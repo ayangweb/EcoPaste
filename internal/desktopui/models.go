@@ -35,6 +35,9 @@ type SettingsModel interface {
 	OpenLogs() error
 	OpenSource() error
 	OpenIssues() error
+	InspectBackup(path string) (string, error)
+	ExportBackup(mode, password string) (presentation.BackupExportResult, error)
+	ImportBackup(path, password, action string) (presentation.BackupImportResult, error)
 }
 
 // Model carries the services shared by the clipboard panel and the settings

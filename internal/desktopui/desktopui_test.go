@@ -227,9 +227,33 @@ type fakeSettings struct {
 	aboutErr         error
 	applyFn          func(path string, value any)
 	applyErr         error
+	loadCalls        atomic.Int32
+
+	backupInspectMode  string
+	backupInspectErr   error
+	backupExportResult presentation.BackupExportResult
+	backupExportErr    error
+	backupExportCalls  []backupExportCall
+	backupImportResult presentation.BackupImportResult
+	backupImportErr    error
+	backupImportCalls  []backupImportCall
 }
 
-func (f *fakeSettings) Load() presentation.SettingsValues { return f.values }
+type backupExportCall struct {
+	mode     string
+	password string
+}
+
+type backupImportCall struct {
+	path     string
+	password string
+	action   string
+}
+
+func (f *fakeSettings) Load() presentation.SettingsValues {
+	f.loadCalls.Add(1)
+	return f.values
+}
 
 func (f *fakeSettings) Apply(path string, value any) error {
 	f.applied = append(f.applied, path)
@@ -267,6 +291,20 @@ func (f *fakeSettings) OpenSource() error {
 func (f *fakeSettings) OpenIssues() error {
 	f.issuesCalls.Add(1)
 	return f.aboutErr
+}
+
+func (f *fakeSettings) InspectBackup(string) (string, error) {
+	return f.backupInspectMode, f.backupInspectErr
+}
+
+func (f *fakeSettings) ExportBackup(mode, password string) (presentation.BackupExportResult, error) {
+	f.backupExportCalls = append(f.backupExportCalls, backupExportCall{mode: mode, password: password})
+	return f.backupExportResult, f.backupExportErr
+}
+
+func (f *fakeSettings) ImportBackup(path, password, action string) (presentation.BackupImportResult, error) {
+	f.backupImportCalls = append(f.backupImportCalls, backupImportCall{path: path, password: password, action: action})
+	return f.backupImportResult, f.backupImportErr
 }
 
 func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {
