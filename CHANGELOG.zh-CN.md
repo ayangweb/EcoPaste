@@ -44,6 +44,7 @@
 * 将 Windows 与 Linux 面板工具栏图标按钮与 macOS 对齐：常态图标使用次要文字色且不显示常驻底色（包括清空历史按钮），筛选、置顶与快捷键处于激活态时仅以强调色着色，圆角改为 6pt，悬停与按下底色分别改为 6% / 12% 文字色 ([222a23a7](https://github.com/ayangweb/EcoPaste/commit/222a23a7a768f2ce84f43fd3503c523586c4dd5d))
 * 将 Windows 与 Linux 胶囊栏外观与 macOS 对齐：未选中胶囊使用淡中性底色与 66% 透明度文字，选中胶囊改为更深的底色与全浓度文字（不再使用强调色着色），并同步浅色/深色下的悬停底色 ([e19b1abb](https://github.com/ayangweb/EcoPaste/commit/e19b1abbce3994b1d20cb35c6167794923a50859))
 * 将 Windows 与 Linux 胶囊栏前导标记与填充与 macOS 对齐：全部、收藏与分组标签前分别使用灰、系统粉与靛紫圆点，未选中胶囊常态透明仅悬停显示底色，深色选中态使用稳定的 18% 白色填充，浅色因 NSGo 纯白表面保留文字色透明填充 ([6d52bb44](https://github.com/ayangweb/EcoPaste/commit/6d52bb441190ae3ae4268fa127b3b23186e386a7))
+* 将 Windows 与 Linux 历史列表间距节奏与 macOS 对齐：历史卡片间距由 2pt 增至 10pt，对应 macOS 表格的单元间距与行卡片内缩留白 ([881f298e](https://github.com/ayangweb/EcoPaste/commit/881f298ef7504bb567defe4703e2d44656a57114))
 * 将 Windows 与 Linux 设置窗口标签栏颜色改为跟随应用主题：选中标签底色、激活与未激活的图标和文字颜色以及底部分隔线均取自 NSGo 主题色板，替换原先写死的蓝色与灰色值 ([6b4bae4f](https://github.com/ayangweb/EcoPaste/commit/6b4bae4f74b3c9da7505d1842dc8fdbbe2a69fe7))
 
 ### 🐛 问题修复
