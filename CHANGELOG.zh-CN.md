@@ -2,6 +2,10 @@
 
 ## [2.0.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.1) (未发布)
 
+### ✨ 新功能
+
+* feat(drag): 将拖拽文本导出为文本文件 ([0635ff8a](https://github.com/ayangweb/EcoPaste/commit/0635ff8a487b8294049745b62952a73ac5c4a3ea))
+
 ### 🐛 问题修复
 
 * fix(clipboard): 保留纯空白剪贴板内容 ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
