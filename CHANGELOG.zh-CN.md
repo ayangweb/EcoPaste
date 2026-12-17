@@ -34,6 +34,7 @@
 * 让 Windows 设置窗口像 macOS 一样随当前页面动态调整高度：内容高度限制在 420 到 680 点之间并按当前显示器工作区封顶，保持窗口位置，必要时把窗口夹回工作区边距内 ([b1b4bdef](https://github.com/ayangweb/EcoPaste/commit/b1b4bdefaa75c2e8545f81d87a701afae6989057))
 * 将 Windows 剪贴板预览浮层与 macOS 对齐：13pt 加粗单行标题与 11pt 单行元信息并保持 3pt 间距，正文去掉嵌套底色并支持拖选复制，文件预览改为透明列表并使用 44pt 行高、40pt 图标、12pt 图标间距与 10pt 行距 ([2b8a9f8d](https://github.com/ayangweb/EcoPaste/commit/2b8a9f8dad88826c3b80626ffba8b6bcb2dd5778))
 * 让 Windows 历史列表像 macOS 一样按 80 条分页加载：滚动接近列表末尾时自动加载下一页，按条目去重追加并保持当前选中项与预览状态，到达末尾或加载失败后停止继续请求 ([e0dc0f7f](https://github.com/ayangweb/EcoPaste/commit/e0dc0f7f9daee9a57370be004dc2b8a465e2f710))
+* 在 Windows 按住 Ctrl 时显示与 macOS 一致的快捷键提示：工具栏的置顶、设置、快捷键帮助与新建分组图标换成 P、逗号、K 与 N 徽标，历史列表前十个可见行隐藏来源图标并显示 1..9,0 徽标，滚动时重新编号，松开修饰键或失去焦点后恢复原图标，同时 Ctrl+1..0 粘贴改为以首个可见行为起点 ([148eed89](https://github.com/ayangweb/EcoPaste/commit/148eed896babcb072af9c607328ae9ee75d73daa))
 
 ### 🐛 问题修复
 
