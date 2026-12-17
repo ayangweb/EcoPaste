@@ -15,6 +15,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -27,6 +28,7 @@ import (
 type windowsBackup struct {
 	app           *core.Scope
 	paths         *storage.Paths
+	pathBox       *windowsPathBox
 	store         *settings.Store
 	db            *database.DB
 	runtime       *windowsClipboardRuntime
@@ -35,9 +37,67 @@ type windowsBackup struct {
 	appIcons      *storage.AppIconStore
 	iconCache     *windowsAppIconCache
 	sounds        *windowsSounds
+	windowState   *storage.WindowState
+	logger        *logging.Logger
 	syncAutostart func(context.Context) error
 	applyRuntime  func(settings.Settings)
 	mu            sync.Mutex
+}
+
+func (b *windowsBackup) currentPaths() *storage.Paths {
+	if b == nil {
+		return nil
+	}
+	if paths := b.pathBox.Load(); paths != nil {
+		return paths
+	}
+	return b.paths
+}
+
+// CanRestore reports whether the active root is custom rather than the
+// default bootstrap directory.
+func (b *windowsBackup) CanRestore() bool {
+	paths := b.currentPaths()
+	if paths == nil {
+		return false
+	}
+	return filepath.Clean(paths.Root) != filepath.Clean(paths.Bootstrap)
+}
+
+// ChangeDataDir moves the live data root into parent/EcoPasteData/<mode> and
+// rebases every live consumer without restarting the process.
+func (b *windowsBackup) ChangeDataDir(ctx context.Context, parent string) error {
+	if b == nil || b.paths == nil || b.db == nil || b.store == nil || b.runtime == nil {
+		return i18n.Error(i18n.ErrorDataDirChange)
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	previous := b.store.Snapshot().Clipboard.Sounds
+	b.runtime.dataMu.Lock()
+	defer b.runtime.dataMu.Unlock()
+	_, err := storage.ChangeRoot(ctx, storage.Mode(), b.paths, parent, b.db.Snapshot,
+		func(ctx context.Context, paths *storage.Paths) error {
+			return b.reloadPaths(ctx, paths, previous)
+		})
+	return err
+}
+
+// RestoreDefaultDataDir moves the live data back to the default directory,
+// keeping the previous default contents as a timestamped backup.
+func (b *windowsBackup) RestoreDefaultDataDir(ctx context.Context) error {
+	if b == nil || b.paths == nil || b.db == nil || b.store == nil || b.runtime == nil {
+		return i18n.Error(i18n.ErrorDataDirRestore)
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	previous := b.store.Snapshot().Clipboard.Sounds
+	b.runtime.dataMu.Lock()
+	defer b.runtime.dataMu.Unlock()
+	_, err := storage.RestoreDefaultRoot(ctx, storage.Mode(), b.paths, b.db.Snapshot,
+		func(ctx context.Context, paths *storage.Paths) error {
+			return b.reloadPaths(ctx, paths, previous)
+		})
+	return err
 }
 
 func (b *windowsBackup) Inspect(path string) (string, error) {
@@ -53,11 +113,14 @@ func (b *windowsBackup) Inspect(path string) (string, error) {
 
 func (b *windowsBackup) Export(ctx context.Context, mode, password string) (presentation.BackupExportResult, error) {
 	var out presentation.BackupExportResult
-	if b == nil || b.app == nil || b.paths == nil || b.db == nil || b.store == nil || b.runtime == nil {
+	if b == nil || b.app == nil || b.db == nil || b.store == nil || b.runtime == nil {
 		return out, i18n.Error(i18n.ErrorBackupUnavailable)
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.paths == nil {
+		return out, i18n.Error(i18n.ErrorBackupUnavailable)
+	}
 	switch backup.Mode(mode) {
 	case backup.ModePlain:
 	case backup.ModeEncrypted:
@@ -122,7 +185,7 @@ func (b *windowsBackup) saveExport(ctx context.Context, source string) (string, 
 }
 
 func (b *windowsBackup) Import(ctx context.Context, path, password, action string) (presentation.BackupImportResult, error) {
-	if b == nil || b.paths == nil || b.db == nil || b.store == nil || b.runtime == nil {
+	if b == nil || b.db == nil || b.store == nil || b.runtime == nil {
 		return presentation.BackupImportResult{}, i18n.Error(i18n.ErrorBackupUnavailable)
 	}
 	switch action {
@@ -139,6 +202,9 @@ func (b *windowsBackup) merge(ctx context.Context, path, password string) (out p
 	out.Action = presentation.BackupImportMerge
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.paths == nil {
+		return out, i18n.Error(i18n.ErrorBackupUnavailable)
+	}
 
 	b.runtime.dataMu.Lock()
 	merged, err := backup.Merge(ctx, path, password, b.db, b.paths.Resources)
@@ -186,6 +252,9 @@ func (b *windowsBackup) overwrite(ctx context.Context, path, password string) (o
 	out.Action = presentation.BackupImportOverwrite
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.paths == nil {
+		return out, i18n.Error(i18n.ErrorBackupUnavailable)
+	}
 	if err := os.MkdirAll(b.paths.State, 0o755); err != nil {
 		return out, fmt.Errorf("prepare backup state directory: %w", err)
 	}
@@ -225,20 +294,39 @@ func (b *windowsBackup) overwrite(ctx context.Context, path, password string) (o
 }
 
 func (b *windowsBackup) reloadData(ctx context.Context, previous settings.Sounds) error {
-	if err := b.db.Reopen(filepath.Join(b.paths.DB, "clipboard.db")); err != nil {
+	return b.reloadPaths(ctx, b.paths, previous)
+}
+
+// reloadPaths rebases every live consumer onto paths. The caller serializes
+// data writes with runtime.dataMu and backup operations with b.mu.
+func (b *windowsBackup) reloadPaths(ctx context.Context, paths *storage.Paths, previous settings.Sounds) error {
+	if paths == nil {
+		return errors.New("missing data paths")
+	}
+	if err := b.db.Reopen(filepath.Join(paths.DB, "clipboard.db")); err != nil {
 		return fmt.Errorf("reopen clipboard database: %w", err)
 	}
 	if b.images != nil {
-		b.images.Rebase(b.paths.Resources)
+		b.images.Rebase(paths.Resources)
 	}
 	if b.appIcons != nil {
-		b.appIcons.Rebase(b.paths.Resources)
+		b.appIcons.Rebase(paths.Resources)
 	}
 	if b.iconCache != nil {
 		b.iconCache.files.Clear()
 	}
-	if err := b.store.Rebase(filepath.Join(b.paths.Config, settings.FileName)); err != nil {
+	if err := b.store.Rebase(filepath.Join(paths.Config, settings.FileName)); err != nil {
 		return err
+	}
+	if b.windowState != nil {
+		if err := b.windowState.Rebase(paths.State); err != nil {
+			return err
+		}
+	}
+	if b.logger != nil {
+		if err := b.logger.Rebase(paths.Logs); err != nil {
+			return err
+		}
 	}
 	if b.policy != nil {
 		permissions, err := b.db.ListSourceAppPermissions(ctx)
@@ -247,7 +335,11 @@ func (b *windowsBackup) reloadData(ctx context.Context, previous settings.Sounds
 		}
 		b.policy.Replace(permissions)
 	}
-	b.reloadSounds(ctx, previous)
+	if b.sounds != nil {
+		b.sounds.Rebase(ctx, paths.Resources, previous)
+	}
+	b.paths = paths
+	b.pathBox.Store(paths)
 	return nil
 }
 

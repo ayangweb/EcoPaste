@@ -45,6 +45,10 @@ func (f *shortcutTestSettings) Apply(path string, value any) error {
 
 func (f *shortcutTestSettings) OpenDataDir() error { return nil }
 
+func (f *shortcutTestSettings) ChangeDataDir(string) error { return nil }
+
+func (f *shortcutTestSettings) RestoreDefaultDataDir() error { return nil }
+
 func (f *shortcutTestSettings) CheckForUpdates() error { return nil }
 
 func (f *shortcutTestSettings) CopyDiagnostics() error { return nil }

@@ -238,6 +238,13 @@ type fakeSettings struct {
 	backupImportResult presentation.BackupImportResult
 	backupImportErr    error
 	backupImportCalls  []backupImportCall
+
+	changeDirCalls []string
+	changeDirErr   error
+	changeDirFn    func(parent string)
+	restoreCalls   int
+	restoreErr     error
+	restoreFn      func()
 }
 
 type backupExportCall struct {
@@ -267,6 +274,22 @@ func (f *fakeSettings) Apply(path string, value any) error {
 func (f *fakeSettings) OpenDataDir() error {
 	f.openDirCalls.Add(1)
 	return nil
+}
+
+func (f *fakeSettings) ChangeDataDir(parent string) error {
+	f.changeDirCalls = append(f.changeDirCalls, parent)
+	if f.changeDirFn != nil {
+		f.changeDirFn(parent)
+	}
+	return f.changeDirErr
+}
+
+func (f *fakeSettings) RestoreDefaultDataDir() error {
+	f.restoreCalls++
+	if f.restoreFn != nil {
+		f.restoreFn()
+	}
+	return f.restoreErr
 }
 
 func (f *fakeSettings) CheckForUpdates() error {

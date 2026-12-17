@@ -26,7 +26,7 @@ type backupNotice struct {
 }
 
 func (s *settingsState) canStartBackup() bool {
-	return !s.readOnly && s.model != nil && s.post != nil && s.scope != nil && !s.backupBusy.Get()
+	return !s.readOnly && s.model != nil && s.post != nil && s.scope != nil && !s.backupBusy.Get() && !s.dataDirBusy.Get()
 }
 
 func (s *settingsState) startBackupExport() {
@@ -320,8 +320,12 @@ func backupSettingsSection(state *settingsState, output ui.Colors, dark bool, di
 }
 
 func backupNoticeCard(state *settingsState, output ui.Colors, dark bool) core.Node {
+	return settingsNoticeCard(state.backupNotice, "settings-backup-notice", output, dark)
+}
+
+func settingsNoticeCard(signal *core.Signal[backupNotice], testID string, output ui.Colors, dark bool) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
-		notice := state.backupNotice.Get()
+		notice := signal.Get()
 		if notice.title == "" {
 			return core.View{}
 		}
@@ -356,7 +360,7 @@ func backupNoticeCard(state *settingsState, output ui.Colors, dark bool) core.No
 			})
 		}
 		return core.View{
-			TestID: "settings-backup-notice",
+			TestID: testID,
 			Style: core.Style{
 				Direction:    core.Row,
 				AlignItems:   core.AlignStart,

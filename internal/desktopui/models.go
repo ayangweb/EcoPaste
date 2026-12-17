@@ -30,6 +30,8 @@ type SettingsModel interface {
 	Load() presentation.SettingsValues
 	Apply(path string, value any) error
 	OpenDataDir() error
+	ChangeDataDir(parent string) error
+	RestoreDefaultDataDir() error
 	CheckForUpdates() error
 	CopyDiagnostics() error
 	OpenLogs() error

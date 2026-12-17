@@ -212,7 +212,7 @@ func TestOpenDataFolderUsesNSGoOpenFile(t *testing.T) {
 	dir := t.TempDir()
 	app := nsgotest.StartApp(t, func(app *core.Scope) {
 		i18n.Bind(app)
-		config := &desktopSettings{dataDir: dir}
+		config := &desktopSettings{dataDir: func() string { return dir }}
 		config.openDataDir = func() error { return openFolder(app, dir) }
 		nsgo.SetMainView(app, desktopui.SettingsWindow(desktopui.Model{Settings: config}))
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}), nsgotest.Size(480, 900))

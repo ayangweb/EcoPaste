@@ -37,6 +37,8 @@ const (
 	NoticePermissionFailed     = Key("notice.permissionFailed")
 	NoticeDataDirMoveFailed    = Key("notice.dataDirMoveFailed")
 	NoticeDataDirRestoreFailed = Key("notice.dataDirRestoreFailed")
+	NoticeDataDirMoved         = Key("notice.dataDirMoved")
+	NoticeDataDirRestored      = Key("notice.dataDirRestored")
 	NoticeCopied               = Key("notice.copied")
 	NoticeNoteSaved            = Key("notice.noteSaved")
 	NoticeGroupCreated         = Key("notice.groupCreated")

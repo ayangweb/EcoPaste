@@ -46,22 +46,25 @@ const (
 )
 
 type desktopSettings struct {
-	store               *settings.Store
-	dataDir             string
-	listApps            func() []presentation.SettingsApp
-	setAppMode          func(context.Context, string, string, sourceapp.Mode) error
-	openDataDir         func() error
-	checkUpdates        func() error
-	copyDiagnostics     func() error
-	openLogs            func() error
-	openLink            func(string) error
-	onAppearance        func(theme, language string)
-	onTrayIcon          func(visible bool)
-	onAutoStart         func(enabled bool, persist func() error) error
-	onShortcuts         func(bindings settings.Shortcuts)
-	onShortcutRecording func(recording bool)
-	sounds              *windowsSounds
-	backup              settingsBackup
+	store                 *settings.Store
+	dataDir               func() string
+	canRestoreDataDir     func() bool
+	listApps              func() []presentation.SettingsApp
+	setAppMode            func(context.Context, string, string, sourceapp.Mode) error
+	openDataDir           func() error
+	changeDataDir         func(context.Context, string) error
+	restoreDefaultDataDir func(context.Context) error
+	checkUpdates          func() error
+	copyDiagnostics       func() error
+	openLogs              func() error
+	openLink              func(string) error
+	onAppearance          func(theme, language string)
+	onTrayIcon            func(visible bool)
+	onAutoStart           func(enabled bool, persist func() error) error
+	onShortcuts           func(bindings settings.Shortcuts)
+	onShortcutRecording   func(recording bool)
+	sounds                *windowsSounds
+	backup                settingsBackup
 }
 
 func (s *desktopSettings) SetShortcutsSuspended(suspended bool) {
@@ -75,6 +78,24 @@ func (s *desktopSettings) OpenDataDir() error {
 		return i18n.Error(i18n.OpenDataDirFailed)
 	}
 	return s.openDataDir()
+}
+
+func (s *desktopSettings) ChangeDataDir(parent string) error {
+	if s.changeDataDir == nil {
+		return i18n.Error(i18n.ErrorDataDirChange)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	return s.changeDataDir(ctx, parent)
+}
+
+func (s *desktopSettings) RestoreDefaultDataDir() error {
+	if s.restoreDefaultDataDir == nil {
+		return i18n.Error(i18n.ErrorDataDirRestore)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	return s.restoreDefaultDataDir(ctx)
 }
 
 func (s *desktopSettings) CheckForUpdates() error {
@@ -110,11 +131,18 @@ func (s *desktopSettings) openAboutLink(target string) error {
 }
 
 func (s *desktopSettings) Load() presentation.SettingsValues {
+	dataDir := ""
+	if s.dataDir != nil {
+		dataDir = s.dataDir()
+	}
 	var values presentation.SettingsValues
 	if s.store == nil {
-		values = settingsValues(settings.Default(), s.dataDir)
+		values = settingsValues(settings.Default(), dataDir)
 	} else {
-		values = settingsValues(s.store.Snapshot(), s.dataDir)
+		values = settingsValues(s.store.Snapshot(), dataDir)
+	}
+	if s.canRestoreDataDir != nil {
+		values.CanRestoreDataDir = s.canRestoreDataDir()
 	}
 	if s.listApps != nil {
 		values.Apps = s.listApps()

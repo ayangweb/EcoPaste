@@ -48,6 +48,7 @@ func newPlatformRunner() (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
+	pathBox := newWindowsPathBox(paths)
 	store, err := settings.Open(filepath.Join(paths.Config, settings.FileName))
 	if err != nil {
 		return nil, err
@@ -91,7 +92,17 @@ func newPlatformRunner() (*runner, error) {
 	}
 	slog.Info("application storage ready", "module", "desktopapp.startup")
 	config := &desktopSettings{
-		store: store, dataDir: paths.Root,
+		store: store,
+		dataDir: func() string {
+			if current := pathBox.Load(); current != nil {
+				return current.Root
+			}
+			return ""
+		},
+		canRestoreDataDir: func() bool {
+			current := pathBox.Load()
+			return current != nil && filepath.Clean(current.Root) != filepath.Clean(current.Bootstrap)
+		},
 		listApps: func() []presentation.SettingsApp {
 			apps, err := sourceApps.List(context.Background())
 			if err != nil {
@@ -102,7 +113,7 @@ func newPlatformRunner() (*runner, error) {
 		},
 		setAppMode: sourceApps.SetMode,
 		copyDiagnostics: func() error {
-			report := windowsDiagnostics(paths, store, db, time.Now())
+			report := windowsDiagnostics(pathBox.Load(), store, db, time.Now())
 			if report == "" {
 				return i18n.Error(i18n.SettingsCopyFailed)
 			}
@@ -136,19 +147,19 @@ func newPlatformRunner() (*runner, error) {
 		},
 	}
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
-		sounds := newWindowsSounds(app, store, paths.Resources)
+		sounds := newWindowsSounds(app, store, pathBox.Load().Resources)
 		config.sounds = sounds
 		runtime.setSounds(sounds)
 		loginItem := autostart.New(app)
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
-		config.openDataDir = func() error { return openFolder(app, paths.Root) }
+		config.openDataDir = func() error { return openFolder(app, pathBox.Load().Root) }
 		config.checkUpdates = func() error {
 			checkWindowsUpdates(app)
 			return nil
 		}
 		config.openLogs = func() error {
-			return openFolderWithFailure(app, paths.Logs, i18n.OpenLogsFailed)
+			return openFolderWithFailure(app, pathBox.Load().Logs, i18n.OpenLogsFailed)
 		}
 		config.openLink = func(target string) error { return openExternalURL(app, target) }
 		config.onAppearance = func(theme, language string) {
@@ -171,10 +182,10 @@ func newPlatformRunner() (*runner, error) {
 			app.Post(func() { desktopShell.updateShortcuts(bindings) })
 		}
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
-		config.backup = &windowsBackup{
-			app: app, paths: paths, store: store, db: db, runtime: runtime,
+		backup := &windowsBackup{
+			app: app, paths: paths, pathBox: pathBox, store: store, db: db, runtime: runtime,
 			policy: policy, images: images, appIcons: appIcons, iconCache: iconCache,
-			sounds: sounds,
+			sounds: sounds, windowState: windowState, logger: logger,
 			syncAutostart: func(ctx context.Context) error {
 				return loginItem.SyncStored(ctx, store)
 			},
@@ -184,6 +195,9 @@ func newPlatformRunner() (*runner, error) {
 				config.onShortcuts(next.Shortcuts)
 			},
 		}
+		config.backup = backup
+		config.changeDataDir = backup.ChangeDataDir
+		config.restoreDefaultDataDir = backup.RestoreDefaultDataDir
 	}
 	current.onPanel = func(app *core.Scope, panel *desktop.Window) {
 		history.onHide = func() {

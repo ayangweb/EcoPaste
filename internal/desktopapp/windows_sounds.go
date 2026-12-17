@@ -138,8 +138,24 @@ func (s *windowsSounds) Reload(ctx context.Context, previous settings.Sounds) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.configureLocked(ctx, s.resources, previous)
+}
+
+// Rebase reconfigures the player for a new resources directory after the data
+// root moves or is overwritten.
+func (s *windowsSounds) Rebase(ctx context.Context, resources string, previous settings.Sounds) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.resources = resources
+	s.configureLocked(ctx, resources, previous)
+}
+
+func (s *windowsSounds) configureLocked(ctx context.Context, resources string, previous settings.Sounds) {
 	current := s.store.Snapshot().Clipboard.Sounds
-	s.player.Configure(current, s.resources, true)
+	s.player.Configure(current, resources, true)
 	s.removeUnusedSound(ctx, current, previous.Copy.CustomHash)
 	s.removeUnusedSound(ctx, current, previous.Paste.CustomHash)
 }

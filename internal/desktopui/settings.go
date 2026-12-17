@@ -36,6 +36,9 @@ type settingsState struct {
 	backupPasswordOpen   *core.Signal[bool]
 	backupPasswordValue  *core.Signal[string]
 	backupPasswordAction func(string)
+
+	dataDirBusy   *core.Signal[bool]
+	dataDirNotice *core.Signal[backupNotice]
 }
 
 func newSettingsState(cx *core.Scope, model Model) *settingsState {
@@ -56,6 +59,8 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		backupNotice:        core.NewSignal(cx, backupNotice{}),
 		backupPasswordOpen:  core.NewSignal(cx, false),
 		backupPasswordValue: core.NewSignal(cx, ""),
+		dataDirBusy:         core.NewSignal(cx, false),
+		dataDirNotice:       core.NewSignal(cx, backupNotice{}),
 		shortcutTarget:      core.NewSignal(cx, ""),
 		shortcutPreview:     core.NewSignal(cx, ""),
 		shortcutRefs: map[string]*core.Ref{
@@ -307,7 +312,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 				children = append(children, interactionSettings(cx, state, values, output, dark, disabled, apply)...)
 				children = append(children, interactionSoundSettings(cx, state, values, dark, disabled, apply)...)
 			case "data":
-				children = append(children, dataSettings(cx, state, values, output, dark, disabled, apply, func() { state.openDataDir() })...)
+				children = append(children, dataSettings(cx, state, values, output, dark, disabled, apply)...)
 			case "about":
 				children = append(children, aboutSettings(state, model, output, dark, disabled))
 			}
@@ -788,10 +793,16 @@ func interactionSoundSettings(cx *core.Scope, state *settingsState, values prese
 	}
 }
 
-func dataSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc, open func()) []core.Node {
+func dataSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	dir := values.DataDir
 	if dir == "" {
 		dir = "—"
+	}
+	busy := func() bool {
+		return disabled() || state.backupBusy.Get() || state.dataDirBusy.Get()
+	}
+	restoreDisabled := func() bool {
+		return busy() || !state.values.Get().CanRestoreDataDir
 	}
 	return []core.Node{
 		ui.FormSection{
@@ -823,17 +834,42 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 					LeadingWidth: 24,
 					Title:        i18n.T(i18n.SettingsDataDir),
 					Detail:       dir,
-					Control: pillButton(cx, pillButtonSpec{
-						icon:     kubaiPillIcon(kubai.FolderOpen),
-						text:     func() string { return i18n.T(i18n.ShellOpenDataFolder) },
-						testID:   "settings-open-data-dir",
-						variant:  pillBordered,
-						disabled: disabled,
-						onPress:  open,
-					}),
+				},
+				core.View{
+					Style: core.Style{
+						Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd,
+						Gap: 8, Padding: core.Symmetric(10, 12),
+					},
+					Children: []core.Node{
+						pillButton(cx, pillButtonSpec{
+							icon:     kubaiPillIcon(kubai.FolderOpen),
+							text:     func() string { return i18n.T(i18n.SettingsOpen) },
+							testID:   "settings-open-data-dir",
+							variant:  pillBordered,
+							disabled: busy,
+							onPress:  state.openDataDir,
+						}),
+						pillButton(cx, pillButtonSpec{
+							icon:     kubaiPillIcon(kubai.FolderSync),
+							text:     func() string { return i18n.T(i18n.SettingsChange) },
+							testID:   "settings-change-data-dir",
+							variant:  pillBordered,
+							disabled: busy,
+							onPress:  state.chooseDataDir,
+						}),
+						pillButton(cx, pillButtonSpec{
+							icon:     kubaiPillIcon(kubai.FolderClock),
+							text:     func() string { return i18n.T(i18n.SettingsRestoreDefault) },
+							testID:   "settings-restore-data-dir",
+							variant:  pillDanger,
+							disabled: restoreDisabled,
+							onPress:  state.confirmRestoreDefaultDataDir,
+						}),
+					},
 				},
 			},
 		},
+		dataDirNoticeCard(state, output, dark),
 		backupSettingsSection(state, output, dark, disabled),
 		backupNoticeCard(state, output, dark),
 	}

@@ -31,7 +31,7 @@ func newWindowsSoundTest(t *testing.T, audio bool) (*nsgotest.App, *aboutTestEnv
 		}
 		durations[string(data)] = 200 * time.Millisecond
 	}
-	config := &desktopSettings{store: env.store, dataDir: env.paths.Root}
+	config := &desktopSettings{store: env.store, dataDir: func() string { return env.paths.Root }}
 	var root *core.Scope
 	app := nsgotest.StartApp(t, func(cx *core.Scope) {
 		root = cx

@@ -19,7 +19,7 @@ func TestDesktopSettingsApplyPersistsAndNotifies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := &desktopSettings{store: store, dataDir: "data-root"}
+	config := &desktopSettings{store: store, dataDir: func() string { return "data-root" }}
 	var theme, language string
 	config.onAppearance = func(nextTheme, nextLanguage string) {
 		theme, language = nextTheme, nextLanguage
