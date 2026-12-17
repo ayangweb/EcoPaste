@@ -42,6 +42,10 @@ type windowsHistory struct {
 	pasteTarget string
 	onPaste     func()
 	onHide      func()
+	openURL     func(string) error
+	openPath    func(string) error
+	revealPath  func(string) error
+	saveFile    func(context.Context, core.SaveOptions) (bool, error)
 }
 
 func newPlatformRunner() (*runner, error) {
@@ -166,6 +170,16 @@ func newPlatformRunner() (*runner, error) {
 			return openFolderWithFailure(app, pathBox.Load().Logs, i18n.OpenLogsFailed)
 		}
 		config.openLink = func(target string) error { return openExternalURL(app, target) }
+		history.openURL = func(target string) error { return openExternalURL(app, target) }
+		history.openPath = func(path string) error {
+			return openFileWithFailure(app, path, i18n.ErrorOpenFile)
+		}
+		history.revealPath = func(path string) error {
+			return revealFileWithFailure(app, path, i18n.NoticeRevealFailed)
+		}
+		history.saveFile = func(ctx context.Context, options core.SaveOptions) (bool, error) {
+			return saveFileWithContext(ctx, app, options)
+		}
 		var desktopShell *shell
 		config.onAppearance = func(theme, language string) {
 			app.Post(func() {

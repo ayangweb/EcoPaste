@@ -6,6 +6,7 @@
 package desktopapp
 
 import (
+	"context"
 	"os"
 	"time"
 
@@ -220,6 +221,69 @@ func openFolderWithFailure(app *core.Scope, path string, failure i18n.Key) error
 		return err
 	case <-time.After(5 * time.Second):
 		return i18n.Error(failure)
+	}
+}
+
+func openFileWithFailure(app *core.Scope, path string, failure i18n.Key) error {
+	done := make(chan error, 1)
+	app.Post(func() {
+		app.OpenFile(core.SharedFile{Path: path}, func(opened bool, err error) {
+			switch {
+			case err != nil:
+				done <- err
+			case !opened:
+				done <- i18n.Error(failure)
+			default:
+				done <- nil
+			}
+		})
+	})
+	select {
+	case err := <-done:
+		if err != nil {
+			return i18n.Error(failure)
+		}
+		return nil
+	case <-time.After(5 * time.Second):
+		return i18n.Error(failure)
+	}
+}
+
+func revealFileWithFailure(app *core.Scope, path string, failure i18n.Key) error {
+	if path == "" {
+		return i18n.Error(failure)
+	}
+	done := make(chan error, 1)
+	app.Post(func() {
+		app.RevealFile(path, func(err error) { done <- err })
+	})
+	select {
+	case err := <-done:
+		if err != nil {
+			return i18n.Error(failure)
+		}
+		return nil
+	case <-time.After(5 * time.Second):
+		return i18n.Error(failure)
+	}
+}
+
+func saveFileWithContext(ctx context.Context, app *core.Scope, options core.SaveOptions) (bool, error) {
+	type outcome struct {
+		saved bool
+		err   error
+	}
+	done := make(chan outcome, 1)
+	app.Post(func() {
+		app.SaveFile(options, func(saved bool, _ string, err error) {
+			done <- outcome{saved: saved, err: err}
+		})
+	})
+	select {
+	case <-ctx.Done():
+		return false, ctx.Err()
+	case result := <-done:
+		return result.saved, result.err
 	}
 }
 

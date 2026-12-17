@@ -86,6 +86,21 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		}
 		state.openNoteEditor()
 	})
+	cx.OnKeyWith("mod+o", always, func() {
+		if state.shortcutBlocked() || state.model.ReadOnly || state.model.History == nil {
+			return
+		}
+		row, ok := state.selectedRow()
+		if !ok {
+			return
+		}
+		switch {
+		case row.Kind == "files" || row.SubKind == "path":
+			state.revealItem(row.ID)
+		case row.Kind == "text" && (row.SubKind == "url" || row.SubKind == "email"):
+			state.openItem(row.ID)
+		}
+	})
 	cx.OnKeyWith("mod+n", always, func() {
 		if state.shortcutBlocked() || state.model.ReadOnly || state.model.History == nil {
 			return
@@ -173,6 +188,7 @@ func shortcutHelpItems(cx *core.Scope) []shortcutHelpItem {
 		{i18n.T(i18n.PanelShortcutPasteNth), numberRangeLabel(cx)},
 		{i18n.T(i18n.PanelShortcutPreview), cx.KeyLabel("space")},
 		{i18n.T(i18n.MenuCopy), cx.KeyLabel("mod+c")},
+		{i18n.T(i18n.PanelShortcutOpen), cx.KeyLabel("mod+o")},
 		{i18n.T(i18n.PanelShortcutFavorite), cx.KeyLabel("mod+d")},
 		{i18n.T(i18n.MenuPin), cx.KeyLabel("mod+t")},
 		{i18n.T(i18n.PanelShortcutNote), cx.KeyLabel("mod+m")},

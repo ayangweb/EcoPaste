@@ -50,6 +50,18 @@ func (placeholderHistory) SaveNote(context.Context, string, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (placeholderHistory) Open(context.Context, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
+func (placeholderHistory) Reveal(context.Context, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
+func (placeholderHistory) SaveImage(context.Context, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (placeholderHistory) Groups(context.Context) ([]presentation.GroupOption, error) {
 	return nil, nil
 }

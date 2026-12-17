@@ -1,6 +1,8 @@
 package desktopui
 
 import (
+	"strings"
+
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
@@ -34,12 +36,63 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 			TestID:   "row-menu-copy",
 			OnSelect: func() { state.copyItem(false) },
 		},
-		ui.MenuItem{
+	}
+	if item.Kind == "text" {
+		children = append(children, ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.MenuCopyPlain) },
 			Icon:     iconFileText,
 			TestID:   "row-menu-copy-plain",
 			OnSelect: func() { state.copyItem(true) },
+		})
+	}
+	switch item.SubKind {
+	case "url":
+		children = append(children, ui.MenuItem{
+			TextFunc: func() string { return i18n.T(i18n.MenuOpenLink) },
+			Icon:     iconExternalLink,
+			Shortcut: "mod+o",
+			TestID:   "row-menu-open",
+			OnSelect: func() { state.openItem(item.ID) },
+		})
+	case "email":
+		children = append(children, ui.MenuItem{
+			TextFunc: func() string { return i18n.T(i18n.MenuSendEmail) },
+			Icon:     iconMail,
+			Shortcut: "mod+o",
+			TestID:   "row-menu-open",
+			OnSelect: func() { state.openItem(item.ID) },
+		})
+	}
+	if item.SubKind == "path" || item.Kind == "files" {
+		children = append(children, ui.MenuItem{
+			TextFunc: func() string { return i18n.T(i18n.MenuReveal) },
+			Icon:     iconFolderOpen,
+			Shortcut: "mod+o",
+			TestID:   "row-menu-reveal",
+			OnSelect: func() { state.revealItem(item.ID) },
+		})
+	}
+	if item.Kind == "image" {
+		children = append(children, ui.MenuItem{
+			TextFunc: func() string { return i18n.T(i18n.MenuSaveImage) },
+			Icon:     iconPhotoDown,
+			TestID:   "row-menu-save-image",
+			OnSelect: func() { state.saveImage(item.ID) },
+		})
+	}
+	children = append(children, ui.MenuItem{
+		TextFunc: func() string {
+			if strings.TrimSpace(item.Note) != "" {
+				return i18n.T(i18n.MenuEditNote)
+			}
+			return i18n.T(i18n.MenuAddNote)
 		},
+		Icon:     iconNote,
+		Shortcut: "mod+m",
+		TestID:   "row-menu-note",
+		OnSelect: func() { state.openNoteEditorFor(item.ID) },
+	})
+	children = append(children,
 		ui.MenuSeparator{},
 		ui.MenuItem{
 			Text:     favoriteLabel,
@@ -56,16 +109,19 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 			OnSelect: func() { state.toggle(false) },
 		},
 		moveToGroupMenu(cx, state, item),
-		ui.MenuSeparator{},
-		ui.MenuItem{
-			TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
-			Icon:     iconTrash,
-			Shortcut: "delete",
-			Variant:  ui.MenuItemDanger,
-			Disabled: func() bool { return !item.CanDelete },
-			TestID:   "row-menu-delete",
-			OnSelect: func() { state.requestDeleteFor(item.ID) },
-		},
+	)
+	if item.CanDelete {
+		children = append(children,
+			ui.MenuSeparator{},
+			ui.MenuItem{
+				TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
+				Icon:     iconTrash,
+				Shortcut: "delete",
+				Variant:  ui.MenuItemDanger,
+				TestID:   "row-menu-delete",
+				OnSelect: func() { state.requestDeleteFor(item.ID) },
+			},
+		)
 	}
 	return children
 }

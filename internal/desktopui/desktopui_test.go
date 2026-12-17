@@ -27,6 +27,12 @@ type fakeHistory struct {
 	groups       []presentation.GroupOption
 	preview      presentation.HistoryPreview
 	previewedID  string
+	openedID     string
+	revealedID   string
+	savedImageID string
+	openErr      error
+	revealErr    error
+	saveImageErr error
 	savedNoteID  string
 	savedNote    string
 	saveNoteErr  error
@@ -99,6 +105,27 @@ func (f *fakeHistory) Paste(_ context.Context, id string) error {
 	f.pastedID = id
 	f.pasteCalls++
 	return nil
+}
+
+func (f *fakeHistory) Open(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.openedID = id
+	return f.openErr
+}
+
+func (f *fakeHistory) Reveal(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.revealedID = id
+	return f.revealErr
+}
+
+func (f *fakeHistory) SaveImage(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.savedImageID = id
+	return f.saveImageErr
 }
 
 func (f *fakeHistory) SaveNote(_ context.Context, id, text string) error {

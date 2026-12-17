@@ -267,6 +267,60 @@ func (s *historyState) clearSelection() {
 	s.closeNoteEditor()
 }
 
+func (s *historyState) openNoteEditorFor(id string) {
+	if id == "" {
+		return
+	}
+	s.selectRow(id)
+	s.openNoteEditor()
+}
+
+func (s *historyState) selectedRow() (presentation.HistoryRow, bool) {
+	id := s.selectedID.Get()
+	for _, row := range s.rows.Get() {
+		if row.ID == id {
+			return row, true
+		}
+	}
+	return presentation.HistoryRow{}, false
+}
+
+func (s *historyState) openItem(id string) {
+	if s.model == nil || id == "" {
+		return
+	}
+	s.runItemAction(id, i18n.NoticeOpenFailed, s.model.Open)
+}
+
+func (s *historyState) revealItem(id string) {
+	if s.model == nil || id == "" {
+		return
+	}
+	s.runItemAction(id, i18n.NoticeRevealFailed, s.model.Reveal)
+}
+
+func (s *historyState) saveImage(id string) {
+	if s.model == nil || id == "" {
+		return
+	}
+	s.runItemAction(id, i18n.NoticeImageSaveFailed, s.model.SaveImage)
+}
+
+func (s *historyState) runItemAction(id string, failure i18n.Key, run func(context.Context, string) error) {
+	s.notice.Set("")
+	ctx := s.ctx
+	go func() {
+		err := run(ctx, id)
+		s.scope.Post(func() {
+			if ctx.Err() != nil || err == nil {
+				return
+			}
+			slog.Error("run desktop history action", "module", "desktopui.history", "error", err)
+			s.notice.Set(noticeText(err, failure))
+		})
+	}()
+}
+
 func (s *historyState) openNoteEditor() {
 	item, ok := s.selectedItem()
 	if !ok || s.model == nil {
