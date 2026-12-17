@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -11,11 +12,14 @@ import (
 )
 
 const (
-	maxRowFiles           = 5
-	rowFileIconSize       = 16
-	rowFileHeight         = 20
-	previewFileIconSize   = 40
-	previewFileRowSpacing = 8
+	maxRowFiles              = 5
+	rowFileIconSize          = 16
+	rowFileHeight            = 20
+	previewFileIconSize      = 40
+	previewFileRowHeight     = 44
+	previewFileRowSpacing    = 10
+	previewFileIconGap       = 12
+	previewFileNameDetailGap = 2
 )
 
 func fileKindSymbol(file presentation.HistoryFile) *kubai.Symbol {
@@ -90,7 +94,7 @@ func historyFileRows(cx *core.Scope, files []presentation.HistoryFile) core.Node
 func previewFileList(cx *core.Scope, list *presentation.FilePreviewList) core.Node {
 	colors := ui.ColorsOf(cx)
 	children := make([]core.Node, 0, len(list.Files)+1)
-	for _, file := range list.Files {
+	for index, file := range list.Files {
 		detail := strings.TrimSpace(file.Detail)
 		if detail == "" && file.Missing {
 			detail = i18n.T(i18n.FileMissing)
@@ -104,7 +108,7 @@ func previewFileList(cx *core.Scope, list *presentation.FilePreviewList) core.No
 				Content:  file.Name,
 				MaxLines: 1,
 				Style: core.Style{
-					FontSize: 13, FontWeight: ui.Medium, Color: fileLabelColor(colors, file), TextDecoration: decoration,
+					FontSize: previewTextFontSize, Color: fileLabelColor(colors, file), TextDecoration: decoration,
 				},
 			},
 		}
@@ -112,15 +116,16 @@ func previewFileList(cx *core.Scope, list *presentation.FilePreviewList) core.No
 			texts = append(texts, core.Text{
 				Content:  detail,
 				MaxLines: 1,
-				Style:    core.Style{FontSize: 11.5, Color: colors.Muted()},
+				Style:    core.Style{FontSize: previewMetaFontSize, Color: colors.Muted()},
 			})
 		}
 		var row core.Node = core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, MinHeight: core.Pt(40)},
+			Style:  core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: previewFileIconGap, Height: core.Pt(previewFileRowHeight)},
+			TestID: "preview-file-row-" + strconv.Itoa(index),
 			Children: []core.Node{
 				fileIconView(cx, file, previewFileIconSize),
 				core.View{
-					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 1},
+					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: previewFileNameDetailGap},
 					Children: texts,
 				},
 			},
@@ -133,12 +138,12 @@ func previewFileList(cx *core.Scope, list *presentation.FilePreviewList) core.No
 	if note := strings.TrimSpace(list.Note); note != "" {
 		children = append(children, core.Text{
 			Content:  note,
-			MaxLines: 2,
-			Style:    core.Style{FontSize: 11.5, LineHeight: 15, Color: colors.Muted()},
+			MaxLines: 1,
+			Style:    core.Style{FontSize: previewMetaFontSize, LineHeight: previewMetaHeight, Color: colors.Muted()},
 		})
 	}
 	return core.View{
-		Style:    core.Style{Gap: previewFileRowSpacing, Padding: core.All(8), CornerRadius: 8, Background: colors.Inset()},
+		Style:    core.Style{Gap: previewFileRowSpacing},
 		Children: children,
 	}
 }

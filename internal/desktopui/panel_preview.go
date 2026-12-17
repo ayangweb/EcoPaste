@@ -11,6 +11,16 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
+const (
+	previewTitleFontSize  = 13
+	previewMetaFontSize   = 11
+	previewMetaHeight     = 15
+	previewHeaderGap      = 3
+	previewContentGap     = 10
+	previewTextFontSize   = 13
+	previewTextLineHeight = 19
+)
+
 func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 	return core.Show{
 		When: func() bool { return state.previewOpen.Get() && state.selectedID.Get() != "" },
@@ -50,11 +60,11 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 					Children: []core.Node{
 						headerIcon,
 						core.View{
-							Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 1},
+							Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: previewHeaderGap},
 							Children: []core.Node{
-								core.Text{Content: value.Title, MaxLines: 2, Style: core.Style{FontSize: 14, FontWeight: ui.Semibold, Color: colors.Text()}},
+								core.Text{Content: value.Title, MaxLines: 1, Style: core.Style{FontSize: previewTitleFontSize, FontWeight: ui.Bold, Color: colors.Text()}},
 								core.Show{When: func() bool { return value.Meta != "" }, Then: func(*core.Scope) core.Node {
-									return core.Text{Content: value.Meta, MaxLines: 2, Style: core.Style{FontSize: 11.5, LineHeight: 15, Color: colors.Muted()}}
+									return core.Text{Content: value.Meta, MaxLines: 1, Style: core.Style{FontSize: previewMetaFontSize, LineHeight: previewMetaHeight, Color: colors.Muted()}}
 								}},
 							},
 						},
@@ -239,15 +249,16 @@ func previewBody(cx *core.Scope, value presentation.HistoryPreview) core.Node {
 			body = value.RichFormat
 		}
 		if body != "" {
-			children = append(children, core.View{
-				Style:    core.Style{Padding: core.All(10), CornerRadius: 8, Background: colors.Inset()},
-				Children: []core.Node{core.Text{Content: body, Style: core.Style{FontSize: 13, LineHeight: 19, Color: colors.Text()}}},
+			children = append(children, core.Text{
+				Content:    body,
+				Selectable: core.SelectableOn,
+				Style:      core.Style{FontSize: previewTextFontSize, LineHeight: previewTextLineHeight, Color: colors.Text()},
 			})
 		}
 	}
 	return ui.ScrollView{
 		Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
-		Children: []core.Node{core.View{Style: core.Style{Gap: 10}, Children: children}},
+		Children: []core.Node{core.View{Style: core.Style{Gap: previewContentGap}, Children: children}},
 	}
 }
 
