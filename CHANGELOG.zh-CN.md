@@ -36,6 +36,7 @@
 * 让 Windows 历史列表像 macOS 一样按 80 条分页加载：滚动接近列表末尾时自动加载下一页，按条目去重追加并保持当前选中项与预览状态，到达末尾或加载失败后停止继续请求 ([e0dc0f7f](https://github.com/ayangweb/EcoPaste/commit/e0dc0f7f9daee9a57370be004dc2b8a465e2f710))
 * 在 Windows 按住 Ctrl 时显示与 macOS 一致的快捷键提示：工具栏的置顶、设置、快捷键帮助与新建分组图标换成 P、逗号、K 与 N 徽标，历史列表前十个可见行隐藏来源图标并显示 1..9,0 徽标，滚动时重新编号，松开修饰键或失去焦点后恢复原图标，同时 Ctrl+1..0 粘贴改为以首个可见行为起点 ([148eed89](https://github.com/ayangweb/EcoPaste/commit/148eed896babcb072af9c607328ae9ee75d73daa))
 * 在 Windows 与 Linux 上像 macOS 预览浮层一样按原始像素比例显示预览图片：保持宽高比，小图不放大，大图缩小到可用预览区域并居中显示 ([26708b93](https://github.com/ayangweb/EcoPaste/commit/26708b936860af4abea9cb19311cd65e27a04fff))
+* 将 Windows 剪贴板面板顶部与底部与 macOS 对齐：搜索区改为无底框无图标 14pt 文本，工具栏改为清空、筛选、设置、置顶顺序的 26pt 图标并保持 2pt 间距，新建分组按钮缩为 24pt，底部改为 30pt 无分隔线栏并显示 11pt 计数与 26pt 快捷键按钮 ([6bfab054](https://github.com/ayangweb/EcoPaste/commit/6bfab05431b7f96f1b4c6b0f0aaeb02b07472c98))
 
 ### 🐛 问题修复
 
