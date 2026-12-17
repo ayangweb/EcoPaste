@@ -14,6 +14,7 @@
 * Align the Windows settings window's page layout with macOS: group startup, menu bar and shortcuts on General; theme, language and display density on Appearance; history sorting on Clipboard; panel opening and content actions on Interaction; sensitive content, deletion behavior and storage on Data ([6199263b](https://github.com/ayangweb/EcoPaste/commit/6199263b7952c4f448ea15935bf799d571bd88be))
 * Add capture limits and history controls to the Windows clipboard settings page: configure maximum text and image sizes, plus history retention, item count and storage limits with macOS-matching options and persistent settings ([2265a09f](https://github.com/ayangweb/EcoPaste/commit/2265a09f075b078ac7de62b8107672ec02b7fec8))
 * Run the Windows history cleanup loop to enforce retention, item-count and storage limits at startup, on settings changes and periodically, refreshing the panel after removed items ([dc1c552b](https://github.com/ayangweb/EcoPaste/commit/dc1c552b450f90637148b8e756b660cba1ddde9d))
+* Add macOS-matching source app rules to the Windows clipboard settings page: list running and configured apps, combine capture, paste, sensitive-content and shortcut rules in a per-app popover, and apply them to capture, plain-text paste and the panel shortcut ([b56c7e35](https://github.com/ayangweb/EcoPaste/commit/b56c7e35f600e3c5317239c5ea3e229d7886f933))
 
 ### 🐛 Bug Fixes
 

@@ -14,6 +14,7 @@
 * 将 Windows 设置窗口的页面布局与 macOS 对齐：通用页分组为启动、菜单栏与快捷键；外观页为外观与显示密度；剪贴板页为历史排序；交互页为打开面板与内容处理；数据页为敏感内容、删除行为与存储 ([6199263b](https://github.com/ayangweb/EcoPaste/commit/6199263b7952c4f448ea15935bf799d571bd88be))
 * 为 Windows 剪贴板设置页新增采集限制与历史记录选项：可配置文本与图片大小上限，以及历史保留时间、最大记录数与存储空间上限，选项与 macOS 一致并持久化保存 ([2265a09f](https://github.com/ayangweb/EcoPaste/commit/2265a09f075b078ac7de62b8107672ec02b7fec8))
 * 在 Windows 启用历史清理循环：启动时、设置变更时与周期执行保留时间、最大记录数和存储空间限制，并在删除记录后刷新面板 ([dc1c552b](https://github.com/ayangweb/EcoPaste/commit/dc1c552b450f90637148b8e756b660cba1ddde9d))
+* 为 Windows 剪贴板设置页新增与 macOS 一致的来源应用规则：列出运行中与已配置的应用，在应用浮层中自由组合采集、粘贴、敏感内容与快捷键规则，并实际作用于采集、纯文本粘贴和面板快捷键 ([b56c7e35](https://github.com/ayangweb/EcoPaste/commit/b56c7e35f600e3c5317239c5ea3e229d7886f933))
 
 ### 🐛 问题修复
 
