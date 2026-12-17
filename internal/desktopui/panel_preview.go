@@ -414,6 +414,18 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 	}
 }
 
+// panelAlertCancel keeps Cancel out of the primary accent fill so the dialog
+// keeps a single emphasized action, as macOS alerts do.
+func panelAlertCancel(testID string, onPress func()) ui.AlertAction {
+	return ui.AlertAction{
+		TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
+		Variant:  ui.ButtonSecondary,
+		Role:     core.AlertCancel,
+		TestID:   testID,
+		OnPress:  onPress,
+	}
+}
+
 func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 	confirmClear := ui.AlertDialog{
 		Open:            func() bool { return state.clearOpen.Get() },
@@ -422,12 +434,7 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 		DescriptionFunc: func() string { return i18n.T(i18n.ClearHistoryBody) },
 		TestID:          "clear-confirm",
 		Actions: []ui.AlertAction{
-			{
-				TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
-				Role:     core.AlertCancel,
-				TestID:   "clear-cancel",
-				OnPress:  func() { state.clearOpen.Set(false) },
-			},
+			panelAlertCancel("clear-cancel", func() { state.clearOpen.Set(false) }),
 			{
 				TextFunc: func() string { return i18n.T(i18n.ClearHistoryProtected) },
 				TestID:   "clear-protected",
@@ -454,12 +461,7 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 		DescriptionFunc: func() string { return i18n.T(i18n.DeleteItemDetail) },
 		TestID:          "delete-confirm",
 		Actions: []ui.AlertAction{
-			{
-				TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
-				Role:     core.AlertCancel,
-				TestID:   "delete-cancel",
-				OnPress:  func() { state.pendingID.Set("") },
-			},
+			panelAlertCancel("delete-cancel", func() { state.pendingID.Set("") }),
 			{
 				TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
 				Variant:  ui.ButtonDanger,
@@ -483,15 +485,10 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 		DescriptionFunc: func() string { return i18n.T(i18n.GroupDeleteBody) },
 		TestID:          "group-delete-confirm",
 		Actions: []ui.AlertAction{
-			{
-				TextFunc: func() string { return i18n.T(i18n.CommonCancel) },
-				Role:     core.AlertCancel,
-				TestID:   "group-delete-cancel",
-				OnPress: func() {
-					state.groupDeleteOpen.Set(false)
-					state.groupDeleteID.Set("")
-				},
-			},
+			panelAlertCancel("group-delete-cancel", func() {
+				state.groupDeleteOpen.Set(false)
+				state.groupDeleteID.Set("")
+			}),
 			{
 				TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
 				Variant:  ui.ButtonDanger,
