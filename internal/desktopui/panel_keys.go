@@ -58,6 +58,7 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		if state.shortcutBlocked() {
 			return
 		}
+		state.dismissPreview()
 		if state.searchRef != nil {
 			state.searchRef.Focus()
 		}
@@ -66,24 +67,28 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		if state.shortcutBlocked() {
 			return
 		}
+		state.dismissPreview()
 		state.toggleWindowPinned()
 	})
 	cx.OnKeyWith("mod+d", always, func() {
 		if state.shortcutBlocked() || state.model.ReadOnly {
 			return
 		}
+		state.dismissPreview()
 		state.toggle(true)
 	})
 	cx.OnKeyWith("mod+t", always, func() {
 		if state.shortcutBlocked() || state.model.ReadOnly {
 			return
 		}
+		state.dismissPreview()
 		state.toggle(false)
 	})
 	cx.OnKeyWith("mod+m", always, func() {
 		if state.shortcutBlocked() || state.model.ReadOnly {
 			return
 		}
+		state.dismissPreview()
 		state.openNoteEditor()
 	})
 	cx.OnKeyWith("mod+o", always, func() {
@@ -96,8 +101,10 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		}
 		switch {
 		case row.Kind == "files" || row.SubKind == "path":
+			state.dismissPreview()
 			state.revealItem(row.ID)
 		case row.Kind == "text" && (row.SubKind == "url" || row.SubKind == "email"):
+			state.dismissPreview()
 			state.openItem(row.ID)
 		}
 	})
@@ -105,13 +112,33 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		if state.shortcutBlocked() || state.model.ReadOnly || state.model.History == nil {
 			return
 		}
+		state.dismissPreview()
 		state.openCreateGroup()
 	})
 	cx.OnKeyWith("mod+c", core.KeyOptions{}, func() {
 		if state.shortcutBlocked() {
 			return
 		}
+		state.dismissPreview()
 		state.copyItem(false)
+	})
+	cx.OnKeyWith("mod+alt+c", core.KeyOptions{}, func() {
+		if state.shortcutBlocked() {
+			return
+		}
+		state.dismissPreview()
+		plain := false
+		if row, ok := state.selectedRow(); ok && row.Kind == "text" {
+			plain = true
+		}
+		state.copyItem(plain)
+	})
+	cx.OnKeyWith("mod+v", core.KeyOptions{}, func() {
+		if state.shortcutBlocked() || state.model.ReadOnly {
+			return
+		}
+		state.dismissPreview()
+		state.pasteItem()
 	})
 
 	// While the search field owns the keyboard, Up/Down move through the
@@ -142,6 +169,37 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 			state.moveSelection(1)
 		}
 	})
+	navigation := core.KeyOptions{Repeat: true}
+	cx.OnKeyWith("home", navigation, func() {
+		if !state.shortcutBlocked() {
+			state.jumpSelection(false)
+		}
+	})
+	cx.OnKeyWith("end", navigation, func() {
+		if !state.shortcutBlocked() {
+			state.jumpSelection(true)
+		}
+	})
+	cx.OnKeyWith("mod+up", navigation, func() {
+		if !state.shortcutBlocked() {
+			state.jumpSelection(false)
+		}
+	})
+	cx.OnKeyWith("mod+down", navigation, func() {
+		if !state.shortcutBlocked() {
+			state.jumpSelection(true)
+		}
+	})
+	cx.OnKeyWith("pageup", navigation, func() {
+		if !state.shortcutBlocked() {
+			state.pageSelection(-1)
+		}
+	})
+	cx.OnKeyWith("pagedown", navigation, func() {
+		if !state.shortcutBlocked() {
+			state.pageSelection(1)
+		}
+	})
 
 	preview := func() {
 		if !state.shortcutBlocked() {
@@ -154,12 +212,14 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		if state.shortcutBlocked() || state.model.ReadOnly {
 			return
 		}
+		state.dismissPreview()
 		state.pasteItem()
 	})
 	cx.OnKeyWith("delete", core.KeyOptions{}, func() {
 		if state.shortcutBlocked() || state.model.ReadOnly {
 			return
 		}
+		state.dismissPreview()
 		state.requestDelete()
 	})
 
@@ -173,9 +233,33 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 			if digit == "0" {
 				index = 9
 			}
+			state.dismissPreview()
 			state.pasteNth(index)
 		})
 	}
+}
+
+// dismissPreview mirrors the macOS preview key contract: item actions close
+// the preview before running, while navigation and preview toggling keep it.
+func (s *panelState) dismissPreview() {
+	if s.previewOpen.Get() {
+		s.previewOpen.Set(false)
+	}
+}
+
+const historyPageRowHeight = 64.0
+
+func (s *panelState) pageSelection(direction int) {
+	if len(s.rows.Get()) == 0 {
+		return
+	}
+	page := 1
+	if s.listAreaRef != nil {
+		if bounds, ok := s.listAreaRef.Bounds(); ok && bounds.Size.Height > 0 {
+			page = max(int(float64(bounds.Size.Height)/historyPageRowHeight), 1)
+		}
+	}
+	s.moveSelection(direction * page)
 }
 
 func shortcutHelpLabel(cx *core.Scope) string {

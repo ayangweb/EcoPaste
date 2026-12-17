@@ -110,8 +110,10 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 				Shadows:     []core.BoxShadow{ui.Shadow(0, 8, 24, -6, ui.Alpha(0x000000, 0.28))},
 			}
 		},
-		TestID:   "history-preview",
-		Children: children,
+		TestID:    "history-preview",
+		Ref:       state.previewRef,
+		Focusable: func() bool { return true },
+		Children:  children,
 	}
 }
 

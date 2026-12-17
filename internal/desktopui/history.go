@@ -392,10 +392,30 @@ func (s *historyState) moveSelection(delta int) {
 	if next < 0 {
 		return
 	}
-	s.selectRow(rows[next].ID)
-	if s.listRef != nil {
-		s.listRef.ScrollToIndex(next, false)
+	s.selectIndex(next)
+}
+
+func (s *historyState) selectIndex(index int) {
+	rows := s.rows.Get()
+	if index < 0 || index >= len(rows) {
+		return
 	}
+	s.selectRow(rows[index].ID)
+	if s.listRef != nil {
+		s.listRef.ScrollToIndex(index, false)
+	}
+}
+
+func (s *historyState) jumpSelection(last bool) {
+	rows := s.rows.Get()
+	if len(rows) == 0 {
+		return
+	}
+	if last {
+		s.selectIndex(len(rows) - 1)
+		return
+	}
+	s.selectIndex(0)
 }
 
 func (s *historyState) activateSelection() {

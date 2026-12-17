@@ -24,6 +24,7 @@ type panelState struct {
 	pinned           *core.Signal[bool]
 	searchRef        *core.Ref
 	listAreaRef      *core.Ref
+	previewRef       *core.Ref
 	display          *core.Signal[presentation.PanelDisplay]
 	hoveredID        *core.Signal[string]
 	pendingClick     *time.Timer
@@ -46,6 +47,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		pinned:           pinned,
 		searchRef:        new(core.Ref),
 		listAreaRef:      new(core.Ref),
+		previewRef:       new(core.Ref),
 		display:          core.NewSignal(cx, panelDisplay(model)),
 		hoveredID:        core.NewSignal(cx, ""),
 	}
@@ -157,6 +159,13 @@ func (s *panelState) togglePreview() {
 		s.hoveredID.Set("")
 	}
 	s.previewOpen.Set(next)
+	if next {
+		s.scope.Post(func() {
+			if s.previewOpen.Get() && s.previewRef != nil {
+				s.previewRef.Focus()
+			}
+		})
+	}
 }
 
 // closeTransient dismisses overlays and dialogs when the panel hides so the
