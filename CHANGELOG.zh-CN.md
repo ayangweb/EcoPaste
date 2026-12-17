@@ -38,6 +38,7 @@
 * 在 Windows 与 Linux 上像 macOS 预览浮层一样按原始像素比例显示预览图片：保持宽高比，小图不放大，大图缩小到可用预览区域并居中显示 ([26708b93](https://github.com/ayangweb/EcoPaste/commit/26708b936860af4abea9cb19311cd65e27a04fff))
 * 将 Windows 剪贴板面板顶部与底部与 macOS 对齐：搜索区改为无底框无图标 14pt 文本，工具栏改为清空、筛选、设置、置顶顺序的 26pt 图标并保持 2pt 间距，新建分组按钮缩为 24pt，底部改为 30pt 无分隔线栏并显示 11pt 计数与 26pt 快捷键按钮 ([6bfab054](https://github.com/ayangweb/EcoPaste/commit/6bfab05431b7f96f1b4c6b0f0aaeb02b07472c98))
 * 像 macOS 一样在 Windows 与 Linux 历史行中显示行内颜色色块：颜色条目渲染 20pt 圆形标记（半透明外环、实心内圆，半透明颜色与渐变带棋盘格底纹），复用 NSGo 官方 CSS 颜色与渐变解析，标题在色块旁自动让位 ([dc7a0c29](https://github.com/ayangweb/EcoPaste/commit/dc7a0c29c18c36e39d2da9a1cb7ea18d5823238e))
+* 将 Windows 与 Linux 胶囊栏间距与 macOS 对齐：左侧保留 12pt、右侧留白 8pt，胶囊与分组胶囊间距改为 5pt（图标与文字间距独立保持 6pt），并将分组圆点增大到 10pt ([ce681df6](https://github.com/ayangweb/EcoPaste/commit/ce681df6447be4838adfca52a50bf824671514ef))
 
 ### 🐛 问题修复
 

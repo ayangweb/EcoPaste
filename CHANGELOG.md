@@ -38,6 +38,7 @@
 * Fit preview images to their natural pixel size on Windows and Linux like the macOS preview popover: keep the aspect ratio, never upscale small images, scale down to the available preview body and center the image in the card ([26708b93](https://github.com/ayangweb/EcoPaste/commit/26708b936860af4abea9cb19311cd65e27a04fff))
 * Align the Windows clipboard panel header and footer with macOS: use borderless 14pt search text, reorder the 26pt toolbar buttons to clear, filter, settings and pin with 2pt gaps, shrink the new group button to 24pt, and use a 30pt divider-free footer with an 11pt count and a 26pt shortcut button ([6bfab054](https://github.com/ayangweb/EcoPaste/commit/6bfab05431b7f96f1b4c6b0f0aaeb02b07472c98))
 * Show inline color swatches in Windows and Linux history rows like macOS: color items render a 20pt circular marker with a translucent ring, an opaque core, a checkerboard behind translucent colors and gradients, parsed with NSGo's official CSS color and gradient support while the title yields space beside the swatch ([dc7a0c29](https://github.com/ayangweb/EcoPaste/commit/dc7a0c29c18c36e39d2da9a1cb7ea18d5823238e))
+* Align the Windows and Linux capsule bar spacing with macOS: keep a 12pt left inset and 8pt right inset, use 5pt gaps between capsules and group capsules with a separate 6pt icon-label gap, and enlarge group dots to 10pt ([ce681df6](https://github.com/ayangweb/EcoPaste/commit/ce681df6447be4838adfca52a50bf824671514ef))
 
 ### 🐛 Bug Fixes
 
