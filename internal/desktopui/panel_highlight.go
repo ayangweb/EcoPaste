@@ -1,0 +1,163 @@
+package desktopui
+
+import (
+	"strings"
+	"unicode"
+
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+// highlightPalette mirrors macOS historyRowHighlightColors: an opaque cream
+// marker in light appearance and a warm gold in dark appearance, both paired
+// with near-black ink. Being opaque keeps the marker readable on the
+// accent-colored selected card instead of blending into it.
+const (
+	highlightBackgroundLight = 0xFFF1A8
+	highlightBackgroundDark  = 0xCCAD47
+	highlightForeground      = 0x1F1A05
+	highlightCornerRadius    = 2
+)
+
+// highlightTokens splits a search query into the terms to highlight. The
+// backend matches every whitespace token independently, so the visible text
+// is highlighted the same way.
+func highlightTokens(query string) []string {
+	fields := strings.Fields(query)
+	if len(fields) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(fields))
+	tokens := make([]string, 0, len(fields))
+	for _, field := range fields {
+		key := strings.ToLower(field)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		tokens = append(tokens, field)
+	}
+	return tokens
+}
+
+// highlightRanges returns the rune ranges of text that match any token,
+// merging overlapping matches so adjacent highlights read as one run.
+func highlightRanges(text string, tokens []string) [][2]int {
+	if text == "" || len(tokens) == 0 {
+		return nil
+	}
+	runes := []rune(text)
+	lower := make([]rune, len(runes))
+	for i, character := range runes {
+		lower[i] = unicode.ToLower(character)
+	}
+	matched := make([]bool, len(runes))
+	for _, token := range tokens {
+		needle := []rune(token)
+		if len(needle) == 0 || len(needle) > len(lower) {
+			continue
+		}
+		for i := range needle {
+			needle[i] = unicode.ToLower(needle[i])
+		}
+		markHighlightMatches(lower, needle, matched)
+	}
+
+	var ranges [][2]int
+	for start := 0; start < len(runes); {
+		if !matched[start] {
+			start++
+			continue
+		}
+		end := start + 1
+		for end < len(runes) && matched[end] {
+			end++
+		}
+		ranges = append(ranges, [2]int{start, end})
+		start = end
+	}
+	return ranges
+}
+
+func markHighlightMatches(text, needle []rune, matched []bool) {
+	// KMP reuses the matched prefix after a mismatch, keeping long repeated
+	// queries from doing quadratic work on the main thread.
+	prefix := make([]int, len(needle))
+	for i, length := 1, 0; i < len(needle); i++ {
+		for length > 0 && needle[i] != needle[length] {
+			length = prefix[length-1]
+		}
+		if needle[i] == needle[length] {
+			length++
+		}
+		prefix[i] = length
+	}
+	length, markedEnd := 0, 0
+	for i, character := range text {
+		for length > 0 && character != needle[length] {
+			length = prefix[length-1]
+		}
+		if character == needle[length] {
+			length++
+		}
+		if length != len(needle) {
+			continue
+		}
+		end := i + 1
+		// Overlapping matches only need to mark their newly covered suffix.
+		for start := max(end-length, markedEnd); start < end; start++ {
+			matched[start] = true
+		}
+		markedEnd = end
+		length = prefix[length-1]
+	}
+}
+
+// highlightedSpans splits text into spans that paint the matched keyword
+// ranges with the highlighter background. It returns nil when nothing
+// matches, so callers keep a plain Content text node and the label's own
+// ink and font handling.
+func highlightedSpans(text string, tokens []string, dark bool) []core.Span {
+	ranges := highlightRanges(text, tokens)
+	if len(ranges) == 0 {
+		return nil
+	}
+	background := core.RGB(highlightBackgroundLight)
+	if dark {
+		background = core.RGB(highlightBackgroundDark)
+	}
+	style := core.Style{
+		Background:   background,
+		Color:        core.RGB(highlightForeground),
+		CornerRadius: highlightCornerRadius,
+	}
+	runes := []rune(text)
+	spans := make([]core.Span, 0, len(ranges)*2+1)
+	start := 0
+	for _, r := range ranges {
+		if r[0] > start {
+			spans = append(spans, core.Span{Content: string(runes[start:r[0]])})
+		}
+		spans = append(spans, core.Span{Content: string(runes[r[0]:r[1]]), Style: style})
+		start = r[1]
+	}
+	if start < len(runes) {
+		spans = append(spans, core.Span{Content: string(runes[start:])})
+	}
+	return spans
+}
+
+// highlightRowText builds a text node that highlights query keywords in its
+// content while keeping the shared label style and selection ink.
+func highlightRowText(text string, tokens []string, dark bool, maxLines int, style core.Style, styleFunc func() core.Style) core.Text {
+	var spans []core.Span
+	if len(tokens) > 0 {
+		spans = highlightedSpans(text, tokens, dark)
+	}
+	return core.Text{
+		Content:   text,
+		Spans:     spans,
+		MaxLines:  maxLines,
+		Style:     style,
+		StyleFunc: styleFunc,
+	}
+}

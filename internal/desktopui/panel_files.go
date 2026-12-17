@@ -61,7 +61,7 @@ func fileLabelColor(colors ui.Colors, file presentation.HistoryFile) core.Color 
 	return colors.Text()
 }
 
-func historyFileRows(cx *core.Scope, state *panelState, itemID string, files []presentation.HistoryFile) core.Node {
+func historyFileRows(cx *core.Scope, state *panelState, itemID string, files []presentation.HistoryFile, tokens []string, dark bool) core.Node {
 	count := min(len(files), maxRowFiles)
 	rows := make([]core.Node, 0, count)
 	for _, file := range files[:count] {
@@ -77,20 +77,19 @@ func historyFileRows(cx *core.Scope, state *panelState, itemID string, files []p
 			},
 			Children: []core.Node{
 				fileIconView(cx, file, rowFileIconSize),
-				core.Text{
-					Content:  file.Name,
-					MaxLines: 1,
-					Style: core.Style{
+				highlightRowText(
+					file.Name, tokens, dark, 1,
+					core.Style{
 						FontSize: 12, LineHeight: 15,
 						TextDecoration: decoration, FlexShrink: core.Shrink(1),
 					},
-					StyleFunc: historyRowInkStyle(cx, state, itemID, func(p historyRowPalette) core.Color {
+					historyRowInkStyle(cx, state, itemID, func(p historyRowPalette) core.Color {
 						if missing {
 							return p.missingFile
 						}
 						return p.file
 					}),
-				},
+				),
 			},
 		})
 	}

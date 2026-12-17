@@ -132,6 +132,8 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 
 func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
 	display := state.display.Get()
+	tokens := highlightTokens(state.query.Get())
+	dark := cx.Dark()
 	children := []core.Node{
 		historyRowLeading(cx, state, item, index),
 		core.View{
@@ -139,7 +141,7 @@ func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow,
 				FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
 				Gap: historyRowContentGap,
 			},
-			Children: historyRowColumn(cx, state, item, display),
+			Children: historyRowColumn(cx, state, item, display, tokens, dark),
 		},
 	}
 	return core.View{
@@ -196,35 +198,34 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 	}
 }
 
-func historyRowColumn(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) []core.Node {
-	children := []core.Node{historyRowContentBlock(cx, state, item, display)}
+func historyRowColumn(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, tokens []string, dark bool) []core.Node {
+	children := []core.Node{historyRowContentBlock(cx, state, item, display, tokens, dark)}
 	if detail := strings.TrimSpace(item.Detail); detail != "" {
-		children = append(children, core.Text{
-			Content:   detail,
-			MaxLines:  1,
-			Style:     core.Style{FontSize: 11, LineHeight: 14},
-			StyleFunc: historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.detail }),
-		})
+		children = append(children, highlightRowText(
+			detail, tokens, dark, 1,
+			core.Style{FontSize: 11, LineHeight: 14},
+			historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.detail }),
+		))
 	}
 	return children
 }
 
 // historyRowContentBlock reveals the original content while a note row is
 // hovered, mirroring the macOS hover reveal, without remounting the row card.
-func historyRowContentBlock(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
+func historyRowContentBlock(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, tokens []string, dark bool) core.Node {
 	if strings.TrimSpace(item.Note) == "" || !display.ShowOriginal {
-		return historyRowContent(cx, state, item, display, false)
+		return historyRowContent(cx, state, item, display, false, tokens, dark)
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		return historyRowContent(cx, state, item, display, state.hoveredID.Get() == item.ID)
+		return historyRowContent(cx, state, item, display, state.hoveredID.Get() == item.ID, tokens, dark)
 	})
 }
 
-func historyRowContent(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, reveal bool) core.Node {
+func historyRowContent(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, reveal bool, tokens []string, dark bool) core.Node {
 	note := strings.TrimSpace(item.Note)
 	noteMode := note != "" && display.ShowOriginal && !reveal
 	if noteMode {
-		return historyRowNote(cx, state, item, display)
+		return historyRowNote(cx, state, item, display, tokens, dark)
 	}
 	if item.ImagePath != "" && (item.Kind == "image" || item.Kind == "files") {
 		return historyRowImage(cx, item, display)
@@ -238,12 +239,12 @@ func historyRowContent(cx *core.Scope, state *panelState, item presentation.Hist
 		if len(files) > limit {
 			files = files[:limit]
 		}
-		return historyFileRows(cx, state, item.ID, files)
+		return historyFileRows(cx, state, item.ID, files, tokens, dark)
 	}
 	if note != "" && !(display.ShowOriginal && reveal) {
-		return historyRowNote(cx, state, item, display)
+		return historyRowNote(cx, state, item, display, tokens, dark)
 	}
-	return historyRowText(cx, state, item, display)
+	return historyRowText(cx, state, item, display, tokens, dark)
 }
 
 func historyRowTitleStyle(kind string) core.Style {
@@ -254,20 +255,19 @@ func historyRowTitleStyle(kind string) core.Style {
 	return core.Style{FontSize: 13, LineHeight: 16, FontWeight: weight}
 }
 
-func historyRowNote(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
+func historyRowNote(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, tokens []string, dark bool) core.Node {
 	title := i18n.T(i18n.NoteDetailPrefix) + strings.TrimSpace(item.Note)
 	return core.View{
 		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
-		Children: []core.Node{core.Text{
-			Content:   title,
-			MaxLines:  max(display.TextMaxLines, 1),
-			Style:     historyRowTitleStyle(item.Kind),
-			StyleFunc: historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.title }),
-		}},
+		Children: []core.Node{highlightRowText(
+			title, tokens, dark, max(display.TextMaxLines, 1),
+			historyRowTitleStyle(item.Kind),
+			historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.title }),
+		)},
 	}
 }
 
-func historyRowText(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
+func historyRowText(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, tokens []string, dark bool) core.Node {
 	title := strings.TrimSpace(item.Title)
 	if title == "" {
 		title = i18n.T(i18n.PanelEmpty)
@@ -281,12 +281,7 @@ func historyRowText(cx *core.Scope, state *panelState, item presentation.History
 	}
 	titleStyle := historyRowTitleStyle(item.Kind)
 	titleInk := historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.title })
-	var titleNode core.Node = core.Text{
-		Content:   title,
-		MaxLines:  titleMax,
-		Style:     titleStyle,
-		StyleFunc: titleInk,
-	}
+	var titleNode core.Node = highlightRowText(title, tokens, dark, titleMax, titleStyle, titleInk)
 	if swatch, ok := historyRowSwatchFor(item); ok {
 		titleStyle.FlexGrow = 1
 		titleStyle.FlexShrink = core.Shrink(1)
@@ -298,18 +293,17 @@ func historyRowText(cx *core.Scope, state *panelState, item presentation.History
 			},
 			Children: []core.Node{
 				historyRowColorSwatch(cx, item.ID, swatch),
-				core.Text{Content: title, MaxLines: titleMax, Style: titleStyle, StyleFunc: titleInk},
+				highlightRowText(title, tokens, dark, titleMax, titleStyle, titleInk),
 			},
 		}
 	}
 	texts := []core.Node{titleNode}
 	if preview != "" {
-		texts = append(texts, core.Text{
-			Content:   preview,
-			MaxLines:  min(display.TextMaxLines-1, 4),
-			Style:     core.Style{FontSize: 12, LineHeight: 15},
-			StyleFunc: historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.preview }),
-		})
+		texts = append(texts, highlightRowText(
+			preview, tokens, dark, min(display.TextMaxLines-1, 4),
+			core.Style{FontSize: 12, LineHeight: 15},
+			historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.preview }),
+		))
 	}
 	return core.View{
 		Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: historyRowTextGap},
