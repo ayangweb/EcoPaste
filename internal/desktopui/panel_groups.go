@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	groupCapsuleMaxChars = 10
-	groupDotHex          = 0x5E5CE6
+	groupCapsuleMaxChars  = 10
+	groupDotHex           = 0x5E5CE6
+	capsuleFavoriteDotHex = 0xFF375F
 
 	// panelCardWidth mirrors the fixed clipboard panel width (436) minus the
 	// outer 8-point padding on both sides. The capsule widths below mirror

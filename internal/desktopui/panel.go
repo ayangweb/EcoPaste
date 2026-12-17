@@ -282,8 +282,8 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 	favLabel := func() string { return i18n.T(i18n.PanelFavorites) }
 	groupAvailable := float64(panelCardWidth-panelCapsuleRailPaddingLeft-panelCapsuleRailPaddingRight) -
 		float64(panelCapsuleRailChildren*panelCapsuleGap) -
-		segmentCapsuleWidth(cx, allLabel(), panelCapsuleLeadingIcon) -
-		segmentCapsuleWidth(cx, favLabel(), panelCapsuleLeadingIcon) -
+		segmentCapsuleWidth(cx, allLabel(), panelCapsuleLeadingDot) -
+		segmentCapsuleWidth(cx, favLabel(), panelCapsuleLeadingDot) -
 		panelCapsuleActionSize
 	return core.View{
 		Style: core.Style{
@@ -301,14 +301,14 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 		},
 		Children: []core.Node{
 			segmentedButton(cx, segmentButtonSpec{
-				icon:     iconClipboard,
+				dot:      func() core.Color { return colors.Faint() },
 				text:     allLabel,
 				testID:   "capsule-all",
 				selected: func() bool { return !state.favoriteOnly.Get() && state.groupID.Get() == "" },
 				onPress:  func() { state.setCollection("", false) },
 			}),
 			segmentedButton(cx, segmentButtonSpec{
-				icon:     iconStar,
+				dot:      func() core.Color { return core.RGB(capsuleFavoriteDotHex) },
 				text:     favLabel,
 				testID:   "capsule-favorite",
 				selected: func() bool { return state.favoriteOnly.Get() },

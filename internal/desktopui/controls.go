@@ -275,26 +275,36 @@ type segmentButtonSpec struct {
 // matching macOS panelNavLabelAlpha.
 const panelCapsuleLabelAlpha = 0.66
 
-// capsuleTokens mirrors macOS drawNavCapsule: unselected capsules keep a faint
-// neutral fill with a 66% label, selected ones a stronger fill with full ink;
-// selection is carried by the fill and ink, never by an accent tint.
+// capsuleTokens mirrors macOS drawNavCapsule: unselected capsules stay clear
+// until hover, selected ones take a white lift over the dark glass and full
+// ink while unselected labels keep 66% alpha. The light NSGo surface is pure
+// white instead of frosted glass, so light fills use the text tint to remain
+// visible.
 type capsuleTokens struct {
 	rest, hover, ink core.Color
 }
 
 func capsuleTokensFor(text core.Color, selected, dark bool) capsuleTokens {
-	if selected {
-		rest, hover := ui.Alpha(text, 0.10), ui.Alpha(text, 0.13)
-		if dark {
-			rest, hover = ui.Alpha(text, 0.14), ui.Alpha(text, 0.18)
-		}
-		return capsuleTokens{rest: rest, hover: hover, ink: text}
-	}
-	rest, hover := ui.Alpha(text, 0.04), ui.Alpha(text, 0.07)
 	if dark {
-		rest, hover = ui.Alpha(text, 0.06), ui.Alpha(text, 0.10)
+		if selected {
+			fill := ui.Alpha(core.RGB(0xFFFFFF), 0.18)
+			return capsuleTokens{rest: fill, hover: fill, ink: text}
+		}
+		return capsuleTokens{
+			rest:  ui.Alpha(core.RGB(0xFFFFFF), 0),
+			hover: ui.Alpha(core.RGB(0xFFFFFF), 0.08),
+			ink:   ui.Alpha(text, panelCapsuleLabelAlpha),
+		}
 	}
-	return capsuleTokens{rest: rest, hover: hover, ink: ui.Alpha(text, panelCapsuleLabelAlpha)}
+	if selected {
+		fill := ui.Alpha(text, 0.10)
+		return capsuleTokens{rest: fill, hover: fill, ink: text}
+	}
+	return capsuleTokens{
+		rest:  ui.Alpha(text, 0),
+		hover: ui.Alpha(text, 0.07),
+		ink:   ui.Alpha(text, panelCapsuleLabelAlpha),
+	}
 }
 
 func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {

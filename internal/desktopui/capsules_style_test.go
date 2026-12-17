@@ -14,22 +14,23 @@ func TestCapsuleTokensMatchMacOS(t *testing.T) {
 	theme := core.DefaultTheme()
 	light := theme.Light.Text
 	unselected := capsuleTokensFor(light, false, false)
-	if unselected.rest != ui.Alpha(light, 0.04) || unselected.hover != ui.Alpha(light, 0.07) || unselected.ink != ui.Alpha(light, 0.66) {
-		t.Fatalf("light unselected tokens = %+v, want 4%%/7%% fill and 66%% ink", unselected)
+	if unselected.rest != ui.Alpha(light, 0) || unselected.hover != ui.Alpha(light, 0.07) || unselected.ink != ui.Alpha(light, 0.66) {
+		t.Fatalf("light unselected tokens = %+v, want clear rest, 7%% hover fill and 66%% ink", unselected)
 	}
 	selected := capsuleTokensFor(light, true, false)
-	if selected.rest != ui.Alpha(light, 0.10) || selected.hover != ui.Alpha(light, 0.13) || selected.ink != light {
-		t.Fatalf("light selected tokens = %+v, want 10%%/13%% fill and full ink", selected)
+	if selected.rest != ui.Alpha(light, 0.10) || selected.hover != ui.Alpha(light, 0.10) || selected.ink != light {
+		t.Fatalf("light selected tokens = %+v, want steady 10%% fill and full ink", selected)
 	}
 
 	dark := theme.Dark.Text
+	white := core.RGB(0xFFFFFF)
 	unselected = capsuleTokensFor(dark, false, true)
-	if unselected.rest != ui.Alpha(dark, 0.06) || unselected.hover != ui.Alpha(dark, 0.10) || unselected.ink != ui.Alpha(dark, 0.66) {
-		t.Fatalf("dark unselected tokens = %+v, want 6%%/10%% fill and 66%% ink", unselected)
+	if unselected.rest != ui.Alpha(white, 0) || unselected.hover != ui.Alpha(white, 0.08) || unselected.ink != ui.Alpha(dark, 0.66) {
+		t.Fatalf("dark unselected tokens = %+v, want clear rest, 8%% white hover fill and 66%% ink", unselected)
 	}
 	selected = capsuleTokensFor(dark, true, true)
-	if selected.rest != ui.Alpha(dark, 0.14) || selected.hover != ui.Alpha(dark, 0.18) || selected.ink != dark {
-		t.Fatalf("dark selected tokens = %+v, want 14%%/18%% fill and full ink", selected)
+	if selected.rest != ui.Alpha(white, 0.18) || selected.hover != ui.Alpha(white, 0.18) || selected.ink != dark {
+		t.Fatalf("dark selected tokens = %+v, want steady 18%% white fill and full ink", selected)
 	}
 }
 
@@ -49,21 +50,32 @@ func TestPanelCapsuleSelectionUsesNeutralFill(t *testing.T) {
 	if allLabel.TextStyle.Color != text {
 		t.Fatalf("selected capsule ink = %v, want %v", allLabel.TextStyle.Color, text)
 	}
+	allDot := app.WaitFor("id:capsule-all-dot", 2*time.Second)
+	if allDot.Style.Background != ui.Alpha(text, 0.38) {
+		t.Fatalf("all dot = %v, want 38%% text alpha", allDot.Style.Background)
+	}
 
 	fav := app.WaitFor("id:capsule-favorite", 2*time.Second)
-	if fav.Style.Background != ui.Alpha(text, 0.04) {
-		t.Fatalf("unselected capsule fill = %v, want 4%% text alpha", fav.Style.Background)
+	if fav.Style.Background != ui.Alpha(text, 0) {
+		t.Fatalf("unselected capsule fill = %v, want transparent", fav.Style.Background)
 	}
 	favLabel := app.Find("id:capsule-favorite >> text:" + i18n.T(i18n.PanelFavorites))
 	if favLabel.TextStyle.Color != ui.Alpha(text, 0.66) {
 		t.Fatalf("unselected capsule ink = %v, want 66%% text alpha", favLabel.TextStyle.Color)
+	}
+	favDot := app.WaitFor("id:capsule-favorite-dot", 2*time.Second)
+	if favDot.Style.Background != core.RGB(capsuleFavoriteDotHex) {
+		t.Fatalf("favorite dot = %v, want system pink #%06X", favDot.Style.Background, capsuleFavoriteDotHex)
+	}
+	if favDot.Frame.Size.Width != panelCapsuleLeadingDot || favDot.Frame.Size.Height != panelCapsuleLeadingDot {
+		t.Fatalf("favorite dot size = %v x %v, want %d square", favDot.Frame.Size.Width, favDot.Frame.Size.Height, panelCapsuleLeadingDot)
 	}
 
 	app.Press("id:capsule-favorite")
 	app.WaitUntil(2*time.Second, func() bool {
 		return app.Find("id:capsule-favorite").Style.Background == ui.Alpha(text, 0.10)
 	})
-	if all := app.Find("id:capsule-all"); all.Style.Background != ui.Alpha(text, 0.04) {
-		t.Fatalf("previous capsule fill = %v, want 4%% text alpha", all.Style.Background)
+	if all := app.Find("id:capsule-all"); all.Style.Background != ui.Alpha(text, 0) {
+		t.Fatalf("previous capsule fill = %v, want transparent", all.Style.Background)
 	}
 }
