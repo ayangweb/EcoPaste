@@ -10,6 +10,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/menu"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
@@ -75,6 +76,36 @@ func (s *shell) setTray(visible bool) {
 		s.tray.Remove()
 		s.tray = nil
 	}
+}
+
+// applyApplicationMenu installs the localized window menu bar. The bar stays
+// hidden until Alt is pressed so the settings window keeps the macOS layout.
+func (s *shell) applyApplicationMenu(language string) {
+	if s == nil || s.app == nil {
+		return
+	}
+	desktop.SetMenuBar(s.app, desktop.MenuBarAutoHide)
+	desktop.SetApplicationMenu(s.app, menu.DesktopApplication(language, menu.DesktopActions{
+		OpenClipboard: func() {
+			if s.navigate != nil {
+				s.navigate(desktopui.PageHistory)
+			}
+		},
+		Settings: func() {
+			if s.navigate != nil {
+				s.navigate(desktopui.PageSettings)
+			}
+		},
+		CheckUpdates: s.onCheckUpdates,
+		Restart: func() {
+			if s.onRestart != nil {
+				s.onRestart()
+				return
+			}
+			desktop.Restart(s.app)
+		},
+		Quit: s.app.Quit,
+	}))
 }
 
 func (s *shell) trayMenu() []desktop.MenuItem {

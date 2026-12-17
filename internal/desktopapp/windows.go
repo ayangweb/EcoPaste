@@ -166,13 +166,18 @@ func newPlatformRunner() (*runner, error) {
 			return openFolderWithFailure(app, pathBox.Load().Logs, i18n.OpenLogsFailed)
 		}
 		config.openLink = func(target string) error { return openExternalURL(app, target) }
+		var desktopShell *shell
 		config.onAppearance = func(theme, language string) {
 			app.Post(func() {
 				applyTheme(app, theme)
-				i18n.Publish(i18n.ResolveLanguage(language, ""))
+				resolved := i18n.ResolveLanguage(language, "")
+				i18n.Publish(resolved)
+				if desktopShell != nil {
+					desktopShell.applyApplicationMenu(string(resolved))
+				}
 			})
 		}
-		desktopShell := newShell(app, snapshot, navigate, togglePanel)
+		desktopShell = newShell(app, snapshot, navigate, togglePanel)
 		desktopShell.paused = runtime.watcher.Paused
 		desktopShell.onTogglePause = func() { runtime.watcher.SetPaused(!runtime.watcher.Paused()) }
 		desktopShell.onCheckUpdates = func() { checkWindowsUpdates(app) }
@@ -186,6 +191,7 @@ func newPlatformRunner() (*runner, error) {
 		}
 		config.onShortcuts = desktopShell.applyShortcuts
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
+		desktopShell.applyApplicationMenu(string(i18n.Current()))
 		backup := &windowsBackup{
 			app: app, paths: paths, pathBox: pathBox, store: store, db: db, runtime: runtime,
 			policy: policy, images: images, appIcons: appIcons, iconCache: iconCache,

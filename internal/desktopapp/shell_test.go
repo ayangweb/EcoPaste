@@ -392,6 +392,70 @@ func TestOpenDataFolderUsesNSGoOpenFile(t *testing.T) {
 	}
 }
 
+func TestShellApplicationMenuNavigatesAndFollowsLanguage(t *testing.T) {
+	i18n.SetLanguage("en-US")
+	t.Cleanup(func() { i18n.SetLanguage("en-US") })
+	pages := make(chan string, 8)
+	updates := make(chan struct{}, 4)
+	restarts := make(chan struct{}, 4)
+	var desktopShell *shell
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		i18n.Bind(app)
+		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
+			return desktopui.SettingsWindow(desktopui.Model{
+				History:  &fakeShellHistory{},
+				ReadOnly: true,
+			})(cx)
+		})
+		desktopShell = newShell(app, settings.Default(), func(page string) { pages <- page }, func() {})
+		desktopShell.onCheckUpdates = func() { updates <- struct{}{} }
+		desktopShell.onRestart = func() { restarts <- struct{}{} }
+		desktopShell.applyApplicationMenu("en-US")
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620))
+
+	if len(app.Menu) != 3 || app.Menu[0].Label != "EcoPaste" || app.Menu[1].Label != "Edit" || app.Menu[2].Label != "Window" {
+		t.Fatalf("recorded menu = %+v", app.Menu)
+	}
+	waitPage := func(want string) {
+		t.Helper()
+		select {
+		case got := <-pages:
+			if got != want {
+				t.Fatalf("page = %q, want %q", got, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("no page request for %q", want)
+		}
+	}
+	app.ChooseMenu("EcoPaste", i18n.T(i18n.TrayOpenClipboard))
+	waitPage(desktopui.PageHistory)
+	app.ChooseMenu("EcoPaste", i18n.T(i18n.TraySettings))
+	waitPage(desktopui.PageSettings)
+	app.ChooseMenu("EcoPaste", i18n.T(i18n.TrayCheckUpdates))
+	select {
+	case <-updates:
+	case <-time.After(time.Second):
+		t.Fatal("menu update check did not run")
+	}
+	app.ChooseMenu("EcoPaste", i18n.T(i18n.TrayRestart))
+	select {
+	case <-restarts:
+	case <-time.After(time.Second):
+		t.Fatal("menu restart did not run")
+	}
+
+	app.Post(func() {
+		i18n.Publish(i18n.LanguageZhCN)
+		desktopShell.applyApplicationMenu("zh-CN")
+	})
+	app.Settle()
+	if app.Menu[0].Label != "EcoPaste" || app.Menu[1].Label != "编辑" || app.Menu[2].Label != "窗口" {
+		t.Fatalf("localized menu = %+v", app.Menu)
+	}
+	app.ChooseMenu("EcoPaste", i18n.T(i18n.TrayOpenClipboard))
+	waitPage(desktopui.PageHistory)
+}
+
 type fakeShellHistory struct{}
 
 func (*fakeShellHistory) List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error) {
