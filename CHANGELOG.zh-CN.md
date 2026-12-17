@@ -24,6 +24,7 @@
 * 将 Windows 文件历史行与文件预览与 macOS 对齐：历史行展开最多五个文件条目并显示类型图标与缺失文件样式，预览显示结构化文件列表、类型与大小详情、截断说明以及单张图片预览 ([5c9a17a2](https://github.com/ayangweb/EcoPaste/commit/5c9a17a22ee2f067f8ad1e6d2ff1365243c9b494))
 * 在 Windows 文件历史行与预览中显示系统原生文件与文件夹图标：提取 32×32 图标并在采集时按文件类型缓存到数据库与资源目录，源文件删除后仍可显示，数据目录更改与备份恢复时同步重定位缓存 ([7fbe0377](https://github.com/ayangweb/EcoPaste/commit/7fbe03778ac81425fddb3f4245b61658de7d60c9))
 * 为 Windows 补齐与 macOS 一致的历史备注功能：在历史行与预览中显示备注，可通过预览动作、Ctrl+M 或居中多行编辑框添加与编辑备注并给出保存反馈，自动去除首尾空白并限制 256 字符；开启“保存后收藏”时自动收藏，清空备注保留收藏状态 ([20d1cc96](https://github.com/ayangweb/EcoPaste/commit/20d1cc96ee3fcddcf945b9031fb722b7646dd75e))
+* 为 Windows 启用未引用缓存清理：在启动时与每日定期清理超过 1 小时宽限期且未被历史记录引用的图片、来源应用图标与文件类型图标，并与历史清理、备份恢复及数据目录变更串行执行 ([b83595b4](https://github.com/ayangweb/EcoPaste/commit/b83595b444668e198b305c393330b7278edd0e35))
 
 ### 🐛 问题修复
 
