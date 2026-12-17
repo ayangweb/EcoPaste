@@ -29,6 +29,7 @@
 * 为 Windows 新增任务栏 Jump List 快速操作：提供“打开剪贴板”与“设置”任务，界面语言切换或备份恢复后同步重建 ([81eec562](https://github.com/ayangweb/EcoPaste/commit/81eec562b36b2f901c68cc9f897a35ea1dd74eb7))
 * 将 Windows 剪贴板面板的选择与点击行为与 macOS 对齐：打开面板和切换筛选后自动选中首行，刷新时保留选中项，删除后选中邻近行，按设置执行清空筛选与滚动到顶部，支持用 Space 切换预览（包括在空搜索框中），延迟单击动作使双击只触发双击动作，并新增 Ctrl+N 新建分组与 Esc 逐级关闭 ([12863f20](https://github.com/ayangweb/EcoPaste/commit/12863f20b3ff47a9b872b75f005a7ef7e158afba))
 * 将 Windows 历史行布局与 macOS 对齐：使用 30pt 图标列、13pt 标题并按显示密度分配标题与预览行数，图片按内容宽度与密度最大高度等比缩放，文件行按密度数量截断，收紧详情间距，备注行悬停时显示原始内容 ([fb4909ac](https://github.com/ayangweb/EcoPaste/commit/fb4909ac1c69a24036e33f6d2ecef88501c8dd0e))
+* 将 Windows 历史行右键菜单与快捷动作与 macOS 对齐：按条目类型显示打开链接或邮箱、在文件夹中显示文件或路径、保存图片与编辑备注，并接入真实的 Windows 打开、定位与 PNG 保存动作及本地化失败提示，新增 Ctrl+O 快捷键 ([374bb92d](https://github.com/ayangweb/EcoPaste/commit/374bb92db87dafbd38e7df821f3f9a1393c95384))
 
 ### 🐛 问题修复
 
