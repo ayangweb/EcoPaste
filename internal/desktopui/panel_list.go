@@ -9,7 +9,13 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
-const historyListPaddingX = 10
+// historyListPaddingX and historyListGap mirror the macOS history table:
+// cards sit 10pt in from the list edge, and the 6pt intercell spacing plus the
+// card's 2pt vertical inset on each side leaves a 10pt gap between cards.
+const (
+	historyListPaddingX = 10
+	historyListGap      = 10
+)
 
 func panelListArea(cx *core.Scope, state *panelState) core.Node {
 	return core.View{
@@ -54,7 +60,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			Count:         func() int { return len(rows) },
 			Key:           func(i int) any { return rows[i].ID },
 			EstimatedSize: 62,
-			Gap:           2,
+			Gap:           historyListGap,
 			Selection:     state.selected,
 			Ref:           state.listRef,
 			TestID:        "history-list",
