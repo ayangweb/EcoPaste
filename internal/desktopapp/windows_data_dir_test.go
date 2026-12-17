@@ -58,7 +58,7 @@ func newWindowsDataDirTestEnv(t *testing.T) *windowsDataDirTestEnv {
 	source := &fakeClipboardSource{}
 	source.count.Store(1)
 	runtime := newWindowsClipboardRuntime(
-		db, images, store, policy, source, &fakeClipboardWriter{source: source}, time.Hour, time.Hour, nil,
+		db, images, store, policy, source, &fakeClipboardWriter{source: source}, time.Hour, time.Hour, nil, nil, nil,
 	)
 	pathBox := newWindowsPathBox(paths)
 	env := &windowsDataDirTestEnv{

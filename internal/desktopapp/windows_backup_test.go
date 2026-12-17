@@ -74,7 +74,7 @@ func newWindowsBackupTestEnv(t *testing.T) *windowsBackupTestEnv {
 	source.count.Store(1)
 	writer := &fakeClipboardWriter{source: source}
 	runtime := newWindowsClipboardRuntime(
-		db, images, store, policy, source, writer, time.Hour, time.Hour, nil,
+		db, images, store, policy, source, writer, time.Hour, time.Hour, nil, nil, nil,
 	)
 	env := &windowsBackupTestEnv{
 		paths: paths, store: store, db: db, images: images, appIcons: appIcons,

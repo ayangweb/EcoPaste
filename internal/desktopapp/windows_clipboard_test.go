@@ -70,7 +70,7 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 	source.count.Store(1)
 	writer := &fakeClipboardWriter{source: source}
 	runtime := newWindowsClipboardRuntime(
-		db, images, store, sourceapp.NewPolicy(), source, writer, time.Hour, time.Hour, nil,
+		db, images, store, sourceapp.NewPolicy(), source, writer, time.Hour, time.Hour, nil, nil, nil,
 	)
 	defer runtime.stop()
 

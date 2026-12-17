@@ -84,7 +84,7 @@ func newPlatformRunner() (*runner, error) {
 	runtime := newWindowsClipboardRuntime(
 		db, images, store, policy,
 		windowsClipboardSource{icons: iconCache}, windowsClipboardWriter{}, 0, historyCleanupInterval,
-		fileIconCache,
+		fileIconCache, appIcons, fileIcons,
 	)
 	history := &windowsHistory{
 		db: db, store: store, images: images, appIcons: appIcons, fileIcons: fileIconCache, runtime: runtime,

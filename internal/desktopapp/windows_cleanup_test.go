@@ -37,7 +37,7 @@ func newTestWindowsClipboardRuntime(
 	source.count.Store(1)
 	writer := &fakeClipboardWriter{source: source}
 	runtime := newWindowsClipboardRuntime(
-		db, images, store, sourceapp.NewPolicy(), source, writer, time.Hour, cleanupInterval, nil,
+		db, images, store, sourceapp.NewPolicy(), source, writer, time.Hour, cleanupInterval, nil, nil, nil,
 	)
 	t.Cleanup(runtime.stop)
 	return runtime, source, store, db

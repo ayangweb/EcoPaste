@@ -145,7 +145,7 @@ func TestWindowsCapturePrecachesFileIcons(t *testing.T) {
 	source := &fakeClipboardSource{}
 	source.count.Store(1)
 	runtime := newWindowsClipboardRuntime(
-		db, images, store, sourceapp.NewPolicy(), source, &fakeClipboardWriter{source: source}, time.Hour, time.Hour, cache,
+		db, images, store, sourceapp.NewPolicy(), source, &fakeClipboardWriter{source: source}, time.Hour, time.Hour, cache, nil, nil,
 	)
 	defer runtime.stop()
 	filePath := filepath.Join(t.TempDir(), "captured.txt")
