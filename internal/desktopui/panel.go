@@ -27,6 +27,9 @@ type panelState struct {
 	previewRef       *core.Ref
 	display          *core.Signal[presentation.PanelDisplay]
 	hoveredID        *core.Signal[string]
+	keyHintHeld      *core.Signal[bool]
+	keyHintFirst     *core.Signal[int]
+	keyHintPolling   func()
 	pendingClick     *time.Timer
 	pendingClickID   string
 	pendingPaste     bool
@@ -50,6 +53,8 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		previewRef:       new(core.Ref),
 		display:          core.NewSignal(cx, panelDisplay(model)),
 		hoveredID:        core.NewSignal(cx, ""),
+		keyHintHeld:      core.NewSignal(cx, false),
+		keyHintFirst:     core.NewSignal(cx, 0),
 	}
 }
 
@@ -210,6 +215,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 					focused = true
 					state.refreshDisplay()
 					state.openPanel()
+					state.startKeyHintPolling(cx)
 					if state.searchRef != nil {
 						state.searchRef.Focus()
 					}
@@ -217,6 +223,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			case core.LifecycleInactive:
 				if focused {
 					focused = false
+					state.stopKeyHintPolling()
 					state.closeTransient()
 					if !state.pinned.Get() && model.OnFocusLost != nil {
 						model.OnFocusLost()
@@ -418,6 +425,8 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 			tooltip:  func() string { return pinLabel(state.pinned.Get()) },
 			selected: func() bool { return state.pinned.Get() },
 			testID:   "history-pin-window",
+			keyHint:  keyHintPin,
+			hintHeld: state.keyHintHeld,
 			onPress:  func() { state.pinned.Set(!state.pinned.Get()) },
 		}))
 		tools = append(tools, panelIconButton(cx, iconButtonSpec{
@@ -432,11 +441,13 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	}
 	if state.model.OpenSettings != nil {
 		tools = append(tools, panelIconButton(cx, iconButtonSpec{
-			icon:    iconSettings,
-			label:   func() string { return i18n.T(i18n.SettingsWindowTitle) },
-			tooltip: func() string { return i18n.T(i18n.SettingsWindowTitle) },
-			testID:  "history-open-settings",
-			onPress: state.model.OpenSettings,
+			icon:     iconSettings,
+			label:    func() string { return i18n.T(i18n.SettingsWindowTitle) },
+			tooltip:  func() string { return i18n.T(i18n.SettingsWindowTitle) },
+			testID:   "history-open-settings",
+			keyHint:  keyHintSettings,
+			hintHeld: state.keyHintHeld,
+			onPress:  state.model.OpenSettings,
 		}))
 	}
 

@@ -233,7 +233,9 @@ func panelGroupPopover(cx *core.Scope, state *panelState) core.Node {
 				Width:   core.Pt(260),
 			})
 		},
-		Trigger: ui.Icon(iconPlus, panelNavIconSize, colors.Muted),
+		Trigger: hintedIcon(state.keyHintHeld, keyHintNewGroup, "key-hint-group-add", func() core.Node {
+			return ui.Icon(iconPlus, panelNavIconSize, colors.Muted)
+		}),
 		Children: []core.Node{
 			core.Text{
 				ContentFunc: func() string {

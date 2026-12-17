@@ -328,6 +328,9 @@ func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 	trigger := panelMenuFace(cx, iconButtonSpec{
 		icon:     iconKeyboard,
 		selected: func() bool { return state.shortcutHelpOpen.Get() },
+		testID:   "history-shortcuts-icon",
+		keyHint:  keyHintShortcuts,
+		hintHeld: state.keyHintHeld,
 		size:     26,
 	})
 	return base.Popover{

@@ -41,6 +41,8 @@ type iconButtonSpec struct {
 	onPress    func()
 	size       core.Points
 	tooltip    func() string
+	keyHint    string
+	hintHeld   *core.Signal[bool]
 }
 
 func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
@@ -83,7 +85,7 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 				Pressed:    &core.Style{Background: pressed},
 			}
 		},
-		Children: []core.Node{panelIconNode(spec, colors)},
+		Children: []core.Node{panelIconNode(cx, spec, colors)},
 	}
 	if spec.tooltip == nil {
 		return btn
@@ -91,12 +93,14 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 	return ui.Tooltip{TextFunc: spec.tooltip, Placement: core.PlaceBottom, Trigger: btn}
 }
 
-func panelIconNode(spec iconButtonSpec, colors ui.Colors) core.Node {
+func panelIconNode(cx *core.Scope, spec iconButtonSpec, colors ui.Colors) core.Node {
 	tint := func() core.Color { return iconButtonColor(colors, spec) }
-	if spec.staticIcon {
-		return ui.Icon(spec.icon, panelToolbarIconSize, tint)
-	}
-	return ui.IconOf(spec.icon, panelToolbarIconSize, tint)
+	return hintedIcon(spec.hintHeld, spec.keyHint, "key-hint-"+spec.testID, func() core.Node {
+		if spec.staticIcon {
+			return ui.Icon(spec.icon, panelToolbarIconSize, tint)
+		}
+		return ui.IconOf(spec.icon, panelToolbarIconSize, tint)
+	})
 }
 
 // panelMenuFace draws the trigger of a menu (Menus handle the presses and
@@ -134,8 +138,10 @@ func panelMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 				Expanded:   &core.Style{Background: hover},
 			}
 		},
-		Children: []core.Node{ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
-			return iconButtonColor(colors, spec)
+		Children: []core.Node{hintedIcon(spec.hintHeld, spec.keyHint, "key-hint-"+spec.testID, func() core.Node {
+			return ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
+				return iconButtonColor(colors, spec)
+			})
 		})},
 	}
 }

@@ -60,7 +60,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 					if index < 0 || index >= len(rows) {
 						return core.View{}
 					}
-					return historyRowPressable(cx, state, rows[index])
+					return historyRowPressable(cx, state, rows[index], index)
 				})
 			},
 			Empty: panelEmptyState(cx, state),

@@ -60,6 +60,9 @@ type Model struct {
 	OnFocusLost  func()
 	OnHide       func()
 	OpenSettings func()
+	// ModifierHeld reports whether the platform shortcut modifier is down,
+	// including while a text field owns focus.
+	ModifierHeld func() bool
 	// Post schedules UI work on the host's app scope so it survives window rerenders.
 	Post func(func())
 	// BackupRequests delivers backup archives the system asked the app to open.

@@ -489,8 +489,11 @@ func (s *historyState) activateSelection() {
 	}
 }
 
-func (s *historyState) pasteNth(index int) {
+// pasteNth pastes the row at offset from the first visible row, matching the
+// macOS visible-digit shortcuts rather than the first rows of the whole list.
+func (s *historyState) pasteNth(offset int) {
 	rows := s.rows.Get()
+	index := s.firstVisibleRowIndex() + offset
 	if index < 0 || index >= len(rows) {
 		return
 	}
