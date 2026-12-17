@@ -22,6 +22,7 @@
 * Add macOS-matching data folder controls on Windows: open, change and restore the default data folder, migrating live data and reloading storage, settings, sounds and runtime paths with confirmation dialogs and progress notices ([9fa27762](https://github.com/ayangweb/EcoPaste/commit/9fa27762fc9bad48eff3acada288e6259f57496d))
 * Add update check, version and restart items to the Windows tray menu, matching the macOS menu order and behavior ([e7697136](https://github.com/ayangweb/EcoPaste/commit/e769713620bde3c955e1e09e625be44eab03a493))
 * Align Windows file history rows and file previews with macOS: rows expand up to five file entries with type icons and missing-file styling, and previews show structured file lists with type and size details, truncation notes and single-image previews ([5c9a17a2](https://github.com/ayangweb/EcoPaste/commit/5c9a17a22ee2f067f8ad1e6d2ff1365243c9b494))
+* Show native Windows shell icons for files and folders in history rows and previews: extract 32×32 icons, cache them per file type in the database and resources folder at capture time so they survive source removal, and rebase them with data folder changes and backup restores ([7fbe0377](https://github.com/ayangweb/EcoPaste/commit/7fbe03778ac81425fddb3f4245b61658de7d60c9))
 
 ### 🐛 Bug Fixes
 

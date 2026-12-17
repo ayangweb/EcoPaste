@@ -22,6 +22,7 @@
 * 为 Windows 新增与 macOS 一致的数据目录操作：打开、更改与恢复默认数据目录，迁移现有数据并重载存储、设置、音效与运行路径，提供确认对话框与进度通知 ([9fa27762](https://github.com/ayangweb/EcoPaste/commit/9fa27762fc9bad48eff3acada288e6259f57496d))
 * 为 Windows 托盘菜单新增检查更新、版本号与重启项，顺序与行为与 macOS 保持一致 ([e7697136](https://github.com/ayangweb/EcoPaste/commit/e769713620bde3c955e1e09e625be44eab03a493))
 * 将 Windows 文件历史行与文件预览与 macOS 对齐：历史行展开最多五个文件条目并显示类型图标与缺失文件样式，预览显示结构化文件列表、类型与大小详情、截断说明以及单张图片预览 ([5c9a17a2](https://github.com/ayangweb/EcoPaste/commit/5c9a17a22ee2f067f8ad1e6d2ff1365243c9b494))
+* 在 Windows 文件历史行与预览中显示系统原生文件与文件夹图标：提取 32×32 图标并在采集时按文件类型缓存到数据库与资源目录，源文件删除后仍可显示，数据目录更改与备份恢复时同步重定位缓存 ([7fbe0377](https://github.com/ayangweb/EcoPaste/commit/7fbe03778ac81425fddb3f4245b61658de7d60c9))
 
 ### 🐛 问题修复
 
