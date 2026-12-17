@@ -91,12 +91,19 @@ func historyRow(cx *core.Scope, item presentation.HistoryRow) core.Node {
 		title = i18n.T(i18n.PanelEmpty)
 	}
 	var leading core.Node
-	if item.Kind == "image" && item.ImagePath != "" {
+	showImage := item.ImagePath != "" && (item.Kind == "image" || (item.Kind == "files" && len(item.Files) == 1))
+	if showImage {
+		placeholderSymbol := kindSymbol(item.Kind, item.SubKind)
+		placeholderTint := kindTint(item.Kind, item.SubKind)
+		if item.Kind == "files" && len(item.Files) == 1 {
+			placeholderSymbol = func() *kubai.Symbol { return fileKindSymbol(item.Files[0]) }
+			placeholderTint = func(bool) core.Color { return colors.Muted() }
+		}
 		leading = ui.Image{
 			Source:      core.ImageSource{URI: fileURI(item.ImagePath)},
 			AspectRatio: 1,
 			Style:       core.Style{Width: core.Pt(36), Height: core.Pt(36), CornerRadius: 8, BorderCurve: core.BorderCurveContinuous, FlexShrink: core.NoShrink},
-			Placeholder: trimmedTile(kubai.Image, orangeTint, dark, 32),
+			Placeholder: trimmedTile(placeholderSymbol, placeholderTint, dark, 32),
 		}
 	} else if item.SourceIconPath != "" {
 		leading = sourceAppIconWell(item.SourceIconPath, kubai.Icon{
@@ -109,31 +116,26 @@ func historyRow(cx *core.Scope, item presentation.HistoryRow) core.Node {
 	}
 
 	var texts []core.Node
-	texts = append(texts, core.Text{
-		Content:  title,
-		MaxLines: 1,
-		Style:    core.Style{FontSize: 13, FontWeight: ui.Medium, Color: colors.Text()},
-	})
-	preview := strings.TrimSpace(item.Preview)
-	if preview == "" {
-		preview = strings.TrimSpace(item.Note)
-	}
-	if preview == "" && item.Kind == "files" && len(item.Files) > 0 {
-		names := make([]string, 0, min(3, len(item.Files)))
-		for i, file := range item.Files {
-			if i == 3 {
-				break
-			}
-			names = append(names, file.Name)
-		}
-		preview = strings.Join(names, i18n.T(i18n.FilesSeparator))
-	}
-	if preview != "" && preview != title {
+	showFileRows := item.Kind == "files" && len(item.Files) > 0 && !showImage
+	if showFileRows {
+		texts = append(texts, historyFileRows(cx, item.Files))
+	} else {
 		texts = append(texts, core.Text{
-			Content:  preview,
-			MaxLines: 2,
-			Style:    core.Style{FontSize: 12, LineHeight: 16, Color: colors.Muted()},
+			Content:  title,
+			MaxLines: 1,
+			Style:    core.Style{FontSize: 13, FontWeight: ui.Medium, Color: colors.Text()},
 		})
+		preview := strings.TrimSpace(item.Preview)
+		if preview == "" {
+			preview = strings.TrimSpace(item.Note)
+		}
+		if preview != "" && preview != title {
+			texts = append(texts, core.Text{
+				Content:  preview,
+				MaxLines: 2,
+				Style:    core.Style{FontSize: 12, LineHeight: 16, Color: colors.Muted()},
+			})
+		}
 	}
 	if detail := strings.TrimSpace(item.Detail); detail != "" {
 		texts = append(texts, core.Text{

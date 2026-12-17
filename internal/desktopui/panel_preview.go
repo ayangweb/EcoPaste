@@ -210,52 +210,22 @@ func previewBody(cx *core.Scope, value presentation.HistoryPreview) core.Node {
 			Placeholder: trimmedTile(kubai.Image, orangeTint, cx.Env().Dark(), 44),
 		})
 	}
-	if value.FileList != nil && len(value.FileList.Files) > 0 {
-		files := make([]core.Node, 0, len(value.FileList.Files))
-		for _, file := range value.FileList.Files {
-			symbol := kubai.File
-			if file.IsDir {
-				symbol = kubai.Folder
-			}
-			tint := blueTint
-			if file.IsDir {
-				tint = amberTint
-			}
-			if file.Missing {
-				symbol = kubai.CircleAlert
-				tint = dangerTint
-			}
-			files = append(files, core.View{
-				Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 9, Padding: core.Symmetric(4, 0)},
-				Children: []core.Node{
-					trimmedTile(symbol, tint, cx.Env().Dark(), 26),
-					core.View{
-						Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 1},
-						Children: []core.Node{
-							core.Text{Content: file.Name, MaxLines: 1, Style: core.Style{FontSize: 12.5, FontWeight: ui.Medium, Color: colors.Text()}},
-							core.Text{Content: file.Path, MaxLines: 1, Style: core.Style{FontSize: 11, Color: colors.Muted()}},
-						},
-					},
-				},
+	if value.Kind == "files" && value.ImagePath == "" && value.FileList != nil && len(value.FileList.Files) > 0 {
+		children = append(children, previewFileList(cx, value.FileList))
+	} else if value.Kind != "files" || (value.ImagePath == "" && (value.FileList == nil || len(value.FileList.Files) == 0)) {
+		body := value.Text
+		if body == "" {
+			body = value.RichText
+		}
+		if body == "" {
+			body = value.RichFormat
+		}
+		if body != "" {
+			children = append(children, core.View{
+				Style:    core.Style{Padding: core.All(10), CornerRadius: 8, Background: colors.Inset()},
+				Children: []core.Node{core.Text{Content: body, Style: core.Style{FontSize: 13, LineHeight: 19, Color: colors.Text()}}},
 			})
 		}
-		children = append(children, core.View{
-			Style:    core.Style{Gap: 4, Padding: core.All(8), CornerRadius: 8, Background: colors.Inset()},
-			Children: files,
-		})
-	}
-	body := value.Text
-	if body == "" {
-		body = value.RichText
-	}
-	if body == "" {
-		body = value.RichFormat
-	}
-	if body != "" {
-		children = append(children, core.View{
-			Style:    core.Style{Padding: core.All(10), CornerRadius: 8, Background: colors.Inset()},
-			Children: []core.Node{core.Text{Content: body, Style: core.Style{FontSize: 13, LineHeight: 19, Color: colors.Text()}}},
-		})
 	}
 	return ui.ScrollView{
 		Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},

@@ -1,0 +1,140 @@
+package desktopui
+
+import (
+	"strings"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+const (
+	maxRowFiles           = 5
+	rowFileIconSize       = 18
+	previewFileIconSize   = 40
+	previewFileRowSpacing = 8
+)
+
+func fileKindSymbol(file presentation.HistoryFile) *kubai.Symbol {
+	switch {
+	case file.IsDir:
+		return kubai.Folder()
+	case file.IsImage:
+		return kubai.Image()
+	default:
+		return kubai.File()
+	}
+}
+
+func fileIconView(cx *core.Scope, file presentation.HistoryFile, size core.Points) core.Node {
+	colors := ui.ColorsOf(cx)
+	fallback := kubai.Icon{Symbol: fileKindSymbol(file), Size: size * 0.86, Color: colors.Muted()}
+	if file.IconPath != "" {
+		return ui.Image{
+			Source:      core.ImageSource{URI: fileURI(file.IconPath)},
+			ResizeMode:  core.Contain,
+			AspectRatio: 1,
+			Style:       core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink},
+			Placeholder: fallback,
+		}
+	}
+	return core.View{
+		Style: core.Style{
+			Width: core.Pt(size), Height: core.Pt(size),
+			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
+		},
+		Children: []core.Node{fallback},
+	}
+}
+
+func fileLabelColor(colors ui.Colors, file presentation.HistoryFile) core.Color {
+	if file.Missing {
+		return colors.Muted()
+	}
+	return colors.Text()
+}
+
+func historyFileRows(cx *core.Scope, files []presentation.HistoryFile) core.Node {
+	colors := ui.ColorsOf(cx)
+	count := min(len(files), maxRowFiles)
+	rows := make([]core.Node, 0, count)
+	for _, file := range files[:count] {
+		decoration := core.TextDecorationNone
+		if file.Missing {
+			decoration = core.TextDecorationLineThrough
+		}
+		rows = append(rows, core.View{
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)},
+			Children: []core.Node{
+				fileIconView(cx, file, rowFileIconSize),
+				core.Text{
+					Content:  file.Name,
+					MaxLines: 1,
+					Style: core.Style{
+						FontSize: 12.5, Color: fileLabelColor(colors, file), TextDecoration: decoration,
+						FlexShrink: core.Shrink(1),
+					},
+				},
+			},
+		})
+	}
+	return core.View{Style: core.Style{Gap: 2, MinWidth: core.Pt(0)}, Children: rows}
+}
+
+func previewFileList(cx *core.Scope, list *presentation.FilePreviewList) core.Node {
+	colors := ui.ColorsOf(cx)
+	children := make([]core.Node, 0, len(list.Files)+1)
+	for _, file := range list.Files {
+		detail := strings.TrimSpace(file.Detail)
+		if detail == "" && file.Missing {
+			detail = i18n.T(i18n.FileMissing)
+		}
+		decoration := core.TextDecorationNone
+		if file.Missing {
+			decoration = core.TextDecorationLineThrough
+		}
+		texts := []core.Node{
+			core.Text{
+				Content:  file.Name,
+				MaxLines: 1,
+				Style: core.Style{
+					FontSize: 13, FontWeight: ui.Medium, Color: fileLabelColor(colors, file), TextDecoration: decoration,
+				},
+			},
+		}
+		if detail != "" {
+			texts = append(texts, core.Text{
+				Content:  detail,
+				MaxLines: 1,
+				Style:    core.Style{FontSize: 11.5, Color: colors.Muted()},
+			})
+		}
+		var row core.Node = core.View{
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, MinHeight: core.Pt(40)},
+			Children: []core.Node{
+				fileIconView(cx, file, previewFileIconSize),
+				core.View{
+					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 1},
+					Children: texts,
+				},
+			},
+		}
+		if file.Path != "" {
+			row = ui.Tooltip{Text: file.Path, Placement: core.PlaceBottom, Trigger: row}
+		}
+		children = append(children, row)
+	}
+	if note := strings.TrimSpace(list.Note); note != "" {
+		children = append(children, core.Text{
+			Content:  note,
+			MaxLines: 2,
+			Style:    core.Style{FontSize: 11.5, LineHeight: 15, Color: colors.Muted()},
+		})
+	}
+	return core.View{
+		Style:    core.Style{Gap: previewFileRowSpacing, Padding: core.All(8), CornerRadius: 8, Background: colors.Inset()},
+		Children: children,
+	}
+}

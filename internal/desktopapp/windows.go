@@ -430,10 +430,46 @@ func (h *windowsHistory) item(entry database.Item, cfg settings.Clipboard) prese
 			row.ImagePath = h.images.OriginPath(entry.Content)
 		}
 	case database.KindFiles:
+		display := historyDisplay(cfg)
 		files := clipboard.DecodeFiles(entry.Content)
-		row.Title = presentation.FileTitle(files, 3)
+		row.Title = presentation.FileTitle(files, display.FileMaxCount)
+		entries := presentation.DescribeFileEntries(files, entry.FileTypes, display.FileMaxCount)
+		row.FileSummary = presentation.FileSummary(entries, len(files))
+		row.Files = make([]presentation.HistoryFile, 0, len(entries))
+		for _, fileEntry := range entries {
+			row.Files = append(row.Files, historyFile(fileEntry, ""))
+		}
+		if len(files) == 1 && len(entries) == 1 && entries[0].IsImage && entries[0].Exists {
+			if width, height, ok := storage.ImagePixelSize(entries[0].Path); ok {
+				row.ImageWidth = width
+				row.ImageHeight = height
+				row.ImagePath = entries[0].Path
+			}
+		}
 	}
 	return row
+}
+
+func historyDisplay(cfg settings.Clipboard) presentation.PanelDisplay {
+	textLines, imageHeight, fileCount := cfg.Display.Density.Metrics()
+	return presentation.PanelDisplay{
+		TextMaxLines:   int(textLines),
+		ImageMaxHeight: int(imageHeight),
+		FileMaxCount:   int(fileCount),
+		ShowOriginal:   cfg.Content.ShowOriginalPreview,
+	}
+}
+
+func historyFile(entry presentation.FileEntry, iconPath string) presentation.HistoryFile {
+	return presentation.HistoryFile{
+		Name:     entry.Name,
+		Path:     entry.Path,
+		Detail:   presentation.FileEntryDetail(entry),
+		IconPath: iconPath,
+		IsDir:    entry.IsDir,
+		IsImage:  entry.IsImage,
+		Missing:  !entry.Exists,
+	}
 }
 
 func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.HistoryPreview, error) {
@@ -453,21 +489,24 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 		preview.Meta = previewMeta(entry, "")
 		preview.ImagePath = h.images.OriginPath(entry.Content)
 	case database.KindFiles:
-		preview.Title = i18n.T(i18n.PreviewTitleFiles)
 		files := clipboard.DecodeFiles(entry.Content)
-		preview.Meta = previewMeta(entry, "")
-		preview.Text = strings.Join(files, "\n")
-		list := &presentation.FilePreviewList{Files: make([]presentation.HistoryFile, 0, len(files))}
-		for _, path := range files {
-			file := presentation.HistoryFile{Name: filepath.Base(path), Path: path}
-			if info, statErr := os.Stat(path); statErr != nil {
-				file.Missing = true
-			} else {
-				file.IsDir = info.IsDir()
-			}
-			list.Files = append(list.Files, file)
+		entries := presentation.DescribeFileEntries(files, entry.FileTypes, presentation.FilePreviewEntryLimit)
+		preview.Title = i18n.T(i18n.PreviewTitleFiles)
+		preview.Meta = previewMeta(entry, presentation.FileSummary(entries, len(files)))
+		preview.Text = presentation.FilePreviewText(entries, len(files))
+		list := &presentation.FilePreviewList{Files: make([]presentation.HistoryFile, 0, len(entries))}
+		for _, fileEntry := range entries {
+			list.Files = append(list.Files, historyFile(fileEntry, ""))
+		}
+		if len(entries) < len(files) {
+			list.Note = i18n.Tf(i18n.FilePreviewTruncated, len(entries), len(files))
 		}
 		preview.FileList = list
+		if len(entries) == 1 && entries[0].IsImage && entries[0].Exists {
+			if _, _, ok := storage.ImagePixelSize(entries[0].Path); ok {
+				preview.ImagePath = entries[0].Path
+			}
+		}
 	default:
 		preview.Title = i18n.T(i18n.PreviewTitleText)
 		preview.Meta = previewMeta(entry, "")
