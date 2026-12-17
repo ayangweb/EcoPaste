@@ -25,6 +25,9 @@ type panelState struct {
 	searchRef        *core.Ref
 	listAreaRef      *core.Ref
 	previewRef       *core.Ref
+	previewImage     *core.Signal[previewImageDimensions]
+	previewViewport  *core.Signal[core.Size]
+	previewReported  core.Size
 	display          *core.Signal[presentation.PanelDisplay]
 	hoveredID        *core.Signal[string]
 	keyHintHeld      *core.Signal[bool]
@@ -51,6 +54,8 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		searchRef:        new(core.Ref),
 		listAreaRef:      new(core.Ref),
 		previewRef:       new(core.Ref),
+		previewImage:     core.NewSignal(cx, previewImageDimensions{}),
+		previewViewport:  core.NewSignal(cx, core.Size{}),
 		display:          core.NewSignal(cx, panelDisplay(model)),
 		hoveredID:        core.NewSignal(cx, ""),
 		keyHintHeld:      core.NewSignal(cx, false),

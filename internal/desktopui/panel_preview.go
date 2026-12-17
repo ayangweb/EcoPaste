@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"math"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -19,6 +20,18 @@ const (
 	previewContentGap     = 10
 	previewTextFontSize   = 13
 	previewTextLineHeight = 19
+
+	previewCardInsetX  = 8
+	previewCardPadding = 14
+	previewCardBorder  = 1
+	previewImageRadius = 8
+	// previewImageMaxWidth and previewImageMaxHeight mirror the macOS preview
+	// popover content area: images shrink to fit, never upscale past their
+	// natural pixel size, and stay centered in the card body. The width removes
+	// the clipboard card border, the preview overlay insets, and the preview
+	// card border and padding that surround the body.
+	previewImageMaxWidth  = panelCardWidth - 2*previewCardBorder - 2*previewCardInsetX - 2*previewCardPadding - 2*previewCardBorder
+	previewImageMaxHeight = 280
 )
 
 func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
@@ -90,7 +103,7 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 						},
 					})
 				}
-				children = append(children, previewBody(cx, value))
+				children = append(children, previewBody(cx, state, value))
 				return previewCard(cx, state, children...)
 			})
 		},
@@ -102,14 +115,14 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 		Style: core.Style{
 			Position:     core.Absolute,
 			Top:          core.Pt(4),
-			Left:         core.Pt(8),
-			Right:        core.Pt(8),
+			Left:         core.Pt(previewCardInsetX),
+			Right:        core.Pt(previewCardInsetX),
 			Bottom:       core.Pt(6),
-			Padding:      core.All(14),
+			Padding:      core.All(previewCardPadding),
 			Gap:          10,
 			CornerRadius: 12,
 			BorderCurve:  core.BorderCurveContinuous,
-			BorderWidth:  1,
+			BorderWidth:  previewCardBorder,
 			MinHeight:    core.Pt(0),
 		},
 		StyleFunc: func() core.Style {
@@ -226,21 +239,32 @@ func previewActions(cx *core.Scope, state *panelState, item presentation.History
 	}
 }
 
-func previewBody(cx *core.Scope, value presentation.HistoryPreview) core.Node {
+type previewImageDimensions struct {
+	Path   string
+	Width  int
+	Height int
+}
+
+// previewImageDisplaySize fits an image inside the preview body the way the
+// macOS popover does: downscale to the available box, never upscale, and keep
+// the natural pixel aspect ratio.
+func previewImageDisplaySize(width, height, maxWidth, maxHeight float64) (float64, float64) {
+	if width <= 0 || height <= 0 {
+		return 0, 0
+	}
+	scale := math.Min(1, math.Min(maxWidth/width, maxHeight/height))
+	return width * scale, height * scale
+}
+
+func previewBody(cx *core.Scope, state *panelState, value presentation.HistoryPreview) core.Node {
+	if value.ImagePath != "" {
+		return previewImage(cx, state, value.ImagePath)
+	}
 	colors := ui.ColorsOf(cx)
 	var children []core.Node
-	if value.ImagePath != "" {
-		children = append(children, ui.Image{
-			Source:      core.ImageSource{URI: fileURI(value.ImagePath)},
-			ResizeMode:  core.Contain,
-			AspectRatio: 1.5,
-			Style:       core.Style{Width: core.Pct(100), CornerRadius: 8, MaxHeight: core.Pt(220)},
-			Placeholder: trimmedTile(kubai.Image, orangeTint, cx.Env().Dark(), 44),
-		})
-	}
-	if value.Kind == "files" && value.ImagePath == "" && value.FileList != nil && len(value.FileList.Files) > 0 {
+	if value.Kind == "files" && value.FileList != nil && len(value.FileList.Files) > 0 {
 		children = append(children, previewFileList(cx, value.FileList))
-	} else if value.Kind != "files" || (value.ImagePath == "" && (value.FileList == nil || len(value.FileList.Files) == 0)) {
+	} else {
 		body := value.Text
 		if body == "" {
 			body = value.RichText
@@ -260,6 +284,86 @@ func previewBody(cx *core.Scope, value presentation.HistoryPreview) core.Node {
 		Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
 		Children: []core.Node{core.View{Style: core.Style{Gap: previewContentGap}, Children: children}},
 	}
+}
+
+func previewImage(cx *core.Scope, state *panelState, path string) core.Node {
+	maxWidth, maxHeight := float64(previewImageMaxWidth), float64(previewImageMaxHeight)
+	if viewport := state.previewViewport.Get(); viewport.Width > 0 && viewport.Height > 0 {
+		maxWidth = math.Min(maxWidth, float64(viewport.Width))
+		maxHeight = float64(viewport.Height)
+	}
+	width, height := previewImageDisplaySize(maxWidth, maxWidth/1.5, maxWidth, maxHeight)
+	loaded := state.previewImage.Get()
+	if loaded.Path == path && loaded.Width > 0 && loaded.Height > 0 {
+		width, height = previewImageDisplaySize(
+			float64(loaded.Width), float64(loaded.Height), maxWidth, maxHeight,
+		)
+	}
+	return core.View{
+		TestID: "history-preview-image-viewport",
+		Style: core.Style{
+			FlexGrow:       1,
+			Width:          core.Pct(100),
+			MinHeight:      core.Pt(0),
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifyCenter,
+		},
+		OnLayout: func(bounds core.Bounds) { state.reportPreviewViewport(bounds.Size) },
+		Children: []core.Node{core.View{
+			TestID: "history-preview-image-box",
+			Style: core.Style{
+				Width:      core.Pt(core.Points(width)),
+				Height:     core.Pt(core.Points(height)),
+				FlexShrink: core.NoShrink,
+			},
+			Children: []core.Node{ui.Image{
+				Source:      core.ImageSource{URI: fileURI(path)},
+				ResizeMode:  core.Contain,
+				AspectRatio: float32(width / height),
+				TestID:      "history-preview-image",
+				OnLoad: func(pixels core.Size) {
+					if pixels.Width <= 0 || pixels.Height <= 0 {
+						return
+					}
+					dimensions := previewImageDimensions{
+						Path:   path,
+						Width:  int(math.Round(float64(pixels.Width))),
+						Height: int(math.Round(float64(pixels.Height))),
+					}
+					if state.previewImage.Get() != dimensions {
+						state.previewImage.Set(dimensions)
+					}
+				},
+				Style: core.Style{
+					Width:        core.Pct(100),
+					Height:       core.Pct(100),
+					CornerRadius: previewImageRadius,
+					BorderCurve:  core.BorderCurveContinuous,
+				},
+				Placeholder: trimmedTile(kubai.Image, orangeTint, cx.Env().Dark(), 44),
+			}},
+		}},
+	}
+}
+
+// reportPreviewViewport lets an image preview scale to the current body area
+// like the macOS popover, so wrapped actions or a notice never clip it.
+func (s *panelState) reportPreviewViewport(size core.Size) {
+	width := core.Points(math.Round(float64(size.Width)))
+	height := core.Points(math.Round(float64(size.Height)))
+	if width <= 0 || height <= 0 {
+		return
+	}
+	next := core.Size{Width: width, Height: height}
+	if next == s.previewReported {
+		return
+	}
+	s.previewReported = next
+	s.scope.Post(func() {
+		if s.previewViewport.Get() != next {
+			s.previewViewport.Set(next)
+		}
+	})
 }
 
 func panelFooter(cx *core.Scope, state *panelState) core.Node {
