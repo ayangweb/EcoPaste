@@ -16,6 +16,7 @@
 * Run the Windows history cleanup loop to enforce retention, item-count and storage limits at startup, on settings changes and periodically, refreshing the panel after removed items ([dc1c552b](https://github.com/ayangweb/EcoPaste/commit/dc1c552b450f90637148b8e756b660cba1ddde9d))
 * Add macOS-matching source app rules to the Windows clipboard settings page: list running and configured apps, combine capture, paste, sensitive-content and shortcut rules in a per-app popover, and apply them to capture, plain-text paste and the panel shortcut ([b56c7e35](https://github.com/ayangweb/EcoPaste/commit/b56c7e35f600e3c5317239c5ea3e229d7886f933))
 * Align the Windows settings About page with macOS: show the app icon and title above a rounded info card with version and update checks, GitHub source and issue links, a clipboard-safe diagnostics report and an Open Log Folder action ([2fea26ec](https://github.com/ayangweb/EcoPaste/commit/2fea26ec189f93ec504969f429c45bfb96f7838d))
+* Add macOS-matching sound settings and real sound playback on Windows: configure copy and paste sounds with Tap, Water Drop or Chime presets, import, replace or remove custom audio files and preview selections, with sounds triggered only after successful clipboard capture, copy and paste actions ([1ca4d9cc](https://github.com/ayangweb/EcoPaste/commit/1ca4d9ccf00dbe86840d3e2f7076bc6b354ea2c4))
 
 ### 🐛 Bug Fixes
 
