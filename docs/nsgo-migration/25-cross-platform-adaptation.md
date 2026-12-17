@@ -49,7 +49,7 @@
 
 ### 3.1 结构
 
-```text
+``text
 cmd/ecopaste/
   main_darwin.go        # macOS 现有入口（AppKit 组件）
   main_desktop.go       # Windows/Linux 共用入口，启动 internal/desktopapp
@@ -73,7 +73,7 @@ internal/desktopapp/    # Windows/Linux 共用装配与平台实现注入
   windows_icons.go      # Windows 来源应用图标缓存（按 exe 路径提取并写入 AppIconStore）
 internal/native/windows/ # Windows 原生叶子层（同步剪贴板、粘贴注入、前台应用与图标提取）
 internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
-```
+``
 
 ### 3.2 UI 复用约束
 
@@ -175,3 +175,4 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 - **2026-12-17 · 胶囊栏独立浮条层级对齐 macOS（UI 视觉模块）**：对照 macOS 双窗口结构（420×560 主面板卡片 + 独立 420×42 分类子窗口 + 10pt 间距），Windows 原先把胶囊栏内嵌在主卡片顶部并加底部分隔线，与截图观感不一致。`internal/desktopui/panel.go` 改为纵向根布局：`panel-capsule-rail` 独立浮条（高 42、圆角 21、1pt 边框、`panelCapsuleRailSurface` 在深色/浅色下分别以文字色 6%/4.5% 混入 `Surface` 抬亮、轻阴影、保留 `WindowDragOn`），间隔 10pt 后为 `panel-card`（圆角 16、FlexGrow 撑满剩余空间，原边框/阴影/内部布局不变）；`internal/desktopapp/run.go` 将 `panelHeight` 576→628 以保持主卡片 420×560。新增 `panel_chrome_test.go` 的 `TestPanelCapsuleRailFloatsAboveCard` 覆盖浮条高度/宽度与间隙；`task verify` 通过，`task build-dev` 后 Windows 真机深色面板（654×942 即 436×628 @150%）截图确认浮条独立、间距 10pt、主卡片高度不变且拖拽区域保留。截图仅存本地会话工作区不入库。
 - **2026-12-17 · 覆盖式滚动条对齐 macOS（UI 视觉模块）**：对照 macOS 截图与系统行为，列表滚动指示条平时隐藏、滚动时以覆盖方式出现；NSGo Windows 默认滚动条常驻高亮，在深色面板右侧形成刺眼的白色粗竖条并占用列表宽度。共享 `internal/desktopui/panel.go` 的 `ClipboardPanel` 与 `settings.go` 的 `SettingsWindow` 根视图接入 NSGo 官方 `base.SetScrollbarTheme(cx, ui.ScrollbarTheme(cx))`，复用 `ui.ScrollbarTheme` 内置的覆盖式胶囊拇指（文字色 30%/悬停 45%/拖动 55%，10pt 轨道 4pt 拇指，滚动淡入 120ms、停止 800ms 后 240ms 淡出），不新增自研滚动逻辑；面板列表、设置页与多行输入框统一生效。`task verify` 通过，`task build-dev` 后 Windows 真机深色面板截图确认默认无常驻滚动条，内容不会被白色滑块遮挡。截图仅存本地会话工作区不入库。
 - **2026-12-17 · 历史行选中态底色对齐 macOS（UI 视觉模块）**：对照 macOS `table_row_draw.go` 的 `historyRowSelectionColor`（`NSColor.selectedContentBackgroundColor`）与截图，macOS 选区蓝为默认 sRGB 浅色 `#0064E1` / 深色 `#0059D1`（截图原始像素 `#2458CA` 为 Display P3 表示下的同色），而共享 `historyRowStyle` 原先使用 NSGo 强调填充 `p.AccentFill`（`#007AFF` / `#0A84FF`），明显更亮更偏青。`internal/desktopui/panel_list.go` 新增 `historyRowSelectionColor(dark)` 与 `historyRowSelectionLightHex` / `historyRowSelectionDarkHex` 常量用于选中态背景，白色 `OnAccent` 选中文字与强调色焦点描边保持不变；`panel_row_style_test.go` 更新为断言浅/深色选中背景为 macOS 选区色。`task verify` 通过，`task build-dev` 后 Windows 真机深色面板截图采样选中行中心像素为 `(0, 89, 209)` 即 `#0059D1`。截图仅存本地会话工作区不入库。
+- **2026-12-17 · 深色面板表面明度对齐 macOS 磨砂玻璃（UI 视觉模块）**：对照用户提供的 Windows 与 macOS 深色截图，Windows 面板主卡片使用 NSGo 不透明 `Surface`（`#292929`），整体明显暗于 macOS 磨砂玻璃材质（截图主卡片约 `#515458`、胶囊浮条略亮）。Windows 透明面板在不引入桌面模糊的前提下直接改透明会透出杂色，因此 `internal/desktopui/panel.go` 新增 `panelCardSurface` / `panelCapsuleRailSurface`：深色以 `ui.Mix(p.Surface, p.Text, 0.17)` 作为主卡片底色、以 0.20 混入作为浮条底色，保持浮条比主卡片略亮一阶，浅色主卡片保持纯白、浮条维持 4.5% 文字色混入；行卡片 6% 文字色叠层、选中胶囊 18% 白色叠层、搜索占位与底部计数在新底色上自然形成接近 macOS 截图的明度层次。新增 `panel_chrome_test.go` 的 `TestPanelGlassSurfaceLiftMatchesMacOS` 覆盖深浅色取值。`task verify` 通过，`task build-dev` 后 Windows 真机深色面板截图确认整体表面、行卡片与选中胶囊层次与 macOS 截图一致。截图仅存本地会话工作区不入库。

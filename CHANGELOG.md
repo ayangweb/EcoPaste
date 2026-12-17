@@ -49,6 +49,7 @@
 * Use macOS-style overlay scrollbars on Windows and Linux so panel lists, settings pages and multiline inputs show a soft fading capsule thumb only while scrolling instead of a pinned bright bar ([ce568a5a](https://github.com/ayangweb/EcoPaste/commit/ce568a5ab9f68fe22484b9252089071d5f43cbbd))
 * Use the macOS selected-content background for selected history rows on Windows and Linux (#0064E1 light, #0059D1 dark) instead of the brighter accent fill ([ca43f201](https://github.com/ayangweb/EcoPaste/commit/ca43f201ff2048bdbb21ba6c8b776516a025d1f7))
 * Align the Windows and Linux settings tab bar with the app theme: draw the selected tab tint, active and idle icon and label colors, and the bottom divider from the NSGo theme palette instead of fixed blue and gray values ([6b4bae4f](https://github.com/ayangweb/EcoPaste/commit/6b4bae4f74b3c9da7505d1842dc8fdbbe2a69fe7))
+* Lift the dark Windows and Linux panel and capsule rail surfaces toward the macOS frosted-glass brightness while keeping light appearance white, so cards, capsule fills, search and footer text match the macOS screenshot hierarchy ([3f43bd6e](https://github.com/ayangweb/EcoPaste/commit/3f43bd6edf809e434471ac043ed4926ba76ff092))
 
 ### 🐛 Bug Fixes
 
