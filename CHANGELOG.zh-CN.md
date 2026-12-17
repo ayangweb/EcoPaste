@@ -47,6 +47,7 @@
 * 将 Windows 与 Linux 历史列表间距节奏与 macOS 对齐：历史卡片间距由 2pt 增至 10pt，对应 macOS 表格的单元间距与行卡片内缩留白 ([881f298e](https://github.com/ayangweb/EcoPaste/commit/881f298ef7504bb567defe4703e2d44656a57114))
 * 将 Windows 与 Linux 胶囊栏改为浮在主面板卡片上方的独立 42pt 圆角浮条，保留 10pt 间距与轻微浮层阴影，面板窗口高度随之调整为 436×628 以保持主卡片 420×560 高度 ([55131203](https://github.com/ayangweb/EcoPaste/commit/551312033b947c16b9953e2f496020fa1e2ce9d6))
 * 将 Windows 与 Linux 滚动条改为 macOS 风格的覆盖式滚动条：面板列表、设置页与多行输入框只在滚动时淡入显示柔和胶囊滑块，不再常驻高亮滚动条 ([ce568a5a](https://github.com/ayangweb/EcoPaste/commit/ce568a5ab9f68fe22484b9252089071d5f43cbbd))
+* 将 Windows 与 Linux 历史行选中底色改为 macOS 选区底色（浅色 `#0064E1` / 深色 `#0059D1`），替代更亮更饱和的强调色填充 ([ca43f201](https://github.com/ayangweb/EcoPaste/commit/ca43f201ff2048bdbb21ba6c8b776516a025d1f7))
 * 将 Windows 与 Linux 设置窗口标签栏颜色改为跟随应用主题：选中标签底色、激活与未激活的图标和文字颜色以及底部分隔线均取自 NSGo 主题色板，替换原先写死的蓝色与灰色值 ([6b4bae4f](https://github.com/ayangweb/EcoPaste/commit/6b4bae4f74b3c9da7505d1842dc8fdbbe2a69fe7))
 
 ### 🐛 问题修复

@@ -47,6 +47,7 @@
 * Match the macOS history list rhythm on Windows and Linux by widening the gap between history cards from 2pt to 10pt, mirroring the macOS table's intercell spacing plus row insets ([881f298e](https://github.com/ayangweb/EcoPaste/commit/881f298ef7504bb567defe4703e2d44656a57114))
 * Float the Windows and Linux capsule bar above the main panel card as its own 42pt rounded surface with a 10pt gap and subtle lift, extending the panel frame to 436×628 so the main card keeps its 420×560 height ([55131203](https://github.com/ayangweb/EcoPaste/commit/551312033b947c16b9953e2f496020fa1e2ce9d6))
 * Use macOS-style overlay scrollbars on Windows and Linux so panel lists, settings pages and multiline inputs show a soft fading capsule thumb only while scrolling instead of a pinned bright bar ([ce568a5a](https://github.com/ayangweb/EcoPaste/commit/ce568a5ab9f68fe22484b9252089071d5f43cbbd))
+* Use the macOS selected-content background for selected history rows on Windows and Linux (#0064E1 light, #0059D1 dark) instead of the brighter accent fill ([ca43f201](https://github.com/ayangweb/EcoPaste/commit/ca43f201ff2048bdbb21ba6c8b776516a025d1f7))
 * Align the Windows and Linux settings tab bar with the app theme: draw the selected tab tint, active and idle icon and label colors, and the bottom divider from the NSGo theme palette instead of fixed blue and gray values ([6b4bae4f](https://github.com/ayangweb/EcoPaste/commit/6b4bae4f74b3c9da7505d1842dc8fdbbe2a69fe7))
 
 ### 🐛 Bug Fixes
