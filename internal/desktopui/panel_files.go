@@ -61,8 +61,7 @@ func fileLabelColor(colors ui.Colors, file presentation.HistoryFile) core.Color 
 	return colors.Text()
 }
 
-func historyFileRows(cx *core.Scope, files []presentation.HistoryFile) core.Node {
-	colors := ui.ColorsOf(cx)
+func historyFileRows(cx *core.Scope, state *panelState, itemID string, files []presentation.HistoryFile) core.Node {
 	count := min(len(files), maxRowFiles)
 	rows := make([]core.Node, 0, count)
 	for _, file := range files[:count] {
@@ -70,6 +69,7 @@ func historyFileRows(cx *core.Scope, files []presentation.HistoryFile) core.Node
 		if file.Missing {
 			decoration = core.TextDecorationLineThrough
 		}
+		missing := file.Missing
 		rows = append(rows, core.View{
 			Style: core.Style{
 				Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6,
@@ -81,9 +81,15 @@ func historyFileRows(cx *core.Scope, files []presentation.HistoryFile) core.Node
 					Content:  file.Name,
 					MaxLines: 1,
 					Style: core.Style{
-						FontSize: 12, LineHeight: 15, Color: fileLabelColor(colors, file),
+						FontSize: 12, LineHeight: 15,
 						TextDecoration: decoration, FlexShrink: core.Shrink(1),
 					},
+					StyleFunc: historyRowInkStyle(cx, state, itemID, func(p historyRowPalette) core.Color {
+						if missing {
+							return p.missingFile
+						}
+						return p.file
+					}),
 				},
 			},
 		})

@@ -63,6 +63,36 @@ func historyRowContentWidth() float64 {
 		historyRowTrailingInset - historyRowIconSize - historyRowIconGap
 }
 
+// historyRowPalette mirrors macOS historyRowTextColors: the selected card
+// switches to the alternate selection ink, with 0.9/0.82 secondary tints.
+type historyRowPalette struct {
+	title, preview, detail, file, missingFile core.Color
+}
+
+func historyRowPaletteFor(colors ui.Colors, selected bool) historyRowPalette {
+	if selected {
+		base := colors.OnAccent()
+		return historyRowPalette{
+			title: base, preview: ui.Alpha(base, 0.9), detail: ui.Alpha(base, 0.82),
+			file: base, missingFile: base,
+		}
+	}
+	return historyRowPalette{
+		title: colors.Text(), preview: colors.Muted(), detail: colors.Faint(),
+		file: colors.Text(), missingFile: colors.Muted(),
+	}
+}
+
+// historyRowInkStyle keeps a text node's ink in step with the list selection
+// without rebuilding the row card.
+func historyRowInkStyle(cx *core.Scope, state *panelState, id string, pick func(historyRowPalette) core.Color) func() core.Style {
+	colors := ui.ColorsOf(cx)
+	return func() core.Style {
+		selected := state.selectedID.Get() == id
+		return core.Style{Color: pick(historyRowPaletteFor(colors, selected))}
+	}
+}
+
 // historyRowPressable owns left clicks and hover tracking so single and double
 // click actions can follow the configured behavior without the list also
 // opening the preview.
@@ -170,9 +200,10 @@ func historyRowColumn(cx *core.Scope, state *panelState, item presentation.Histo
 	children := []core.Node{historyRowContentBlock(cx, state, item, display)}
 	if detail := strings.TrimSpace(item.Detail); detail != "" {
 		children = append(children, core.Text{
-			Content:  detail,
-			MaxLines: 1,
-			Style:    core.Style{FontSize: 11, LineHeight: 14, Color: ui.ColorsOf(cx).Faint()},
+			Content:   detail,
+			MaxLines:  1,
+			Style:     core.Style{FontSize: 11, LineHeight: 14},
+			StyleFunc: historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.detail }),
 		})
 	}
 	return children
@@ -182,18 +213,18 @@ func historyRowColumn(cx *core.Scope, state *panelState, item presentation.Histo
 // hovered, mirroring the macOS hover reveal, without remounting the row card.
 func historyRowContentBlock(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
 	if strings.TrimSpace(item.Note) == "" || !display.ShowOriginal {
-		return historyRowContent(cx, item, display, false)
+		return historyRowContent(cx, state, item, display, false)
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		return historyRowContent(cx, item, display, state.hoveredID.Get() == item.ID)
+		return historyRowContent(cx, state, item, display, state.hoveredID.Get() == item.ID)
 	})
 }
 
-func historyRowContent(cx *core.Scope, item presentation.HistoryRow, display presentation.PanelDisplay, reveal bool) core.Node {
+func historyRowContent(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, reveal bool) core.Node {
 	note := strings.TrimSpace(item.Note)
 	noteMode := note != "" && display.ShowOriginal && !reveal
 	if noteMode {
-		return historyRowNote(cx, item, display)
+		return historyRowNote(cx, state, item, display)
 	}
 	if item.ImagePath != "" && (item.Kind == "image" || item.Kind == "files") {
 		return historyRowImage(cx, item, display)
@@ -207,39 +238,36 @@ func historyRowContent(cx *core.Scope, item presentation.HistoryRow, display pre
 		if len(files) > limit {
 			files = files[:limit]
 		}
-		return historyFileRows(cx, files)
+		return historyFileRows(cx, state, item.ID, files)
 	}
 	if note != "" && !(display.ShowOriginal && reveal) {
-		return historyRowNote(cx, item, display)
+		return historyRowNote(cx, state, item, display)
 	}
-	return historyRowText(cx, item, display)
+	return historyRowText(cx, state, item, display)
 }
 
-func historyRowTitleStyle(cx *core.Scope, kind string) core.Style {
+func historyRowTitleStyle(kind string) core.Style {
 	weight := ui.Semibold
 	if kind == "text" {
 		weight = ui.Regular
 	}
-	return core.Style{
-		FontSize: 13, LineHeight: 16, FontWeight: weight,
-		Color: ui.ColorsOf(cx).Text(),
-	}
+	return core.Style{FontSize: 13, LineHeight: 16, FontWeight: weight}
 }
 
-func historyRowNote(cx *core.Scope, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
+func historyRowNote(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
 	title := i18n.T(i18n.NoteDetailPrefix) + strings.TrimSpace(item.Note)
 	return core.View{
 		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 		Children: []core.Node{core.Text{
-			Content:  title,
-			MaxLines: max(display.TextMaxLines, 1),
-			Style:    historyRowTitleStyle(cx, item.Kind),
+			Content:   title,
+			MaxLines:  max(display.TextMaxLines, 1),
+			Style:     historyRowTitleStyle(item.Kind),
+			StyleFunc: historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.title }),
 		}},
 	}
 }
 
-func historyRowText(cx *core.Scope, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
-	colors := ui.ColorsOf(cx)
+func historyRowText(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
 	title := strings.TrimSpace(item.Title)
 	if title == "" {
 		title = i18n.T(i18n.PanelEmpty)
@@ -251,11 +279,13 @@ func historyRowText(cx *core.Scope, item presentation.HistoryRow, display presen
 	} else {
 		preview = ""
 	}
-	titleStyle := historyRowTitleStyle(cx, item.Kind)
+	titleStyle := historyRowTitleStyle(item.Kind)
+	titleInk := historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.title })
 	var titleNode core.Node = core.Text{
-		Content:  title,
-		MaxLines: titleMax,
-		Style:    titleStyle,
+		Content:   title,
+		MaxLines:  titleMax,
+		Style:     titleStyle,
+		StyleFunc: titleInk,
 	}
 	if swatch, ok := historyRowSwatchFor(item); ok {
 		titleStyle.FlexGrow = 1
@@ -268,16 +298,17 @@ func historyRowText(cx *core.Scope, item presentation.HistoryRow, display presen
 			},
 			Children: []core.Node{
 				historyRowColorSwatch(cx, item.ID, swatch),
-				core.Text{Content: title, MaxLines: titleMax, Style: titleStyle},
+				core.Text{Content: title, MaxLines: titleMax, Style: titleStyle, StyleFunc: titleInk},
 			},
 		}
 	}
 	texts := []core.Node{titleNode}
 	if preview != "" {
 		texts = append(texts, core.Text{
-			Content:  preview,
-			MaxLines: min(display.TextMaxLines-1, 4),
-			Style:    core.Style{FontSize: 12, LineHeight: 15, Color: colors.Muted()},
+			Content:   preview,
+			MaxLines:  min(display.TextMaxLines-1, 4),
+			Style:     core.Style{FontSize: 12, LineHeight: 15},
+			StyleFunc: historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.preview }),
 		})
 	}
 	return core.View{

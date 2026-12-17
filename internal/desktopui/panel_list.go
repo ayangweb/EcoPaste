@@ -21,6 +21,31 @@ func panelListArea(cx *core.Scope, state *panelState) core.Node {
 	}
 }
 
+// historyRowStyle mirrors macOS drawHistoryRowCard: every row sits on a
+// barely-there card fill that lifts on hover, and the selected row takes the
+// emphasized selection fill with the alternate selection ink.
+func historyRowStyle(p ui.Palette, dark bool) core.Style {
+	idle := ui.Alpha(p.Text, 0.04)
+	hover := ui.Alpha(p.Text, 0.09)
+	if dark {
+		idle = ui.Alpha(p.Text, 0.06)
+		hover = ui.Alpha(p.Text, 0.12)
+	}
+	return core.Style{
+		MinHeight: core.Pt(historyRowMinHeight),
+		Padding: core.Edges{
+			Left: historyRowLeadingInset, Right: historyRowTrailingInset, Top: 8, Bottom: 8,
+		},
+		Gap:          historyRowIconGap,
+		CornerRadius: historyRowRadius,
+		BorderCurve:  core.BorderCurveContinuous,
+		Background:   idle,
+		Hover:        &core.Style{Background: hover},
+		Selected:     &core.Style{Background: p.AccentFill, Color: p.OnAccent},
+		Focus:        &core.Style{OutlineWidth: 2, OutlineColor: p.Accent, OutlineOffset: -2},
+	}
+}
+
 func panelList(cx *core.Scope, state *panelState) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		rows := state.rows.Get()
@@ -69,19 +94,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 				Padding: core.Edges{Left: historyListPaddingX, Right: historyListPaddingX, Top: 4, Bottom: 8},
 			},
 			RowStyleFunc: func() core.Style {
-				c := ui.ColorsOf(cx).Now()
-				return core.Style{
-					MinHeight: core.Pt(historyRowMinHeight),
-					Padding: core.Edges{
-						Left: historyRowLeadingInset, Right: historyRowTrailingInset, Top: 8, Bottom: 8,
-					},
-					Gap:          historyRowIconGap,
-					CornerRadius: historyRowRadius,
-					BorderCurve:  core.BorderCurveContinuous,
-					Hover:        &core.Style{Background: ui.Alpha(c.Text, 0.045)},
-					Selected:     &core.Style{Background: ui.Alpha(c.Accent, 0.14)},
-					Focus:        &core.Style{OutlineWidth: 2, OutlineColor: c.Accent, OutlineOffset: -2},
-				}
+				return historyRowStyle(ui.ColorsOf(cx).Now(), cx.Dark())
 			},
 		}
 		return core.View{
