@@ -505,7 +505,10 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 		payload Payload
 	}{
 		{name: "text", payload: Payload{Text: "round trip"}},
+		{name: "whitespace", payload: Payload{Text: " \n\t\r\n "}},
+		{name: "padded text", payload: Payload{Text: " \nround trip\t "}},
 		{name: "rich text", payload: Payload{Text: "rich text", HTML: "<b>rich text</b>"}},
+		{name: "rich whitespace", payload: Payload{Text: " \n\t ", HTML: "<pre> \n\t </pre>"}},
 		{name: "files", payload: Payload{Files: []string{"/tmp/a", "/tmp/b"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -515,9 +518,9 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 			writer := &fakeWriter{}
 			svc.Writer = writer
 			ctx := context.Background()
-			id, _, err := svc.Capture(ctx, tc.payload, SourceApp{})
-			if err != nil {
-				t.Fatal(err)
+			id, changed, err := svc.Capture(ctx, tc.payload, SourceApp{})
+			if err != nil || !changed {
+				t.Fatalf("capture changed=%t err=%v", changed, err)
 			}
 			item, err := db.FindByID(ctx, id)
 			if err != nil {

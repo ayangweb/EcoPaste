@@ -109,8 +109,8 @@ func TestBuildItemSecretPolicyAcrossRepresentations(t *testing.T) {
 					if item.SourceAppID == nil || *item.SourceAppID != source.ID {
 						t.Fatal("selected representation lost its source")
 					}
-					if item.Kind == database.KindText && (item.SearchText == nil || *item.SearchText != strings.TrimSpace(payload.Text)) {
-						t.Fatal("text representation lost its trimmed plain fallback")
+					if item.Kind == database.KindText && (item.SearchText == nil || *item.SearchText != payload.Text) {
+						t.Fatal("text representation lost its original plain fallback")
 					}
 				})
 			}
