@@ -45,6 +45,8 @@ type panelState struct {
 	pendingClick     *time.Timer
 	pendingClickID   string
 	pendingPaste     bool
+	panelFade        *core.AnimatedValue
+	panelFadeStyle   *core.AnimatedStyle
 }
 
 func newPanelState(cx *core.Scope, model Model) *panelState {
@@ -52,10 +54,13 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	if pinned == nil {
 		pinned = core.NewSignal(cx, false)
 	}
+	fade := core.NewAnimatedValue(cx, 0)
 	return &panelState{
 		historyState:     newHistoryState(cx, model.History),
 		scope:            cx,
 		model:            model,
+		panelFade:        fade,
+		panelFadeStyle:   &core.AnimatedStyle{Opacity: fade},
 		previewOpen:      core.NewSignal(cx, false),
 		filterMenuOpen:   core.NewSignal(cx, false),
 		shortcutHelpOpen: core.NewSignal(cx, false),
@@ -230,6 +235,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			case core.LifecycleActive:
 				if !focused {
 					focused = true
+					state.startPanelFadeIn(cx)
 					state.refreshDisplay()
 					state.openPanel()
 					state.startKeyHintPolling(cx)
@@ -305,12 +311,14 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			},
 		}
 		return core.View{
+			TestID: "panel-root",
 			Style: core.Style{
 				Width:     core.Pct(100),
 				Height:    core.Pct(100),
 				Padding:   core.All(8),
 				Direction: core.Column,
 				Gap:       panelCapsuleSurfaceGap,
+				Animated:  state.panelFadeStyle,
 			},
 			Children: []core.Node{rail, card},
 		}
