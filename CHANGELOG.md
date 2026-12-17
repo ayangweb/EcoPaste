@@ -53,6 +53,7 @@
 
 ### 🐛 Bug Fixes
 
+* Simplify the Windows and Linux settings window like macOS: remove the decorative per-row Kubai icons and button icons so card rows lead with their title and action buttons show text only, keeping icons on the tab bar, About rows and source app rows ([388d9dc2](https://github.com/ayangweb/EcoPaste/commit/388d9dc28f0f1eac212c09d7c0765dd6fc904a4d))
 * Remove the dark inset well behind the Windows and Linux settings About app icon so the icon renders directly like the macOS about panel ([71b7f857](https://github.com/ayangweb/EcoPaste/commit/71b7f8577539fd5663c2fece185835baa02ac7f7))
 * Size the Windows and Linux preview card to its content between 92 and 460 points like the macOS preview popover instead of stretching it across the whole history list ([f87c569d](https://github.com/ayangweb/EcoPaste/commit/f87c569d01258c781062c55ec4339083c26aee67))
 * Resize the Windows settings window through the active page's window scope so it follows each tab's content height like macOS instead of staying at its initial height ([7a9f243d](https://github.com/ayangweb/EcoPaste/commit/7a9f243d0b3785319a86c1605ae0fd5956518d50))
