@@ -6,18 +6,24 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/native/windows"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
 const historyCleanupInterval = 15 * time.Minute
+
+// sendPaste is the native keystroke injection used after hiding the panel;
+// tests replace it to verify paste-sound timing without sending input.
+var sendPaste = windows.SendPaste
 
 // windowsClipboardSource adapts Win32 clipboard snapshots to the shared
 // clipboard package.
@@ -66,6 +72,7 @@ type windowsClipboardRuntime struct {
 	watcher *clipboard.Watcher
 	store   *settings.Store
 	changed chan struct{}
+	sounds  atomic.Pointer[windowsSounds]
 
 	cancel      context.CancelFunc
 	done        <-chan struct{}
@@ -118,6 +125,21 @@ func (r *windowsClipboardRuntime) signal() {
 	}
 }
 
+func (r *windowsClipboardRuntime) setSounds(sounds *windowsSounds) {
+	if r != nil {
+		r.sounds.Store(sounds)
+	}
+}
+
+func (r *windowsClipboardRuntime) triggerSound(event sound.Event) {
+	if r == nil {
+		return
+	}
+	if sounds := r.sounds.Load(); sounds != nil {
+		sounds.trigger(event)
+	}
+}
+
 func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
 	_, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
 	if err != nil {
@@ -127,6 +149,7 @@ func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard
 	if !captured {
 		return
 	}
+	r.triggerSound(sound.Copy)
 	// Favorites and explicit sorts refresh on deduplication; newest-first
 	// lists do not move when an existing row is reused.
 	sortOrder := r.store.Snapshot().Clipboard.Content.Sort
@@ -137,15 +160,19 @@ func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard
 
 // hideAndPaste hides the panel so Windows returns focus to the previous
 // application, then injects Ctrl+V after the focus transition settles.
-func hideAndPaste(app *core.Scope, hide func()) {
+func hideAndPaste(app *core.Scope, hide func(), pasted func()) {
 	app.Post(func() {
 		if hide != nil {
 			hide()
 		}
 		go func() {
 			time.Sleep(120 * time.Millisecond)
-			if err := windows.SendPaste(); err != nil {
+			if err := sendPaste(); err != nil {
 				slog.Error("paste into foreground app", "module", "desktopapp.clipboard", "error", err)
+				return
+			}
+			if pasted != nil {
+				pasted()
 			}
 		}()
 	})

@@ -73,7 +73,11 @@ func (s *settingsState) apply(path string, value any) {
 		s.post(func() {
 			if err != nil {
 				slog.Error("apply desktop setting", "module", "desktopui.settings", "setting", path, "error", err)
-				s.failure.Set(i18n.T(i18n.NoticeSettingsFailed))
+				message := i18n.T(i18n.NoticeSettingsFailed)
+				if _, _, ok := presentation.SoundCommand(path); ok && err.Error() != "" {
+					message = err.Error()
+				}
+				s.failure.Set(message)
 				s.values.Set(s.model.Load())
 				return
 			}
@@ -166,6 +170,9 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 			}
 		}
 	}
+	if event, command, ok := presentation.SoundCommand(path); ok {
+		return applySoundSettingValue(v, event, command, value)
+	}
 	return v
 }
 
@@ -257,7 +264,8 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			case "clipboard":
 				children = append(children, clipboardSettings(cx, state, values, output, dark, disabled, apply)...)
 			case "interaction":
-				children = append(children, interactionSettings(values, output, dark, disabled, apply)...)
+				children = append(children, interactionSettings(cx, state, values, output, dark, disabled, apply)...)
+				children = append(children, interactionSoundSettings(cx, state, values, dark, disabled, apply)...)
 			case "data":
 				children = append(children, dataSettings(cx, values, output, dark, disabled, apply, func() { state.openDataDir() })...)
 			case "about":
@@ -688,7 +696,7 @@ func gbLabel(gb uint32) func() string {
 	return func() string { return label }
 }
 
-func interactionSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
+func interactionSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title:  i18n.T(i18n.SettingsWindowOpen),
@@ -721,6 +729,19 @@ func interactionSettings(values presentation.SettingsValues, output ui.Colors, d
 				boolRow(kubai.ClipboardCheck, purpleTint, dark, i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
 				boolRow(kubai.Star, starTint, dark, i18n.T(i18n.SettingsAutoFavorite), "", "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
 				boolRow(kubai.Eye, orangeTint, dark, i18n.T(i18n.SettingsShowOriginal), "", "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
+			},
+		},
+	}
+}
+
+func interactionSoundSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, dark bool, disabled func() bool, apply applyFunc) []core.Node {
+	return []core.Node{
+		ui.FormSection{
+			Title:  i18n.T(i18n.SettingsSounds),
+			Footer: i18n.T(i18n.SettingsSoundsHint),
+			Children: []core.Node{
+				soundRow(cx, state, "copy", kubai.Music, purpleTint, dark, values.CopySound, disabled, apply),
+				soundRow(cx, state, "paste", kubai.Speaker, tealTint, dark, values.PasteSound, disabled, apply),
 			},
 		},
 	}

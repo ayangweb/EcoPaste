@@ -21,6 +21,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/native/windows"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
@@ -135,6 +136,9 @@ func newPlatformRunner() (*runner, error) {
 		},
 	}
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
+		sounds := newWindowsSounds(app, store, paths.Resources)
+		config.sounds = sounds
+		runtime.setSounds(sounds)
 		loginItem := autostart.New(app)
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
@@ -181,6 +185,8 @@ func newPlatformRunner() (*runner, error) {
 				if current.hidePanel != nil {
 					current.hidePanel()
 				}
+			}, func() {
+				runtime.triggerSound(sound.Paste)
 			})
 		}
 	}
@@ -203,6 +209,7 @@ func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error 
 	if err := h.runtime.service.WriteItem(ctx, entry, plain); err != nil {
 		return err
 	}
+	h.runtime.triggerSound(sound.Copy)
 	if h.store.Snapshot().Clipboard.Content.CopyThenHideWindow && h.onHide != nil {
 		h.onHide()
 	}

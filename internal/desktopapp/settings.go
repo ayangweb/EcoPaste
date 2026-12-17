@@ -10,6 +10,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
@@ -59,6 +60,7 @@ type desktopSettings struct {
 	onAutoStart         func(enabled bool, persist func() error) error
 	onShortcuts         func(bindings settings.Shortcuts)
 	onShortcutRecording func(recording bool)
+	sounds              *windowsSounds
 }
 
 func (s *desktopSettings) SetShortcutsSuspended(suspended bool) {
@@ -131,6 +133,14 @@ func (s *desktopSettings) Apply(path string, value any) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return s.setAppMode(ctx, selection.ID, selection.Name, selection.Mode)
+	}
+	if event, command, ok := presentation.SoundCommand(path); ok {
+		if s.sounds == nil {
+			return i18n.Error(i18n.ErrorSoundSave)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return s.sounds.Apply(ctx, sound.Event(event), command, value)
 	}
 	keys, ok := settingPaths[path]
 	if !ok {
@@ -232,6 +242,8 @@ func settingsValues(snapshot settings.Settings, dataDir string) presentation.Set
 		Language:               string(snapshot.Appearance.Language),
 		DataDir:                dataDir,
 		CopyThenHideWindow:     cfg.Content.CopyThenHideWindow,
+		CopySound:              soundSettingsValues(cfg.Sounds.Copy),
+		PasteSound:             soundSettingsValues(cfg.Sounds.Paste),
 		ShowOriginalPreview:    cfg.Content.ShowOriginalPreview,
 		AutoFavorite:           cfg.Content.AutoFavorite,
 		AutoPaste:              string(cfg.Content.AutoPaste),

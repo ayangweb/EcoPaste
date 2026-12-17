@@ -17,7 +17,7 @@
 - Maccy 对新增记录和从历史写回使用不同声音，分别为 `Write.caf` 和 `Knock.caf`。[记录去重](https://github.com/p0deje/Maccy/blob/4f63376667ef8f104f3e211d615551b1983df0ef/Maccy/Observables/History.swift#L179-L195) · [写回剪贴板](https://github.com/p0deje/Maccy/blob/4f63376667ef8f104f3e211d615551b1983df0ef/Maccy/Clipboard.swift#L112-L123) · [音效名称](https://github.com/p0deje/Maccy/blob/4f63376667ef8f104f3e211d615551b1983df0ef/Maccy/Extensions/NSSound%2BNamed.swift#L3-L8)
 - Ditto 通过 `PlaySoundOnCopy` 指定文件，默认为空，保存记录后异步播放。[选项](https://github.com/sabrogden/Ditto/blob/a80fd3536bc407cac8cce43b5682022282ace983/src/Options.cpp#L1648-L1658) · [播放时机](https://github.com/sabrogden/Ditto/blob/a80fd3536bc407cac8cce43b5682022282ace983/src/Clip.cpp#L830-L840)
 
-EcoPaste 的三段音效均为本项目独立合成。正弦波、滑音、谐波与衰减包络控制音色，首尾淡入淡出，未使用第三方录音或采样。文件随项目按 Apache-2.0 分发，再分发时按第 4 节保留许可证和适用声明。[音频文件](../../internal/app/assets/sounds) · [LICENSE](../../LICENSE) · [NOTICE](../../NOTICE)
+EcoPaste 的三段音效均为本项目独立合成。正弦波、滑音、谐波与衰减包络控制音色，首尾淡入淡出，未使用第三方录音或采样。文件随项目按 Apache-2.0 分发，再分发时按第 4 节保留许可证和适用声明。[音频文件](../../internal/sound/assets/sounds) · [LICENSE](../../LICENSE) · [NOTICE](../../NOTICE)
 
 | 名称 | 文件 | 时长 | 大小 |
 | --- | --- | ---: | ---: |

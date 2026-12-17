@@ -38,6 +38,7 @@ var (
 	iconPencil       functionalIcon = tabler.Pencil
 	iconX            functionalIcon = tabler.X
 	iconArrowRight   functionalIcon = tabler.ArrowRight
+	iconChevronDown  functionalIcon = tabler.ChevronDown
 
 	// The search field, preview overlay and group overflow are NSGo controls
 	// without AppKit equivalents, so they use matching Tabler glyphs.
