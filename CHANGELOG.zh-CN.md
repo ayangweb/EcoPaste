@@ -26,6 +26,7 @@
 * 为 Windows 补齐与 macOS 一致的历史备注功能：在历史行与预览中显示备注，可通过预览动作、Ctrl+M 或居中多行编辑框添加与编辑备注并给出保存反馈，自动去除首尾空白并限制 256 字符；开启“保存后收藏”时自动收藏，清空备注保留收藏状态 ([20d1cc96](https://github.com/ayangweb/EcoPaste/commit/20d1cc96ee3fcddcf945b9031fb722b7646dd75e))
 * 为 Windows 启用未引用缓存清理：在启动时与每日定期清理超过 1 小时宽限期且未被历史记录引用的图片、来源应用图标与文件类型图标，并与历史清理、备份恢复及数据目录变更串行执行 ([b83595b4](https://github.com/ayangweb/EcoPaste/commit/b83595b444668e198b305c393330b7278edd0e35))
 * 为 Windows 新增原生应用菜单：自动隐藏的菜单栏提供打开剪贴板、检查更新、设置、重启与退出等 EcoPaste 动作，以及本地化的编辑与窗口标准菜单角色，菜单快捷键与文案随界面语言及备份恢复同步刷新 ([3e643b63](https://github.com/ayangweb/EcoPaste/commit/3e643b633ee0862744fe2b7dedb88fe2ad64be81))
+* 为 Windows 新增任务栏 Jump List 快速操作：提供“打开剪贴板”与“设置”任务，界面语言切换或备份恢复后同步重建 ([81eec562](https://github.com/ayangweb/EcoPaste/commit/81eec562b36b2f901c68cc9f897a35ea1dd74eb7))
 
 ### 🐛 问题修复
 

@@ -26,6 +26,7 @@
 * Add macOS-matching history notes on Windows: display notes on history rows and previews, add or edit notes from the preview action, Ctrl+M or a multiline dialog with save feedback, trim and cap note text, and auto-favorite items when enabled while keeping favorites when a note is cleared ([20d1cc96](https://github.com/ayangweb/EcoPaste/commit/20d1cc96ee3fcddcf945b9031fb722b7646dd75e))
 * Sweep unreferenced clipboard cache on Windows: clean up orphaned images, app icons and file icons past a one-hour grace period at startup and daily, serialized with history cleanup, backup restore and data folder changes ([b83595b4](https://github.com/ayangweb/EcoPaste/commit/b83595b444668e198b305c393330b7278edd0e35))
 * Add a native Windows application menu: an auto-hidden menu bar with EcoPaste actions for opening the clipboard, checking updates, settings, restart and quit, localized Edit and Window roles, menu shortcuts and menu labels that refresh with the app language and restored backups ([3e643b63](https://github.com/ayangweb/EcoPaste/commit/3e643b633ee0862744fe2b7dedb88fe2ad64be81))
+* Add Windows taskbar Jump List quick actions for opening the clipboard and settings, rebuilt when the app language changes or settings are restored from backup ([81eec562](https://github.com/ayangweb/EcoPaste/commit/81eec562b36b2f901c68cc9f897a35ea1dd74eb7))
 
 ### 🐛 Bug Fixes
 
