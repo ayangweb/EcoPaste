@@ -36,6 +36,9 @@ type historyState struct {
 	pendingID           *core.Signal[string]
 	deleteOpen          *core.Signal[bool]
 	clearOpen           *core.Signal[bool]
+	noteOpen            *core.Signal[bool]
+	noteTargetID        *core.Signal[string]
+	noteText            *core.Signal[string]
 	notice              *core.Signal[string]
 	selected            *ui.Selection
 	listRef             *core.Ref
@@ -69,6 +72,9 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		pendingID:           core.NewSignal(cx, ""),
 		deleteOpen:          core.NewSignal(cx, false),
 		clearOpen:           core.NewSignal(cx, false),
+		noteOpen:            core.NewSignal(cx, false),
+		noteTargetID:        core.NewSignal(cx, ""),
+		noteText:            core.NewSignal(cx, ""),
 		notice:              core.NewSignal(cx, ""),
 		selected:            ui.NewSelection(cx, false),
 		listRef:             new(core.Ref),
@@ -195,6 +201,50 @@ func (s *historyState) clearSelection() {
 	s.selected.Clear()
 	s.preview.Set(presentation.HistoryPreview{})
 	s.previewSeq.Add(1)
+	s.closeNoteEditor()
+}
+
+func (s *historyState) openNoteEditor() {
+	item, ok := s.selectedItem()
+	if !ok || s.model == nil {
+		return
+	}
+	s.noteTargetID.Set(item.ID)
+	s.noteText.Set(item.Note)
+	s.noteOpen.Set(true)
+}
+
+func (s *historyState) closeNoteEditor() {
+	s.noteOpen.Set(false)
+	s.noteTargetID.Set("")
+	s.noteText.Set("")
+}
+
+func (s *historyState) saveNote() {
+	id := s.noteTargetID.Get()
+	if id == "" || s.model == nil {
+		s.closeNoteEditor()
+		return
+	}
+	text := s.noteText.Get()
+	s.closeNoteEditor()
+	s.notice.Set("")
+	ctx := s.ctx
+	go func() {
+		err := s.model.SaveNote(ctx, id, text)
+		s.scope.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				slog.Error("save desktop history note", "module", "desktopui.history", "error", err)
+				s.notice.Set(i18n.T(i18n.NoticeNoteSaveFailed))
+				return
+			}
+			s.notice.Set(i18n.T(i18n.NoticeNoteSaved))
+			s.reload()
+		})
+	}()
 }
 
 // selectRow moves the selection and loads its preview without changing

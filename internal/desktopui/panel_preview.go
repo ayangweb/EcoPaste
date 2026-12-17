@@ -1,6 +1,8 @@
 package desktopui
 
 import (
+	"strings"
+
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
@@ -144,6 +146,20 @@ func previewActions(cx *core.Scope, state *panelState, item presentation.History
 			onPress:  func() { state.copyItem(true) },
 		}))
 	}
+	noteAction := func() string {
+		if strings.TrimSpace(item.Note) != "" {
+			return i18n.T(i18n.MenuEditNote)
+		}
+		return i18n.T(i18n.MenuAddNote)
+	}
+	actions = append(actions, pillButton(cx, pillButtonSpec{
+		icon:     functionalPillIcon(iconNote),
+		text:     noteAction,
+		testID:   "history-note",
+		variant:  pillGhost,
+		disabled: disabled,
+		onPress:  state.openNoteEditor,
+	}))
 	favText := func() string {
 		if item.Favorite {
 			return i18n.T(i18n.MenuUnfavorite)
@@ -376,8 +392,43 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 			},
 		},
 	}
+	noteEditor := ui.Dialog{
+		Open: func() bool { return state.noteOpen.Get() },
+		OnOpenChange: func(open bool, _ base.Reason) {
+			if !open {
+				state.closeNoteEditor()
+			}
+		},
+		TitleFunc:       func() string { return i18n.T(i18n.NoteEditTitle) },
+		DescriptionFunc: func() string { return i18n.T(i18n.NoteEditBody) },
+		TestID:          "note-editor",
+		Children: []core.Node{
+			ui.Input{
+				Value:     func() string { return state.noteText.Get() },
+				OnChange:  func(value string) { state.noteText.Set(value) },
+				Multiline: true,
+				AutoFocus: true,
+				TestID:    "note-editor-input",
+				Style:     core.Style{Height: core.Pt(132), MinHeight: core.Pt(132)},
+			},
+		},
+		Footer: []core.Node{
+			pillButton(cx, pillButtonSpec{
+				text:    func() string { return i18n.T(i18n.CommonCancel) },
+				testID:  "note-cancel",
+				variant: pillBordered,
+				onPress: state.closeNoteEditor,
+			}),
+			pillButton(cx, pillButtonSpec{
+				text:    func() string { return i18n.T(i18n.CommonSave) },
+				testID:  "note-save",
+				variant: pillAccent,
+				onPress: state.saveNote,
+			}),
+		},
+	}
 	return core.View{
 		Style:    core.Style{Position: core.Absolute, Width: core.Pt(0), Height: core.Pt(0)},
-		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup},
+		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup, noteEditor},
 	}
 }

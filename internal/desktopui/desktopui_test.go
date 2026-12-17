@@ -27,6 +27,9 @@ type fakeHistory struct {
 	groups       []presentation.GroupOption
 	preview      presentation.HistoryPreview
 	previewedID  string
+	savedNoteID  string
+	savedNote    string
+	saveNoteErr  error
 	copiedID     string
 	pastedID     string
 	copyPlain    bool
@@ -88,6 +91,23 @@ func (f *fakeHistory) Paste(_ context.Context, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pastedID = id
+	return nil
+}
+
+func (f *fakeHistory) SaveNote(_ context.Context, id, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.saveNoteErr != nil {
+		return f.saveNoteErr
+	}
+	f.savedNoteID = id
+	f.savedNote = strings.TrimSpace(text)
+	for i := range f.items {
+		if f.items[i].ID == id {
+			f.items[i].Note = f.savedNote
+			break
+		}
+	}
 	return nil
 }
 

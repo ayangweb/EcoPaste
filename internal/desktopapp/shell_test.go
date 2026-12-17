@@ -410,6 +410,10 @@ func (*fakeShellHistory) Paste(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) SaveNote(context.Context, string, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) ToggleFavorite(context.Context, string) (bool, error) {
 	return false, i18n.Error(i18n.ShellUnavailable)
 }

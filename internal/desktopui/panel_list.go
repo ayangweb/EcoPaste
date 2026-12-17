@@ -90,8 +90,12 @@ func historyRow(cx *core.Scope, item presentation.HistoryRow) core.Node {
 	if title == "" {
 		title = i18n.T(i18n.PanelEmpty)
 	}
+	note := strings.TrimSpace(item.Note)
+	if note != "" {
+		title = i18n.T(i18n.NoteDetailPrefix) + note
+	}
 	var leading core.Node
-	showImage := item.ImagePath != "" && (item.Kind == "image" || (item.Kind == "files" && len(item.Files) == 1))
+	showImage := note == "" && item.ImagePath != "" && (item.Kind == "image" || (item.Kind == "files" && len(item.Files) == 1))
 	if showImage {
 		placeholderSymbol := kindSymbol(item.Kind, item.SubKind)
 		placeholderTint := kindTint(item.Kind, item.SubKind)
@@ -116,8 +120,14 @@ func historyRow(cx *core.Scope, item presentation.HistoryRow) core.Node {
 	}
 
 	var texts []core.Node
-	showFileRows := item.Kind == "files" && len(item.Files) > 0 && !showImage
-	if showFileRows {
+	showFileRows := note == "" && item.Kind == "files" && len(item.Files) > 0 && !showImage
+	if note != "" {
+		texts = append(texts, core.Text{
+			Content:  title,
+			MaxLines: 3,
+			Style:    core.Style{FontSize: 13, FontWeight: ui.Medium, Color: colors.Text()},
+		})
+	} else if showFileRows {
 		texts = append(texts, historyFileRows(cx, item.Files))
 	} else {
 		texts = append(texts, core.Text{

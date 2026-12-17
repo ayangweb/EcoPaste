@@ -46,6 +46,10 @@ func (placeholderHistory) TogglePinned(context.Context, string) (bool, error) {
 	return false, i18n.Error(i18n.ShellUnavailable)
 }
 
+func (placeholderHistory) SaveNote(context.Context, string, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (placeholderHistory) Groups(context.Context) ([]presentation.GroupOption, error) {
 	return nil, nil
 }

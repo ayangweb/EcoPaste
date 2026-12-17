@@ -15,7 +15,7 @@ type shortcutHelpItem struct {
 }
 
 func (s *panelState) shortcutBlocked() bool {
-	return s.shortcutHelpOpen.Get() || s.filterMenuOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get()
+	return s.shortcutHelpOpen.Get() || s.filterMenuOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get() || s.noteOpen.Get()
 }
 
 func (s *panelState) toggleShortcutHelp() {
@@ -34,7 +34,7 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 
 	cx.OnKeyWith("mod+k", always, state.toggleShortcutHelp)
 	cx.OnKeyWith("escape", always, func() {
-		if state.clearOpen.Get() || state.deleteOpen.Get() {
+		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() {
 			return
 		}
 		switch {
@@ -73,6 +73,12 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 			return
 		}
 		state.toggle(false)
+	})
+	cx.OnKeyWith("mod+m", always, func() {
+		if state.shortcutBlocked() || state.model.ReadOnly {
+			return
+		}
+		state.openNoteEditor()
 	})
 	cx.OnKeyWith("mod+c", core.KeyOptions{}, func() {
 		if state.shortcutBlocked() {
@@ -143,6 +149,7 @@ func shortcutHelpItems(cx *core.Scope) []shortcutHelpItem {
 		{i18n.T(i18n.PanelShortcutPreview), cx.KeyLabel("space")},
 		{i18n.T(i18n.MenuCopy), cx.KeyLabel("mod+c")},
 		{i18n.T(i18n.PanelShortcutFavorite), cx.KeyLabel("mod+d")},
+		{i18n.T(i18n.PanelShortcutNote), cx.KeyLabel("mod+m")},
 		{i18n.T(i18n.MenuPin), cx.KeyLabel("mod+t")},
 		{i18n.T(i18n.CommonDelete), cx.KeyLabel("delete")},
 		{i18n.T(i18n.PanelShortcutNavigate), cx.KeyLabel("up") + " " + cx.KeyLabel("down")},

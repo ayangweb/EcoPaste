@@ -13,6 +13,7 @@ type HistoryModel interface {
 	Preview(context.Context, string) (presentation.HistoryPreview, error)
 	Copy(context.Context, string, bool) error
 	Paste(context.Context, string) error
+	SaveNote(context.Context, string, string) error
 	ToggleFavorite(context.Context, string) (bool, error)
 	TogglePinned(context.Context, string) (bool, error)
 	Delete(context.Context, string) error

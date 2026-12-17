@@ -310,6 +310,35 @@ func (h *windowsHistory) pasteTargetApp() string {
 	return h.pasteTarget
 }
 
+// SaveNote persists a trimmed note, truncates it to the shared 256-rune
+// limit and applies auto-favorite when a non-empty note is saved.
+func (h *windowsHistory) SaveNote(ctx context.Context, id, value string) error {
+	entry, err := h.db.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if entry == nil {
+		return i18n.Error(i18n.HistoryItemMissing)
+	}
+	value = strings.TrimSpace(value)
+	var note *string
+	if value != "" {
+		if runes := []rune(value); len(runes) > windowsNoteMaxChars {
+			value = string(runes[:windowsNoteMaxChars])
+		}
+		note = &value
+	}
+	if err := h.db.SetNote(ctx, id, note); err != nil {
+		return err
+	}
+	if note != nil && h.store != nil && h.store.Snapshot().Clipboard.Content.AutoFavorite {
+		return h.db.MarkFavorite(ctx, id)
+	}
+	return nil
+}
+
+const windowsNoteMaxChars = 256
+
 func (h *windowsHistory) ToggleFavorite(ctx context.Context, id string) (bool, error) {
 	return h.db.ToggleFavorite(ctx, id)
 }
