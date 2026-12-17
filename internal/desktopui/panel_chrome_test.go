@@ -7,7 +7,26 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
 )
+
+func TestPanelGlassSurfaceLiftMatchesMacOS(t *testing.T) {
+	theme := core.DefaultTheme()
+	light := ui.Palette{Surface: theme.Light.Surface, Text: theme.Light.Text}
+	dark := ui.Palette{Surface: theme.Dark.Surface, Text: theme.Dark.Text}
+	if got := panelCardSurface(light, false); got != light.Surface {
+		t.Fatalf("light card surface = %v, want white NSGo surface", got)
+	}
+	if got := panelCapsuleRailSurface(light, false); got != ui.Mix(light.Surface, light.Text, 0.045) {
+		t.Fatalf("light rail surface = %v, want 4.5%% text tint", got)
+	}
+	if got, want := panelCardSurface(dark, true), ui.Mix(dark.Surface, dark.Text, 0.17); got != want {
+		t.Fatalf("dark card surface = %v, want macOS glass lift %v", got, want)
+	}
+	if got, want := panelCapsuleRailSurface(dark, true), ui.Mix(dark.Surface, dark.Text, 0.20); got != want {
+		t.Fatalf("dark rail surface = %v, want macOS rail lift %v", got, want)
+	}
+}
 
 func TestPanelCapsuleRailFloatsAboveCard(t *testing.T) {
 	history := &fakeHistory{

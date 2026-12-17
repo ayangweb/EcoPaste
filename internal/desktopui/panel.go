@@ -290,7 +290,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			},
 			StyleFunc: func() core.Style {
 				return core.Style{
-					Background:  colors.Surface(),
+					Background:  panelCardSurface(colors.Now(), cx.Dark()),
 					BorderColor: colors.Border(),
 					Shadows: []core.BoxShadow{
 						ui.Shadow(0, 12, 32, -8, ui.Alpha(0x000000, 0.34)),
@@ -317,12 +317,19 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 	}
 }
 
-// panelCapsuleRailSurface approximates the macOS nav child window's frosted
-// surface: a slightly lifted neutral over the panel card so the rail reads as
-// its own floating bar.
+// panelCardSurface and panelCapsuleRailSurface approximate the two macOS
+// panels' dark frosted-glass lift over the opaque NSGo surface; light keeps
+// the white card and a faintly tinted rail.
+func panelCardSurface(p ui.Palette, dark bool) core.Color {
+	if dark {
+		return ui.Mix(p.Surface, p.Text, 0.17)
+	}
+	return p.Surface
+}
+
 func panelCapsuleRailSurface(p ui.Palette, dark bool) core.Color {
 	if dark {
-		return ui.Mix(p.Surface, p.Text, 0.06)
+		return ui.Mix(p.Surface, p.Text, 0.20)
 	}
 	return ui.Mix(p.Surface, p.Text, 0.045)
 }
