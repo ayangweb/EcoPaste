@@ -17,6 +17,7 @@
 * 为 Windows 剪贴板设置页新增与 macOS 一致的来源应用规则：列出运行中与已配置的应用，在应用浮层中自由组合采集、粘贴、敏感内容与快捷键规则，并实际作用于采集、纯文本粘贴和面板快捷键 ([b56c7e35](https://github.com/ayangweb/EcoPaste/commit/b56c7e35f600e3c5317239c5ea3e229d7886f933))
 * 将 Windows 设置窗口的“关于”页与 macOS 对齐：顶部展示应用图标与标题，下方圆角信息卡提供版本与检查更新、GitHub 源代码与问题反馈链接、不含隐私内容的诊断报告复制以及打开日志目录操作 ([2fea26ec](https://github.com/ayangweb/EcoPaste/commit/2fea26ec189f93ec504969f429c45bfb96f7838d))
 * 为 Windows 新增与 macOS 一致的音效设置与真实播放：可配置复制与粘贴音效，选择 Tap/水滴/轻铃内置音效，导入、替换或移除自定义音频文件并试听，复制与粘贴音效仅在剪贴板采集、复制或粘贴成功后触发 ([1ca4d9cc](https://github.com/ayangweb/EcoPaste/commit/1ca4d9ccf00dbe86840d3e2f7076bc6b354ea2c4))
+* 为 Windows 新增与 macOS 一致的备份导出与恢复：可导出未加密或带密码的 `.ecopastebak` 备份，导入时选择合并或经确认后覆盖，并重载设置、来源应用规则、音效与运行状态，或替换数据库、资源与设置 ([db414d58](https://github.com/ayangweb/EcoPaste/commit/db414d5821964f6d49ccc12903c8a5da62ea1446))
 
 ### 🐛 问题修复
 

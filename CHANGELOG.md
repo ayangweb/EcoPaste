@@ -17,6 +17,7 @@
 * Add macOS-matching source app rules to the Windows clipboard settings page: list running and configured apps, combine capture, paste, sensitive-content and shortcut rules in a per-app popover, and apply them to capture, plain-text paste and the panel shortcut ([b56c7e35](https://github.com/ayangweb/EcoPaste/commit/b56c7e35f600e3c5317239c5ea3e229d7886f933))
 * Align the Windows settings About page with macOS: show the app icon and title above a rounded info card with version and update checks, GitHub source and issue links, a clipboard-safe diagnostics report and an Open Log Folder action ([2fea26ec](https://github.com/ayangweb/EcoPaste/commit/2fea26ec189f93ec504969f429c45bfb96f7838d))
 * Add macOS-matching sound settings and real sound playback on Windows: configure copy and paste sounds with Tap, Water Drop or Chime presets, import, replace or remove custom audio files and preview selections, with sounds triggered only after successful clipboard capture, copy and paste actions ([1ca4d9cc](https://github.com/ayangweb/EcoPaste/commit/1ca4d9ccf00dbe86840d3e2f7076bc6b354ea2c4))
+* Add macOS-matching backup export and restore on Windows: export unencrypted or password-protected `.ecopastebak` archives, import with merge or overwrite confirmation, and reload settings, source app rules, sounds and runtime state or replace the database, resources and settings ([db414d58](https://github.com/ayangweb/EcoPaste/commit/db414d5821964f6d49ccc12903c8a5da62ea1446))
 
 ### 🐛 Bug Fixes
 
