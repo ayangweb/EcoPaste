@@ -322,14 +322,14 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 // the white card and a faintly tinted rail.
 func panelCardSurface(p ui.Palette, dark bool) core.Color {
 	if dark {
-		return ui.Mix(p.Surface, p.Text, 0.17)
+		return ui.Mix(p.Surface, p.Text, 0.15)
 	}
 	return p.Surface
 }
 
 func panelCapsuleRailSurface(p ui.Palette, dark bool) core.Color {
 	if dark {
-		return ui.Mix(p.Surface, p.Text, 0.20)
+		return ui.Mix(p.Surface, p.Text, 0.22)
 	}
 	return ui.Mix(p.Surface, p.Text, 0.045)
 }
