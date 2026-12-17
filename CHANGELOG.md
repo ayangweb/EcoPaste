@@ -35,6 +35,7 @@
 * Align the Windows clipboard preview overlay with macOS: single-line 13pt bold titles and 11pt metadata with a 3pt gap, selectable body text without a nested inset box, and transparent file preview lists with 44pt rows, 40pt icons, 12pt icon gaps and 10pt row spacing ([2b8a9f8d](https://github.com/ayangweb/EcoPaste/commit/2b8a9f8dad88826c3b80626ffba8b6bcb2dd5778))
 * Paginate the Windows history list in 80-item pages like macOS: load the next page as the list approaches the end, append items without duplicates while keeping the current selection and preview, and stop requesting at the end or after a failure ([e0dc0f7f](https://github.com/ayangweb/EcoPaste/commit/e0dc0f7f9daee9a57370be004dc2b8a465e2f710))
 * Show macOS-style shortcut key hints while holding Ctrl on Windows: swap the pin, settings, shortcut help and new group toolbar icons for P, comma, K and N badges, overlay 1..9,0 badges on the first ten visible history rows while hiding their source icons, renumber as the list scrolls, restore the icons on release or focus loss, and make Ctrl+1..0 paste relative to the first visible row ([148eed89](https://github.com/ayangweb/EcoPaste/commit/148eed896babcb072af9c607328ae9ee75d73daa))
+* Fit preview images to their natural pixel size on Windows and Linux like the macOS preview popover: keep the aspect ratio, never upscale small images, scale down to the available preview body and center the image in the card ([26708b93](https://github.com/ayangweb/EcoPaste/commit/26708b936860af4abea9cb19311cd65e27a04fff))
 
 ### 🐛 Bug Fixes
 

@@ -35,6 +35,7 @@
 * 将 Windows 剪贴板预览浮层与 macOS 对齐：13pt 加粗单行标题与 11pt 单行元信息并保持 3pt 间距，正文去掉嵌套底色并支持拖选复制，文件预览改为透明列表并使用 44pt 行高、40pt 图标、12pt 图标间距与 10pt 行距 ([2b8a9f8d](https://github.com/ayangweb/EcoPaste/commit/2b8a9f8dad88826c3b80626ffba8b6bcb2dd5778))
 * 让 Windows 历史列表像 macOS 一样按 80 条分页加载：滚动接近列表末尾时自动加载下一页，按条目去重追加并保持当前选中项与预览状态，到达末尾或加载失败后停止继续请求 ([e0dc0f7f](https://github.com/ayangweb/EcoPaste/commit/e0dc0f7f9daee9a57370be004dc2b8a465e2f710))
 * 在 Windows 按住 Ctrl 时显示与 macOS 一致的快捷键提示：工具栏的置顶、设置、快捷键帮助与新建分组图标换成 P、逗号、K 与 N 徽标，历史列表前十个可见行隐藏来源图标并显示 1..9,0 徽标，滚动时重新编号，松开修饰键或失去焦点后恢复原图标，同时 Ctrl+1..0 粘贴改为以首个可见行为起点 ([148eed89](https://github.com/ayangweb/EcoPaste/commit/148eed896babcb072af9c607328ae9ee75d73daa))
+* 在 Windows 与 Linux 上像 macOS 预览浮层一样按原始像素比例显示预览图片：保持宽高比，小图不放大，大图缩小到可用预览区域并居中显示 ([26708b93](https://github.com/ayangweb/EcoPaste/commit/26708b936860af4abea9cb19311cd65e27a04fff))
 
 ### 🐛 问题修复
 
