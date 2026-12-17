@@ -162,6 +162,7 @@ func TestPanelCopyShortcutFromList(t *testing.T) {
 	app.WaitFor("text:First clip", 2*time.Second)
 	app.Focus("id:history-list")
 	app.Key("down")
+	app.Key("space")
 	app.WaitFor("text:Preview body", 2*time.Second)
 	app.Key("mod+c")
 	deadline := time.Now().Add(2 * time.Second)
@@ -191,6 +192,10 @@ func TestPanelEscapeClosesPreviewBeforeHiding(t *testing.T) {
 	app := startPanel(t, Model{History: history, OnHide: func() { hidden++ }})
 	app.WaitFor("text:First clip", 2*time.Second)
 	app.Press("text:First clip")
+	if app.Exists("text:Preview body") {
+		t.Fatal("single click opened the preview")
+	}
+	app.Key("space")
 	app.WaitFor("text:Preview body", 2*time.Second)
 	app.Key("escape")
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })

@@ -8,6 +8,18 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
+// historyRowPressable owns left clicks so single and double click actions can
+// follow the configured behavior without the list also opening the preview.
+func historyRowPressable(cx *core.Scope, state *panelState, item presentation.HistoryRow) core.Node {
+	return core.View{
+		Style: core.Style{Width: core.Pct(100)},
+		OnPress: func(event core.PressEvent) {
+			state.clickRow(item.ID, event.Clicks)
+		},
+		Children: []core.Node{historyRowNode(cx, state, item)},
+	}
+}
+
 func historyRowNode(cx *core.Scope, state *panelState, item presentation.HistoryRow) core.Node {
 	row := historyRow(cx, item)
 	if state.model.History == nil || state.model.ReadOnly {

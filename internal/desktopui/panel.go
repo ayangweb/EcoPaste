@@ -1,20 +1,31 @@
 package desktopui
 
 import (
+	"time"
+
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
+// singleClickDelay is the double-click window a single click waits through, so
+// a second click cancels it and runs only the double-click action.
+const singleClickDelay = 500 * time.Millisecond
+
 type panelState struct {
 	*historyState
+	scope            *core.Scope
 	model            Model
 	previewOpen      *core.Signal[bool]
 	filterMenuOpen   *core.Signal[bool]
 	shortcutHelpOpen *core.Signal[bool]
 	pinned           *core.Signal[bool]
 	searchRef        *core.Ref
+	listAreaRef      *core.Ref
+	pendingClick     *time.Timer
+	pendingClickID   string
+	pendingPaste     bool
 }
 
 func newPanelState(cx *core.Scope, model Model) *panelState {
@@ -24,13 +35,116 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	}
 	return &panelState{
 		historyState:     newHistoryState(cx, model.History),
+		scope:            cx,
 		model:            model,
 		previewOpen:      core.NewSignal(cx, false),
 		filterMenuOpen:   core.NewSignal(cx, false),
 		shortcutHelpOpen: core.NewSignal(cx, false),
 		pinned:           pinned,
 		searchRef:        new(core.Ref),
+		listAreaRef:      new(core.Ref),
 	}
+}
+
+// clickRow mirrors the macOS table click rules: a click selects the row and
+// only runs the configured single or double click action. A double click
+// cancels the pending single-click action and runs only the double-click one.
+func (s *panelState) clickRow(id string, clicks int) {
+	if id == "" {
+		return
+	}
+	rows := s.rows.Get()
+	index := -1
+	for i, row := range rows {
+		if row.ID == id {
+			index = i
+			break
+		}
+	}
+	s.selectRow(id)
+	if s.searchRef != nil {
+		s.searchRef.Blur()
+	}
+	if s.listRef != nil && index >= 0 {
+		s.listRef.ScrollToIndex(index, false)
+	}
+	if s.model.ReadOnly || s.model.History == nil {
+		return
+	}
+	behavior := s.model.History.PanelOptions().Behavior
+	switch {
+	case clicks == 2:
+		s.cancelPendingClick()
+		if behavior.DoubleClick {
+			s.runClickAction(id, behavior.Paste)
+		}
+	case clicks == 1 && behavior.SingleClick:
+		s.scheduleClickAction(id, behavior.Paste)
+	default:
+		s.cancelPendingClick()
+	}
+}
+
+func (s *panelState) scheduleClickAction(id string, paste bool) {
+	s.cancelPendingClick()
+	s.pendingClickID = id
+	s.pendingPaste = paste
+	var timer *time.Timer
+	timer = time.AfterFunc(singleClickDelay, func() {
+		s.scope.Post(func() {
+			if s.pendingClick != timer || s.pendingClickID != id {
+				return
+			}
+			paste := s.pendingPaste
+			s.cancelPendingClick()
+			s.runClickAction(id, paste)
+		})
+	})
+	s.pendingClick = timer
+}
+
+func (s *panelState) cancelPendingClick() {
+	if s.pendingClick != nil {
+		s.pendingClick.Stop()
+		s.pendingClick = nil
+	}
+	s.pendingClickID = ""
+}
+
+func (s *panelState) runClickAction(id string, paste bool) {
+	if s.model.ReadOnly || s.model.History == nil {
+		return
+	}
+	if paste {
+		s.pasteID(id)
+		return
+	}
+	s.copyID(id, false)
+}
+
+func (s *panelState) togglePreview() {
+	if s.selectedID.Get() == "" {
+		return
+	}
+	s.previewOpen.Set(!s.previewOpen.Get())
+}
+
+// closeTransient dismisses overlays and dialogs when the panel hides so the
+// next open starts with the same clean surface as the macOS panel.
+func (s *panelState) closeTransient() {
+	s.cancelPendingClick()
+	s.previewOpen.Set(false)
+	s.filterMenuOpen.Set(false)
+	s.shortcutHelpOpen.Set(false)
+	s.groupPromptOpen.Set(false)
+	s.groupPromptName.Set("")
+	s.groupPromptRenameID.Set("")
+	s.groupDeleteOpen.Set(false)
+	s.groupDeleteID.Set("")
+	s.deleteOpen.Set(false)
+	s.pendingID.Set("")
+	s.clearOpen.Set(false)
+	s.closeNoteEditor()
 }
 
 // ClipboardPanel returns the view of the borderless clipboard panel. It
@@ -54,6 +168,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			case core.LifecycleActive:
 				if !focused {
 					focused = true
+					state.openPanel()
 					if state.searchRef != nil {
 						state.searchRef.Focus()
 					}
@@ -61,7 +176,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			case core.LifecycleInactive:
 				if focused {
 					focused = false
-					state.shortcutHelpOpen.Set(false)
+					state.closeTransient()
 					if !state.pinned.Get() && model.OnFocusLost != nil {
 						model.OnFocusLost()
 					}
@@ -153,6 +268,21 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 	}
 }
 
+// searchChange keeps Space as the preview toggle while an empty search field
+// has focus, as the macOS search field does, and never swallows a space typed
+// inside a query.
+func searchChange(state *panelState) func(string) {
+	return func(value string) {
+		if value == " " && state.query.Get() == "" {
+			if !state.shortcutBlocked() {
+				state.togglePreview()
+			}
+			return
+		}
+		state.setQuery(value)
+	}
+}
+
 func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
 	search := core.View{
@@ -160,7 +290,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		Children: []core.Node{
 			ui.Input{
 				Value:       func() string { return state.query.Get() },
-				OnChange:    state.setQuery,
+				OnChange:    searchChange(state),
 				Placeholder: i18n.T(i18n.PanelSearchPlaceholder),
 				TestID:      "history-search",
 				AutoFocus:   true,

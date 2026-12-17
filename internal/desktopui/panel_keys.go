@@ -15,7 +15,8 @@ type shortcutHelpItem struct {
 }
 
 func (s *panelState) shortcutBlocked() bool {
-	return s.shortcutHelpOpen.Get() || s.filterMenuOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get() || s.noteOpen.Get()
+	return s.shortcutHelpOpen.Get() || s.filterMenuOpen.Get() || s.groupPromptOpen.Get() ||
+		s.groupDeleteOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get() || s.noteOpen.Get()
 }
 
 func (s *panelState) toggleShortcutHelp() {
@@ -34,10 +35,15 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 
 	cx.OnKeyWith("mod+k", always, state.toggleShortcutHelp)
 	cx.OnKeyWith("escape", always, func() {
-		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() {
+		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() || state.groupDeleteOpen.Get() {
 			return
 		}
 		switch {
+		case state.groupPromptOpen.Get():
+			state.setGroupPromptOpen(false)
+		case state.groupDeleteOpen.Get():
+			state.groupDeleteOpen.Set(false)
+			state.groupDeleteID.Set("")
 		case state.shortcutHelpOpen.Get():
 			state.shortcutHelpOpen.Set(false)
 		case state.previewOpen.Get():
@@ -80,6 +86,12 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		}
 		state.openNoteEditor()
 	})
+	cx.OnKeyWith("mod+n", always, func() {
+		if state.shortcutBlocked() || state.model.ReadOnly || state.model.History == nil {
+			return
+		}
+		state.openCreateGroup()
+	})
 	cx.OnKeyWith("mod+c", core.KeyOptions{}, func() {
 		if state.shortcutBlocked() {
 			return
@@ -90,31 +102,44 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	// While the search field owns the keyboard, Up/Down move through the
 	// results the way the macOS panel's field forwards them, and Enter
 	// pastes through the field's OnSubmit.
-	cx.OnKeyWith("up", core.KeyOptions{
+	inSearch := core.KeyOptions{
 		When: core.KeyAlways, Repeat: true, FocusWithin: state.searchRef,
-	}, func() {
-		if state.shortcutBlocked() {
-			return
+	}
+	cx.OnKeyWith("up", inSearch, func() {
+		if !state.shortcutBlocked() {
+			state.moveSelection(-1)
 		}
-		state.moveSelection(-1)
 	})
-	cx.OnKeyWith("down", core.KeyOptions{
-		When: core.KeyAlways, Repeat: true, FocusWithin: state.searchRef,
-	}, func() {
-		if state.shortcutBlocked() {
-			return
+	cx.OnKeyWith("down", inSearch, func() {
+		if !state.shortcutBlocked() {
+			state.moveSelection(1)
 		}
-		state.moveSelection(1)
+	})
+	// After a row click drops the search field's focus the panel keeps the
+	// macOS table keys without needing a focused control.
+	cx.OnKeyWith("up", core.KeyOptions{Repeat: true}, func() {
+		if !state.shortcutBlocked() {
+			state.moveSelection(-1)
+		}
+	})
+	cx.OnKeyWith("down", core.KeyOptions{Repeat: true}, func() {
+		if !state.shortcutBlocked() {
+			state.moveSelection(1)
+		}
 	})
 
-	cx.OnKey("space", func() {
-		if state.shortcutBlocked() {
+	preview := func() {
+		if !state.shortcutBlocked() {
+			state.togglePreview()
+		}
+	}
+	cx.OnKey("space", preview)
+	cx.OnKeyWith("space", core.KeyOptions{When: core.KeyAlways, FocusWithin: state.listAreaRef}, preview)
+	cx.OnKey("enter", func() {
+		if state.shortcutBlocked() || state.model.ReadOnly {
 			return
 		}
-		if state.selectedID.Get() == "" {
-			return
-		}
-		state.previewOpen.Set(!state.previewOpen.Get())
+		state.pasteItem()
 	})
 	cx.OnKeyWith("delete", core.KeyOptions{}, func() {
 		if state.shortcutBlocked() || state.model.ReadOnly {
@@ -149,12 +174,13 @@ func shortcutHelpItems(cx *core.Scope) []shortcutHelpItem {
 		{i18n.T(i18n.PanelShortcutPreview), cx.KeyLabel("space")},
 		{i18n.T(i18n.MenuCopy), cx.KeyLabel("mod+c")},
 		{i18n.T(i18n.PanelShortcutFavorite), cx.KeyLabel("mod+d")},
-		{i18n.T(i18n.PanelShortcutNote), cx.KeyLabel("mod+m")},
 		{i18n.T(i18n.MenuPin), cx.KeyLabel("mod+t")},
+		{i18n.T(i18n.PanelShortcutNote), cx.KeyLabel("mod+m")},
 		{i18n.T(i18n.CommonDelete), cx.KeyLabel("delete")},
 		{i18n.T(i18n.PanelShortcutNavigate), cx.KeyLabel("up") + " " + cx.KeyLabel("down")},
 		{i18n.T(i18n.PanelShortcutSearch), cx.KeyLabel("mod+f")},
 		{i18n.T(i18n.PanelPinWindow), cx.KeyLabel("mod+p")},
+		{i18n.T(i18n.PanelNewGroup), cx.KeyLabel("mod+n")},
 		{i18n.T(i18n.PanelShortcutClose), cx.KeyLabel("escape")},
 	}
 }

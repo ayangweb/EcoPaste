@@ -557,4 +557,12 @@ func (*fakeShellHistory) MoveToGroup(context.Context, string, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) PanelOptions() presentation.HistoryPanelOptions {
+	return presentation.HistoryPanelOptions{}
+}
+
+func (*fakeShellHistory) OpenBehavior() presentation.HistoryOpenBehavior {
+	return presentation.HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}
+}
+
 func (*fakeShellHistory) Updates() <-chan struct{} { return nil }

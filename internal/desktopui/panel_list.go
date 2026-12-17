@@ -24,7 +24,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		rows := state.rows.Get()
 		colors := ui.ColorsOf(cx)
-		return ui.List{
+		_list := ui.List{
 			Count:         func() int { return len(rows) },
 			Key:           func(i int) any { return rows[i].ID },
 			EstimatedSize: 62,
@@ -35,18 +35,16 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			OnSelectionChange: func(_ *ui.Selection) {
 				keys := state.selected.Keys()
 				if len(keys) == 0 {
-					state.previewOpen.Set(false)
 					return
 				}
 				id, ok := keys[0].(string)
-				if !ok {
+				if !ok || id == state.selectedID.Get() {
 					return
 				}
-				state.previewOpen.Set(true)
-				state.selectItem(id)
+				state.selectRow(id)
 			},
 			OnActivate: func(i int) {
-				if i < 0 || i >= len(rows) {
+				if i < 0 || i >= len(rows) || state.model.ReadOnly {
 					return
 				}
 				state.selectRow(rows[i].ID)
@@ -58,7 +56,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 				if index < 0 || index >= len(rows) {
 					return core.View{}
 				}
-				return historyRowNode(cx, state, rows[index])
+				return historyRowPressable(cx, state, rows[index])
 			},
 			Empty: panelEmptyState(cx, state),
 			Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
@@ -79,6 +77,11 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 				}
 			},
 			RowStyle: core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), 0.045)}},
+		}
+		return core.View{
+			Ref:      state.listAreaRef,
+			Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
+			Children: []core.Node{_list},
 		}
 	})
 }

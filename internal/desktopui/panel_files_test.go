@@ -71,6 +71,7 @@ func TestPanelShowsFileRowsAndPreviewList(t *testing.T) {
 		}
 	}
 	app.Press("text:folder")
+	app.Key("space")
 	app.WaitFor("text:TXT · 5 B", 2*time.Second)
 	app.WaitFor("text:Showing the first 2 of 3 items.", 2*time.Second)
 	history.mu.Lock()

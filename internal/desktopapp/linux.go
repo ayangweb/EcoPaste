@@ -72,6 +72,16 @@ func (placeholderHistory) MoveToGroup(context.Context, string, string) error {
 
 func (placeholderHistory) Updates() <-chan struct{} { return nil }
 
+func (placeholderHistory) PanelOptions() presentation.HistoryPanelOptions {
+	return presentation.HistoryPanelOptions{
+		Behavior: presentation.PanelBehavior{DoubleClick: true, Paste: true},
+	}
+}
+
+func (placeholderHistory) OpenBehavior() presentation.HistoryOpenBehavior {
+	return presentation.HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}
+}
+
 func newPlatformRunner() (*runner, error) {
 	config := &desktopSettings{}
 	snapshot := settings.Default()

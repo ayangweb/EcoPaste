@@ -237,6 +237,34 @@ func newPlatformRunner() (*runner, error) {
 
 func (h *windowsHistory) Updates() <-chan struct{} { return h.changed }
 
+func (h *windowsHistory) PanelOptions() presentation.HistoryPanelOptions {
+	cfg := h.store.Snapshot().Clipboard
+	mode := cfg.Content.AutoPaste
+	return presentation.HistoryPanelOptions{
+		Behavior: presentation.PanelBehavior{
+			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+		},
+		Display: historyDisplay(cfg),
+	}
+}
+
+// OpenBehavior returns the browsing state restored when the panel opens.
+// Clearing filters starts a fresh view, so it also returns to the top.
+func (h *windowsHistory) OpenBehavior() presentation.HistoryOpenBehavior {
+	window := h.store.Snapshot().Clipboard.Window
+	behavior := presentation.HistoryOpenBehavior{
+		ScrollTop: window.ScrollToTopOnOpen || window.ClearFiltersOnOpen,
+	}
+	if window.ClearFiltersOnOpen {
+		return behavior
+	}
+	behavior.Filter = "preserve"
+	behavior.GroupID = "preserve"
+	return behavior
+}
+
 func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error {
 	entry, err := h.db.FindByID(ctx, id)
 	if err != nil {

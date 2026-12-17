@@ -32,6 +32,8 @@ type fakeHistory struct {
 	saveNoteErr  error
 	copiedID     string
 	pastedID     string
+	copyCalls    int
+	pasteCalls   int
 	copyPlain    bool
 	favoriteTog  int
 	pinnedTog    int
@@ -46,6 +48,9 @@ type fakeHistory struct {
 	movedGroupID string
 	queries      []presentation.HistoryQuery
 	updates      chan struct{}
+	panelOptions presentation.HistoryPanelOptions
+	openBehavior presentation.HistoryOpenBehavior
+	openSet      bool
 }
 
 func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
@@ -83,6 +88,7 @@ func (f *fakeHistory) Copy(_ context.Context, id string, plain bool) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.copiedID = id
+	f.copyCalls++
 	f.copyPlain = plain
 	return nil
 }
@@ -91,6 +97,7 @@ func (f *fakeHistory) Paste(_ context.Context, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pastedID = id
+	f.pasteCalls++
 	return nil
 }
 
@@ -235,6 +242,21 @@ func (f *fakeHistory) MoveToGroup(_ context.Context, itemID, groupID string) err
 
 func (f *fakeHistory) Updates() <-chan struct{} { return f.updates }
 
+func (f *fakeHistory) PanelOptions() presentation.HistoryPanelOptions {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.panelOptions
+}
+
+func (f *fakeHistory) OpenBehavior() presentation.HistoryOpenBehavior {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.openSet {
+		return presentation.HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}
+	}
+	return f.openBehavior
+}
+
 type fakeSettings struct {
 	values           presentation.SettingsValues
 	applied          []string
@@ -372,6 +394,10 @@ func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {
 		t.Fatal("history item was not rendered")
 	}
 	app.Press("text:First clip")
+	if app.Exists("text:Hello from preview") {
+		t.Fatal("single click opened the preview")
+	}
+	app.Key("space")
 	app.WaitFor("text:Hello from preview", 2*time.Second)
 	history.mu.Lock()
 	previewed := history.previewedID
@@ -837,6 +863,7 @@ func TestHistoryDeleteConfirmation(t *testing.T) {
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
 	app.WaitFor("text:Second clip", 2*time.Second)
 	app.Press("text:Second clip")
+	app.Key("space")
 	app.WaitFor("text:Delete me", 2*time.Second)
 	app.Press("id:history-delete")
 	app.WaitFor("id:delete-confirm", 2*time.Second)

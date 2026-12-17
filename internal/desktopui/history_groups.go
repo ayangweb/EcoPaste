@@ -29,6 +29,7 @@ func (s *historyState) reloadGroups() {
 			id := s.groupID.Get()
 			if id != "" && !hasGroup(groups, id) {
 				s.groupID.Set("")
+				s.selectionFirst.Store(true)
 				s.reload()
 			}
 		})
@@ -180,6 +181,7 @@ func (s *historyState) deleteGroup() {
 			}
 			if s.groupID.Get() == id {
 				s.groupID.Set("")
+				s.selectionFirst.Store(true)
 			}
 			s.reloadGroups()
 			s.reload()
@@ -205,8 +207,9 @@ func (s *historyState) moveToGroup(itemID, groupID string) {
 				s.notice.Set(noticeText(err, i18n.NoticeGroupMoveFailed))
 				return
 			}
-			if s.groupID.Get() != "" && s.groupID.Get() != groupID && s.selectedID.Get() == itemID {
-				s.clearSelection()
+			if s.groupID.Get() != "" && s.groupID.Get() != groupID {
+				s.groupID.Set("")
+				s.selectionFirst.Store(true)
 			}
 			s.reload()
 		})

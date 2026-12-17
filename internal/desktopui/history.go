@@ -45,6 +45,7 @@ type historyState struct {
 	listSeq             atomic.Int64
 	previewSeq          atomic.Int64
 	groupsSeq           atomic.Int64
+	selectionFirst      atomic.Bool
 }
 
 func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
@@ -110,6 +111,15 @@ func (s *historyState) reload() {
 	if s.model == nil {
 		return
 	}
+	prevID := s.selectedID.Get()
+	prevIndex := -1
+	for index, row := range s.rows.Get() {
+		if row.ID == prevID {
+			prevIndex = index
+			break
+		}
+	}
+	selectFirst := s.selectionFirst.Swap(false)
 	seq := s.listSeq.Add(1)
 	query := presentation.HistoryQuery{
 		Keyword:      strings.TrimSpace(s.query.Get()),
@@ -136,48 +146,101 @@ func (s *historyState) reload() {
 			s.items.Set(page.Items)
 			s.rows.Set(presentation.HistoryRows(page.Items))
 			s.total.Set(page.Total)
-			s.dropMissingSelection()
+			s.syncSelection(prevID, prevIndex, selectFirst)
 		})
 	}()
 }
 
+// openPanel applies the configured open behavior. On macOS the same reset
+// runs whenever the panel becomes visible rather than only when it is created.
+func (s *historyState) openPanel() {
+	if s.model == nil {
+		s.reload()
+		return
+	}
+	opening := s.model.OpenBehavior()
+	nextFilter, nextGroup := presentation.OpenSelection(opening, s.filter.Get(), s.groupID.Get())
+	reset := opening.ResetsView()
+	if reset {
+		s.favoriteOnly.Set(false)
+		s.query.Set("")
+	}
+	filterChanged := nextFilter != s.filter.Get()
+	if filterChanged {
+		s.filter.Set(nextFilter)
+	}
+	groupChanged := nextGroup != s.groupID.Get()
+	if groupChanged {
+		s.groupID.Set(nextGroup)
+	}
+	if opening.ScrollTop || reset || filterChanged || groupChanged {
+		s.selectionFirst.Store(true)
+	}
+	s.reload()
+	s.reloadGroups()
+}
+
 func (s *historyState) setCollection(groupID string, favorite bool) {
+	if s.groupID.Get() == groupID && s.favoriteOnly.Get() == favorite {
+		return
+	}
 	s.groupID.Set(groupID)
 	s.favoriteOnly.Set(favorite)
+	s.selectionFirst.Store(true)
 	s.reload()
 }
 
 func (s *historyState) setFilter(value string) {
+	if s.filter.Get() == value {
+		return
+	}
 	s.filter.Set(value)
+	s.selectionFirst.Store(true)
 	s.reload()
 }
 
 func (s *historyState) setQuery(value string) {
+	if s.query.Get() == value {
+		return
+	}
 	s.query.Set(value)
+	s.selectionFirst.Store(true)
 	s.reload()
 }
 
-func (s *historyState) dropMissingSelection() {
-	id := s.selectedID.Get()
-	if id == "" {
+// syncSelection keeps the selected row across refreshes, selects the first row
+// after filters change or the panel resets, and replaces a deleted row with
+// its neighbor like the macOS table.
+func (s *historyState) syncSelection(prevID string, prevIndex int, selectFirst bool) {
+	rows := s.rows.Get()
+	index := presentation.SelectionIndex(rows, prevID, prevIndex, selectFirst)
+	if index < 0 {
+		if s.selectedID.Get() != "" || len(s.selected.Keys()) > 0 {
+			s.clearSelection()
+		}
 		return
 	}
-	for _, item := range s.items.Get() {
-		if item.ID == id {
-			return
-		}
+	if selectFirst && s.listRef != nil {
+		s.listRef.ScrollToIndex(0, false)
 	}
-	s.selectedID.Set("")
-	s.selected.Clear()
-	s.preview.Set(presentation.HistoryPreview{})
+	id := rows[index].ID
+	if s.selectedID.Get() == id {
+		return
+	}
+	s.selected.Set(id)
+	s.loadPreview(id)
 }
 
 func (s *historyState) selectItem(id string) {
+	s.notice.Set("")
+	s.loadPreview(id)
+}
+
+func (s *historyState) loadPreview(id string) {
 	if s.model == nil || id == "" {
 		return
 	}
 	s.selectedID.Set(id)
-	s.notice.Set("")
 	ctx := s.ctx
 	seq := s.previewSeq.Add(1)
 	go func() {
@@ -353,9 +416,6 @@ func (s *historyState) deleteSelected() {
 				s.notice.Set(i18n.T(i18n.NoticeDeleteFailed))
 				return
 			}
-			if s.selectedID.Get() == id {
-				s.clearSelection()
-			}
 			s.reload()
 		})
 	}()
@@ -421,11 +481,11 @@ func (s *historyState) toggle(favorite bool) {
 }
 
 func (s *historyState) pasteItem() {
-	if s.model == nil {
-		return
-	}
-	id := s.selectedID.Get()
-	if id == "" {
+	s.pasteID(s.selectedID.Get())
+}
+
+func (s *historyState) pasteID(id string) {
+	if s.model == nil || id == "" {
 		return
 	}
 	s.notice.Set("")
@@ -443,11 +503,11 @@ func (s *historyState) pasteItem() {
 }
 
 func (s *historyState) copyItem(plain bool) {
-	if s.model == nil {
-		return
-	}
-	id := s.selectedID.Get()
-	if id == "" {
+	s.copyID(s.selectedID.Get(), plain)
+}
+
+func (s *historyState) copyID(id string, plain bool) {
+	if s.model == nil || id == "" {
 		return
 	}
 	s.notice.Set("")
