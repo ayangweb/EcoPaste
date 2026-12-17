@@ -1,13 +1,16 @@
 package desktopapp
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
 // settingPaths maps the paths used by desktopui controls to settings.json keys.
@@ -39,6 +42,8 @@ var settingPaths = map[string][]string{
 type desktopSettings struct {
 	store               *settings.Store
 	dataDir             string
+	listApps            func() []presentation.SettingsApp
+	setAppMode          func(context.Context, string, string, sourceapp.Mode) error
 	openDataDir         func() error
 	onAppearance        func(theme, language string)
 	onTrayIcon          func(visible bool)
@@ -61,15 +66,30 @@ func (s *desktopSettings) OpenDataDir() error {
 }
 
 func (s *desktopSettings) Load() presentation.SettingsValues {
+	var values presentation.SettingsValues
 	if s.store == nil {
-		return settingsValues(settings.Default(), s.dataDir)
+		values = settingsValues(settings.Default(), s.dataDir)
+	} else {
+		values = settingsValues(s.store.Snapshot(), s.dataDir)
 	}
-	return settingsValues(s.store.Snapshot(), s.dataDir)
+	if s.listApps != nil {
+		values.Apps = s.listApps()
+	}
+	return values
 }
 
 func (s *desktopSettings) Apply(path string, value any) error {
 	if s.store == nil {
 		return nil
+	}
+	if path == presentation.SourceAppModePath {
+		selection, ok := value.(presentation.SettingsAppSelection)
+		if !ok || selection.ID == "" || !sourceapp.IsMode(selection.Mode) || s.setAppMode == nil {
+			return i18n.Error(i18n.ErrorInvalidSourceApp)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return s.setAppMode(ctx, selection.ID, selection.Name, selection.Mode)
 	}
 	keys, ok := settingPaths[path]
 	if !ok {

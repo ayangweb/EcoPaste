@@ -24,6 +24,7 @@ type shell struct {
 	tray             *desktop.Tray
 	paused           func() bool
 	onTogglePause    func()
+	wakeBlocked      func() bool
 	hotkeyOwner      *core.Scope
 	hotkeysSuspended bool
 }
@@ -113,6 +114,9 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts) {
 		openClipboard := shortcut.NSGoKey(bindings.OpenClipboard)
 		if openClipboard != "" {
 			desktop.RegisterHotKey(owner, openClipboard, func() {
+				if s.wakeBlocked != nil && s.wakeBlocked() {
+					return
+				}
 				if s.togglePanel != nil {
 					s.togglePanel()
 					return

@@ -318,6 +318,7 @@ const (
 	SettingsOpenSystemSettingsA11y = Key("settings.permissions.openSettingsA11y")
 
 	SettingsAppsIntro                = Key("settings.apps.intro")
+	SettingsAppsIntroWindows         = Key("settings.apps.introWindows")
 	SettingsAppsSection              = Key("settings.apps.section")
 	SettingsAppModeAllowed           = Key("settings.apps.mode.allowed")
 	SettingsAppModeBlockCapture      = Key("settings.apps.mode.blockCapture")

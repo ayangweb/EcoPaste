@@ -22,6 +22,7 @@ type settingsState struct {
 	tab      *core.Signal[string]
 	failure  *core.Signal[string]
 
+	appRulesOpen      *core.Signal[string]
 	shortcutTarget    *core.Signal[string]
 	shortcutPreview   *core.Signal[string]
 	shortcutRefs      map[string]*core.Ref
@@ -40,6 +41,7 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		readOnly:        model.ReadOnly || model.Settings == nil,
 		tab:             core.NewSignal(cx, "general"),
 		failure:         core.NewSignal(cx, ""),
+		appRulesOpen:    core.NewSignal(cx, ""),
 		shortcutTarget:  core.NewSignal(cx, ""),
 		shortcutPreview: core.NewSignal(cx, ""),
 		shortcutRefs: map[string]*core.Ref{
@@ -152,8 +154,29 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if s, ok := value.(string); ok {
 			v.OpenPreferenceShortcut = s
 		}
+	case presentation.SourceAppModePath:
+		if selection, ok := value.(presentation.SettingsAppSelection); ok {
+			for i := range v.Apps {
+				if v.Apps[i].ID == selection.ID {
+					v.Apps[i].Mode = selection.Mode
+					break
+				}
+			}
+		}
 	}
 	return v
+}
+
+// refresh reloads settings in the background; the clipboard tab calls it when
+// selected so newly opened applications appear in the source-app list.
+func (s *settingsState) refresh() {
+	if s.readOnly || s.model == nil || s.post == nil {
+		return
+	}
+	go func() {
+		values := s.model.Load()
+		s.post(func() { s.values.Set(values) })
+	}()
 }
 
 func (s *settingsState) openDataDir() {
@@ -205,7 +228,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			case "appearance":
 				children = append(children, appearanceSettings(values, output, dark, disabled, apply)...)
 			case "clipboard":
-				children = append(children, clipboardSettings(values, output, dark, disabled, apply)...)
+				children = append(children, clipboardSettings(cx, state, values, output, dark, disabled, apply)...)
 			case "interaction":
 				children = append(children, interactionSettings(values, output, dark, disabled, apply)...)
 			case "data":
@@ -244,7 +267,11 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 				return core.Style{Background: ui.ColorsOf(cx).Background()}
 			},
 			Children: []core.Node{
-				settingsTabBar(cx, state.tab),
+				settingsTabBar(cx, state.tab, func(id string) {
+					if id == "clipboard" {
+						state.refresh()
+					}
+				}),
 				ui.ScrollView{
 					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
 					Children: []core.Node{body},
@@ -273,7 +300,7 @@ func readOnlyBanner(output ui.Colors) core.Node {
 	}
 }
 
-func settingsTabBar(cx *core.Scope, selected *core.Signal[string]) core.Node {
+func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func(string)) core.Node {
 	dark := cx.Env().Dark()
 	muted := core.RGB(0x6E6E73)
 	divider := core.RGBA(0x000000, 0.08)
@@ -298,6 +325,9 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string]) core.Node {
 			LabelFunc: title,
 			OnPress: func(core.PressEvent) {
 				selected.Set(tab.id)
+				if onSelect != nil {
+					onSelect(tab.id)
+				}
 			},
 			Children: []core.Node{
 				settingsTabIcon(tab, selected, dark),
@@ -524,8 +554,8 @@ func appearanceSettings(values presentation.SettingsValues, output ui.Colors, da
 	}
 }
 
-func clipboardSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
-	return []core.Node{
+func clipboardSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
+	children := []core.Node{
 		ui.FormSection{
 			Title:  i18n.T(i18n.SettingsCaptureLimits),
 			Footer: i18n.T(i18n.SettingsCaptureHint),
@@ -596,6 +626,10 @@ func clipboardSettings(values presentation.SettingsValues, output ui.Colors, dar
 			},
 		},
 	}
+	if len(values.Apps) > 0 {
+		children = append(children, sourceAppsSection(cx, state, values, output, dark, disabled))
+	}
+	return children
 }
 
 func settingUint(value any) (uint32, bool) {

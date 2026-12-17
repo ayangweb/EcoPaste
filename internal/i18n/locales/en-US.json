@@ -427,6 +427,7 @@
     },
     "apps": {
       "intro": "Click the button next to an app to choose its rules. Clear all selections to allow everything. Capture is off by default for Passwords and Keychain Access.",
+      "introWindows": "Click the rule button next to an app to combine rules. Clear all selections to allow everything.",
       "mode": {
         "allowed": "Unrestricted",
         "blockCapture": "Don’t Capture",

@@ -29,20 +29,30 @@ func ForegroundApp() (id, name string) {
 	}
 	var pid uint32
 	getWindowThreadProcessID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
-	if pid == 0 {
+	id = processImagePath(pid)
+	if id == "" {
 		return "", ""
+	}
+	return id, appDisplayName(id)
+}
+
+func processImagePath(pid uint32) string {
+	if pid == 0 {
+		return ""
 	}
 	handle, _, _ := openProcess.Call(processQueryLimitedInformation, 0, uintptr(pid))
 	if handle == 0 {
-		return "", ""
+		return ""
 	}
 	defer closeHandle.Call(handle)
 	buf := make([]uint16, syscall.MAX_LONG_PATH)
 	size := uint32(len(buf))
 	if ok, _, _ := queryFullProcessImageName.Call(handle, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size))); ok == 0 || size == 0 {
-		return "", ""
+		return ""
 	}
-	id = syscall.UTF16ToString(buf[:size])
-	name = strings.TrimSuffix(filepath.Base(id), filepath.Ext(id))
-	return id, name
+	return syscall.UTF16ToString(buf[:size])
+}
+
+func appDisplayName(path string) string {
+	return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 }

@@ -5,9 +5,11 @@ package desktopapp
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/autostart"
@@ -15,6 +17,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/native/windows"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -24,14 +27,18 @@ import (
 )
 
 type windowsHistory struct {
-	db       *database.DB
-	store    *settings.Store
-	images   *storage.ImageStore
-	appIcons *storage.AppIconStore
-	runtime  *windowsClipboardRuntime
-	changed  <-chan struct{}
-	onPaste  func()
-	onHide   func()
+	db          *database.DB
+	store       *settings.Store
+	images      *storage.ImageStore
+	appIcons    *storage.AppIconStore
+	runtime     *windowsClipboardRuntime
+	changed     <-chan struct{}
+	policy      *sourceapp.Policy
+	excluded    func(string) bool
+	pasteMu     sync.Mutex
+	pasteTarget string
+	onPaste     func()
+	onHide      func()
 }
 
 func newPlatformRunner() (*runner, error) {
@@ -67,12 +74,27 @@ func newPlatformRunner() (*runner, error) {
 	images := storage.NewImageStore(paths.Resources)
 	appIcons := storage.NewAppIconStore(paths.Resources)
 	iconCache := newWindowsAppIconCache(appIcons)
+	sourceApps := newWindowsSourceApps(db, policy, appIcons, iconCache)
 	runtime := newWindowsClipboardRuntime(
 		db, images, store, policy,
 		windowsClipboardSource{icons: iconCache}, windowsClipboardWriter{}, 0, historyCleanupInterval,
 	)
-	history := &windowsHistory{db: db, store: store, images: images, appIcons: appIcons, runtime: runtime, changed: runtime.changed}
-	config := &desktopSettings{store: store, dataDir: paths.Root}
+	history := &windowsHistory{
+		db: db, store: store, images: images, appIcons: appIcons, runtime: runtime,
+		changed: runtime.changed, policy: policy, excluded: sourceApps.Excluded,
+	}
+	config := &desktopSettings{
+		store: store, dataDir: paths.Root,
+		listApps: func() []presentation.SettingsApp {
+			apps, err := sourceApps.List(context.Background())
+			if err != nil {
+				slog.Error("list source apps", "module", "desktopapp.settings", "error", err)
+				return nil
+			}
+			return apps
+		},
+		setAppMode: sourceApps.SetMode,
+	}
 	snapshot := store.Snapshot()
 	current := &runner{
 		model: desktopui.Model{
@@ -80,9 +102,10 @@ func newPlatformRunner() (*runner, error) {
 			Settings: config,
 			Version:  core.App().Version,
 		},
-		theme:       string(snapshot.Appearance.Theme),
-		language:    string(snapshot.Appearance.Language),
-		startHidden: true,
+		theme:           string(snapshot.Appearance.Theme),
+		language:        string(snapshot.Appearance.Language),
+		startHidden:     true,
+		beforeShowPanel: history.rememberPasteTarget,
 		placer: newPanelPlacer(windowState, func() string {
 			return string(store.Snapshot().Clipboard.Window.Position)
 		}),
@@ -105,6 +128,10 @@ func newPlatformRunner() (*runner, error) {
 		desktopShell := newShell(app, snapshot, navigate, togglePanel)
 		desktopShell.paused = runtime.watcher.Paused
 		desktopShell.onTogglePause = func() { runtime.watcher.SetPaused(!runtime.watcher.Paused()) }
+		desktopShell.wakeBlocked = func() bool {
+			id, _ := windows.ForegroundApp()
+			return policy.BlocksWake(id)
+		}
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
@@ -168,11 +195,34 @@ func (h *windowsHistory) Paste(ctx context.Context, id string) error {
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
-	if err := h.runtime.service.WriteItem(ctx, entry, false); err != nil {
+	plain := entry.Kind == database.KindText && h.policy != nil && h.policy.PastePlain(h.pasteTargetApp())
+	if err := h.runtime.service.WriteItem(ctx, entry, plain); err != nil {
 		return err
 	}
 	h.onPaste()
 	return nil
+}
+
+func (h *windowsHistory) rememberPasteTarget() {
+	id, _ := windows.ForegroundApp()
+	if id == "" || (h.excluded != nil && h.excluded(id)) {
+		return
+	}
+	h.pasteMu.Lock()
+	h.pasteTarget = id
+	h.pasteMu.Unlock()
+}
+
+func (h *windowsHistory) setPasteTarget(id string) {
+	h.pasteMu.Lock()
+	h.pasteTarget = id
+	h.pasteMu.Unlock()
+}
+
+func (h *windowsHistory) pasteTargetApp() string {
+	h.pasteMu.Lock()
+	defer h.pasteMu.Unlock()
+	return h.pasteTarget
 }
 
 func (h *windowsHistory) ToggleFavorite(ctx context.Context, id string) (bool, error) {

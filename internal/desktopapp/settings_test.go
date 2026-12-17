@@ -1,11 +1,14 @@
 package desktopapp
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
 var errAutostartUnavailable = errors.New("autostart unavailable")
@@ -178,5 +181,45 @@ func TestDesktopSettingsWithoutStoreIsReadOnly(t *testing.T) {
 	}
 	if config.Load().Sort == "" {
 		t.Fatal("default values were not loaded")
+	}
+}
+
+func TestDesktopSettingsLoadsAndAppliesSourceApps(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var applied []presentation.SettingsAppSelection
+	config := &desktopSettings{
+		store: store,
+		listApps: func() []presentation.SettingsApp {
+			return []presentation.SettingsApp{{ID: `C:\Apps\Notepad.exe`, Name: "Notepad", Mode: sourceapp.ModeAllowed}}
+		},
+		setAppMode: func(_ context.Context, id, name string, mode sourceapp.Mode) error {
+			applied = append(applied, presentation.SettingsAppSelection{ID: id, Name: name, Mode: mode})
+			return nil
+		},
+	}
+	values := config.Load()
+	if len(values.Apps) != 1 || values.Apps[0].Name != "Notepad" {
+		t.Fatalf("loaded apps = %+v", values.Apps)
+	}
+	selection := presentation.SettingsAppSelection{ID: `C:\Apps\Notepad.exe`, Name: "Notepad", Mode: sourceapp.ModeBlockCapture | sourceapp.ModePastePlain}
+	if err := config.Apply(presentation.SourceAppModePath, selection); err != nil {
+		t.Fatal(err)
+	}
+	if len(applied) != 1 || applied[0] != selection {
+		t.Fatalf("applied selections = %+v, want %+v", applied, selection)
+	}
+	for _, invalid := range []presentation.SettingsAppSelection{
+		{ID: "", Mode: sourceapp.ModeBlockCapture},
+		{ID: `C:\Apps\Notepad.exe`, Mode: sourceapp.ModeBlockCapture | sourceapp.ModeCopyPlain},
+	} {
+		if err := config.Apply(presentation.SourceAppModePath, invalid); err == nil {
+			t.Fatalf("invalid source app selection %+v was accepted", invalid)
+		}
+	}
+	if len(applied) != 1 {
+		t.Fatalf("invalid selections reached callback: %+v", applied)
 	}
 }

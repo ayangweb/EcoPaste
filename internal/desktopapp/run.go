@@ -22,16 +22,17 @@ const (
 )
 
 type runner struct {
-	model       desktopui.Model
-	theme       string
-	language    string
-	startHidden bool
-	placer      *panelPlacer
-	hidePanel   func()
-	beforeView  func(app *core.Scope)
-	onApp       func(app *core.Scope, navigate func(page string), togglePanel func())
-	onPanel     func(app *core.Scope, panel *desktop.Window)
-	closeFunc   func() error
+	model           desktopui.Model
+	theme           string
+	language        string
+	startHidden     bool
+	placer          *panelPlacer
+	hidePanel       func()
+	beforeShowPanel func()
+	beforeView      func(app *core.Scope)
+	onApp           func(app *core.Scope, navigate func(page string), togglePanel func())
+	onPanel         func(app *core.Scope, panel *desktop.Window)
+	closeFunc       func() error
 }
 
 // Run starts the desktop application and blocks until it exits.
@@ -91,6 +92,9 @@ func Run() error {
 			})
 		}
 		showPanel := func(toggle bool) {
+			if current.beforeShowPanel != nil {
+				current.beforeShowPanel()
+			}
 			app.Post(func() {
 				if panel == nil {
 					return
