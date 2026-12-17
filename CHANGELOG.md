@@ -19,6 +19,7 @@
 * Add macOS-matching sound settings and real sound playback on Windows: configure copy and paste sounds with Tap, Water Drop or Chime presets, import, replace or remove custom audio files and preview selections, with sounds triggered only after successful clipboard capture, copy and paste actions ([1ca4d9cc](https://github.com/ayangweb/EcoPaste/commit/1ca4d9ccf00dbe86840d3e2f7076bc6b354ea2c4))
 * Add macOS-matching backup export and restore on Windows: export unencrypted or password-protected `.ecopastebak` archives, import with merge or overwrite confirmation, and reload settings, source app rules, sounds and runtime state or replace the database, resources and settings ([db414d58](https://github.com/ayangweb/EcoPaste/commit/db414d5821964f6d49ccc12903c8a5da62ea1446))
 * Show the settings window when EcoPaste is launched again on Windows, and open `.ecopastebak` files handed to the app by the system through the real import flow with password prompt and merge or overwrite confirmation ([96335044](https://github.com/ayangweb/EcoPaste/commit/96335044fd535a6741fc13ae7e689e796c386da7))
+* Add macOS-matching data folder controls on Windows: open, change and restore the default data folder, migrating live data and reloading storage, settings, sounds and runtime paths with confirmation dialogs and progress notices ([9fa27762](https://github.com/ayangweb/EcoPaste/commit/9fa27762fc9bad48eff3acada288e6259f57496d))
 
 ### 🐛 Bug Fixes
 
