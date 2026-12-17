@@ -23,6 +23,7 @@ type settingsState struct {
 	failure  *core.Signal[string]
 
 	appRulesOpen      *core.Signal[string]
+	aboutNotice       *core.Signal[string]
 	shortcutTarget    *core.Signal[string]
 	shortcutPreview   *core.Signal[string]
 	shortcutRefs      map[string]*core.Ref
@@ -42,6 +43,7 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		tab:             core.NewSignal(cx, "general"),
 		failure:         core.NewSignal(cx, ""),
 		appRulesOpen:    core.NewSignal(cx, ""),
+		aboutNotice:     core.NewSignal(cx, ""),
 		shortcutTarget:  core.NewSignal(cx, ""),
 		shortcutPreview: core.NewSignal(cx, ""),
 		shortcutRefs: map[string]*core.Ref{
@@ -196,6 +198,31 @@ func (s *settingsState) openDataDir() {
 	}()
 }
 
+// runAboutAction executes an About page action off the UI goroutine and shows
+// either its success notice or the returned error in the settings footer.
+func (s *settingsState) runAboutAction(action string, run func() error, success string) {
+	if s.readOnly || s.model == nil || s.post == nil {
+		return
+	}
+	s.aboutNotice.Set("")
+	go func() {
+		err := run()
+		s.post(func() {
+			if err != nil {
+				slog.Error("run about action", "module", "desktopui.settings", "action", action, "error", err)
+				message := err.Error()
+				if message == "" {
+					message = i18n.T(i18n.NoticeSettingsFailed)
+				}
+				s.failure.Set(message)
+				return
+			}
+			s.failure.Set("")
+			s.aboutNotice.Set(success)
+		})
+	}()
+}
+
 // SettingsWindow returns the view of the settings window. It mirrors the
 // macOS settings window: a fixed-width page with a top tab bar and grouped
 // cards, rendered with NSGo components.
@@ -234,7 +261,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			case "data":
 				children = append(children, dataSettings(cx, values, output, dark, disabled, apply, func() { state.openDataDir() })...)
 			case "about":
-				children = append(children, aboutSettings(model, output, dark)...)
+				children = append(children, aboutSettings(state, model, output, dark, disabled))
 			}
 			return core.View{
 				Style:    core.Style{Width: core.Pct(100), MaxWidth: core.Pt(480), Gap: 24, Padding: core.Edges{Left: 28, Right: 28, Top: 20, Bottom: 28}, AlignSelf: core.AlignCenter},
@@ -268,6 +295,9 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			},
 			Children: []core.Node{
 				settingsTabBar(cx, state.tab, func(id string) {
+					if id != "about" {
+						state.aboutNotice.Set("")
+					}
 					if id == "clipboard" {
 						state.refresh()
 					}
@@ -740,22 +770,6 @@ func dataSettings(cx *core.Scope, values presentation.SettingsValues, output ui.
 						onPress:  open,
 					}),
 				},
-			},
-		},
-	}
-}
-
-func aboutSettings(model Model, output ui.Colors, dark bool) []core.Node {
-	version := model.Version
-	if version == "" {
-		version = "—"
-	}
-	return []core.Node{
-		ui.FormSection{
-			Title: i18n.T(i18n.SettingsTabAbout),
-			Children: []core.Node{
-				ui.FormRow{Leading: settingsLeading(kubai.Info, blueTint, dark), LeadingWidth: 24, Title: i18n.T(i18n.SettingsAboutVersion), Detail: version},
-				ui.FormRow{Leading: settingsLeading(kubai.Sparkles, purpleTint, dark), LeadingWidth: 24, Title: "EcoPaste", Detail: i18n.T(i18n.ShellIntro)},
 			},
 		},
 	}

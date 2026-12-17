@@ -186,6 +186,10 @@ func Run() error {
 // openFolder asks the system file manager to open path through NSGo's
 // OpenFile, waiting for the platform answer so settings can report failures.
 func openFolder(app *core.Scope, path string) error {
+	return openFolderWithFailure(app, path, i18n.OpenDataDirFailed)
+}
+
+func openFolderWithFailure(app *core.Scope, path string, failure i18n.Key) error {
 	done := make(chan error, 1)
 	app.Post(func() {
 		app.OpenFile(core.SharedFile{Path: path}, func(opened bool, err error) {
@@ -193,7 +197,7 @@ func openFolder(app *core.Scope, path string) error {
 			case err != nil:
 				done <- err
 			case !opened:
-				done <- i18n.Error(i18n.OpenDataDirFailed)
+				done <- i18n.Error(failure)
 			default:
 				done <- nil
 			}
@@ -203,7 +207,27 @@ func openFolder(app *core.Scope, path string) error {
 	case err := <-done:
 		return err
 	case <-time.After(5 * time.Second):
-		return i18n.Error(i18n.OpenDataDirFailed)
+		return i18n.Error(failure)
+	}
+}
+
+// openExternalURL asks NSGo to open a web link in the system browser and waits
+// for its answer so the settings footer can report a failure.
+func openExternalURL(app *core.Scope, target string) error {
+	done := make(chan bool, 1)
+	app.Post(func() {
+		app.OpenURL(target, func(opened bool) {
+			done <- opened
+		})
+	})
+	select {
+	case opened := <-done:
+		if !opened {
+			return i18n.Error(i18n.ErrorOpenLink)
+		}
+		return nil
+	case <-time.After(5 * time.Second):
+		return i18n.Error(i18n.ErrorOpenLink)
 	}
 }
 

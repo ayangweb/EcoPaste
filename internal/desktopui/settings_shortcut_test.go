@@ -45,6 +45,16 @@ func (f *shortcutTestSettings) Apply(path string, value any) error {
 
 func (f *shortcutTestSettings) OpenDataDir() error { return nil }
 
+func (f *shortcutTestSettings) CheckForUpdates() error { return nil }
+
+func (f *shortcutTestSettings) CopyDiagnostics() error { return nil }
+
+func (f *shortcutTestSettings) OpenLogs() error { return nil }
+
+func (f *shortcutTestSettings) OpenSource() error { return nil }
+
+func (f *shortcutTestSettings) OpenIssues() error { return nil }
+
 func (f *shortcutTestSettings) SetShortcutsSuspended(suspended bool) {
 	f.suspend <- suspended
 }

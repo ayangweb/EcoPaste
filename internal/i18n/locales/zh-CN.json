@@ -417,10 +417,12 @@
     "about": {
       "diagnostics": "诊断信息",
       "diagnosticsHelp": "包含版本、系统、权限和运行状态，便于排查问题",
+      "diagnosticsHelpWindows": "包含版本、系统、采集与存储状态，便于排查问题",
       "feedback": "问题反馈",
       "feedbackA11y": "在浏览器中打开 GitHub Issues",
       "logs": "日志目录",
       "logsHelp": "在 Finder 中显示日志目录",
+      "logsHelpWindows": "在文件资源管理器中显示日志目录",
       "source": "源代码",
       "sourceA11y": "在浏览器中打开 GitHub 仓库",
       "version": "版本"

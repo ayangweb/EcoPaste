@@ -17,6 +17,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/windows"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -83,6 +84,11 @@ func newPlatformRunner() (*runner, error) {
 		db: db, store: store, images: images, appIcons: appIcons, runtime: runtime,
 		changed: runtime.changed, policy: policy, excluded: sourceApps.Excluded,
 	}
+	logger, logErr := logging.Open(paths.Logs)
+	if logErr != nil {
+		slog.Error("open log files", "module", "desktopapp.startup", "error", logErr)
+	}
+	slog.Info("application storage ready", "module", "desktopapp.startup")
 	config := &desktopSettings{
 		store: store, dataDir: paths.Root,
 		listApps: func() []presentation.SettingsApp {
@@ -94,6 +100,13 @@ func newPlatformRunner() (*runner, error) {
 			return apps
 		},
 		setAppMode: sourceApps.SetMode,
+		copyDiagnostics: func() error {
+			report := windowsDiagnostics(paths, store, db, time.Now())
+			if report == "" {
+				return i18n.Error(i18n.SettingsCopyFailed)
+			}
+			return history.copyText(report)
+		},
 	}
 	snapshot := store.Snapshot()
 	current := &runner{
@@ -101,6 +114,7 @@ func newPlatformRunner() (*runner, error) {
 			History:  history,
 			Settings: config,
 			Version:  core.App().Version,
+			AppIcon:  appIconPNG,
 		},
 		theme:           string(snapshot.Appearance.Theme),
 		language:        string(snapshot.Appearance.Language),
@@ -111,7 +125,13 @@ func newPlatformRunner() (*runner, error) {
 		}),
 		closeFunc: func() error {
 			runtime.stop()
-			return db.Close()
+			err := db.Close()
+			if logger != nil {
+				if closeErr := logger.Close(); err == nil {
+					err = closeErr
+				}
+			}
+			return err
 		},
 	}
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
@@ -119,6 +139,14 @@ func newPlatformRunner() (*runner, error) {
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
 		config.openDataDir = func() error { return openFolder(app, paths.Root) }
+		config.checkUpdates = func() error {
+			checkWindowsUpdates(app)
+			return nil
+		}
+		config.openLogs = func() error {
+			return openFolderWithFailure(app, paths.Logs, i18n.OpenLogsFailed)
+		}
+		config.openLink = func(target string) error { return openExternalURL(app, target) }
 		config.onAppearance = func(theme, language string) {
 			app.Post(func() {
 				applyTheme(app, theme)
@@ -179,6 +207,22 @@ func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error 
 		h.onHide()
 	}
 	return nil
+}
+
+// copyText writes plain text to the pasteboard as a self-write so the watcher
+// does not record the copied diagnostics as clipboard history.
+func (h *windowsHistory) copyText(text string) error {
+	if h.runtime == nil || h.runtime.service == nil || h.runtime.service.Writer == nil {
+		return i18n.Error(i18n.ClipboardServiceDown)
+	}
+	write := func() (int, bool, error) {
+		return h.runtime.service.Writer.Write(clipboard.WritePayload{Text: text})
+	}
+	if h.runtime.service.Guard != nil {
+		return h.runtime.service.Guard.Write(write)
+	}
+	_, _, err := write()
+	return err
 }
 
 func (h *windowsHistory) Paste(ctx context.Context, id string) error {

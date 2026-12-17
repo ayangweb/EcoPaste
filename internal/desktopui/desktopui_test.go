@@ -216,11 +216,17 @@ func (f *fakeHistory) MoveToGroup(_ context.Context, itemID, groupID string) err
 func (f *fakeHistory) Updates() <-chan struct{} { return f.updates }
 
 type fakeSettings struct {
-	values       presentation.SettingsValues
-	applied      []string
-	openDirCalls atomic.Int32
-	applyFn      func(path string, value any)
-	applyErr     error
+	values           presentation.SettingsValues
+	applied          []string
+	openDirCalls     atomic.Int32
+	updateCalls      atomic.Int32
+	diagnosticsCalls atomic.Int32
+	logsCalls        atomic.Int32
+	sourceCalls      atomic.Int32
+	issuesCalls      atomic.Int32
+	aboutErr         error
+	applyFn          func(path string, value any)
+	applyErr         error
 }
 
 func (f *fakeSettings) Load() presentation.SettingsValues { return f.values }
@@ -236,6 +242,31 @@ func (f *fakeSettings) Apply(path string, value any) error {
 func (f *fakeSettings) OpenDataDir() error {
 	f.openDirCalls.Add(1)
 	return nil
+}
+
+func (f *fakeSettings) CheckForUpdates() error {
+	f.updateCalls.Add(1)
+	return f.aboutErr
+}
+
+func (f *fakeSettings) CopyDiagnostics() error {
+	f.diagnosticsCalls.Add(1)
+	return f.aboutErr
+}
+
+func (f *fakeSettings) OpenLogs() error {
+	f.logsCalls.Add(1)
+	return f.aboutErr
+}
+
+func (f *fakeSettings) OpenSource() error {
+	f.sourceCalls.Add(1)
+	return f.aboutErr
+}
+
+func (f *fakeSettings) OpenIssues() error {
+	f.issuesCalls.Add(1)
+	return f.aboutErr
 }
 
 func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {

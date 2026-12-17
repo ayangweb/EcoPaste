@@ -30,6 +30,11 @@ type SettingsModel interface {
 	Load() presentation.SettingsValues
 	Apply(path string, value any) error
 	OpenDataDir() error
+	CheckForUpdates() error
+	CopyDiagnostics() error
+	OpenLogs() error
+	OpenSource() error
+	OpenIssues() error
 }
 
 // Model carries the services shared by the clipboard panel and the settings
@@ -39,6 +44,7 @@ type Model struct {
 	Settings     SettingsModel
 	ReadOnly     bool
 	Version      string
+	AppIcon      []byte
 	OnFocusLost  func()
 	OnHide       func()
 	OpenSettings func()

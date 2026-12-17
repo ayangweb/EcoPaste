@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -221,5 +222,45 @@ func TestDesktopSettingsLoadsAndAppliesSourceApps(t *testing.T) {
 	}
 	if len(applied) != 1 {
 		t.Fatalf("invalid selections reached callback: %+v", applied)
+	}
+}
+
+func TestDesktopSettingsAboutActions(t *testing.T) {
+	config := &desktopSettings{}
+	actions := []struct {
+		key  i18n.Key
+		call func() error
+	}{
+		{i18n.UpdateCheckFailedTitle, config.CheckForUpdates},
+		{i18n.SettingsCopyFailed, config.CopyDiagnostics},
+		{i18n.OpenLogsFailed, config.OpenLogs},
+		{i18n.ErrorOpenLink, config.OpenSource},
+		{i18n.ErrorOpenLink, config.OpenIssues},
+	}
+	for _, action := range actions {
+		if err := action.call(); err == nil || err.Error() != i18n.T(action.key) {
+			t.Fatalf("unset about callback error = %v, want %s", err, i18n.T(action.key))
+		}
+	}
+
+	var updates, diagnostics, logs int
+	var links []string
+	config.checkUpdates = func() error { updates++; return nil }
+	config.copyDiagnostics = func() error { diagnostics++; return nil }
+	config.openLogs = func() error { logs++; return nil }
+	config.openLink = func(target string) error {
+		links = append(links, target)
+		return nil
+	}
+	for _, call := range []func() error{config.CheckForUpdates, config.CopyDiagnostics, config.OpenLogs, config.OpenSource, config.OpenIssues} {
+		if err := call(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if updates != 1 || diagnostics != 1 || logs != 1 {
+		t.Fatalf("about callbacks = update %d, diagnostics %d, logs %d", updates, diagnostics, logs)
+	}
+	if len(links) != 2 || links[0] != sourceURL || links[1] != issuesURL {
+		t.Fatalf("opened links = %v, want %q and %q", links, sourceURL, issuesURL)
 	}
 }

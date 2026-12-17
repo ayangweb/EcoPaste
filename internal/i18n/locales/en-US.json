@@ -417,10 +417,12 @@
     "about": {
       "diagnostics": "Diagnostics",
       "diagnosticsHelp": "Includes version, system, permissions, and runtime status for troubleshooting.",
+      "diagnosticsHelpWindows": "Includes version, system, capture and storage status for troubleshooting.",
       "feedback": "Feedback",
       "feedbackA11y": "Open GitHub Issues in your browser",
       "logs": "Log Folder",
       "logsHelp": "Show the log folder in Finder",
+      "logsHelpWindows": "Show the log folder in File Explorer",
       "source": "Source Code",
       "sourceA11y": "Open the GitHub repository in your browser",
       "version": "Version"

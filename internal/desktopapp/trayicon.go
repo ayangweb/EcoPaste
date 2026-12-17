@@ -9,3 +9,8 @@ import _ "embed"
 //
 //go:embed assets/tray.png
 var shellTrayIconPNG []byte
+
+// appIconPNG is the application icon shown in the About page hero.
+//
+//go:embed assets/app.png
+var appIconPNG []byte

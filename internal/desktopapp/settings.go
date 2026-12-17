@@ -39,12 +39,21 @@ var settingPaths = map[string][]string{
 	"shortcuts.openPreference":    {"shortcuts", "openPreference"},
 }
 
+const (
+	sourceURL = "https://github.com/ayangweb/EcoPaste"
+	issuesURL = sourceURL + "/issues"
+)
+
 type desktopSettings struct {
 	store               *settings.Store
 	dataDir             string
 	listApps            func() []presentation.SettingsApp
 	setAppMode          func(context.Context, string, string, sourceapp.Mode) error
 	openDataDir         func() error
+	checkUpdates        func() error
+	copyDiagnostics     func() error
+	openLogs            func() error
+	openLink            func(string) error
 	onAppearance        func(theme, language string)
 	onTrayIcon          func(visible bool)
 	onAutoStart         func(enabled bool, persist func() error) error
@@ -63,6 +72,38 @@ func (s *desktopSettings) OpenDataDir() error {
 		return i18n.Error(i18n.OpenDataDirFailed)
 	}
 	return s.openDataDir()
+}
+
+func (s *desktopSettings) CheckForUpdates() error {
+	if s.checkUpdates == nil {
+		return i18n.Error(i18n.UpdateCheckFailedTitle)
+	}
+	return s.checkUpdates()
+}
+
+func (s *desktopSettings) CopyDiagnostics() error {
+	if s.copyDiagnostics == nil {
+		return i18n.Error(i18n.SettingsCopyFailed)
+	}
+	return s.copyDiagnostics()
+}
+
+func (s *desktopSettings) OpenLogs() error {
+	if s.openLogs == nil {
+		return i18n.Error(i18n.OpenLogsFailed)
+	}
+	return s.openLogs()
+}
+
+func (s *desktopSettings) OpenSource() error { return s.openAboutLink(sourceURL) }
+
+func (s *desktopSettings) OpenIssues() error { return s.openAboutLink(issuesURL) }
+
+func (s *desktopSettings) openAboutLink(target string) error {
+	if s.openLink == nil {
+		return i18n.Error(i18n.ErrorOpenLink)
+	}
+	return s.openLink(target)
 }
 
 func (s *desktopSettings) Load() presentation.SettingsValues {
