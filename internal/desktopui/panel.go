@@ -14,6 +14,15 @@ import (
 // a second click cancels it and runs only the double-click action.
 const singleClickDelay = 500 * time.Millisecond
 
+// Panel chrome geometry follows the macOS panel pair: a 420pt card under a
+// detached 42pt capsule bar, separated by the 10pt nav window gap.
+const (
+	panelCardRadius           = 16
+	panelCapsuleSurfaceHeight = 42
+	panelCapsuleSurfaceRadius = 21
+	panelCapsuleSurfaceGap    = 10
+)
+
 type panelState struct {
 	*historyState
 	scope            *core.Scope
@@ -240,12 +249,36 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 		})
 		bindPanelShortcuts(cx, state)
 		colors := ui.ColorsOf(cx)
-		card := core.View{
+		rail := core.View{
+			TestID: "panel-capsule-rail",
 			Style: core.Style{
 				Width:        core.Pct(100),
-				Height:       core.Pct(100),
+				Height:       core.Pt(panelCapsuleSurfaceHeight),
+				CornerRadius: panelCapsuleSurfaceRadius,
+				BorderCurve:  core.BorderCurveContinuous,
+				BorderWidth:  1,
+				MinWidth:     core.Pt(0),
+				FlexShrink:   core.NoShrink,
+			},
+			StyleFunc: func() core.Style {
+				p := colors.Now()
+				return core.Style{
+					Background:  panelCapsuleRailSurface(p, cx.Dark()),
+					BorderColor: p.Border,
+					Shadows: []core.BoxShadow{
+						ui.Shadow(0, 4, 14, -2, ui.Alpha(0x000000, 0.22)),
+					},
+				}
+			},
+			Children: []core.Node{panelCapsules(cx, state)},
+		}
+		card := core.View{
+			TestID: "panel-card",
+			Style: core.Style{
+				Width:        core.Pct(100),
+				FlexGrow:     1,
 				Direction:    core.Column,
-				CornerRadius: 16,
+				CornerRadius: panelCardRadius,
 				BorderCurve:  core.BorderCurveContinuous,
 				BorderWidth:  1,
 				Overflow:     core.Hidden,
@@ -262,7 +295,6 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 				}
 			},
 			Children: []core.Node{
-				panelCapsules(cx, state),
 				panelHeader(cx, state),
 				panelListArea(cx, state),
 				panelFooter(cx, state),
@@ -270,10 +302,26 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			},
 		}
 		return core.View{
-			Style:    core.Style{Width: core.Pct(100), Height: core.Pct(100), Padding: core.All(8), Direction: core.Column},
-			Children: []core.Node{card},
+			Style: core.Style{
+				Width:     core.Pct(100),
+				Height:    core.Pct(100),
+				Padding:   core.All(8),
+				Direction: core.Column,
+				Gap:       panelCapsuleSurfaceGap,
+			},
+			Children: []core.Node{rail, card},
 		}
 	}
+}
+
+// panelCapsuleRailSurface approximates the macOS nav child window's frosted
+// surface: a slightly lifted neutral over the panel card so the rail reads as
+// its own floating bar.
+func panelCapsuleRailSurface(p ui.Palette, dark bool) core.Color {
+	if dark {
+		return ui.Mix(p.Surface, p.Text, 0.06)
+	}
+	return ui.Mix(p.Surface, p.Text, 0.045)
 }
 
 func panelCapsules(cx *core.Scope, state *panelState) core.Node {
@@ -289,16 +337,12 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 		Style: core.Style{
 			Direction:  core.Row,
 			AlignItems: core.AlignCenter,
-			Height:     core.Pt(42),
+			Height:     core.Pct(100),
 			Padding:    core.Edges{Left: panelCapsuleRailPaddingLeft, Right: panelCapsuleRailPaddingRight, Top: 4, Bottom: 4},
 			Gap:        panelCapsuleGap,
-			Borders:    core.Edges{Bottom: 1},
 			FlexShrink: core.NoShrink,
 		},
 		Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn},
-		StyleFunc: func() core.Style {
-			return core.Style{BorderColor: colors.Line()}
-		},
 		Children: []core.Node{
 			segmentedButton(cx, segmentButtonSpec{
 				dot:      func() core.Color { return colors.Faint() },

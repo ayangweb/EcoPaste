@@ -9,6 +9,25 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
+func TestPanelCapsuleRailFloatsAboveCard(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},
+	}
+	app := startPanel(t, Model{History: history})
+	rail := app.WaitFor("id:panel-capsule-rail", 2*time.Second)
+	card := app.WaitFor("id:panel-card", 2*time.Second)
+	if math.Abs(float64(rail.Frame.Size.Height)-panelCapsuleSurfaceHeight) > 0.5 {
+		t.Fatalf("capsule rail height = %v, want %d", rail.Frame.Size.Height, panelCapsuleSurfaceHeight)
+	}
+	if math.Abs(float64(rail.Frame.Size.Width)-panelCardWidth) > 0.5 || math.Abs(float64(card.Frame.Size.Width)-panelCardWidth) > 0.5 {
+		t.Fatalf("rail/card width = %v/%v, want %d", rail.Frame.Size.Width, card.Frame.Size.Width, panelCardWidth)
+	}
+	gap := float64(card.Frame.Origin.Y) - float64(rail.Frame.Origin.Y+rail.Frame.Size.Height)
+	if math.Abs(gap-panelCapsuleSurfaceGap) > 0.5 {
+		t.Fatalf("capsule rail gap = %v, want %d", gap, panelCapsuleSurfaceGap)
+	}
+}
+
 func TestPanelChromeMatchesMacOSGeometry(t *testing.T) {
 	history := &fakeHistory{
 		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},

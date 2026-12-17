@@ -20,7 +20,7 @@ import (
 
 const (
 	panelWidth  = 436
-	panelHeight = 576
+	panelHeight = 628
 )
 
 type runner struct {
