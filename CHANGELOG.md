@@ -51,6 +51,7 @@
 * Align the Windows and Linux settings tab bar with the app theme: draw the selected tab tint, active and idle icon and label colors, and the bottom divider from the NSGo theme palette instead of fixed blue and gray values ([6b4bae4f](https://github.com/ayangweb/EcoPaste/commit/6b4bae4f74b3c9da7505d1842dc8fdbbe2a69fe7))
 * Lift the dark Windows and Linux panel and capsule rail surfaces toward the macOS frosted-glass brightness while keeping light appearance white, so cards, capsule fills, search and footer text match the macOS screenshot hierarchy ([3f43bd6e](https://github.com/ayangweb/EcoPaste/commit/3f43bd6edf809e434471ac043ed4926ba76ff092))
 * Highlight search keywords in the Windows and Linux history list like macOS: mark matching terms in row titles, previews, metadata, notes and file names with an opaque cream or gold highlighter background and near-black ink that stays readable on selected rows, and clear the marks when the query changes ([7cd79d11](https://github.com/ayangweb/EcoPaste/commit/7cd79d110375f0806d60c71c144a6cb0584b40dc))
+* Render clipboard HTML and RTF as rich text in the Windows and Linux preview card like macOS: support bold, italic, underline, strikethrough, headings, lists, links, monospace code and inline colors with light/dark readable ink and highlight backgrounds, fall back to plain text on empty markup, and keep sensitive previews masked as plain text without exposing rich markup ([cad90f46](https://github.com/ayangweb/EcoPaste/commit/cad90f4663230be2fd8e4b1c3ebd0622ce158e86))
 
 ### 🐛 Bug Fixes
 
