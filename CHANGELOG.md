@@ -25,6 +25,7 @@
 * Show native Windows shell icons for files and folders in history rows and previews: extract 32×32 icons, cache them per file type in the database and resources folder at capture time so they survive source removal, and rebase them with data folder changes and backup restores ([7fbe0377](https://github.com/ayangweb/EcoPaste/commit/7fbe03778ac81425fddb3f4245b61658de7d60c9))
 * Add macOS-matching history notes on Windows: display notes on history rows and previews, add or edit notes from the preview action, Ctrl+M or a multiline dialog with save feedback, trim and cap note text, and auto-favorite items when enabled while keeping favorites when a note is cleared ([20d1cc96](https://github.com/ayangweb/EcoPaste/commit/20d1cc96ee3fcddcf945b9031fb722b7646dd75e))
 * Sweep unreferenced clipboard cache on Windows: clean up orphaned images, app icons and file icons past a one-hour grace period at startup and daily, serialized with history cleanup, backup restore and data folder changes ([b83595b4](https://github.com/ayangweb/EcoPaste/commit/b83595b444668e198b305c393330b7278edd0e35))
+* Add a native Windows application menu: an auto-hidden menu bar with EcoPaste actions for opening the clipboard, checking updates, settings, restart and quit, localized Edit and Window roles, menu shortcuts and menu labels that refresh with the app language and restored backups ([3e643b63](https://github.com/ayangweb/EcoPaste/commit/3e643b633ee0862744fe2b7dedb88fe2ad64be81))
 
 ### 🐛 Bug Fixes
 
