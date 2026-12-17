@@ -32,6 +32,7 @@
 * Align Windows row actions and shortcuts with macOS: type-aware context menus for opening links and emails, revealing files or paths, saving images and editing notes, real Windows open, reveal and PNG save actions with localized failure notices, and the Ctrl+O shortcut ([374bb92d](https://github.com/ayangweb/EcoPaste/commit/374bb92db87dafbd38e7df821f3f9a1393c95384))
 * Align Windows clipboard panel keyboard navigation and preview keys with macOS: Home/End and Ctrl+Up/Down jump to the first or last row, PageUp/PageDown page through visible rows, Ctrl+Alt+C copies text as plain text, Ctrl+V pastes, and preview navigation keeps the overlay open while item actions dismiss it ([0ec7678e](https://github.com/ayangweb/EcoPaste/commit/0ec7678e5d82dd1d4aa6dbdd54706fd2e689b936))
 * Resize the Windows settings window to follow the active page like macOS: clamp the content height between 420 and 680 points, cap it to the current monitor work area, keep the window position and shift it back inside the work area margins when needed ([b1b4bdef](https://github.com/ayangweb/EcoPaste/commit/b1b4bdefaa75c2e8545f81d87a701afae6989057))
+* Align the Windows clipboard preview overlay with macOS: single-line 13pt bold titles and 11pt metadata with a 3pt gap, selectable body text without a nested inset box, and transparent file preview lists with 44pt rows, 40pt icons, 12pt icon gaps and 10pt row spacing ([2b8a9f8d](https://github.com/ayangweb/EcoPaste/commit/2b8a9f8dad88826c3b80626ffba8b6bcb2dd5778))
 
 ### 🐛 Bug Fixes
 
