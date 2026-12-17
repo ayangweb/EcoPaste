@@ -54,11 +54,14 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			},
 			RowLabel: func(i int) string { return rows[i].Title },
 			Row: func(cx *core.Scope, row core.ListRow) core.Node {
-				index := row.Index()
-				if index < 0 || index >= len(rows) {
-					return core.View{}
-				}
-				return historyRowPressable(cx, state, rows[index])
+				return core.Dynamic(func(cx *core.Scope) core.Node {
+					rows := state.rows.Get()
+					index := row.Index()
+					if index < 0 || index >= len(rows) {
+						return core.View{}
+					}
+					return historyRowPressable(cx, state, rows[index])
+				})
 			},
 			Empty: panelEmptyState(cx, state),
 			Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
