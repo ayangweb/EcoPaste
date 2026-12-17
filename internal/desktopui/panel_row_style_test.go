@@ -12,10 +12,9 @@ import (
 func TestHistoryRowCardStyleMatchesMacOS(t *testing.T) {
 	theme := core.DefaultTheme()
 	light := ui.Palette{
-		Text:       theme.Light.Text,
-		Accent:     theme.Light.Accent,
-		AccentFill: theme.Light.Colors["accentFill"],
-		OnAccent:   theme.Light.AccentText,
+		Text:     theme.Light.Text,
+		Accent:   theme.Light.Accent,
+		OnAccent: theme.Light.AccentText,
 	}
 	style := historyRowStyle(light, false)
 	if style.Background != ui.Alpha(light.Text, 0.04) {
@@ -24,15 +23,14 @@ func TestHistoryRowCardStyleMatchesMacOS(t *testing.T) {
 	if style.Hover == nil || style.Hover.Background != ui.Alpha(light.Text, 0.09) {
 		t.Fatalf("light hover fill = %+v, want 9%% text alpha", style.Hover)
 	}
-	if style.Selected == nil || style.Selected.Background != light.AccentFill || style.Selected.Color != light.OnAccent {
-		t.Fatalf("light selected style = %+v, want accent fill with on-accent ink", style.Selected)
+	if style.Selected == nil || style.Selected.Background != core.RGB(historyRowSelectionLightHex) || style.Selected.Color != light.OnAccent {
+		t.Fatalf("light selected style = %+v, want macOS selected-content fill with on-accent ink", style.Selected)
 	}
 
 	dark := ui.Palette{
-		Text:       theme.Dark.Text,
-		Accent:     theme.Dark.Accent,
-		AccentFill: theme.Dark.Colors["accentFill"],
-		OnAccent:   theme.Dark.AccentText,
+		Text:     theme.Dark.Text,
+		Accent:   theme.Dark.Accent,
+		OnAccent: theme.Dark.AccentText,
 	}
 	style = historyRowStyle(dark, true)
 	if style.Background != ui.Alpha(dark.Text, 0.06) {
@@ -41,8 +39,8 @@ func TestHistoryRowCardStyleMatchesMacOS(t *testing.T) {
 	if style.Hover == nil || style.Hover.Background != ui.Alpha(dark.Text, 0.12) {
 		t.Fatalf("dark hover fill = %+v, want 12%% text alpha", style.Hover)
 	}
-	if style.Selected == nil || style.Selected.Background != dark.AccentFill {
-		t.Fatalf("dark selected style = %+v, want accent fill", style.Selected)
+	if style.Selected == nil || style.Selected.Background != core.RGB(historyRowSelectionDarkHex) || style.Selected.Color != dark.OnAccent {
+		t.Fatalf("dark selected style = %+v, want macOS selected-content fill with on-accent ink", style.Selected)
 	}
 }
 

@@ -15,6 +15,11 @@ import (
 const (
 	historyListPaddingX = 10
 	historyListGap      = 10
+
+	// historyRowSelectionLightHex and historyRowSelectionDarkHex are the
+	// default sRGB values of macOS NSColor.selectedContentBackgroundColor.
+	historyRowSelectionLightHex = 0x0064E1
+	historyRowSelectionDarkHex  = 0x0059D1
 )
 
 func panelListArea(cx *core.Scope, state *panelState) core.Node {
@@ -47,9 +52,16 @@ func historyRowStyle(p ui.Palette, dark bool) core.Style {
 		BorderCurve:  core.BorderCurveContinuous,
 		Background:   idle,
 		Hover:        &core.Style{Background: hover},
-		Selected:     &core.Style{Background: p.AccentFill, Color: p.OnAccent},
+		Selected:     &core.Style{Background: historyRowSelectionColor(dark), Color: p.OnAccent},
 		Focus:        &core.Style{OutlineWidth: 2, OutlineColor: p.Accent, OutlineOffset: -2},
 	}
+}
+
+func historyRowSelectionColor(dark bool) core.Color {
+	if dark {
+		return core.RGB(historyRowSelectionDarkHex)
+	}
+	return core.RGB(historyRowSelectionLightHex)
 }
 
 func panelList(cx *core.Scope, state *panelState) core.Node {
