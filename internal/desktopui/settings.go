@@ -404,13 +404,8 @@ func readOnlyBanner(output ui.Colors) core.Node {
 }
 
 func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func(string)) core.Node {
+	colors := ui.ColorsOf(cx)
 	dark := cx.Env().Dark()
-	muted := core.RGB(0x6E6E73)
-	divider := core.RGBA(0x000000, 0.08)
-	if dark {
-		muted = core.RGB(0x98989D)
-		divider = core.RGBA(0xFFFFFF, 0.10)
-	}
 	tabs := settingsTabs()
 	buttons := make([]core.Node, 0, len(tabs))
 	for _, tab := range tabs {
@@ -422,7 +417,7 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func
 		buttons = append(buttons, core.View{
 			TestID: "settings-tab-" + settingsTabID(tab),
 			StyleFunc: func() core.Style {
-				return settingsTabButtonStyle(selected.Get() == tab.id, dark)
+				return settingsTabButtonStyle(selected.Get() == tab.id, colors, dark)
 			},
 			Role:      core.RoleTab,
 			LabelFunc: title,
@@ -433,11 +428,11 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func
 				}
 			},
 			Children: []core.Node{
-				settingsTabIcon(tab, selected, dark),
+				settingsTabIcon(tab, selected, colors),
 				core.Text{
 					ContentFunc: title,
 					StyleFunc: func() core.Style {
-						return settingsTabTextStyle(selected.Get() == tab.id, muted, dark)
+						return settingsTabTextStyle(selected.Get() == tab.id, colors)
 					},
 				},
 			},
@@ -452,14 +447,14 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func
 			AlignItems:     core.AlignCenter,
 			JustifyContent: core.JustifyCenter,
 			Borders:        core.Edges{Bottom: 1},
-			BorderColor:    divider,
+			BorderColor:    colors.Line(),
 			FlexShrink:     core.NoShrink,
 		},
 		Children: buttons,
 	}
 }
 
-func settingsTabButtonStyle(active, dark bool) core.Style {
+func settingsTabButtonStyle(active bool, colors ui.Colors, dark bool) core.Style {
 	return core.Style{
 		Direction:      core.Column,
 		AlignItems:     core.AlignCenter,
@@ -468,19 +463,19 @@ func settingsTabButtonStyle(active, dark bool) core.Style {
 		Height:         core.Pt(64),
 		Gap:            2,
 		CornerRadius:   13,
-		Background:     settingsTabBackground(active, dark),
+		Background:     settingsTabBackground(active, colors, dark),
 	}
 }
 
-func settingsTabTextStyle(active bool, muted core.Color, dark bool) core.Style {
+func settingsTabTextStyle(active bool, colors ui.Colors) core.Style {
 	return core.Style{
 		FontSize:   11,
 		FontWeight: core.FontWeightMedium,
-		Color:      settingsTabTextColor(active, muted, dark),
+		Color:      settingsTabColor(active, colors),
 	}
 }
 
-func settingsTabIcon(tab settingsTab, selected *core.Signal[string], dark bool) core.Node {
+func settingsTabIcon(tab settingsTab, selected *core.Signal[string], colors ui.Colors) core.Node {
 	active := func() bool { return selected.Get() == tab.id }
 	return core.View{
 		Style: core.Style{Position: core.Relative, Width: core.Pt(32), Height: core.Pt(32)},
@@ -496,7 +491,7 @@ func settingsTabIcon(tab settingsTab, selected *core.Signal[string], dark bool) 
 					return style
 				},
 				Children: []core.Node{
-					kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(false, dark), Hovered: active},
+					kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(false, colors), Hovered: active},
 				},
 			},
 			core.Show{
@@ -505,7 +500,7 @@ func settingsTabIcon(tab settingsTab, selected *core.Signal[string], dark bool) 
 					return core.View{
 						Style: settingsTabIconLayerStyle(),
 						Children: []core.Node{
-							kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(true, dark), Hovered: func() bool { return true }},
+							kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(true, colors), Hovered: func() bool { return true }},
 						},
 					}
 				},
@@ -526,38 +521,26 @@ func settingsTabIconLayerStyle() core.Style {
 	}
 }
 
-func settingsTabBackground(active, dark bool) core.Color {
-	if active {
-		alpha := float32(0.13)
-		if dark {
-			alpha = 0.20
-		}
-		return core.RGBA(0x5393FF, alpha)
+func settingsTabBackground(active bool, colors ui.Colors, dark bool) core.Color {
+	if !active {
+		return 0
 	}
-	return 0
-}
-
-func settingsTabIconColor(active, dark bool) core.Color {
-	if active {
-		if dark {
-			return core.RGB(0x64A8FF)
-		}
-		return core.RGB(0x3478F6)
-	}
+	alpha := float32(0.13)
 	if dark {
-		return core.RGB(0x98989D)
+		alpha = 0.20
 	}
-	return core.RGB(0x8E8E93)
+	return ui.Alpha(colors.Accent(), alpha)
 }
 
-func settingsTabTextColor(active bool, muted core.Color, dark bool) core.Color {
+func settingsTabIconColor(active bool, colors ui.Colors) core.Color {
+	return settingsTabColor(active, colors)
+}
+
+func settingsTabColor(active bool, colors ui.Colors) core.Color {
 	if active {
-		if dark {
-			return core.RGB(0x64A8FF)
-		}
-		return core.RGB(0x3478F6)
+		return colors.Accent()
 	}
-	return muted
+	return colors.Muted()
 }
 
 type applyFunc func(path string, value any)
