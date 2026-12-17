@@ -436,7 +436,6 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 			icon:     iconTrash,
 			label:    func() string { return i18n.T(i18n.PanelClearHistory) },
 			tooltip:  func() string { return i18n.T(i18n.PanelClearHistory) },
-			tint:     func() core.Color { return colors.Danger() },
 			testID:   "history-clear",
 			size:     panelHeaderIconSize,
 			disabled: func() bool { return state.total.Get() == 0 },

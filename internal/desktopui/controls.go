@@ -28,6 +28,23 @@ func trimmedTile(symbol func() *kubai.Symbol, tint func(bool) core.Color, dark b
 	return iconTile(symbol, size, fg, tintFill(fg, dark))
 }
 
+const (
+	iconButtonCornerRadius = 6
+	// macOS toolbar icon buttons keep hover as a faint label tint (6%) and
+	// step up to 12% while pressed, without a resting fill.
+	iconButtonHoverAlpha   = 0.06
+	iconButtonPressedAlpha = 0.12
+)
+
+// iconButtonStateStyle mirrors the macOS EcoPasteIconButton fill. Selected
+// buttons carry their state in the icon tint alone, with no resting chip.
+func iconButtonStateStyle(text core.Color) core.Style {
+	return core.Style{
+		Hover:   &core.Style{Background: ui.Alpha(text, iconButtonHoverAlpha)},
+		Pressed: &core.Style{Background: ui.Alpha(text, iconButtonPressedAlpha)},
+	}
+}
+
 type iconButtonSpec struct {
 	icon functionalIcon
 	// Eagerly resolved SVG draws correctly on the first paint of windows
@@ -64,26 +81,13 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 		Style: core.Style{
 			Width:        core.Pt(size),
 			Height:       core.Pt(size),
-			CornerRadius: 8,
+			CornerRadius: iconButtonCornerRadius,
 			BorderCurve:  core.BorderCurveContinuous,
 			FlexShrink:   core.NoShrink,
 			Disabled:     &core.Style{Opacity: core.Alpha(0.35)},
 		},
 		StyleFunc: func() core.Style {
-			active := spec.selected != nil && spec.selected()
-			rest := core.Color(0)
-			hover := ui.Alpha(colors.Text(), 0.08)
-			pressed := ui.Alpha(colors.Text(), 0.14)
-			if active {
-				rest = ui.Alpha(colors.Accent(), 0.14)
-				hover = ui.Alpha(colors.Accent(), 0.20)
-				pressed = ui.Alpha(colors.Accent(), 0.26)
-			}
-			return core.Style{
-				Background: rest,
-				Hover:      &core.Style{Background: hover},
-				Pressed:    &core.Style{Background: pressed},
-			}
+			return iconButtonStateStyle(colors.Text())
 		},
 		Children: []core.Node{panelIconNode(cx, spec, colors)},
 	}
@@ -115,28 +119,16 @@ func panelMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 		Style: core.Style{
 			Width:          core.Pt(size),
 			Height:         core.Pt(size),
-			CornerRadius:   8,
+			CornerRadius:   iconButtonCornerRadius,
 			BorderCurve:    core.BorderCurveContinuous,
 			FlexShrink:     core.NoShrink,
 			AlignItems:     core.AlignCenter,
 			JustifyContent: core.JustifyCenter,
 		},
 		StyleFunc: func() core.Style {
-			active := spec.selected != nil && spec.selected()
-			rest := core.Color(0)
-			hover := ui.Alpha(colors.Text(), 0.08)
-			pressed := ui.Alpha(colors.Text(), 0.14)
-			if active {
-				rest = ui.Alpha(colors.Accent(), 0.14)
-				hover = ui.Alpha(colors.Accent(), 0.20)
-				pressed = ui.Alpha(colors.Accent(), 0.26)
-			}
-			return core.Style{
-				Background: rest,
-				Hover:      &core.Style{Background: hover},
-				Pressed:    &core.Style{Background: pressed},
-				Expanded:   &core.Style{Background: hover},
-			}
+			style := iconButtonStateStyle(colors.Text())
+			style.Expanded = &core.Style{Background: ui.Alpha(colors.Text(), iconButtonHoverAlpha)}
+			return style
 		},
 		Children: []core.Node{hintedIcon(spec.hintHeld, spec.keyHint, "key-hint-"+spec.testID, func() core.Node {
 			return ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
@@ -153,7 +145,7 @@ func iconButtonColor(colors ui.Colors, spec iconButtonSpec) core.Color {
 	if spec.selected != nil && spec.selected() {
 		return colors.Accent()
 	}
-	return colors.Text()
+	return colors.Muted()
 }
 
 type pillVariant uint8
