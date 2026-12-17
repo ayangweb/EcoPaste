@@ -271,16 +271,37 @@ type segmentButtonSpec struct {
 	onPress  func()
 }
 
+// panelCapsuleLabelAlpha is the label opacity of an unselected capsule,
+// matching macOS panelNavLabelAlpha.
+const panelCapsuleLabelAlpha = 0.66
+
+// capsuleTokens mirrors macOS drawNavCapsule: unselected capsules keep a faint
+// neutral fill with a 66% label, selected ones a stronger fill with full ink;
+// selection is carried by the fill and ink, never by an accent tint.
+type capsuleTokens struct {
+	rest, hover, ink core.Color
+}
+
+func capsuleTokensFor(text core.Color, selected, dark bool) capsuleTokens {
+	if selected {
+		rest, hover := ui.Alpha(text, 0.10), ui.Alpha(text, 0.13)
+		if dark {
+			rest, hover = ui.Alpha(text, 0.14), ui.Alpha(text, 0.18)
+		}
+		return capsuleTokens{rest: rest, hover: hover, ink: text}
+	}
+	rest, hover := ui.Alpha(text, 0.04), ui.Alpha(text, 0.07)
+	if dark {
+		rest, hover = ui.Alpha(text, 0.06), ui.Alpha(text, 0.10)
+	}
+	return capsuleTokens{rest: rest, hover: hover, ink: ui.Alpha(text, panelCapsuleLabelAlpha)}
+}
+
 func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
-	fg := colors.Muted()
-	rest := core.Color(0)
-	hover := ui.Alpha(colors.Text(), 0.06)
-	if spec.selected != nil && spec.selected() {
-		fg = colors.Accent()
-		rest = ui.Alpha(colors.Accent(), 0.13)
-		hover = ui.Alpha(colors.Accent(), 0.19)
-	}
+	dark := cx.Dark()
+	selected := func() bool { return spec.selected != nil && spec.selected() }
+	ink := func() core.Color { return capsuleTokensFor(colors.Text(), selected(), dark).ink }
 	label := spec.text
 	if spec.label != nil {
 		label = spec.label
@@ -305,19 +326,25 @@ func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 			FlexShrink:   core.NoShrink,
 		},
 		StyleFunc: func() core.Style {
+			tokens := capsuleTokensFor(colors.Text(), selected(), dark)
 			return core.Style{
-				Background: rest,
-				Hover:      &core.Style{Background: hover},
+				Background: tokens.rest,
+				Hover:      &core.Style{Background: tokens.hover},
 			}
 		},
 		Children: []core.Node{
-			segmentLeading(spec, fg),
-			core.Text{ContentFunc: spec.text, MaxLines: 1, Style: core.Style{Color: fg, FontSize: 13, FontWeight: ui.Medium}},
+			segmentLeading(spec, ink),
+			core.Text{
+				ContentFunc: spec.text,
+				MaxLines:    1,
+				Style:       core.Style{FontSize: 13, FontWeight: ui.Medium},
+				StyleFunc:   func() core.Style { return core.Style{Color: ink()} },
+			},
 		},
 	}
 }
 
-func segmentLeading(spec segmentButtonSpec, fg core.Color) core.Node {
+func segmentLeading(spec segmentButtonSpec, ink func() core.Color) core.Node {
 	if spec.dot != nil {
 		return core.View{
 			TestID: spec.testID + "-dot",
@@ -331,5 +358,5 @@ func segmentLeading(spec segmentButtonSpec, fg core.Color) core.Node {
 	if spec.icon == nil {
 		return core.View{}
 	}
-	return ui.IconOf(spec.icon, panelNavIconSize, func() core.Color { return fg })
+	return ui.IconOf(spec.icon, panelNavIconSize, ink)
 }
