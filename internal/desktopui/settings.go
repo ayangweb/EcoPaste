@@ -10,6 +10,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -301,6 +302,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 	return func(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
 		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactOff, System: ui.SystemAuto})
+		base.SetScrollbarTheme(cx, ui.ScrollbarTheme(cx))
 		if state == nil {
 			state = newSettingsState(cx, model)
 		}

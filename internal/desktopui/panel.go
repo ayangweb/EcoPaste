@@ -214,6 +214,9 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 	return func(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
 		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactOff, System: ui.SystemAuto})
+		// macOS keeps scroll indicators overlaid and visible only while
+		// scrolling; NSGo's default Windows indicator stays pinned and bright.
+		base.SetScrollbarTheme(cx, ui.ScrollbarTheme(cx))
 		if state == nil {
 			state = newPanelState(cx, model)
 		}
