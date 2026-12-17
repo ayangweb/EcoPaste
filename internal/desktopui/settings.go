@@ -334,12 +334,12 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			case "general":
 				children = append(children, generalSettings(cx, state, values, output, dark, disabled, apply)...)
 			case "appearance":
-				children = append(children, appearanceSettings(values, output, dark, disabled, apply)...)
+				children = append(children, appearanceSettings(values, disabled, apply)...)
 			case "clipboard":
 				children = append(children, clipboardSettings(cx, state, values, output, dark, disabled, apply)...)
 			case "interaction":
-				children = append(children, interactionSettings(cx, state, values, output, dark, disabled, apply)...)
-				children = append(children, interactionSoundSettings(cx, state, values, dark, disabled, apply)...)
+				children = append(children, interactionSettings(values, disabled, apply)...)
+				children = append(children, interactionSoundSettings(cx, state, values, disabled, apply)...)
 			case "data":
 				children = append(children, dataSettings(cx, state, values, output, dark, disabled, apply)...)
 			case "about":
@@ -556,20 +556,13 @@ func settingsTabColor(active bool, colors ui.Colors) core.Color {
 
 type applyFunc func(path string, value any)
 
-func settingsLeading(icon func() *kubai.Symbol, tint func(bool) core.Color, dark bool) core.Node {
-	if icon == nil {
-		return nil
-	}
-	return trimmedTile(icon, tint, dark, 24)
-}
-
-func boolRow(icon func() *kubai.Symbol, tint func(bool) core.Color, dark bool, title, detail, path string, value func() bool, disabled func() bool, apply applyFunc) ui.FormRow {
+// boolRow and selectRow mirror the macOS settings rows: title-first on the
+// card with a trailing control and no decorative leading icon.
+func boolRow(title, detail, path string, value func() bool, disabled func() bool, apply applyFunc) ui.FormRow {
 	return ui.FormRow{
-		Leading:      settingsLeading(icon, tint, dark),
-		LeadingWidth: 24,
-		Title:        title,
-		Detail:       detail,
-		Disabled:     disabled,
+		Title:    title,
+		Detail:   detail,
+		Disabled: disabled,
 		Control: ui.Switch{
 			Checked:  value,
 			Disabled: disabled,
@@ -578,13 +571,11 @@ func boolRow(icon func() *kubai.Symbol, tint func(bool) core.Color, dark bool, t
 	}
 }
 
-func selectRow[T comparable](icon func() *kubai.Symbol, tint func(bool) core.Color, dark bool, title, detail, path string, value func() T, options []ui.Option[T], disabled func() bool, apply applyFunc) ui.FormRow {
+func selectRow[T comparable](title, detail, path string, value func() T, options []ui.Option[T], disabled func() bool, apply applyFunc) ui.FormRow {
 	return ui.FormRow{
-		Leading:      settingsLeading(icon, tint, dark),
-		LeadingWidth: 24,
-		Title:        title,
-		Detail:       detail,
-		Disabled:     disabled,
+		Title:    title,
+		Detail:   detail,
+		Disabled: disabled,
 		Control: ui.Select[T]{
 			Value:    value,
 			Options:  options,
@@ -601,32 +592,32 @@ func generalSettings(cx *core.Scope, state *settingsState, values presentation.S
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsStartup),
 			Children: []core.Node{
-				boolRow(kubai.Rocket, blueTint, dark, i18n.T(i18n.SettingsAutoStart), "", "general.autoStart", func() bool { return values.AutoStart }, disabled, apply),
+				boolRow(i18n.T(i18n.SettingsAutoStart), "", "general.autoStart", func() bool { return values.AutoStart }, disabled, apply),
 			},
 		},
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsMenuBarGroup),
 			Children: []core.Node{
-				boolRow(kubai.AppWindow, tealTint, dark, i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
+				boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
 			},
 		},
 		shortcutSettings(cx, state, values, output, dark, disabled),
 	}
 }
 
-func appearanceSettings(values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
+func appearanceSettings(values presentation.SettingsValues, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsAppearanceGroup),
 			Children: []core.Node{
-				selectRow(kubai.Palette, pinkTint, dark, i18n.T(i18n.SettingsTheme), "", "appearance.theme",
+				selectRow(i18n.T(i18n.SettingsTheme), "", "appearance.theme",
 					func() string { return values.Theme },
 					[]ui.Option[string]{
 						{Value: string(settings.ThemeAuto), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeAuto) }},
 						{Value: string(settings.ThemeLight), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeLight) }},
 						{Value: string(settings.ThemeDark), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeDark) }},
 					}, disabled, apply),
-				selectRow(kubai.Languages, greenTint, dark, i18n.T(i18n.SettingsLanguage), "", "appearance.language",
+				selectRow(i18n.T(i18n.SettingsLanguage), "", "appearance.language",
 					func() string { return values.Language },
 					[]ui.Option[string]{
 						{Value: string(settings.LanguageAuto), LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageAuto) }},
@@ -639,7 +630,7 @@ func appearanceSettings(values presentation.SettingsValues, output ui.Colors, da
 			Title:  i18n.T(i18n.SettingsDisplayDensity),
 			Footer: i18n.T(i18n.SettingsDensityHint),
 			Children: []core.Node{
-				selectRow(kubai.Rows, blueTint, dark, i18n.T(i18n.SettingsDensityLevel), "", "display.density",
+				selectRow(i18n.T(i18n.SettingsDensityLevel), "", "display.density",
 					func() string { return values.Density },
 					[]ui.Option[string]{
 						{Value: "compact", LabelFunc: func() string { return i18n.T(i18n.SettingsDensityCompact) }},
@@ -657,7 +648,7 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 			Title:  i18n.T(i18n.SettingsCaptureLimits),
 			Footer: i18n.T(i18n.SettingsCaptureHint),
 			Children: []core.Node{
-				selectRow(kubai.FileText, blueTint, dark, i18n.T(i18n.SettingsMaxText), "", "capture.maxTextMb",
+				selectRow(i18n.T(i18n.SettingsMaxText), "", "capture.maxTextMb",
 					func() string { return mbValue(values.MaxTextMB) },
 					[]ui.Option[string]{
 						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
@@ -668,7 +659,7 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 						{Value: "16", LabelFunc: mbLabel(16)},
 						{Value: "32", LabelFunc: mbLabel(32)},
 					}, disabled, apply),
-				selectRow(kubai.Image, purpleTint, dark, i18n.T(i18n.SettingsMaxImage), "", "capture.maxImageMb",
+				selectRow(i18n.T(i18n.SettingsMaxImage), "", "capture.maxImageMb",
 					func() string { return mbValue(values.MaxImageMB) },
 					[]ui.Option[string]{
 						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
@@ -683,14 +674,14 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsHistoryTitle),
 			Children: []core.Node{
-				selectRow(kubai.Sort, blueTint, dark, i18n.T(i18n.SettingsSort), "", "content.sort",
+				selectRow(i18n.T(i18n.SettingsSort), "", "content.sort",
 					func() string { return values.Sort },
 					[]ui.Option[string]{
 						{Value: "updatedAtDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortRecent) }},
 						{Value: "createdAtDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortCreated) }},
 						{Value: "useCountDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortUseCount) }},
 					}, disabled, apply),
-				selectRow(kubai.History, orangeTint, dark, i18n.T(i18n.SettingsRetention), "", "history.retention",
+				selectRow(i18n.T(i18n.SettingsRetention), "", "history.retention",
 					func() string { return values.Retention },
 					[]ui.Option[string]{
 						{Value: "forever", LabelFunc: func() string { return i18n.T(i18n.SettingsRetentionForever) }},
@@ -700,7 +691,7 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 						{Value: "3mo", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention3Months) }},
 						{Value: "365d", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention1Year) }},
 					}, disabled, apply),
-				selectRow(kubai.List, tealTint, dark, i18n.T(i18n.SettingsMaxCount), "", "history.maxCount",
+				selectRow(i18n.T(i18n.SettingsMaxCount), "", "history.maxCount",
 					func() string { return mbValue(values.MaxCount) },
 					[]ui.Option[string]{
 						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
@@ -710,7 +701,7 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 						{Value: "5000", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount5000) }},
 						{Value: "10000", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount10000) }},
 					}, disabled, apply),
-				selectRow(kubai.HardDrive, orangeTint, dark, i18n.T(i18n.SettingsMaxStorage), "", "history.maxStorageMb",
+				selectRow(i18n.T(i18n.SettingsMaxStorage), "", "history.maxStorageMb",
 					func() string { return mbValue(values.MaxStorageMB) },
 					[]ui.Option[string]{
 						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
@@ -755,28 +746,28 @@ func gbLabel(gb uint32) func() string {
 	return func() string { return label }
 }
 
-func interactionSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
+func interactionSettings(values presentation.SettingsValues, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title:  i18n.T(i18n.SettingsWindowOpen),
 			Footer: i18n.T(i18n.SettingsWindowHint),
 			Children: []core.Node{
-				selectRow(kubai.MapPin, orangeTint, dark, i18n.T(i18n.SettingsPosition), "", "window.position",
+				selectRow(i18n.T(i18n.SettingsPosition), "", "window.position",
 					func() string { return values.WindowPosition },
 					[]ui.Option[string]{
 						{Value: string(settings.PositionFollowCursor), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionFollow) }},
 						{Value: string(settings.PositionCenter), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionCenter) }},
 						{Value: string(settings.PositionRemember), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionKeep) }},
 					}, disabled, apply),
-				boolRow(kubai.FilterOff, tealTint, dark, i18n.T(i18n.SettingsClearFilters), "", "window.clearFiltersOnOpen", func() bool { return values.ClearFiltersOnOpen }, disabled, apply),
-				boolRow(kubai.ArrowUp, purpleTint, dark, i18n.T(i18n.SettingsScrollTop), "", "window.scrollToTopOnOpen", func() bool { return values.ScrollToTopOnOpen }, disabled, apply),
+				boolRow(i18n.T(i18n.SettingsClearFilters), "", "window.clearFiltersOnOpen", func() bool { return values.ClearFiltersOnOpen }, disabled, apply),
+				boolRow(i18n.T(i18n.SettingsScrollTop), "", "window.scrollToTopOnOpen", func() bool { return values.ScrollToTopOnOpen }, disabled, apply),
 			},
 		},
 		ui.FormSection{
 			Title:  i18n.T(i18n.SettingsInteractionContent),
 			Footer: i18n.T(i18n.SettingsInteractionIntroWindows),
 			Children: []core.Node{
-				selectRow(kubai.MousePointerClick, blueTint, dark, i18n.T(i18n.SettingsClickAction), "", "content.autoPaste",
+				selectRow(i18n.T(i18n.SettingsClickAction), "", "content.autoPaste",
 					func() string { return values.AutoPaste },
 					[]ui.Option[string]{
 						{Value: "disabled", LabelFunc: func() string { return i18n.T(i18n.SettingsDisabled) }},
@@ -785,22 +776,22 @@ func interactionSettings(cx *core.Scope, state *settingsState, values presentati
 						{Value: "singleClickCopy", LabelFunc: func() string { return i18n.T(i18n.SettingsSingleClickCopy) }},
 						{Value: "doubleClickCopy", LabelFunc: func() string { return i18n.T(i18n.SettingsDoubleClickCopy) }},
 					}, disabled, apply),
-				boolRow(kubai.ClipboardCheck, purpleTint, dark, i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
-				boolRow(kubai.Star, starTint, dark, i18n.T(i18n.SettingsAutoFavorite), "", "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
-				boolRow(kubai.Eye, orangeTint, dark, i18n.T(i18n.SettingsShowOriginal), "", "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
+				boolRow(i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
+				boolRow(i18n.T(i18n.SettingsAutoFavorite), "", "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
+				boolRow(i18n.T(i18n.SettingsShowOriginal), "", "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
 			},
 		},
 	}
 }
 
-func interactionSoundSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, dark bool, disabled func() bool, apply applyFunc) []core.Node {
+func interactionSoundSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title:  i18n.T(i18n.SettingsSounds),
 			Footer: i18n.T(i18n.SettingsSoundsHint),
 			Children: []core.Node{
-				soundRow(cx, state, "copy", kubai.Music, purpleTint, dark, values.CopySound, disabled, apply),
-				soundRow(cx, state, "paste", kubai.Speaker, tealTint, dark, values.PasteSound, disabled, apply),
+				soundRow(cx, state, "copy", values.CopySound, disabled, apply),
+				soundRow(cx, state, "paste", values.PasteSound, disabled, apply),
 			},
 		},
 	}
@@ -822,7 +813,7 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 			Title:  i18n.T(i18n.SettingsHistorySensitive),
 			Footer: i18n.T(i18n.SettingsHistoryHint),
 			Children: []core.Node{
-				selectRow(kubai.ShieldCheck, greenTint, dark, i18n.T(i18n.SettingsSecretHandling), "", "sensitive.handling",
+				selectRow(i18n.T(i18n.SettingsSecretHandling), "", "sensitive.handling",
 					func() string { return values.SecretHandling },
 					[]ui.Option[string]{
 						{Value: "mask", LabelFunc: func() string { return i18n.T(i18n.SettingsSecretMask) }},
@@ -835,7 +826,7 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 			Title:  i18n.T(i18n.SettingsDeletionBehavior),
 			Footer: i18n.T(i18n.SettingsDeletionIntro),
 			Children: []core.Node{
-				boolRow(kubai.TriangleAlert, orangeTint, dark, i18n.T(i18n.SettingsDeleteConfirm), "", "content.confirmDelete", func() bool { return values.ConfirmDelete }, disabled, apply),
+				boolRow(i18n.T(i18n.SettingsDeleteConfirm), "", "content.confirmDelete", func() bool { return values.ConfirmDelete }, disabled, apply),
 			},
 		},
 		ui.FormSection{
@@ -843,10 +834,8 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 			Footer: i18n.T(i18n.SettingsDataDirHint),
 			Children: []core.Node{
 				ui.FormRow{
-					Leading:      settingsLeading(kubai.FolderOpen, amberTint, dark),
-					LeadingWidth: 24,
-					Title:        i18n.T(i18n.SettingsDataDir),
-					Detail:       dir,
+					Title:  i18n.T(i18n.SettingsDataDir),
+					Detail: dir,
 				},
 				core.View{
 					Style: core.Style{
@@ -855,7 +844,6 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 					},
 					Children: []core.Node{
 						pillButton(cx, pillButtonSpec{
-							icon:     kubaiPillIcon(kubai.FolderOpen),
 							text:     func() string { return i18n.T(i18n.SettingsOpen) },
 							testID:   "settings-open-data-dir",
 							variant:  pillBordered,
@@ -863,7 +851,6 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 							onPress:  state.openDataDir,
 						}),
 						pillButton(cx, pillButtonSpec{
-							icon:     kubaiPillIcon(kubai.FolderSync),
 							text:     func() string { return i18n.T(i18n.SettingsChange) },
 							testID:   "settings-change-data-dir",
 							variant:  pillBordered,
@@ -871,7 +858,6 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 							onPress:  state.chooseDataDir,
 						}),
 						pillButton(cx, pillButtonSpec{
-							icon:     kubaiPillIcon(kubai.FolderClock),
 							text:     func() string { return i18n.T(i18n.SettingsRestoreDefault) },
 							testID:   "settings-restore-data-dir",
 							variant:  pillDanger,
@@ -883,7 +869,7 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 			},
 		},
 		dataDirNoticeCard(state, output, dark),
-		backupSettingsSection(state, output, dark, disabled),
+		backupSettingsSection(state, disabled),
 		backupNoticeCard(state, output, dark),
 	}
 }

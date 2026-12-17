@@ -173,12 +173,6 @@ func functionalPillIcon(icon functionalIcon) func(core.Color) core.Node {
 	}
 }
 
-func kubaiPillIcon(symbol func() *kubai.Symbol) func(core.Color) core.Node {
-	return func(color core.Color) core.Node {
-		return kubai.Icon{Symbol: symbol(), Size: panelPillIconSize, Color: color}
-	}
-}
-
 func pillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
 	var fg, rest, hover, pressed, border core.Color

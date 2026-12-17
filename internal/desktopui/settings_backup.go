@@ -282,18 +282,15 @@ func backupImportNotice(result presentation.BackupImportResult) backupNotice {
 	}
 }
 
-func backupSettingsSection(state *settingsState, output ui.Colors, dark bool, disabled func() bool) core.Node {
+func backupSettingsSection(state *settingsState, disabled func() bool) core.Node {
 	busy := func() bool { return disabled() || state.backupBusy.Get() }
 	return ui.FormSection{
 		Title: i18n.T(i18n.SettingsBackupIntro),
 		Children: []core.Node{
 			ui.FormRow{
-				Leading:      settingsLeading(kubai.FileArchive, blueTint, dark),
-				LeadingWidth: 24,
-				Title:        i18n.T(i18n.SettingsExportBackup),
-				Detail:       i18n.T(i18n.SettingsExportBackupHint),
+				Title:  i18n.T(i18n.SettingsExportBackup),
+				Detail: i18n.T(i18n.SettingsExportBackupHint),
 				Control: pillButton(state.scope, pillButtonSpec{
-					icon:     kubaiPillIcon(kubai.Download),
 					text:     func() string { return i18n.T(i18n.SettingsExportBackupAction) },
 					testID:   "settings-backup-export",
 					variant:  pillBordered,
@@ -302,12 +299,9 @@ func backupSettingsSection(state *settingsState, output ui.Colors, dark bool, di
 				}),
 			},
 			ui.FormRow{
-				Leading:      settingsLeading(kubai.Import, tealTint, dark),
-				LeadingWidth: 24,
-				Title:        i18n.T(i18n.SettingsImportBackup),
-				Detail:       i18n.T(i18n.SettingsImportBackupHint),
+				Title:  i18n.T(i18n.SettingsImportBackup),
+				Detail: i18n.T(i18n.SettingsImportBackupHint),
 				Control: pillButton(state.scope, pillButtonSpec{
-					icon:     kubaiPillIcon(kubai.Import),
 					text:     func() string { return i18n.T(i18n.SettingsImportBackupAction) },
 					testID:   "settings-backup-import",
 					variant:  pillBordered,

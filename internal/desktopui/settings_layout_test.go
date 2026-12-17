@@ -10,6 +10,58 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
+// TestSettingsRowsAndButtonsOmitDecorativeIcons keeps the Windows/Linux
+// settings window on the macOS layout: card rows lead with their title (no
+// icon tile) and action buttons carry only their label.
+func TestSettingsRowsAndButtonsOmitDecorativeIcons(t *testing.T) {
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{
+		Theme: "auto", Language: "en-US", Sort: "updatedAtDesc", DataDir: "C:/data",
+	}}
+	model := Model{Settings: settingsModel, Version: "2.0.0"}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+
+	// formRowPad is the card row's horizontal padding in NSGo's form rows.
+	const formRowPad = 12
+	pages := []struct {
+		tab  string
+		rows []i18n.Key
+	}{
+		{"general", []i18n.Key{i18n.SettingsAutoStart, i18n.ShellShowTrayIcon, i18n.SettingsOpenClipboard, i18n.SettingsOpenPreference}},
+		{"appearance", []i18n.Key{i18n.SettingsTheme, i18n.SettingsLanguage, i18n.SettingsDensityLevel}},
+		{"clipboard", []i18n.Key{i18n.SettingsMaxText, i18n.SettingsMaxImage, i18n.SettingsSort, i18n.SettingsRetention, i18n.SettingsMaxCount, i18n.SettingsMaxStorage}},
+		{"interaction", []i18n.Key{i18n.SettingsPosition, i18n.SettingsClearFilters, i18n.SettingsScrollTop, i18n.SettingsClickAction, i18n.SettingsCopyThenHide, i18n.SettingsAutoFavorite, i18n.SettingsShowOriginal, i18n.SettingsCopySound, i18n.SettingsPasteSound}},
+		{"data", []i18n.Key{i18n.SettingsSecretHandling, i18n.SettingsDeleteConfirm, i18n.SettingsDataDir, i18n.SettingsExportBackup, i18n.SettingsImportBackup}},
+	}
+	for _, page := range pages {
+		if page.tab != "general" {
+			app.Press("id:settings-tab-" + page.tab)
+		}
+		for _, key := range page.rows {
+			title := app.WaitFor("text:"+i18n.T(key)+" >> nth=0", 2*time.Second)
+			column := title.Parent
+			row := column.Parent
+			if row == nil || len(row.Children) == 0 || row.Children[0] != column {
+				t.Fatalf("%s/%s: title is not the row's first column; row children = %d, want the title column without a leading icon", page.tab, key, len(row.Children))
+			}
+			if got := float64(column.Frame.Origin.X); got < formRowPad-0.5 || got > formRowPad+0.5 {
+				t.Fatalf("%s/%s: title column inset = %v, want %d (no leading icon slot)", page.tab, key, got, formRowPad)
+			}
+		}
+	}
+
+	for _, id := range []string{
+		"settings-open-data-dir", "settings-change-data-dir", "settings-restore-data-dir",
+		"settings-backup-export", "settings-backup-import",
+	} {
+		button := app.WaitFor("id:"+id, 2*time.Second)
+		if len(button.Children) != 1 || button.Children[0].Kind != nsgotest.KindText {
+			t.Fatalf("%s children = %d, want only its text label without an icon", id, len(button.Children))
+		}
+	}
+}
+
 func TestSettingsPagesFollowMacOSLayout(t *testing.T) {
 	settingsModel := &fakeSettings{values: presentation.SettingsValues{
 		Theme: "auto", Language: "en-US", Sort: "updatedAtDesc", DataDir: "C:/data",

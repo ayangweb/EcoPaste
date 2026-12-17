@@ -7,7 +7,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
-	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -49,7 +48,7 @@ func applySoundSettingValue(v presentation.SettingsValues, event, command string
 	return v
 }
 
-func soundRow(cx *core.Scope, state *settingsState, event string, icon func() *kubai.Symbol, tint func(bool) core.Color, dark bool, current presentation.SoundSettings, disabled func() bool, apply applyFunc) ui.FormRow {
+func soundRow(cx *core.Scope, state *settingsState, event string, current presentation.SoundSettings, disabled func() bool, apply applyFunc) ui.FormRow {
 	path := "sounds." + event
 	title := i18n.SettingsCopySound
 	previewTitle := i18n.SettingsPreviewCopySound
@@ -71,9 +70,7 @@ func soundRow(cx *core.Scope, state *settingsState, event string, icon func() *k
 		TestID:   "settings-" + strings.ReplaceAll(path+".enabled", ".", "-"),
 	})
 	return ui.FormRow{
-		Leading:      settingsLeading(icon, tint, dark),
-		LeadingWidth: 24,
-		Title:        i18n.T(title),
+		Title: i18n.T(title),
 		Control: core.View{
 			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},
 			Children: children,

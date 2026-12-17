@@ -6,7 +6,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
-	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -28,18 +27,14 @@ func shortcutSettings(cx *core.Scope, state *settingsState, values presentation.
 		Footer: i18n.T(i18n.SettingsShortcutRuleWindows),
 		Children: []core.Node{
 			ui.FormRow{
-				Leading:      settingsLeading(kubai.Keyboard, blueTint, dark),
-				LeadingWidth: 24,
-				Title:        i18n.T(i18n.SettingsOpenClipboard),
-				Disabled:     disabled,
-				Control:      shortcutRecorder(cx, state, shortcutOpenClipboardPath, "clipboard", values.OpenClipboardShortcut, output, dark, disabled),
+				Title:    i18n.T(i18n.SettingsOpenClipboard),
+				Disabled: disabled,
+				Control:  shortcutRecorder(cx, state, shortcutOpenClipboardPath, "clipboard", values.OpenClipboardShortcut, output, dark, disabled),
 			},
 			ui.FormRow{
-				Leading:      settingsLeading(kubai.KeyboardCog, purpleTint, dark),
-				LeadingWidth: 24,
-				Title:        i18n.T(i18n.SettingsOpenPreference),
-				Disabled:     disabled,
-				Control:      shortcutRecorder(cx, state, shortcutOpenPreferencePath, "preference", values.OpenPreferenceShortcut, output, dark, disabled),
+				Title:    i18n.T(i18n.SettingsOpenPreference),
+				Disabled: disabled,
+				Control:  shortcutRecorder(cx, state, shortcutOpenPreferencePath, "preference", values.OpenPreferenceShortcut, output, dark, disabled),
 			},
 		},
 	}
