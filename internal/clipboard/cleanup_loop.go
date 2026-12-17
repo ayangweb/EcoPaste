@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
@@ -15,8 +16,10 @@ func HistoryCleanupEnabled(policy settings.History) bool {
 
 // StartCleanupLoop applies settings.Clipboard.History limits at startup, when
 // the policy changes and periodically while at least one limit is enabled.
-// Disabled limits allocate no timer and never touch the database. notify, when
-// non-nil, is called after cleanup removed rows so callers can refresh views.
+// Disabled limits allocate no timer and never touch the database. guard, when
+// non-nil, wraps each cleanup call so callers can serialize it with database
+// replacement or data root relocation. notify, when non-nil, is called after
+// cleanup removed rows so callers can refresh views.
 func StartCleanupLoop(
 	ctx context.Context,
 	service *Service,
@@ -24,6 +27,7 @@ func StartCleanupLoop(
 	interval time.Duration,
 	now func() time.Time,
 	notify func(),
+	guard func(func()),
 ) <-chan struct{} {
 	changes, stopChanges := store.Changes()
 	done := make(chan struct{})
@@ -41,7 +45,14 @@ func StartCleanupLoop(
 			if ctx.Err() != nil || !HistoryCleanupEnabled(store.Snapshot().Clipboard.History) {
 				return
 			}
-			result, err := service.Cleanup(ctx, now())
+			var result database.CleanupResult
+			var err error
+			cleanup := func() { result, err = service.Cleanup(ctx, now()) }
+			if guard != nil {
+				guard(cleanup)
+			} else {
+				cleanup()
+			}
 			if err != nil {
 				if ctx.Err() == nil {
 					slog.Error("clean clipboard history", "module", "clipboard.cleanup", "error", err)

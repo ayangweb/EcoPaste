@@ -23,7 +23,7 @@ func startCleanupLoop(
 	interval time.Duration,
 	now func() time.Time,
 ) <-chan struct{} {
-	return clipboard.StartCleanupLoop(ctx, runtime.service, store, interval, now, runtime.Signal)
+	return clipboard.StartCleanupLoop(ctx, runtime.service, store, interval, now, runtime.Signal, nil)
 }
 
 func historyCleanupEnabled(policy settings.History) bool {

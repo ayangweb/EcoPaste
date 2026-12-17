@@ -3,6 +3,7 @@ package clipboard
 import (
 	"context"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -67,7 +68,7 @@ func TestCleanupLoopAppliesLimitsOnStartupAndChanges(t *testing.T) {
 		case notified <- struct{}{}:
 		default:
 		}
-	})
+	}, nil)
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -131,7 +132,7 @@ func TestCleanupLoopIgnoresUnrelatedSettings(t *testing.T) {
 		case notified <- struct{}{}:
 		default:
 		}
-	})
+	}, nil)
 	t.Cleanup(func() {
 		cancel()
 		<-done
@@ -147,6 +148,49 @@ func TestCleanupLoopIgnoresUnrelatedSettings(t *testing.T) {
 	case <-notified:
 		t.Fatal("unrelated setting triggered cleanup")
 	case <-time.After(30 * time.Millisecond):
+	}
+}
+
+func TestCleanupLoopRunsUnderGuardBeforeNotifying(t *testing.T) {
+	service, store := openCleanupLoopTest(t)
+	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"history": map[string]any{"maxCount": 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	captureTexts(t, service, "one", "two")
+	notified := make(chan struct{}, 4)
+	violation := make(chan struct{}, 1)
+	var guarding atomic.Bool
+	var guardCalls atomic.Int32
+	ctx, cancel := context.WithCancel(context.Background())
+	done := StartCleanupLoop(ctx, service, store, time.Hour, time.Now, func() {
+		if guarding.Load() {
+			violation <- struct{}{}
+		}
+		select {
+		case notified <- struct{}{}:
+		default:
+		}
+	}, func(run func()) {
+		guardCalls.Add(1)
+		guarding.Store(true)
+		run()
+		guarding.Store(false)
+	})
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	waitForCleanup(t, notified)
+	select {
+	case <-violation:
+		t.Fatal("notified before the cleanup guard finished")
+	default:
+	}
+	if guardCalls.Load() != 1 {
+		t.Fatalf("guard calls = %d, want 1", guardCalls.Load())
+	}
+	if got := totalRows(t, service); got != 1 {
+		t.Fatalf("rows after guarded cleanup = %d, want 1", got)
 	}
 }
 

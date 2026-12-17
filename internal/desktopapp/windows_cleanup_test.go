@@ -112,3 +112,36 @@ func TestWindowsClipboardCleanupFollowsHistoryLimits(t *testing.T) {
 		t.Fatalf("rows after enabling max count = %+v, %v", page, err)
 	}
 }
+
+func TestWindowsCleanupWaitsForDataReplacement(t *testing.T) {
+	runtime, source, store, db := newTestWindowsClipboardRuntime(t, 15*time.Millisecond)
+	ctx := context.Background()
+	for _, text := range []string{"one", "two", "three"} {
+		source.set(clipboard.Payload{Text: text}, clipboard.SourceApp{})
+		if _, err := runtime.watcher.Poll(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for len(runtime.changed) > 0 {
+		<-runtime.changed
+	}
+
+	runtime.dataMu.Lock()
+	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"history": map[string]any{"maxCount": 2}}}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(40 * time.Millisecond)
+	if page, err := db.Page(ctx, database.Query{Limit: 10}); err != nil || page.Total != 3 {
+		t.Fatalf("cleanup ran while data was locked: %+v, %v", page, err)
+	}
+	runtime.dataMu.Unlock()
+
+	select {
+	case <-runtime.changed:
+	case <-time.After(time.Second):
+		t.Fatal("history cleanup did not signal after data unlocked")
+	}
+	if page, err := db.Page(ctx, database.Query{Limit: 10}); err != nil || page.Total != 2 {
+		t.Fatalf("rows after guarded cleanup = %+v, %v", page, err)
+	}
+}

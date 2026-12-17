@@ -115,7 +115,11 @@ func newWindowsClipboardRuntime(
 		Capture:  runtime.capture,
 	}
 	runtime.done = runtime.watcher.Start(ctx)
-	runtime.cleanupDone = clipboard.StartCleanupLoop(ctx, service, store, cleanupInterval, time.Now, runtime.signal)
+	runtime.cleanupDone = clipboard.StartCleanupLoop(ctx, service, store, cleanupInterval, time.Now, runtime.signal, func(run func()) {
+		runtime.dataMu.Lock()
+		defer runtime.dataMu.Unlock()
+		run()
+	})
 	return runtime
 }
 
