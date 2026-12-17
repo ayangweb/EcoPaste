@@ -80,7 +80,16 @@ func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (
 		}
 		items = append(items, item)
 	}
-	return presentation.HistoryPage{Items: items, Total: int64(len(items))}, nil
+	total := len(items)
+	start := max(query.Offset, 0)
+	if start > total {
+		start = total
+	}
+	end := total
+	if query.Limit > 0 {
+		end = min(total, start+query.Limit)
+	}
+	return presentation.HistoryPage{Items: items[start:end], Total: int64(total), HasMore: end < total}, nil
 }
 
 func (f *fakeHistory) Preview(_ context.Context, id string) (presentation.HistoryPreview, error) {

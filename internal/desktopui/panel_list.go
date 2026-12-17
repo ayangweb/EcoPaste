@@ -44,6 +44,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 				}
 				state.selectRow(id)
 			},
+			OnLoadMore: state.loadMore,
 			OnActivate: func(i int) {
 				if i < 0 || i >= len(rows) || state.model.ReadOnly {
 					return

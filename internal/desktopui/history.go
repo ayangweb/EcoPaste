@@ -30,6 +30,8 @@ type historyState struct {
 	rows                *core.Signal[[]presentation.HistoryRow]
 	total               *core.Signal[int64]
 	loading             *core.Signal[bool]
+	hasMore             *core.Signal[bool]
+	loadingMore         atomic.Bool
 	failure             *core.Signal[string]
 	preview             *core.Signal[presentation.HistoryPreview]
 	selectedID          *core.Signal[string]
@@ -67,6 +69,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		rows:                core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
 		total:               core.NewSignal(cx, int64(0)),
 		loading:             core.NewSignal(cx, false),
+		hasMore:             core.NewSignal(cx, false),
 		failure:             core.NewSignal(cx, ""),
 		preview:             core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
 		selectedID:          core.NewSignal(cx, ""),
@@ -107,6 +110,20 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 	return state
 }
 
+// historyPageSize matches the macOS panel's incremental page size.
+const historyPageSize = 80
+
+func (s *historyState) historyQuery(offset int) presentation.HistoryQuery {
+	return presentation.HistoryQuery{
+		Keyword:      strings.TrimSpace(s.query.Get()),
+		Filter:       s.filter.Get(),
+		FavoriteOnly: s.favoriteOnly.Get(),
+		GroupID:      s.groupID.Get(),
+		Limit:        historyPageSize,
+		Offset:       offset,
+	}
+}
+
 func (s *historyState) reload() {
 	if s.model == nil {
 		return
@@ -121,13 +138,9 @@ func (s *historyState) reload() {
 	}
 	selectFirst := s.selectionFirst.Swap(false)
 	seq := s.listSeq.Add(1)
-	query := presentation.HistoryQuery{
-		Keyword:      strings.TrimSpace(s.query.Get()),
-		Filter:       s.filter.Get(),
-		FavoriteOnly: s.favoriteOnly.Get(),
-		GroupID:      s.groupID.Get(),
-		Limit:        100,
-	}
+	s.loadingMore.Store(false)
+	s.hasMore.Set(false)
+	query := s.historyQuery(0)
 	ctx := s.ctx
 	s.loading.Set(true)
 	go func() {
@@ -143,10 +156,62 @@ func (s *historyState) reload() {
 				return
 			}
 			s.failure.Set("")
+			s.hasMore.Set(page.HasMore && len(page.Items) > 0)
 			s.items.Set(page.Items)
 			s.rows.Set(presentation.HistoryRows(page.Items))
 			s.total.Set(page.Total)
 			s.syncSelection(prevID, prevIndex, selectFirst)
+		})
+	}()
+}
+
+// loadMore appends the next page when the list nears its end, like the macOS
+// panel. Selection and the preview stay untouched; only the tail grows.
+func (s *historyState) loadMore() {
+	if s.model == nil || s.loading.Get() || !s.hasMore.Get() || s.loadingMore.Load() {
+		return
+	}
+	items := s.items.Get()
+	if len(items) == 0 {
+		return
+	}
+	seq := s.listSeq.Load()
+	query := s.historyQuery(len(items))
+	ctx := s.ctx
+	s.loadingMore.Store(true)
+	go func() {
+		page, err := s.model.List(ctx, query)
+		s.scope.Post(func() {
+			if s.listSeq.Load() != seq || ctx.Err() != nil {
+				return
+			}
+			s.loadingMore.Store(false)
+			if err != nil {
+				slog.Error("load more desktop history", "module", "desktopui.history", "error", err)
+				s.hasMore.Set(false)
+				s.notice.Set(i18n.T(i18n.NoticeHistoryLoadFailed))
+				return
+			}
+			current := s.items.Get()
+			merged := make([]presentation.HistoryItem, 0, len(current)+len(page.Items))
+			merged = append(merged, current...)
+			seen := make(map[string]struct{}, len(current))
+			for _, item := range current {
+				seen[item.ID] = struct{}{}
+			}
+			for _, item := range page.Items {
+				if _, exists := seen[item.ID]; exists {
+					continue
+				}
+				seen[item.ID] = struct{}{}
+				merged = append(merged, item)
+			}
+			if len(merged) != len(current) {
+				s.items.Set(merged)
+				s.rows.Set(presentation.HistoryRows(merged))
+			}
+			s.total.Set(page.Total)
+			s.hasMore.Set(page.HasMore && len(page.Items) > 0)
 		})
 	}()
 }
