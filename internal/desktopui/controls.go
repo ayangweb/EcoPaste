@@ -328,9 +328,11 @@ func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 func segmentLeading(spec segmentButtonSpec, fg core.Color) core.Node {
 	if spec.dot != nil {
 		return core.View{
+			TestID: spec.testID + "-dot",
 			Style: core.Style{
-				Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 4,
-				Background: spec.dot(), FlexShrink: core.NoShrink,
+				Width: core.Pt(panelCapsuleLeadingDot), Height: core.Pt(panelCapsuleLeadingDot),
+				CornerRadius: core.Points(panelCapsuleLeadingDot) / 2,
+				Background:   spec.dot(), FlexShrink: core.NoShrink,
 			},
 		}
 	}

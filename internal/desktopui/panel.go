@@ -280,7 +280,7 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
 	allLabel := func() string { return i18n.T(i18n.PanelAll) }
 	favLabel := func() string { return i18n.T(i18n.PanelFavorites) }
-	groupAvailable := float64(panelCardWidth-2*panelCapsuleRailPaddingX) -
+	groupAvailable := float64(panelCardWidth-panelCapsuleRailPaddingLeft-panelCapsuleRailPaddingRight) -
 		float64(panelCapsuleRailChildren*panelCapsuleGap) -
 		segmentCapsuleWidth(cx, allLabel(), panelCapsuleLeadingIcon) -
 		segmentCapsuleWidth(cx, favLabel(), panelCapsuleLeadingIcon) -
@@ -290,8 +290,8 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 			Direction:  core.Row,
 			AlignItems: core.AlignCenter,
 			Height:     core.Pt(42),
-			Padding:    core.Symmetric(4, 12),
-			Gap:        6,
+			Padding:    core.Edges{Left: panelCapsuleRailPaddingLeft, Right: panelCapsuleRailPaddingRight, Top: 4, Bottom: 4},
+			Gap:        panelCapsuleGap,
 			Borders:    core.Edges{Bottom: 1},
 			FlexShrink: core.NoShrink,
 		},
@@ -316,7 +316,11 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 			}),
 			panelGroupCapsules(cx, state, groupAvailable),
 			core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}},
-			panelGroupPopover(cx, state),
+			core.View{
+				TestID:   "panel-new-group-slot",
+				Style:    core.Style{FlexShrink: core.NoShrink},
+				Children: []core.Node{panelGroupPopover(cx, state)},
+			},
 		},
 	}
 }

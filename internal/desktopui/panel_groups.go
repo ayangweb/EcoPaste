@@ -17,14 +17,16 @@ const (
 	// panelCardWidth mirrors the fixed clipboard panel width (436) minus the
 	// outer 8-point padding on both sides. The capsule widths below mirror
 	// segmentedButton so the rail can decide which groups fit before layout.
-	panelCardWidth           = 420
-	panelCapsulePadX         = 11
-	panelCapsuleGap          = 6
-	panelCapsuleLeadingIcon  = 14
-	panelCapsuleLeadingDot   = 7
-	panelCapsuleActionSize   = 24
-	panelCapsuleRailPaddingX = 12
-	panelCapsuleRailChildren = 4
+	panelCardWidth               = 420
+	panelCapsulePadX             = 11
+	panelCapsuleLabelGap         = 6
+	panelCapsuleGap              = 5
+	panelCapsuleLeadingIcon      = 14
+	panelCapsuleLeadingDot       = 10
+	panelCapsuleActionSize       = 24
+	panelCapsuleRailPaddingLeft  = 12
+	panelCapsuleRailPaddingRight = 8
+	panelCapsuleRailChildren     = 4
 )
 
 func panelGroupCapsules(cx *core.Scope, state *panelState, available float64) core.Node {
@@ -42,6 +44,7 @@ func panelGroupCapsules(cx *core.Scope, state *panelState, available float64) co
 			children = append(children, groupOverflowMenu(cx, state, hidden))
 		}
 		return core.View{
+			TestID: "group-capsules",
 			Style: core.Style{
 				Direction: core.Row, AlignItems: core.AlignCenter, Gap: panelCapsuleGap,
 				FlexShrink: core.NoShrink,
@@ -53,7 +56,7 @@ func panelGroupCapsules(cx *core.Scope, state *panelState, available float64) co
 
 func segmentCapsuleWidth(cx *core.Scope, label string, leading float64) float64 {
 	text := float64(cx.MeasureText(label, core.Font{Size: 13, Weight: core.FontWeightMedium}).Width)
-	return 2*panelCapsulePadX + leading + panelCapsuleGap + text + 1
+	return 2*panelCapsulePadX + leading + panelCapsuleLabelGap + text + 1
 }
 
 // fitGroupCapsules picks the group capsules that fit beside the fixed
@@ -119,8 +122,9 @@ func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.
 				},
 				Children: []core.Node{core.View{
 					Style: core.Style{
-						Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 4,
-						Background: core.RGB(groupDotHex),
+						Width: core.Pt(panelCapsuleLeadingDot), Height: core.Pt(panelCapsuleLeadingDot),
+						CornerRadius: core.Points(panelCapsuleLeadingDot) / 2,
+						Background:   core.RGB(groupDotHex),
 					},
 				}},
 			},
