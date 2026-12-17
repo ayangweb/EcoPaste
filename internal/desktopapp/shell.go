@@ -108,6 +108,32 @@ func (s *shell) applyApplicationMenu(language string) {
 	}))
 }
 
+// applyDockMenu installs Windows taskbar Jump List quick actions. They mirror
+// the primary tray actions so the panel and settings are one click away.
+func (s *shell) applyDockMenu(language string) {
+	if s == nil || s.app == nil {
+		return
+	}
+	desktop.SetDockMenu(s.app, []desktop.MenuItem{
+		{
+			Label: i18n.T(i18n.TrayOpenClipboard),
+			OnSelect: func() {
+				if s.navigate != nil {
+					s.navigate(desktopui.PageHistory)
+				}
+			},
+		},
+		{
+			Label: i18n.T(i18n.TraySettings),
+			OnSelect: func() {
+				if s.navigate != nil {
+					s.navigate(desktopui.PageSettings)
+				}
+			},
+		},
+	})
+}
+
 func (s *shell) trayMenu() []desktop.MenuItem {
 	items := []desktop.MenuItem{
 		{

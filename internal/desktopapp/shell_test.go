@@ -456,6 +456,49 @@ func TestShellApplicationMenuNavigatesAndFollowsLanguage(t *testing.T) {
 	waitPage(desktopui.PageHistory)
 }
 
+func TestShellDockMenuOpensPanelAndSettingsAndFollowsLanguage(t *testing.T) {
+	i18n.SetLanguage("en-US")
+	t.Cleanup(func() { i18n.SetLanguage("en-US") })
+	pages := make(chan string, 8)
+	var desktopShell *shell
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		i18n.Bind(app)
+		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
+			return desktopui.SettingsWindow(desktopui.Model{
+				History:  &fakeShellHistory{},
+				ReadOnly: true,
+			})(cx)
+		})
+		desktopShell = newShell(app, settings.Default(), func(page string) { pages <- page }, func() {})
+		desktopShell.applyDockMenu("en-US")
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620))
+	waitPage := func(want string) {
+		t.Helper()
+		select {
+		case got := <-pages:
+			if got != want {
+				t.Fatalf("page = %q, want %q", got, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("no page request for %q", want)
+		}
+	}
+	app.ChooseDockMenu(i18n.T(i18n.TrayOpenClipboard))
+	waitPage(desktopui.PageHistory)
+	app.ChooseDockMenu(i18n.T(i18n.TraySettings))
+	waitPage(desktopui.PageSettings)
+
+	app.Post(func() {
+		i18n.Publish(i18n.LanguageZhCN)
+		desktopShell.applyDockMenu("zh-CN")
+	})
+	app.Settle()
+	app.ChooseDockMenu(i18n.T(i18n.TrayOpenClipboard))
+	waitPage(desktopui.PageHistory)
+	app.ChooseDockMenu(i18n.T(i18n.TraySettings))
+	waitPage(desktopui.PageSettings)
+}
+
 type fakeShellHistory struct{}
 
 func (*fakeShellHistory) List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error) {

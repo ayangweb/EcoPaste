@@ -174,6 +174,7 @@ func newPlatformRunner() (*runner, error) {
 				i18n.Publish(resolved)
 				if desktopShell != nil {
 					desktopShell.applyApplicationMenu(string(resolved))
+					desktopShell.applyDockMenu(string(resolved))
 				}
 			})
 		}
@@ -192,6 +193,7 @@ func newPlatformRunner() (*runner, error) {
 		config.onShortcuts = desktopShell.applyShortcuts
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
 		desktopShell.applyApplicationMenu(string(i18n.Current()))
+		desktopShell.applyDockMenu(string(i18n.Current()))
 		backup := &windowsBackup{
 			app: app, paths: paths, pathBox: pathBox, store: store, db: db, runtime: runtime,
 			policy: policy, images: images, appIcons: appIcons, iconCache: iconCache,
