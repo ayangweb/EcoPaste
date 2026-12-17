@@ -251,11 +251,28 @@ func historyRowText(cx *core.Scope, item presentation.HistoryRow, display presen
 	} else {
 		preview = ""
 	}
-	texts := []core.Node{core.Text{
+	titleStyle := historyRowTitleStyle(cx, item.Kind)
+	var titleNode core.Node = core.Text{
 		Content:  title,
 		MaxLines: titleMax,
-		Style:    historyRowTitleStyle(cx, item.Kind),
-	}}
+		Style:    titleStyle,
+	}
+	if swatch, ok := historyRowSwatchFor(item); ok {
+		titleStyle.FlexGrow = 1
+		titleStyle.FlexShrink = core.Shrink(1)
+		titleStyle.MinWidth = core.Pt(0)
+		titleNode = core.View{
+			Style: core.Style{
+				Direction: core.Row, AlignItems: core.AlignCenter, MinWidth: core.Pt(0),
+				Gap: historyRowColorSwatchGap,
+			},
+			Children: []core.Node{
+				historyRowColorSwatch(cx, item.ID, swatch),
+				core.Text{Content: title, MaxLines: titleMax, Style: titleStyle},
+			},
+		}
+	}
+	texts := []core.Node{titleNode}
 	if preview != "" {
 		texts = append(texts, core.Text{
 			Content:  preview,
