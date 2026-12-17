@@ -42,6 +42,7 @@
 * Match the macOS history row card appearance on Windows and Linux: give every row a subtle card fill that lifts on hover, switch the selected row to the accent selection fill with alternate selection ink for titles, previews, metadata and file names, and update colors as the selection moves without rebuilding rows ([99d19494](https://github.com/ayangweb/EcoPaste/commit/99d1949410de287b8a765f7cd4414f72be39e5a0))
 * Align the Windows and Linux empty panel state with macOS: show a plain 44pt Kubai illustration above a 13pt secondary title and an 11pt tertiary hint with 8pt and 4pt gaps, and use the macOS empty-state icons for grouped and file views ([a1e9f3ae](https://github.com/ayangweb/EcoPaste/commit/a1e9f3ae0686ceb5f9c66e9eabdcd3d66a51afa0))
 * Align the Windows and Linux panel toolbar icon buttons with macOS: use secondary ink with no resting chip for idle icons including clear history, keep the accent tint for active filter, pin and shortcut states, and use a 6pt corner radius with 6% hover and 12% pressed label fills ([222a23a7](https://github.com/ayangweb/EcoPaste/commit/222a23a7a768f2ce84f43fd3503c523586c4dd5d))
+* Align the Windows and Linux capsule bar look with macOS: give unselected capsules a faint neutral fill with a 66% label, use a stronger neutral fill with full-strength ink for the selected capsule instead of an accent tint, and match hover fills in light and dark appearances ([e19b1abb](https://github.com/ayangweb/EcoPaste/commit/e19b1abbce3994b1d20cb35c6167794923a50859))
 
 ### 🐛 Bug Fixes
 
