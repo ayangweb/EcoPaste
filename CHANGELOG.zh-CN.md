@@ -40,6 +40,7 @@
 * 修复 Windows 设置下拉框显示空白或选中项不更新的问题：选项值改为使用设置存储中的真实常量，修改后立即刷新并在保存失败时回滚 ([a1516dfb](https://github.com/ayangweb/EcoPaste/commit/a1516dfbaf9460e97fc66ac3f3f7c731357694b2))
 * 将 Windows 历史清理与备份恢复、数据目录迁移串行化，避免清理循环访问已被替换的数据库或资源目录 ([fd0758a9](https://github.com/ayangweb/EcoPaste/commit/fd0758a9541b672f08060e5419edf4a7fb6fbd13))
 * 处理 Windows 全局快捷键被占用或无法注册的问题：保存设置时显示本地化的占用或注册失败原因，回滚存储的快捷键并恢复原绑定，忽略未变更快捷键的占用冲突，并在录制暂停期间仍校验新的快捷键 ([3bd9783f](https://github.com/ayangweb/EcoPaste/commit/3bd9783f8f83d12f901a4e973204300b92d678a9))
+* 修复 Windows 与 Linux 历史列表滚动复用行时仍显示上一条内容的问题：复用后的行现在显示当前条目的标题、图标与条目标识 ([e79a22e3](https://github.com/ayangweb/EcoPaste/commit/e79a22e3ff60bd932586316c1039d04d6e53932f))
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
