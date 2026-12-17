@@ -607,15 +607,16 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 		preview.Meta = previewMeta(entry, "")
 		preview.Text = entry.Content
 		if entry.SubKind != nil && (*entry.SubKind == database.SubHTML || *entry.SubKind == database.SubRTF) {
-			preview.RichFormat = string(*entry.SubKind)
-			preview.RichText = entry.Content
 			if entry.SearchText != nil {
 				preview.Text = *entry.SearchText
+			}
+			if !redact {
+				preview.RichFormat = string(*entry.SubKind)
+				preview.RichText = entry.Content
 			}
 		}
 		if redact {
 			preview.Text = clipboard.MaskSecret(preview.Text)
-			preview.RichText = clipboard.MaskSecret(preview.RichText)
 		}
 	}
 	return preview, nil

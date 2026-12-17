@@ -1,0 +1,337 @@
+package desktopui
+
+import (
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+const (
+	// previewRichLineHeight scales with each run's font size so headings and
+	// larger inline text keep proportional leading like the macOS preview.
+	previewRichLineHeight   = 1.45
+	previewRichCornerRadius = 2
+	previewRichDarkInk      = 0x1F1A05
+	previewRichLightInk     = 0xF5F5F7
+)
+
+// richTextStyle is the inline formatting state shared by the HTML and RTF
+// preview parsers. Zero colors inherit the panel's light or dark ink.
+type richTextStyle struct {
+	Bold       bool
+	Italic     bool
+	Underline  bool
+	Strike     bool
+	Monospace  bool
+	Link       bool
+	Color      core.Color
+	Background core.Color
+	FontSize   float64
+	Pre        bool
+}
+
+type richTextRun struct {
+	Text  string
+	Style richTextStyle
+}
+
+// richTextBuilder accumulates styled runs while normalizing clipboard
+// whitespace. Consecutive runs with the same style merge so the resulting span
+// list stays small.
+type richTextBuilder struct {
+	runs []richTextRun
+}
+
+func (b *richTextBuilder) appendText(text string, style richTextStyle) {
+	if text == "" {
+		return
+	}
+	if n := len(b.runs); n > 0 && b.runs[n-1].Style == style {
+		b.runs[n-1].Text += text
+		return
+	}
+	b.runs = append(b.runs, richTextRun{Text: text, Style: style})
+}
+
+// write appends text, collapsing whitespace runs and dropping a leading space
+// that follows another space or line break, as HTML does.
+func (b *richTextBuilder) write(text string, style richTextStyle, preserve bool) {
+	if text == "" {
+		return
+	}
+	if preserve {
+		b.appendText(text, style)
+		return
+	}
+	var out strings.Builder
+	space := false
+	for _, r := range text {
+		if r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\f' || r == '\v' {
+			space = true
+			continue
+		}
+		if space {
+			out.WriteByte(' ')
+			space = false
+		}
+		out.WriteRune(r)
+	}
+	if space {
+		out.WriteByte(' ')
+	}
+	normalized := out.String()
+	if normalized == "" {
+		return
+	}
+	if normalized[0] == ' ' {
+		last, ok := b.lastRune()
+		if !ok || last == ' ' || last == '\n' {
+			normalized = normalized[1:]
+			if normalized == "" {
+				return
+			}
+		}
+	}
+	b.appendText(normalized, style)
+}
+
+func (b *richTextBuilder) lastRune() (rune, bool) {
+	for i := len(b.runs) - 1; i >= 0; i-- {
+		text := b.runs[i].Text
+		if text == "" {
+			continue
+		}
+		runes := []rune(text)
+		return runes[len(runes)-1], true
+	}
+	return 0, false
+}
+
+func (b *richTextBuilder) trimTrailingSpaces() {
+	for len(b.runs) > 0 {
+		last := &b.runs[len(b.runs)-1]
+		last.Text = strings.TrimRight(last.Text, " \t")
+		if last.Text != "" {
+			return
+		}
+		b.runs = b.runs[:len(b.runs)-1]
+	}
+}
+
+// lineBreak ends the current block without stacking empty lines.
+func (b *richTextBuilder) lineBreak() {
+	b.trimTrailingSpaces()
+	if len(b.runs) == 0 {
+		return
+	}
+	if r, ok := b.lastRune(); !ok || r == '\n' {
+		return
+	}
+	b.appendText("\n", richTextStyle{})
+}
+
+func (b *richTextBuilder) hardBreak() {
+	b.trimTrailingSpaces()
+	if len(b.runs) == 0 {
+		return
+	}
+	b.appendText("\n", richTextStyle{})
+}
+
+// finish trims surrounding line breaks and returns the surviving runs.
+func (b *richTextBuilder) finish() []richTextRun {
+	b.trimTrailingSpaces()
+	for len(b.runs) > 0 {
+		trimmed := strings.TrimLeft(b.runs[0].Text, "\n")
+		b.runs[0].Text = trimmed
+		if trimmed != "" {
+			break
+		}
+		b.runs = b.runs[1:]
+	}
+	for len(b.runs) > 0 {
+		last := &b.runs[len(b.runs)-1]
+		last.Text = strings.TrimRight(last.Text, "\n")
+		if last.Text != "" {
+			break
+		}
+		b.runs = b.runs[:len(b.runs)-1]
+	}
+	return b.runs
+}
+
+// richSpanStyle is the comparable resolved style used to merge adjacent runs
+// after theme-aware color filtering.
+type richSpanStyle struct {
+	bold       bool
+	italic     bool
+	underline  bool
+	strike     bool
+	monospace  bool
+	color      core.Color
+	background core.Color
+	fontSize   float64
+}
+
+// richPreviewSpans renders clipboard HTML or RTF into NSGo text spans. It
+// mirrors the macOS attributed preview: explicit colors survive except
+// near-black or near-white neutral ink that would vanish in the current
+// appearance, and background highlights keep readable contrast.
+func richPreviewSpans(format, source string, dark bool, ink, accent core.Color) []core.Span {
+	var runs []richTextRun
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "html":
+		runs = parseHTMLPreviewRuns(source)
+	case "rtf":
+		runs = parseRTFPreviewRuns(source)
+	default:
+		return nil
+	}
+	var merged []richTextRun
+	var mergedStyles []richSpanStyle
+	for _, run := range runs {
+		if run.Text == "" {
+			continue
+		}
+		style := richResolveStyle(run.Style, dark, ink, accent)
+		if n := len(merged); n > 0 && mergedStyles[n-1] == style {
+			merged[n-1].Text += run.Text
+			continue
+		}
+		merged = append(merged, richTextRun{Text: run.Text, Style: run.Style})
+		mergedStyles = append(mergedStyles, style)
+	}
+	if len(merged) == 0 {
+		return nil
+	}
+	spans := make([]core.Span, 0, len(merged))
+	for i, run := range merged {
+		spans = append(spans, core.Span{Content: run.Text, Style: richCoreStyle(mergedStyles[i])})
+	}
+	return spans
+}
+
+func richResolveStyle(style richTextStyle, dark bool, ink, accent core.Color) richSpanStyle {
+	out := richSpanStyle{
+		bold:      style.Bold,
+		italic:    style.Italic,
+		underline: style.Underline,
+		strike:    style.Strike,
+		monospace: style.Monospace,
+		fontSize:  style.FontSize,
+	}
+	color := style.Color
+	if style.Link {
+		color = accent
+	} else if color != 0 && richInkNeedsLabel(color, dark) {
+		color = 0
+	}
+	background := style.Background
+	if background != 0 && background&0xff < 0x40 {
+		background = 0
+	}
+	if background != 0 {
+		effective := color
+		if effective == 0 {
+			effective = ink
+		}
+		if richContrast(effective, background) < 3 {
+			switch {
+			case richContrast(core.RGB(previewRichDarkInk), background) >= 3:
+				color = core.RGB(previewRichDarkInk)
+			case richContrast(core.RGB(previewRichLightInk), background) >= 3:
+				color = core.RGB(previewRichLightInk)
+			default:
+				background = 0
+			}
+		}
+	}
+	out.color = color
+	out.background = background
+	return out
+}
+
+func richCoreStyle(style richSpanStyle) core.Style {
+	out := core.Style{Color: style.color, Background: style.background}
+	if style.bold {
+		out.FontWeight = core.FontWeightBold
+	}
+	if style.italic {
+		out.FontStyle = core.FontStyleItalic
+	}
+	var decoration core.TextDecoration
+	if style.underline {
+		decoration |= core.TextDecorationUnderline
+	}
+	if style.strike {
+		decoration |= core.TextDecorationLineThrough
+	}
+	out.TextDecoration = decoration
+	if style.monospace {
+		out.FontFamily = core.FontMonospace
+	}
+	if style.fontSize > 0 && style.fontSize != previewTextFontSize {
+		out.FontSize = core.Points(style.fontSize)
+	}
+	if style.background != 0 {
+		out.CornerRadius = previewRichCornerRadius
+	}
+	return out
+}
+
+// richParseColor parses a CSS color, rejecting transparent or nearly
+// transparent values that would make copied text disappear.
+func richParseColor(value string) (core.Color, bool) {
+	value = strings.TrimSpace(value)
+	if index := strings.Index(value, "!"); index >= 0 {
+		value = strings.TrimSpace(value[:index])
+	}
+	if value == "" || strings.EqualFold(value, "transparent") {
+		return 0, false
+	}
+	color, err := core.ParseColor(strings.ToLower(value))
+	if err != nil || color&0xff < 0x40 {
+		return 0, false
+	}
+	return color, true
+}
+
+func richColorChannels(color core.Color) (red, green, blue float64) {
+	return float64(color>>24&0xff) / 255, float64(color>>16&0xff) / 255, float64(color>>8&0xff) / 255
+}
+
+// richInkNeedsLabel mirrors the macOS preview: neutral near-black ink is
+// unreadable in dark appearance and neutral near-white ink in light
+// appearance, so both fall back to the panel's label color. Saturated colors
+// are kept as copied.
+func richInkNeedsLabel(color core.Color, dark bool) bool {
+	red, green, blue := richColorChannels(color)
+	low := math.Min(red, math.Min(green, blue))
+	high := math.Max(red, math.Max(green, blue))
+	if high-low > 0.03 {
+		return false
+	}
+	if dark {
+		return high < 0.22
+	}
+	return low > 0.92
+}
+
+func richContrast(first, second core.Color) float64 {
+	luminance := func(color core.Color) float64 {
+		red, green, blue := richColorChannels(color)
+		linear := func(value float64) float64 {
+			if value <= 0.03928 {
+				return value / 12.92
+			}
+			return math.Pow((value+0.055)/1.055, 2.4)
+		}
+		return 0.2126*linear(red) + 0.7152*linear(green) + 0.0722*linear(blue)
+	}
+	firstLuminance, secondLuminance := luminance(first), luminance(second)
+	if firstLuminance < secondLuminance {
+		firstLuminance, secondLuminance = secondLuminance, firstLuminance
+	}
+	return (firstLuminance + 0.05) / (secondLuminance + 0.05)
+}

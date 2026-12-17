@@ -269,6 +269,8 @@ func previewBody(cx *core.Scope, state *panelState, value presentation.HistoryPr
 	var children []core.Node
 	if value.Kind == "files" && value.FileList != nil && len(value.FileList.Files) > 0 {
 		children = append(children, previewFileList(cx, value.FileList))
+	} else if node, ok := previewRichText(value, cx.Env().Dark(), colors); ok {
+		children = append(children, node)
 	} else {
 		body := value.Text
 		if body == "" {
@@ -289,6 +291,37 @@ func previewBody(cx *core.Scope, state *panelState, value presentation.HistoryPr
 		Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
 		Children: []core.Node{core.View{Style: core.Style{Gap: previewContentGap}, Children: children}},
 	}
+}
+
+// previewRichText renders clipboard HTML or RTF with spans, mirroring the
+// macOS attributed preview. It reports false when the markup has no visible
+// text so the caller keeps the plain preview text fallback.
+func previewRichText(value presentation.HistoryPreview, dark bool, colors ui.Colors) (core.Text, bool) {
+	if value.RichText == "" {
+		return core.Text{}, false
+	}
+	format := strings.ToLower(strings.TrimSpace(value.RichFormat))
+	if format != "html" && format != "rtf" {
+		return core.Text{}, false
+	}
+	spans := richPreviewSpans(format, value.RichText, dark, colors.Text(), colors.Accent())
+	if len(spans) == 0 {
+		return core.Text{}, false
+	}
+	var body strings.Builder
+	for _, span := range spans {
+		body.WriteString(span.Content)
+	}
+	return core.Text{
+		Content:    body.String(),
+		Spans:      spans,
+		Selectable: core.SelectableOn,
+		Style: core.Style{
+			FontSize:           previewTextFontSize,
+			LineHeightMultiple: previewRichLineHeight,
+			Color:              colors.Text(),
+		},
+	}, true
 }
 
 func previewImage(cx *core.Scope, state *panelState, path string) core.Node {
