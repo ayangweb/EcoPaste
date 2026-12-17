@@ -69,6 +69,61 @@ func waitText(t *testing.T, app *nsgotest.App, want string) {
 	}
 }
 
+func TestSettingsBackupOpensFromSystemFileRequest(t *testing.T) {
+	settingsModel := &fakeSettings{
+		values:             presentation.SettingsValues{Theme: "auto", Language: "en-US"},
+		backupInspectMode:  presentation.BackupModePlain,
+		backupImportResult: presentation.BackupImportResult{Action: presentation.BackupImportMerge, Items: 3, Skipped: 1, Resources: 2},
+	}
+	requests := make(chan string, 2)
+	var app *nsgotest.App
+	model := Model{Settings: settingsModel, Version: "2.0.0", BackupRequests: requests}
+	model.Post = func(fn func()) { app.Post(fn) }
+	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(480, 900), nsgotest.PendingAlerts())
+	app.WaitFor("id:settings-tab-data", 2*time.Second)
+	if app.Exists("id:settings-backup-export") {
+		t.Fatal("backup section is visible before switching to the data tab")
+	}
+
+	backupPath := `C:\Backups\EcoPaste-2026-12-17.ecopastebak`
+	requests <- backupPath
+	app.WaitFor("id:settings-backup-export", 2*time.Second)
+	requireAlert(t, app, i18n.T(i18n.BackupImportTitle), i18n.T(i18n.BackupImportBody),
+		i18n.T(i18n.BackupImportMerge), i18n.T(i18n.BackupImportOverwrite), i18n.T(i18n.CommonCancel))
+	app.Answer(0)
+	app.WaitFor("text:"+i18n.T(i18n.BackupMergedDoneTitle), 2*time.Second)
+	waitText(t, app, i18n.Tf(i18n.BackupMergeSummary, int64(3), int64(1), int64(2)))
+	if len(settingsModel.backupInspectPaths) != 1 || settingsModel.backupInspectPaths[0] != backupPath {
+		t.Fatalf("inspect calls = %q", settingsModel.backupInspectPaths)
+	}
+	if len(settingsModel.backupImportCalls) != 1 || settingsModel.backupImportCalls[0] != (backupImportCall{path: backupPath, action: presentation.BackupImportMerge}) {
+		t.Fatalf("import calls = %+v", settingsModel.backupImportCalls)
+	}
+
+	// An encrypted archive opened from the system asks for its password before
+	// offering merge or overwrite.
+	settingsModel.backupInspectMode = presentation.BackupModeEncrypted
+	settingsModel.backupImportResult = presentation.BackupImportResult{Action: presentation.BackupImportOverwrite, Items: 5}
+	securePath := `C:\Backups\secure.ecopastebak`
+	requests <- securePath
+	app.WaitFor("id:settings-backup-password-input", 2*time.Second)
+	app.Type("id:settings-backup-password-input", "s3cret\n")
+	requireAlert(t, app, i18n.T(i18n.BackupImportTitle), i18n.T(i18n.BackupImportBody),
+		i18n.T(i18n.BackupImportMerge), i18n.T(i18n.BackupImportOverwrite), i18n.T(i18n.CommonCancel))
+	app.Answer(1)
+	requireAlert(t, app, i18n.T(i18n.BackupOverwriteTitle), i18n.T(i18n.BackupOverwriteBody),
+		i18n.T(i18n.BackupOverwriteConfirm), i18n.T(i18n.CommonCancel))
+	app.Answer(0)
+	app.WaitFor("text:"+i18n.T(i18n.BackupOverwrittenTitle), 2*time.Second)
+	if len(settingsModel.backupImportCalls) != 2 || settingsModel.backupImportCalls[1] != (backupImportCall{
+		path: securePath, password: "s3cret", action: presentation.BackupImportOverwrite,
+	}) {
+		t.Fatalf("encrypted import calls = %+v", settingsModel.backupImportCalls)
+	}
+}
+
 func TestBackupImportNoticeWarnsWhenAutostartFails(t *testing.T) {
 	notice := backupImportNotice(presentation.BackupImportResult{
 		Action: presentation.BackupImportMerge, Items: 2, Skipped: 1, Resources: 3, AutostartError: "denied",

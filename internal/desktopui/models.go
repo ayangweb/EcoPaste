@@ -52,8 +52,10 @@ type Model struct {
 	OnHide       func()
 	OpenSettings func()
 	// Post schedules UI work on the host's app scope so it survives window rerenders.
-	Post   func(func())
-	Pinned *core.Signal[bool]
+	Post func(func())
+	// BackupRequests delivers backup archives the system asked the app to open.
+	BackupRequests <-chan string
+	Pinned         *core.Signal[bool]
 }
 
 const (

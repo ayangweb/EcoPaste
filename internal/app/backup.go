@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/backup"
@@ -281,10 +280,5 @@ func mergeSummary(result backup.MergeResult) string {
 
 // firstBackupPath picks the first .ecopastebak file the system opened.
 func firstBackupPath(paths []string) (string, bool) {
-	for _, path := range paths {
-		if strings.EqualFold(filepath.Ext(path), ".ecopastebak") {
-			return path, true
-		}
-	}
-	return "", false
+	return presentation.FirstBackupPath(paths)
 }

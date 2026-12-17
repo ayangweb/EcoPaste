@@ -231,6 +231,7 @@ type fakeSettings struct {
 
 	backupInspectMode  string
 	backupInspectErr   error
+	backupInspectPaths []string
 	backupExportResult presentation.BackupExportResult
 	backupExportErr    error
 	backupExportCalls  []backupExportCall
@@ -293,7 +294,8 @@ func (f *fakeSettings) OpenIssues() error {
 	return f.aboutErr
 }
 
-func (f *fakeSettings) InspectBackup(string) (string, error) {
+func (f *fakeSettings) InspectBackup(path string) (string, error) {
+	f.backupInspectPaths = append(f.backupInspectPaths, path)
 	return f.backupInspectMode, f.backupInspectErr
 }
 

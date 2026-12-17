@@ -150,28 +150,34 @@ func (s *settingsState) startBackupImport() {
 		if len(files) == 0 || files[0].Path == "" {
 			return
 		}
-		path := files[0].Path
-		s.backupBusy.Set(true)
-		go func() {
-			mode, inspectErr := s.model.InspectBackup(path)
-			s.post(func() {
-				s.backupBusy.Set(false)
-				if inspectErr != nil {
-					slog.Error("inspect desktop backup", "module", "desktopui.settings", "error", inspectErr)
-					s.backupNotice.Set(backupNotice{})
-					s.failure.Set(backupFailureMessage(i18n.BackupImportFailed, inspectErr))
-					return
-				}
-				if mode == presentation.BackupModeEncrypted {
-					s.askBackupPassword(func(password string) {
-						s.chooseBackupImport(path, password)
-					})
-					return
-				}
-				s.chooseBackupImport(path, "")
-			})
-		}()
+		s.inspectBackupPath(files[0].Path)
 	})
+}
+
+func (s *settingsState) inspectBackupPath(path string) {
+	if path == "" || s.backupBusy.Get() || s.model == nil || s.post == nil {
+		return
+	}
+	s.backupBusy.Set(true)
+	go func() {
+		mode, inspectErr := s.model.InspectBackup(path)
+		s.post(func() {
+			s.backupBusy.Set(false)
+			if inspectErr != nil {
+				slog.Error("inspect desktop backup", "module", "desktopui.settings", "error", inspectErr)
+				s.backupNotice.Set(backupNotice{})
+				s.failure.Set(backupFailureMessage(i18n.BackupImportFailed, inspectErr))
+				return
+			}
+			if mode == presentation.BackupModeEncrypted {
+				s.askBackupPassword(func(password string) {
+					s.chooseBackupImport(path, password)
+				})
+				return
+			}
+			s.chooseBackupImport(path, "")
+		})
+	}()
 }
 
 func (s *settingsState) chooseBackupImport(path, password string) {

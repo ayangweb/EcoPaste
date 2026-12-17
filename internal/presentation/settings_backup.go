@@ -1,10 +1,26 @@
 package presentation
 
+import (
+	"path/filepath"
+	"strings"
+)
+
 // BackupFileExtension is the suffix of EcoPaste backup archives.
 const BackupFileExtension = "ecopastebak"
 
 func BackupFileTypes() []string {
 	return []string{"." + BackupFileExtension}
+}
+
+// FirstBackupPath picks the first backup archive the system asked the app to
+// open, matching the extension case-insensitively.
+func FirstBackupPath(paths []string) (string, bool) {
+	for _, path := range paths {
+		if strings.EqualFold(filepath.Ext(path), "."+BackupFileExtension) {
+			return path, true
+		}
+	}
+	return "", false
 }
 
 const (

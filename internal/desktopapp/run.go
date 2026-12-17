@@ -11,6 +11,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -55,6 +56,8 @@ func Run() error {
 	if current.startHidden {
 		options = append(options, nsgo.StartHidden())
 	}
+	backupRequests := make(chan string, 4)
+	current.model.BackupRequests = backupRequests
 	nsgo.Run(func(app *core.Scope) {
 		i18n.Bind(app)
 		applyTheme(app, current.theme)
@@ -173,6 +176,15 @@ func Run() error {
 		if current.onApp != nil {
 			current.onApp(app, navigate, togglePanel)
 		}
+		desktop.OnReopen(app, showSettings)
+		desktop.OnOpenFiles(app, func(paths []string) {
+			handleOpenFiles(paths, showSettings, func(path string) {
+				select {
+				case backupRequests <- path:
+				default:
+				}
+			})
+		})
 		switch {
 		case showPanelEnv:
 			showPanel(false)
@@ -229,6 +241,17 @@ func openExternalURL(app *core.Scope, target string) error {
 	case <-time.After(5 * time.Second):
 		return i18n.Error(i18n.ErrorOpenLink)
 	}
+}
+
+// handleOpenFiles asks the settings window to import the first backup archive
+// among the files the system opened.
+func handleOpenFiles(paths []string, showSettings func(), request func(string)) {
+	path, ok := presentation.FirstBackupPath(paths)
+	if !ok {
+		return
+	}
+	showSettings()
+	request(path)
 }
 
 func applyTheme(cx *core.Scope, theme string) {

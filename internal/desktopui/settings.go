@@ -68,7 +68,35 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		initial = state.model.Load()
 	}
 	state.values = core.NewSignalFunc(cx, initial, nil)
+	if model.BackupRequests != nil && post != nil {
+		ctx := cx.Context()
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case path, open := <-model.BackupRequests:
+					if !open {
+						return
+					}
+					post(func() { state.openBackupRequest(path) })
+				}
+			}
+		}()
+	}
 	return state
+}
+
+// openBackupRequest shows the backup section and starts the import flow for a
+// backup archive the system opened.
+func (s *settingsState) openBackupRequest(path string) {
+	if path == "" || s.readOnly || s.model == nil || s.backupBusy.Get() {
+		return
+	}
+	s.tab.Set("data")
+	s.failure.Set("")
+	s.backupNotice.Set(backupNotice{})
+	s.inspectBackupPath(path)
 }
 
 func (s *settingsState) apply(path string, value any) {
