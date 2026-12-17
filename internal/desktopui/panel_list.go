@@ -117,6 +117,10 @@ func sourceAppIconWell(path string, fallback core.Node, size core.Points) core.N
 	}
 }
 
+// panelEmptyIconSize is the decorative Kubai illustration above the empty
+// title, matching macOS emptyKubaiIconSize.
+const panelEmptyIconSize = 44
+
 func panelEmptyState(cx *core.Scope, state *panelState) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
@@ -138,11 +142,11 @@ func panelEmptyState(cx *core.Scope, state *panelState) core.Node {
 			title = i18n.T(i18n.PanelNoMatches)
 			detail = i18n.T(i18n.PanelNoMatchesDetail)
 		case state.groupID.Get() != "" && state.filter.Get() != "":
-			icon = kubai.Folders
+			icon = kubai.Clipboard
 			title = i18n.Tf(i18n.PanelEmptyGroupFilter, filterTypeName(state.filter.Get()))
 			detail = i18n.T(i18n.PanelEmptyGroupFilterDetail)
 		case state.groupID.Get() != "":
-			icon = kubai.Folders
+			icon = kubai.Clipboard
 			title = i18n.T(i18n.PanelEmptyGroup)
 			detail = i18n.T(i18n.PanelEmptyGroupDetail)
 		case state.favoriteOnly.Get() && state.filter.Get() != "":
@@ -157,20 +161,34 @@ func panelEmptyState(cx *core.Scope, state *panelState) core.Node {
 			icon, title, detail = filterEmptyCopy(state.filter.Get())
 		}
 		children := []core.Node{
-			trimmedTile(icon, neutralTint, cx.Env().Dark(), 52),
-			core.Text{Content: title, Style: core.Style{FontSize: 14, FontWeight: ui.Medium, Color: colors.Text(), TextAlign: core.TextAlignCenter}, MaxLines: 2},
+			core.View{
+				TestID: "panel-empty-icon",
+				Style: core.Style{
+					Width: core.Pt(panelEmptyIconSize), Height: core.Pt(panelEmptyIconSize),
+					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+				},
+				Children: []core.Node{kubai.Icon{Symbol: icon(), Size: panelEmptyIconSize}},
+			},
+			core.Text{
+				Content: title,
+				Style: core.Style{
+					FontSize: 13, LineHeight: 17, Color: colors.Muted(), TextAlign: core.TextAlignCenter,
+					Margin: core.Edges{Top: 4},
+				},
+				MaxLines: 2,
+			},
 		}
 		if detail != "" {
 			children = append(children, core.Text{
 				Content:  detail,
 				MaxLines: 3,
-				Style:    core.Style{FontSize: 12, LineHeight: 17, Color: colors.Muted(), TextAlign: core.TextAlignCenter},
+				Style:    core.Style{FontSize: 11, LineHeight: 15, Color: colors.Faint(), TextAlign: core.TextAlignCenter},
 			})
 		}
 		return core.View{
 			Style: core.Style{
 				FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-				Padding: core.Symmetric(24, 32), Gap: 10, MinHeight: core.Pt(220),
+				Padding: core.Symmetric(24, 32), Gap: 4, MinHeight: core.Pt(220),
 			},
 			Children: children,
 		}
@@ -184,7 +202,7 @@ func filterEmptyCopy(filter string) (func() *kubai.Symbol, string, string) {
 	case "image":
 		return kubai.Image, i18n.T(i18n.PanelEmptyImage), i18n.T(i18n.PanelEmptyImageDetail)
 	case "files":
-		return kubai.Folders, i18n.T(i18n.PanelEmptyFiles), i18n.T(i18n.PanelEmptyFilesDetail)
+		return kubai.Folder, i18n.T(i18n.PanelEmptyFiles), i18n.T(i18n.PanelEmptyFilesDetail)
 	case "url":
 		return kubai.Link, i18n.T(i18n.PanelEmptyLink), i18n.T(i18n.PanelEmptyLinkDetail)
 	case "email":
