@@ -53,6 +53,7 @@
 
 ### 🐛 Bug Fixes
 
+* Resize the Windows settings window through the active page's window scope so it follows each tab's content height like macOS instead of staying at its initial height ([7a9f243d](https://github.com/ayangweb/EcoPaste/commit/7a9f243d0b3785319a86c1605ae0fd5956518d50))
 * Quiet the Cancel button in Windows and Linux panel confirmation dialogs to a secondary neutral fill so protected, destructive and primary actions keep a clear macOS-like hierarchy ([ac1d7f45](https://github.com/ayangweb/EcoPaste/commit/ac1d7f45b0518ae3ac9cb693f2ec9494346ffdea))
 * Fix Windows settings dropdowns showing blank or stale selections; values now use the stored settings constants and update immediately, rolling back if saving fails ([a1516dfb](https://github.com/ayangweb/EcoPaste/commit/a1516dfbaf9460e97fc66ac3f3f7c731357694b2))
 * Refine the dark panel and capsule rail surface lift on Windows and Linux to the sampled macOS palette, so the rail reads brighter than the card while row cards sit just above it ([ed5125d1](https://github.com/ayangweb/EcoPaste/commit/ed5125d15d84ab2975bfbfe6ae70201cd45324bd))

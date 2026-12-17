@@ -53,6 +53,7 @@
 
 ### 🐛 问题修复
 
+* 通过当前页面所属的窗口作用域调整 Windows 设置窗口高度，使其像 macOS 一样随各标签页内容高度缩放，而非停留在初始高度 ([7a9f243d](https://github.com/ayangweb/EcoPaste/commit/7a9f243d0b3785319a86c1605ae0fd5956518d50))
 * 将 Windows 与 Linux 面板确认对话框的取消按钮改为次要中性底色，使保留、危险与主要操作保持清晰的 macOS 风格层级 ([ac1d7f45](https://github.com/ayangweb/EcoPaste/commit/ac1d7f45b0518ae3ac9cb693f2ec9494346ffdea))
 * 修复 Windows 设置下拉框显示空白或选中项不更新的问题：选项值改为使用设置存储中的真实常量，修改后立即刷新并在保存失败时回滚 ([a1516dfb](https://github.com/ayangweb/EcoPaste/commit/a1516dfbaf9460e97fc66ac3f3f7c731357694b2))
 * 按 macOS 截图采样色微调 Windows 与 Linux 深色面板与胶囊浮条的表面抬亮比例，使浮条亮于主卡片、行卡片略高于主卡片 ([ed5125d1](https://github.com/ayangweb/EcoPaste/commit/ed5125d15d84ab2975bfbfe6ae70201cd45324bd))
