@@ -41,6 +41,7 @@
 * 将 Windows 与 Linux 胶囊栏间距与 macOS 对齐：左侧保留 12pt、右侧留白 8pt，胶囊与分组胶囊间距改为 5pt（图标与文字间距独立保持 6pt），并将分组圆点增大到 10pt ([ce681df6](https://github.com/ayangweb/EcoPaste/commit/ce681df6447be4838adfca52a50bf824671514ef))
 * 让 Windows 与 Linux 历史行卡片外观与 macOS 一致：每行带轻微卡片底色并在悬停时抬亮，选中行改用强调色选区填充与对应的选中文字色（标题、预览、详情与文件名），选中项变化时原地更新颜色而不重建行卡片 ([99d19494](https://github.com/ayangweb/EcoPaste/commit/99d1949410de287b8a765f7cd4414f72be39e5a0))
 * 让 Windows 与 Linux 面板空状态与 macOS 一致：使用无底纹 44pt Kubai 插图，标题改为 13pt 次要色、说明改为 11pt 弱化色，图标与标题间距 8pt、标题与说明间距 4pt，并统一分组与文件空状态图标 ([a1e9f3ae](https://github.com/ayangweb/EcoPaste/commit/a1e9f3ae0686ceb5f9c66e9eabdcd3d66a51afa0))
+* 将 Windows 与 Linux 面板工具栏图标按钮与 macOS 对齐：常态图标使用次要文字色且不显示常驻底色（包括清空历史按钮），筛选、置顶与快捷键处于激活态时仅以强调色着色，圆角改为 6pt，悬停与按下底色分别改为 6% / 12% 文字色 ([222a23a7](https://github.com/ayangweb/EcoPaste/commit/222a23a7a768f2ce84f43fd3503c523586c4dd5d))
 
 ### 🐛 问题修复
 
