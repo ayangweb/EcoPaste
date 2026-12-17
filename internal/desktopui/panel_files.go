@@ -12,7 +12,8 @@ import (
 
 const (
 	maxRowFiles           = 5
-	rowFileIconSize       = 18
+	rowFileIconSize       = 16
+	rowFileHeight         = 20
 	previewFileIconSize   = 40
 	previewFileRowSpacing = 8
 )
@@ -66,15 +67,18 @@ func historyFileRows(cx *core.Scope, files []presentation.HistoryFile) core.Node
 			decoration = core.TextDecorationLineThrough
 		}
 		rows = append(rows, core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)},
+			Style: core.Style{
+				Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6,
+				MinHeight: core.Pt(rowFileHeight), MinWidth: core.Pt(0),
+			},
 			Children: []core.Node{
 				fileIconView(cx, file, rowFileIconSize),
 				core.Text{
 					Content:  file.Name,
 					MaxLines: 1,
 					Style: core.Style{
-						FontSize: 12.5, Color: fileLabelColor(colors, file), TextDecoration: decoration,
-						FlexShrink: core.Shrink(1),
+						FontSize: 12, LineHeight: 15, Color: fileLabelColor(colors, file),
+						TextDecoration: decoration, FlexShrink: core.Shrink(1),
 					},
 				},
 			},

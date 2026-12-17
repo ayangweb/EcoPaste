@@ -75,6 +75,9 @@ func (placeholderHistory) Updates() <-chan struct{} { return nil }
 func (placeholderHistory) PanelOptions() presentation.HistoryPanelOptions {
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{DoubleClick: true, Paste: true},
+		Display: presentation.PanelDisplay{
+			TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true,
+		},
 	}
 }
 

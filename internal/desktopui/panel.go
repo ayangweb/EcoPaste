@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -23,6 +24,8 @@ type panelState struct {
 	pinned           *core.Signal[bool]
 	searchRef        *core.Ref
 	listAreaRef      *core.Ref
+	display          *core.Signal[presentation.PanelDisplay]
+	hoveredID        *core.Signal[string]
 	pendingClick     *time.Timer
 	pendingClickID   string
 	pendingPaste     bool
@@ -43,6 +46,29 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		pinned:           pinned,
 		searchRef:        new(core.Ref),
 		listAreaRef:      new(core.Ref),
+		display:          core.NewSignal(cx, panelDisplay(model)),
+		hoveredID:        core.NewSignal(cx, ""),
+	}
+}
+
+// refreshDisplay keeps row density and note reveal in step with the settings
+// that were applied while the panel was hidden.
+func (s *panelState) refreshDisplay() {
+	next := panelDisplay(s.model)
+	if s.display.Get() != next {
+		s.display.Set(next)
+	}
+}
+
+func (s *panelState) setHoveredRow(id string) {
+	if id != "" && s.hoveredID.Get() != id {
+		s.hoveredID.Set(id)
+	}
+}
+
+func (s *panelState) clearHoveredRow(id string) {
+	if s.hoveredID.Get() == id {
+		s.hoveredID.Set("")
 	}
 }
 
@@ -126,13 +152,18 @@ func (s *panelState) togglePreview() {
 	if s.selectedID.Get() == "" {
 		return
 	}
-	s.previewOpen.Set(!s.previewOpen.Get())
+	next := !s.previewOpen.Get()
+	if next {
+		s.hoveredID.Set("")
+	}
+	s.previewOpen.Set(next)
 }
 
 // closeTransient dismisses overlays and dialogs when the panel hides so the
 // next open starts with the same clean surface as the macOS panel.
 func (s *panelState) closeTransient() {
 	s.cancelPendingClick()
+	s.hoveredID.Set("")
 	s.previewOpen.Set(false)
 	s.filterMenuOpen.Set(false)
 	s.shortcutHelpOpen.Set(false)
@@ -168,6 +199,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 			case core.LifecycleActive:
 				if !focused {
 					focused = true
+					state.refreshDisplay()
 					state.openPanel()
 					if state.searchRef != nil {
 						state.searchRef.Focus()

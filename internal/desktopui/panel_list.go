@@ -4,11 +4,12 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/presentation"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
+
+const historyListPaddingX = 10
 
 func panelListArea(cx *core.Scope, state *panelState) core.Node {
 	return core.View{
@@ -23,7 +24,7 @@ func panelListArea(cx *core.Scope, state *panelState) core.Node {
 func panelList(cx *core.Scope, state *panelState) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		rows := state.rows.Get()
-		colors := ui.ColorsOf(cx)
+		state.display.Get()
 		_list := ui.List{
 			Count:         func() int { return len(rows) },
 			Key:           func(i int) any { return rows[i].ID },
@@ -61,22 +62,23 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			Empty: panelEmptyState(cx, state),
 			Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
 			ListStyle: core.Style{
-				Padding: core.Edges{Left: 10, Right: 10, Top: 4, Bottom: 8},
+				Padding: core.Edges{Left: historyListPaddingX, Right: historyListPaddingX, Top: 4, Bottom: 8},
 			},
 			RowStyleFunc: func() core.Style {
 				c := ui.ColorsOf(cx).Now()
 				return core.Style{
-					MinHeight:    core.Pt(60),
-					Padding:      core.Symmetric(8, 10),
-					Gap:          11,
-					CornerRadius: 10,
+					MinHeight: core.Pt(historyRowMinHeight),
+					Padding: core.Edges{
+						Left: historyRowLeadingInset, Right: historyRowTrailingInset, Top: 8, Bottom: 8,
+					},
+					Gap:          historyRowIconGap,
+					CornerRadius: historyRowRadius,
 					BorderCurve:  core.BorderCurveContinuous,
 					Hover:        &core.Style{Background: ui.Alpha(c.Text, 0.045)},
 					Selected:     &core.Style{Background: ui.Alpha(c.Accent, 0.14)},
 					Focus:        &core.Style{OutlineWidth: 2, OutlineColor: c.Accent, OutlineOffset: -2},
 				}
 			},
-			RowStyle: core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), 0.045)}},
 		}
 		return core.View{
 			Ref:      state.listAreaRef,
@@ -84,101 +86,6 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			Children: []core.Node{_list},
 		}
 	})
-}
-
-func historyRow(cx *core.Scope, item presentation.HistoryRow) core.Node {
-	colors := ui.ColorsOf(cx)
-	dark := cx.Env().Dark()
-	title := strings.TrimSpace(item.Title)
-	if title == "" {
-		title = i18n.T(i18n.PanelEmpty)
-	}
-	note := strings.TrimSpace(item.Note)
-	if note != "" {
-		title = i18n.T(i18n.NoteDetailPrefix) + note
-	}
-	var leading core.Node
-	showImage := note == "" && item.ImagePath != "" && (item.Kind == "image" || (item.Kind == "files" && len(item.Files) == 1))
-	if showImage {
-		placeholderSymbol := kindSymbol(item.Kind, item.SubKind)
-		placeholderTint := kindTint(item.Kind, item.SubKind)
-		if item.Kind == "files" && len(item.Files) == 1 {
-			placeholderSymbol = func() *kubai.Symbol { return fileKindSymbol(item.Files[0]) }
-			placeholderTint = func(bool) core.Color { return colors.Muted() }
-		}
-		leading = ui.Image{
-			Source:      core.ImageSource{URI: fileURI(item.ImagePath)},
-			AspectRatio: 1,
-			Style:       core.Style{Width: core.Pt(36), Height: core.Pt(36), CornerRadius: 8, BorderCurve: core.BorderCurveContinuous, FlexShrink: core.NoShrink},
-			Placeholder: trimmedTile(placeholderSymbol, placeholderTint, dark, 32),
-		}
-	} else if item.SourceIconPath != "" {
-		leading = sourceAppIconWell(item.SourceIconPath, kubai.Icon{
-			Symbol: kindSymbol(item.Kind, item.SubKind)(),
-			Size:   19,
-			Color:  kindTint(item.Kind, item.SubKind)(dark),
-		}, 34)
-	} else {
-		leading = trimmedTile(kindSymbol(item.Kind, item.SubKind), kindTint(item.Kind, item.SubKind), dark, 34)
-	}
-
-	var texts []core.Node
-	showFileRows := note == "" && item.Kind == "files" && len(item.Files) > 0 && !showImage
-	if note != "" {
-		texts = append(texts, core.Text{
-			Content:  title,
-			MaxLines: 3,
-			Style:    core.Style{FontSize: 13, FontWeight: ui.Medium, Color: colors.Text()},
-		})
-	} else if showFileRows {
-		texts = append(texts, historyFileRows(cx, item.Files))
-	} else {
-		texts = append(texts, core.Text{
-			Content:  title,
-			MaxLines: 1,
-			Style:    core.Style{FontSize: 13, FontWeight: ui.Medium, Color: colors.Text()},
-		})
-		preview := strings.TrimSpace(item.Preview)
-		if preview == "" {
-			preview = strings.TrimSpace(item.Note)
-		}
-		if preview != "" && preview != title {
-			texts = append(texts, core.Text{
-				Content:  preview,
-				MaxLines: 2,
-				Style:    core.Style{FontSize: 12, LineHeight: 16, Color: colors.Muted()},
-			})
-		}
-	}
-	if detail := strings.TrimSpace(item.Detail); detail != "" {
-		texts = append(texts, core.Text{
-			Content:  detail,
-			MaxLines: 1,
-			Style:    core.Style{FontSize: 11, Color: colors.Faint()},
-		})
-	}
-
-	var marks []core.Node
-	if item.Favorite {
-		marks = append(marks, ui.Icon(iconStarFilled, 15, func() core.Color { return starTint(dark) }))
-	}
-	if item.Pinned {
-		marks = append(marks, ui.Icon(iconPinFilled, 15, colors.Accent))
-	}
-	children := []core.Node{
-		leading,
-		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 1}, Children: texts},
-	}
-	if len(marks) > 0 {
-		children = append(children, core.View{
-			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, FlexShrink: core.NoShrink},
-			Children: marks,
-		})
-	}
-	return core.View{
-		Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Width: core.Pct(100), MinWidth: core.Pt(0)},
-		Children: children,
-	}
 }
 
 // sourceAppIconWell shows the source application's icon in a rounded well,

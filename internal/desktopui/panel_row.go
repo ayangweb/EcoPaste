@@ -1,0 +1,282 @@
+package desktopui
+
+import (
+	"strings"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+// Row geometry follows the macOS history table: the card is inset from the
+// list edge, the 30pt source icon sits in a fixed leading column, and the
+// content column keeps the metadata line below the title, preview, image or
+// file rows.
+const (
+	historyRowLeadingInset  = 5
+	historyRowTrailingInset = 16
+	historyRowIconGap       = 11
+	historyRowIconSize      = 30
+	historyRowContentGap    = 6
+	historyRowTextGap       = 2
+	historyRowImageRadius   = 8
+	historyRowMinHeight     = 52
+	historyRowRadius        = 10
+
+	defaultTextMaxLines   = 3
+	defaultImageMaxHeight = 64
+	defaultFileMaxCount   = 3
+)
+
+func panelDisplay(model Model) presentation.PanelDisplay {
+	display := presentation.PanelDisplay{
+		TextMaxLines:   defaultTextMaxLines,
+		ImageMaxHeight: defaultImageMaxHeight,
+		FileMaxCount:   defaultFileMaxCount,
+		ShowOriginal:   true,
+	}
+	if model.History == nil {
+		return display
+	}
+	got := model.History.PanelOptions().Display
+	if got == (presentation.PanelDisplay{}) {
+		return display
+	}
+	if got.TextMaxLines > 0 {
+		display.TextMaxLines = got.TextMaxLines
+	}
+	if got.ImageMaxHeight > 0 {
+		display.ImageMaxHeight = got.ImageMaxHeight
+	}
+	if got.FileMaxCount > 0 {
+		display.FileMaxCount = got.FileMaxCount
+	}
+	display.ShowOriginal = got.ShowOriginal
+	return display
+}
+
+func historyRowContentWidth() float64 {
+	return panelCardWidth - 2*historyListPaddingX - historyRowLeadingInset -
+		historyRowTrailingInset - historyRowIconSize - historyRowIconGap
+}
+
+// historyRowPressable owns left clicks and hover tracking so single and double
+// click actions can follow the configured behavior without the list also
+// opening the preview.
+func historyRowPressable(cx *core.Scope, state *panelState, item presentation.HistoryRow) core.Node {
+	return core.View{
+		Style: core.Style{Width: core.Pct(100)},
+		OnPress: func(event core.PressEvent) {
+			state.clickRow(item.ID, event.Clicks)
+		},
+		OnMouseEnter: func(core.MouseEvent) {
+			state.setHoveredRow(item.ID)
+		},
+		OnMouseLeave: func(core.MouseEvent) {
+			state.clearHoveredRow(item.ID)
+		},
+		Children: []core.Node{historyRowNode(cx, state, item)},
+	}
+}
+
+func historyRowNode(cx *core.Scope, state *panelState, item presentation.HistoryRow) core.Node {
+	row := historyRow(cx, state, item)
+	if state.model.History == nil || state.model.ReadOnly {
+		return row
+	}
+	return ui.ContextMenu{
+		Trigger: row,
+		TestID:  "history-row-" + item.ID,
+		Style:   core.Style{Width: core.Pct(100)},
+		OnOpenChange: func(open bool, _ base.Reason) {
+			if open {
+				state.selectRow(item.ID)
+			}
+		},
+		Children: historyRowMenu(cx, state, item),
+	}
+}
+
+func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow) core.Node {
+	display := state.display.Get()
+	children := []core.Node{
+		historyRowLeading(cx, item),
+		core.View{
+			Style: core.Style{
+				FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
+				Gap: historyRowContentGap,
+			},
+			Children: historyRowColumn(cx, state, item, display),
+		},
+	}
+	return core.View{
+		Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Width: core.Pct(100), MinWidth: core.Pt(0)},
+		Children: children,
+	}
+}
+
+func historyRowLeading(cx *core.Scope, item presentation.HistoryRow) core.Node {
+	colors := ui.ColorsOf(cx)
+	fallback := core.View{
+		Style: core.Style{
+			Width: core.Pt(historyRowIconSize), Height: core.Pt(historyRowIconSize),
+			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
+		},
+		Children: []core.Node{kubai.Icon{
+			Symbol: kindSymbol(item.Kind, item.SubKind)(),
+			Size:   18,
+			Color:  colors.Muted(),
+		}},
+	}
+	if item.SourceIconPath == "" {
+		return fallback
+	}
+	return ui.Image{
+		Source:      core.ImageSource{URI: fileURI(item.SourceIconPath)},
+		ResizeMode:  core.Contain,
+		AspectRatio: 1,
+		Style: core.Style{
+			Width: core.Pt(historyRowIconSize), Height: core.Pt(historyRowIconSize),
+			CornerRadius: 6, BorderCurve: core.BorderCurveContinuous, FlexShrink: core.NoShrink,
+		},
+		Placeholder: fallback,
+	}
+}
+
+func historyRowColumn(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) []core.Node {
+	children := []core.Node{historyRowContentBlock(cx, state, item, display)}
+	if detail := strings.TrimSpace(item.Detail); detail != "" {
+		children = append(children, core.Text{
+			Content:  detail,
+			MaxLines: 1,
+			Style:    core.Style{FontSize: 11, LineHeight: 14, Color: ui.ColorsOf(cx).Faint()},
+		})
+	}
+	return children
+}
+
+// historyRowContentBlock reveals the original content while a note row is
+// hovered, mirroring the macOS hover reveal, without remounting the row card.
+func historyRowContentBlock(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
+	if strings.TrimSpace(item.Note) == "" || !display.ShowOriginal {
+		return historyRowContent(cx, item, display, false)
+	}
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		return historyRowContent(cx, item, display, state.hoveredID.Get() == item.ID)
+	})
+}
+
+func historyRowContent(cx *core.Scope, item presentation.HistoryRow, display presentation.PanelDisplay, reveal bool) core.Node {
+	note := strings.TrimSpace(item.Note)
+	noteMode := note != "" && display.ShowOriginal && !reveal
+	if noteMode {
+		return historyRowNote(cx, item, display)
+	}
+	if item.ImagePath != "" && (item.Kind == "image" || item.Kind == "files") {
+		return historyRowImage(cx, item, display)
+	}
+	if item.Kind == "files" && len(item.Files) > 0 {
+		limit := maxRowFiles
+		if display.FileMaxCount > 0 && display.FileMaxCount < limit {
+			limit = display.FileMaxCount
+		}
+		files := item.Files
+		if len(files) > limit {
+			files = files[:limit]
+		}
+		return historyFileRows(cx, files)
+	}
+	if note != "" && !(display.ShowOriginal && reveal) {
+		return historyRowNote(cx, item, display)
+	}
+	return historyRowText(cx, item, display)
+}
+
+func historyRowTitleStyle(cx *core.Scope, kind string) core.Style {
+	weight := ui.Semibold
+	if kind == "text" {
+		weight = ui.Regular
+	}
+	return core.Style{
+		FontSize: 13, LineHeight: 16, FontWeight: weight,
+		Color: ui.ColorsOf(cx).Text(),
+	}
+}
+
+func historyRowNote(cx *core.Scope, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
+	title := i18n.T(i18n.NoteDetailPrefix) + strings.TrimSpace(item.Note)
+	return core.View{
+		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
+		Children: []core.Node{core.Text{
+			Content:  title,
+			MaxLines: max(display.TextMaxLines, 1),
+			Style:    historyRowTitleStyle(cx, item.Kind),
+		}},
+	}
+}
+
+func historyRowText(cx *core.Scope, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
+	colors := ui.ColorsOf(cx)
+	title := strings.TrimSpace(item.Title)
+	if title == "" {
+		title = i18n.T(i18n.PanelEmpty)
+	}
+	preview := strings.TrimSpace(item.Preview)
+	titleMax := max(display.TextMaxLines, 1)
+	if preview != "" && display.TextMaxLines > 1 {
+		titleMax = 1
+	} else {
+		preview = ""
+	}
+	texts := []core.Node{core.Text{
+		Content:  title,
+		MaxLines: titleMax,
+		Style:    historyRowTitleStyle(cx, item.Kind),
+	}}
+	if preview != "" {
+		texts = append(texts, core.Text{
+			Content:  preview,
+			MaxLines: min(display.TextMaxLines-1, 4),
+			Style:    core.Style{FontSize: 12, LineHeight: 15, Color: colors.Muted()},
+		})
+	}
+	return core.View{
+		Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: historyRowTextGap},
+		Children: texts,
+	}
+}
+
+func historyRowImage(cx *core.Scope, item presentation.HistoryRow, display presentation.PanelDisplay) core.Node {
+	colors := ui.ColorsOf(cx)
+	maxHeight := display.ImageMaxHeight
+	if maxHeight < 20 {
+		maxHeight = defaultImageMaxHeight
+	}
+	size := presentation.FitSize(
+		presentation.Size{Width: float64(item.ImageWidth), Height: float64(item.ImageHeight)},
+		historyRowContentWidth(),
+		float64(maxHeight),
+	)
+	ratio := float32(size.Width / size.Height)
+	placeholder := core.View{
+		Style: core.Style{
+			Width: core.Pct(100), Height: core.Pct(100),
+			Background: colors.Inset(), CornerRadius: historyRowImageRadius,
+		},
+	}
+	return ui.Image{
+		Source:      core.ImageSource{URI: fileURI(item.ImagePath)},
+		ResizeMode:  core.Contain,
+		AspectRatio: ratio,
+		TestID:      "history-row-image-" + item.ID,
+		Placeholder: placeholder,
+		Style: core.Style{
+			Width: core.Pt(core.Points(size.Width)), Height: core.Pt(core.Points(size.Height)),
+			CornerRadius: historyRowImageRadius, BorderCurve: core.BorderCurveContinuous,
+			FlexShrink: core.NoShrink,
+		},
+	}
+}
