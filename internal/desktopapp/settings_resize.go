@@ -17,25 +17,25 @@ const (
 // resizeSettingsWindow follows the active page height the way the macOS
 // settings window does: minimum 420, maximum 680, capped by the usable work
 // area while keeping the window inside it.
-func resizeSettingsWindow(app *core.Scope, pageHeight float64) {
-	if app == nil || pageHeight <= 0 {
+func resizeSettingsWindow(scope *core.Scope, pageHeight float64) {
+	if scope == nil || pageHeight <= 0 {
 		return
 	}
-	app.Post(func() { applySettingsHeight(app, pageHeight) })
+	scope.Post(func() { applySettingsHeight(scope, pageHeight) })
 }
 
-func applySettingsHeight(app *core.Scope, pageHeight float64) {
-	window := app.MainWindow()
+func applySettingsHeight(scope *core.Scope, pageHeight float64) {
+	window := scope.CurrentWindow()
 	if window == nil {
 		return
 	}
 	frame := window.Frame()
-	client := app.Env().Window()
+	client := scope.Env().Window()
 	if frame.Width <= 0 || frame.Height <= 0 || client.Height <= 0 {
 		return
 	}
 	chrome := max(float64(frame.Height-client.Height), 0)
-	work, hasWork := settingsWorkArea(frame, desktop.Monitors(app))
+	work, hasWork := settingsWorkArea(frame, desktop.Monitors(scope))
 	workHeight := 0.0
 	if hasWork {
 		workHeight = float64(work.Size.Height)
@@ -49,7 +49,7 @@ func applySettingsHeight(app *core.Scope, pageHeight float64) {
 		return
 	}
 	next.Move = true
-	desktop.SetWindowFrame(app, next)
+	desktop.SetWindowFrame(scope, next)
 }
 
 func settingsOuterHeight(pageHeight, chrome, workHeight float64) float64 {

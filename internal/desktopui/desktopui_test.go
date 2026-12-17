@@ -308,6 +308,7 @@ type fakeSettings struct {
 	loadCalls        atomic.Int32
 	resizeCalls      atomic.Int32
 	resizeHeight     atomic.Int64
+	resizeScope      *core.Scope
 
 	backupInspectMode  string
 	backupInspectErr   error
@@ -395,6 +396,10 @@ func (f *fakeSettings) OpenSource() error {
 func (f *fakeSettings) OpenIssues() error {
 	f.issuesCalls.Add(1)
 	return f.aboutErr
+}
+
+func (f *fakeSettings) SetSettingsScope(scope *core.Scope) {
+	f.resizeScope = scope
 }
 
 func (f *fakeSettings) ResizeSettings(height float64) {

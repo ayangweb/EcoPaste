@@ -44,6 +44,9 @@ type settingsState struct {
 }
 
 func newSettingsState(cx *core.Scope, model Model) *settingsState {
+	if binder, ok := model.Settings.(settingsScopeBinder); ok && cx != nil {
+		binder.SetSettingsScope(cx)
+	}
 	post := model.Post
 	if post == nil && cx != nil {
 		post = cx.Post
@@ -292,6 +295,12 @@ func (s *settingsState) runAboutAction(action string, run func() error, success 
 			s.aboutNotice.Set(success)
 		})
 	}()
+}
+
+// settingsScopeBinder lets a host resize the settings window through the
+// scope that owns the window's view tree.
+type settingsScopeBinder interface {
+	SetSettingsScope(*core.Scope)
 }
 
 // SettingsWindow returns the view of the settings window. It mirrors the

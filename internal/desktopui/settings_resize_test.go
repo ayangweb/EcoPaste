@@ -17,6 +17,9 @@ func TestSettingsWindowReportsPageHeightForHostResize(t *testing.T) {
 		return SettingsWindow(Model{Settings: settings, Version: "2.0.0"})(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 620))
 	app.WaitFor("id:settings-tab-general", 2*time.Second)
+	if settings.resizeScope == nil {
+		t.Fatal("settings host did not receive the window scope")
+	}
 	app.WaitUntil(2*time.Second, func() bool { return settings.resizeCalls.Load() > 0 })
 	generalHeight := settings.resizeHeight.Load()
 	if generalHeight <= 0 {

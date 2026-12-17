@@ -44,6 +44,22 @@ func TestFitSettingsFrameKeepsWindowInsideWorkArea(t *testing.T) {
 	}
 }
 
+func TestDesktopSettingsResizeUsesBoundWindowScope(t *testing.T) {
+	scope := &core.Scope{}
+	var gotScope *core.Scope
+	var gotHeight float64
+	settings := &desktopSettings{
+		resizeSettings: func(scope *core.Scope, height float64) {
+			gotScope, gotHeight = scope, height
+		},
+	}
+	settings.SetSettingsScope(scope)
+	settings.ResizeSettings(486)
+	if gotScope != scope || gotHeight != 486 {
+		t.Fatalf("resize = (%p, %v), want (%p, 486)", gotScope, gotHeight, scope)
+	}
+}
+
 func TestSettingsWorkAreaPrefersDisplayContainingWindow(t *testing.T) {
 	displays := []core.DisplayInfo{
 		{Frame: core.Bounds{Size: core.Size{Width: 1920, Height: 1080}}, Main: true},

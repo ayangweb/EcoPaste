@@ -12,6 +12,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // settingPaths maps the paths used by desktopui controls to settings.json keys.
@@ -65,12 +66,17 @@ type desktopSettings struct {
 	onShortcutRecording   func(recording bool)
 	sounds                *windowsSounds
 	backup                settingsBackup
-	resizeSettings        func(float64)
+	settingsScope         *core.Scope
+	resizeSettings        func(*core.Scope, float64)
+}
+
+func (s *desktopSettings) SetSettingsScope(scope *core.Scope) {
+	s.settingsScope = scope
 }
 
 func (s *desktopSettings) ResizeSettings(height float64) {
 	if s.resizeSettings != nil {
-		s.resizeSettings(height)
+		s.resizeSettings(s.settingsScope, height)
 	}
 }
 
