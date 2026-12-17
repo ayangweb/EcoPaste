@@ -50,6 +50,7 @@
 * 将 Windows 与 Linux 历史行选中底色改为 macOS 选区底色（浅色 `#0064E1` / 深色 `#0059D1`），替代更亮更饱和的强调色填充 ([ca43f201](https://github.com/ayangweb/EcoPaste/commit/ca43f201ff2048bdbb21ba6c8b776516a025d1f7))
 * 将 Windows 与 Linux 设置窗口标签栏颜色改为跟随应用主题：选中标签底色、激活与未激活的图标和文字颜色以及底部分隔线均取自 NSGo 主题色板，替换原先写死的蓝色与灰色值 ([6b4bae4f](https://github.com/ayangweb/EcoPaste/commit/6b4bae4f74b3c9da7505d1842dc8fdbbe2a69fe7))
 * 抬亮 Windows 与 Linux 深色面板及胶囊浮条表面以接近 macOS 磨砂玻璃明度（浅色保持白色表面），使卡片、胶囊填充、搜索与底部文字层级与 macOS 截图一致 ([3f43bd6e](https://github.com/ayangweb/EcoPaste/commit/3f43bd6edf809e434471ac043ed4926ba76ff092))
+* 像 macOS 一样在 Windows 与 Linux 历史列表中高亮搜索关键词：在行标题、预览、元信息、备注与文件名中用不透明米黄/金色高亮底与近黑文字标出命中词，选中行依然清晰可读，查询变化时同步清除标记 ([7cd79d11](https://github.com/ayangweb/EcoPaste/commit/7cd79d110375f0806d60c71c144a6cb0584b40dc))
 
 ### 🐛 问题修复
 
