@@ -336,10 +336,17 @@ func searchChange(state *panelState) func(string) {
 	}
 }
 
+// panelHeaderIconSize matches the macOS panel toolbar's 26pt icon frames.
+const panelHeaderIconSize = 26
+
 func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
+	transparent := ui.Alpha(colors.Text(), 0)
+	// The macOS panel draws the search field as plain text directly on the
+	// panel surface, with no rim or glyph, and places the toolbar icons to
+	// its right with a 10pt gap before the first icon.
 	search := core.View{
-		Style: core.Style{Position: core.Relative, FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(32)},
+		Style: core.Style{Position: core.Relative, FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(26)},
 		Children: []core.Node{
 			ui.Input{
 				Value:       func() string { return state.query.Get() },
@@ -350,26 +357,19 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 				Ref:         state.searchRef,
 				OnSubmit:    func(string) { state.activateSelection() },
 				Style: core.Style{
-					Height:       core.Pt(32),
-					Padding:      core.Edges{Left: 30, Right: 30},
-					CornerRadius: 10,
-					BorderCurve:  core.BorderCurveContinuous,
-					Background:   colors.Field(),
+					Height:      core.Pt(26),
+					Padding:     core.Edges{Left: 0, Right: 26},
+					FontSize:    14,
+					Background:  transparent,
+					BorderColor: transparent,
+					Hover:       &core.Style{BorderColor: transparent},
 				},
-			},
-			core.View{
-				Style: core.Style{
-					Position: core.Absolute, Left: core.Pt(9), Top: core.Pt(0), Bottom: core.Pt(0),
-					Width: core.Pt(16), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-				},
-				PointerEvents: core.PointerEventsNone,
-				Children:      []core.Node{ui.Icon(iconSearch, 15, colors.Muted)},
 			},
 			core.Show{
 				When: func() bool { return state.query.Get() != "" },
 				Then: func(*core.Scope) core.Node {
 					return core.View{
-						Style: core.Style{Position: core.Absolute, Right: core.Pt(2), Top: core.Pt(2)},
+						Style: core.Style{Position: core.Absolute, Right: core.Pt(0), Top: core.Pt(1)},
 						Children: []core.Node{panelIconButton(cx, iconButtonSpec{
 							icon:    iconCircleX,
 							label:   func() string { return i18n.T(i18n.CommonCancel) },
@@ -406,6 +406,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		OnOpenChange: func(open bool, _ base.Reason) { state.filterMenuOpen.Set(open) },
 		Face: panelMenuFace(cx, iconButtonSpec{
 			icon:     iconFilter,
+			size:     panelHeaderIconSize,
 			selected: filterActive,
 			tint:     func() core.Color { return filterIconColor(colors, filterActive()) },
 		}),
@@ -416,10 +417,43 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		Children:  filterItems,
 	}
 
+	// The header toolbar follows macOS order from left to right: clear
+	// history, filter, settings, and window pin at the far right.
+	toolbarSlot := func(name string, child core.Node) core.Node {
+		return core.View{
+			TestID:   "history-toolbar-" + name,
+			Style:    core.Style{FlexShrink: core.NoShrink},
+			Children: []core.Node{child},
+		}
+	}
 	var tools []core.Node
-	tools = append(tools, filterMenu)
 	if !state.model.ReadOnly {
-		tools = append(tools, panelIconButton(cx, iconButtonSpec{
+		tools = append(tools, toolbarSlot("clear", panelIconButton(cx, iconButtonSpec{
+			icon:     iconTrash,
+			label:    func() string { return i18n.T(i18n.PanelClearHistory) },
+			tooltip:  func() string { return i18n.T(i18n.PanelClearHistory) },
+			tint:     func() core.Color { return colors.Danger() },
+			testID:   "history-clear",
+			size:     panelHeaderIconSize,
+			disabled: func() bool { return state.total.Get() == 0 },
+			onPress:  func() { state.clearOpen.Set(true) },
+		})))
+	}
+	tools = append(tools, toolbarSlot("filter", filterMenu))
+	if state.model.OpenSettings != nil {
+		tools = append(tools, toolbarSlot("settings", panelIconButton(cx, iconButtonSpec{
+			icon:     iconSettings,
+			label:    func() string { return i18n.T(i18n.SettingsWindowTitle) },
+			tooltip:  func() string { return i18n.T(i18n.SettingsWindowTitle) },
+			testID:   "history-open-settings",
+			size:     panelHeaderIconSize,
+			keyHint:  keyHintSettings,
+			hintHeld: state.keyHintHeld,
+			onPress:  state.model.OpenSettings,
+		})))
+	}
+	if !state.model.ReadOnly {
+		tools = append(tools, toolbarSlot("pin", panelIconButton(cx, iconButtonSpec{
 			icon: func() *core.SVG {
 				if state.pinned.Get() {
 					return iconPinFilled()
@@ -430,30 +464,11 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 			tooltip:  func() string { return pinLabel(state.pinned.Get()) },
 			selected: func() bool { return state.pinned.Get() },
 			testID:   "history-pin-window",
+			size:     panelHeaderIconSize,
 			keyHint:  keyHintPin,
 			hintHeld: state.keyHintHeld,
 			onPress:  func() { state.pinned.Set(!state.pinned.Get()) },
-		}))
-		tools = append(tools, panelIconButton(cx, iconButtonSpec{
-			icon:     iconTrash,
-			label:    func() string { return i18n.T(i18n.PanelClearHistory) },
-			tooltip:  func() string { return i18n.T(i18n.PanelClearHistory) },
-			tint:     func() core.Color { return colors.Danger() },
-			testID:   "history-clear",
-			disabled: func() bool { return state.total.Get() == 0 },
-			onPress:  func() { state.clearOpen.Set(true) },
-		}))
-	}
-	if state.model.OpenSettings != nil {
-		tools = append(tools, panelIconButton(cx, iconButtonSpec{
-			icon:     iconSettings,
-			label:    func() string { return i18n.T(i18n.SettingsWindowTitle) },
-			tooltip:  func() string { return i18n.T(i18n.SettingsWindowTitle) },
-			testID:   "history-open-settings",
-			keyHint:  keyHintSettings,
-			hintHeld: state.keyHintHeld,
-			onPress:  state.model.OpenSettings,
-		}))
+		})))
 	}
 
 	headerChildren := []core.Node{search}
@@ -462,8 +477,8 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		Style: core.Style{
 			Direction:  core.Row,
 			AlignItems: core.AlignCenter,
-			Padding:    core.Edges{Left: 12, Right: 10, Top: 8, Bottom: 6},
-			Gap:        4,
+			Padding:    core.Edges{Left: 13, Right: 10, Top: 9, Bottom: 4},
+			Gap:        2,
 			FlexShrink: core.NoShrink,
 		},
 		Children: headerChildren,

@@ -367,24 +367,18 @@ func (s *panelState) reportPreviewViewport(size core.Size) {
 }
 
 func panelFooter(cx *core.Scope, state *panelState) core.Node {
-	colors := ui.ColorsOf(cx)
 	count := core.Dynamic(func(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
 		c := ui.ColorsOf(cx)
-		return core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6},
-			Children: []core.Node{
-				ui.Icon(iconClipboard, 14, c.Muted),
-				core.Text{
-					ContentFunc: func() string {
-						if state.total.Get() > 0 {
-							return labelCount(state.total.Get())
-						}
-						return i18n.T(i18n.PanelHistoryLabel)
-					},
-					Style: core.Style{FontSize: 12, Color: c.Muted()},
-				},
+		return core.Text{
+			ContentFunc: func() string {
+				if state.total.Get() > 0 {
+					return labelCount(state.total.Get())
+				}
+				return i18n.T(i18n.PanelHistoryLabel)
 			},
+			MaxLines: 1,
+			Style:    core.Style{FontSize: 11, Color: c.Muted()},
 		}
 	})
 	notice := core.Dynamic(func(cx *core.Scope) core.Node {
@@ -412,12 +406,10 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 	return core.View{
 		Style: core.Style{
 			Direction: core.Row, AlignItems: core.AlignCenter,
-			Height: core.Pt(34), Padding: core.Symmetric(0, 14), Gap: 8,
-			Borders: core.Edges{Top: 1}, FlexShrink: core.NoShrink,
+			Height: core.Pt(30), Padding: core.Symmetric(0, 14), Gap: 8,
+			FlexShrink: core.NoShrink,
 		},
-		StyleFunc: func() core.Style {
-			return core.Style{BorderColor: colors.Line(), Background: core.Color(0)}
-		},
+		TestID:   "history-footer",
 		Children: []core.Node{count, right},
 	}
 }

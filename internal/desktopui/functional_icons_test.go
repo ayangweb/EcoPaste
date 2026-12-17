@@ -28,7 +28,6 @@ func TestFunctionalIconsResolve(t *testing.T) {
 		"pencil":        iconPencil,
 		"x":             iconX,
 		"arrow-right":   iconArrowRight,
-		"search":        iconSearch,
 		"circle-x":      iconCircleX,
 		"dots":          iconDots,
 	}

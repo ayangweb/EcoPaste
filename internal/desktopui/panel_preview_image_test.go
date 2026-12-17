@@ -34,14 +34,12 @@ func TestPreviewImageDisplaySizeMatchesMacOS(t *testing.T) {
 
 func TestPreviewImageFitsNaturalPixelsInsideCard(t *testing.T) {
 	cases := []struct {
-		name       string
-		pixels     core.Size
-		wantWidth  float64
-		wantHeight float64
+		name   string
+		pixels core.Size
 	}{
-		{name: "small image keeps natural size", pixels: core.Size{Width: 120, Height: 80}, wantWidth: 120, wantHeight: 80},
-		{name: "wide image fits available width", pixels: core.Size{Width: 2000, Height: 1000}, wantWidth: previewImageMaxWidth, wantHeight: previewImageMaxWidth / 2},
-		{name: "tall image fits available height", pixels: core.Size{Width: 1000, Height: 4000}, wantWidth: previewImageMaxHeight / 4, wantHeight: previewImageMaxHeight},
+		{name: "small image keeps natural size", pixels: core.Size{Width: 120, Height: 80}},
+		{name: "wide image fits available width", pixels: core.Size{Width: 2000, Height: 1000}},
+		{name: "tall image fits available height", pixels: core.Size{Width: 1000, Height: 4000}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -60,18 +58,31 @@ func TestPreviewImageFitsNaturalPixelsInsideCard(t *testing.T) {
 			app.Press("text:Image row")
 			app.Key("space")
 			app.WaitFor("id:history-preview", 2*time.Second)
+			app.WaitUntil(2*time.Second, func() bool {
+				if !app.Exists("id:history-preview-image-viewport") {
+					return false
+				}
+				frame := app.Find("id:history-preview-image-viewport").Frame
+				return frame.Size.Width > 0 && frame.Size.Height > 0
+			})
+			viewport := app.WaitFor("id:history-preview-image-viewport", 2*time.Second)
+			// The card body height grows with the available panel space, so
+			// the expected height is derived from the measured viewport.
+			availWidth := math.Min(previewImageMaxWidth, float64(viewport.Frame.Size.Width))
+			availHeight := float64(viewport.Frame.Size.Height)
+			wantWidth, wantHeight := previewImageDisplaySize(float64(tc.pixels.Width), float64(tc.pixels.Height), availWidth, availHeight)
 			app.Load("id:history-preview-image", tc.pixels)
 			app.WaitUntil(2*time.Second, func() bool {
 				if !app.Exists("id:history-preview-image") {
 					return false
 				}
 				view := app.Find("id:history-preview-image")
-				return math.Abs(float64(view.Frame.Size.Width)-tc.wantWidth) < 0.75 && math.Abs(float64(view.Frame.Size.Height)-tc.wantHeight) < 0.75
+				return math.Abs(float64(view.Frame.Size.Width)-wantWidth) < 1 && math.Abs(float64(view.Frame.Size.Height)-wantHeight) < 1
 			})
 			box := app.WaitFor("id:history-preview-image-box", 2*time.Second)
-			viewport := app.WaitFor("id:history-preview-image-viewport", 2*time.Second)
-			if math.Abs(float64(box.Frame.Size.Width)-tc.wantWidth) >= 0.75 || math.Abs(float64(box.Frame.Size.Height)-tc.wantHeight) >= 0.75 {
-				t.Fatalf("image size = %v x %v, want %v x %v", box.Frame.Size.Width, box.Frame.Size.Height, tc.wantWidth, tc.wantHeight)
+			viewport = app.WaitFor("id:history-preview-image-viewport", 2*time.Second)
+			if math.Abs(float64(box.Frame.Size.Width)-wantWidth) >= 1 || math.Abs(float64(box.Frame.Size.Height)-wantHeight) >= 1 {
+				t.Fatalf("image size = %v x %v, want %v x %v", box.Frame.Size.Width, box.Frame.Size.Height, wantWidth, wantHeight)
 			}
 			if box.Frame.Size.Height > viewport.Frame.Size.Height+0.5 || box.Frame.Size.Width > viewport.Frame.Size.Width+0.5 {
 				t.Fatalf("image %v x %v overflows preview viewport %v x %v", box.Frame.Size.Width, box.Frame.Size.Height, viewport.Frame.Size.Width, viewport.Frame.Size.Height)

@@ -22,7 +22,7 @@ const (
 	panelCapsuleGap          = 6
 	panelCapsuleLeadingIcon  = 14
 	panelCapsuleLeadingDot   = 7
-	panelCapsuleActionSize   = 28
+	panelCapsuleActionSize   = 24
 	panelCapsuleRailPaddingX = 12
 	panelCapsuleRailChildren = 4
 )
@@ -201,8 +201,8 @@ func panelGroupPopover(cx *core.Scope, state *panelState) core.Node {
 		LabelFunc: label,
 		TestID:    "group-add",
 		Style: core.Style{
-			Width:          core.Pt(28),
-			Height:         core.Pt(28),
+			Width:          core.Pt(panelCapsuleActionSize),
+			Height:         core.Pt(panelCapsuleActionSize),
 			CornerRadius:   8,
 			BorderCurve:    core.BorderCurveContinuous,
 			FlexShrink:     core.NoShrink,
