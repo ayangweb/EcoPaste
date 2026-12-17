@@ -53,6 +53,7 @@
 
 ### 🐛 Bug Fixes
 
+* Quiet the Cancel button in Windows and Linux panel confirmation dialogs to a secondary neutral fill so protected, destructive and primary actions keep a clear macOS-like hierarchy ([ac1d7f45](https://github.com/ayangweb/EcoPaste/commit/ac1d7f45b0518ae3ac9cb693f2ec9494346ffdea))
 * Fix Windows settings dropdowns showing blank or stale selections; values now use the stored settings constants and update immediately, rolling back if saving fails ([a1516dfb](https://github.com/ayangweb/EcoPaste/commit/a1516dfbaf9460e97fc66ac3f3f7c731357694b2))
 * Refine the dark panel and capsule rail surface lift on Windows and Linux to the sampled macOS palette, so the rail reads brighter than the card while row cards sit just above it ([ed5125d1](https://github.com/ayangweb/EcoPaste/commit/ed5125d15d84ab2975bfbfe6ae70201cd45324bd))
 * Add a subtle cool slate tint to the dark panel and rail surfaces on Windows and Linux so they match the macOS frosted-glass color rather than neutral gray ([43c2c595](https://github.com/ayangweb/EcoPaste/commit/43c2c5955464fc7d436f257ba04786fbce2f8b83))
