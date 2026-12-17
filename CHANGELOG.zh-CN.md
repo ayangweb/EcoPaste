@@ -53,6 +53,7 @@
 
 ### 🐛 问题修复
 
+* 去掉 Windows 与 Linux 设置“关于”页应用图标后面的深色底块，让图标像 macOS 关于页一样直接显示 ([71b7f857](https://github.com/ayangweb/EcoPaste/commit/71b7f8577539fd5663c2fece185835baa02ac7f7))
 * 将 Windows 与 Linux 预览卡片改为像 macOS 预览浮层一样按内容高度在 92 到 460 点之间自适应，不再拉伸铺满整个历史列表 ([f87c569d](https://github.com/ayangweb/EcoPaste/commit/f87c569d01258c781062c55ec4339083c26aee67))
 * 通过当前页面所属的窗口作用域调整 Windows 设置窗口高度，使其像 macOS 一样随各标签页内容高度缩放，而非停留在初始高度 ([7a9f243d](https://github.com/ayangweb/EcoPaste/commit/7a9f243d0b3785319a86c1605ae0fd5956518d50))
 * 将 Windows 与 Linux 面板确认对话框的取消按钮改为次要中性底色，使保留、危险与主要操作保持清晰的 macOS 风格层级 ([ac1d7f45](https://github.com/ayangweb/EcoPaste/commit/ac1d7f45b0518ae3ac9cb693f2ec9494346ffdea))
