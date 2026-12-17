@@ -20,6 +20,7 @@
 * Add macOS-matching backup export and restore on Windows: export unencrypted or password-protected `.ecopastebak` archives, import with merge or overwrite confirmation, and reload settings, source app rules, sounds and runtime state or replace the database, resources and settings ([db414d58](https://github.com/ayangweb/EcoPaste/commit/db414d5821964f6d49ccc12903c8a5da62ea1446))
 * Show the settings window when EcoPaste is launched again on Windows, and open `.ecopastebak` files handed to the app by the system through the real import flow with password prompt and merge or overwrite confirmation ([96335044](https://github.com/ayangweb/EcoPaste/commit/96335044fd535a6741fc13ae7e689e796c386da7))
 * Add macOS-matching data folder controls on Windows: open, change and restore the default data folder, migrating live data and reloading storage, settings, sounds and runtime paths with confirmation dialogs and progress notices ([9fa27762](https://github.com/ayangweb/EcoPaste/commit/9fa27762fc9bad48eff3acada288e6259f57496d))
+* Add update check, version and restart items to the Windows tray menu, matching the macOS menu order and behavior ([e7697136](https://github.com/ayangweb/EcoPaste/commit/e769713620bde3c955e1e09e625be44eab03a493))
 
 ### 🐛 Bug Fixes
 

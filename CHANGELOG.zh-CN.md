@@ -20,6 +20,7 @@
 * 为 Windows 新增与 macOS 一致的备份导出与恢复：可导出未加密或带密码的 `.ecopastebak` 备份，导入时选择合并或经确认后覆盖，并重载设置、来源应用规则、音效与运行状态，或替换数据库、资源与设置 ([db414d58](https://github.com/ayangweb/EcoPaste/commit/db414d5821964f6d49ccc12903c8a5da62ea1446))
 * 在 Windows 再次启动 EcoPaste 时显示设置窗口，并将系统交给应用的 `.ecopastebak` 文件带入真实导入流程，按需输入密码并确认合并或覆盖 ([96335044](https://github.com/ayangweb/EcoPaste/commit/96335044fd535a6741fc13ae7e689e796c386da7))
 * 为 Windows 新增与 macOS 一致的数据目录操作：打开、更改与恢复默认数据目录，迁移现有数据并重载存储、设置、音效与运行路径，提供确认对话框与进度通知 ([9fa27762](https://github.com/ayangweb/EcoPaste/commit/9fa27762fc9bad48eff3acada288e6259f57496d))
+* 为 Windows 托盘菜单新增检查更新、版本号与重启项，顺序与行为与 macOS 保持一致 ([e7697136](https://github.com/ayangweb/EcoPaste/commit/e769713620bde3c955e1e09e625be44eab03a493))
 
 ### 🐛 问题修复
 
