@@ -25,6 +25,7 @@
 ### 🐛 Bug Fixes
 
 * Fix Windows settings dropdowns showing blank or stale selections; values now use the stored settings constants and update immediately, rolling back if saving fails ([a1516dfb](https://github.com/ayangweb/EcoPaste/commit/a1516dfbaf9460e97fc66ac3f3f7c731357694b2))
+* Serialize Windows history cleanup with backup restore and data folder migration so the cleanup loop never touches a replaced database or resource root ([fd0758a9](https://github.com/ayangweb/EcoPaste/commit/fd0758a9541b672f08060e5419edf4a7fb6fbd13))
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 

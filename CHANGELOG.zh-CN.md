@@ -25,6 +25,7 @@
 ### 🐛 问题修复
 
 * 修复 Windows 设置下拉框显示空白或选中项不更新的问题：选项值改为使用设置存储中的真实常量，修改后立即刷新并在保存失败时回滚 ([a1516dfb](https://github.com/ayangweb/EcoPaste/commit/a1516dfbaf9460e97fc66ac3f3f7c731357694b2))
+* 将 Windows 历史清理与备份恢复、数据目录迁移串行化，避免清理循环访问已被替换的数据库或资源目录 ([fd0758a9](https://github.com/ayangweb/EcoPaste/commit/fd0758a9541b672f08060e5419edf4a7fb6fbd13))
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
