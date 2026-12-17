@@ -31,6 +31,7 @@
 * 将 Windows 历史行布局与 macOS 对齐：使用 30pt 图标列、13pt 标题并按显示密度分配标题与预览行数，图片按内容宽度与密度最大高度等比缩放，文件行按密度数量截断，收紧详情间距，备注行悬停时显示原始内容 ([fb4909ac](https://github.com/ayangweb/EcoPaste/commit/fb4909ac1c69a24036e33f6d2ecef88501c8dd0e))
 * 将 Windows 历史行右键菜单与快捷动作与 macOS 对齐：按条目类型显示打开链接或邮箱、在文件夹中显示文件或路径、保存图片与编辑备注，并接入真实的 Windows 打开、定位与 PNG 保存动作及本地化失败提示，新增 Ctrl+O 快捷键 ([374bb92d](https://github.com/ayangweb/EcoPaste/commit/374bb92db87dafbd38e7df821f3f9a1393c95384))
 * 将 Windows 剪贴板面板的键盘导航与预览态按键与 macOS 对齐：Home/End 与 Ctrl+↑/↓ 跳到首行或末行，PageUp/PageDown 按可视行翻页，Ctrl+Alt+C 将文本按纯文本复制，Ctrl+V 粘贴，预览打开时方向键与翻页键保持预览并刷新选中项，条目动作会先关闭预览 ([0ec7678e](https://github.com/ayangweb/EcoPaste/commit/0ec7678e5d82dd1d4aa6dbdd54706fd2e689b936))
+* 让 Windows 设置窗口像 macOS 一样随当前页面动态调整高度：内容高度限制在 420 到 680 点之间并按当前显示器工作区封顶，保持窗口位置，必要时把窗口夹回工作区边距内 ([b1b4bdef](https://github.com/ayangweb/EcoPaste/commit/b1b4bdefaa75c2e8545f81d87a701afae6989057))
 
 ### 🐛 问题修复
 
