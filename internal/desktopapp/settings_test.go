@@ -57,8 +57,12 @@ func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
 	}
 	config := &desktopSettings{store: store}
 	var notified []settings.Shortcuts
-	config.onShortcuts = func(bindings settings.Shortcuts) {
+	config.onShortcuts = func(bindings settings.Shortcuts, changed string) error {
+		if changed == "" {
+			t.Fatal("shortcut update did not report the changed binding")
+		}
 		notified = append(notified, bindings)
+		return nil
 	}
 	var suspended []bool
 	config.onShortcutRecording = func(recording bool) {

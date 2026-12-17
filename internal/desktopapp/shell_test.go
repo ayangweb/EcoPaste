@@ -4,6 +4,7 @@ package desktopapp
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -194,6 +195,124 @@ func TestShellRebindsAndSuspendsHotKeys(t *testing.T) {
 	desktopShell.setShortcutsSuspended(false)
 	app.HotKey("ctrl+alt+j")
 	expectToggle(true)
+}
+
+func applyDesktopSetting(t *testing.T, app *nsgotest.App, config *desktopSettings, path string, value any) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- config.Apply(path, value) }()
+	var result error
+	app.WaitUntil(2*time.Second, func() bool {
+		select {
+		case result = <-done:
+			return true
+		default:
+			return false
+		}
+	})
+	app.Settle()
+	return result
+}
+
+func newShortcutSettingsApp(t *testing.T, options ...nsgotest.Option) (*nsgotest.App, *settings.Store, *desktopSettings, *shell, chan struct{}) {
+	t.Helper()
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	toggles := make(chan struct{}, 8)
+	var desktopShell *shell
+	var app *nsgotest.App
+	opts := append([]nsgotest.Option{
+		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}),
+		nsgotest.Size(480, 620),
+	}, options...)
+	app = nsgotest.StartApp(t, func(cx *core.Scope) {
+		i18n.Bind(cx)
+		desktopShell = newShell(cx, store.Snapshot(), nil, func() { toggles <- struct{}{} })
+	}, opts...)
+	app.Settle()
+	config := &desktopSettings{store: store, onShortcuts: desktopShell.applyShortcuts}
+	return app, store, config, desktopShell, toggles
+}
+
+func waitToggle(t *testing.T, toggles chan struct{}) {
+	t.Helper()
+	select {
+	case <-toggles:
+	case <-time.After(time.Second):
+		t.Fatal("shortcut did not toggle the clipboard panel")
+	}
+}
+
+func TestDesktopSettingsRejectsTakenShortcutAndRestoresBinding(t *testing.T) {
+	app, store, config, desktopShell, toggles := newShortcutSettingsApp(t, nsgotest.HotKeyTaken("ctrl+alt+k"))
+	err := applyDesktopSetting(t, app, config, "shortcuts.openClipboard", "Control+Alt+K")
+	if err == nil || err.Error() != i18n.Tf(i18n.ShortcutOccupied, "Control+Alt+K") {
+		t.Fatalf("apply error = %v, want occupied message", err)
+	}
+	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+		t.Fatalf("stored shortcut = %q, want Alt+C", got)
+	}
+	if got := desktopShell.shortcuts.OpenClipboard; got != "Alt+C" {
+		t.Fatalf("shell shortcut = %q, want Alt+C", got)
+	}
+	app.HotKey("alt+c")
+	waitToggle(t, toggles)
+}
+
+func TestDesktopSettingsRejectsUnsupportedShortcutAndRestoresBinding(t *testing.T) {
+	app, store, config, desktopShell, toggles := newShortcutSettingsApp(t, nsgotest.HotKeyUnsupported("ctrl+alt+k"))
+	err := applyDesktopSetting(t, app, config, "shortcuts.openClipboard", "Control+Alt+K")
+	if err == nil || err.Error() != i18n.Tf(i18n.ShortcutRegister, "Control+Alt+K") {
+		t.Fatalf("apply error = %v, want register message", err)
+	}
+	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+		t.Fatalf("stored shortcut = %q, want Alt+C", got)
+	}
+	if got := desktopShell.shortcuts.OpenClipboard; got != "Alt+C" {
+		t.Fatalf("shell shortcut = %q, want Alt+C", got)
+	}
+	app.HotKey("alt+c")
+	waitToggle(t, toggles)
+}
+
+func TestDesktopSettingsIgnoresUnchangedShortcutConflict(t *testing.T) {
+	app, store, config, desktopShell, toggles := newShortcutSettingsApp(t, nsgotest.HotKeyTaken("alt+x"))
+	if err := applyDesktopSetting(t, app, config, "shortcuts.openClipboard", "Control+Alt+K"); err != nil {
+		t.Fatalf("changed shortcut was rejected by the other binding: %v", err)
+	}
+	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Control+Alt+K" {
+		t.Fatalf("stored shortcut = %q, want Control+Alt+K", got)
+	}
+	if got := desktopShell.shortcuts.OpenClipboard; got != "Control+Alt+K" {
+		t.Fatalf("shell shortcut = %q, want Control+Alt+K", got)
+	}
+	app.HotKey("ctrl+alt+k")
+	waitToggle(t, toggles)
+}
+
+func TestDesktopSettingsValidatesShortcutWhileRecorderPaused(t *testing.T) {
+	app, store, config, desktopShell, toggles := newShortcutSettingsApp(t, nsgotest.HotKeyTaken("ctrl+alt+k", "alt+x"))
+	app.Post(func() { desktopShell.setShortcutsSuspended(true) })
+	app.Settle()
+	if desktopShell.hotkeyOwner != nil || !desktopShell.hotkeysSuspended {
+		t.Fatal("pausing did not release the active shortcuts")
+	}
+	err := applyDesktopSetting(t, app, config, "shortcuts.openClipboard", "Control+Alt+K")
+	if err == nil || err.Error() != i18n.Tf(i18n.ShortcutOccupied, "Control+Alt+K") {
+		t.Fatalf("apply error = %v, want occupied message", err)
+	}
+	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+		t.Fatalf("stored shortcut = %q, want Alt+C", got)
+	}
+	if !desktopShell.hotkeysSuspended || desktopShell.hotkeyOwner != nil {
+		t.Fatal("rejected recording resumed the global shortcuts")
+	}
+	app.Post(func() { desktopShell.setShortcutsSuspended(false) })
+	app.Settle()
+	app.HotKey("alt+c")
+	waitToggle(t, toggles)
 }
 
 func TestPanelFocusLossHidesOnlyPanel(t *testing.T) {

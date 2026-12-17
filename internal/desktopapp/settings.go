@@ -61,7 +61,7 @@ type desktopSettings struct {
 	onAppearance          func(theme, language string)
 	onTrayIcon            func(visible bool)
 	onAutoStart           func(enabled bool, persist func() error) error
-	onShortcuts           func(bindings settings.Shortcuts)
+	onShortcuts           func(bindings settings.Shortcuts, changed string) error
 	onShortcutRecording   func(recording bool)
 	sounds                *windowsSounds
 	backup                settingsBackup
@@ -179,6 +179,17 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	if err != nil {
 		return err
 	}
+	shortcutKey := ""
+	if path == "shortcuts.openClipboard" {
+		shortcutKey = "openClipboard"
+	}
+	if path == "shortcuts.openPreference" {
+		shortcutKey = "openPreference"
+	}
+	var previousShortcuts settings.Shortcuts
+	if shortcutKey != "" {
+		previousShortcuts = s.store.Snapshot().Shortcuts
+	}
 	patch := map[string]any{}
 	node := patch
 	for _, key := range keys[:len(keys)-1] {
@@ -207,8 +218,30 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	if path == "general.trayIcon" && s.onTrayIcon != nil {
 		s.onTrayIcon(s.store.Snapshot().General.TrayIcon)
 	}
-	if (path == "shortcuts.openClipboard" || path == "shortcuts.openPreference") && s.onShortcuts != nil {
-		s.onShortcuts(s.store.Snapshot().Shortcuts)
+	if shortcutKey != "" && s.onShortcuts != nil {
+		if err := s.onShortcuts(s.store.Snapshot().Shortcuts, shortcutKey); err != nil {
+			latest := s.store.Snapshot().Shortcuts
+			current := latest.OpenClipboard
+			previous := previousShortcuts.OpenClipboard
+			if shortcutKey == "openPreference" {
+				current = latest.OpenPreference
+				previous = previousShortcuts.OpenPreference
+			}
+			combo, _ := value.(string)
+			// A backup or another settings window may have replaced this value
+			// while the platform answered; its newer choice owns the binding.
+			if current != combo {
+				return err
+			}
+			restore := map[string]any{"shortcuts": map[string]any{shortcutKey: previous}}
+			if _, rollbackErr := s.store.Update(restore); rollbackErr != nil {
+				return fmt.Errorf(i18n.T(i18n.ShortcutRestore), err, rollbackErr)
+			}
+			if rollbackErr := s.onShortcuts(s.store.Snapshot().Shortcuts, shortcutKey); rollbackErr != nil {
+				return fmt.Errorf(i18n.T(i18n.ShortcutRestoreRegister), err, rollbackErr)
+			}
+			return err
+		}
 	}
 	return nil
 }

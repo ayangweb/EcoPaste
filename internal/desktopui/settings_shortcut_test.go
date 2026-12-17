@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -16,9 +17,10 @@ type shortcutApplyCall struct {
 }
 
 type shortcutTestSettings struct {
-	values  presentation.SettingsValues
-	applied chan shortcutApplyCall
-	suspend chan bool
+	values   presentation.SettingsValues
+	applied  chan shortcutApplyCall
+	suspend  chan bool
+	applyErr error
 }
 
 func newShortcutTestSettings() *shortcutTestSettings {
@@ -40,7 +42,7 @@ func (f *shortcutTestSettings) Load() presentation.SettingsValues { return f.val
 func (f *shortcutTestSettings) Apply(path string, value any) error {
 	text, _ := value.(string)
 	f.applied <- shortcutApplyCall{path: path, value: text}
-	return nil
+	return f.applyErr
 }
 
 func (f *shortcutTestSettings) OpenDataDir() error { return nil }
@@ -182,4 +184,24 @@ func TestSettingsShortcutRecorderRejectsDuplicateAndCancels(t *testing.T) {
 	app.Key("escape")
 	waitSuspend(t, settingsModel, false)
 	app.WaitFor("text:Alt+X", 2*time.Second)
+}
+
+func TestSettingsShortcutApplyFailureShowsReason(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	reason := "The shortcut Control+Alt+K is already used by another app"
+	settingsModel.applyErr = errors.New(reason)
+	app := startShortcutSettings(t, settingsModel)
+	app.WaitFor("text:Alt+C", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clipboard")
+	waitSuspend(t, settingsModel, true)
+	app.KeyDown("ctrl")
+	app.KeyDown("alt")
+	app.KeyDown("k")
+	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+K" {
+		t.Fatalf("applied %+v, want Control+Alt+K for open clipboard", call)
+	}
+	waitSuspend(t, settingsModel, false)
+	app.WaitFor("text:"+reason, 2*time.Second)
+	app.WaitFor("text:Alt+C", 2*time.Second)
 }

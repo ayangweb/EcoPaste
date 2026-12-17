@@ -119,7 +119,9 @@ func (s *settingsState) apply(path string, value any) {
 			if err != nil {
 				slog.Error("apply desktop setting", "module", "desktopui.settings", "setting", path, "error", err)
 				message := i18n.T(i18n.NoticeSettingsFailed)
-				if _, _, ok := presentation.SoundCommand(path); ok && err.Error() != "" {
+				_, _, isSound := presentation.SoundCommand(path)
+				isShortcut := path == shortcutOpenClipboardPath || path == shortcutOpenPreferencePath
+				if (isSound || isShortcut) && err.Error() != "" {
 					message = err.Error()
 				}
 				s.failure.Set(message)

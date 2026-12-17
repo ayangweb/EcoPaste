@@ -3,6 +3,11 @@
 package desktopapp
 
 import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -10,6 +15,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
+
+const hotKeyRegistrationTimeout = 5 * time.Second
 
 // shell owns the window-level desktop integration shared by Windows and
 // Linux: the tray icon, global shortcuts and routing into the clipboard panel
@@ -39,7 +46,7 @@ func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string)
 		togglePanel: togglePanel,
 	}
 	s.setTray(cfg.General.TrayIcon)
-	s.registerHotKeys(cfg.Shortcuts)
+	s.registerHotKeys(cfg.Shortcuts, "", false, nil)
 	return s
 }
 
@@ -125,36 +132,125 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 	)
 }
 
-func (s *shell) registerHotKeys(bindings settings.Shortcuts) {
+type shellHotKey struct {
+	id     string
+	key    string
+	handle *desktop.HotKey
+}
+
+func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
+	var result error
+	pending := false
+	for _, binding := range bindings {
+		state := binding.handle.State()
+		pending = pending || state == desktop.HotKeyPending
+		if result != nil || (changed != "" && binding.id != changed) {
+			continue
+		}
+		switch state {
+		case desktop.HotKeyTaken:
+			result = fmt.Errorf(i18n.T(i18n.ShortcutOccupied), binding.key)
+		case desktop.HotKeyUnsupported:
+			result = fmt.Errorf(i18n.T(i18n.ShortcutRegister), binding.key)
+		}
+	}
+	return result, pending
+}
+
+func shellHotKeyLabel(bindings settings.Shortcuts, changed string) string {
+	switch changed {
+	case "openClipboard":
+		return bindings.OpenClipboard
+	case "openPreference":
+		return bindings.OpenPreference
+	}
+	if bindings.OpenClipboard != "" {
+		return bindings.OpenClipboard
+	}
+	return bindings.OpenPreference
+}
+
+// registerHotKeys replaces the current owner and reports the platform's
+// registration states through done. temporary releases the owner again if the
+// recorder is still suspended when the answer arrives.
+func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, temporary bool, done func(error)) {
 	s.releaseHotKeys()
 	if s.app == nil {
+		if done != nil {
+			done(nil)
+		}
 		return
 	}
 	var owner *core.Scope
 	s.app.Run(func() { owner = s.app.Child() })
 	s.hotkeyOwner = owner
 	owner.Run(func() {
-		openClipboard := shortcut.NSGoKey(bindings.OpenClipboard)
-		if openClipboard != "" {
-			desktop.RegisterHotKey(owner, openClipboard, func() {
-				if s.wakeBlocked != nil && s.wakeBlocked() {
-					return
-				}
-				if s.togglePanel != nil {
-					s.togglePanel()
-					return
-				}
-				if s.navigate != nil {
-					s.navigate(desktopui.PageHistory)
-				}
-			})
+		registered := make([]shellHotKey, 0, 2)
+		add := func(id, key string, action func()) {
+			if key == "" {
+				return
+			}
+			handle := desktop.RegisterHotKey(owner, shortcut.NSGoKey(key), action)
+			registered = append(registered, shellHotKey{id: id, key: key, handle: handle})
 		}
-		openPreference := shortcut.NSGoKey(bindings.OpenPreference)
-		if openPreference != "" {
-			desktop.RegisterHotKey(owner, openPreference, func() {
-				if s.navigate != nil {
-					s.navigate(desktopui.PageSettings)
+		add("openClipboard", bindings.OpenClipboard, func() {
+			if s.wakeBlocked != nil && s.wakeBlocked() {
+				return
+			}
+			if s.togglePanel != nil {
+				s.togglePanel()
+				return
+			}
+			if s.navigate != nil {
+				s.navigate(desktopui.PageHistory)
+			}
+		})
+		add("openPreference", bindings.OpenPreference, func() {
+			if s.navigate != nil {
+				s.navigate(desktopui.PageSettings)
+			}
+		})
+		finished := false
+		var stopEffect func()
+		var stopTimer func() bool
+		complete := func(err error) {
+			if finished {
+				return
+			}
+			finished = true
+			if stopEffect != nil {
+				stopEffect()
+			}
+			if stopTimer != nil {
+				stopTimer()
+			}
+			if s.hotkeyOwner != owner {
+				if done != nil {
+					done(context.Canceled)
 				}
+				return
+			}
+			if temporary && s.hotkeysSuspended {
+				s.releaseHotKeys()
+			}
+			if done != nil {
+				done(err)
+				return
+			}
+			if err != nil {
+				slog.Error("register global shortcut", "module", "desktopapp.hotkey", "error", err)
+			}
+		}
+		stopEffect = owner.Effect(func() {
+			err, pending := shellHotKeyResult(registered, changed)
+			if pending {
+				return
+			}
+			s.app.Post(func() { complete(err) })
+		})
+		if len(registered) > 0 {
+			stopTimer = owner.AfterFunc(hotKeyRegistrationTimeout, func() {
+				complete(fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabel(bindings, changed)))
 			})
 		}
 	})
@@ -168,6 +264,26 @@ func (s *shell) releaseHotKeys() {
 	s.hotkeyOwner = nil
 }
 
+// applyShortcuts checks the new bindings against the platform before the
+// settings worker accepts them, so occupied shortcuts can be rolled back.
+func (s *shell) applyShortcuts(bindings settings.Shortcuts, changed string) error {
+	if s.app == nil {
+		s.shortcuts = bindings
+		return nil
+	}
+	done := make(chan error, 1)
+	s.app.Post(func() {
+		s.shortcuts = bindings
+		s.registerHotKeys(bindings, changed, true, func(err error) { done <- err })
+	})
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(hotKeyRegistrationTimeout):
+		return fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabel(bindings, changed))
+	}
+}
+
 // updateShortcuts re-registers the global shortcuts after the settings change
 // and keeps the tray menu labels in sync. HotKeys are owned by a child scope
 // because NSGo has no single unregister call; disposing it removes the old set.
@@ -176,7 +292,7 @@ func (s *shell) updateShortcuts(bindings settings.Shortcuts) {
 	if s.hotkeysSuspended {
 		return
 	}
-	s.registerHotKeys(bindings)
+	s.registerHotKeys(bindings, "", false, nil)
 }
 
 // setShortcutsSuspended releases the global shortcuts while a shortcut is
@@ -191,5 +307,5 @@ func (s *shell) setShortcutsSuspended(suspended bool) {
 		s.releaseHotKeys()
 		return
 	}
-	s.registerHotKeys(s.shortcuts)
+	s.registerHotKeys(s.shortcuts, "", false, nil)
 }
