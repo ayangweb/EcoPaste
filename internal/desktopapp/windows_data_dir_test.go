@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,14 +18,16 @@ import (
 )
 
 type windowsDataDirTestEnv struct {
-	base        string
-	paths       *storage.Paths
-	pathBox     *windowsPathBox
-	store       *settings.Store
-	db          *database.DB
-	windowState *storage.WindowState
-	runtime     *windowsClipboardRuntime
-	backup      *windowsBackup
+	base          string
+	paths         *storage.Paths
+	pathBox       *windowsPathBox
+	store         *settings.Store
+	db            *database.DB
+	windowState   *storage.WindowState
+	fileIcons     *storage.FileIconStore
+	fileIconCache *windowsFileIconCache
+	runtime       *windowsClipboardRuntime
+	backup        *windowsBackup
 }
 
 func newWindowsDataDirTestEnv(t *testing.T) *windowsDataDirTestEnv {
@@ -49,19 +52,22 @@ func newWindowsDataDirTestEnv(t *testing.T) *windowsDataDirTestEnv {
 	}
 	images := storage.NewImageStore(paths.Resources)
 	appIcons := storage.NewAppIconStore(paths.Resources)
+	fileIcons := storage.NewFileIconStore(paths.Resources)
+	fileIconCache := newWindowsFileIconCache(db, fileIcons)
 	policy := sourceapp.NewPolicy()
 	source := &fakeClipboardSource{}
 	source.count.Store(1)
 	runtime := newWindowsClipboardRuntime(
-		db, images, store, policy, source, &fakeClipboardWriter{source: source}, time.Hour, time.Hour,
+		db, images, store, policy, source, &fakeClipboardWriter{source: source}, time.Hour, time.Hour, nil,
 	)
 	pathBox := newWindowsPathBox(paths)
 	env := &windowsDataDirTestEnv{
 		base: base, paths: paths, pathBox: pathBox, store: store, db: db,
-		windowState: windowState, runtime: runtime,
+		windowState: windowState, fileIcons: fileIcons, fileIconCache: fileIconCache, runtime: runtime,
 		backup: &windowsBackup{
 			paths: paths, pathBox: pathBox, store: store, db: db, runtime: runtime,
 			policy: policy, images: images, appIcons: appIcons, windowState: windowState,
+			fileIcons: fileIcons, fileIconCache: fileIconCache,
 		},
 	}
 	t.Cleanup(func() {
@@ -90,6 +96,15 @@ func TestWindowsChangeDataDirMovesLiveState(t *testing.T) {
 	if err := env.windowState.SaveFrame(frame); err != nil {
 		t.Fatal(err)
 	}
+	env.fileIconCache.load = func(string) []byte { return testFileIconPNG(t) }
+	iconSource := filepath.Join(t.TempDir(), "icon.txt")
+	if err := os.WriteFile(iconSource, []byte("icon"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldIconPath := env.fileIconCache.Path(ctx, iconSource, false)
+	if oldIconPath == "" {
+		t.Fatal("file icon was not cached before moving the data root")
+	}
 
 	parent := t.TempDir()
 	if err := env.backup.ChangeDataDir(ctx, parent); err != nil {
@@ -108,6 +123,17 @@ func TestWindowsChangeDataDirMovesLiveState(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(moved.Resources, "a.txt")); err != nil || string(data) != "data" {
 		t.Fatalf("resource after move = %q, %v", data, err)
+	}
+	iconName := filepath.Base(oldIconPath)
+	movedIconPath := env.fileIcons.Path(iconName)
+	if !strings.HasPrefix(movedIconPath, moved.Resources) {
+		t.Errorf("re-based file icon path = %q, want under %q", movedIconPath, moved.Resources)
+	}
+	if _, err := os.Stat(movedIconPath); err != nil {
+		t.Errorf("moved file icon missing: %v", err)
+	}
+	if got := env.fileIconCache.Path(ctx, iconSource, false); got != movedIconPath {
+		t.Errorf("file icon cache after move = %q, want %q", got, movedIconPath)
 	}
 	counts, err := env.db.Counts(ctx)
 	if err != nil || counts.Items != 1 {

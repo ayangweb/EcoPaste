@@ -75,7 +75,15 @@ func AppIconPNG(path string) []byte {
 		return nil
 	}
 	defer destroyIcon.Call(hIcon)
+	return iconHandlePNG(hIcon, appIconPixels)
+}
 
+// iconHandlePNG renders an HICON into a straight-alpha RGBA PNG at the
+// requested square edge. The caller owns hIcon and destroys it.
+func iconHandlePNG(hIcon uintptr, pixels int) []byte {
+	if hIcon == 0 || pixels <= 0 {
+		return nil
+	}
 	hdc, _, _ := createCompatibleDC.Call(0)
 	if hdc == 0 {
 		return nil
@@ -84,8 +92,8 @@ func AppIconPNG(path string) []byte {
 
 	header := iconBitmapInfo{
 		Size:        uint32(unsafe.Sizeof(iconBitmapInfo{})),
-		Width:       appIconPixels,
-		Height:      -appIconPixels, // negative height selects a top-down DIB
+		Width:       int32(pixels),
+		Height:      -int32(pixels), // negative height selects a top-down DIB
 		Planes:      1,
 		BitCount:    32,
 		Compression: 0, // BI_RGB
@@ -110,21 +118,21 @@ func AppIconPNG(path string) []byte {
 	}
 	defer selectObjectProc.Call(hdc, previous)
 
-	result, _, _ := drawIconEx.Call(hdc, 0, 0, hIcon, appIconPixels, appIconPixels, 0, 0, diNormal)
+	result, _, _ := drawIconEx.Call(hdc, 0, 0, hIcon, uintptr(pixels), uintptr(pixels), 0, 0, diNormal)
 	if result == 0 {
 		return nil
 	}
 
-	raw := unsafe.Slice((*byte)(bits), appIconPixels*appIconPixels*4)
-	icon := image.NewNRGBA(image.Rect(0, 0, appIconPixels, appIconPixels))
+	raw := unsafe.Slice((*byte)(bits), pixels*pixels*4)
+	icon := image.NewNRGBA(image.Rect(0, 0, pixels, pixels))
 	hasAlpha := false
-	for i := 0; i < appIconPixels*appIconPixels; i++ {
+	for i := 0; i < pixels*pixels; i++ {
 		if raw[i*4+3] != 0 {
 			hasAlpha = true
 			break
 		}
 	}
-	for i := 0; i < appIconPixels*appIconPixels; i++ {
+	for i := 0; i < pixels*pixels; i++ {
 		b, g, r, a := raw[i*4], raw[i*4+1], raw[i*4+2], raw[i*4+3]
 		if !hasAlpha {
 			// Legacy icons without an alpha channel paint onto black; treat

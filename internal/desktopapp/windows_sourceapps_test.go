@@ -114,7 +114,7 @@ func TestWindowsClipboardSourceAppRulesAffectCaptureAndPaste(t *testing.T) {
 	source := &fakeClipboardSource{}
 	source.count.Store(1)
 	writer := &fakeClipboardWriter{source: source}
-	runtime := newWindowsClipboardRuntime(db, images, store, policy, source, writer, time.Hour, time.Hour)
+	runtime := newWindowsClipboardRuntime(db, images, store, policy, source, writer, time.Hour, time.Hour, nil)
 	defer runtime.stop()
 	history := &windowsHistory{
 		db: db, store: store, images: images, runtime: runtime, changed: runtime.changed,

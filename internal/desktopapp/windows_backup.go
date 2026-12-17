@@ -36,6 +36,8 @@ type windowsBackup struct {
 	images        *storage.ImageStore
 	appIcons      *storage.AppIconStore
 	iconCache     *windowsAppIconCache
+	fileIcons     *storage.FileIconStore
+	fileIconCache *windowsFileIconCache
 	sounds        *windowsSounds
 	windowState   *storage.WindowState
 	logger        *logging.Logger
@@ -224,6 +226,9 @@ func (b *windowsBackup) merge(ctx context.Context, path, password string) (out p
 	if b.iconCache != nil {
 		b.iconCache.files.Clear()
 	}
+	if b.fileIconCache != nil {
+		b.fileIconCache.Clear()
+	}
 	var next settings.Settings
 	var settingsErr error
 	if b.store != nil && len(merged.Settings) > 0 {
@@ -312,8 +317,14 @@ func (b *windowsBackup) reloadPaths(ctx context.Context, paths *storage.Paths, p
 	if b.appIcons != nil {
 		b.appIcons.Rebase(paths.Resources)
 	}
+	if b.fileIcons != nil {
+		b.fileIcons.Rebase(paths.Resources)
+	}
 	if b.iconCache != nil {
 		b.iconCache.files.Clear()
+	}
+	if b.fileIconCache != nil {
+		b.fileIconCache.Clear()
 	}
 	if err := b.store.Rebase(filepath.Join(paths.Config, settings.FileName)); err != nil {
 		return err

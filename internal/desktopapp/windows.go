@@ -33,6 +33,7 @@ type windowsHistory struct {
 	store       *settings.Store
 	images      *storage.ImageStore
 	appIcons    *storage.AppIconStore
+	fileIcons   *windowsFileIconCache
 	runtime     *windowsClipboardRuntime
 	changed     <-chan struct{}
 	policy      *sourceapp.Policy
@@ -77,13 +78,16 @@ func newPlatformRunner() (*runner, error) {
 	images := storage.NewImageStore(paths.Resources)
 	appIcons := storage.NewAppIconStore(paths.Resources)
 	iconCache := newWindowsAppIconCache(appIcons)
+	fileIcons := storage.NewFileIconStore(paths.Resources)
+	fileIconCache := newWindowsFileIconCache(db, fileIcons)
 	sourceApps := newWindowsSourceApps(db, policy, appIcons, iconCache)
 	runtime := newWindowsClipboardRuntime(
 		db, images, store, policy,
 		windowsClipboardSource{icons: iconCache}, windowsClipboardWriter{}, 0, historyCleanupInterval,
+		fileIconCache,
 	)
 	history := &windowsHistory{
-		db: db, store: store, images: images, appIcons: appIcons, runtime: runtime,
+		db: db, store: store, images: images, appIcons: appIcons, fileIcons: fileIconCache, runtime: runtime,
 		changed: runtime.changed, policy: policy, excluded: sourceApps.Excluded,
 	}
 	logger, logErr := logging.Open(paths.Logs)
@@ -185,6 +189,7 @@ func newPlatformRunner() (*runner, error) {
 		backup := &windowsBackup{
 			app: app, paths: paths, pathBox: pathBox, store: store, db: db, runtime: runtime,
 			policy: policy, images: images, appIcons: appIcons, iconCache: iconCache,
+			fileIcons: fileIcons, fileIconCache: fileIconCache,
 			sounds: sounds, windowState: windowState, logger: logger,
 			syncAutostart: func(ctx context.Context) error {
 				return loginItem.SyncStored(ctx, store)
@@ -377,12 +382,12 @@ func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQue
 	}
 	items := make([]presentation.HistoryItem, 0, len(page.Items))
 	for _, item := range page.Items {
-		items = append(items, h.item(item, cfg))
+		items = append(items, h.item(ctx, item, cfg))
 	}
 	return presentation.HistoryPage{Items: items, Total: page.Total, HasMore: page.HasMore}, nil
 }
 
-func (h *windowsHistory) item(entry database.Item, cfg settings.Clipboard) presentation.HistoryItem {
+func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg settings.Clipboard) presentation.HistoryItem {
 	row := presentation.HistoryItem{
 		ID:            entry.ID,
 		Kind:          string(entry.Kind),
@@ -437,7 +442,7 @@ func (h *windowsHistory) item(entry database.Item, cfg settings.Clipboard) prese
 		row.FileSummary = presentation.FileSummary(entries, len(files))
 		row.Files = make([]presentation.HistoryFile, 0, len(entries))
 		for _, fileEntry := range entries {
-			row.Files = append(row.Files, historyFile(fileEntry, ""))
+			row.Files = append(row.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry)))
 		}
 		if len(files) == 1 && len(entries) == 1 && entries[0].IsImage && entries[0].Exists {
 			if width, height, ok := storage.ImagePixelSize(entries[0].Path); ok {
@@ -458,6 +463,13 @@ func historyDisplay(cfg settings.Clipboard) presentation.PanelDisplay {
 		FileMaxCount:   int(fileCount),
 		ShowOriginal:   cfg.Content.ShowOriginalPreview,
 	}
+}
+
+func (h *windowsHistory) fileIconPath(ctx context.Context, entry presentation.FileEntry) string {
+	if h.fileIcons == nil {
+		return ""
+	}
+	return h.fileIcons.Path(ctx, entry.Path, entry.IsDir)
 }
 
 func historyFile(entry presentation.FileEntry, iconPath string) presentation.HistoryFile {
@@ -496,7 +508,7 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 		preview.Text = presentation.FilePreviewText(entries, len(files))
 		list := &presentation.FilePreviewList{Files: make([]presentation.HistoryFile, 0, len(entries))}
 		for _, fileEntry := range entries {
-			list.Files = append(list.Files, historyFile(fileEntry, ""))
+			list.Files = append(list.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry)))
 		}
 		if len(entries) < len(files) {
 			list.Note = i18n.Tf(i18n.FilePreviewTruncated, len(entries), len(files))

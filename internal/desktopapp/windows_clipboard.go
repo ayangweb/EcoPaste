@@ -90,6 +90,7 @@ func newWindowsClipboardRuntime(
 	writer clipboard.Writer,
 	interval time.Duration,
 	cleanupInterval time.Duration,
+	fileIconCache *windowsFileIconCache,
 ) *windowsClipboardRuntime {
 	changed := make(chan struct{}, 1)
 	guard := clipboard.NewGuard()
@@ -100,6 +101,9 @@ func newWindowsClipboardRuntime(
 		SourceApps: policy,
 		Guard:      guard,
 		Writer:     writer,
+	}
+	if fileIconCache != nil {
+		service.CacheFileIcons = fileIconCache.Files
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	runtime := &windowsClipboardRuntime{
