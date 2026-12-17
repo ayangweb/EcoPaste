@@ -25,6 +25,11 @@ const (
 	previewCardPadding = 14
 	previewCardBorder  = 1
 	previewImageRadius = 8
+	// previewCardMinHeight and previewCardMaxHeight mirror the macOS preview
+	// popover: it sizes to its content instead of covering the whole history
+	// list, with the same 92–460 pt range as NSPopover content.
+	previewCardMinHeight = 92
+	previewCardMaxHeight = 460
 	// previewImageMaxWidth and previewImageMaxHeight mirror the macOS preview
 	// popover content area: images shrink to fit, never upscale past their
 	// natural pixel size, and stay centered in the card body. The width removes
@@ -117,13 +122,13 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 			Top:          core.Pt(4),
 			Left:         core.Pt(previewCardInsetX),
 			Right:        core.Pt(previewCardInsetX),
-			Bottom:       core.Pt(6),
 			Padding:      core.All(previewCardPadding),
 			Gap:          10,
 			CornerRadius: 12,
 			BorderCurve:  core.BorderCurveContinuous,
 			BorderWidth:  previewCardBorder,
-			MinHeight:    core.Pt(0),
+			MinHeight:    core.Pt(previewCardMinHeight),
+			MaxHeight:    core.Pt(previewCardMaxHeight),
 		},
 		StyleFunc: func() core.Style {
 			p := ui.ColorsOf(cx).Now()
