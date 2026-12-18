@@ -63,6 +63,8 @@
 
 ### 🐛 问题修复
 
+* 修复 Windows 选中历史行在悬停时切换明暗外观后选区底色不随主题更新的问题 ([488fd98d](https://github.com/ayangweb/EcoPaste/commit/488fd98d3f25fef6adf1f3be383de079eee0fa64))
+
 * 修复 Windows 历史行选中后被鼠标悬停底色覆盖的问题，选中行在悬停时仍保持选区底色 ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
 * Windows 预览 Popover 内容与 macOS 保持一致：仅保留标题、meta 与正文/文件/图片，移除来源应用图标、关闭按钮与动作胶囊，条目动作继续由右键菜单与快捷键承担 ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
 * Windows 预览 Popover 增加 macOS 风格箭头，卡片与面板保持一个箭头长度的距离，箭头尖端贴合面板边缘，不再将卡片贴在窗口上 ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))

@@ -63,6 +63,8 @@
 
 ### 🐛 Bug Fixes
 
+* Keep the selected Windows history row fill in step with light and dark appearance changes while the row is hovered ([488fd98d](https://github.com/ayangweb/EcoPaste/commit/488fd98d3f25fef6adf1f3be383de079eee0fa64))
+
 * Keep the selected Windows history row's selection fill while the pointer hovers it instead of letting the hover fill replace the selected color ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
 * Match the Windows preview popover to macOS content by keeping only the title, metadata and body, file or image content and removing the source app icon, close button and action pills, so item actions stay in the row menu and shortcuts ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
 * Draw a macOS-style arrow on the Windows preview popover and place the card one arrow length outside the panel so the arrow tip touches the panel edge instead of the card resting against the window ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
