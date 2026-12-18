@@ -403,13 +403,19 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 		c := ui.ColorsOf(cx)
 		return core.Text{
 			ContentFunc: func() string {
-				if state.total.Get() > 0 {
-					return labelCount(state.total.Get())
+				if state.loading.Get() {
+					return i18n.T(i18n.PanelLoading)
 				}
-				return i18n.T(i18n.PanelHistoryLabel)
+				return labelCount(state.total.Get())
 			},
 			MaxLines: 1,
-			Style:    core.Style{FontSize: 11, Color: c.Muted()},
+			Style:    core.Style{FontSize: 11},
+			StyleFunc: func() core.Style {
+				if state.loading.Get() {
+					return core.Style{Color: c.Faint()}
+				}
+				return core.Style{Color: c.Muted()}
+			},
 		}
 	})
 	right := core.View{
