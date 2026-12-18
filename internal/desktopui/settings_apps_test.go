@@ -26,7 +26,7 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 	settingsModel := &fakeSettings{values: presentation.SettingsValues{
 		Sort: "updatedAtDesc", Retention: "forever",
 		Apps: []presentation.SettingsApp{
-			{ID: `C:\Apps\Notepad.exe`, Name: "Notepad", Mode: sourceapp.ModeBlockCapture},
+			{ID: `C:\Apps\Notepad.exe`, Name: "Notepad", IconPath: writePanelFileIcon(t), Mode: sourceapp.ModeBlockCapture},
 			{ID: `C:\Apps\Terminal.exe`, Name: "Terminal", Mode: sourceapp.ModeAllowed},
 		},
 	}}
@@ -58,6 +58,7 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 	revealSettingsInfo(t, app, "settings-info-apps", i18n.T(i18n.SettingsAppsIntroWindows))
 	app.WaitFor("text:Notepad", 2*time.Second)
 	app.WaitFor("text:Terminal", 2*time.Second)
+	assertNoIconBackdrop(t, app.WaitFor(`id:settings-source-icon-C:\Apps\Notepad.exe`, 2*time.Second))
 
 	app.Press("id:settings-app-rules-0")
 	waitRuleCheckbox(t, app, "settings-app-rule-0-blockCapture", true, false)

@@ -33,19 +33,14 @@ func fileKindSymbol(file presentation.HistoryFile) *kubai.Symbol {
 	}
 }
 
-func fileIconView(cx *core.Scope, file presentation.HistoryFile, size core.Points) core.Node {
+func fileIconView(cx *core.Scope, file presentation.HistoryFile, size core.Points, testID string) core.Node {
 	colors := ui.ColorsOf(cx)
 	fallback := kubai.Icon{Symbol: fileKindSymbol(file), Size: size * 0.86, Color: colors.Muted()}
 	if file.IconPath != "" {
-		return ui.Image{
-			Source:      core.ImageSource{URI: fileURI(file.IconPath)},
-			ResizeMode:  core.Contain,
-			AspectRatio: 1,
-			Style:       core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink},
-			Placeholder: fallback,
-		}
+		return bareImage(cx, core.ImageSource{URI: fileURI(file.IconPath)}, size, fallback, testID)
 	}
 	return core.View{
+		TestID: testID,
 		Style: core.Style{
 			Width: core.Pt(size), Height: core.Pt(size),
 			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
@@ -64,7 +59,7 @@ func fileLabelColor(colors ui.Colors, file presentation.HistoryFile) core.Color 
 func historyFileRows(cx *core.Scope, state *panelState, itemID string, files []presentation.HistoryFile, tokens []string, dark bool) core.Node {
 	count := min(len(files), maxRowFiles)
 	rows := make([]core.Node, 0, count)
-	for _, file := range files[:count] {
+	for index, file := range files[:count] {
 		decoration := core.TextDecorationNone
 		if file.Missing {
 			decoration = core.TextDecorationLineThrough
@@ -76,7 +71,7 @@ func historyFileRows(cx *core.Scope, state *panelState, itemID string, files []p
 				MinHeight: core.Pt(rowFileHeight), MinWidth: core.Pt(0),
 			},
 			Children: []core.Node{
-				fileIconView(cx, file, rowFileIconSize),
+				fileIconView(cx, file, rowFileIconSize, "history-file-icon-"+itemID+"-"+strconv.Itoa(index)),
 				highlightRowText(
 					file.Name, tokens, dark, 1,
 					core.Style{
@@ -128,7 +123,7 @@ func previewFileList(cx *core.Scope, list *presentation.FilePreviewList) core.No
 			Style:  core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: previewFileIconGap, Height: core.Pt(previewFileRowHeight)},
 			TestID: "preview-file-row-" + strconv.Itoa(index),
 			Children: []core.Node{
-				fileIconView(cx, file, previewFileIconSize),
+				fileIconView(cx, file, previewFileIconSize, "preview-file-icon-"+strconv.Itoa(index)),
 				core.View{
 					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: previewFileNameDetailGap},
 					Children: texts,

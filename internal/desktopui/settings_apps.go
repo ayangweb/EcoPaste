@@ -137,7 +137,7 @@ func sourceAppRow(
 	})
 	return ui.FormRow{
 		TestID:  "settings-app-row-" + fmt.Sprint(index),
-		Leading: sourceAppIcon(app, dark),
+		Leading: sourceAppIcon(cx, app, dark),
 		Title:   app.Name,
 		Control: ui.Popover{
 			Open: func() bool { return state.appRulesOpen.Get() == app.ID },
@@ -169,17 +169,10 @@ func sourceAppRow(
 	}
 }
 
-func sourceAppIcon(app presentation.SettingsApp, dark bool) core.Node {
+func sourceAppIcon(cx *core.Scope, app presentation.SettingsApp, dark bool) core.Node {
+	placeholder := trimmedTile(kubai.AppWindow, blueTint, dark, 24)
 	if app.IconPath != "" {
-		return ui.Image{
-			Source:      core.ImageSource{URI: fileURI(app.IconPath)},
-			AspectRatio: 1,
-			Style: core.Style{
-				Width: core.Pt(24), Height: core.Pt(24), CornerRadius: 6,
-				BorderCurve: core.BorderCurveContinuous, FlexShrink: core.NoShrink,
-			},
-			Placeholder: trimmedTile(kubai.AppWindow, blueTint, dark, 24),
-		}
+		return bareImage(cx, core.ImageSource{URI: fileURI(app.IconPath)}, 24, placeholder, "settings-source-icon-"+app.ID)
 	}
-	return trimmedTile(kubai.AppWindow, blueTint, dark, 24)
+	return placeholder
 }

@@ -208,16 +208,7 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 	if item.SourceIconPath == "" {
 		source = fallback
 	} else {
-		source = ui.Image{
-			Source:      core.ImageSource{URI: fileURI(item.SourceIconPath)},
-			ResizeMode:  core.Contain,
-			AspectRatio: 1,
-			Style: core.Style{
-				Width: core.Pt(historyRowIconSize), Height: core.Pt(historyRowIconSize),
-				CornerRadius: 6, BorderCurve: core.BorderCurveContinuous, FlexShrink: core.NoShrink,
-			},
-			Placeholder: fallback,
-		}
+		source = bareImage(cx, core.ImageSource{URI: fileURI(item.SourceIconPath)}, historyRowIconSize, fallback, "history-source-icon-"+item.ID)
 	}
 	badgeTestID := "history-key-hint-" + item.ID
 	return core.Show{

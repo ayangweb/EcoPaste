@@ -42,11 +42,12 @@ func TestPanelShowsFileRowsAndPreviewList(t *testing.T) {
 	}
 	history := &fakeHistory{
 		items: []presentation.HistoryItem{{
-			ID:        "files",
-			Kind:      "files",
-			Title:     "notes.txt · folder · gone.txt",
-			CreatedAt: time.Now(),
-			Files:     rowFiles,
+			ID:            "files",
+			Kind:          "files",
+			Title:         "notes.txt · folder · gone.txt",
+			SourceAppIcon: iconPath,
+			CreatedAt:     time.Now(),
+			Files:         rowFiles,
 		}},
 		preview: presentation.HistoryPreview{
 			Enabled: true,
@@ -65,6 +66,8 @@ func TestPanelShowsFileRowsAndPreviewList(t *testing.T) {
 		return ClipboardPanel(model)(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
 	app.WaitFor("text:folder", 2*time.Second)
+	assertNoIconBackdrop(t, app.WaitFor("id:history-file-icon-files-0", 2*time.Second))
+	assertNoIconBackdrop(t, app.WaitFor("id:history-source-icon-files", 2*time.Second))
 	for _, label := range []string{"notes.txt", "folder", "gone.txt"} {
 		if !app.Exists("text:" + label) {
 			t.Fatalf("file row %q was not rendered", label)
@@ -74,6 +77,7 @@ func TestPanelShowsFileRowsAndPreviewList(t *testing.T) {
 	app.Key("space")
 	app.WaitFor("text:TXT · 5 B", 2*time.Second)
 	app.WaitFor("text:Showing the first 2 of 3 items.", 2*time.Second)
+	assertNoIconBackdrop(t, app.WaitFor("id:preview-file-icon-0", 2*time.Second))
 	history.mu.Lock()
 	previewed := history.previewedID
 	history.mu.Unlock()

@@ -73,23 +73,40 @@ func (c *windowsFileIconCache) Path(ctx context.Context, path string, isDir bool
 		}
 		c.files.Remove(key)
 	}
-	if name, ok, err := c.db.FileIcon(ctx, key); err == nil && ok {
-		if c.store.Exists(name) {
+	cached, hasCached := "", false
+	if name, ok, err := c.db.FileIcon(ctx, key); err == nil && ok && c.store.Exists(name) {
+		if c.storedIconCurrent(name) {
 			c.files.Put(key, name)
 			return c.iconPath(name)
 		}
+		cached, hasCached = name, true
 	}
-	if _, err := os.Stat(path); err != nil {
-		return ""
-	}
-	if name := storeWindowsFileIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {
-		if err := c.db.UpsertFileIcon(ctx, key, *name); err == nil {
-			c.files.Put(key, *name)
-			return c.iconPath(*name)
+	if _, err := os.Stat(path); err == nil {
+		if name := storeWindowsFileIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {
+			if err := c.db.UpsertFileIcon(ctx, key, *name); err == nil {
+				c.files.Put(key, *name)
+				return c.iconPath(*name)
+			}
 		}
+	}
+	if hasCached {
+		c.files.Put(key, cached)
+		return c.iconPath(cached)
 	}
 	c.files.Put(key, "")
 	return ""
+}
+
+// storedIconCurrent reports whether the cached PNG matches the full-size icon
+// the jumbo shell extractor produces. Icons cached before that change were
+// 32x32 and are re-extracted when their source is still available.
+func (c *windowsFileIconCache) storedIconCurrent(name string) bool {
+	data, err := os.ReadFile(c.store.Path(name))
+	if err != nil {
+		return false
+	}
+	width, height := storage.PNGDimensions(data)
+	return width == storage.FileIconMaxEdge && height == storage.FileIconMaxEdge
 }
 
 func (c *windowsFileIconCache) Clear() {
