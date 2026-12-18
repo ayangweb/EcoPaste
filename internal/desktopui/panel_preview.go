@@ -33,20 +33,12 @@ const (
 	previewPopoverMargin  = 8
 	previewArrowLength    = 12
 	previewArrowHeight    = 18
-	previewArrowWidth     = 13
 	previewScreenMargin   = 72
 	previewCardMinHeight  = 92
 	previewCardMaxHeight  = 460
 	previewImageMinHeight = 180
 	previewImageMaxHeight = 280
 	previewImageMaxWidth  = previewPopoverWidth - 2*previewCardBorder - 2*previewCardPadding
-)
-
-var (
-	previewArrowLeftBorderSVG  = core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M13 0L0 9l13 9Z"/></svg>`))
-	previewArrowLeftFillSVG    = core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M13 1L2 9l11 8Z"/></svg>`))
-	previewArrowRightBorderSVG = core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M0 0l13 9L0 18Z"/></svg>`))
-	previewArrowRightFillSVG   = core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M0 1l11 8L0 17Z"/></svg>`))
 )
 
 func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
@@ -89,22 +81,28 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.Node {
 	anchorOff := state.previewAnchorOff.Get()
 	pointerEvents := core.PointerEventsOn
+	placement := state.previewPlacement.Get()
+	cardChildren := children
 	if anchorOff {
 		// Keep the overlay mounted so core keeps tracking the anchor, but drop
 		// its content so the invisible popup lets presses through to the panel.
 		pointerEvents = core.PointerEventsNone
-		children = nil
+		cardChildren = nil
+	} else {
+		// The chrome owns the whole silhouette, the arrow included, so the
+		// card itself stays borderless and the chrome sits under the content.
+		cardChildren = append([]core.Node{previewChrome(cx, state, placement)}, children...)
 	}
-	placement := state.previewPlacement.Get()
 	card := core.View{
 		TestID: "history-preview-card",
 		Style: core.Style{
-			Width:        core.Pt(previewPopoverWidth),
-			Padding:      core.All(previewCardPadding),
+			Width: core.Pt(previewPopoverWidth),
+			// The chrome draws the border, so the padding keeps the 1pt the
+			// border used to take out of the content box.
+			Padding:      core.All(previewCardPadding + previewCardBorder),
 			Gap:          previewContentGap,
 			CornerRadius: previewCardRadius,
 			BorderCurve:  core.BorderCurveContinuous,
-			BorderWidth:  previewCardBorder,
 			MinHeight:    core.Pt(previewCardMinHeight),
 			MaxHeight:    core.Pt(core.Points(previewPopoverMaxHeight(cx))),
 		},
@@ -112,7 +110,6 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 			style := core.Style{
 				CornerRadius: previewCardRadius,
 				BorderCurve:  core.BorderCurveContinuous,
-				BorderWidth:  previewCardBorder,
 				Color:        ui.ColorsOf(cx).Text(),
 			}
 			if anchorOff {
@@ -120,11 +117,7 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 			}
 			return ui.FinOf(cx).Menu().Over(style)
 		},
-		Children: children,
-	}
-	kids := []core.Node{card}
-	if !anchorOff {
-		kids = append(kids, previewArrow(cx, state, placement))
+		Children: cardChildren,
 	}
 	return core.Overlay{
 		AnchorFunc:     func() *core.Ref { return state.rowRef(state.selectedID.Get()) },
@@ -156,46 +149,101 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 			}
 			return core.Style{}
 		},
-		Children: kids,
+		Children: []core.Node{card},
 	}
 }
 
-// previewArrow draws the popover's arrow outside the card, pointing at the
-// panel edge. The card sits one arrow length beyond that edge, so the arrow
-// bridges the gap instead of the body resting against the window.
-func previewArrow(cx *core.Scope, state *panelState, placement core.Placement) core.Node {
-	colors := ui.ColorsOf(cx)
+// previewChrome paints the popover as one shape, the way macOS's NSPopover
+// draws its outline: the card's 1pt border turns into the arrow's slanted
+// edges and back instead of running across the arrow's base, and the arrow's
+// fill is the card's own surface. The canvas spans the card and the arrow —
+// [card][arrow] for PlaceLeft, [arrow][card] for PlaceRight — so it reaches
+// past the card's box on the arrow's side.
+func previewChrome(cx *core.Scope, state *panelState, placement core.Placement) core.Node {
 	style := core.Style{
-		Position:      core.Absolute,
-		Top:           core.Pt(core.Points(state.previewArrowY.Get() - previewArrowHeight/2)),
-		Width:         core.Pt(previewArrowWidth),
-		Height:        core.Pt(previewArrowHeight),
-		PointerEvents: core.PointerEventsNone,
+		Position: core.Absolute,
+		Left:     core.Pt(0),
+		Top:      core.Pt(0),
+		Bottom:   core.Pt(0),
+		Width:    core.Pt(previewPopoverWidth + previewArrowLength),
 	}
-	borderSVG, fillSVG := previewArrowLeftBorderSVG, previewArrowLeftFillSVG
-	if placement == core.PlaceLeft {
-		style.Right = core.Pt(-previewArrowLength)
-		borderSVG, fillSVG = previewArrowRightBorderSVG, previewArrowRightFillSVG
-	} else {
+	if placement == core.PlaceRight {
 		style.Left = core.Pt(-previewArrowLength)
 	}
-	icon := func(svg *core.SVG, color core.Color) core.Node {
-		return core.Icon{
-			SVG: svg,
-			Style: core.Style{
-				Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0),
-				Width: core.Pt(previewArrowWidth), Height: core.Pt(previewArrowHeight), Color: color,
-			},
-		}
-	}
-	return core.View{
-		TestID: "history-preview-arrow",
+	return core.Canvas{
+		TestID: "history-preview-chrome",
 		Style:  style,
-		Children: []core.Node{
-			icon(borderSVG, colors.Border()),
-			icon(fillSVG, colors.Surface()),
+		Draw: func(d *core.Drawing, size core.Size) {
+			width, height := float32(size.Width), float32(size.Height)
+			if width <= 0 || height <= 0 {
+				return
+			}
+			colors := ui.ColorsOf(cx).Now()
+			previewPopoverOutline(d, width, height, placement, float32(state.previewArrowY.Get()))
+			d.SetFillColor(colors.Surface)
+			d.Fill()
+			d.SetStrokeColor(colors.Border)
+			d.SetLineWidth(previewCardBorder)
+			d.SetLineJoin(core.JoinMiter)
+			d.Stroke()
 		},
 	}
+}
+
+// previewPopoverOutline traces the centerline of the popover's border: the
+// rounded card with the arrow interrupting the edge that faces the panel.
+// The path is inset by half the border so the stroke's outer edge lands on
+// the silhouette itself — the card's box and the arrow's tip one arrow length
+// past it. arrowY is the arrow's center in the canvas's points.
+func previewPopoverOutline(d *core.Drawing, width, height float32, placement core.Placement, arrowY float32) {
+	const halfPi = math.Pi / 2
+	half := float32(previewArrowHeight) / 2
+	length := float32(previewArrowLength)
+	inset := float32(previewCardBorder) / 2
+	diagonal := float32(math.Hypot(float64(length), float64(half)))
+	sin, cos := half/diagonal, length/diagonal
+	// Where the inset lines of the arrow's slanted edges meet the card's
+	// inset edge and each other, so the mitered stroke ends flush with the
+	// silhouette's base corners and tip.
+	tipInset := inset / sin
+	baseHalf := half - inset*(1-sin)/cos
+
+	left, tip := float32(0), width-tipInset
+	if placement == core.PlaceRight {
+		left, tip = length, tipInset
+	}
+	right := left + previewPopoverWidth
+	x0, x1 := left+inset, right-inset
+	y0, y1 := inset, height-inset
+	radius := float32(previewCardRadius) - inset
+	radius = min(radius, width/2-inset, height/2-inset)
+
+	d.BeginPath()
+	d.MoveTo(x0+radius, y0)
+	d.LineTo(x1-radius, y0)
+	d.Arc(x1-radius, y0+radius, radius, -halfPi, 0, false)
+	if placement == core.PlaceRight {
+		d.LineTo(x1, y1-radius)
+		d.Arc(x1-radius, y1-radius, radius, 0, halfPi, false)
+		d.LineTo(x0+radius, y1)
+		d.Arc(x0+radius, y1-radius, radius, halfPi, math.Pi, false)
+		d.LineTo(x0, arrowY+baseHalf)
+		d.LineTo(tip, arrowY)
+		d.LineTo(x0, arrowY-baseHalf)
+		d.LineTo(x0, y0+radius)
+		d.Arc(x0+radius, y0+radius, radius, math.Pi, 3*halfPi, false)
+	} else {
+		d.LineTo(x1, arrowY-baseHalf)
+		d.LineTo(tip, arrowY)
+		d.LineTo(x1, arrowY+baseHalf)
+		d.LineTo(x1, y1-radius)
+		d.Arc(x1-radius, y1-radius, radius, 0, halfPi, false)
+		d.LineTo(x0+radius, y1)
+		d.Arc(x0+radius, y1-radius, radius, halfPi, math.Pi, false)
+		d.LineTo(x0, y0+radius)
+		d.Arc(x0+radius, y0+radius, radius, math.Pi, 3*halfPi, false)
+	}
+	d.ClosePath()
 }
 
 // previewPopoverOffsetFor places the card one arrow length past the panel

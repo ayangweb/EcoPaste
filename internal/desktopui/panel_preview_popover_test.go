@@ -160,6 +160,34 @@ func TestPreviewPopoverContentMatchesMacOS(t *testing.T) {
 	app.WaitFor("text:Preview body", 2*time.Second)
 }
 
+// previewOutlinePoint is a path point a popover chrome drawing traced, in
+// canvas points.
+type previewOutlinePoint struct{ x, y float64 }
+
+// previewOutline reads back the path a preview chrome drawing traced: the
+// points its path moved and lined to, the corner arcs, and every operation.
+func previewOutline(d *core.Drawing) (points []previewOutlinePoint, arcs []core.DrawOp, ops []core.DrawOp) {
+	if d == nil {
+		return nil, nil, nil
+	}
+	for _, op := range d.Ops {
+		switch op.Kind {
+		case core.DrawMoveTo, core.DrawLineTo:
+			points = append(points, previewOutlinePoint{float64(op.X), float64(op.Y)})
+		case core.DrawArc:
+			arcs = append(arcs, op)
+		}
+	}
+	return points, arcs, d.Ops
+}
+
+func requirePreviewPoint(t *testing.T, got previewOutlinePoint, want previewOutlinePoint, label string) {
+	t.Helper()
+	if math.Abs(got.x-want.x) > 0.01 || math.Abs(got.y-want.y) > 0.01 {
+		t.Fatalf("%s = (%.3f, %.3f), want (%.3f, %.3f)", label, got.x, got.y, want.x, want.y)
+	}
+}
+
 func TestPreviewPopoverArrowBridgesToThePanel(t *testing.T) {
 	history := &fakeHistory{
 		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},
@@ -175,31 +203,163 @@ func TestPreviewPopoverArrowBridgesToThePanel(t *testing.T) {
 	app.Press("text:First clip")
 	app.Key("space")
 	card := app.WaitFor("id:history-preview-card", 2*time.Second)
-	arrow := app.WaitFor("id:history-preview-arrow", 2*time.Second)
-	row := app.Find("id:history-row-one")
+	app.WaitFor("id:history-preview-chrome", 2*time.Second)
 	cardBounds := card.Bounds()
-	arrowBounds := arrow.Bounds()
-	if arrow.Frame.Size.Width != previewArrowWidth || arrow.Frame.Size.Height != previewArrowHeight {
-		t.Fatalf("preview arrow size = %vx%v, want %vx%v", arrow.Frame.Size.Width, arrow.Frame.Size.Height, previewArrowWidth, previewArrowHeight)
+	row := app.Find("id:history-row-one")
+	rowBounds := row.Bounds()
+	rowCenter := float64(rowBounds.Origin.Y + rowBounds.Size.Height/2)
+
+	// The chrome spans the card's box plus the arrow on the side facing the
+	// panel, and its outline holds a single tip centered on the selected row.
+	type chromeSnapshot struct {
+		bounds      core.Bounds
+		points      []previewOutlinePoint
+		ops         []core.DrawOp
+		tipY        float64
+		arrowOnLeft bool
 	}
-	left := arrowBounds.Origin.X < cardBounds.Origin.X
-	if left {
-		if gap := cardBounds.Origin.X - arrowBounds.Origin.X; gap != previewArrowLength {
-			t.Fatalf("arrow-to-body gap = %v, want %v", gap, previewArrowLength)
+	snapshot := func() (chromeSnapshot, bool) {
+		current := app.Find("id:history-preview-chrome")
+		if current == nil {
+			return chromeSnapshot{}, false
 		}
-		if overlap := arrowBounds.Origin.X + arrowBounds.Size.Width - cardBounds.Origin.X; overlap != 1 {
-			t.Fatalf("arrow base overlap = %v, want the card border covered", overlap)
+		points, arcs, ops := previewOutline(current.Drawing)
+		if len(points) != 8 || len(arcs) != 4 {
+			return chromeSnapshot{}, false
+		}
+		bounds := current.Bounds()
+		arrowOnLeft := float64(bounds.Origin.X) < float64(cardBounds.Origin.X)
+		tipY := float64(bounds.Origin.Y) + points[3].y
+		if arrowOnLeft {
+			tipY = float64(bounds.Origin.Y) + points[5].y
+		}
+		return chromeSnapshot{bounds: bounds, points: points, ops: ops, tipY: tipY, arrowOnLeft: arrowOnLeft}, true
+	}
+	app.WaitUntil(2*time.Second, func() bool {
+		snap, ok := snapshot()
+		return ok && math.Abs(snap.tipY-rowCenter) <= 1
+	})
+	snap, ok := snapshot()
+	if !ok {
+		t.Fatal("preview chrome did not trace one closed outline of 8 points and 4 corner arcs")
+	}
+	chromeBounds := snap.bounds
+	if got, want := float64(chromeBounds.Size.Width), float64(previewPopoverWidth+previewArrowLength); got != want {
+		t.Fatalf("preview chrome width = %v, want the card and its arrow %v", got, want)
+	}
+	if float64(chromeBounds.Origin.Y) != float64(cardBounds.Origin.Y) || float64(chromeBounds.Size.Height) != float64(cardBounds.Size.Height) {
+		t.Fatalf("preview chrome box = %v..%v, want the card's %v..%v",
+			chromeBounds.Origin.Y, chromeBounds.Size.Height, cardBounds.Origin.Y, cardBounds.Size.Height)
+	}
+	if snap.arrowOnLeft {
+		if gap := float64(cardBounds.Origin.X - chromeBounds.Origin.X); gap != float64(previewArrowLength) {
+			t.Fatalf("arrow length = %v, want %v", gap, previewArrowLength)
 		}
 	} else {
-		if gap := arrowBounds.Origin.X - (cardBounds.Origin.X + cardBounds.Size.Width - 1); gap != previewArrowLength {
-			t.Fatalf("arrow-to-body gap = %v, want %v", gap, previewArrowLength)
+		if chromeBounds.Origin.X != cardBounds.Origin.X {
+			t.Fatalf("preview chrome x = %v, want the card's left edge %v", chromeBounds.Origin.X, cardBounds.Origin.X)
+		}
+		if tip := float64(chromeBounds.Origin.X + chromeBounds.Size.Width); tip != float64(cardBounds.Origin.X+cardBounds.Size.Width+previewArrowLength) {
+			t.Fatalf("arrow tip = %v, want one arrow length past the card", tip)
 		}
 	}
-	arrowCenter := arrowBounds.Origin.Y + arrowBounds.Size.Height/2
-	rowBounds := row.Bounds()
-	rowCenter := rowBounds.Origin.Y + rowBounds.Size.Height/2
-	if math.Abs(float64(arrowCenter-rowCenter)) > 1 {
-		t.Fatalf("arrow center = %v, want the selected row center %v", arrowCenter, rowCenter)
+	if math.Abs(snap.tipY-rowCenter) > 1 {
+		t.Fatalf("arrow tip y = %v, want the selected row center %v", snap.tipY, rowCenter)
+	}
+	// One path: filled with the card's surface and stroked with the hairline
+	// border around the whole silhouette, arrow included.
+	var (
+		fillColor, strokeColor   core.Color
+		strokeWidth              float32
+		mitered, filled, stroked bool
+	)
+	for _, op := range snap.ops {
+		switch op.Kind {
+		case core.DrawFillColor:
+			fillColor = op.Color
+		case core.DrawFill:
+			filled = fillColor != 0
+		case core.DrawStrokeColor:
+			strokeColor = op.Color
+		case core.DrawLineWidth:
+			strokeWidth = op.W
+		case core.DrawLineJoin:
+			mitered = op.Join == core.JoinMiter
+		case core.DrawStroke:
+			stroked = strokeColor != 0 && strokeColor != fillColor && strokeWidth == previewCardBorder && mitered
+		}
+	}
+	if !filled || !stroked {
+		t.Fatalf("preview chrome filled = %v, stroked = %v, want its surface filled and a 1pt mitered border stroked around it", filled, stroked)
+	}
+}
+
+// TestPreviewPopoverOutlineTurnsTheBorderIntoTheArrow checks the geometry of
+// the merged silhouette: the card's border runs to the arrow's base corners,
+// turns along the arrow's slanted edges to its tip and back, and the stroke
+// covers the silhouette exactly (inset by half the 1pt border, mitered).
+func TestPreviewPopoverOutlineTurnsTheBorderIntoTheArrow(t *testing.T) {
+	const height, arrowY = 200.0, 96.0
+	width := float64(previewPopoverWidth + previewArrowLength)
+	inset := float64(previewCardBorder) / 2
+	half := float64(previewArrowHeight) / 2
+	length := float64(previewArrowLength)
+	diagonal := math.Hypot(length, half)
+	sin, cos := half/diagonal, length/diagonal
+	tipInset := inset / sin
+	baseHalf := half - inset*(1-sin)/cos
+	radius := float64(previewCardRadius) - inset
+
+	cases := []struct {
+		name      string
+		placement core.Placement
+		cardLeft  float64
+		tip       float64
+	}{
+		{name: "arrow on the right", placement: core.PlaceLeft, cardLeft: 0, tip: width - tipInset},
+		{name: "arrow on the left", placement: core.PlaceRight, cardLeft: length, tip: tipInset},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := core.NewDrawing(nil)
+			previewPopoverOutline(d, float32(width), height, tc.placement, arrowY)
+			points, arcs, _ := previewOutline(d)
+			if len(points) != 8 {
+				t.Fatalf("outline traced %d points, want 8: %+v", len(points), points)
+			}
+			if len(arcs) != 4 {
+				t.Fatalf("outline traced %d corner arcs, want 4", len(arcs))
+			}
+			for i, arc := range arcs {
+				wantAngles := [4][2]float64{{-math.Pi / 2, 0}, {0, math.Pi / 2}, {math.Pi / 2, math.Pi}, {math.Pi, 3 * math.Pi / 2}}[i]
+				if float64(arc.R) != radius || math.Abs(float64(arc.A0)-wantAngles[0]) > 0.01 || math.Abs(float64(arc.A1)-wantAngles[1]) > 0.01 {
+					t.Fatalf("corner arc %d = radius %v from %v to %v, want radius %v from %v to %v",
+						i, arc.R, arc.A0, arc.A1, radius, wantAngles[0], wantAngles[1])
+				}
+			}
+			left, right := tc.cardLeft+inset, tc.cardLeft+float64(previewPopoverWidth)-inset
+			y0, y1 := inset, height-inset
+			topLeft := previewOutlinePoint{left + radius, y0}
+			topRight := previewOutlinePoint{right - radius, y0}
+			bottomLeft := previewOutlinePoint{left + radius, y1}
+			requirePreviewPoint(t, points[0], topLeft, "outline start")
+			requirePreviewPoint(t, points[1], topRight, "top edge")
+			if tc.placement == core.PlaceLeft {
+				requirePreviewPoint(t, points[2], previewOutlinePoint{right, arrowY - baseHalf}, "arrow upper base")
+				requirePreviewPoint(t, points[3], previewOutlinePoint{tc.tip, arrowY}, "arrow tip")
+				requirePreviewPoint(t, points[4], previewOutlinePoint{right, arrowY + baseHalf}, "arrow lower base")
+				requirePreviewPoint(t, points[5], previewOutlinePoint{right, y1 - radius}, "right edge")
+				requirePreviewPoint(t, points[6], bottomLeft, "bottom edge")
+				requirePreviewPoint(t, points[7], previewOutlinePoint{left, y0 + radius}, "left edge")
+			} else {
+				requirePreviewPoint(t, points[2], previewOutlinePoint{right, y1 - radius}, "right edge")
+				requirePreviewPoint(t, points[3], bottomLeft, "bottom edge")
+				requirePreviewPoint(t, points[4], previewOutlinePoint{left, arrowY + baseHalf}, "arrow lower base")
+				requirePreviewPoint(t, points[5], previewOutlinePoint{tc.tip, arrowY}, "arrow tip")
+				requirePreviewPoint(t, points[6], previewOutlinePoint{left, arrowY - baseHalf}, "arrow upper base")
+				requirePreviewPoint(t, points[7], previewOutlinePoint{left, y0 + radius}, "left edge")
+			}
+		})
 	}
 }
 
