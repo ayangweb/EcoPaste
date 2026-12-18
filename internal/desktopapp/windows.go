@@ -587,7 +587,11 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 	switch entry.Kind {
 	case database.KindImage:
 		preview.Title = i18n.T(i18n.PreviewTitleImage)
-		preview.Meta = previewMeta(entry, "")
+		leading := ""
+		if entry.Width != nil && entry.Height != nil {
+			leading = i18n.Tf(i18n.ImageSizeTitle, *entry.Width, *entry.Height)
+		}
+		preview.Meta = previewMeta(entry, leading)
 		preview.ImagePath = h.images.OriginPath(entry.Content)
 	case database.KindFiles:
 		files := clipboard.DecodeFiles(entry.Content)

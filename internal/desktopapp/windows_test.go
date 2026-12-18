@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -115,5 +116,63 @@ func TestWindowsHistoryPreviewHidesRichMarkupWhenRedacted(t *testing.T) {
 	}
 	if preview.Text != "secret body" {
 		t.Fatalf("plain preview text = %q", preview.Text)
+	}
+}
+
+func TestWindowsPreviewImageMetaLeadsWithDimensions(t *testing.T) {
+	dir := t.TempDir()
+	store, err := settings.Open(filepath.Join(dir, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := database.Open(filepath.Join(dir, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	created := time.Now().Add(-time.Hour).UTC()
+	width, height := int64(320), int64(200)
+	withSize := &database.Item{
+		Kind:      database.KindImage,
+		Content:   "sized.png",
+		Width:     &width,
+		Height:    &height,
+		CreatedAt: created,
+		UpdatedAt: created,
+	}
+	if _, _, err := db.Upsert(ctx, withSize); err != nil {
+		t.Fatal(err)
+	}
+	withoutSize := &database.Item{
+		Kind:      database.KindImage,
+		Content:   "plain.png",
+		CreatedAt: created.Add(-time.Minute),
+		UpdatedAt: created.Add(-time.Minute),
+	}
+	if _, _, err := db.Upsert(ctx, withoutSize); err != nil {
+		t.Fatal(err)
+	}
+	history := &windowsHistory{db: db, store: store, images: storage.NewImageStore(filepath.Join(dir, "resources"))}
+
+	preview, err := history.Preview(ctx, withSize.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sizeLabel := i18n.Tf(i18n.ImageSizeTitle, width, height)
+	wantPrefix := sizeLabel + " · "
+	if !strings.HasPrefix(preview.Meta, wantPrefix) {
+		t.Fatalf("image preview meta = %q, want prefix %q", preview.Meta, wantPrefix)
+	}
+	if strings.HasPrefix(preview.Meta, i18n.T(i18n.KindImage)+" · ") {
+		t.Fatalf("image preview meta fell back to plain type instead of dimensions: %q", preview.Meta)
+	}
+
+	preview, err = history.Preview(ctx, withoutSize.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(preview.Meta, i18n.T(i18n.KindImage)+" · ") {
+		t.Fatalf("image preview without dimensions = %q, want type fallback", preview.Meta)
 	}
 }
