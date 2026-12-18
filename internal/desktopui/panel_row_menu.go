@@ -26,6 +26,7 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 		ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.MenuPaste) },
 			Icon:     iconClipboard,
+			Shortcut: "enter",
 			TestID:   "row-menu-paste",
 			OnSelect: func() { state.pasteItem() },
 		},
@@ -41,6 +42,7 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 		children = append(children, ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.MenuCopyPlain) },
 			Icon:     iconFileText,
+			Shortcut: "mod+alt+c",
 			TestID:   "row-menu-copy-plain",
 			OnSelect: func() { state.copyItem(true) },
 		})

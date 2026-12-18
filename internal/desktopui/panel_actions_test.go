@@ -22,6 +22,8 @@ func TestPanelRowMenuActionsMatchItemKind(t *testing.T) {
 		app := startActionPanel(t, history)
 		app.RightClick("id:history-row-plain")
 		app.WaitFor("id:row-menu-copy-plain", 2*time.Second)
+		app.WaitFor("text:Enter", 2*time.Second)
+		app.WaitFor("text:Ctrl+Alt+C", 2*time.Second)
 		app.WaitFor("id:row-menu-note", 2*time.Second)
 		app.WaitFor("id:row-menu-delete", 2*time.Second)
 		for _, id := range []string{"row-menu-open", "row-menu-reveal", "row-menu-save-image"} {
