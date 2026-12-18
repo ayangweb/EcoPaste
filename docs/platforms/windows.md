@@ -118,7 +118,7 @@
 - 数据根按平台约定规划：正式/开发版使用独立应用标识与独立数据目录；具体路径、目录布局和 `storage.Mode` 的平台打包事实随启动装配落地并在实施时回写本节。当前壳子阶段复用 `storage.Default()`：`os.UserConfigDir()/com.ayangweb.eco-paste/dev`（Windows 下即 `%AppData%\com.ayangweb.eco-paste\dev`，可用 `ECOPASTE_HOME` 覆盖），因尚未具备 Windows 打包事实，`storage.Mode()` 现阶段回退为 `dev`；正式/开发身份区分与 `%LocalAppData%` 根路径在发布配置阶段落地后回写本节。
 - 开发版与正式版必须隔离；测试使用临时目录或 `ECOPASTE_HOME`，禁止读写正式用户数据。
 - 历史、备份格式可复用；外部文件路径、来源应用 ID 与窗口坐标属于 Windows 本机事实，不做跨系统迁移或旧格式探测。
-- 打包与安装包格式在发布链路阶段确定；未验证前不宣称自动更新、文件关联与安装器可用。
+- 打包与安装包：NSGo 默认 Windows 安装器（`nsgo build -target windows_x64 cmd/ecopaste`）；项目通过 `cmd/ecopaste/locales/{en,zh-Hans}.yaml` 提供 `appName`，NSGo 据此把简体中文与英文写入安装器语言资源，安装界面自动跟随 Windows 显示语言（简体中文系统显示中文，也可用 `/LANG=2052` 或 `/LANG=1033` 强制指定）。应用内文案仍由 `internal/i18n` 维护，NSGo 目录只用于 NSGo 打包/安装器元数据。NSGo v0.6.0 默认安装器没有界面内语言选择控件，如需手动选择页需上游 NSGo 支持；未验证前不宣称自动更新、文件关联与安装器可用。
 
 ## 6. 构建、测试与手工验收
 
