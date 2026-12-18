@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* Windows 面板清空历史按钮在空历史时保持可用并可打开清空确认框，与 macOS 保持一致 ([e62bab1b](https://github.com/ayangweb/EcoPaste/commit/e62bab1b0d7899ec19e8bce6bbc60572590d188f))
 * Windows 工具栏筛选图标空闲态改用次级弱色、筛选激活时使用系统强调色，并随明暗主题切换实时刷新，与 macOS 保持一致 ([16b2da25](https://github.com/ayangweb/EcoPaste/commit/16b2da25d4c74022eb22d91d1eda32d75365ceb9))
 * Windows 面板底栏在加载历史时以三级弱色显示加载文案，空历史时显示本地化 0 计数，与 macOS 保持一致 ([66d7cc20](https://github.com/ayangweb/EcoPaste/commit/66d7cc20b5a3535c13f625a0e559abf9a1ffe103))
 * 为 Windows 托盘与应用菜单的“退出”项补齐 `mod+q` 快捷键提示与绑定，与 macOS 保持一致 ([93c3e303](https://github.com/ayangweb/EcoPaste/commit/93c3e303649f16c32298bb45ba78e59bfce3119a))

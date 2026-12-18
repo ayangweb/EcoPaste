@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Keep the Windows clear-history toolbar button enabled with empty history so it opens the clear confirmation dialog, matching macOS ([e62bab1b](https://github.com/ayangweb/EcoPaste/commit/e62bab1b0d7899ec19e8bce6bbc60572590d188f))
 * Use the muted secondary text color for the idle Windows filter toolbar icon and the system accent color while filtering, following light/dark switches to match macOS ([16b2da25](https://github.com/ayangweb/EcoPaste/commit/16b2da25d4c74022eb22d91d1eda32d75365ceb9))
 * Show the loading label in a faint tertiary color and the localized zero count in the Windows panel footer, matching macOS ([66d7cc20](https://github.com/ayangweb/EcoPaste/commit/66d7cc20b5a3535c13f625a0e559abf9a1ffe103))
 * Add the `mod+q` quit shortcut label and binding to the Windows tray and application menu Quit items, matching macOS ([93c3e303](https://github.com/ayangweb/EcoPaste/commit/93c3e303649f16c32298bb45ba78e59bfce3119a))
