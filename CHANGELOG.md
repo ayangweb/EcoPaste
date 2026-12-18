@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Restore the 11-point gap between the clipboard row icon and its content on Windows so entries no longer look cramped ([940d47ff](https://github.com/ayangweb/EcoPaste/commit/940d47ff54b3a81839a18f84afac7b568ced783d))
 * Center Windows panel icon button glyphs horizontally and vertically within their toolbar slots so the search, clear, filter, settings and pin buttons line up evenly ([2da2ba48](https://github.com/ayangweb/EcoPaste/commit/2da2ba4857eee2e34cc6696a242cbee9ffc2e507))
 * Keep the Windows clear-history toolbar button enabled with empty history so it opens the clear confirmation dialog, matching macOS ([e62bab1b](https://github.com/ayangweb/EcoPaste/commit/e62bab1b0d7899ec19e8bce6bbc60572590d188f))
 * Use the muted secondary text color for the idle Windows filter toolbar icon and the system accent color while filtering, following light/dark switches to match macOS ([16b2da25](https://github.com/ayangweb/EcoPaste/commit/16b2da25d4c74022eb22d91d1eda32d75365ceb9))
