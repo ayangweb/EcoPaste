@@ -123,6 +123,31 @@ func TestRichPreviewSpansKeepsLinksAndReadableHighlightBackgrounds(t *testing.T)
 	}
 }
 
+func TestRichPreviewMarkHighlightAdaptsToAppearance(t *testing.T) {
+	accent := core.RGB(0x007aff)
+	light := richPreviewSpans("html", `<p>before <mark>key</mark></p>`, false, core.RGB(testRichInk), accent)
+	style, ok := richSpanStyleAt(light, "key")
+	if !ok || style.Background != core.RGB(highlightBackgroundLight) {
+		t.Fatalf("light mark style = %+v, ok=%t, want light highlight background", style, ok)
+	}
+
+	dark := richPreviewSpans("html", `<p>before <mark>key</mark></p>`, true, core.RGB(0xf5f5f7), accent)
+	style, ok = richSpanStyleAt(dark, "key")
+	if !ok || style.Background != core.RGB(highlightBackgroundDark) || style.Color != core.RGB(previewRichDarkInk) {
+		t.Fatalf("dark mark style = %+v, ok=%t, want dark highlight with dark ink", style, ok)
+	}
+
+	explicit := richPreviewSpans(
+		"html",
+		`<mark style="background-color:#336699">custom</mark>`,
+		true, core.RGB(0xf5f5f7), accent,
+	)
+	style, ok = richSpanStyleAt(explicit, "custom")
+	if !ok || style.Background != core.RGB(0x336699) {
+		t.Fatalf("explicit mark background = %+v, ok=%t, want #336699 kept", style, ok)
+	}
+}
+
 func TestRichPreviewSpansRendersRTFFormatting(t *testing.T) {
 	source := `{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0 Arial;}}{\colortbl;\red255\green0\blue0;}` +
 		`\pard Hello \b bold\b0\par \cf2 red \i italic\i0\par}`

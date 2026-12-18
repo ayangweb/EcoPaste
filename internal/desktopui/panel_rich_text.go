@@ -25,6 +25,7 @@ type richTextStyle struct {
 	Strike     bool
 	Monospace  bool
 	Link       bool
+	Mark       bool
 	Color      core.Color
 	Background core.Color
 	FontSize   float64
@@ -228,6 +229,12 @@ func richResolveStyle(style richTextStyle, dark bool, ink, accent core.Color) ri
 		color = 0
 	}
 	background := style.Background
+	if style.Mark && background == 0 {
+		background = core.RGB(highlightBackgroundLight)
+		if dark {
+			background = core.RGB(highlightBackgroundDark)
+		}
+	}
 	if background != 0 && background&0xff < 0x40 {
 		background = 0
 	}

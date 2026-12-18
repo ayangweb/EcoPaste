@@ -154,7 +154,8 @@ func (w *htmlPreviewWalker) walk(node *html.Node, style richTextStyle) {
 	case "code", "kbd", "samp", "tt":
 		next.Monospace = true
 	case "mark":
-		next.Background = core.RGB(highlightBackgroundLight)
+		next.Mark = true
+		next.Background = 0
 	case "a":
 		if strings.TrimSpace(htmlAttr(node, "href")) != "" {
 			next.Link = true
@@ -245,6 +246,7 @@ func applyHTMLStyleDeclaration(style *richTextStyle, declaration string) {
 		case "background", "background-color":
 			if parsed, ok := htmlBackgroundColor(value); ok {
 				style.Background = parsed
+				style.Mark = false
 			}
 		case "font-size":
 			base := style.FontSize
