@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* 修复 Windows 预览加载失败或打开失败条目预览时停留在加载态且无提示的问题：现在会关闭预览并显示本地化预览失败标题与后端原因；拖拽历史条目解析文件失败时也会显示本地化拖拽失败标题与原因，不再静默失败 ([d3a57037](https://github.com/ayangweb/EcoPaste/commit/d3a57037d6fcc192a16bfa5aec0ac1fcf0a691f5))
 * 修复 Windows 粘贴注入 Ctrl+V 失败时静默隐藏面板的问题：现在会重新打开面板并显示本地化粘贴失败标题与系统原因，且不播放粘贴音效 ([d1401c48](https://github.com/ayangweb/EcoPaste/commit/d1401c4897a1ef91d97287bad3e7b87464b3c5d6))
 * 保留 Windows 与 Linux 面板失败 Toast 的本地化操作标题并在其下显示后端错误原因，使复制、粘贴、删除、收藏、备注与分组失败不再丢失操作上下文或具体原因 ([9adfa476](https://github.com/ayangweb/EcoPaste/commit/9adfa47640e9b7ec0467cc3d8cfd29e9648cdf0a))
 * 将 Windows 与 Linux 设置窗口精简为 macOS 风格：移除各行前无意义的 Kubai 图标与按钮图标，卡片行直接以标题开头、操作按钮只显示文字，仅保留标签栏、关于页与来源应用行图标 ([388d9dc2](https://github.com/ayangweb/EcoPaste/commit/388d9dc28f0f1eac212c09d7c0765dd6fc904a4d))
