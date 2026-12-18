@@ -654,7 +654,7 @@ func filterIconColor(colors ui.Colors, active bool) core.Color {
 	if active {
 		return colors.Accent()
 	}
-	return colors.Text()
+	return colors.Muted()
 }
 
 func pinLabel(pinned bool) string {
