@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Use the dark gold highlight background for rich text `<mark>` previews in the Windows dark appearance while keeping explicit CSS background colors ([1db4b3be](https://github.com/ayangweb/EcoPaste/commit/1db4b3beb06725fb552281afdb93979257a3f4bb))
 * Refresh captured panel and settings colors—capsule buttons, shortcut help, group popover, note actions, settings tabs, and the backup password dialog—when the Windows appearance switches between light and dark ([11bf7e25](https://github.com/ayangweb/EcoPaste/commit/11bf7e25d5f379f5e256ceb94ae91b7b2b7c28d9))
 * Match the Windows capsule accent dots and selection fill to the active light or dark appearance, using the macOS system pink and indigo light and dark colors and updating them when the theme changes ([7c8cd790](https://github.com/ayangweb/EcoPaste/commit/7c8cd7904d5f714909798e6ac7b8355055bf9f3c))
 * Add a separator between Ungrouped and custom groups in the Windows history row context menu's Move to Group submenu, matching the macOS menu ([a4ad0663](https://github.com/ayangweb/EcoPaste/commit/a4ad06630ed442d5e8be7fe7a1ddf61f0196005f))
