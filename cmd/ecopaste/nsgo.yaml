@@ -5,6 +5,7 @@ build_number: 20000
 
 icon:
   png: assets/Icon.png
+  windows: assets/IconWindows.png
 
 dev:
   target: native
