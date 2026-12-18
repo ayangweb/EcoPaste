@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* Windows 面板底栏在加载历史时以三级弱色显示加载文案，空历史时显示本地化 0 计数，与 macOS 保持一致 ([66d7cc20](https://github.com/ayangweb/EcoPaste/commit/66d7cc20b5a3535c13f625a0e559abf9a1ffe103))
 * 为 Windows 托盘与应用菜单的“退出”项补齐 `mod+q` 快捷键提示与绑定，与 macOS 保持一致 ([93c3e303](https://github.com/ayangweb/EcoPaste/commit/93c3e303649f16c32298bb45ba78e59bfce3119a))
 * Windows 图片预览元信息在条目带像素尺寸时以本地化尺寸开头，缺失时回退为类型名，与 macOS 保持一致 ([6bfa8f45](https://github.com/ayangweb/EcoPaste/commit/6bfa8f45c620777df05765fa33b506b1c6e192ce))
 * 在 Windows 深色外观下让富文本预览的 `<mark>` 使用深色金色高亮背景，同时保留显式 CSS 背景色 ([1db4b3be](https://github.com/ayangweb/EcoPaste/commit/1db4b3beb06725fb552281afdb93979257a3f4bb))
