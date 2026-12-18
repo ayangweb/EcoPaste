@@ -588,13 +588,12 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	var tools []core.Node
 	if !state.model.ReadOnly {
 		tools = append(tools, toolbarSlot("clear", panelIconButton(cx, iconButtonSpec{
-			icon:     iconTrash,
-			label:    func() string { return i18n.T(i18n.PanelClearHistory) },
-			tooltip:  func() string { return i18n.T(i18n.PanelClearHistory) },
-			testID:   "history-clear",
-			size:     panelHeaderIconSize,
-			disabled: func() bool { return state.total.Get() == 0 },
-			onPress:  func() { state.clearOpen.Set(true) },
+			icon:    iconTrash,
+			label:   func() string { return i18n.T(i18n.PanelClearHistory) },
+			tooltip: func() string { return i18n.T(i18n.PanelClearHistory) },
+			testID:  "history-clear",
+			size:    panelHeaderIconSize,
+			onPress: func() { state.clearOpen.Set(true) },
 		})))
 	}
 	tools = append(tools, toolbarSlot("filter", filterMenu))
