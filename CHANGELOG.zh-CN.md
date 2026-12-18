@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* 修复 Windows 通过 Space、Esc 或关闭按钮关闭预览后焦点悬空的问题：现在会把焦点交还搜索框，预览卡片卸载后可以直接继续输入查询并使用面板快捷键 ([dc808b8f](https://github.com/ayangweb/EcoPaste/commit/dc808b8f4d960188497037071b481ec7098f8fc6))
 * 修复 Windows 预览加载失败或打开失败条目预览时停留在加载态且无提示的问题：现在会关闭预览并显示本地化预览失败标题与后端原因；拖拽历史条目解析文件失败时也会显示本地化拖拽失败标题与原因，不再静默失败 ([d3a57037](https://github.com/ayangweb/EcoPaste/commit/d3a57037d6fcc192a16bfa5aec0ac1fcf0a691f5))
 * 修复 Windows 粘贴注入 Ctrl+V 失败时静默隐藏面板的问题：现在会重新打开面板并显示本地化粘贴失败标题与系统原因，且不播放粘贴音效 ([d1401c48](https://github.com/ayangweb/EcoPaste/commit/d1401c4897a1ef91d97287bad3e7b87464b3c5d6))
 * 保留 Windows 与 Linux 面板失败 Toast 的本地化操作标题并在其下显示后端错误原因，使复制、粘贴、删除、收藏、备注与分组失败不再丢失操作上下文或具体原因 ([9adfa476](https://github.com/ayangweb/EcoPaste/commit/9adfa47640e9b7ec0467cc3d8cfd29e9648cdf0a))
