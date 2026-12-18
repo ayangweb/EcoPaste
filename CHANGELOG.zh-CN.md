@@ -61,6 +61,7 @@
 
 ### 🐛 问题修复
 
+* 在 Windows 与 Linux 面板中选中已可见的历史行时保持滚动位置，仅在选中项不可见时像 macOS 一样将其完整滚动到视口边缘，不再把选中行跳到列表顶部 ([a13237da](https://github.com/ayangweb/EcoPaste/commit/a13237da59de4952dfe25a140c992c38e278ee1e))
 * 恢复 Windows 剪贴板条目图标与内容之间的 11pt 间距，解决条目内容与图标贴在一起显得拥挤的问题 ([940d47ff](https://github.com/ayangweb/EcoPaste/commit/940d47ff54b3a81839a18f84afac7b568ced783d))
 * 将 Windows 面板图标按钮的图标在工具栏槽位内水平与垂直居中，使搜索框旁的清空、筛选、设置与固定按钮整齐对齐 ([2da2ba48](https://github.com/ayangweb/EcoPaste/commit/2da2ba4857eee2e34cc6696a242cbee9ffc2e507))
 * Windows 面板清空历史按钮在空历史时保持可用并可打开清空确认框，与 macOS 保持一致 ([e62bab1b](https://github.com/ayangweb/EcoPaste/commit/e62bab1b0d7899ec19e8bce6bbc60572590d188f))
