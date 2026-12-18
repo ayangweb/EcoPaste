@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* 将 Windows 面板图标按钮的图标在工具栏槽位内水平与垂直居中，使搜索框旁的清空、筛选、设置与固定按钮整齐对齐 ([2da2ba48](https://github.com/ayangweb/EcoPaste/commit/2da2ba4857eee2e34cc6696a242cbee9ffc2e507))
 * Windows 面板清空历史按钮在空历史时保持可用并可打开清空确认框，与 macOS 保持一致 ([e62bab1b](https://github.com/ayangweb/EcoPaste/commit/e62bab1b0d7899ec19e8bce6bbc60572590d188f))
 * Windows 工具栏筛选图标空闲态改用次级弱色、筛选激活时使用系统强调色，并随明暗主题切换实时刷新，与 macOS 保持一致 ([16b2da25](https://github.com/ayangweb/EcoPaste/commit/16b2da25d4c74022eb22d91d1eda32d75365ceb9))
 * Windows 面板底栏在加载历史时以三级弱色显示加载文案，空历史时显示本地化 0 计数，与 macOS 保持一致 ([66d7cc20](https://github.com/ayangweb/EcoPaste/commit/66d7cc20b5a3535c13f625a0e559abf9a1ffe103))
