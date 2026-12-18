@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Keep the Windows preview overlay open when Delete targets a protected history item or the delete confirmation is cancelled, and close it only when the deletion actually runs, matching macOS ([8628f047](https://github.com/ayangweb/EcoPaste/commit/8628f047767e64f80fc58b77eadaedf441f8f4d3))
 * Show the Enter and Ctrl+Alt+C shortcut hints on the Windows history row context menu's Paste and Copy as Plain Text items, matching the shortcuts the panel handles and the macOS menu ([d55a8e57](https://github.com/ayangweb/EcoPaste/commit/d55a8e57d0d7e1887f34f74b85bb31802101e9de))
 * Delete the selected Windows panel item with Delete or Backspace while the search field is empty, keep both keys editing the query once it has text, and let Backspace delete from the focused history list like macOS ([c28b5bf3](https://github.com/ayangweb/EcoPaste/commit/c28b5bf3c15dffca015785037825ff247fb4ff6c))
 * Restore focus to the search field after closing Windows panel overlays and confirmation dialogs, including group prompts, the note editor, the filter menu, shortcut help, clear and delete confirmations and failed previews, and close the filter menu on Escape, so typing and panel shortcuts keep working without another click ([275d8e6d](https://github.com/ayangweb/EcoPaste/commit/275d8e6dced13c4494d0198d4e5fb938cd209a5a))
