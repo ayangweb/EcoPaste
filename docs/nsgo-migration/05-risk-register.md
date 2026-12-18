@@ -17,7 +17,7 @@
 
 | ID | 类别 | 风险 | 影响 | 概率 | 缓解措施 | 触发条件 |
 | --- | --- | --- | --- | --- | --- | --- |
-| R-01 | 框架 | NSGo 0.x API 仍可能变动（已发布 v0.1.0–v0.6.0 稳定版本） | 高 | 中 | 固定稳定 tag；升级先评估官方新 API/特性；`internal/native` 与 `internal/ui` 做适配层；升级单独提交并跑完整矩阵 | NSGo 升级导致编译失败或行为变化 |
+| R-01 | 框架 | NSGo 0.x API 仍可能变动（已发布 v0.1.0–v0.7.0 稳定版本） | 高 | 中 | 固定稳定 tag；升级先评估官方新 API/特性；`internal/native` 与 `internal/ui` 做适配层；升级单独提交并跑完整矩阵 | NSGo 升级导致编译失败或行为变化 |
 | R-02 | 框架 | NSGo 内部实现变更影响 `core.Native`、`desktop`、`Scope` | 高 | 高 | 业务层不直接依赖 NSGo 细节；adapter 收口；保留替换能力 | 需要改业务代码才能适配 NSGo 升级 |
 | R-03 | 工具链 | NSGo 要求 Go 1.27.5+，本机/CI 版本不一致 | 中 | 中 | `go.mod` 固定最低版本；CI 固定 Go 版本；记录验证版本 | 本机能构建、CI 失败或反之 |
 | R-04 | 原生桥 | `purego` + Objective-C runtime 调用复杂，签名/内存管理易错 | 高 | 高 | 每个桥接函数小步验证；统一封装；开启 race/崩溃日志；优先使用 NSGo 已有封装 | 随机 crash、selector 不存在、对象提前释放 |
@@ -52,8 +52,8 @@
 | R-32 | 备份 | 不支持的容器或数据库版本进入恢复流程 | 高 | 中 | 先检查格式，再只读检查数据库版本 | 现有数据被不支持的备份替换 |
 | R-33 | 备份 | 大备份整包进内存导致 OOM | 中 | 中 | 流式 zip/加密；限制并发；进度回调 | 数 GB 资源导入崩溃 |
 | R-34 | 备份 | merge 导入覆盖收藏/置顶/敏感标记 | 高 | 中 | 复用既定 merge 规则；字段级测试；先备份 | 导入后元数据丢失 |
-| R-35 | 更新 | Sparkle appcast 配置不正确 | 高 | 高 | 新建 appcast 用测试源验证 | 新版本检测不到或安装失败 |
-| R-36 | 更新 | Sparkle EdDSA 签名/公钥配置错误 | 高 | 中 | 固定 key 管理流程；CI 校验；测试升级 | 签名校验失败 |
+| R-35 | 更新 | `nsgo-update.yaml` 或 legacy appcast 配置不正确，发布资产遗漏清单/说明 | 高 | 中 | v0.7.0 保留 `legacy_appcasts: true`；CI 校验 `SUPublicEDKey`、清单与 appcast 并运行 `nsgo publish preflight updates`；发布前用测试源验证检查、下载与安装 | 新版本检测不到、旧版 Sparkle 无法升级或安装失败 |
+| R-36 | 更新 | 更新签名密钥/公钥配置错误或提前轮换 | 高 | 中 | `updates.key` 与 `NSGO_UPDATES_KEY` 保持 Ed25519 原值，不在依赖升级中生成/替换；v2.0.0 Sparkle 用户迁移完成前不关 legacy appcasts；轮换按 25 的过渡版本与双签流程 | 清单或 appcast 签名校验失败、历史版本无法升级 |
 | R-37 | 发布 | Developer ID/公证/权限描述缺失 | 高 | 中 | 提前在测试机跑签名+公证；旧流水线仅在历史分支作参考 | Gatekeeper 拦截、TCC 弹窗异常 |
 | R-38 | 发布 | Bundle ID 与旧版冲突导致数据串用 | 高 | 中 | 正式版同 ID；开发版独立 ID；启动校验数据根；`make dev`/`make build-dev` 已使用 `com.ayangweb.eco-paste.dev`，开发构建误用正式 ID 时退出；开发 bundle ID 优先映射 `dev` 数据根，`ECOPASTE_MODE=prod` 不能覆盖；曾因 `nsgo build` 无 `nsgodev` tag 误用正式数据根，已修复并用 `lsof` 验证；正式包登录项与升级路径待签名环境验收 | 开发版写进正式数据或改写正式 App 的登录项 |
 | R-39 | 基线 | 旧工程归档后与迁移文档/夹具漂移 | 中 | 高 | 旧源码统一查阅 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)；2026-11-29 确认该分支指向 `5139d30b0f4c1309356a9b308c05092f1038bc9b`；数据夹具独立保存 | 归档找不到或与文档不一致 |
@@ -98,7 +98,7 @@
 ### 3.4 备份与更新
 
 - 备份：验证 2.0.0 生成的明文与加密包能恢复，且不支持的格式在写入当前数据前被拒绝。
-- 更新：测试 appcast 独立于生产；先验证 Sparkle 签名和安装，再切 stable。
+- 更新：测试 feed 独立于生产；验证 `nsgo-update.yaml` 清单签名、包摘要、macOS codesign/Team ID/bundle/build 校验及 v2.0.0 Sparkle 经 legacy appcast 的升级路径，再切 stable；密钥兼容结论见 [25-updater-signing-migration.md](./25-updater-signing-migration.md)。
 - 发布：签名/公证在真实测试机验证，不以本地 `codesign -dv` 代替 Gatekeeper 验收。
 
 ## 4. 风险复盘节奏

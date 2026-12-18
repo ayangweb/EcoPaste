@@ -1,7 +1,56 @@
 # 07 · NSGo 与依赖升级记录
 
 > 本文件记录依赖升级的依据与结论，按 `AGENTS.md` §4.1 对 NSGo 新 API/新特性做官方能力评估。
-> 当前版本：**NSGo v0.6.0**（2026-12-12 完成升级）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+> 当前版本：**NSGo v0.7.0**（2026-12-18 完成升级）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+
+## 2026-12-18 · NSGo v0.7.0 与全部 Go 依赖升级
+
+### 版本与来源
+
+GitHub Releases 与 Go module 元数据确认最新正式版为 **v0.7.0**，发布于 **2026-12-17**，非预发布；仍要求 Go **1.27.5**。本地 CLI 已安装并统一到 `~/go/bin/nsgo` 与 `~/.local/bin/nsgo`，`nsgo version` 输出 `nsgo v0.7.0`，与 `go.mod` 一致。
+
+评估依据为官方 [v0.7.0 release](https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0)、[CHANGELOG](https://github.com/nsgo-dev/nsgo/blob/v0.7.0/CHANGELOG.md)、[更新架构文档](https://github.com/nsgo-dev/nsgo/blob/v0.7.0/docs/architecture/updates.md)、[发布文档](https://github.com/nsgo-dev/nsgo/blob/v0.7.0/docs/public/zh/building/publishing.md)、[`updater/updatekey`](https://github.com/nsgo-dev/nsgo/blob/v0.7.0/updater/updatekey/updatekey.go)、[`updater`](https://github.com/nsgo-dev/nsgo/blob/v0.7.0/updater/updater.go) 与 [`cmd/nsgo/updates.go`](https://github.com/nsgo-dev/nsgo/blob/v0.7.0/cmd/nsgo/updates.go)，并对照 v0.6.0 源码核实密钥格式。完整签名与迁移结论见 [25-updater-signing-migration.md](./25-updater-signing-migration.md)。
+
+### 破坏性变更与行为变化评估
+
+| 官方变更 | 项目影响 | 处理 |
+| --- | --- | --- |
+| 移除 Sparkle.framework 与 WinSparkle，桌面端改用 NSGo 内置直连更新器（`nsgo-update.yaml` 签名清单、分块下载与大小/SHA-256 校验） | 原 `core.CheckForUpdates` 的 Sparkle 原生流程不再存在；`internal/native/macos.Activate` 无调用方 | `internal/update/update.go` 改为调用 `updater.Check(cx)`；删除 `Activate` 及旧更新文案/Toast 分支，补齐 NSGo 自带提示的中英文注册。 |
+| 更新签名沿用 Ed25519，并可选用 `mldsa65-ed25519` 混合签名；`NSGO_UPDATES_KEY` 支持多私钥 | 现有 `updates.key` 与 GitHub Secret 格式兼容 | **不生成或替换密钥**；`nsgo.yaml` 保留原公钥并显式设置 `legacy_appcasts: true`，保证 v2.0.0 Sparkle 用户可升级。 |
+| `nsgo build` 写出 `nsgo-update.yaml`、旧版 appcast，并在长说明时写 `nsgo-update-notes-*.md` | 发布工作流原先只上传 appcast，未上传新清单/说明，也未做更新预检 | CI 安装 v0.7.0；构建后校验 `SUPublicEDKey`、`nsgo-update.yaml`、appcast 并执行 `nsgo publish preflight updates cmd/ecopaste`；发布资产增加清单与说明文件。 |
+| NSGo 组件按应用语言目录解析文案，新增 `i18n.SetApp(catalog)` | 内置 `updater.Check` 提示若不注册会落回 NSGo 默认语言 | `internal/i18n` 的 `init` 调用 `nsgoi18n.SetApp(catalog)`；删除不再使用的旧更新 key 与两语言条目，保留设置失败用的 `update.checkFailed.*`。 |
+| `nsgotest.WaitUntil` 在无 manualFrames 时推进虚拟时钟 | `internal/app/hotkeys_registration_test.go` 的 `runSettingsWorker` 用 `WaitUntil` 等待 worker 时推进了音效播放，导致 `TestSoundSelectionAndBurstPlayback` 失败 | 改为轮询 worker channel + `app.Settle()` + 1ms 真实 sleep，不再推进虚拟时间。 |
+| 发布预检新增 `nsgo publish preflight updates`，检查清单签名、目标包摘要/大小及 legacy appcast | 可在上传前拦截清单/appcast/包不一致 | 接入 `release.yml`；本地无 `NSGO_UPDATES_KEY`，真实签名预检留待 CI/发布验收。 |
+
+### 相关新能力与行为评估（AGENTS.md §4.1）
+
+| 官方能力 | 评估与决定 |
+| --- | --- |
+| 内置更新器（`updater.Check`/`Status`/`Find`/`Download`/`Install`/`InstallOnQuit`、说明读取） | **采用默认 `updater.Check`**，用官方原生提示替换 Sparkle 窗口与自建 loading Toast；保持“不恢复独立 WebView 更新窗口”的产品决策。无头 API 自定义窗口路径已核实并记录，暂不自绘更新界面。 |
+| 自定义更新界面不影响安全校验 | 核实 `Find`/`Download`/`Install` 仍经核心清单签名、大小/SHA-256 与 macOS codesign/Team ID/Bundle ID/build 校验；界面与密钥无耦合。 |
+| `legacy_appcasts` 与 Sparkle 偏好迁移 | 默认 true 已满足历史升级；显式写入 `nsgo.yaml` 防误关；旧用户自动检查/下载偏好由 NSGo 首次启动迁移到自己的存储。 |
+| 混合 ML-DSA-65 + Ed25519 密钥 | 可选抗量子升级路径，非强制；会要求新密钥与过渡版本，当前不采用，步骤记录在 25。 |
+| 运行时 `updater.Configure`、多私钥 `NSGO_UPDATES_KEY`、镜像、发布渠道/分阶段推送、`nsgo sign updates`/`sign feed` | 当前单渠道、直接 GitHub 发布不需要；`Configure` 的多公钥能力作为未来密钥轮换方案保留，不提前引入配置。 |
+| 说明本地化与外部说明文件 | 当前 `scripts/release-notes.sh --mode appcast` 生成单个双语文件，`nsgo build` 在超过内联上限时写 `nsgo-update-notes-*.md` 并自动纳入清单；本轮上传该旁文件。后续若需真正分语言说明，再拆 `localized_notes`，不阻塞升级。 |
+
+### 全部 Go 依赖更新
+
+以 `go get github.com/nsgo-dev/nsgo@v0.7.0 golang.org/x/crypto@v0.62.0 github.com/ncruces/go-strftime@v1.2.2` 与 `go mod tidy` 更新：
+
+| 依赖 | 更新前 | 更新后 | 本项目相关变化 |
+| --- | --- | --- | --- |
+| `github.com/nsgo-dev/nsgo` | v0.6.0 | **v0.7.0** | 见上。 |
+| `golang.org/x/crypto` | v0.61.0 | **v0.62.0** | 直接依赖补丁升级，现有备份加密与测试通过。 |
+| `github.com/ncruces/go-strftime`（间接） | v1.2.1 | **v1.2.2** | 间接依赖补丁升级。 |
+
+其余直接依赖已是各自最新稳定版。`go list -m -u all` 仍列出 11 个非最新模块（`MoeForge/moego` alpha.3、`dlclark/regexp2/v2`、`dop251/goja` 伪版本、`google/jsonschema-go`、`google/pprof` 伪版本、`yuin/goldmark`、`zeebo/assert`、`golang.org/x/tools`、`modernc.org/ccgo/v4`、`modernc.org/gc/v2`、`modernc.org/gc/v3`），`go list -deps -test ./...` 对它们全部 0 命中；它们位于上游 build/test 边，不为它们新增根 require。
+
+### 文档同步
+
+- `cmd/ecopaste/nsgo.yaml`：保留 `updates.key`，注释说明迁移前不得轮换，新增 `legacy_appcasts: true`，更新本地化注释。
+- `.github/workflows/check.yml`、`.github/workflows/release.yml`：NSGo CLI 升级到 v0.7.0；发布上传 `nsgo-update.yaml`、`nsgo-update-notes-*.md`；新增 `SUPublicEDKey`、清单与 appcast 校验及 `nsgo publish preflight updates`。
+- `README.md`、`README.zh-CN.md`、`CONTRIBUTING.md`、`CONTRIBUTING.zh-CN.md`、`docs/platforms/macos.md`、`docs/nsgo-migration/README.md`、`04/05/09/10/11/15` 等当前状态文案已同步；`02/03/19` 保留历史记录并加注指向 07/25。
+- 新增 [25-updater-signing-migration.md](./25-updater-signing-migration.md)，记录密钥兼容、历史升级、跨平台证书、自定义界面与密钥轮换方案。
 
 ## 2026-12-12 · NSGo v0.6.0 与全部 Go 依赖升级
 

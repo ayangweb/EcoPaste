@@ -15,7 +15,7 @@
 - macOS 13 Ventura 或更高版本。
 - Xcode Command Line Tools（`xcode-select --install`）。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
-- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.6.0**。
+- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.7.0**。
 - Task（go-task），当前为 **v3.55.0**。
 - 不使用 CGO：所有命令都在 `CGO_ENABLED=0` 下运行。
 
@@ -25,7 +25,7 @@
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
 go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
 task help        # 查看全部任务
@@ -56,7 +56,7 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 | `internal/storage/` | 数据根、图片与图标存储 |
 | `internal/keystroke/` | 粘贴注入 |
 | `internal/menu/`、`internal/tray/`、`internal/shortcut/` | 菜单、状态栏菜单项、全局快捷键 |
-| `internal/update/` | Sparkle 更新接入 |
+| `internal/update/` | NSGo 内置更新入口 |
 | `internal/i18n/` | 中英文文案目录 |
 | `internal/boundedcache/` | 内存有界缓存 |
 | `internal/logging/`、`internal/permission/` | 日志与隐私权限 |
@@ -113,7 +113,7 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 - 改 schema 时同步检查所有 `SELECT`、`INSERT`、`UPDATE`、`bind` 与测试结构体。
 - 已发布契约保持稳定：`content_hash = blake3("<kind>:<content>")`；`updated_at` 表示最近一次复用，备注、收藏、置顶和分组更新不得刷新；图片文件名 `<digest>.png`，位于 `origin/<digest[:2]>/`。
 - 日志、崩溃报告和测试快照中不得出现剪贴板正文、密码、Token 或私钥；敏感内容识别与脱敏逻辑必须可测试。
-- 备份密码、Sparkle 私钥和签名证书不进入仓库、CI 日志或测试夹具。
+- 备份密码、更新签名私钥（`NSGO_UPDATES_KEY`）和签名证书不进入仓库、CI 日志或测试夹具。
 
 ## 检查
 
@@ -173,7 +173,7 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
    - 构建 Apple Silicon 与 Intel 两个架构的 DMG；
-   - 用 `NSGO_UPDATES_KEY` 签名 appcast，并由两份 Changelog 生成发布说明；
+   - 用 `NSGO_UPDATES_KEY` 签名 `nsgo-update.yaml` 与旧版 Sparkle appcast，由两份 Changelog 生成发布说明并运行更新预检；
    - 创建 GitHub Release，下载区只列出实际构建的架构。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
 

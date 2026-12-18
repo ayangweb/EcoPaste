@@ -31,7 +31,7 @@
 | 备份 | 标准库 ZIP、x/crypto 加密与应用容器契约，无原生 UI 依赖 | 保留通用格式和流程，文件选择器/密码输入留原生层 |
 | 日志与缓存 | slog/lumberjack、异步队列、保留策略、有界缓存 | 已复用成熟库；其余为产品策略和资源所有权，不为减少行数替换 |
 | 国际化 | NSGo locale/catalog + 本地嵌套 JSON 文案目录 | 已复用成熟方案，不引入额外翻译库 |
-| 菜单/托盘/主题/更新 | 已接入 NSGo desktop/core 服务，macOS 更新由 Sparkle 负责 | 保留当前接入；平台自己的菜单角色、图标与更新 UI 不提前泛化 |
+| 菜单/托盘/主题/更新 | 已接入 NSGo desktop/core 服务；v0.7.0 起由 NSGo 内置更新器负责，旧版 Sparkle appcast 仅作历史兼容 | 保留当前接入；平台自己的菜单角色与图标不提前泛化 |
 | 面板/预览/设置 UI | NSGo 窗口壳 + NSPanel、NSTableView、NSPopover、原生控件、统一 Transition | 保留 macOS 原生渲染；未来 renderer 复用业务和数据契约，不共享 AppKit 视图 |
 | 权限、粘贴注入 | AX/FDA/TCC、CGEvent Command-V | 保留 macOS 特性；即时权限复核与输入注入之间不插入异步查询 |
 | 复制与粘贴音效 | NSGo `audio`、AppKit 文件选择器 | 应用层负责异步解码调度和播放时机，存储层校验文件并管理导入副本。见 [音效记录](./23-clipboard-sounds.md) |
@@ -86,7 +86,7 @@
 - 原生对话框与文件面板：`NSAlert` accessory、`NSSecureTextField`、`NSOpenPanel`/`NSSavePanel` 的同步调用和面板层级属于 macOS 原生体验。
 - 应用发现与图标：`NSWorkspace`/`NSRunningApplication` 的枚举、bundle 解析和图标栅格化是平台能力；公共的 `sourceapp.AppInfo` 只是数据契约。
 - 单实例与打包身份：当前 `flock` + `SIGUSR1` 仅 macOS 使用，`.app/Contents/MacOS` 与 bundle ID 决定 dev/prod 数据根；未来平台需要各自的单实例与打包事实，不提前抽象。
-- 托盘、菜单、主题和更新：已使用 NSGo 的跨平台 desktop/core 服务；Sparkle/appcast 和平台菜单角色继续由平台集成负责。
+- 托盘、菜单、主题和更新：已使用 NSGo 的跨平台 desktop/core 服务；v0.7.0 内置更新器接管更新流程，平台层只保留菜单角色，历史升级兼容见 [25-updater-signing-migration.md](./25-updater-signing-migration.md)。
 - 设置值编码（保留时长字符串、排序/删除枚举）与文件条目摘要目前只有 app 一个消费者，且依赖本地化文案；先留在 app 编排层，等 Windows/Linux 设置页或列表真正复用同一套 view model 时再按消费方接口提取，避免为单一消费者预建包。
 - 设置页的 14 组选项文案与取值目录目前只有 macOS 设置页一个消费者，且与 AppKit 控件构建方式绑定；本轮只把可复用的相等/身份/变更行规则移入 `presentation`，不把整张选项表做成无第二消费方的“通用 schema”。等 Windows/Linux 设置页实际出现时，再按 renderer 需要的字段定义共享选项目录。
 

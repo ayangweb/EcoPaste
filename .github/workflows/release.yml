@@ -37,7 +37,7 @@ jobs:
         run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
       - name: Install NSGo
-        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
 
       - name: Verify
         run: task verify
@@ -67,22 +67,31 @@ jobs:
       - name: Report package sizes
         run: python3 scripts/measure-package-size.py cmd/ecopaste/build --output build/package-size.json
 
-      - name: Verify app localization
+      - name: Verify app localization and legacy update key
         run: |
+          key=$(awk '/^  key:/{gsub(/"/, "", $2); print $2}' cmd/ecopaste/nsgo.yaml)
+          test -n "$key" || { echo "Missing updates.key in nsgo.yaml"; exit 1; }
           for arch in arm64 x64; do
             app="$(find cmd/ecopaste/build -maxdepth 2 -type d -path "*macos_${arch}/EcoPaste.app" -print -quit)"
             test -n "$app" || { echo "EcoPaste.app was not built for macos_${arch}"; exit 1; }
             test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleAllowMixedLocalizations' "$app/Contents/Info.plist")" = true
+            test "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist")" = "$key" || {
+              echo "SUPublicEDKey for macos_${arch} does not match updates.key"
+              exit 1
+            }
           done
 
-      - name: Verify appcast
+      - name: Verify update manifest and legacy appcasts
         run: |
+          releases="cmd/ecopaste/build/releases"
+          test -f "$releases/nsgo-update.yaml" || { echo "Missing nsgo-update.yaml"; exit 1; }
           for arch in arm64 x64; do
-            appcast="cmd/ecopaste/build/releases/appcast-macos_${arch}.xml"
+            appcast="$releases/appcast-macos_${arch}.xml"
             test -f "$appcast" || { echo "Missing appcast for macos_${arch}"; exit 1; }
             grep -q "sparkle:edSignature" "$appcast"
           done
-          ls -lh cmd/ecopaste/build/releases
+          nsgo publish preflight updates cmd/ecopaste
+          ls -lh "$releases"
 
       - name: Generate release notes
         run: scripts/release-notes.sh --tag "$TAG" --mode github --assets-dir cmd/ecopaste/build/releases --output release-body.md
@@ -96,6 +105,7 @@ jobs:
             assets+=("$file")
           done < <(find cmd/ecopaste/build/releases -maxdepth 1 -type f \
             \( -name '*.dmg' -o -name '*.sha256' -o -name 'appcast-*.xml' \
+               -o -name 'nsgo-update.yaml' -o -name 'nsgo-update-notes-*.md' \
                -o -name 'install.sh' -o -name 'install.ps1' \) -print)
           assets+=("cmd/ecopaste/build/releases/homebrew/ecopaste.rb")
           if gh release view "$TAG" >/dev/null 2>&1; then
