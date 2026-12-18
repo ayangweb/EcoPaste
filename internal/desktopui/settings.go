@@ -400,7 +400,6 @@ func readOnlyBanner(output ui.Colors) core.Node {
 
 func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func(string)) core.Node {
 	colors := ui.ColorsOf(cx)
-	dark := cx.Env().Dark()
 	tabs := settingsTabs()
 	buttons := make([]core.Node, 0, len(tabs))
 	for _, tab := range tabs {
@@ -412,7 +411,7 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func
 		buttons = append(buttons, core.View{
 			TestID: "settings-tab-" + settingsTabID(tab),
 			StyleFunc: func() core.Style {
-				return settingsTabButtonStyle(selected.Get() == tab.id, colors, dark)
+				return settingsTabButtonStyle(selected.Get() == tab.id, colors, cx.Dark())
 			},
 			Role:      core.RoleTab,
 			LabelFunc: title,
@@ -423,7 +422,7 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func
 				}
 			},
 			Children: []core.Node{
-				settingsTabIcon(tab, selected, colors),
+				settingsTabIcon(tab, selected),
 				core.Text{
 					ContentFunc: title,
 					StyleFunc: func() core.Style {
@@ -442,10 +441,10 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func
 			AlignItems:     core.AlignCenter,
 			JustifyContent: core.JustifyCenter,
 			Borders:        core.Edges{Bottom: 1},
-			BorderColor:    colors.Line(),
 			FlexShrink:     core.NoShrink,
 		},
-		Children: buttons,
+		StyleFunc: func() core.Style { return core.Style{BorderColor: colors.Line()} },
+		Children:  buttons,
 	}
 }
 
@@ -470,38 +469,41 @@ func settingsTabTextStyle(active bool, colors ui.Colors) core.Style {
 	}
 }
 
-func settingsTabIcon(tab settingsTab, selected *core.Signal[string], colors ui.Colors) core.Node {
-	active := func() bool { return selected.Get() == tab.id }
-	return core.View{
-		Style: core.Style{Position: core.Relative, Width: core.Pt(32), Height: core.Pt(32)},
-		Children: []core.Node{
-			core.View{
-				StyleFunc: func() core.Style {
-					style := settingsTabIconLayerStyle()
-					if active() {
-						style.Opacity = core.Alpha(0)
-					} else {
-						style.Opacity = core.Alpha(1)
-					}
-					return style
+func settingsTabIcon(tab settingsTab, selected *core.Signal[string]) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		colors := ui.ColorsOf(cx)
+		active := func() bool { return selected.Get() == tab.id }
+		return core.View{
+			Style: core.Style{Position: core.Relative, Width: core.Pt(32), Height: core.Pt(32)},
+			Children: []core.Node{
+				core.View{
+					StyleFunc: func() core.Style {
+						style := settingsTabIconLayerStyle()
+						if active() {
+							style.Opacity = core.Alpha(0)
+						} else {
+							style.Opacity = core.Alpha(1)
+						}
+						return style
+					},
+					Children: []core.Node{
+						kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(false, colors), Hovered: active},
+					},
 				},
-				Children: []core.Node{
-					kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(false, colors), Hovered: active},
+				core.Show{
+					When: active,
+					Then: func(*core.Scope) core.Node {
+						return core.View{
+							Style: settingsTabIconLayerStyle(),
+							Children: []core.Node{
+								kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(true, colors), Hovered: func() bool { return true }},
+							},
+						}
+					},
 				},
 			},
-			core.Show{
-				When: active,
-				Then: func(*core.Scope) core.Node {
-					return core.View{
-						Style: settingsTabIconLayerStyle(),
-						Children: []core.Node{
-							kubai.Icon{Symbol: tab.icon(), Size: 22, Color: settingsTabIconColor(true, colors), Hovered: func() bool { return true }},
-						},
-					}
-				},
-			},
-		},
-	}
+		}
+	})
 }
 
 func settingsTabIconLayerStyle() core.Style {

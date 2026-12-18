@@ -158,7 +158,7 @@ const (
 )
 
 type pillButtonSpec struct {
-	icon     func(core.Color) core.Node
+	icon     func(func() core.Color) core.Node
 	text     func() string
 	testID   string
 	variant  pillVariant
@@ -167,51 +167,61 @@ type pillButtonSpec struct {
 	onPress  func()
 }
 
-func functionalPillIcon(icon functionalIcon) func(core.Color) core.Node {
-	return func(color core.Color) core.Node {
-		return ui.IconOf(icon, panelPillIconSize, func() core.Color { return color })
+func functionalPillIcon(icon functionalIcon) func(func() core.Color) core.Node {
+	return func(color func() core.Color) core.Node {
+		return ui.IconOf(icon, panelPillIconSize, color)
 	}
+}
+
+type pillTokens struct {
+	fg, rest, hover, pressed, border core.Color
+}
+
+func pillTokensFor(spec pillButtonSpec, colors ui.Colors) pillTokens {
+	var tokens pillTokens
+	switch spec.variant {
+	case pillAccent:
+		tokens.fg = colors.Accent()
+		tokens.rest = ui.Alpha(colors.Accent(), 0.12)
+		tokens.hover = ui.Alpha(colors.Accent(), 0.18)
+		tokens.pressed = ui.Alpha(colors.Accent(), 0.24)
+	case pillDanger:
+		tokens.fg = colors.Danger()
+		tokens.rest = ui.Alpha(colors.Danger(), 0.09)
+		tokens.hover = ui.Alpha(colors.Danger(), 0.15)
+		tokens.pressed = ui.Alpha(colors.Danger(), 0.22)
+	case pillBordered:
+		tokens.fg = colors.Text()
+		tokens.rest = colors.Raised()
+		tokens.hover = colors.Hover()
+		tokens.pressed = colors.Pressed()
+		tokens.border = colors.Border()
+	default:
+		tokens.fg = colors.Muted()
+		tokens.hover = ui.Alpha(colors.Text(), 0.07)
+		tokens.pressed = ui.Alpha(colors.Text(), 0.12)
+	}
+	if spec.selected != nil && spec.selected() && (spec.variant == pillGhost || spec.variant == pillBordered) {
+		tokens.fg = colors.Accent()
+		tokens.rest = ui.Alpha(colors.Accent(), 0.13)
+		tokens.hover = ui.Alpha(colors.Accent(), 0.19)
+		tokens.pressed = ui.Alpha(colors.Accent(), 0.25)
+	}
+	return tokens
 }
 
 func pillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
-	var fg, rest, hover, pressed, border core.Color
-	switch spec.variant {
-	case pillAccent:
-		fg = colors.Accent()
-		rest = ui.Alpha(colors.Accent(), 0.12)
-		hover = ui.Alpha(colors.Accent(), 0.18)
-		pressed = ui.Alpha(colors.Accent(), 0.24)
-	case pillDanger:
-		fg = colors.Danger()
-		rest = ui.Alpha(colors.Danger(), 0.09)
-		hover = ui.Alpha(colors.Danger(), 0.15)
-		pressed = ui.Alpha(colors.Danger(), 0.22)
-	case pillBordered:
-		fg = colors.Text()
-		rest = colors.Raised()
-		hover = colors.Hover()
-		pressed = colors.Pressed()
-		border = colors.Border()
-	default:
-		fg = colors.Muted()
-		hover = ui.Alpha(colors.Text(), 0.07)
-		pressed = ui.Alpha(colors.Text(), 0.12)
-	}
-	if spec.selected != nil && spec.selected() && (spec.variant == pillGhost || spec.variant == pillBordered) {
-		fg = colors.Accent()
-		rest = ui.Alpha(colors.Accent(), 0.13)
-		hover = ui.Alpha(colors.Accent(), 0.19)
-		pressed = ui.Alpha(colors.Accent(), 0.25)
-	}
+	current := func() pillTokens { return pillTokensFor(spec, colors) }
 	var children []core.Node
 	if spec.icon != nil {
-		children = append(children, spec.icon(fg))
+		children = append(children, spec.icon(func() core.Color { return current().fg }))
 	}
 	children = append(children, core.Text{
 		ContentFunc: spec.text,
 		MaxLines:    1,
-		Style:       core.Style{Color: fg, FontSize: 12, FontWeight: ui.Medium},
+		Style:       core.Style{FontSize: 12, FontWeight: ui.Medium},
+		StyleFunc:   func() core.Style { return core.Style{Color: current().fg} },
 	})
 	return base.Button{
 		LabelFunc: spec.text,
@@ -229,7 +239,6 @@ func pillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 			CornerRadius:   8,
 			BorderCurve:    core.BorderCurveContinuous,
 			BorderWidth:    borderWidthFor(spec.variant),
-			BorderColor:    border,
 			Direction:      core.Row,
 			AlignItems:     core.AlignCenter,
 			JustifyContent: core.JustifyCenter,
@@ -238,10 +247,12 @@ func pillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 			Disabled:       &core.Style{Opacity: core.Alpha(0.4)},
 		},
 		StyleFunc: func() core.Style {
+			tokens := current()
 			return core.Style{
-				Background: rest,
-				Hover:      &core.Style{Background: hover},
-				Pressed:    &core.Style{Background: pressed},
+				BorderColor: tokens.border,
+				Background:  tokens.rest,
+				Hover:       &core.Style{Background: tokens.hover},
+				Pressed:     &core.Style{Background: tokens.pressed},
 			}
 		},
 		Children: children,

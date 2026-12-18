@@ -314,7 +314,8 @@ func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 	rows := make([]core.Node, 0, len(items)+1)
 	rows = append(rows, core.Text{
 		ContentFunc: func() string { return i18n.T(i18n.PanelShortcutsTitle) },
-		Style:       core.Style{FontSize: 13, FontWeight: ui.Semibold, Color: colors.Text(), Margin: core.Edges{Bottom: 4}},
+		Style:       core.Style{FontSize: 13, FontWeight: ui.Semibold, Margin: core.Edges{Bottom: 4}},
+		StyleFunc:   func() core.Style { return core.Style{Color: colors.Text()} },
 	})
 	for _, item := range items {
 		item := item
@@ -325,14 +326,16 @@ func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 					Content:  item.label,
 					MaxLines: 1,
 					Style: core.Style{
-						FontSize: 12, Color: colors.Text(),
+						FontSize: 12,
 						FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
 					},
+					StyleFunc: func() core.Style { return core.Style{Color: colors.Text()} },
 				},
 				core.Text{
-					Content:  item.keys,
-					MaxLines: 1,
-					Style:    core.Style{FontSize: 11.5, Color: colors.Muted(), FlexShrink: core.NoShrink},
+					Content:   item.keys,
+					MaxLines:  1,
+					Style:     core.Style{FontSize: 11.5, FlexShrink: core.NoShrink},
+					StyleFunc: func() core.Style { return core.Style{Color: colors.Muted()} },
 				},
 			},
 		})

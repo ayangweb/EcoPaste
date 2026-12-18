@@ -331,13 +331,15 @@ func backupPasswordDialog(state *settingsState, output ui.Colors) core.Node {
 		},
 		Children: []core.Node{
 			core.Text{
-				Content: i18n.T(i18n.BackupPasswordTitle),
-				Style:   core.Style{Color: output.Text(), FontSize: 15, FontWeight: ui.Semibold},
+				Content:   i18n.T(i18n.BackupPasswordTitle),
+				Style:     core.Style{FontSize: 15, FontWeight: ui.Semibold},
+				StyleFunc: func() core.Style { return core.Style{Color: output.Text()} },
 			},
 			core.Text{
-				Content:  i18n.T(i18n.BackupPasswordBody),
-				MaxLines: 3,
-				Style:    core.Style{Color: output.Muted(), FontSize: 12, LineHeight: 17},
+				Content:   i18n.T(i18n.BackupPasswordBody),
+				MaxLines:  3,
+				Style:     core.Style{FontSize: 12, LineHeight: 17},
+				StyleFunc: func() core.Style { return core.Style{Color: output.Muted()} },
 			},
 			ui.Input{
 				Value:       state.backupPasswordValue.Get,
@@ -353,8 +355,8 @@ func backupPasswordDialog(state *settingsState, output ui.Colors) core.Node {
 					Padding:      core.Edges{Left: 10, Right: 10},
 					CornerRadius: 8,
 					BorderCurve:  core.BorderCurveContinuous,
-					Background:   output.Field(),
 				},
+				StyleFunc: func() core.Style { return core.Style{Background: output.Field()} },
 			},
 			core.View{
 				Style: core.Style{Direction: core.Row, JustifyContent: core.JustifyEnd, Gap: 8},

@@ -265,8 +265,9 @@ func panelGroupPopover(cx *core.Scope, state *panelState) core.Node {
 					}
 					return i18n.T(i18n.GroupNewTitle)
 				},
-				MaxLines: 1,
-				Style:    core.Style{FontSize: 13, FontWeight: ui.Semibold, Color: colors.Text()},
+				MaxLines:  1,
+				Style:     core.Style{FontSize: 13, FontWeight: ui.Semibold},
+				StyleFunc: func() core.Style { return core.Style{Color: colors.Text()} },
 			},
 			ui.Input{
 				Value:       state.groupPromptName.Get,
@@ -280,8 +281,8 @@ func panelGroupPopover(cx *core.Scope, state *panelState) core.Node {
 					Padding:      core.Edges{Left: 10, Right: 10},
 					CornerRadius: 8,
 					BorderCurve:  core.BorderCurveContinuous,
-					Background:   colors.Field(),
 				},
+				StyleFunc: func() core.Style { return core.Style{Background: colors.Field()} },
 			},
 		},
 	}
