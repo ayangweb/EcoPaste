@@ -3,6 +3,7 @@ package desktopui
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -13,6 +14,13 @@ const (
 	aboutInfoRowSize core.Points = 50
 	aboutRowIconSize core.Points = 16
 	aboutRowInset    core.Points = 16
+	// aboutLink buttons mirror macOS settingsButtonLink: 13pt accent text in a
+	// 24pt row, with no fill in any state; the pointer blends the accent 16%
+	// toward white and a press blends it 12% toward black.
+	aboutLinkPaddingY core.Points = 3
+	aboutLinkPaddingX core.Points = 8
+	aboutLinkHover    float32     = 0.16
+	aboutLinkPressed  float32     = 0.12
 )
 
 var (
@@ -23,7 +31,7 @@ var (
 	aboutLogsTint        = core.RGB(0xA2845E)
 )
 
-func aboutSettings(state *settingsState, model Model, output ui.Colors, dark bool, disabled func() bool) core.Node {
+func aboutSettings(cx *core.Scope, state *settingsState, model Model, output ui.Colors, dark bool, disabled func() bool) core.Node {
 	hero := core.View{
 		Style: core.Style{Direction: core.Column, AlignItems: core.AlignCenter, Gap: 8},
 		Children: []core.Node{
@@ -43,7 +51,7 @@ func aboutSettings(state *settingsState, model Model, output ui.Colors, dark boo
 		StyleFunc: func() core.Style {
 			return core.Style{Background: ui.Alpha(output.Text(), 0.045)}
 		},
-		Children: aboutInfoRows(state, model, output, disabled),
+		Children: aboutInfoRows(cx, state, model, output, disabled),
 	}
 	return core.View{
 		TestID: "settings-about",
@@ -82,21 +90,16 @@ func aboutHeroIcon(model Model, dark bool) core.Node {
 	}
 }
 
-func aboutInfoRows(state *settingsState, model Model, output ui.Colors, disabled func() bool) []core.Node {
+func aboutInfoRows(cx *core.Scope, state *settingsState, model Model, output ui.Colors, disabled func() bool) []core.Node {
 	version := model.Version
 	if version == "" {
 		version = i18n.T(i18n.SettingsDevBuild)
 	}
-	updateButton := aboutActionButton(ui.Button{
-		Text:      i18n.T(i18n.SettingsUpdateCheck),
-		Label:     i18n.T(i18n.SettingsUpdateCheck),
-		TextStyle: core.Style{Color: output.Accent()},
-		Disabled:  disabled,
-		TestID:    "settings-about-update",
-		OnPress: func() {
+	updateButton := aboutActionButton(cx, output,
+		i18n.T(i18n.SettingsUpdateCheck), i18n.T(i18n.SettingsUpdateCheck), "settings-about-update", disabled,
+		func() {
 			state.runAboutAction("update.check", func() error { return state.model.CheckForUpdates() }, "")
-		},
-	})
+		})
 	versionRow := aboutRow(output, kubai.Tag(), aboutVersionTint, i18n.T(i18n.SettingsAboutVersion),
 		core.View{
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10},
@@ -108,16 +111,16 @@ func aboutInfoRows(state *settingsState, model Model, output ui.Colors, disabled
 				aboutTooltip(i18n.T(i18n.SettingsUpdateIntro), updateButton),
 			},
 		})
-	sourceRow := aboutRow(output, kubai.Link(), aboutSourceTint, i18n.T(i18n.SettingsAboutSource), aboutRowAction(state, output, disabled,
+	sourceRow := aboutRow(output, kubai.Link(), aboutSourceTint, i18n.T(i18n.SettingsAboutSource), aboutRowAction(cx, state, output, disabled,
 		"GitHub ↗", i18n.T(i18n.SettingsAboutSourceA11y), i18n.T(i18n.SettingsAboutSourceA11y), "settings-about-source",
 		func() error { return state.model.OpenSource() }))
-	feedbackRow := aboutRow(output, kubai.MessageSquare(), aboutFeedbackTint, i18n.T(i18n.SettingsAboutFeedback), aboutRowAction(state, output, disabled,
+	feedbackRow := aboutRow(output, kubai.MessageSquare(), aboutFeedbackTint, i18n.T(i18n.SettingsAboutFeedback), aboutRowAction(cx, state, output, disabled,
 		"GitHub Issues ↗", i18n.T(i18n.SettingsAboutFeedbackA11y), i18n.T(i18n.SettingsAboutFeedbackA11y), "settings-about-feedback",
 		func() error { return state.model.OpenIssues() }))
-	diagnosticsRow := aboutRow(output, kubai.HeartPulse(), aboutDiagnosticsTint, i18n.T(i18n.SettingsAboutDiagnostics), aboutRowAction(state, output, disabled,
+	diagnosticsRow := aboutRow(output, kubai.HeartPulse(), aboutDiagnosticsTint, i18n.T(i18n.SettingsAboutDiagnostics), aboutRowAction(cx, state, output, disabled,
 		i18n.T(i18n.MenuCopy), i18n.T(i18n.SettingsAboutDiagnostics), i18n.T(i18n.SettingsAboutDiagnosticsHelpWindows), "settings-about-diagnostics",
 		func() error { return state.model.CopyDiagnostics() }))
-	logsRow := aboutRow(output, kubai.FolderOpen(), aboutLogsTint, i18n.T(i18n.SettingsAboutLogs), aboutRowAction(state, output, disabled,
+	logsRow := aboutRow(output, kubai.FolderOpen(), aboutLogsTint, i18n.T(i18n.SettingsAboutLogs), aboutRowAction(cx, state, output, disabled,
 		i18n.T(i18n.SettingsOpen), i18n.T(i18n.SettingsAboutLogs), i18n.T(i18n.SettingsAboutLogsHelpWindows), "settings-about-logs",
 		func() error { return state.model.OpenLogs() }))
 	rows := []core.Node{versionRow, sourceRow, feedbackRow, diagnosticsRow, logsRow}
@@ -166,29 +169,47 @@ func aboutSeparator(output ui.Colors) core.Node {
 	}
 }
 
-func aboutRowAction(state *settingsState, output ui.Colors, disabled func() bool, text, label, help, testID string, action func() error) core.Node {
-	button := aboutActionButton(ui.Button{
-		Text:      text,
-		Label:     label,
-		TextStyle: core.Style{Color: output.Accent()},
-		Disabled:  disabled,
-		TestID:    testID,
-		OnPress: func() {
-			success := ""
-			if testID == "settings-about-diagnostics" {
-				success = i18n.T(i18n.SettingsCopied)
-			}
-			state.runAboutAction(testID, action, success)
-		},
+func aboutRowAction(cx *core.Scope, state *settingsState, output ui.Colors, disabled func() bool, text, label, help, testID string, action func() error) core.Node {
+	button := aboutActionButton(cx, output, text, label, testID, disabled, func() {
+		success := ""
+		if testID == "settings-about-diagnostics" {
+			success = i18n.T(i18n.SettingsCopied)
+		}
+		state.runAboutAction(testID, action, success)
 	})
 	return aboutTooltip(help, button)
 }
 
-func aboutActionButton(button ui.Button) ui.Button {
-	button.Variant = ui.ButtonGhost
-	button.Size = ui.SizeSmall
-	button.Style = core.Style{Padding: core.Symmetric(5, 8)}
-	return button
+// aboutActionButton mirrors the macOS settingsButtonLink variant: accent text
+// with no fill at rest, under the pointer or while pressed. Hovering lightens
+// the accent toward white and a press darkens it toward black.
+func aboutActionButton(cx *core.Scope, output ui.Colors, text, label, testID string, disabled func() bool, onPress func()) base.Button {
+	return base.Button{
+		Label:    label,
+		TestID:   testID,
+		Disabled: disabled,
+		OnPress:  func(core.PressEvent) { onPress() },
+		Style: core.Style{
+			Direction:      core.Row,
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifyCenter,
+			Padding:        core.Symmetric(aboutLinkPaddingY, aboutLinkPaddingX),
+			CornerRadius:   ui.RadiusSmall,
+			Disabled:       &core.Style{Opacity: core.Alpha(0.4)},
+		},
+		StyleFunc: func() core.Style {
+			accent := output.Accent()
+			return core.Style{
+				Color:        accent,
+				Hover:        &core.Style{Color: ui.Mix(accent, ui.White(1), aboutLinkHover)},
+				Active:       &core.Style{Color: ui.Mix(accent, ui.Black(1), aboutLinkPressed)},
+				FocusVisible: ui.FocusRing(cx, 2),
+			}
+		},
+		Children: []core.Node{
+			core.Text{Content: text, Style: ui.TypeBody},
+		},
+	}
 }
 
 func aboutTooltip(help string, trigger core.Node) core.Node {

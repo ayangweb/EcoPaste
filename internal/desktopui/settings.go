@@ -336,7 +336,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			case "data":
 				children = append(children, dataSettings(cx, state, values, output, disabled, apply)...)
 			case "about":
-				children = append(children, aboutSettings(state, model, output, dark, disabled))
+				children = append(children, aboutSettings(cx, state, model, output, dark, disabled))
 			}
 			return core.View{
 				Style:    core.Style{Width: core.Pct(100), MaxWidth: core.Pt(480), Gap: 24, Padding: core.Edges{Left: 28, Right: 28, Top: 20, Bottom: 28}, AlignSelf: core.AlignCenter},
