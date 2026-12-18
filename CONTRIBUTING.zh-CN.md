@@ -159,8 +159,10 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 
 `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像。两者必须逐版本、逐章节、逐条目对应。
 
-- 条目来自真实提交：英文使用提交标题，中文做对应翻译，两边都保留短哈希与完整链接。
-- 只记录 `feat`、`fix`、`perf`、`revert`；`docs`、`chore`、`test` 与纯内部重构不进入 Changelog。
+- Changelog 面向最终用户，不是开发流水账。只记录具备独立用户价值的重要功能与平台支持更新；问题修复、UI 调整与内部细节优化不单独成条。
+- 常规条目来自真实提交或 PR：英文以简洁的用户视角描述结果，中文做对应翻译，两边都保留短哈希与完整链接；平台级汇总条目可以概括多个提交并链接到跟踪 PR，不要求逐条对应单个提交。
+- 只记录达到用户价值门槛的 `feat`、`fix`、`perf`、`revert`；`docs`、`chore`、`test`、纯内部重构与分支内逐项迭代不进入 Changelog。
+- `feat/cross-platform-adaptation` 分支合并前以「支持 Windows 平台」为统一更新主题，只保留一条简洁的汇总条目；日常修复、UI 对齐与细节优化记录在提交信息、PR 描述与 `docs/nsgo-migration/25-cross-platform-adaptation.md`。合并 `master` 带入的其他独立 PR 条目必须原样保留。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 - 打完标签前版本状态保持 `Unreleased` / `未发布`；发布时在两边同时改成实际日期。
 - 改完任一文件后运行 `task changelog`。
@@ -187,7 +189,7 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 - [ ] 新增或修改的文案同时存在于 `zh-CN.json` 与 `en-US.json`。
 - [ ] 新增设置字段已端到端接通：模型、默认值、校验、UI 控件、分类与测试。
 - [ ] 受影响的路径已在真机手动验证，未覆盖的路径已明确说明。
-- [ ] 用户可见改动同步更新两份 Changelog，且同步脚本通过。
+- [ ] 具备独立用户价值的重要功能或平台支持更新同步更新两份 Changelog，且同步脚本通过。
 - [ ] diff 中没有剪贴板正文、密钥、构建产物、日志或本地数据。
 
 ## 许可证与第三方资源
