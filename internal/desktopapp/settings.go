@@ -119,8 +119,6 @@ func (s *desktopSettings) CheckForUpdates() (desktopui.UpdateCheck, error) {
 	return s.checkUpdates()
 }
 
-func (s *desktopSettings) OpenDownload(target string) error { return s.openAboutLink(target) }
-
 func (s *desktopSettings) CopyDiagnostics() error {
 	if s.copyDiagnostics == nil {
 		return i18n.Error(i18n.SettingsCopyFailed)

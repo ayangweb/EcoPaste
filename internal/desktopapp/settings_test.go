@@ -243,7 +243,6 @@ func TestDesktopSettingsAboutActions(t *testing.T) {
 		{i18n.OpenLogsFailed, config.OpenLogs},
 		{i18n.ErrorOpenLink, config.OpenSource},
 		{i18n.ErrorOpenLink, config.OpenIssues},
-		{i18n.ErrorOpenLink, func() error { return config.OpenDownload(sourceURL) }},
 	}
 	for _, action := range actions {
 		if err := action.call(); err == nil || err.Error() != i18n.T(action.key) {
@@ -268,13 +267,10 @@ func TestDesktopSettingsAboutActions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := config.OpenDownload(sourceURL); err != nil {
-		t.Fatal(err)
-	}
 	if updates != 1 || diagnostics != 1 || logs != 1 {
 		t.Fatalf("about callbacks = update %d, diagnostics %d, logs %d", updates, diagnostics, logs)
 	}
-	if len(links) != 3 || links[0] != sourceURL || links[1] != issuesURL || links[2] != sourceURL {
-		t.Fatalf("opened links = %v, want %q, %q and %q", links, sourceURL, issuesURL, sourceURL)
+	if len(links) != 2 || links[0] != sourceURL || links[1] != issuesURL {
+		t.Fatalf("opened links = %v, want %q and %q", links, sourceURL, issuesURL)
 	}
 }

@@ -200,10 +200,12 @@ func newPlatformRunner() (*runner, error) {
 		desktopShell.paused = runtime.watcher.Paused
 		desktopShell.onTogglePause = func() { runtime.watcher.SetPaused(!runtime.watcher.Paused()) }
 		desktopShell.onCheckUpdates = func() {
-			navigate(desktopui.PageSettings)
-			if current.requestUpdate != nil {
-				current.requestUpdate()
-			}
+			checkWindowsUpdatesFromShell(app, func() {
+				navigate(desktopui.PageSettings)
+				if current.requestUpdate != nil {
+					current.requestUpdate()
+				}
+			})
 		}
 		desktopShell.onRestart = func() { desktop.Restart(app) }
 		desktopShell.wakeBlocked = func() bool {

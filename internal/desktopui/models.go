@@ -33,16 +33,11 @@ type HistoryModel interface {
 	Updates() <-chan struct{}
 }
 
-// UpdateCheck is the outcome of a manual update check. Development marks a
-// build with no updater to ask, Handled that the platform updater showed its
-// own update window; otherwise Current names the running version and Version
-// and URL describe a newer release when one exists.
+// UpdateCheck is what the settings window still has to report after asking the
+// platform updater: production updaters present the check in their own
+// windows, while Development marks a build with no updater to ask.
 type UpdateCheck struct {
 	Development bool
-	Handled     bool
-	Current     string
-	Version     string
-	URL         string
 }
 
 // SettingsModel reads and writes the persisted settings.
@@ -53,7 +48,6 @@ type SettingsModel interface {
 	ChangeDataDir(parent string) error
 	RestoreDefaultDataDir() error
 	CheckForUpdates() (UpdateCheck, error)
-	OpenDownload(target string) error
 	CopyDiagnostics() error
 	OpenLogs() error
 	OpenSource() error

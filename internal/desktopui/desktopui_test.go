@@ -332,8 +332,6 @@ type fakeSettings struct {
 	updateResult     UpdateCheck
 	updateErr        error
 	updateFn         func() (UpdateCheck, error)
-	downloadCalls    []string
-	downloadErr      error
 	applyFn          func(path string, value any)
 	applyErr         error
 	loadCalls        atomic.Int32
@@ -410,11 +408,6 @@ func (f *fakeSettings) CheckForUpdates() (UpdateCheck, error) {
 		return f.updateFn()
 	}
 	return f.updateResult, f.updateErr
-}
-
-func (f *fakeSettings) OpenDownload(target string) error {
-	f.downloadCalls = append(f.downloadCalls, target)
-	return f.downloadErr
 }
 
 func (f *fakeSettings) CopyDiagnostics() error {

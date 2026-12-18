@@ -5,7 +5,6 @@ package desktopapp
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -107,8 +106,9 @@ func TestWindowsAboutPageRunsRealActions(t *testing.T) {
 			Version:  "2.0.0",
 		}))
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
-		nsgotest.Size(480, 900), nsgotest.PendingAlerts())
-	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{} }
+		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, NativePreferences: true}))
+	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Shown: true} }
 
 	app.WaitFor("id:settings-tab-about", 2*time.Second)
 	app.Press("id:settings-tab-about")
@@ -150,36 +150,14 @@ func TestWindowsAboutPageRunsRealActions(t *testing.T) {
 		t.Fatalf("diagnostics settings/history = %+v / %+v", report.Settings, report.History)
 	}
 
+	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Shown: true} }
 	app.Press("id:settings-about-update")
-	app.WaitFor("text:"+i18n.T(i18n.UpdateUpToDateTitle), 2*time.Second)
-	app.WaitFor("text:"+i18n.Tf(i18n.UpdateUpToDateBody, core.App().Version), 2*time.Second)
-
-	app.Update = func(bool) core.UpdateCheck {
-		return core.UpdateCheck{
-			Version: "2.1.0",
-			Current: "2.0.0",
-			URL:     "https://example.com/ecopaste/download",
-		}
-	}
-	app.Press("id:settings-about-update")
-	app.WaitFor("id:settings-update-dialog", 2*time.Second)
-	app.WaitFor("text:"+i18n.T(i18n.UpdateAvailableTitle), 2*time.Second)
-	app.WaitFor("text:"+i18n.Tf(i18n.UpdateAvailableBody, "2.1.0", "2.0.0"), 2*time.Second)
-	app.Press("id:settings-update-download")
-	app.WaitForGone("id:settings-update-dialog", 2*time.Second)
-	app.WaitUntil(2*time.Second, func() bool {
-		return len(app.OpenedURLs) == 3 && app.OpenedURLs[2] == "https://example.com/ecopaste/download"
-	})
-
-	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Err: errors.New("offline")} }
-	app.Press("id:settings-about-update")
-	app.WaitFor("text:"+i18n.T(i18n.UpdateCheckFailedTitle), 2*time.Second)
-	app.WaitFor("text:"+i18n.T(i18n.UpdateCheckFailedBody), 2*time.Second)
+	app.WaitUntil(2*time.Second, func() bool { return len(app.UpdateChecks) == 1 })
 	if len(app.Alerts()) != 0 {
-		t.Fatalf("update check opened native alerts: %+v", app.Alerts())
+		t.Fatalf("production update check opened alerts instead of WinSparkle's own window: %+v", app.Alerts())
 	}
-	if len(app.UpdateChecks) != 3 {
-		t.Fatalf("update checks = %d, want 3", len(app.UpdateChecks))
+	if app.Exists("id:settings-update-dialog") || app.Exists("id:settings-notice-update") {
+		t.Fatal("production update check showed custom in-window update UI")
 	}
 }
 
@@ -204,6 +182,69 @@ func TestWindowsAboutDevelopmentUpdateNotice(t *testing.T) {
 	}
 	if len(app.UpdateChecks) != 0 {
 		t.Fatalf("development build requested an update check: %v", app.UpdateChecks)
+	}
+}
+
+func TestWindowsAboutUpdateFallsBackToNSGoUpdaterAlert(t *testing.T) {
+	config := &desktopSettings{}
+	app := nsgotest.StartApp(t, func(scope *core.Scope) {
+		i18n.Bind(scope)
+		config.checkUpdates = func() (desktopui.UpdateCheck, error) { return checkWindowsUpdates(scope) }
+		nsgo.SetMainView(scope, desktopui.SettingsWindow(desktopui.Model{Settings: config}))
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
+		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, NativePreferences: true}))
+	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{} }
+
+	app.WaitFor("id:settings-tab-about", 2*time.Second)
+	app.Press("id:settings-tab-about")
+	app.WaitFor("id:settings-about-update", 2*time.Second)
+	app.Press("id:settings-about-update")
+	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 1 })
+	alert := app.Alerts()[0]
+	if alert.Title == "" || alert.Message == "" {
+		t.Fatalf("NSGo updater alert = %+v", alert)
+	}
+	app.Answer(0)
+	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 0 })
+	if len(app.UpdateChecks) != 1 {
+		t.Fatalf("update checks = %d, want 1", len(app.UpdateChecks))
+	}
+}
+
+func TestWindowsShellUpdateCheckUsesNSGoUpdaterOrOpensAbout(t *testing.T) {
+	var scope *core.Scope
+	app := nsgotest.StartApp(t, func(cx *core.Scope) {
+		scope = cx
+		i18n.Bind(cx)
+		nsgo.SetMainView(cx, desktopui.SettingsWindow(desktopui.Model{Settings: &desktopSettings{}}))
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
+		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, NativePreferences: true}))
+	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Shown: true} }
+	developmentShown := false
+	app.Post(func() { checkWindowsUpdatesFromShell(scope, func() { developmentShown = true }) })
+	app.WaitUntil(2*time.Second, func() bool { return len(app.UpdateChecks) == 1 })
+	if developmentShown {
+		t.Fatal("production shell check opened the development About page")
+	}
+	if len(app.Alerts()) != 0 {
+		t.Fatalf("production shell check opened alerts instead of WinSparkle's own window: %+v", app.Alerts())
+	}
+
+	var devScope *core.Scope
+	developmentApp := nsgotest.StartApp(t, func(cx *core.Scope) {
+		devScope = cx
+		i18n.Bind(cx)
+		nsgo.SetMainView(cx, desktopui.SettingsWindow(desktopui.Model{Settings: &desktopSettings{}}))
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
+		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterDevelopment}))
+	opened := false
+	developmentApp.Post(func() { checkWindowsUpdatesFromShell(devScope, func() { opened = true }) })
+	developmentApp.WaitUntil(2*time.Second, func() bool { return opened })
+	if len(developmentApp.UpdateChecks) != 0 {
+		t.Fatalf("development shell check requested an updater check: %v", developmentApp.UpdateChecks)
 	}
 }
 
