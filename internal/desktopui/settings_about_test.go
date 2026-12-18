@@ -60,8 +60,11 @@ func TestSettingsAboutHeroCardAndActions(t *testing.T) {
 	settingsModel.aboutErr = errors.New("about action failed")
 	app.Press("id:settings-about-logs")
 	app.WaitFor("text:about action failed", 2*time.Second)
-	if app.Exists("id:settings-about-notice") {
+	if app.Exists("text:" + i18n.T(i18n.SettingsCopied)) {
 		t.Fatal("stale success notice stayed visible after an action failed")
+	}
+	if toast := app.Find("id:" + settingsAboutNoticeID); toast.Props.Role != core.RoleAlert {
+		t.Fatalf("about failure toast role = %v, want alert", toast.Props.Role)
 	}
 	if got := settingsModel.logsCalls.Load(); got != 2 {
 		t.Fatalf("OpenLogs calls = %d, want 2", got)

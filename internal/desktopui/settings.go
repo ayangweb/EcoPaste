@@ -20,13 +20,12 @@ type settingsState struct {
 	post       func(func())
 	readOnly   bool
 	scope      *core.Scope
+	notices    *noticeCenter
 	values     *core.Signal[presentation.SettingsValues]
 	tab        *core.Signal[string]
-	failure    *core.Signal[string]
 	pageHeight float64
 
 	appRulesOpen      *core.Signal[string]
-	aboutNotice       *core.Signal[string]
 	shortcutTarget    *core.Signal[string]
 	shortcutPreview   *core.Signal[string]
 	shortcutRefs      map[string]*core.Ref
@@ -34,14 +33,20 @@ type settingsState struct {
 	shortcutSuspended bool
 
 	backupBusy           *core.Signal[bool]
-	backupNotice         *core.Signal[backupNotice]
 	backupPasswordOpen   *core.Signal[bool]
 	backupPasswordValue  *core.Signal[string]
 	backupPasswordAction func(string)
 
-	dataDirBusy   *core.Signal[bool]
-	dataDirNotice *core.Signal[backupNotice]
+	dataDirBusy *core.Signal[bool]
 }
+
+const (
+	settingsApplyNoticeID   = "settings-notice-apply"
+	settingsOpenDirNoticeID = "settings-notice-open-dir"
+	settingsAboutNoticeID   = "settings-notice-about"
+	settingsBackupNoticeID  = "settings-notice-backup"
+	settingsDataDirNoticeID = "settings-notice-data-dir"
+)
 
 func newSettingsState(cx *core.Scope, model Model) *settingsState {
 	if binder, ok := model.Settings.(settingsScopeBinder); ok && cx != nil {
@@ -56,16 +61,13 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		post:                post,
 		readOnly:            model.ReadOnly || model.Settings == nil,
 		scope:               cx,
+		notices:             newNoticeCenter(cx),
 		tab:                 core.NewSignal(cx, "general"),
-		failure:             core.NewSignal(cx, ""),
 		appRulesOpen:        core.NewSignal(cx, ""),
-		aboutNotice:         core.NewSignal(cx, ""),
 		backupBusy:          core.NewSignal(cx, false),
-		backupNotice:        core.NewSignal(cx, backupNotice{}),
 		backupPasswordOpen:  core.NewSignal(cx, false),
 		backupPasswordValue: core.NewSignal(cx, ""),
 		dataDirBusy:         core.NewSignal(cx, false),
-		dataDirNotice:       core.NewSignal(cx, backupNotice{}),
 		shortcutTarget:      core.NewSignal(cx, ""),
 		shortcutPreview:     core.NewSignal(cx, ""),
 		shortcutRefs: map[string]*core.Ref{
@@ -119,8 +121,8 @@ func (s *settingsState) openBackupRequest(path string) {
 		return
 	}
 	s.tab.Set("data")
-	s.failure.Set("")
-	s.backupNotice.Set(backupNotice{})
+	s.notices.dismiss(settingsApplyNoticeID)
+	s.notices.dismiss(settingsBackupNoticeID)
 	s.inspectBackupPath(path)
 }
 
@@ -144,11 +146,11 @@ func (s *settingsState) apply(path string, value any) {
 				if (isSound || isShortcut) && err.Error() != "" {
 					message = err.Error()
 				}
-				s.failure.Set(message)
+				s.notices.failure(settingsApplyNoticeID, message)
 				s.values.Set(s.model.Load())
 				return
 			}
-			s.failure.Set("")
+			s.notices.dismiss(settingsApplyNoticeID)
 		})
 	}()
 }
@@ -264,10 +266,10 @@ func (s *settingsState) openDataDir() {
 		s.post(func() {
 			if err != nil {
 				slog.Error("open desktop data folder", "module", "desktopui.settings", "error", err)
-				s.failure.Set(i18n.T(i18n.OpenDataDirFailed))
+				s.notices.failure(settingsOpenDirNoticeID, i18n.T(i18n.OpenDataDirFailed))
 				return
 			}
-			s.failure.Set("")
+			s.notices.dismiss(settingsOpenDirNoticeID)
 		})
 	}()
 }
@@ -278,21 +280,18 @@ func (s *settingsState) runAboutAction(action string, run func() error, success 
 	if s.readOnly || s.model == nil || s.post == nil {
 		return
 	}
-	s.aboutNotice.Set("")
+	s.notices.dismiss(settingsAboutNoticeID)
 	go func() {
 		err := run()
 		s.post(func() {
 			if err != nil {
 				slog.Error("run about action", "module", "desktopui.settings", "action", action, "error", err)
-				message := err.Error()
-				if message == "" {
-					message = i18n.T(i18n.NoticeSettingsFailed)
-				}
-				s.failure.Set(message)
+				s.notices.notify(settingsAboutNoticeID, noticeFailure, i18n.T(i18n.NoticeSettingsFailed), err.Error())
 				return
 			}
-			s.failure.Set("")
-			s.aboutNotice.Set(success)
+			if success != "" {
+				s.notices.success(settingsAboutNoticeID, success)
+			}
 		})
 	}()
 }
@@ -351,21 +350,6 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 				Children: children,
 			}
 		})
-		footer := core.Dynamic(func(cx *core.Scope) core.Node {
-			i18n.Watch(cx)
-			output := ui.ColorsOf(cx)
-			if state.failure.Get() == "" {
-				return core.View{}
-			}
-			return core.View{
-				Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(10, 28),
-					Borders: core.Edges{Top: 1}, BorderColor: output.Border()},
-				Children: []core.Node{
-					kubai.Icon{Symbol: kubai.TriangleAlert(), Size: 16, Color: output.Danger()},
-					ui.Text(state.failure.Get(), 12, ui.Regular, output.Danger),
-				},
-			}
-		})
 		return core.View{
 			Style: core.Style{
 				Width:     core.Pct(100),
@@ -379,7 +363,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			Children: []core.Node{
 				settingsTabBar(cx, state.tab, func(id string) {
 					if id != "about" {
-						state.aboutNotice.Set("")
+						state.notices.dismiss(settingsAboutNoticeID)
 					}
 					if id == "clipboard" {
 						state.refresh()
@@ -389,7 +373,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
 					Children: []core.Node{body},
 				},
-				footer,
+				state.notices.toasts(ui.ToastBottom, 20, "settings-notices"),
 				backupPasswordDialog(state, ui.ColorsOf(cx)),
 			},
 		}
@@ -868,8 +852,6 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 				},
 			},
 		},
-		dataDirNoticeCard(state, output, dark),
 		backupSettingsSection(state, disabled),
-		backupNoticeCard(state, output, dark),
 	}
 }

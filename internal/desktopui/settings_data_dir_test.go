@@ -93,15 +93,19 @@ func TestSettingsDataDirCancelsAndReportsFailure(t *testing.T) {
 		t.Fatalf("cancelled confirmation applied change: %q", settingsModel.changeDirCalls)
 	}
 
-	// A failed move is reported in the footer and does not show a success notice.
+	// A failed move is reported as an error toast and does not keep the success notice.
 	settingsModel.changeDirErr = errors.New("destination already exists")
 	app.Press("id:settings-change-data-dir")
 	requireAlert(t, app, i18n.T(i18n.SettingsChangeDataDirTitle), i18n.T(i18n.SettingsChangeDataDirBody),
 		i18n.T(i18n.SettingsMigrateConfirm), i18n.T(i18n.CommonCancel))
 	app.Answer(0)
-	waitText(t, app, backupFailureMessage(i18n.NoticeDataDirMoveFailed, settingsModel.changeDirErr))
-	if app.Exists("id:settings-data-dir-notice") {
+	waitText(t, app, i18n.T(i18n.NoticeDataDirMoveFailed))
+	waitText(t, app, "destination already exists")
+	if app.Exists("text:" + i18n.T(i18n.NoticeDataDirMoved)) {
 		t.Fatal("failed move kept a success notice")
+	}
+	if toast := app.Find("id:" + settingsDataDirNoticeID); toast.Props.Role != core.RoleAlert {
+		t.Fatalf("data folder failure toast role = %v, want alert", toast.Props.Role)
 	}
 
 	app.Press("id:settings-restore-data-dir")
@@ -131,10 +135,14 @@ func TestSettingsDataDirShowsLoadingWhileMoving(t *testing.T) {
 		i18n.T(i18n.SettingsMigrateConfirm), i18n.T(i18n.CommonCancel))
 	app.Answer(0)
 	waitText(t, app, i18n.T(i18n.NoticeDataDirMoving))
-	if !app.Exists("id:settings-data-dir-notice") {
-		t.Fatal("loading notice card is missing")
+	if !app.Exists("id:" + settingsDataDirNoticeID) {
+		t.Fatal("loading toast is missing")
 	}
 	close(release)
 	app.WaitUntil(2*time.Second, func() bool { return app.Exists("text:" + i18n.T(i18n.NoticeDataDirMoved)) })
+	app.WaitFor("id:"+settingsDataDirNoticeID+"-close", 2*time.Second)
 	waitText(t, app, `D:\Data\EcoPasteData\dev`)
+	if toast := app.Find("id:" + settingsDataDirNoticeID); toast.Props.Role != core.RoleStatus {
+		t.Fatalf("data folder success toast role = %v, want status", toast.Props.Role)
+	}
 }

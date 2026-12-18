@@ -45,29 +45,12 @@ func aboutSettings(state *settingsState, model Model, output ui.Colors, dark boo
 		},
 		Children: aboutInfoRows(state, model, output, disabled),
 	}
-	notice := core.Dynamic(func(*core.Scope) core.Node {
-		text := state.aboutNotice.Get()
-		if text == "" {
-			return core.View{}
-		}
-		return core.View{
-			TestID: "settings-about-notice",
-			Style:  core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 6},
-			Children: []core.Node{
-				kubai.Icon{Symbol: kubai.CircleCheck(), Size: 14, Color: output.Up()},
-				ui.Text(text, 12, ui.Regular, output.Muted),
-			},
-		}
-	})
 	return core.View{
 		TestID: "settings-about",
 		Style:  core.Style{Width: core.Pct(100), Direction: core.Column, Gap: 24},
 		Children: []core.Node{
 			hero,
-			core.View{
-				Style:    core.Style{Direction: core.Column, Gap: 10},
-				Children: []core.Node{card, notice},
-			},
+			card,
 		},
 	}
 }

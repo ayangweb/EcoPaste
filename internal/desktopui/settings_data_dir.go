@@ -6,7 +6,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/ui"
 )
 
 func (s *settingsState) canRelocateDataDir() bool {
@@ -18,16 +17,14 @@ func (s *settingsState) chooseDataDir() {
 	if !s.canRelocateDataDir() {
 		return
 	}
-	s.failure.Set("")
-	s.dataDirNotice.Set(backupNotice{})
+	s.notices.dismiss(settingsDataDirNoticeID)
 	start := s.values.Get().DataDir
 	s.scope.PickDirectories(core.PickDirectoriesOptions{
 		Title: i18n.T(i18n.SettingsChooseDataDir),
 		Start: start,
 	}, func(dirs []core.Directory, err error) {
 		if err != nil {
-			s.dataDirNotice.Set(backupNotice{})
-			s.failure.Set(backupFailureMessage(i18n.NoticeDataDirMoveFailed, err))
+			s.notices.notify(settingsDataDirNoticeID, noticeFailure, i18n.T(i18n.NoticeDataDirMoveFailed), err.Error())
 			return
 		}
 		if len(dirs) == 0 || dirs[0].Path == "" {
@@ -87,31 +84,20 @@ func (s *settingsState) runDataDirAction(loadingKey, failureKey, successKey i18n
 	if s.model == nil || s.post == nil {
 		return
 	}
-	s.failure.Set("")
 	s.dataDirBusy.Set(true)
-	s.dataDirNotice.Set(backupNotice{kind: backupNoticeLoading, title: i18n.T(loadingKey)})
+	s.notices.notify(settingsDataDirNoticeID, noticeLoading, i18n.T(loadingKey), "")
 	go func() {
 		err := run()
 		s.post(func() {
 			s.dataDirBusy.Set(false)
 			if err != nil {
 				slog.Error("relocate desktop data directory", "module", "desktopui.settings", "error", err)
-				s.dataDirNotice.Set(backupNotice{})
-				s.failure.Set(backupFailureMessage(failureKey, err))
+				s.notices.notify(settingsDataDirNoticeID, noticeFailure, i18n.T(failureKey), err.Error())
 				return
 			}
-			s.failure.Set("")
 			values := s.model.Load()
 			s.values.Set(values)
-			s.dataDirNotice.Set(backupNotice{
-				kind:    backupNoticeSuccess,
-				title:   i18n.T(successKey),
-				message: values.DataDir,
-			})
+			s.notices.notify(settingsDataDirNoticeID, noticeSuccess, i18n.T(successKey), values.DataDir)
 		})
 	}()
-}
-
-func dataDirNoticeCard(state *settingsState, output ui.Colors, dark bool) core.Node {
-	return settingsNoticeCard(state.dataDirNotice, "settings-data-dir-notice", output, dark)
 }

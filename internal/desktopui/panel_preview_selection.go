@@ -71,10 +71,10 @@ func (s *historyState) copyText(text string) {
 			}
 			if err != nil {
 				slog.Error("copy desktop preview selection", "module", "desktopui.history", "error", err)
-				s.notices.failure(i18n.T(i18n.NoticeCopyFailed))
+				s.notices.failure(panelNoticeID, i18n.T(i18n.NoticeCopyFailed))
 				return
 			}
-			s.notices.success(i18n.T(i18n.NoticeCopied))
+			s.notices.success(panelNoticeID, i18n.T(i18n.NoticeCopied))
 		})
 	}()
 }

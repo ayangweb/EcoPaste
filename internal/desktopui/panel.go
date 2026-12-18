@@ -216,7 +216,7 @@ func (s *panelState) closeTransient() {
 	s.pendingID.Set("")
 	s.clearOpen.Set(false)
 	s.closeNoteEditor()
-	s.notices.clear()
+	s.notices.dismiss(panelNoticeID)
 }
 
 // ClipboardPanel returns the view of the borderless clipboard panel. It

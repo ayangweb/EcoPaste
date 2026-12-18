@@ -136,7 +136,7 @@ func (s *settingsState) beginShortcut(path string) {
 	}
 	s.shortcutPreview.Set("")
 	s.shortcutDraft = shortcut.Recording{}
-	s.failure.Set("")
+	s.notices.dismiss(settingsApplyNoticeID)
 	s.shortcutTarget.Set(path)
 	s.setShortcutSuspended(true)
 }
@@ -156,7 +156,7 @@ func (s *settingsState) cancelShortcut(path string) {
 	if !s.stopShortcutCapture(path) {
 		return
 	}
-	s.failure.Set("")
+	s.notices.dismiss(settingsApplyNoticeID)
 	if ref := s.shortcutRefs[path]; ref != nil {
 		ref.Blur()
 	}
@@ -192,10 +192,10 @@ func (s *settingsState) submitShortcut(path, value string) {
 	if value != "" && other != "" && shortcut.Same(shortcut.NSGoKey(value), shortcut.NSGoKey(other)) {
 		s.shortcutDraft = shortcut.Recording{}
 		s.shortcutPreview.Set("")
-		s.failure.Set(i18n.T(i18n.ShortcutInUse))
+		s.notices.failure(settingsApplyNoticeID, i18n.T(i18n.ShortcutInUse))
 		return
 	}
-	s.failure.Set("")
+	s.notices.dismiss(settingsApplyNoticeID)
 	if s.stopShortcutCapture(path) {
 		if ref := s.shortcutRefs[path]; ref != nil {
 			ref.Blur()

@@ -141,7 +141,7 @@ func TestSettingsSoundsMatchMacOSLayoutAndActions(t *testing.T) {
 	default:
 	}
 
-	// Sound failures show their localized reason in the settings footer.
+	// Sound failures show their localized reason in a toast.
 	settingsModel.applyErr = errors.New("preview unavailable")
 	app.Press("id:settings-sounds-copy-preview")
 	waitCall("sounds.copy.preview", nil)

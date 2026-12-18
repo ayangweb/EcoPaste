@@ -189,7 +189,7 @@ func (s *historyState) loadMore() {
 			if err != nil {
 				slog.Error("load more desktop history", "module", "desktopui.history", "error", err)
 				s.hasMore.Set(false)
-				s.notices.failure(i18n.T(i18n.NoticeHistoryLoadFailed))
+				s.notices.failure(panelNoticeID, i18n.T(i18n.NoticeHistoryLoadFailed))
 				return
 			}
 			current := s.items.Get()
@@ -379,7 +379,7 @@ func (s *historyState) runItemAction(id string, failure i18n.Key, run func(conte
 				return
 			}
 			slog.Error("run desktop history action", "module", "desktopui.history", "error", err)
-			s.notices.failure(noticeText(err, failure))
+			s.notices.failure(panelNoticeID, noticeText(err, failure))
 		})
 	}()
 }
@@ -417,10 +417,10 @@ func (s *historyState) saveNote() {
 			}
 			if err != nil {
 				slog.Error("save desktop history note", "module", "desktopui.history", "error", err)
-				s.notices.failure(i18n.T(i18n.NoticeNoteSaveFailed))
+				s.notices.failure(panelNoticeID, i18n.T(i18n.NoticeNoteSaveFailed))
 				return
 			}
-			s.notices.success(i18n.T(i18n.NoticeNoteSaved))
+			s.notices.success(panelNoticeID, i18n.T(i18n.NoticeNoteSaved))
 			s.reload()
 		})
 	}()
@@ -551,7 +551,7 @@ func (s *historyState) deleteSelected() {
 			}
 			if err != nil {
 				slog.Error("delete desktop history item", "module", "desktopui.history", "error", err)
-				s.notices.failure(i18n.T(i18n.NoticeDeleteFailed))
+				s.notices.failure(panelNoticeID, i18n.T(i18n.NoticeDeleteFailed))
 				return
 			}
 			s.reload()
@@ -573,7 +573,7 @@ func (s *historyState) clearHistory(all bool) {
 			}
 			if err != nil {
 				slog.Error("clear desktop history", "module", "desktopui.history", "error", err)
-				s.notices.failure(i18n.T(i18n.NoticeHistoryClearFailed))
+				s.notices.failure(panelNoticeID, i18n.T(i18n.NoticeHistoryClearFailed))
 				return
 			}
 			s.clearSelection()
@@ -605,9 +605,9 @@ func (s *historyState) toggle(favorite bool) {
 			if err != nil {
 				slog.Error("update desktop history flag", "module", "desktopui.history", "error", err)
 				if favorite {
-					s.notices.failure(i18n.T(i18n.NoticeFavoriteFailed))
+					s.notices.failure(panelNoticeID, i18n.T(i18n.NoticeFavoriteFailed))
 				} else {
-					s.notices.failure(i18n.T(i18n.NoticePinFailed))
+					s.notices.failure(panelNoticeID, i18n.T(i18n.NoticePinFailed))
 				}
 				return
 			}
@@ -632,7 +632,7 @@ func (s *historyState) pasteID(id string) {
 				return
 			}
 			slog.Error("paste desktop history item", "module", "desktopui.history", "error", err)
-			s.notices.failure(i18n.T(i18n.NoticePasteFailed))
+			s.notices.failure(panelNoticeID, i18n.T(i18n.NoticePasteFailed))
 		})
 	}()
 }
@@ -654,10 +654,10 @@ func (s *historyState) copyID(id string, plain bool) {
 			}
 			if err != nil {
 				slog.Error("copy desktop history item", "module", "desktopui.history", "error", err)
-				s.notices.failure(i18n.T(i18n.NoticeCopyFailed))
+				s.notices.failure(panelNoticeID, i18n.T(i18n.NoticeCopyFailed))
 				return
 			}
-			s.notices.success(i18n.T(i18n.NoticeCopied))
+			s.notices.success(panelNoticeID, i18n.T(i18n.NoticeCopied))
 		})
 	}()
 }

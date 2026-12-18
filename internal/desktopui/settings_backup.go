@@ -5,7 +5,6 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
-	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -33,7 +32,7 @@ func (s *settingsState) startBackupExport() {
 	if !s.canStartBackup() {
 		return
 	}
-	s.backupNotice.Set(backupNotice{})
+	s.notices.dismiss(settingsBackupNoticeID)
 	encrypted := i18n.T(i18n.BackupExportEncrypted)
 	plain := i18n.T(i18n.BackupExportPlain)
 	base.ShowAlertDialog(s.scope, base.AlertDialog{
@@ -50,11 +49,7 @@ func (s *settingsState) startBackupExport() {
 		case encrypted:
 			s.askBackupPassword(func(password string) {
 				if password == "" {
-					s.backupNotice.Set(backupNotice{
-						kind:    backupNoticeWarning,
-						title:   i18n.T(i18n.BackupExportFailed),
-						message: i18n.T(i18n.BackupPasswordRequired),
-					})
+					s.notices.notify(settingsBackupNoticeID, noticeWarning, i18n.T(i18n.BackupExportFailed), i18n.T(i18n.BackupPasswordRequired))
 					return
 				}
 				s.runBackupExport(presentation.BackupModeEncrypted, password)
@@ -103,30 +98,23 @@ func (s *settingsState) runBackupExport(mode, password string) {
 	if s.model == nil || s.post == nil {
 		return
 	}
-	s.failure.Set("")
 	s.backupBusy.Set(true)
-	s.backupNotice.Set(backupNotice{kind: backupNoticeLoading, title: i18n.T(i18n.NoticeBackupExporting)})
+	s.notices.notify(settingsBackupNoticeID, noticeLoading, i18n.T(i18n.NoticeBackupExporting), "")
 	go func() {
 		result, err := s.model.ExportBackup(mode, password)
 		s.post(func() {
 			s.backupBusy.Set(false)
 			if err != nil {
 				slog.Error("export desktop backup", "module", "desktopui.settings", "mode", mode, "error", err)
-				s.backupNotice.Set(backupNotice{})
-				s.failure.Set(backupFailureMessage(i18n.BackupExportFailed, err))
+				s.notices.notify(settingsBackupNoticeID, noticeFailure, i18n.T(i18n.BackupExportFailed), err.Error())
 				return
 			}
 			if !result.Saved {
-				s.backupNotice.Set(backupNotice{})
+				s.notices.dismiss(settingsBackupNoticeID)
 				return
 			}
-			s.failure.Set("")
-			s.backupNotice.Set(backupNotice{
-				kind:  backupNoticeSuccess,
-				title: i18n.T(i18n.BackupExportedTitle),
-				message: i18n.Tf(i18n.BackupExportedBody, result.Path, result.Items,
-					presentation.FormatBytes(result.TotalBytes)),
-			})
+			s.notices.notify(settingsBackupNoticeID, noticeSuccess, i18n.T(i18n.BackupExportedTitle),
+				i18n.Tf(i18n.BackupExportedBody, result.Path, result.Items, presentation.FormatBytes(result.TotalBytes)))
 		})
 	}()
 }
@@ -135,7 +123,7 @@ func (s *settingsState) startBackupImport() {
 	if !s.canStartBackup() {
 		return
 	}
-	s.backupNotice.Set(backupNotice{})
+	s.notices.dismiss(settingsBackupNoticeID)
 	s.scope.PickFiles(core.PickFilesOptions{
 		Limit:     1,
 		Types:     presentation.BackupFileTypes(),
@@ -143,8 +131,7 @@ func (s *settingsState) startBackupImport() {
 		Title:     i18n.T(i18n.BackupImportPanelTitle),
 	}, func(files []core.File, err error) {
 		if err != nil {
-			s.backupNotice.Set(backupNotice{})
-			s.failure.Set(backupFailureMessage(i18n.BackupImportFailed, err))
+			s.notices.notify(settingsBackupNoticeID, noticeFailure, i18n.T(i18n.BackupImportFailed), err.Error())
 			return
 		}
 		if len(files) == 0 || files[0].Path == "" {
@@ -165,8 +152,7 @@ func (s *settingsState) inspectBackupPath(path string) {
 			s.backupBusy.Set(false)
 			if inspectErr != nil {
 				slog.Error("inspect desktop backup", "module", "desktopui.settings", "error", inspectErr)
-				s.backupNotice.Set(backupNotice{})
-				s.failure.Set(backupFailureMessage(i18n.BackupImportFailed, inspectErr))
+				s.notices.notify(settingsBackupNoticeID, noticeFailure, i18n.T(i18n.BackupImportFailed), inspectErr.Error())
 				return
 			}
 			if mode == presentation.BackupModeEncrypted {
@@ -228,34 +214,38 @@ func (s *settingsState) runBackupImport(path, password, action string) {
 		loading = i18n.NoticeBackupMerging
 		failure = i18n.BackupMergeFailed
 	}
-	s.failure.Set("")
 	s.backupBusy.Set(true)
-	s.backupNotice.Set(backupNotice{kind: backupNoticeLoading, title: i18n.T(loading)})
+	s.notices.notify(settingsBackupNoticeID, noticeLoading, i18n.T(loading), "")
 	go func() {
 		result, err := s.model.ImportBackup(path, password, action)
 		s.post(func() {
 			s.backupBusy.Set(false)
 			if err != nil {
 				slog.Error("import desktop backup", "module", "desktopui.settings", "mode", action, "error", err)
-				s.backupNotice.Set(backupNotice{})
-				s.failure.Set(backupFailureMessage(failure, err))
+				s.notices.notify(settingsBackupNoticeID, noticeFailure, i18n.T(failure), err.Error())
 				return
 			}
-			s.failure.Set("")
 			if s.model != nil {
 				s.values.Set(s.model.Load())
 			}
-			s.backupNotice.Set(backupImportNotice(result))
+			s.showBackupNotice(backupImportNotice(result))
 		})
 	}()
 }
 
-func backupFailureMessage(title i18n.Key, err error) string {
-	prefix := i18n.T(title)
-	if err == nil || err.Error() == "" {
-		return prefix
+func (s *settingsState) showBackupNotice(notice backupNotice) {
+	if notice.title == "" {
+		s.notices.dismiss(settingsBackupNoticeID)
+		return
 	}
-	return prefix + ": " + err.Error()
+	kind := noticeSuccess
+	switch notice.kind {
+	case backupNoticeWarning:
+		kind = noticeWarning
+	case backupNoticeLoading:
+		kind = noticeLoading
+	}
+	s.notices.notify(settingsBackupNoticeID, kind, notice.title, notice.message)
 }
 
 func backupImportNotice(result presentation.BackupImportResult) backupNotice {
@@ -311,78 +301,6 @@ func backupSettingsSection(state *settingsState, disabled func() bool) core.Node
 			},
 		},
 	}
-}
-
-func backupNoticeCard(state *settingsState, output ui.Colors, dark bool) core.Node {
-	return settingsNoticeCard(state.backupNotice, "settings-backup-notice", output, dark)
-}
-
-func settingsNoticeCard(signal *core.Signal[backupNotice], testID string, output ui.Colors, dark bool) core.Node {
-	return core.Dynamic(func(*core.Scope) core.Node {
-		notice := signal.Get()
-		if notice.title == "" {
-			return core.View{}
-		}
-		symbol := kubai.CircleCheck()
-		color := output.Up()
-		switch notice.kind {
-		case backupNoticeWarning:
-			symbol = kubai.TriangleAlert()
-			color = orangeTint(dark)
-		case backupNoticeLoading:
-			symbol = kubai.Loader()
-			color = output.Accent()
-		}
-		texts := []core.Node{core.Text{
-			Content:  notice.title,
-			MaxLines: 2,
-			Style: core.Style{
-				Color:      output.Text(),
-				FontSize:   12,
-				FontWeight: ui.Semibold,
-				LineHeight: 16,
-			},
-		}}
-		if notice.message != "" {
-			texts = append(texts, core.Text{
-				Content: notice.message,
-				Style: core.Style{
-					Color:      output.Muted(),
-					FontSize:   12,
-					LineHeight: 17,
-				},
-			})
-		}
-		return core.View{
-			TestID: testID,
-			Style: core.Style{
-				Direction:    core.Row,
-				AlignItems:   core.AlignStart,
-				Gap:          10,
-				Padding:      core.All(12),
-				CornerRadius: 12,
-				BorderCurve:  core.BorderCurveContinuous,
-				BorderWidth:  1,
-			},
-			StyleFunc: func() core.Style {
-				return core.Style{Background: ui.Alpha(output.Text(), 0.045), BorderColor: output.Border()}
-			},
-			Children: []core.Node{
-				core.View{
-					Style: core.Style{
-						Width: core.Pt(16), Height: core.Pt(16), FlexShrink: core.NoShrink,
-						AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-						Margin: core.Edges{Top: 1},
-					},
-					Children: []core.Node{kubai.Icon{Symbol: symbol, Size: 16, Color: color}},
-				},
-				core.View{
-					Style:    core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 4},
-					Children: texts,
-				},
-			},
-		}
-	})
 }
 
 func backupPasswordDialog(state *settingsState, output ui.Colors) core.Node {

@@ -144,12 +144,6 @@ func TestBackupImportNoticeWarnsWhenAutostartFails(t *testing.T) {
 		overwritten.message != i18n.Tf(i18n.BackupOverwrittenBody, int64(4)) {
 		t.Fatalf("overwrite notice = %+v", overwritten)
 	}
-	if got := backupFailureMessage(i18n.BackupImportFailed, nil); got != i18n.T(i18n.BackupImportFailed) {
-		t.Fatalf("empty failure message = %q", got)
-	}
-	if got := backupFailureMessage(i18n.BackupImportFailed, errors.New("broken")); got != i18n.T(i18n.BackupImportFailed)+": broken" {
-		t.Fatalf("failure message with reason = %q", got)
-	}
 }
 
 func TestSettingsBackupMatchesMacOSFlow(t *testing.T) {
@@ -206,7 +200,7 @@ func TestSettingsBackupMatchesMacOSFlow(t *testing.T) {
 		i18n.T(i18n.BackupUnencryptedConfirm), i18n.T(i18n.CommonCancel))
 	app.Answer(0)
 	app.WaitUntil(2*time.Second, func() bool { return len(settingsModel.backupExportCalls) == 2 })
-	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("id:settings-backup-notice") })
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("id:" + settingsBackupNoticeID) })
 	if got := settingsModel.backupExportCalls[1]; got.mode != presentation.BackupModePlain || got.password != "" {
 		t.Fatalf("plain export call = %+v", got)
 	}
@@ -224,7 +218,7 @@ func TestSettingsBackupMatchesMacOSFlow(t *testing.T) {
 		t.Fatal("empty password reached the backend")
 	}
 
-	// Backend failures appear in the footer with their reason.
+	// Backend failures appear as an error toast with their reason.
 	settingsModel.backupExportResult = presentation.BackupExportResult{}
 	settingsModel.backupExportErr = errors.New("disk full")
 	app.Press("id:settings-backup-export")
@@ -233,7 +227,11 @@ func TestSettingsBackupMatchesMacOSFlow(t *testing.T) {
 	app.Answer(0)
 	app.WaitFor("id:settings-backup-password-input", 2*time.Second)
 	app.Type("id:settings-backup-password-input", "pw\n")
-	waitText(t, app, i18n.T(i18n.BackupExportFailed)+": disk full")
+	waitText(t, app, i18n.T(i18n.BackupExportFailed))
+	waitText(t, app, "disk full")
+	if toast := app.Find("id:" + settingsBackupNoticeID); toast.Props.Role != core.RoleAlert {
+		t.Fatalf("backup failure toast role = %v, want alert", toast.Props.Role)
+	}
 	settingsModel.backupExportErr = nil
 
 	// Importing an encrypted backup asks for its password, offers merge,
@@ -310,10 +308,11 @@ func TestSettingsBackupMatchesMacOSFlow(t *testing.T) {
 		t.Fatalf("overwrite call = %+v", got)
 	}
 
-	// Inspect failures appear in the footer.
+	// Inspect failures appear as an error toast with their reason.
 	settingsModel.backupInspectErr = errors.New("not a backup")
 	app.Press("id:settings-backup-import")
-	waitText(t, app, i18n.T(i18n.BackupImportFailed)+": not a backup")
+	waitText(t, app, i18n.T(i18n.BackupImportFailed))
+	waitText(t, app, "not a backup")
 	settingsModel.backupInspectErr = nil
 
 	// Cancelling the password prompt stops the import without an alert.

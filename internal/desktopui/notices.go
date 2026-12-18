@@ -14,9 +14,20 @@ const (
 	noticeFailureDuration = 8 * time.Second
 )
 
+type noticeKind uint8
+
+const (
+	noticeSuccess noticeKind = iota
+	noticeInfo
+	noticeWarning
+	noticeFailure
+	noticeLoading
+)
+
 // noticeCenter presents transient operation feedback with NSGo's official
 // Toaster, keeping the toast lifecycle (stacking, close button, timeout and
-// pause in the background) out of panel state.
+// pause in the background) out of window state. Each operation uses a stable
+// ID so its loading, success and failure states replace each other in place.
 type noticeCenter struct {
 	toaster *ui.Toaster
 }
@@ -27,32 +38,50 @@ func newNoticeCenter(cx *core.Scope) *noticeCenter {
 	return &noticeCenter{toaster: toaster}
 }
 
-func (n *noticeCenter) success(text string) {
-	n.show(ui.ToastSuccess, text, noticeSuccessDuration)
+func (n *noticeCenter) success(id, title string) {
+	n.notify(id, noticeSuccess, title, "")
 }
 
-func (n *noticeCenter) info(text string) {
-	n.show(ui.ToastInfo, text, noticeSuccessDuration)
+func (n *noticeCenter) info(id, title string) {
+	n.notify(id, noticeInfo, title, "")
 }
 
-func (n *noticeCenter) failure(text string) {
-	n.show(ui.ToastError, text, noticeFailureDuration)
+func (n *noticeCenter) failure(id, title string) {
+	n.notify(id, noticeFailure, title, "")
 }
 
-func (n *noticeCenter) show(kind ui.ToastType, text string, duration time.Duration) {
-	if text == "" {
+func (n *noticeCenter) notify(id string, kind noticeKind, title, description string) {
+	if id == "" || title == "" {
 		return
 	}
-	n.toaster.Show(ui.ToastContent{
-		ID:       panelNoticeID,
-		Type:     kind,
-		Title:    text,
-		Duration: duration,
-	})
+	content := ui.ToastContent{ID: id, Title: title, Description: description}
+	switch kind {
+	case noticeSuccess:
+		content.Type = ui.ToastSuccess
+		content.Duration = noticeSuccessDuration
+	case noticeInfo:
+		content.Type = ui.ToastInfo
+		content.Duration = noticeSuccessDuration
+	case noticeWarning:
+		content.Type = ui.ToastWarning
+		content.Duration = noticeFailureDuration
+	case noticeFailure:
+		content.Type = ui.ToastError
+		content.Duration = noticeFailureDuration
+	case noticeLoading:
+		// A loading toast stays until the operation replaces or dismisses it.
+		content.Type = ui.ToastPlain
+		content.Duration = -1
+		content.Leading = ui.Spinner{Size: 16}
+	}
+	n.toaster.Show(content)
 }
 
-func (n *noticeCenter) clear() {
-	n.toaster.Dismiss(panelNoticeID)
+func (n *noticeCenter) dismiss(id string) {
+	if id == "" {
+		return
+	}
+	n.toaster.Dismiss(id)
 }
 
 func (n *noticeCenter) toasts(placement ui.ToastPlacement, inset core.Points, testID string) core.Node {
