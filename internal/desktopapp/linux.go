@@ -30,6 +30,10 @@ func (placeholderHistory) CopyText(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (placeholderHistory) DragFiles(context.Context, string) ([]string, error) {
+	return nil, i18n.Error(i18n.ShellUnavailable)
+}
+
 func (placeholderHistory) Paste(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }

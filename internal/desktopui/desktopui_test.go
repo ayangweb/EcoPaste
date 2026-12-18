@@ -38,6 +38,9 @@ type fakeHistory struct {
 	saveNoteErr  error
 	copiedID     string
 	copiedText   string
+	dragFiles    map[string][]string
+	dragCalls    []string
+	dragErr      error
 	pastedID     string
 	copyCalls    int
 	copyTextCall int
@@ -117,6 +120,16 @@ func (f *fakeHistory) CopyText(_ context.Context, text string) error {
 	f.copiedText = text
 	f.copyTextCall++
 	return f.copyTextErr
+}
+
+func (f *fakeHistory) DragFiles(_ context.Context, id string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.dragCalls = append(f.dragCalls, id)
+	if f.dragErr != nil {
+		return nil, f.dragErr
+	}
+	return append([]string(nil), f.dragFiles[id]...), nil
 }
 
 func (f *fakeHistory) Paste(_ context.Context, id string) error {

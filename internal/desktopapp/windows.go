@@ -40,6 +40,7 @@ type windowsHistory struct {
 	excluded    func(string) bool
 	pasteMu     sync.Mutex
 	pasteTarget string
+	drag        dragState
 	onPaste     func()
 	onHide      func()
 	openURL     func(string) error

@@ -13,6 +13,7 @@ type HistoryModel interface {
 	Preview(context.Context, string) (presentation.HistoryPreview, error)
 	Copy(context.Context, string, bool) error
 	CopyText(context.Context, string) error
+	DragFiles(context.Context, string) ([]string, error)
 	Paste(context.Context, string) error
 	Open(context.Context, string) error
 	Reveal(context.Context, string) error

@@ -108,6 +108,12 @@ func historyRowPressable(cx *core.Scope, state *panelState, item presentation.Hi
 		OnMouseLeave: func(core.MouseEvent) {
 			state.clearHoveredRow(item.ID)
 		},
+		Desktop: core.DesktopViewProps{
+			DragFiles: func() []string {
+				return state.dragFiles(item)
+			},
+			OnDragFilesEnd: state.finishRowDrag,
+		},
 		Children: []core.Node{historyRowNode(cx, state, item, index)},
 	}
 }

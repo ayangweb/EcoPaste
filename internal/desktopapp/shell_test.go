@@ -517,6 +517,10 @@ func (*fakeShellHistory) CopyText(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) DragFiles(context.Context, string) ([]string, error) {
+	return nil, i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) Paste(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
