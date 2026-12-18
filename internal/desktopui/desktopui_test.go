@@ -27,6 +27,7 @@ type fakeHistory struct {
 	groups       []presentation.GroupOption
 	preview      presentation.HistoryPreview
 	previewedID  string
+	previewErr   error
 	openedID     string
 	revealedID   string
 	savedImageID string
@@ -103,7 +104,7 @@ func (f *fakeHistory) Preview(_ context.Context, id string) (presentation.Histor
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.previewedID = id
-	return f.preview, nil
+	return f.preview, f.previewErr
 }
 
 func (f *fakeHistory) Copy(_ context.Context, id string, plain bool) error {

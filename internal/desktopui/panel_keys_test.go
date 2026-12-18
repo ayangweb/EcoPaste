@@ -95,6 +95,25 @@ func TestPanelPasteFailureShowsTitleAndReason(t *testing.T) {
 	}
 }
 
+func TestPanelPreviewFailureClosesPreviewAndShowsReason(t *testing.T) {
+	history := &fakeHistory{
+		items:      []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "Broken preview"}},
+		previewErr: errors.New("preview unreadable"),
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:Broken preview", 2*time.Second)
+	app.Key("space")
+	toast := app.WaitFor("id:panel-notice", 2*time.Second)
+	want := i18n.T(i18n.NoticePreviewFailed) + ". preview unreadable"
+	if toast.Props.Role != core.RoleAlert || toast.Props.Label != want {
+		t.Fatalf("preview failure toast = role %q label %q, want %q", toast.Props.Role, toast.Props.Label, want)
+	}
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("id:history-preview") })
+	if app.Exists("id:history-preview") {
+		t.Fatal("preview stayed open after a failed load")
+	}
+}
+
 func TestPanelNumberShortcutPastesNthRow(t *testing.T) {
 	history := &fakeHistory{
 		items: []presentation.HistoryItem{

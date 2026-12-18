@@ -60,13 +60,16 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		pinned = core.NewSignal(cx, false)
 	}
 	fade := core.NewAnimatedValue(cx, 0)
+	previewOpen := core.NewSignal(cx, false)
+	history := newHistoryState(cx, model.History)
+	history.previewOpen = previewOpen
 	return &panelState{
-		historyState:     newHistoryState(cx, model.History),
+		historyState:     history,
 		scope:            cx,
 		model:            model,
 		panelFade:        fade,
 		panelFadeStyle:   &core.AnimatedStyle{Opacity: fade},
-		previewOpen:      core.NewSignal(cx, false),
+		previewOpen:      previewOpen,
 		filterMenuOpen:   core.NewSignal(cx, false),
 		shortcutHelpOpen: core.NewSignal(cx, false),
 		pinned:           pinned,
@@ -185,6 +188,11 @@ func (s *panelState) togglePreview() {
 	}
 	next := !s.previewOpen.Get()
 	if next {
+		if err := s.previewFailure(s.selectedID.Get()); err != nil {
+			s.preview.Set(presentation.HistoryPreview{})
+			s.failNotice(i18n.NoticePreviewFailed, err)
+			return
+		}
 		s.hoveredID.Set("")
 	}
 	s.previewOpen.Set(next)

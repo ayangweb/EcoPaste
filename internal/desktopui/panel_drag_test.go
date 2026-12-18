@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 )
 
 var errDragStaging = errors.New("drag staging failed")
@@ -79,13 +81,31 @@ func TestPanelRowDragErrorOffersNoFiles(t *testing.T) {
 		dragFiles: map[string][]string{"one": {`C:\Temp\EcoPaste\Text.txt`}},
 		dragErr:   errDragStaging,
 	}
-	app := startPanel(t, Model{History: history})
-	app.WaitFor("text:Draggable clip", 2*time.Second)
-	paths, err := history.DragFiles(t.Context(), "one")
-	if err == nil || len(paths) != 0 {
-		t.Fatalf("error drag = %q, %v", paths, err)
+	var state *panelState
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		state = newPanelState(cx, Model{History: history})
+		return state.notices.toasts(ui.ToastBottom, 30, "panel-notices")
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(436, 576))
+	var paths []string
+	done := make(chan struct{})
+	app.Post(func() {
+		paths = state.dragFiles(presentation.HistoryRow{ID: "one"})
+		close(done)
+	})
+	app.WaitUntil(2*time.Second, func() bool {
+		select {
+		case <-done:
+			return true
+		default:
+			return false
+		}
+	})
+	if len(paths) != 0 {
+		t.Fatalf("error drag files = %q, want none", paths)
 	}
-	if !app.Exists("id:history-row-one") {
-		t.Fatal("history row did not render")
+	toast := app.WaitFor("id:panel-notice", 2*time.Second)
+	want := i18n.T(i18n.NoticeDragFailed) + ". drag staging failed"
+	if toast.Props.Role != core.RoleAlert || toast.Props.Label != want {
+		t.Fatalf("drag failure toast = role %q label %q, want %q", toast.Props.Role, toast.Props.Label, want)
 	}
 }

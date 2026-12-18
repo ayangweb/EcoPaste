@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -22,6 +23,7 @@ func (s *panelState) dragFiles(item presentation.HistoryRow) []string {
 	paths, err := s.model.History.DragFiles(ctx, item.ID)
 	if err != nil {
 		slog.Error("resolve history drag files", "module", "desktopui.panel", "error", err)
+		s.failNotice(i18n.NoticeDragFailed, err)
 		return nil
 	}
 	return paths

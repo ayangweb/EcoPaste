@@ -34,6 +34,9 @@ type historyState struct {
 	loadingMore         atomic.Bool
 	failure             *core.Signal[string]
 	preview             *core.Signal[presentation.HistoryPreview]
+	previewOpen         *core.Signal[bool]
+	previewError        error
+	previewErrorID      string
 	selectedID          *core.Signal[string]
 	pendingID           *core.Signal[string]
 	deleteOpen          *core.Signal[bool]
@@ -311,11 +314,24 @@ func (s *historyState) selectItem(id string) {
 	s.loadPreview(id)
 }
 
+func (s *historyState) previewVisible() bool {
+	return s.previewOpen != nil && s.previewOpen.Get()
+}
+
+func (s *historyState) previewFailure(id string) error {
+	if s.previewError == nil || s.previewErrorID != id {
+		return nil
+	}
+	return s.previewError
+}
+
 func (s *historyState) loadPreview(id string) {
 	if s.model == nil || id == "" {
 		return
 	}
 	s.selectedID.Set(id)
+	s.previewError = nil
+	s.previewErrorID = id
 	ctx := s.ctx
 	seq := s.previewSeq.Add(1)
 	go func() {
@@ -327,8 +343,16 @@ func (s *historyState) loadPreview(id string) {
 			if err != nil {
 				slog.Error("load desktop preview", "module", "desktopui.history", "error", err)
 				s.preview.Set(presentation.HistoryPreview{})
+				s.previewError = err
+				s.previewErrorID = id
+				if s.previewVisible() {
+					s.previewOpen.Set(false)
+					s.failNotice(i18n.NoticePreviewFailed, err)
+				}
 				return
 			}
+			s.previewError = nil
+			s.previewErrorID = ""
 			s.preview.Set(preview)
 		})
 	}()
