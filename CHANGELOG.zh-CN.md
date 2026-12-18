@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* Windows 图片预览元信息在条目带像素尺寸时以本地化尺寸开头，缺失时回退为类型名，与 macOS 保持一致 ([6bfa8f45](https://github.com/ayangweb/EcoPaste/commit/6bfa8f45c620777df05765fa33b506b1c6e192ce))
 * 在 Windows 深色外观下让富文本预览的 `<mark>` 使用深色金色高亮背景，同时保留显式 CSS 背景色 ([1db4b3be](https://github.com/ayangweb/EcoPaste/commit/1db4b3beb06725fb552281afdb93979257a3f4bb))
 * 在 Windows 于亮色与深色外观之间切换时，实时刷新面板与设置页已捕获的配色，包括胶囊按钮、快捷键弹层、分组浮层、备注操作按钮、设置页 tab 与备份密码弹窗 ([11bf7e25](https://github.com/ayangweb/EcoPaste/commit/11bf7e25d5f379f5e256ceb94ae91b7b2b7c28d9))
 * 让 Windows 胶囊收藏/分组圆点与选中填充随亮色或深色外观取色，采用与 macOS 一致的系统粉与靛蓝亮暗色值，并在主题切换时同步更新 ([7c8cd790](https://github.com/ayangweb/EcoPaste/commit/7c8cd7904d5f714909798e6ac7b8355055bf9f3c))
