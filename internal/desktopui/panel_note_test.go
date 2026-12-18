@@ -56,6 +56,7 @@ func TestPanelNoteEditorShortcutAndFailureNotice(t *testing.T) {
 	app.Type("id:note-editor-input", "will fail")
 	app.Press("id:note-save")
 	app.WaitFor("text:"+i18n.T(i18n.NoticeNoteSaveFailed)+" >> nth=0", 2*time.Second)
+	app.WaitFor("text:disk full", 2*time.Second)
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("id:note-editor-input") })
 	if app.Exists("id:note-editor-input") {
 		t.Fatal("note editor stayed open after a failed save")

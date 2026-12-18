@@ -22,7 +22,7 @@ func (s *historyState) reloadGroups() {
 			}
 			if err != nil {
 				slog.Error("load desktop groups", "module", "desktopui.history", "error", err)
-				s.notices.failure(panelNoticeID, i18n.T(i18n.NoticeGroupLoadFailed))
+				s.failNotice(i18n.NoticeGroupLoadFailed, err)
 				return
 			}
 			s.groups.Set(groups)
@@ -107,7 +107,7 @@ func (s *historyState) createGroup(name string) {
 			}
 			if err != nil {
 				slog.Error("create desktop group", "module", "desktopui.history", "error", err)
-				s.notices.failure(panelNoticeID, noticeText(err, i18n.NoticeGroupCreateFailed))
+				s.failNotice(i18n.NoticeGroupCreateFailed, err)
 				return
 			}
 			if group == nil {
@@ -133,7 +133,7 @@ func (s *historyState) renameGroup(id, name string) {
 			}
 			if err != nil {
 				slog.Error("rename desktop group", "module", "desktopui.history", "error", err)
-				s.notices.failure(panelNoticeID, noticeText(err, i18n.NoticeGroupRenameFailed))
+				s.failNotice(i18n.NoticeGroupRenameFailed, err)
 				return
 			}
 			if !renamed {
@@ -170,7 +170,7 @@ func (s *historyState) deleteGroup() {
 			}
 			if err != nil {
 				slog.Error("delete desktop group", "module", "desktopui.history", "error", err)
-				s.notices.failure(panelNoticeID, noticeText(err, i18n.NoticeGroupDeleteFailed))
+				s.failNotice(i18n.NoticeGroupDeleteFailed, err)
 				return
 			}
 			if !deleted {
@@ -200,7 +200,7 @@ func (s *historyState) moveToGroup(itemID, groupID string) {
 			}
 			if err != nil {
 				slog.Error("move desktop item to group", "module", "desktopui.history", "error", err)
-				s.notices.failure(panelNoticeID, noticeText(err, i18n.NoticeGroupMoveFailed))
+				s.failNotice(i18n.NoticeGroupMoveFailed, err)
 				return
 			}
 			if s.groupID.Get() != "" && s.groupID.Get() != groupID {
@@ -210,13 +210,4 @@ func (s *historyState) moveToGroup(itemID, groupID string) {
 			s.reload()
 		})
 	}()
-}
-
-func noticeText(err error, fallback i18n.Key) string {
-	if err != nil {
-		if text := strings.TrimSpace(err.Error()); text != "" {
-			return text
-		}
-	}
-	return i18n.T(fallback)
 }

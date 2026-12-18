@@ -46,7 +46,7 @@ func TestPanelNoticesUseOneToastAcrossOutcomes(t *testing.T) {
 	app.Key("mod+c")
 	waitForCopyResult(t, history, func() bool { return history.copyTextCall == 2 })
 	toast = app.WaitFor("id:panel-notice", 2*time.Second)
-	if toast.Props.Role != core.RoleAlert || toast.Props.Label != i18n.T(i18n.NoticeCopyFailed) {
+	if toast.Props.Role != core.RoleAlert || toast.Props.Label != i18n.T(i18n.NoticeCopyFailed)+". writer unavailable" {
 		t.Fatalf("failure toast reads %q as %v", toast.Props.Label, toast.Props.Role)
 	}
 
