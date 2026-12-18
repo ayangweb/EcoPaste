@@ -137,14 +137,17 @@ func moveToGroupMenu(cx *core.Scope, state *panelState, item presentation.Histor
 			OnSelect: func() { state.moveToGroup(item.ID, "") },
 		},
 	}
-	for _, group := range state.groups.Get() {
-		group := group
-		children = append(children, ui.MenuItem{
-			Text:     group.Name,
-			Checked:  func() bool { return item.GroupID == group.ID },
-			TestID:   "row-move-group-" + group.ID,
-			OnSelect: func() { state.moveToGroup(item.ID, group.ID) },
-		})
+	if groups := state.groups.Get(); len(groups) > 0 {
+		children = append(children, ui.MenuSeparator{})
+		for _, group := range groups {
+			group := group
+			children = append(children, ui.MenuItem{
+				Text:     group.Name,
+				Checked:  func() bool { return item.GroupID == group.ID },
+				TestID:   "row-move-group-" + group.ID,
+				OnSelect: func() { state.moveToGroup(item.ID, group.ID) },
+			})
+		}
 	}
 	return ui.Submenu{
 		TextFunc: func() string { return i18n.T(i18n.MenuMoveToGroup) },

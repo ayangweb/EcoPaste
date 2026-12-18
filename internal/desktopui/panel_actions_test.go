@@ -1,12 +1,15 @@
 package desktopui
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 )
 
 func startActionPanel(t *testing.T, history *fakeHistory) *nsgotest.App {
@@ -167,4 +170,34 @@ func TestPanelRevealShortcutRoutesFiles(t *testing.T) {
 		defer history.mu.Unlock()
 		return history.revealedID == "files"
 	})
+}
+
+func TestMoveToGroupMenuSeparatesUngroupedFromGroups(t *testing.T) {
+	var withoutGroups, withGroups core.Node
+	nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		state := &panelState{historyState: &historyState{groups: core.NewSignalFunc(cx, []presentation.GroupOption(nil), slices.Equal)}}
+		row := presentation.HistoryRow{ID: "one"}
+		withoutGroups = moveToGroupMenu(cx, state, row)
+		state.groups.Set([]presentation.GroupOption{{ID: "g-work", Name: "Work"}})
+		withGroups = moveToGroupMenu(cx, state, row)
+		return core.View{}
+	})
+
+	plain, ok := withoutGroups.(ui.Submenu)
+	if !ok {
+		t.Fatalf("without groups: got %T, want ui.Submenu", withoutGroups)
+	}
+	if len(plain.Children) != 1 {
+		t.Fatalf("without groups: got %d children, want 1", len(plain.Children))
+	}
+	grouped, ok := withGroups.(ui.Submenu)
+	if !ok {
+		t.Fatalf("with groups: got %T, want ui.Submenu", withGroups)
+	}
+	if len(grouped.Children) != 3 {
+		t.Fatalf("with groups: got %d children, want 3", len(grouped.Children))
+	}
+	if _, ok := grouped.Children[1].(ui.MenuSeparator); !ok {
+		t.Fatalf("with groups: child 1 is %T, want ui.MenuSeparator", grouped.Children[1])
+	}
 }
