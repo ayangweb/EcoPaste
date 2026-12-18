@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* 修复 Windows 粘贴注入 Ctrl+V 失败时静默隐藏面板的问题：现在会重新打开面板并显示本地化粘贴失败标题与系统原因，且不播放粘贴音效 ([d1401c48](https://github.com/ayangweb/EcoPaste/commit/d1401c4897a1ef91d97287bad3e7b87464b3c5d6))
 * 保留 Windows 与 Linux 面板失败 Toast 的本地化操作标题并在其下显示后端错误原因，使复制、粘贴、删除、收藏、备注与分组失败不再丢失操作上下文或具体原因 ([9adfa476](https://github.com/ayangweb/EcoPaste/commit/9adfa47640e9b7ec0467cc3d8cfd29e9648cdf0a))
 * 将 Windows 与 Linux 设置窗口精简为 macOS 风格：移除各行前无意义的 Kubai 图标与按钮图标，卡片行直接以标题开头、操作按钮只显示文字，仅保留标签栏、关于页与来源应用行图标 ([388d9dc2](https://github.com/ayangweb/EcoPaste/commit/388d9dc28f0f1eac212c09d7c0765dd6fc904a4d))
 * 去掉 Windows 与 Linux 设置“关于”页应用图标后面的深色底块，让图标像 macOS 关于页一样直接显示 ([71b7f857](https://github.com/ayangweb/EcoPaste/commit/71b7f8577539fd5663c2fece185835baa02ac7f7))
