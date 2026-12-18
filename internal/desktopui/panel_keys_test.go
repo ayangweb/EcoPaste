@@ -279,12 +279,4 @@ func TestPanelClosingPreviewRestoresSearchFocus(t *testing.T) {
 	if !app.Find("id:history-search").Focused {
 		t.Fatal("closing preview with Escape did not restore search focus")
 	}
-	app.Key("space")
-	app.WaitFor("text:Preview body", 2*time.Second)
-	app.Press("id:history-preview-close")
-	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
-	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-search").Focused })
-	if !app.Find("id:history-search").Focused {
-		t.Fatal("closing preview with the close button did not restore search focus")
-	}
 }

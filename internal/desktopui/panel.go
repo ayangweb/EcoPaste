@@ -19,6 +19,7 @@ const singleClickDelay = 500 * time.Millisecond
 // search, list and footer content area.
 const (
 	panelCardRadius           = 16
+	panelSurfaceBorder        = 1
 	panelCapsuleSurfaceHeight = 42
 	panelCapsuleDividerHeight = 1
 )
@@ -37,6 +38,8 @@ type panelState struct {
 	previewImage     *core.Signal[previewImageDimensions]
 	previewViewport  *core.Signal[core.Size]
 	previewAnchorOff *core.Signal[bool]
+	previewPlacement *core.Signal[core.Placement]
+	previewArrowY    *core.Signal[float64]
 	// previewSelection and previewSelectionID remember the live preview text
 	// selection and the entry it belongs to, so a stale selection from a
 	// closed or switched preview never overrides the list copy shortcut.
@@ -83,6 +86,8 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		previewImage:     core.NewSignal(cx, previewImageDimensions{}),
 		previewViewport:  core.NewSignal(cx, core.Size{}),
 		previewAnchorOff: core.NewSignal(cx, false),
+		previewPlacement: core.NewSignal(cx, core.PlaceRight),
+		previewArrowY:    core.NewSignal(cx, float64(previewCardMinHeight)/2),
 		display:          core.NewSignal(cx, panelDisplay(model)),
 		hoveredID:        core.NewSignal(cx, ""),
 		keyHintHeld:      core.NewSignal(cx, false),
@@ -397,7 +402,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 				Direction:    core.Column,
 				CornerRadius: panelCardRadius,
 				BorderCurve:  core.BorderCurveContinuous,
-				BorderWidth:  1,
+				BorderWidth:  panelSurfaceBorder,
 				Overflow:     core.Hidden,
 				MinWidth:     core.Pt(0),
 				MinHeight:    core.Pt(0),

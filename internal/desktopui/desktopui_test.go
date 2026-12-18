@@ -448,7 +448,7 @@ func (f *fakeSettings) ImportBackup(path, password, action string) (presentation
 	return f.backupImportResult, f.backupImportErr
 }
 
-func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {
+func TestPanelShowsHistoryAndPreviewShortcuts(t *testing.T) {
 	history := &fakeHistory{
 		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
 		preview: presentation.HistoryPreview{
@@ -471,15 +471,20 @@ func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {
 	if app.Exists("text:Hello from preview") {
 		t.Fatal("single click opened the preview")
 	}
-	app.Key("space")
-	app.WaitFor("text:Hello from preview", 2*time.Second)
+	openPreview := func() {
+		app.Key("escape")
+		app.Press("text:First clip")
+		app.Key("space")
+		app.WaitFor("text:Hello from preview", 2*time.Second)
+	}
+	openPreview()
 	history.mu.Lock()
 	previewed := history.previewedID
 	history.mu.Unlock()
 	if previewed != "one" {
 		t.Fatalf("preview requested for %q, want one", previewed)
 	}
-	app.Press("id:history-copy")
+	app.Key("mod+c")
 	deadline := time.Now().Add(time.Second)
 	var copied string
 	var plain bool
@@ -496,20 +501,30 @@ func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {
 		t.Fatalf("copy = (%q, %v), want (one, false)", copied, plain)
 	}
 	app.WaitFor("text:"+i18n.T(i18n.NoticeCopied)+" >> nth=0", 2*time.Second)
-	app.Press("id:history-copy-plain")
+	openPreview()
+	app.Key("mod+alt+c")
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()
 		defer history.mu.Unlock()
 		return history.copyPlain
 	})
 	app.WaitFor("text:"+i18n.T(i18n.NoticeCopied)+" >> nth=0", 2*time.Second)
-	history.mu.Lock()
-	plain = history.copyPlain
-	history.mu.Unlock()
-	if !plain {
-		t.Fatal("plain copy was not requested")
-	}
-	app.Press("id:history-paste")
+	openPreview()
+	app.Key("mod+d")
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return history.favoriteTog == 1
+	})
+	openPreview()
+	app.Key("mod+t")
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return history.pinnedTog == 1
+	})
+	openPreview()
+	app.Key("enter")
 	deadline = time.Now().Add(time.Second)
 	var pasted string
 	for time.Now().Before(deadline) {
@@ -524,20 +539,9 @@ func TestPanelShowsHistoryAndPreviewActions(t *testing.T) {
 	if pasted != "one" {
 		t.Fatalf("pasted = %q, want one", pasted)
 	}
-	app.Press("id:history-favorite")
-	app.WaitFor("text:"+i18n.T(i18n.MenuUnfavorite), 2*time.Second)
-	app.Press("id:history-pin")
-	app.WaitFor("text:"+i18n.T(i18n.MenuUnpin), 2*time.Second)
-	history.mu.Lock()
-	favoriteTog, pinnedTog := history.favoriteTog, history.pinnedTog
-	history.mu.Unlock()
-	if favoriteTog != 1 || pinnedTog != 1 {
-		t.Fatalf("toggles = (%d, %d), want (1, 1)", favoriteTog, pinnedTog)
-	}
-	app.Press("id:history-preview-close")
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Hello from preview") })
 	if app.Exists("text:Hello from preview") {
-		t.Fatal("preview did not close")
+		t.Fatal("pasting did not close the preview")
 	}
 }
 
@@ -943,7 +947,7 @@ func TestHistoryDeleteConfirmation(t *testing.T) {
 	app.Press("text:Second clip")
 	app.Key("space")
 	app.WaitFor("text:Delete me", 2*time.Second)
-	app.Press("id:history-delete")
+	app.Key("delete")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
 	history.mu.Lock()
 	deleted := history.deletedID

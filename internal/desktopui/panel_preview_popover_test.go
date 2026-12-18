@@ -125,6 +125,93 @@ func TestPreviewPopoverHidesWhenAnchorScrollsOut(t *testing.T) {
 	}
 }
 
+func TestPreviewPopoverContentMatchesMacOS(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "Preview title", CreatedAt: time.Now()}},
+		preview: presentation.HistoryPreview{
+			Enabled: true,
+			Kind:    "text",
+			Title:   "Preview title",
+			Meta:    "Text · 9 B",
+			Text:    "Preview body",
+		},
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:Preview title", 2*time.Second)
+	app.Press("text:Preview title")
+	app.Key("space")
+	card := app.WaitFor("id:history-preview-card", 2*time.Second)
+	for _, id := range []string{
+		"history-paste", "history-copy", "history-copy-plain", "history-note",
+		"history-favorite", "history-pin", "history-delete", "history-preview-close",
+	} {
+		if app.Exists("id:" + id) {
+			t.Fatalf("preview kept macOS-divergent chrome %q", id)
+		}
+	}
+	title := app.WaitFor("id:history-preview-card >> text:Preview title", 2*time.Second)
+	if want := card.Bounds().Origin.X + previewCardBorder + previewCardPadding; title.Bounds().Origin.X != want {
+		t.Fatalf("preview title x = %v, want card padding edge %v", title.Bounds().Origin.X, want)
+	}
+	meta := app.WaitFor("id:history-preview-card >> text:Text · 9 B", 2*time.Second)
+	if meta.Bounds().Origin.X != title.Bounds().Origin.X {
+		t.Fatalf("preview meta x = %v, want aligned with title %v", meta.Bounds().Origin.X, title.Bounds().Origin.X)
+	}
+	app.WaitFor("text:Preview body", 2*time.Second)
+}
+
+func TestPreviewPopoverArrowBridgesToThePanel(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},
+		preview: presentation.HistoryPreview{
+			Enabled: true,
+			Kind:    "text",
+			Title:   "First clip",
+			Text:    "Preview body",
+		},
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Press("text:First clip")
+	app.Key("space")
+	card := app.WaitFor("id:history-preview-card", 2*time.Second)
+	arrow := app.WaitFor("id:history-preview-arrow", 2*time.Second)
+	row := app.Find("id:history-row-one")
+	cardBounds := card.Bounds()
+	arrowBounds := arrow.Bounds()
+	if arrow.Frame.Size.Width != previewArrowWidth || arrow.Frame.Size.Height != previewArrowHeight {
+		t.Fatalf("preview arrow size = %vx%v, want %vx%v", arrow.Frame.Size.Width, arrow.Frame.Size.Height, previewArrowWidth, previewArrowHeight)
+	}
+	left := arrowBounds.Origin.X < cardBounds.Origin.X
+	if left {
+		if gap := cardBounds.Origin.X - arrowBounds.Origin.X; gap != previewArrowLength {
+			t.Fatalf("arrow-to-body gap = %v, want %v", gap, previewArrowLength)
+		}
+		if overlap := arrowBounds.Origin.X + arrowBounds.Size.Width - cardBounds.Origin.X; overlap != 1 {
+			t.Fatalf("arrow base overlap = %v, want the card border covered", overlap)
+		}
+	} else {
+		if gap := arrowBounds.Origin.X - (cardBounds.Origin.X + cardBounds.Size.Width - 1); gap != previewArrowLength {
+			t.Fatalf("arrow-to-body gap = %v, want %v", gap, previewArrowLength)
+		}
+	}
+	arrowCenter := arrowBounds.Origin.Y + arrowBounds.Size.Height/2
+	rowBounds := row.Bounds()
+	rowCenter := rowBounds.Origin.Y + rowBounds.Size.Height/2
+	if math.Abs(float64(arrowCenter-rowCenter)) > 1 {
+		t.Fatalf("arrow center = %v, want the selected row center %v", arrowCenter, rowCenter)
+	}
+}
+
+func TestPreviewPopoverOffsetsByOneArrowLengthPastThePanel(t *testing.T) {
+	if got := previewPopoverOffsetFor(core.PlaceRight); got != 39 {
+		t.Fatalf("right offset = %v, want 39 (1 border + 10 list + 16 trailing + 12 arrow)", got)
+	}
+	if got := previewPopoverOffsetFor(core.PlaceLeft); got != 28 {
+		t.Fatalf("left offset = %v, want 28 (1 border + 10 list + 5 leading + 12 arrow)", got)
+	}
+}
+
 func TestPreviewPopoverMaxHeightFitsDisplayWorkArea(t *testing.T) {
 	cases := []struct {
 		name          string

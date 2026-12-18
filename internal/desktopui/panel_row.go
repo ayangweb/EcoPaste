@@ -99,7 +99,7 @@ func historyRowInkStyle(cx *core.Scope, state *panelState, id string, pick func(
 func historyRowPressable(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
 	return core.View{
 		Ref:   state.rowRef(item.ID),
-		Style: core.Style{Width: core.Pct(100)},
+		Style: core.Style{Width: core.Pct(100), Position: core.Relative},
 		OnPress: func(event core.PressEvent) {
 			state.clickRow(item.ID, event.Clicks)
 		},
@@ -115,7 +115,38 @@ func historyRowPressable(cx *core.Scope, state *panelState, item presentation.Hi
 			},
 			OnDragFilesEnd: state.finishRowDrag,
 		},
-		Children: []core.Node{historyRowNode(cx, state, item, index)},
+		Children: []core.Node{
+			historyRowSelectionLayer(cx, state, item.ID),
+			historyRowNode(cx, state, item, index),
+		},
+	}
+}
+
+// historyRowSelectionLayer repaints the selected fill above the list cell's
+// hover fill: NSGo resolves Hover after Selected, so without this layer moving
+// the mouse over the selected row would replace its selection color. The layer
+// is inset by the cell's padding so it covers exactly the card, and lies under
+// the row content while the cell keeps its focus outline.
+func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core.Node {
+	dark := cx.Dark()
+	return core.View{
+		TestID: "history-row-selection-" + id,
+		Style: core.Style{
+			Position:      core.Absolute,
+			Left:          core.Pt(-historyRowLeadingInset),
+			Right:         core.Pt(-historyRowTrailingInset),
+			Top:           core.Pt(-historyRowVerticalPadding),
+			Bottom:        core.Pt(-historyRowVerticalPadding),
+			CornerRadius:  historyRowRadius,
+			BorderCurve:   core.BorderCurveContinuous,
+			PointerEvents: core.PointerEventsNone,
+		},
+		StyleFunc: func() core.Style {
+			if state.selectedID.Get() == id {
+				return core.Style{Background: historyRowSelectionColor(dark), Opacity: core.Alpha(1)}
+			}
+			return core.Style{Opacity: core.Alpha(0)}
+		},
 	}
 }
 

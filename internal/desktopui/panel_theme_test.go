@@ -60,8 +60,8 @@ func TestPanelNoteEditorActionsAdaptColorsAfterThemeSwitch(t *testing.T) {
 	app.WaitFor("text:"+i18n.T(i18n.NoteDetailPrefix)+"old note", 2*time.Second)
 	app.Press("text:" + i18n.T(i18n.NoteDetailPrefix) + "old note")
 	app.Key("space")
-	app.WaitFor("id:history-note", 2*time.Second)
-	app.Press("id:history-note")
+	app.WaitFor("id:history-preview", 2*time.Second)
+	app.Key("mod+m")
 	app.WaitFor("id:note-editor-input", 2*time.Second)
 	save := app.WaitFor("id:note-save", 2*time.Second)
 	if save.Style.Background != ui.Alpha(theme.Dark.Accent, 0.12) {

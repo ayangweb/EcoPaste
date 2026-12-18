@@ -126,18 +126,6 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 	})
 }
 
-// sourceAppIconWell shows the source application's icon in a rounded well,
-// keeping the kind icon as its loading and failure fallback.
-func sourceAppIconWell(path string, fallback core.Node, size core.Points) core.Node {
-	return ui.Image{
-		Source:      core.ImageSource{URI: fileURI(path)},
-		ResizeMode:  core.Contain,
-		AspectRatio: 1,
-		Style:       core.Style{Width: core.Pt(size), Height: core.Pt(size), CornerRadius: 8, BorderCurve: core.BorderCurveContinuous, FlexShrink: core.NoShrink},
-		Placeholder: fallback,
-	}
-}
-
 // panelEmptyIconSize is the decorative Kubai illustration above the empty
 // title, matching macOS emptyKubaiIconSize.
 const panelEmptyIconSize = 44

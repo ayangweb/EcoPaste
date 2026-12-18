@@ -44,6 +44,33 @@ func TestHistoryRowCardStyleMatchesMacOS(t *testing.T) {
 	}
 }
 
+func TestPanelSelectedRowKeepsSelectionFillWhileHovered(t *testing.T) {
+	history := &fakeHistory{items: []presentation.HistoryItem{
+		{ID: "one", Kind: "text", Title: "First clip"},
+		{ID: "two", Kind: "text", Title: "Second clip"},
+	}}
+	app := startPanel(t, Model{History: history})
+	row := app.WaitFor("id:history-row-one", 2*time.Second)
+	app.Hover("id:history-row-one")
+	layer := app.WaitFor("id:history-row-selection-one", 2*time.Second)
+	if layer.Style.Background != core.RGB(historyRowSelectionLightHex) {
+		t.Fatalf("hovered selection fill = %v, want the selected-content color", layer.Style.Background)
+	}
+	if layer.Style.Opacity != 1 {
+		t.Fatalf("hovered selection opacity = %v, want 1", layer.Style.Opacity)
+	}
+	if layer.Frame.Origin.X != row.Frame.Origin.X-historyRowLeadingInset ||
+		layer.Frame.Origin.Y != row.Frame.Origin.Y-historyRowVerticalPadding ||
+		layer.Frame.Size.Width != row.Frame.Size.Width+historyRowLeadingInset+historyRowTrailingInset ||
+		layer.Frame.Size.Height != row.Frame.Size.Height+2*historyRowVerticalPadding {
+		t.Fatalf("selection layer %+v does not cover the hovered card around %+v", layer.Frame, row.Frame)
+	}
+	other := app.Find("id:history-row-selection-two")
+	if other.Style.Opacity != 0 {
+		t.Fatalf("unselected layer opacity = %v, want 0", other.Style.Opacity)
+	}
+}
+
 func TestPanelRowSelectedTextSwitchesToAlternateInk(t *testing.T) {
 	history := &fakeHistory{items: []presentation.HistoryItem{
 		{ID: "one", Kind: "text", Title: "First clip\nFirst preview", CreatedAt: time.Now()},

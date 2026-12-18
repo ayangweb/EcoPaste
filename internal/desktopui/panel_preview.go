@@ -23,21 +23,30 @@ const (
 
 	previewCardPadding = 14
 	previewCardBorder  = 1
+	previewCardRadius  = 12
 	previewImageRadius = 8
 	// The preview floats in a popover anchored to the selected row, mirroring
-	// macOS's NSPopover on the row's right edge: default text/file width and
-	// height range, with a tighter cap near short screen edges.
-	previewPopoverWidth  = 380
-	previewPopoverMargin = 8
-	// The gap clears the row's trailing inset and the panel surface edge so the
-	// popover floats beside the panel as macOS's arrowed popover body does.
-	previewPopoverOffset  = 14
+	// macOS's NSPopover: a card of default text/file width and height range,
+	// with an arrow bridging the gap to the panel and the body one arrow
+	// length away from it.
+	previewPopoverWidth   = 380
+	previewPopoverMargin  = 8
+	previewArrowLength    = 12
+	previewArrowHeight    = 18
+	previewArrowWidth     = 13
 	previewScreenMargin   = 72
 	previewCardMinHeight  = 92
 	previewCardMaxHeight  = 460
 	previewImageMinHeight = 180
 	previewImageMaxHeight = 280
 	previewImageMaxWidth  = previewPopoverWidth - 2*previewCardBorder - 2*previewCardPadding
+)
+
+var (
+	previewArrowLeftBorderSVG  = core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M13 0L0 9l13 9Z"/></svg>`))
+	previewArrowLeftFillSVG    = core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M13 1L2 9l11 8Z"/></svg>`))
+	previewArrowRightBorderSVG = core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M0 0l13 9L0 18Z"/></svg>`))
+	previewArrowRightFillSVG   = core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M0 1l11 8L0 17Z"/></svg>`))
 )
 
 func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
@@ -47,9 +56,7 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 			return core.Dynamic(func(cx *core.Scope) core.Node {
 				i18n.Watch(cx)
 				colors := ui.ColorsOf(cx)
-				dark := cx.Env().Dark()
 				value := state.preview.Get()
-				item, hasItem := state.selectedItem()
 				if !value.Enabled {
 					return previewCard(cx, state,
 						core.View{
@@ -61,47 +68,19 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 						},
 					)
 				}
-				kind := value.Kind
-				subKind := item.SubKind
-				if kind == "" && hasItem {
-					kind = item.Kind
-				}
-				headerIcon := trimmedTile(kindSymbol(kind, subKind), kindTint(kind, subKind), dark, 32)
-				if hasItem && item.SourceAppIcon != "" {
-					headerIcon = sourceAppIconWell(item.SourceAppIcon, kubai.Icon{
-						Symbol: kindSymbol(kind, subKind)(),
-						Size:   18,
-						Color:  kindTint(kind, subKind)(dark),
-					}, 32)
-				}
+				// macOS's preview popover carries only the title, the metadata
+				// line and the content; entry actions live in the row's context
+				// menu and the keyboard shortcuts.
 				header := core.View{
-					Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink},
+					Style: core.Style{Gap: previewHeaderGap, FlexShrink: core.NoShrink, MinWidth: core.Pt(0)},
 					Children: []core.Node{
-						headerIcon,
-						core.View{
-							Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: previewHeaderGap},
-							Children: []core.Node{
-								core.Text{Content: value.Title, MaxLines: 1, Style: core.Style{FontSize: previewTitleFontSize, FontWeight: ui.Bold, Color: colors.Text()}},
-								core.Show{When: func() bool { return value.Meta != "" }, Then: func(*core.Scope) core.Node {
-									return core.Text{Content: value.Meta, MaxLines: 1, Style: core.Style{FontSize: previewMetaFontSize, LineHeight: previewMetaHeight, Color: colors.Muted()}}
-								}},
-							},
-						},
-						panelIconButton(cx, iconButtonSpec{
-							icon:    iconX,
-							label:   func() string { return i18n.T(i18n.PanelShortcutClose) },
-							testID:  "history-preview-close",
-							tint:    func() core.Color { return colors.Muted() },
-							onPress: func() { state.closePreview() },
-						}),
+						core.Text{Content: value.Title, MaxLines: 1, Style: core.Style{FontSize: previewTitleFontSize, FontWeight: ui.Bold, Color: colors.Text()}},
+						core.Show{When: func() bool { return value.Meta != "" }, Then: func(*core.Scope) core.Node {
+							return core.Text{Content: value.Meta, MaxLines: 1, Style: core.Style{FontSize: previewMetaFontSize, LineHeight: previewMetaHeight, Color: colors.Muted()}}
+						}},
 					},
 				}
-				children := []core.Node{header}
-				if !state.model.ReadOnly && hasItem {
-					children = append(children, previewActions(cx, state, item, value))
-				}
-				children = append(children, previewBody(cx, state, value))
-				return previewCard(cx, state, children...)
+				return previewCard(cx, state, header, previewBody(cx, state, value))
 			})
 		},
 	}
@@ -116,31 +95,14 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 		pointerEvents = core.PointerEventsNone
 		children = nil
 	}
-	return core.Overlay{
-		AnchorFunc:     func() *core.Ref { return state.rowRef(state.selectedID.Get()) },
-		Placement:      core.PlaceRight,
-		Align:          core.AlignCenter,
-		Offset:         previewPopoverOffset,
-		Margin:         previewPopoverMargin,
-		HoldToRoom:     true,
-		PointerEvents:  pointerEvents,
-		OnPressOutside: func(core.Point) { state.closePreview() },
-		OnPosition:     func(pos core.OverlayPosition) { state.reportPreviewAnchor(pos.AnchorHidden) },
-		Ref:            state.previewRef,
-		TestID:         "history-preview",
-		Role:           core.RoleDialog,
-		LabelFunc: func() string {
-			if title := state.preview.Get().Title; title != "" {
-				return title
-			}
-			return i18n.T(i18n.PanelShortcutPreview)
-		},
-		Focusable: func() bool { return true },
+	placement := state.previewPlacement.Get()
+	card := core.View{
+		TestID: "history-preview-card",
 		Style: core.Style{
 			Width:        core.Pt(previewPopoverWidth),
 			Padding:      core.All(previewCardPadding),
-			Gap:          10,
-			CornerRadius: 12,
+			Gap:          previewContentGap,
+			CornerRadius: previewCardRadius,
 			BorderCurve:  core.BorderCurveContinuous,
 			BorderWidth:  previewCardBorder,
 			MinHeight:    core.Pt(previewCardMinHeight),
@@ -148,7 +110,7 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 		},
 		StyleFunc: func() core.Style {
 			style := core.Style{
-				CornerRadius: 12,
+				CornerRadius: previewCardRadius,
 				BorderCurve:  core.BorderCurveContinuous,
 				BorderWidth:  previewCardBorder,
 				Color:        ui.ColorsOf(cx).Text(),
@@ -160,6 +122,126 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 		},
 		Children: children,
 	}
+	kids := []core.Node{card}
+	if !anchorOff {
+		kids = append(kids, previewArrow(cx, state, placement))
+	}
+	return core.Overlay{
+		AnchorFunc:     func() *core.Ref { return state.rowRef(state.selectedID.Get()) },
+		Placement:      core.PlaceRight,
+		Align:          core.AlignCenter,
+		Offset:         core.Points(previewPopoverOffsetFor(placement)),
+		Margin:         previewPopoverMargin,
+		HoldToRoom:     true,
+		PointerEvents:  pointerEvents,
+		OnPressOutside: func(core.Point) { state.closePreview() },
+		OnPosition: func(pos core.OverlayPosition) {
+			state.reportPreviewAnchor(pos.AnchorHidden)
+			state.reportPreviewGeometry(pos)
+		},
+		Ref:    state.previewRef,
+		TestID: "history-preview",
+		Role:   core.RoleDialog,
+		LabelFunc: func() string {
+			if title := state.preview.Get().Title; title != "" {
+				return title
+			}
+			return i18n.T(i18n.PanelShortcutPreview)
+		},
+		Focusable: func() bool { return true },
+		Style:     core.Style{Width: core.Pt(previewPopoverWidth)},
+		StyleFunc: func() core.Style {
+			if anchorOff {
+				return core.Style{Opacity: core.Alpha(0)}
+			}
+			return core.Style{}
+		},
+		Children: kids,
+	}
+}
+
+// previewArrow draws the popover's arrow outside the card, pointing at the
+// panel edge. The card sits one arrow length beyond that edge, so the arrow
+// bridges the gap instead of the body resting against the window.
+func previewArrow(cx *core.Scope, state *panelState, placement core.Placement) core.Node {
+	colors := ui.ColorsOf(cx)
+	style := core.Style{
+		Position:      core.Absolute,
+		Top:           core.Pt(core.Points(state.previewArrowY.Get() - previewArrowHeight/2)),
+		Width:         core.Pt(previewArrowWidth),
+		Height:        core.Pt(previewArrowHeight),
+		PointerEvents: core.PointerEventsNone,
+	}
+	borderSVG, fillSVG := previewArrowLeftBorderSVG, previewArrowLeftFillSVG
+	if placement == core.PlaceLeft {
+		style.Right = core.Pt(-previewArrowLength)
+		borderSVG, fillSVG = previewArrowRightBorderSVG, previewArrowRightFillSVG
+	} else {
+		style.Left = core.Pt(-previewArrowLength)
+	}
+	icon := func(svg *core.SVG, color core.Color) core.Node {
+		return core.Icon{
+			SVG: svg,
+			Style: core.Style{
+				Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0),
+				Width: core.Pt(previewArrowWidth), Height: core.Pt(previewArrowHeight), Color: color,
+			},
+		}
+	}
+	return core.View{
+		TestID: "history-preview-arrow",
+		Style:  style,
+		Children: []core.Node{
+			icon(borderSVG, colors.Border()),
+			icon(fillSVG, colors.Surface()),
+		},
+	}
+}
+
+// previewPopoverOffsetFor places the card one arrow length past the panel
+// edge. The anchor is the row's pressable, which sits inside the list and cell
+// insets, so each side adds its own inset before the arrow.
+func previewPopoverOffsetFor(placement core.Placement) float64 {
+	inset := float64(panelSurfaceBorder + historyListPaddingX + historyRowTrailingInset)
+	if placement == core.PlaceLeft {
+		inset = float64(panelSurfaceBorder + historyListPaddingX + historyRowLeadingInset)
+	}
+	return inset + previewArrowLength
+}
+
+// previewArrowCenterFor keeps the arrow on the anchor row's center while the
+// card may be shifted to stay on screen, clamped inside the card's rounded
+// corners.
+func previewArrowCenterFor(pos core.OverlayPosition) float64 {
+	height := float64(pos.Bounds.Size.Height)
+	if height <= 0 {
+		return 0
+	}
+	center := float64(pos.Anchor.Origin.Y) + float64(pos.Anchor.Size.Height)/2 - float64(pos.Bounds.Origin.Y)
+	inset := float64(previewCardRadius+previewCardBorder) + previewArrowHeight/2
+	if height <= 2*inset {
+		return height / 2
+	}
+	return math.Min(math.Max(center, inset), height-inset)
+}
+
+func (s *panelState) reportPreviewGeometry(pos core.OverlayPosition) {
+	if s.previewPlacement == nil || s.previewArrowY == nil || pos.AnchorHidden {
+		return
+	}
+	placement := pos.Placement
+	if placement != core.PlaceLeft {
+		placement = core.PlaceRight
+	}
+	arrowY := previewArrowCenterFor(pos)
+	s.scope.Post(func() {
+		if s.previewPlacement.Get() != placement {
+			s.previewPlacement.Set(placement)
+		}
+		if math.Abs(s.previewArrowY.Get()-arrowY) > 0.5 {
+			s.previewArrowY.Set(arrowY)
+		}
+	})
 }
 
 // reportPreviewAnchor hides the popover while the selected row scrolls out of
@@ -194,105 +276,6 @@ func previewPopoverMaxHeightFor(visibleHeight float64) float64 {
 		}
 	}
 	return math.Min(math.Max(limit, previewImageMinHeight), previewCardMaxHeight)
-}
-
-func previewActions(cx *core.Scope, state *panelState, item presentation.HistoryItem, value presentation.HistoryPreview) core.Node {
-	disabled := func() bool { return state.selectedID.Get() == "" }
-	var actions []core.Node
-	actions = append(actions,
-		pillButton(cx, pillButtonSpec{
-			icon:     functionalPillIcon(iconClipboard),
-			text:     func() string { return i18n.T(i18n.MenuPaste) },
-			testID:   "history-paste",
-			variant:  pillAccent,
-			disabled: disabled,
-			onPress:  state.pasteItem,
-		}),
-		pillButton(cx, pillButtonSpec{
-			icon:     functionalPillIcon(iconCopy),
-			text:     func() string { return i18n.T(i18n.MenuCopy) },
-			testID:   "history-copy",
-			variant:  pillBordered,
-			disabled: disabled,
-			onPress:  func() { state.copyItem(false) },
-		}),
-	)
-	if value.Kind == "text" {
-		actions = append(actions, pillButton(cx, pillButtonSpec{
-			icon:     functionalPillIcon(iconFileText),
-			text:     func() string { return i18n.T(i18n.MenuCopyPlain) },
-			testID:   "history-copy-plain",
-			variant:  pillGhost,
-			disabled: disabled,
-			onPress:  func() { state.copyItem(true) },
-		}))
-	}
-	noteAction := func() string {
-		if strings.TrimSpace(item.Note) != "" {
-			return i18n.T(i18n.MenuEditNote)
-		}
-		return i18n.T(i18n.MenuAddNote)
-	}
-	actions = append(actions, pillButton(cx, pillButtonSpec{
-		icon:     functionalPillIcon(iconNote),
-		text:     noteAction,
-		testID:   "history-note",
-		variant:  pillGhost,
-		disabled: disabled,
-		onPress:  state.openNoteEditor,
-	}))
-	favText := func() string {
-		if item.Favorite {
-			return i18n.T(i18n.MenuUnfavorite)
-		}
-		return i18n.T(i18n.MenuFavorite)
-	}
-	pinText := func() string {
-		if item.Pinned {
-			return i18n.T(i18n.MenuUnpin)
-		}
-		return i18n.T(i18n.MenuPin)
-	}
-	favoriteIcon := iconStar
-	if item.Favorite {
-		favoriteIcon = iconStarFilled
-	}
-	pinIcon := iconPin
-	if item.Pinned {
-		pinIcon = iconPinFilled
-	}
-	actions = append(actions,
-		pillButton(cx, pillButtonSpec{
-			icon:     functionalPillIcon(favoriteIcon),
-			text:     favText,
-			testID:   "history-favorite",
-			variant:  pillGhost,
-			selected: func() bool { return item.Favorite },
-			disabled: disabled,
-			onPress:  func() { state.toggle(true) },
-		}),
-		pillButton(cx, pillButtonSpec{
-			icon:     functionalPillIcon(pinIcon),
-			text:     pinText,
-			testID:   "history-pin",
-			variant:  pillGhost,
-			selected: func() bool { return item.Pinned },
-			disabled: disabled,
-			onPress:  func() { state.toggle(false) },
-		}),
-		pillButton(cx, pillButtonSpec{
-			icon:     functionalPillIcon(iconTrash),
-			text:     func() string { return i18n.T(i18n.CommonDelete) },
-			testID:   "history-delete",
-			variant:  pillDanger,
-			disabled: func() bool { return !item.CanDelete },
-			onPress:  state.requestDelete,
-		}),
-	)
-	return core.View{
-		Style:    core.Style{Direction: core.Row, Gap: 6, Wrap: core.Wrap, FlexShrink: core.NoShrink},
-		Children: actions,
-	}
 }
 
 type previewImageDimensions struct {

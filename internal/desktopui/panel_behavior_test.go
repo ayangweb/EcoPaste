@@ -172,8 +172,8 @@ func TestPanelSelectionAfterDeleteMovesToNeighbor(t *testing.T) {
 
 	app.Press("text:Second clip")
 	app.Key("space")
-	app.WaitFor("id:history-delete", 2*time.Second)
-	app.Press("id:history-delete")
+	app.WaitFor("text:Preview body", 2*time.Second)
+	app.Key("delete")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
 	app.Press("id:delete-confirm-action")
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Second clip") })
@@ -183,8 +183,7 @@ func TestPanelSelectionAfterDeleteMovesToNeighbor(t *testing.T) {
 
 	// Deleting the last row falls back to the new last row.
 	app.Key("space")
-	app.WaitFor("id:history-delete", 2*time.Second)
-	app.Press("id:history-delete")
+	app.Key("delete")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
 	app.Press("id:delete-confirm-action")
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Third clip") })

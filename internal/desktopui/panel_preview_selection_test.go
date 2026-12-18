@@ -93,7 +93,7 @@ func TestPanelCopyShortcutIgnoresSelectionAfterPreviewCloses(t *testing.T) {
 	app.Key("space")
 	app.WaitFor("id:history-preview-text", 2*time.Second)
 	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 5)
-	app.Press("id:history-preview-close")
+	app.Key("escape")
 	app.WaitForGone("id:history-preview", 2*time.Second)
 	// Closing the preview returns focus to the search field, where Ctrl+C
 	// belongs to the field; return to the list before asserting that the
