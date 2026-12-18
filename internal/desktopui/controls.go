@@ -79,12 +79,15 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 			}
 		},
 		Style: core.Style{
-			Width:        core.Pt(size),
-			Height:       core.Pt(size),
-			CornerRadius: iconButtonCornerRadius,
-			BorderCurve:  core.BorderCurveContinuous,
-			FlexShrink:   core.NoShrink,
-			Disabled:     &core.Style{Opacity: core.Alpha(0.35)},
+			Width:          core.Pt(size),
+			Height:         core.Pt(size),
+			CornerRadius:   iconButtonCornerRadius,
+			BorderCurve:    core.BorderCurveContinuous,
+			Direction:      core.Row,
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifyCenter,
+			FlexShrink:     core.NoShrink,
+			Disabled:       &core.Style{Opacity: core.Alpha(0.35)},
 		},
 		StyleFunc: func() core.Style {
 			return iconButtonStateStyle(colors.Text())

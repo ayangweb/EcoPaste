@@ -7,6 +7,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
@@ -93,6 +94,45 @@ func TestPanelChromeMatchesMacOSGeometry(t *testing.T) {
 	shortcuts := app.WaitFor("id:history-shortcuts", 2*time.Second)
 	if math.Abs(float64(shortcuts.Frame.Size.Width)-26) > 0.5 || math.Abs(float64(shortcuts.Frame.Size.Height)-26) > 0.5 {
 		t.Fatalf("shortcut button size = %v x %v, want 26 square", shortcuts.Frame.Size.Width, shortcuts.Frame.Size.Height)
+	}
+}
+
+func TestPanelToolbarIconsCenteredInSlots(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},
+	}
+	app := startPanel(t, Model{History: history, OpenSettings: func() {}})
+	app.WaitFor("id:history-clear", 2*time.Second)
+
+	var findCanvas func(*nsgotest.View) *nsgotest.View
+	findCanvas = func(v *nsgotest.View) *nsgotest.View {
+		for _, child := range v.Children {
+			if child.Kind == nsgotest.KindCanvas {
+				return child
+			}
+			if found := findCanvas(child); found != nil {
+				return found
+			}
+		}
+		return nil
+	}
+	for _, id := range []string{
+		"history-toolbar-clear",
+		"history-toolbar-filter",
+		"history-toolbar-settings",
+		"history-toolbar-pin",
+	} {
+		slot := app.WaitFor("id:"+id, 2*time.Second)
+		canvas := findCanvas(slot)
+		if canvas == nil {
+			t.Fatalf("%s has no glyph canvas", id)
+		}
+		slotFrame, canvasFrame := slot.Bounds(), canvas.Bounds()
+		wantX := slotFrame.Origin.X + (slotFrame.Size.Width-canvasFrame.Size.Width)/2
+		wantY := slotFrame.Origin.Y + (slotFrame.Size.Height-canvasFrame.Size.Height)/2
+		if math.Abs(float64(canvasFrame.Origin.X-wantX)) > 0.5 || math.Abs(float64(canvasFrame.Origin.Y-wantY)) > 0.5 {
+			t.Fatalf("%s glyph frame = (%v, %v), want centered at (%v, %v)", id, canvasFrame.Origin.X, canvasFrame.Origin.Y, wantX, wantY)
+		}
 	}
 }
 
