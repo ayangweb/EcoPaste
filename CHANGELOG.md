@@ -63,6 +63,7 @@
 
 ### 🐛 Bug Fixes
 
+* Draw the Windows preview popover's arrow and card border as one continuous outline so the border wraps around the arrow instead of cutting through its base ([01378e8a](https://github.com/ayangweb/EcoPaste/commit/01378e8a988cb70fb23c5b526646be455d82eb30))
 * Keep the selected Windows history row fill in step with light and dark appearance changes while the row is hovered ([488fd98d](https://github.com/ayangweb/EcoPaste/commit/488fd98d3f25fef6adf1f3be383de079eee0fa64))
 
 * Keep the selected Windows history row's selection fill while the pointer hovers it instead of letting the hover fill replace the selected color ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
