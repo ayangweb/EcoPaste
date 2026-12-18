@@ -69,6 +69,14 @@ func TestPanelSelectedRowKeepsSelectionFillWhileHovered(t *testing.T) {
 	if other.Style.Opacity != 0 {
 		t.Fatalf("unselected layer opacity = %v, want 0", other.Style.Opacity)
 	}
+
+	app.SetEnvironment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive, Dark: true})
+	app.WaitUntil(2*time.Second, func() bool {
+		return app.Find("id:history-row-selection-one").Style.Background == core.RGB(historyRowSelectionDarkHex)
+	})
+	if layer := app.Find("id:history-row-selection-one"); layer.Style.Background != core.RGB(historyRowSelectionDarkHex) {
+		t.Fatalf("dark hovered selection fill = %v, want the dark selected-content color", layer.Style.Background)
+	}
 }
 
 func TestPanelRowSelectedTextSwitchesToAlternateInk(t *testing.T) {
