@@ -41,7 +41,7 @@ type windowsHistory struct {
 	pasteMu     sync.Mutex
 	pasteTarget string
 	drag        dragState
-	onPaste     func()
+	onPaste     func(context.Context) error
 	onHide      func()
 	openURL     func(string) error
 	openPath    func(string) error
@@ -241,12 +241,12 @@ func newPlatformRunner() (*runner, error) {
 				}
 			})
 		}
-		history.onPaste = func() {
-			hideAndPaste(app, func() {
+		history.onPaste = func(ctx context.Context) error {
+			return hideAndPaste(ctx, app, func() {
 				if current.hidePanel != nil {
 					current.hidePanel()
 				}
-			}, func() {
+			}, current.showPanel, func() {
 				runtime.triggerSound(sound.Paste)
 			})
 		}
@@ -345,8 +345,7 @@ func (h *windowsHistory) Paste(ctx context.Context, id string) error {
 	if err := h.runtime.service.WriteItem(ctx, entry, plain); err != nil {
 		return err
 	}
-	h.onPaste()
-	return nil
+	return h.onPaste(ctx)
 }
 
 func (h *windowsHistory) rememberPasteTarget() {

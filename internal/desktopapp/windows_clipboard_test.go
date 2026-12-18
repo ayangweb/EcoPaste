@@ -91,7 +91,7 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 	}
 	history := &windowsHistory{db: db, store: store, images: images, runtime: runtime, changed: runtime.changed}
 	pasteCalls := 0
-	history.onPaste = func() { pasteCalls++ }
+	history.onPaste = func(context.Context) error { pasteCalls++; return nil }
 	hideCalls := 0
 	history.onHide = func() { hideCalls++ }
 	page, err := history.List(ctx, presentation.HistoryQuery{Limit: 10})

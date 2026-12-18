@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -77,6 +78,21 @@ func TestPanelKeyboardNavigationAndPaste(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("enter did not paste the selected row")
+}
+
+func TestPanelPasteFailureShowsTitleAndReason(t *testing.T) {
+	history := &fakeHistory{
+		items:    []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "Only clip"}},
+		pasteErr: errors.New("input desktop unavailable"),
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:Only clip", 2*time.Second)
+	app.Key("enter")
+	toast := app.WaitFor("id:panel-notice", 2*time.Second)
+	want := i18n.T(i18n.NoticePasteFailed) + ". input desktop unavailable"
+	if toast.Props.Role != core.RoleAlert || toast.Props.Label != want {
+		t.Fatalf("paste failure toast = role %q label %q, want %q", toast.Props.Role, toast.Props.Label, want)
+	}
 }
 
 func TestPanelNumberShortcutPastesNthRow(t *testing.T) {

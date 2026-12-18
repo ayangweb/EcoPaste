@@ -30,6 +30,7 @@ type runner struct {
 	startHidden     bool
 	placer          *panelPlacer
 	hidePanel       func()
+	showPanel       func()
 	beforeShowPanel func()
 	beforeView      func(app *core.Scope)
 	onApp           func(app *core.Scope, navigate func(page string), togglePanel func())
@@ -133,6 +134,7 @@ func Run() error {
 			showPanel(false)
 		}
 		togglePanel := func() { showPanel(true) }
+		current.showPanel = func() { showPanel(false) }
 
 		current.model.Post = app.Post
 		current.model.OpenSettings = showSettings

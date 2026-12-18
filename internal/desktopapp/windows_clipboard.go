@@ -4,6 +4,7 @@ package desktopapp
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -227,23 +228,43 @@ func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard
 }
 
 // hideAndPaste hides the panel so Windows returns focus to the previous
-// application, then injects Ctrl+V after the focus transition settles.
-func hideAndPaste(app *core.Scope, hide func(), pasted func()) {
+// application, then injects Ctrl+V after the focus transition settles. A
+// failed injection restores the panel so the UI can show the reason instead of
+// leaving the user without feedback.
+func hideAndPaste(ctx context.Context, app *core.Scope, hide func(), restore func(), pasted func()) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	hidden := make(chan struct{})
 	app.Post(func() {
 		if hide != nil {
 			hide()
 		}
-		go func() {
-			time.Sleep(120 * time.Millisecond)
-			if err := sendPaste(); err != nil {
-				slog.Error("paste into foreground app", "module", "desktopapp.clipboard", "error", err)
-				return
-			}
-			if pasted != nil {
-				pasted()
-			}
-		}()
+		close(hidden)
 	})
+	select {
+	case <-hidden:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	timer := time.NewTimer(120 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if err := sendPaste(); err != nil {
+		slog.Error("paste into foreground app", "module", "desktopapp.clipboard", "error", err)
+		if restore != nil {
+			restore()
+		}
+		return fmt.Errorf("paste into foreground app: %w", err)
+	}
+	if pasted != nil {
+		pasted()
+	}
+	return nil
 }
 
 func (r *windowsClipboardRuntime) stop() {

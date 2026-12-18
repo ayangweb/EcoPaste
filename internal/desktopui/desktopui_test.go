@@ -42,6 +42,7 @@ type fakeHistory struct {
 	dragCalls    []string
 	dragErr      error
 	pastedID     string
+	pasteErr     error
 	copyCalls    int
 	copyTextCall int
 	pasteCalls   int
@@ -137,7 +138,7 @@ func (f *fakeHistory) Paste(_ context.Context, id string) error {
 	defer f.mu.Unlock()
 	f.pastedID = id
 	f.pasteCalls++
-	return nil
+	return f.pasteErr
 }
 
 func (f *fakeHistory) Open(_ context.Context, id string) error {

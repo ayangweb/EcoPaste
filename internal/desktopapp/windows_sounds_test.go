@@ -4,9 +4,11 @@ package desktopapp
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -366,41 +368,49 @@ func TestWindowsSoundOnlyAfterSuccessfulClipboardActions(t *testing.T) {
 	}
 	originalSend := sendPaste
 	t.Cleanup(func() { sendPaste = originalSend })
-	sent := make(chan error, 2)
 	var pasteErr error
 	sendPaste = func() error {
-		sent <- pasteErr
 		return pasteErr
 	}
-	history.onPaste = func() {
-		hideAndPaste(root, nil, func() { env.runtime.triggerSound(sound.Paste) })
+	restored := 0
+	history.onPaste = func(ctx context.Context) error {
+		return hideAndPaste(ctx, root, nil, func() { restored++ }, func() { env.runtime.triggerSound(sound.Paste) })
 	}
-	if err := history.Paste(ctx, id); err != nil {
+	paste := func() error {
+		result := make(chan error, 1)
+		go func() { result <- history.Paste(ctx, id) }()
+		var err error
+		done := false
+		app.WaitUntil(4*time.Second, func() bool {
+			select {
+			case err = <-result:
+				done = true
+				return true
+			default:
+				return false
+			}
+		})
+		if !done {
+			t.Fatal("paste did not finish")
+		}
+		return err
+	}
+	if err := paste(); err != nil {
 		t.Fatal(err)
 	}
-	app.WaitUntil(2*time.Second, func() bool {
-		select {
-		case <-sent:
-			return true
-		default:
-			return false
-		}
-	})
-	app.WaitUntil(2*time.Second, func() bool { return len(pasteClip.Plays) == 1 })
+	app.Settle()
+	if len(pasteClip.Plays) != 1 || restored != 0 {
+		t.Fatalf("successful paste plays = %d, restored = %d", len(pasteClip.Plays), restored)
+	}
 	pasteErr = errors.New("send failed")
-	if err := history.Paste(ctx, id); err != nil {
-		t.Fatal(err)
+	if err := paste(); err == nil || !strings.Contains(err.Error(), "send failed") {
+		t.Fatalf("failed paste error = %v", err)
 	}
-	app.WaitUntil(2*time.Second, func() bool {
-		select {
-		case <-sent:
-			return true
-		default:
-			return false
-		}
-	})
 	app.Settle()
 	if len(pasteClip.Plays) != 1 {
 		t.Fatal("failed paste played a sound")
+	}
+	if restored != 1 {
+		t.Fatalf("restored panel calls = %d, want 1", restored)
 	}
 }

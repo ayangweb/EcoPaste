@@ -118,7 +118,7 @@ func TestWindowsClipboardSourceAppRulesAffectCaptureAndPaste(t *testing.T) {
 	defer runtime.stop()
 	history := &windowsHistory{
 		db: db, store: store, images: images, runtime: runtime, changed: runtime.changed,
-		policy: policy, onPaste: func() {},
+		policy: policy, onPaste: func(context.Context) error { return nil },
 	}
 	ctx := context.Background()
 	blockedID := `C:\Apps\Blocked.exe`
