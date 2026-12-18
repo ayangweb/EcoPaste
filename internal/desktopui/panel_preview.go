@@ -99,15 +99,6 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 				if !state.model.ReadOnly && hasItem {
 					children = append(children, previewActions(cx, state, item, value))
 				}
-				if notice := state.notice.Get(); notice != "" {
-					children = append(children, core.View{
-						Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6},
-						Children: []core.Node{
-							kubai.Icon{Symbol: kubai.CircleCheck(), Size: 15, Color: colors.Accent()},
-							ui.Text(notice, 12, ui.Regular, colors.Accent),
-						},
-					})
-				}
 				children = append(children, previewBody(cx, state, value))
 				return previewCard(cx, state, children...)
 			})
@@ -421,27 +412,12 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 			Style:    core.Style{FontSize: 11, Color: c.Muted()},
 		}
 	})
-	notice := core.Dynamic(func(cx *core.Scope) core.Node {
-		i18n.Watch(cx)
-		text := state.notice.Get()
-		if text == "" {
-			return core.View{}
-		}
-		c := ui.ColorsOf(cx)
-		return core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
-			Children: []core.Node{
-				kubai.Icon{Symbol: kubai.CircleCheck(), Size: 14, Color: c.Accent()},
-				core.Text{Content: text, MaxLines: 1, Style: core.Style{FontSize: 12, Color: c.Accent()}},
-			},
-		}
-	})
 	right := core.View{
 		Style: core.Style{
 			Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd,
 			FlexGrow: 1, MinWidth: core.Pt(0), Gap: 8,
 		},
-		Children: []core.Node{notice, panelShortcutHelp(cx, state)},
+		Children: []core.Node{panelShortcutHelp(cx, state)},
 	}
 	return core.View{
 		Style: core.Style{

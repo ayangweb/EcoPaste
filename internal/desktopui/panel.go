@@ -216,6 +216,7 @@ func (s *panelState) closeTransient() {
 	s.pendingID.Set("")
 	s.clearOpen.Set(false)
 	s.closeNoteEditor()
+	s.notices.clear()
 }
 
 // ClipboardPanel returns the view of the borderless clipboard panel. It
@@ -327,7 +328,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 				Gap:       panelCapsuleSurfaceGap,
 				Animated:  state.panelFadeStyle,
 			},
-			Children: []core.Node{rail, card},
+			Children: []core.Node{rail, card, state.notices.toasts(ui.ToastBottom, 30, "panel-notices")},
 		}
 	}
 }

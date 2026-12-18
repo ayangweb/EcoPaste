@@ -41,7 +41,7 @@ type historyState struct {
 	noteOpen            *core.Signal[bool]
 	noteTargetID        *core.Signal[string]
 	noteText            *core.Signal[string]
-	notice              *core.Signal[string]
+	notices             *noticeCenter
 	selected            *ui.Selection
 	listRef             *core.Ref
 	listSeq             atomic.Int64
@@ -79,7 +79,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		noteOpen:            core.NewSignal(cx, false),
 		noteTargetID:        core.NewSignal(cx, ""),
 		noteText:            core.NewSignal(cx, ""),
-		notice:              core.NewSignal(cx, ""),
+		notices:             newNoticeCenter(cx),
 		selected:            ui.NewSelection(cx, false),
 		listRef:             new(core.Ref),
 	}
@@ -189,7 +189,7 @@ func (s *historyState) loadMore() {
 			if err != nil {
 				slog.Error("load more desktop history", "module", "desktopui.history", "error", err)
 				s.hasMore.Set(false)
-				s.notice.Set(i18n.T(i18n.NoticeHistoryLoadFailed))
+				s.notices.failure(i18n.T(i18n.NoticeHistoryLoadFailed))
 				return
 			}
 			current := s.items.Get()
@@ -297,7 +297,6 @@ func (s *historyState) syncSelection(prevID string, prevIndex int, selectFirst b
 }
 
 func (s *historyState) selectItem(id string) {
-	s.notice.Set("")
 	s.loadPreview(id)
 }
 
@@ -372,7 +371,6 @@ func (s *historyState) saveImage(id string) {
 }
 
 func (s *historyState) runItemAction(id string, failure i18n.Key, run func(context.Context, string) error) {
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		err := run(ctx, id)
@@ -381,7 +379,7 @@ func (s *historyState) runItemAction(id string, failure i18n.Key, run func(conte
 				return
 			}
 			slog.Error("run desktop history action", "module", "desktopui.history", "error", err)
-			s.notice.Set(noticeText(err, failure))
+			s.notices.failure(noticeText(err, failure))
 		})
 	}()
 }
@@ -410,7 +408,6 @@ func (s *historyState) saveNote() {
 	}
 	text := s.noteText.Get()
 	s.closeNoteEditor()
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		err := s.model.SaveNote(ctx, id, text)
@@ -420,10 +417,10 @@ func (s *historyState) saveNote() {
 			}
 			if err != nil {
 				slog.Error("save desktop history note", "module", "desktopui.history", "error", err)
-				s.notice.Set(i18n.T(i18n.NoticeNoteSaveFailed))
+				s.notices.failure(i18n.T(i18n.NoticeNoteSaveFailed))
 				return
 			}
-			s.notice.Set(i18n.T(i18n.NoticeNoteSaved))
+			s.notices.success(i18n.T(i18n.NoticeNoteSaved))
 			s.reload()
 		})
 	}()
@@ -545,7 +542,6 @@ func (s *historyState) deleteSelected() {
 	}
 	s.deleteOpen.Set(false)
 	s.pendingID.Set("")
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		err := s.model.Delete(ctx, id)
@@ -555,7 +551,7 @@ func (s *historyState) deleteSelected() {
 			}
 			if err != nil {
 				slog.Error("delete desktop history item", "module", "desktopui.history", "error", err)
-				s.notice.Set(i18n.T(i18n.NoticeDeleteFailed))
+				s.notices.failure(i18n.T(i18n.NoticeDeleteFailed))
 				return
 			}
 			s.reload()
@@ -568,7 +564,6 @@ func (s *historyState) clearHistory(all bool) {
 		return
 	}
 	s.clearOpen.Set(false)
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		err := s.model.Clear(ctx, all)
@@ -578,7 +573,7 @@ func (s *historyState) clearHistory(all bool) {
 			}
 			if err != nil {
 				slog.Error("clear desktop history", "module", "desktopui.history", "error", err)
-				s.notice.Set(i18n.T(i18n.NoticeHistoryClearFailed))
+				s.notices.failure(i18n.T(i18n.NoticeHistoryClearFailed))
 				return
 			}
 			s.clearSelection()
@@ -595,7 +590,6 @@ func (s *historyState) toggle(favorite bool) {
 	if id == "" {
 		return
 	}
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		var err error
@@ -611,9 +605,9 @@ func (s *historyState) toggle(favorite bool) {
 			if err != nil {
 				slog.Error("update desktop history flag", "module", "desktopui.history", "error", err)
 				if favorite {
-					s.notice.Set(i18n.T(i18n.NoticeFavoriteFailed))
+					s.notices.failure(i18n.T(i18n.NoticeFavoriteFailed))
 				} else {
-					s.notice.Set(i18n.T(i18n.NoticePinFailed))
+					s.notices.failure(i18n.T(i18n.NoticePinFailed))
 				}
 				return
 			}
@@ -630,7 +624,6 @@ func (s *historyState) pasteID(id string) {
 	if s.model == nil || id == "" {
 		return
 	}
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		err := s.model.Paste(ctx, id)
@@ -639,7 +632,7 @@ func (s *historyState) pasteID(id string) {
 				return
 			}
 			slog.Error("paste desktop history item", "module", "desktopui.history", "error", err)
-			s.notice.Set(i18n.T(i18n.NoticePasteFailed))
+			s.notices.failure(i18n.T(i18n.NoticePasteFailed))
 		})
 	}()
 }
@@ -652,7 +645,6 @@ func (s *historyState) copyID(id string, plain bool) {
 	if s.model == nil || id == "" {
 		return
 	}
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		err := s.model.Copy(ctx, id, plain)
@@ -662,10 +654,10 @@ func (s *historyState) copyID(id string, plain bool) {
 			}
 			if err != nil {
 				slog.Error("copy desktop history item", "module", "desktopui.history", "error", err)
-				s.notice.Set(i18n.T(i18n.NoticeCopyFailed))
+				s.notices.failure(i18n.T(i18n.NoticeCopyFailed))
 				return
 			}
-			s.notice.Set(i18n.T(i18n.NoticeCopied))
+			s.notices.success(i18n.T(i18n.NoticeCopied))
 		})
 	}()
 }

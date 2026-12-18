@@ -62,7 +62,6 @@ func (s *historyState) copyText(text string) {
 	if s.model == nil || text == "" {
 		return
 	}
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		err := s.model.CopyText(ctx, text)
@@ -72,10 +71,10 @@ func (s *historyState) copyText(text string) {
 			}
 			if err != nil {
 				slog.Error("copy desktop preview selection", "module", "desktopui.history", "error", err)
-				s.notice.Set(i18n.T(i18n.NoticeCopyFailed))
+				s.notices.failure(i18n.T(i18n.NoticeCopyFailed))
 				return
 			}
-			s.notice.Set(i18n.T(i18n.NoticeCopied))
+			s.notices.success(i18n.T(i18n.NoticeCopied))
 		})
 	}()
 }

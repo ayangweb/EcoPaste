@@ -22,7 +22,7 @@ func (s *historyState) reloadGroups() {
 			}
 			if err != nil {
 				slog.Error("load desktop groups", "module", "desktopui.history", "error", err)
-				s.notice.Set(i18n.T(i18n.NoticeGroupLoadFailed))
+				s.notices.failure(i18n.T(i18n.NoticeGroupLoadFailed))
 				return
 			}
 			s.groups.Set(groups)
@@ -98,7 +98,6 @@ func (s *historyState) createGroup(name string) {
 	if s.model == nil {
 		return
 	}
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		group, err := s.model.CreateGroup(ctx, name)
@@ -108,7 +107,7 @@ func (s *historyState) createGroup(name string) {
 			}
 			if err != nil {
 				slog.Error("create desktop group", "module", "desktopui.history", "error", err)
-				s.notice.Set(noticeText(err, i18n.NoticeGroupCreateFailed))
+				s.notices.failure(noticeText(err, i18n.NoticeGroupCreateFailed))
 				return
 			}
 			if group == nil {
@@ -116,7 +115,7 @@ func (s *historyState) createGroup(name string) {
 			}
 			s.reloadGroups()
 			s.reload()
-			s.notice.Set(i18n.T(i18n.NoticeGroupCreated))
+			s.notices.success(i18n.T(i18n.NoticeGroupCreated))
 		})
 	}()
 }
@@ -125,7 +124,6 @@ func (s *historyState) renameGroup(id, name string) {
 	if s.model == nil || id == "" {
 		return
 	}
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		renamed, err := s.model.RenameGroup(ctx, id, name)
@@ -135,7 +133,7 @@ func (s *historyState) renameGroup(id, name string) {
 			}
 			if err != nil {
 				slog.Error("rename desktop group", "module", "desktopui.history", "error", err)
-				s.notice.Set(noticeText(err, i18n.NoticeGroupRenameFailed))
+				s.notices.failure(noticeText(err, i18n.NoticeGroupRenameFailed))
 				return
 			}
 			if !renamed {
@@ -143,7 +141,7 @@ func (s *historyState) renameGroup(id, name string) {
 			}
 			s.reloadGroups()
 			s.reload()
-			s.notice.Set(i18n.T(i18n.NoticeGroupRenamed))
+			s.notices.success(i18n.T(i18n.NoticeGroupRenamed))
 		})
 	}()
 }
@@ -163,7 +161,6 @@ func (s *historyState) deleteGroup() {
 	if id == "" {
 		return
 	}
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		deleted, err := s.model.DeleteGroup(ctx, id)
@@ -173,7 +170,7 @@ func (s *historyState) deleteGroup() {
 			}
 			if err != nil {
 				slog.Error("delete desktop group", "module", "desktopui.history", "error", err)
-				s.notice.Set(noticeText(err, i18n.NoticeGroupDeleteFailed))
+				s.notices.failure(noticeText(err, i18n.NoticeGroupDeleteFailed))
 				return
 			}
 			if !deleted {
@@ -185,7 +182,7 @@ func (s *historyState) deleteGroup() {
 			}
 			s.reloadGroups()
 			s.reload()
-			s.notice.Set(i18n.T(i18n.NoticeGroupDeleted))
+			s.notices.success(i18n.T(i18n.NoticeGroupDeleted))
 		})
 	}()
 }
@@ -194,7 +191,6 @@ func (s *historyState) moveToGroup(itemID, groupID string) {
 	if s.model == nil || itemID == "" {
 		return
 	}
-	s.notice.Set("")
 	ctx := s.ctx
 	go func() {
 		err := s.model.MoveToGroup(ctx, itemID, groupID)
@@ -204,7 +200,7 @@ func (s *historyState) moveToGroup(itemID, groupID string) {
 			}
 			if err != nil {
 				slog.Error("move desktop item to group", "module", "desktopui.history", "error", err)
-				s.notice.Set(noticeText(err, i18n.NoticeGroupMoveFailed))
+				s.notices.failure(noticeText(err, i18n.NoticeGroupMoveFailed))
 				return
 			}
 			if s.groupID.Get() != "" && s.groupID.Get() != groupID {
