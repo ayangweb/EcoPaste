@@ -4,6 +4,7 @@
 
 ### ✨ Features
 
+* Turn the Windows clipboard preview into an NSGo anchored popover like macOS: anchor it to the selected history row on the right, center it vertically, keep it inside the display work area, close it on outside presses, and hide it while the row scrolls out of view before restoring it when the row returns ([c37e5a1b](https://github.com/ayangweb/EcoPaste/commit/c37e5a1bb413c415d3aeb5b58c682e34b9c06854))
 * Add macOS-style help buttons and unified NSGo controls to the Windows settings window: move section and row explanations into hoverable question-mark cards, wrap long hints within the popover width, use official capsule action buttons and a dialog for backup passwords, and show setting failures with their reason in toasts ([47cfc4bf](https://github.com/ayangweb/EcoPaste/commit/47cfc4bf6cd39afe159f9c084aea52e74c164221))
 * Replace the Windows and Linux floating capsule bar with one unified panel surface: the 42pt capsule rail sits inside the rounded panel and is separated from the search, list and footer by a 1pt divider instead of a 10pt gap ([289d0aca](https://github.com/ayangweb/EcoPaste/commit/289d0aca1f2ee3ef274103e7f0b5dc3b9fdfd6a6))
 * Align the Windows and Linux desktop UI with the macOS dual-window layout: a settings window with six Kubai-icon tabs and a separate borderless clipboard panel with categories, search, a filter menu, a rich history list, a preview overlay and pinned window behavior ([193e75de](https://github.com/ayangweb/EcoPaste/commit/193e75deef294938905c35e90575a63a0d7e177a))
