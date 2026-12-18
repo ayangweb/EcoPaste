@@ -55,7 +55,7 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 
 	app.Press("id:settings-tab-clipboard")
 	app.WaitFor("text:"+i18n.T(i18n.SettingsAppsSection), 2*time.Second)
-	app.WaitFor("text:"+i18n.T(i18n.SettingsAppsIntroWindows), 2*time.Second)
+	revealSettingsInfo(t, app, "settings-info-apps", i18n.T(i18n.SettingsAppsIntroWindows))
 	app.WaitFor("text:Notepad", 2*time.Second)
 	app.WaitFor("text:Terminal", 2*time.Second)
 

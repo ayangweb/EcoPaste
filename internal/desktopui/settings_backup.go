@@ -272,75 +272,39 @@ func backupImportNotice(result presentation.BackupImportResult) backupNotice {
 	}
 }
 
-func backupSettingsSection(state *settingsState, disabled func() bool) core.Node {
+func backupSettingsSection(cx *core.Scope, state *settingsState, output ui.Colors, disabled func() bool) core.Node {
 	busy := func() bool { return disabled() || state.backupBusy.Get() }
 	return ui.FormSection{
 		Title: i18n.T(i18n.SettingsBackupIntro),
 		Children: []core.Node{
-			ui.FormRow{
-				Title:  i18n.T(i18n.SettingsExportBackup),
-				Detail: i18n.T(i18n.SettingsExportBackupHint),
-				Control: pillButton(state.scope, pillButtonSpec{
-					text:     func() string { return i18n.T(i18n.SettingsExportBackupAction) },
-					testID:   "settings-backup-export",
-					variant:  pillBordered,
-					disabled: busy,
-					onPress:  state.startBackupExport,
-				}),
-			},
-			ui.FormRow{
-				Title:  i18n.T(i18n.SettingsImportBackup),
-				Detail: i18n.T(i18n.SettingsImportBackupHint),
-				Control: pillButton(state.scope, pillButtonSpec{
-					text:     func() string { return i18n.T(i18n.SettingsImportBackupAction) },
-					testID:   "settings-backup-import",
-					variant:  pillBordered,
-					disabled: busy,
-					onPress:  state.startBackupImport,
-				}),
-			},
+			settingsInfoRow(cx, output, i18n.T(i18n.SettingsExportBackup), settingsHelp{
+				key: i18n.SettingsExportBackupHint,
+				id:  "settings-info-backup-export",
+			}, settingsActionButton(func() string { return i18n.T(i18n.SettingsExportBackupAction) }, "settings-backup-export", false, busy, state.startBackupExport)),
+			settingsInfoRow(cx, output, i18n.T(i18n.SettingsImportBackup), settingsHelp{
+				key: i18n.SettingsImportBackupHint,
+				id:  "settings-info-backup-import",
+			}, settingsActionButton(func() string { return i18n.T(i18n.SettingsImportBackupAction) }, "settings-backup-import", false, busy, state.startBackupImport)),
 		},
 	}
 }
 
-func backupPasswordDialog(state *settingsState, output ui.Colors) core.Node {
-	return base.Dialog{
+func backupPasswordDialog(state *settingsState) core.Node {
+	return ui.Dialog{
 		Open: state.backupPasswordOpen.Get,
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
 				state.dismissBackupPassword()
 			}
 		},
-		OnConfirm:                    state.confirmBackupPassword,
-		Role:                         core.RoleAlertDialog,
-		LabelFunc:                    func() string { return i18n.T(i18n.BackupPasswordTitle) },
-		AccessibilityDescriptionFunc: func() string { return i18n.T(i18n.BackupPasswordBody) },
-		TestID:                       "settings-backup-password",
-		NoCloseOnBackdropPress:       true,
-		BackdropStyle:                core.Style{Background: ui.Black(0.4)},
-		PopupStyleFunc: func() core.Style {
-			return ui.FinOf(state.scope).Menu().Over(core.Style{
-				CornerRadius: 14,
-				BorderWidth:  1,
-				Color:        output.Text(),
-			}).Merge(core.Style{
-				Padding: core.All(20),
-				Gap:     12,
-				Width:   core.Pt(340),
-			})
-		},
+		OnConfirm:              state.confirmBackupPassword,
+		Role:                   core.RoleAlertDialog,
+		TitleFunc:              func() string { return i18n.T(i18n.BackupPasswordTitle) },
+		DescriptionFunc:        func() string { return i18n.T(i18n.BackupPasswordBody) },
+		TestID:                 "settings-backup-password",
+		NoCloseOnBackdropPress: true,
+		Style:                  core.Style{Width: core.Pt(340)},
 		Children: []core.Node{
-			core.Text{
-				Content:   i18n.T(i18n.BackupPasswordTitle),
-				Style:     core.Style{FontSize: 15, FontWeight: ui.Semibold},
-				StyleFunc: func() core.Style { return core.Style{Color: output.Text()} },
-			},
-			core.Text{
-				Content:   i18n.T(i18n.BackupPasswordBody),
-				MaxLines:  3,
-				Style:     core.Style{FontSize: 12, LineHeight: 17},
-				StyleFunc: func() core.Style { return core.Style{Color: output.Muted()} },
-			},
 			ui.Input{
 				Value:       state.backupPasswordValue.Get,
 				OnChange:    func(value string) { state.backupPasswordValue.Set(value) },
@@ -349,32 +313,22 @@ func backupPasswordDialog(state *settingsState, output ui.Colors) core.Node {
 				Placeholder: i18n.T(i18n.BackupPasswordField),
 				TestID:      "settings-backup-password-input",
 				OnSubmit:    func(string) { state.confirmBackupPassword() },
-				Style: core.Style{
-					Width:        core.Pct(100),
-					Height:       core.Pt(32),
-					Padding:      core.Edges{Left: 10, Right: 10},
-					CornerRadius: 8,
-					BorderCurve:  core.BorderCurveContinuous,
-				},
-				StyleFunc: func() core.Style { return core.Style{Background: output.Field()} },
+				Style:       core.Style{Width: core.Pct(100)},
 			},
-			core.View{
-				Style: core.Style{Direction: core.Row, JustifyContent: core.JustifyEnd, Gap: 8},
-				Children: []core.Node{
-					ui.Button{
-						Text:    i18n.T(i18n.CommonCancel),
-						Variant: ui.ButtonSecondary,
-						Size:    ui.SizeSmall,
-						TestID:  "settings-backup-password-cancel",
-						OnPress: state.dismissBackupPassword,
-					},
-					ui.Button{
-						Text:    i18n.T(i18n.CommonConfirm),
-						Size:    ui.SizeSmall,
-						TestID:  "settings-backup-password-confirm",
-						OnPress: state.confirmBackupPassword,
-					},
-				},
+		},
+		Footer: []core.Node{
+			ui.Button{
+				Text:    i18n.T(i18n.CommonCancel),
+				Variant: ui.ButtonSecondary,
+				Size:    ui.SizeSmall,
+				TestID:  "settings-backup-password-cancel",
+				OnPress: state.dismissBackupPassword,
+			},
+			ui.Button{
+				Text:    i18n.T(i18n.CommonConfirm),
+				Size:    ui.SizeSmall,
+				TestID:  "settings-backup-password-confirm",
+				OnPress: state.confirmBackupPassword,
 			},
 		},
 	}

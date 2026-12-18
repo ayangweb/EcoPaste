@@ -54,10 +54,11 @@ func TestSettingsSoundsMatchMacOSLayoutAndActions(t *testing.T) {
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
 	app.Press("id:settings-tab-interaction")
 	for _, key := range []i18n.Key{
-		i18n.SettingsSounds, i18n.SettingsCopySound, i18n.SettingsPasteSound, i18n.SettingsSoundsHint,
+		i18n.SettingsSounds, i18n.SettingsCopySound, i18n.SettingsPasteSound,
 	} {
 		app.WaitFor("text:"+i18n.T(key)+" >> nth=0", 2*time.Second)
 	}
+	revealSettingsInfo(t, app, "settings-info-sounds", i18n.T(i18n.SettingsSoundsHint))
 	app.WaitFor("id:settings-sounds-copy-effect", 2*time.Second)
 	app.WaitFor("id:settings-sounds-copy-preview", 2*time.Second)
 	if app.Exists("id:settings-sounds-paste-effect") || app.Exists("id:settings-sounds-paste-preview") {

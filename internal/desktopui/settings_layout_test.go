@@ -51,14 +51,23 @@ func TestSettingsRowsAndButtonsOmitDecorativeIcons(t *testing.T) {
 		}
 	}
 
-	for _, id := range []string{
-		"settings-open-data-dir", "settings-change-data-dir", "settings-restore-data-dir",
-		"settings-backup-export", "settings-backup-import",
-	} {
-		button := app.WaitFor("id:"+id, 2*time.Second)
-		if len(button.Children) != 1 || button.Children[0].Kind != nsgotest.KindText {
-			t.Fatalf("%s children = %d, want only its text label without an icon", id, len(button.Children))
+	buttons := []struct {
+		id    string
+		label i18n.Key
+	}{
+		{"settings-open-data-dir", i18n.SettingsOpen},
+		{"settings-change-data-dir", i18n.SettingsChange},
+		{"settings-restore-data-dir", i18n.SettingsRestoreDefault},
+		{"settings-backup-export", i18n.SettingsExportBackupAction},
+		{"settings-backup-import", i18n.SettingsImportBackupAction},
+	}
+	for _, spec := range buttons {
+		button := app.WaitFor("id:"+spec.id, 2*time.Second)
+		if len(button.Children) != 1 || len(button.Children[0].Children) != 1 ||
+			button.Children[0].Children[0].Kind != nsgotest.KindText {
+			t.Fatalf("%s should carry only its text label without an icon", spec.id)
 		}
+		app.WaitFor("id:"+spec.id+" >> text:"+i18n.T(spec.label), 2*time.Second)
 	}
 }
 

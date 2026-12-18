@@ -37,6 +37,7 @@ var (
 	iconNote         functionalIcon = tabler.Note
 	iconPencil       functionalIcon = tabler.Pencil
 	iconX            functionalIcon = tabler.X
+	iconHelp         functionalIcon = tabler.HelpCircle
 	iconArrowRight   functionalIcon = tabler.ArrowRight
 	iconChevronDown  functionalIcon = tabler.ChevronDown
 

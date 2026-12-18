@@ -151,10 +151,11 @@ func TestSettingsBackupMatchesMacOSFlow(t *testing.T) {
 	app := startBackupSettings(t, settingsModel)
 	for _, key := range []i18n.Key{
 		i18n.SettingsBackupIntro, i18n.SettingsExportBackup, i18n.SettingsImportBackup,
-		i18n.SettingsExportBackupHint, i18n.SettingsImportBackupHint,
 	} {
 		waitText(t, app, i18n.T(key))
 	}
+	revealSettingsInfo(t, app, "settings-info-backup-export", i18n.T(i18n.SettingsExportBackupHint))
+	revealSettingsInfo(t, app, "settings-info-backup-import", i18n.T(i18n.SettingsImportBackupHint))
 
 	// Encrypted export asks for a password, saves through the host panel and
 	// reports the saved path and counts.

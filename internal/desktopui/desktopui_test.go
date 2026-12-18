@@ -877,6 +877,10 @@ func TestSettingsSelectRollsBackOnApplyFailure(t *testing.T) {
 	app.WaitFor("id:settings-appearance-theme-1", 2*time.Second)
 	app.Press("id:settings-appearance-theme-1")
 	app.WaitFor("text:"+i18n.T(i18n.NoticeSettingsFailed)+" >> nth=0", 2*time.Second)
+	app.WaitFor("text:write failed", 2*time.Second)
+	if toast := app.Find("id:" + settingsApplyNoticeID); toast.Props.Label != i18n.T(i18n.NoticeSettingsFailed)+". write failed" {
+		t.Fatalf("failure toast reads %q, want the localized title with the backend reason", toast.Props.Label)
+	}
 	label := i18n.T(i18n.SettingsThemeAuto)
 	field := "id:settings-appearance-theme >> text:" + label
 	app.WaitFor(field, 2*time.Second)

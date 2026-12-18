@@ -47,7 +47,9 @@ func TestSettingsDataDirChangeAndRestoreFlow(t *testing.T) {
 	}
 	app.Answer(0)
 	waitText(t, app, i18n.T(i18n.NoticeDataDirMoved))
-	waitText(t, app, newDir)
+	openSettingsInfo(t, app, "settings-info-data-dir", i18n.T(i18n.SettingsDataDirHint))
+	app.WaitUntil(2*time.Second, func() bool { return app.Exists("text:" + newDir) })
+	closeSettingsInfo(t, app, i18n.T(i18n.SettingsDataDirHint))
 	if len(settingsModel.changeDirCalls) != 1 || settingsModel.changeDirCalls[0] != parent {
 		t.Fatalf("change calls = %q", settingsModel.changeDirCalls)
 	}
@@ -60,7 +62,9 @@ func TestSettingsDataDirChangeAndRestoreFlow(t *testing.T) {
 		i18n.T(i18n.SettingsMigrateConfirm), i18n.T(i18n.CommonCancel))
 	app.Answer(0)
 	waitText(t, app, i18n.T(i18n.NoticeDataDirRestored))
-	waitText(t, app, defDir)
+	openSettingsInfo(t, app, "settings-info-data-dir", i18n.T(i18n.SettingsDataDirHint))
+	app.WaitUntil(2*time.Second, func() bool { return app.Exists("text:" + defDir) })
+	closeSettingsInfo(t, app, i18n.T(i18n.SettingsDataDirHint))
 	if settingsModel.restoreCalls != 1 {
 		t.Fatalf("restore calls = %d, want 1", settingsModel.restoreCalls)
 	}
@@ -141,7 +145,9 @@ func TestSettingsDataDirShowsLoadingWhileMoving(t *testing.T) {
 	close(release)
 	app.WaitUntil(2*time.Second, func() bool { return app.Exists("text:" + i18n.T(i18n.NoticeDataDirMoved)) })
 	app.WaitFor("id:"+settingsDataDirNoticeID+"-close", 2*time.Second)
-	waitText(t, app, `D:\Data\EcoPasteData\dev`)
+	openSettingsInfo(t, app, "settings-info-data-dir", i18n.T(i18n.SettingsDataDirHint))
+	app.WaitUntil(2*time.Second, func() bool { return app.Exists("text:" + `D:\Data\EcoPasteData\dev`) })
+	closeSettingsInfo(t, app, i18n.T(i18n.SettingsDataDirHint))
 	if toast := app.Find("id:" + settingsDataDirNoticeID); toast.Props.Role != core.RoleStatus {
 		t.Fatalf("data folder success toast role = %v, want status", toast.Props.Role)
 	}

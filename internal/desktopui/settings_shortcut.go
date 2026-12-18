@@ -21,23 +21,18 @@ type shortcutsSuspendable interface {
 	SetShortcutsSuspended(bool)
 }
 
-func shortcutSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool) ui.FormSection {
-	return ui.FormSection{
-		Title:  i18n.T(i18n.SettingsShortcutsGroup),
-		Footer: i18n.T(i18n.SettingsShortcutRuleWindows),
-		Children: []core.Node{
-			ui.FormRow{
-				Title:    i18n.T(i18n.SettingsOpenClipboard),
-				Disabled: disabled,
-				Control:  shortcutRecorder(cx, state, shortcutOpenClipboardPath, "clipboard", values.OpenClipboardShortcut, output, dark, disabled),
-			},
-			ui.FormRow{
-				Title:    i18n.T(i18n.SettingsOpenPreference),
-				Disabled: disabled,
-				Control:  shortcutRecorder(cx, state, shortcutOpenPreferencePath, "preference", values.OpenPreferenceShortcut, output, dark, disabled),
-			},
-		},
-	}
+func shortcutSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool) core.Node {
+	rule := settingsHelp{key: i18n.SettingsShortcutRuleWindows}
+	clipboardHelp := rule
+	clipboardHelp.id = "settings-info-shortcut-clipboard"
+	preferenceHelp := rule
+	preferenceHelp.id = "settings-info-shortcut-preference"
+	return settingsSection(cx, output, i18n.T(i18n.SettingsShortcutsGroup), nil,
+		settingsInfoRow(cx, output, i18n.T(i18n.SettingsOpenClipboard), clipboardHelp,
+			shortcutRecorder(cx, state, shortcutOpenClipboardPath, "clipboard", values.OpenClipboardShortcut, output, dark, disabled)),
+		settingsInfoRow(cx, output, i18n.T(i18n.SettingsOpenPreference), preferenceHelp,
+			shortcutRecorder(cx, state, shortcutOpenPreferencePath, "preference", values.OpenPreferenceShortcut, output, dark, disabled)),
+	)
 }
 
 func shortcutRecorder(cx *core.Scope, state *settingsState, path, testSuffix, value string, output ui.Colors, dark bool, disabled func() bool) core.Node {

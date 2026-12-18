@@ -56,11 +56,10 @@ func sourceAppsSection(
 	for i, app := range values.Apps {
 		rows = append(rows, sourceAppRow(cx, state, i, app, output, dark, disabled))
 	}
-	return ui.FormSection{
-		Title:    i18n.T(i18n.SettingsAppsSection),
-		Footer:   i18n.T(i18n.SettingsAppsIntroWindows),
-		Children: rows,
-	}
+	return settingsSection(cx, output, i18n.T(i18n.SettingsAppsSection), &settingsHelp{
+		key: i18n.SettingsAppsIntroWindows,
+		id:  "settings-info-apps",
+	}, rows...)
 }
 
 func sourceAppRow(
@@ -158,7 +157,7 @@ func sourceAppRow(
 				},
 				Variant: ui.ButtonSecondary,
 				Size:    ui.SizeSmall,
-				Style:   core.Style{MinWidth: core.Pt(80), FontSize: 12},
+				Style:   core.Style{MinWidth: core.Pt(80), FontSize: 12, CornerRadius: ui.RadiusFull},
 			},
 			Placement: core.PlaceBottom,
 			Align:     core.AlignEnd,
