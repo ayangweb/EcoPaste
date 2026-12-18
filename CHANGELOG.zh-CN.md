@@ -63,6 +63,7 @@
 
 ### 🐛 问题修复
 
+* 在 Windows 构建中改用重构前旧版属于 Windows 平台的 logo 与托盘图标：“关于”页、可执行文件与窗口图标使用全出血蓝色圆角方形 logo，托盘使用全彩 Windows 图标，不再沿用 macOS 版本的美术资源 ([c0facb86](https://github.com/ayangweb/EcoPaste/commit/c0facb86de578711c0f5e5547780ad5f78cec203))
 * 移除 Windows 来源应用 Logo 与文件图标的圆角底块，并改用 Shell 的 256px 巨幅图标列表提取文件图标，让历史行与预览图标保持清晰 ([b1335bf7](https://github.com/ayangweb/EcoPaste/commit/b1335bf745e1f58699b433d97cab4b488eed3aa9))
 * 将 Windows 设置“关于”页的操作按钮改为无底色的强调色文字链接，悬停与按下不再出现灰色胶囊背景，并像 macOS 一样在悬停时提亮、按下时压暗文字 ([fb138b28](https://github.com/ayangweb/EcoPaste/commit/fb138b28fe9bae725c4235b389e14ba7ba9e9af2))
 * 将 Windows 更新检查的进度与结果改为在设置窗口内用 Toast 与 NSGo 对话框展示，移除独立的原生提示窗口，并从托盘或应用菜单检查更新时先打开“关于”页 ([5f1a8c9b](https://github.com/ayangweb/EcoPaste/commit/5f1a8c9bf78cef1d5b9bd34572848a2d39c1130b))

@@ -63,6 +63,7 @@
 
 ### 🐛 Bug Fixes
 
+* Use the original Windows platform logo and tray icon from the pre-refactor app on Windows builds: the About page, executable and window icons show the full-bleed blue rounded-square logo, and the tray uses the full-color Windows mark instead of the macOS artwork ([c0facb86](https://github.com/ayangweb/EcoPaste/commit/c0facb86de578711c0f5e5547780ad5f78cec203))
 * Show Windows source app logos and file icons without the rounded inset backdrop, and extract file icons from the shell's 256px jumbo image list so history rows and previews stay sharp ([b1335bf7](https://github.com/ayangweb/EcoPaste/commit/b1335bf745e1f58699b433d97cab4b488eed3aa9))
 * Render the Windows settings About page action links as plain accent text with no hover or pressed fill, lightening on hover and darkening on press like macOS ([fb138b28](https://github.com/ayangweb/EcoPaste/commit/fb138b28fe9bae725c4235b389e14ba7ba9e9af2))
 * Report update check progress and results inside the settings window with toasts and an NSGo alert dialog instead of a separate native alert window, and show the About page when checking for updates from the tray or application menu ([5f1a8c9b](https://github.com/ayangweb/EcoPaste/commit/5f1a8c9bf78cef1d5b9bd34572848a2d39c1130b))
