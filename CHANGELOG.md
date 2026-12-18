@@ -63,6 +63,10 @@
 
 ### 🐛 Bug Fixes
 
+* Keep the selected Windows history row's selection fill while the pointer hovers it instead of letting the hover fill replace the selected color ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
+* Match the Windows preview popover to macOS content by keeping only the title, metadata and body, file or image content and removing the source app icon, close button and action pills, so item actions stay in the row menu and shortcuts ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
+* Draw a macOS-style arrow on the Windows preview popover and place the card one arrow length outside the panel so the arrow tip touches the panel edge instead of the card resting against the window ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
+
 * Keep the scroll position when selecting an already visible history row on Windows and Linux and only scroll a hidden row into view at the viewport edge like macOS, instead of jumping the selected row to the top ([a13237da](https://github.com/ayangweb/EcoPaste/commit/a13237da59de4952dfe25a140c992c38e278ee1e))
 * Restore the 11-point gap between the clipboard row icon and its content on Windows so entries no longer look cramped ([940d47ff](https://github.com/ayangweb/EcoPaste/commit/940d47ff54b3a81839a18f84afac7b568ced783d))
 * Center Windows panel icon button glyphs horizontally and vertically within their toolbar slots so the search, clear, filter, settings and pin buttons line up evenly ([2da2ba48](https://github.com/ayangweb/EcoPaste/commit/2da2ba4857eee2e34cc6696a242cbee9ffc2e507))

@@ -63,6 +63,10 @@
 
 ### 🐛 问题修复
 
+* 修复 Windows 历史行选中后被鼠标悬停底色覆盖的问题，选中行在悬停时仍保持选区底色 ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
+* Windows 预览 Popover 内容与 macOS 保持一致：仅保留标题、meta 与正文/文件/图片，移除来源应用图标、关闭按钮与动作胶囊，条目动作继续由右键菜单与快捷键承担 ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
+* Windows 预览 Popover 增加 macOS 风格箭头，卡片与面板保持一个箭头长度的距离，箭头尖端贴合面板边缘，不再将卡片贴在窗口上 ([16b35df7](https://github.com/ayangweb/EcoPaste/commit/16b35df70d2a44e7b98b2d86191a6fb5f16bcf89))
+
 * 在 Windows 与 Linux 面板中选中已可见的历史行时保持滚动位置，仅在选中项不可见时像 macOS 一样将其完整滚动到视口边缘，不再把选中行跳到列表顶部 ([a13237da](https://github.com/ayangweb/EcoPaste/commit/a13237da59de4952dfe25a140c992c38e278ee1e))
 * 恢复 Windows 剪贴板条目图标与内容之间的 11pt 间距，解决条目内容与图标贴在一起显得拥挤的问题 ([940d47ff](https://github.com/ayangweb/EcoPaste/commit/940d47ff54b3a81839a18f84afac7b568ced783d))
 * 将 Windows 面板图标按钮的图标在工具栏槽位内水平与垂直居中，使搜索框旁的清空、筛选、设置与固定按钮整齐对齐 ([2da2ba48](https://github.com/ayangweb/EcoPaste/commit/2da2ba4857eee2e34cc6696a242cbee9ffc2e507))
