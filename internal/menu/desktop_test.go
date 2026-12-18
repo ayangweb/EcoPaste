@@ -70,6 +70,9 @@ func TestDesktopApplicationActionsAndRoles(t *testing.T) {
 		if item.Label == i18n.T(i18n.TraySettings) && item.Shortcut != "mod+," {
 			t.Errorf("settings shortcut = %q, want mod+,", item.Shortcut)
 		}
+		if item.Label == i18n.T(i18n.TrayQuit) && item.Shortcut != "mod+q" {
+			t.Errorf("quit shortcut = %q, want mod+q", item.Shortcut)
+		}
 		if item.OnSelect != nil {
 			item.OnSelect()
 		}

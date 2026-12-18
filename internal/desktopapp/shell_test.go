@@ -112,6 +112,16 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 		if item.Label == versionLabel {
 			versionDisabled = item.Disabled && item.OnSelect == nil
 		}
+		switch item.Label {
+		case i18n.T(i18n.TrayOpenClipboard), i18n.T(i18n.TraySettings):
+			if item.Shortcut == "" {
+				t.Errorf("tray %q missing shortcut label", item.Label)
+			}
+		case i18n.T(i18n.TrayQuit):
+			if item.Shortcut != "mod+q" {
+				t.Errorf("tray quit shortcut = %q, want mod+q", item.Shortcut)
+			}
+		}
 	}
 	wantLabels := []string{
 		i18n.T(i18n.TrayOpenClipboard), i18n.T(i18n.TrayPause), i18n.T(i18n.TraySettings),

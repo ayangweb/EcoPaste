@@ -185,7 +185,7 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 			},
 		},
 		desktop.MenuItem{Separator: true},
-		desktop.MenuItem{Label: i18n.T(i18n.TrayQuit), OnSelect: s.app.Quit},
+		desktop.MenuItem{Label: i18n.T(i18n.TrayQuit), Shortcut: "mod+q", OnSelect: s.app.Quit},
 	)
 }
 

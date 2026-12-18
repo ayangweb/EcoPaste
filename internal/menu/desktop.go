@@ -45,7 +45,7 @@ func DesktopApplication(language string, actions DesktopActions) []desktop.MenuI
 		}
 		if actions.Quit != nil {
 			appItems = append(appItems,
-				desktop.MenuItem{Label: i18n.T(i18n.TrayQuit), OnSelect: actions.Quit})
+				desktop.MenuItem{Label: i18n.T(i18n.TrayQuit), Shortcut: "mod+q", OnSelect: actions.Quit})
 		}
 	}
 	return []desktop.MenuItem{
