@@ -4,6 +4,7 @@
 
 ### ✨ 新功能
 
+* 将 Windows 与 Linux 的独立悬浮胶囊栏改为单一面板结构：42pt 胶囊栏区域收进同一个圆角面板内，并通过 1pt 分割线与搜索、列表和底栏内容区分隔，不再使用 10pt 透明间隙拼接两个独立元素 ([289d0aca](https://github.com/ayangweb/EcoPaste/commit/289d0aca1f2ee3ef274103e7f0b5dc3b9fdfd6a6))
 * 将 Windows 与 Linux 桌面界面与 macOS 双窗口布局对齐：包含六个 Kubai 图标标签页的设置窗口，以及独立的无边框剪贴板面板，支持分类胶囊、搜索、筛选菜单、富历史列表、预览浮层与窗口置顶行为 ([193e75de](https://github.com/ayangweb/EcoPaste/commit/193e75deef294938905c35e90575a63a0d7e177a))
 * 为 Windows 与 Linux 剪贴板面板新增键盘快捷键与 Kubai 图标快捷键帮助弹层：搜索框自动聚焦、方向键选择、Enter 与序号粘贴、复制、收藏、置顶、固定窗口、聚焦搜索、预览、删除与 Esc 逐级关闭 ([a07d2d3c](https://github.com/ayangweb/EcoPaste/commit/a07d2d3c19370bad6efc78a618fcec1ac465fd21))
 * 让 Windows 剪贴板面板按跟随光标、屏幕居中或记住的位置打开，支持拖拽移动并在重启后保留面板位置 ([9831cd34](https://github.com/ayangweb/EcoPaste/commit/9831cd3425f77de6d40e8352fe833cb484216436))
