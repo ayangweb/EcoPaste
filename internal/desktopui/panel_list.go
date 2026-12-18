@@ -16,6 +16,10 @@ const (
 	historyListPaddingX = 10
 	historyListGap      = 10
 
+	// historyRowVerticalPadding is the card's vertical inset inside the list
+	// cell; reveal measurements add it around the row content.
+	historyRowVerticalPadding = 8
+
 	// historyRowSelectionLightHex and historyRowSelectionDarkHex are the
 	// default sRGB values of macOS NSColor.selectedContentBackgroundColor.
 	historyRowSelectionLightHex = 0x0064E1
@@ -45,7 +49,7 @@ func historyRowStyle(p ui.Palette, dark bool) core.Style {
 	return core.Style{
 		MinHeight: core.Pt(historyRowMinHeight),
 		Padding: core.Edges{
-			Left: historyRowLeadingInset, Right: historyRowTrailingInset, Top: 8, Bottom: 8,
+			Left: historyRowLeadingInset, Right: historyRowTrailingInset, Top: historyRowVerticalPadding, Bottom: historyRowVerticalPadding,
 		},
 		CornerRadius: historyRowRadius,
 		BorderCurve:  core.BorderCurveContinuous,

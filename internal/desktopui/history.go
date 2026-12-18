@@ -50,6 +50,7 @@ type historyState struct {
 	notices             *noticeCenter
 	selected            *ui.Selection
 	listRef             *core.Ref
+	rowRefs             map[string]*core.Ref
 	listSeq             atomic.Int64
 	previewSeq          atomic.Int64
 	groupsSeq           atomic.Int64
@@ -324,6 +325,7 @@ func (s *historyState) setQuery(value string) {
 // its neighbor like the macOS table.
 func (s *historyState) syncSelection(prevID string, prevIndex int, selectFirst bool) {
 	rows := s.rows.Get()
+	s.pruneRowRefs(rows)
 	index := presentation.SelectionIndex(rows, prevID, prevIndex, selectFirst)
 	if index < 0 {
 		if s.selectedID.Get() != "" || len(s.selected.Keys()) > 0 {
@@ -538,9 +540,7 @@ func (s *historyState) selectIndex(index int) {
 		return
 	}
 	s.selectRow(rows[index].ID)
-	if s.listRef != nil {
-		s.listRef.ScrollToIndex(index, false)
-	}
+	s.revealIndex(index)
 }
 
 func (s *historyState) jumpSelection(last bool) {

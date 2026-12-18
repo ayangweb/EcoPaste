@@ -192,8 +192,8 @@ func (s *panelState) clickRow(id string, clicks int) {
 	if s.searchRef != nil {
 		s.searchRef.Blur()
 	}
-	if s.listRef != nil && index >= 0 {
-		s.listRef.ScrollToIndex(index, false)
+	if index >= 0 {
+		s.revealIndex(index)
 	}
 	if s.model.ReadOnly || s.model.History == nil {
 		return

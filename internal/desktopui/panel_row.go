@@ -98,6 +98,7 @@ func historyRowInkStyle(cx *core.Scope, state *panelState, id string, pick func(
 // opening the preview.
 func historyRowPressable(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
 	return core.View{
+		Ref:   state.rowRef(item.ID),
 		Style: core.Style{Width: core.Pct(100)},
 		OnPress: func(event core.PressEvent) {
 			state.clickRow(item.ID, event.Clicks)
