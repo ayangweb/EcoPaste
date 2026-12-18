@@ -14,13 +14,13 @@ import (
 // a second click cancels it and runs only the double-click action.
 const singleClickDelay = 500 * time.Millisecond
 
-// Panel chrome geometry follows the macOS panel pair: a 420pt card under a
-// detached 42pt capsule bar, separated by the 10pt nav window gap.
+// Panel chrome geometry follows the macOS panel's 420pt surface proportions
+// in one window: a 42pt capsule rail band on top, a 1pt divider, then the
+// search, list and footer content area.
 const (
 	panelCardRadius           = 16
 	panelCapsuleSurfaceHeight = 42
-	panelCapsuleSurfaceRadius = 21
-	panelCapsuleSurfaceGap    = 10
+	panelCapsuleDividerHeight = 1
 )
 
 type panelState struct {
@@ -344,28 +344,49 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 		rail := core.View{
 			TestID: "panel-capsule-rail",
 			Style: core.Style{
-				Width:        core.Pct(100),
-				Height:       core.Pt(panelCapsuleSurfaceHeight),
-				CornerRadius: panelCapsuleSurfaceRadius,
-				BorderCurve:  core.BorderCurveContinuous,
-				BorderWidth:  1,
-				MinWidth:     core.Pt(0),
-				FlexShrink:   core.NoShrink,
+				Width:      core.Pct(100),
+				Height:     core.Pt(panelCapsuleSurfaceHeight),
+				MinWidth:   core.Pt(0),
+				FlexShrink: core.NoShrink,
 			},
 			StyleFunc: func() core.Style {
-				p := colors.Now()
-				return core.Style{
-					Background:  panelCapsuleRailSurface(p, cx.Dark()),
-					BorderColor: p.Border,
-					Shadows: []core.BoxShadow{
-						ui.Shadow(0, 4, 14, -2, ui.Alpha(0x000000, 0.22)),
-					},
-				}
+				return core.Style{Background: panelCapsuleRailSurface(colors.Now(), cx.Dark())}
 			},
 			Children: []core.Node{panelCapsules(cx, state)},
 		}
+		divider := core.View{
+			TestID: "panel-capsule-divider",
+			Style: core.Style{
+				Width:      core.Pct(100),
+				Height:     core.Pt(panelCapsuleDividerHeight),
+				FlexShrink: core.NoShrink,
+			},
+			StyleFunc: func() core.Style {
+				return core.Style{Background: colors.Border()}
+			},
+		}
 		card := core.View{
 			TestID: "panel-card",
+			Style: core.Style{
+				Width:     core.Pct(100),
+				FlexGrow:  1,
+				Direction: core.Column,
+				MinWidth:  core.Pt(0),
+				MinHeight: core.Pt(0),
+			},
+			Children: []core.Node{
+				panelHeader(cx, state),
+				panelListArea(cx, state),
+				panelFooter(cx, state),
+				panelDialogs(cx, state),
+			},
+		}
+		// NSGo exposes parent-child window binding only for Window surfaces:
+		// OpenPanel has no Parent option and refuses non-Window parents, so the
+		// Windows clipboard panel stays one window and separates the capsule
+		// rail from the content area with a divider inside one shared surface.
+		surface := core.View{
+			TestID: "panel-surface",
 			Style: core.Style{
 				Width:        core.Pct(100),
 				FlexGrow:     1,
@@ -386,12 +407,7 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 					},
 				}
 			},
-			Children: []core.Node{
-				panelHeader(cx, state),
-				panelListArea(cx, state),
-				panelFooter(cx, state),
-				panelDialogs(cx, state),
-			},
+			Children: []core.Node{rail, divider, card},
 		}
 		return core.View{
 			TestID: "panel-root",
@@ -400,15 +416,14 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 				Height:    core.Pct(100),
 				Padding:   core.All(8),
 				Direction: core.Column,
-				Gap:       panelCapsuleSurfaceGap,
 				Animated:  state.panelFadeStyle,
 			},
-			Children: []core.Node{rail, card, state.notices.toasts(ui.ToastBottom, 30, "panel-notices")},
+			Children: []core.Node{surface, state.notices.toasts(ui.ToastBottom, 30, "panel-notices")},
 		}
 	}
 }
 
-// panelCardSurface and panelCapsuleRailSurface approximate the two macOS
+// panelCardSurface and panelCapsuleRailSurface approximate the macOS two
 // panels' dark frosted-glass lift over the opaque NSGo surface; light keeps
 // the white card and a faintly tinted rail.
 func panelCardSurface(p ui.Palette, dark bool) core.Color {
