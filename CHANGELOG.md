@@ -63,6 +63,7 @@
 
 ### 🐛 Bug Fixes
 
+* Render the Windows settings About page action links as plain accent text with no hover or pressed fill, lightening on hover and darkening on press like macOS ([fb138b28](https://github.com/ayangweb/EcoPaste/commit/fb138b28fe9bae725c4235b389e14ba7ba9e9af2))
 * Draw the Windows preview popover's arrow and card border as one continuous outline so the border wraps around the arrow instead of cutting through its base ([01378e8a](https://github.com/ayangweb/EcoPaste/commit/01378e8a988cb70fb23c5b526646be455d82eb30))
 * Keep the selected Windows history row fill in step with light and dark appearance changes while the row is hovered ([488fd98d](https://github.com/ayangweb/EcoPaste/commit/488fd98d3f25fef6adf1f3be383de079eee0fa64))
 

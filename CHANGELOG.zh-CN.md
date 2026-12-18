@@ -63,6 +63,7 @@
 
 ### 🐛 问题修复
 
+* 将 Windows 设置“关于”页的操作按钮改为无底色的强调色文字链接，悬停与按下不再出现灰色胶囊背景，并像 macOS 一样在悬停时提亮、按下时压暗文字 ([fb138b28](https://github.com/ayangweb/EcoPaste/commit/fb138b28fe9bae725c4235b389e14ba7ba9e9af2))
 * 将 Windows 预览 Popover 的箭头与卡片边框合并为一条连续轮廓绘制，边框绕过箭头外缘而不再从箭根穿过 ([01378e8a](https://github.com/ayangweb/EcoPaste/commit/01378e8a988cb70fb23c5b526646be455d82eb30))
 * 修复 Windows 选中历史行在悬停时切换明暗外观后选区底色不随主题更新的问题 ([488fd98d](https://github.com/ayangweb/EcoPaste/commit/488fd98d3f25fef6adf1f3be383de079eee0fa64))
 
