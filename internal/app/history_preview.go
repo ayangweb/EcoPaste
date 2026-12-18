@@ -85,7 +85,12 @@ func (m *historyModel) fillFilesPreview(ctx context.Context, preview *presentati
 func fillTextPreview(preview *presentation.HistoryPreview, item *database.Item, redact bool) {
 	preview.Title = i18n.T(i18n.PreviewTitleText)
 	preview.Text = previewText(item)
-	if item.SubKind != nil && !redact {
+	whitespace := presentation.IsWhitespaceOnly(preview.Text)
+	if whitespace && item.Summary != nil {
+		preview.Title = presentation.VisibleWhitespace(*item.Summary)
+	}
+	// Rich-text importers can collapse whitespace, so keep it selectable verbatim.
+	if item.SubKind != nil && !redact && !whitespace {
 		switch *item.SubKind {
 		case database.SubHTML, database.SubRTF:
 			preview.RichFormat = string(*item.SubKind)

@@ -86,6 +86,9 @@ func HistoryRows(items []HistoryItem) []HistoryRow {
 // remaining body, so cards show a clear hierarchy instead of one dense
 // block of copied text.
 func HistoryRowTitlePreview(item HistoryItem) (string, string) {
+	if item.Kind == "text" && IsWhitespaceOnly(item.Title) {
+		return VisibleWhitespace(item.Title), ""
+	}
 	title := strings.TrimSpace(item.Title)
 	if item.Kind != "text" || title == "" || strings.TrimSpace(item.Note) != "" {
 		return title, ""

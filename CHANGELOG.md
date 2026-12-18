@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (Unreleased)
+## [2.0.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.1) (Unreleased)
 
 ### ✨ Features
 
@@ -92,6 +92,7 @@
 * Serialize Windows history cleanup with backup restore and data folder migration so the cleanup loop never touches a replaced database or resource root ([fd0758a9](https://github.com/ayangweb/EcoPaste/commit/fd0758a9541b672f08060e5419edf4a7fb6fbd13))
 * Handle unavailable Windows global shortcuts when saving settings: show the localized occupied or registration failure reason, roll the stored shortcut back and restore the previous binding, ignore unchanged bindings already taken, and validate shortcut changes even while recording is paused ([3bd9783f](https://github.com/ayangweb/EcoPaste/commit/3bd9783f8f83d12f901a4e973204300b92d678a9))
 * Refresh recycled history rows while scrolling on Windows and Linux so rows show the current item's title, icon and identity instead of the previous item left in the reused cell ([e79a22e3](https://github.com/ayangweb/EcoPaste/commit/e79a22e3ff60bd932586316c1039d04d6e53932f))
+* fix(clipboard): preserve whitespace-only clipboard content ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 

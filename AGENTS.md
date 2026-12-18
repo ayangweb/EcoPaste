@@ -35,7 +35,7 @@ EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React �
 
 - `master` 是基线分支，禁止直接提交或推送。
 - 迁移全程使用长期分支 `refactor/nsgo-migration`（Windows/Linux 跨平台适配使用独立的长期分支 `feat/cross-platform-adaptation`），从最新 `master` 创建，不按阶段另开分支。
-- 长期分支只承载各自范围的改动；无关功能/修复走 `feat/<scope>`、`fix/<scope>`。
+- 长期分支只承载各自范围的改动；无关功能、修复或文档走 `feat/<scope>`、`fix/<scope>`、`docs/<scope>`。
 - 跨平台适配分支按小模块提交并推送到同一个 PR；每完成一个独立小模块并通过对应检查后即可在用户本轮明确授权范围内提交、推送。
 - 不把无关格式化、依赖升级或历史清理混入迁移提交。
 - 长期分支只在 parity 通过后合并/切回 `master`。
@@ -44,8 +44,9 @@ EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React �
 
 - 默认只修改工作区，**不执行 `git commit`，也不执行 `git push`**。
 - 只有用户明确确认功能完成并要求推送时才提交并推送；用户说“提交”不代表“推送”。
+- 在主项目仓库开发时，用户明确说“推送代码”或“推送”即视为提交、创建分支、推送并创建 PR 的完整授权：通过对应检查后直接提交当前改动；若当前位于 `master`，创建新的工作分支（按 `feat/<scope>`、`fix/<scope>` 或 `docs/<scope>` 命名）；将当前分支推送到 `origin` 后，使用 `gh pr create` 创建指向 `master` 的 PR（已存在则沿用并更新），无需再次确认。
 - 修改次数、完成度或“看起来已经没问题”都不构成提交或推送授权。
-- 不推送 `master`、不创建 PR、不打 tag、不触发 release，除非用户明确要求。
+- 不推送 `master`、不打 tag、不触发 release，除非用户明确要求。
 - 用户一开始明确要求“每改完一个功能就提交/推送”时，授权只覆盖该明确范围，不扩展到后续无关改动。
 
 ### 1.3 提交信息
@@ -305,7 +306,7 @@ task changelog
 
 - 发布说明由 `scripts/release-notes.sh` 生成，不手写、不另建发布说明文件。
 - GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。
-- 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，每行只列实际构建出的安装包；同一 OS 的多个架构在同一行用 `<br>` 并列，不虚构未构建的架构。
+- 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，macOS 行固定标注 `macOS 13+`；每行只列实际构建出的安装包，同一 OS 的多个架构在同一行用 `<br>` 并列，并追加链接到 Homebrew tap（`https://github.com/ayangweb/Homebrew-EcoPaste`）的安装徽标；不虚构未构建的架构。
 - 安装包 badge 必须链接到 `https://github.com/<repo>/releases/download/v<version>/<asset>`；不得虚构不存在的安装包、架构或下载链接。
 - 平台更新清单（如 macOS appcast）使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为平台构建的更新说明输入；具体接入见平台规则。
 - 发布工作流在打 tag 后调用脚本；脚本会拒绝仍标记为 `Unreleased` / `未发布` 的版本，必须先更新 Changelog 状态。

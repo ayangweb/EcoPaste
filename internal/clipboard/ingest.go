@@ -97,7 +97,7 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 		return nil, nil
 	}
 	collectSecrets := cfg.Sensitive.CollectsSecrets() && !mode.Has(sourceapp.ModeSkipSensitive)
-	plain := strings.TrimSpace(payload.Text)
+	plain := payload.Text
 	// Block the whole snapshot before writing images or choosing a representation.
 	if !collectSecrets && ContainsSecret(plain) {
 		return nil, nil
@@ -197,9 +197,12 @@ func exceeds(size int, maxBytes int64) bool {
 }
 
 func summarize(plain string) *string {
+	if plain == "" {
+		return nil
+	}
 	trimmed := strings.TrimSpace(plain)
 	if trimmed == "" {
-		return nil
+		trimmed = plain
 	}
 	characters := 0
 	for offset := range trimmed {

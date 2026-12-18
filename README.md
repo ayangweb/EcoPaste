@@ -1,90 +1,71 @@
 <div align="center">
-  <img src="./cmd/ecopaste/assets/Icon.png" alt="EcoPaste" width="96" height="96" />
+  <img src="https://socialify.git.ci/ayangweb/EcoPaste/image?font=Inter&forks=1&issues=1&language=1&logo=https%3A%2F%2Fgithub.com%2Fayangweb%2FEcoPaste%2Fblob%2Fmaster%2Fcmd%2Fecopaste%2Fassets%2FIcon.png%3Fraw%3Dtrue&name=1&owner=1&pulls=1&stargazers=1&theme=Auto" alt="EcoPaste" />
+</div>
 
-  # EcoPaste
+<div align="center">
+  <p>
+    English | <a href="./README.zh-CN.md">简体中文</a>
+  </p>
 
-  **A local-first clipboard manager for macOS, built natively with Go, NSGo and AppKit.**
+  <div>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="macOS" src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" /></a>
+    <!--
+    Enable these badges when Windows and Linux are supported:
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" /></a>
+    -->
+  </div>
 
-  English | [简体中文](./README.zh-CN.md)
-
-  <br />
-
-  <img alt="Go 1.27.5+" src="https://img.shields.io/badge/Go-1.27.5%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
-  <img alt="NSGo v0.6.0" src="https://img.shields.io/badge/NSGo-v0.6.0-4B8BBE?style=flat-square" />
-  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-000000?style=flat-square&logo=apple&logoColor=white" />
-  <img alt="License Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-D22128?style=flat-square" />
-  <img alt="Version 2.0.0" src="https://img.shields.io/badge/Version-2.0.0-2F6FEB?style=flat-square" />
+  <p>
+    <a href="https://github.com/ayangweb/EcoPaste/blob/master/LICENSE"><img alt="License Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-2EA043?style=flat-square" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ayangweb/EcoPaste?style=flat-square&color=2F6FEB&label=release" /></a>
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ayangweb/EcoPaste/total?style=flat-square&color=0E8A8A&label=downloads" /></a>
+  </p>
 </div>
 
 ## About
 
-EcoPaste lives in the menu bar and remembers what you copy — plain and rich text, images, files and folders. Press `⌥C`, search, preview with Space, and paste back with Return. Everything is stored in a local SQLite database: no account, no sync service, no telemetry, and no WebView.
+EcoPaste lives in the menu bar and remembers what you copy — text, images, files and folders. Press `⌥C`, search, preview with Space, and paste back with Return. Everything stays on your Mac in local storage: no account, no sync and no telemetry.
 
-The app is a native macOS program. AppKit draws the panels, popovers, menus and settings window; Go and [NSGo](https://github.com/nsgo-dev/nsgo) handle application structure, state and event wiring. It targets macOS 13 Ventura or later on both Apple Silicon and Intel.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-en-US-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-en-US-light.png" />
+    <img src="./docs/assets/readme/panel-en-US-light.png" width="320" alt="EcoPaste clipboard panel" />
+  </picture>
+</p>
 
 ## Features
 
-**Capture**
-
-- Plain text, HTML, RTF, images and file/folder lists from any app.
-- A fixed representation precedence (files → image → HTML → RTF → plain text), plus size limits for text and images; either limit can be unlimited (`0`).
-- Every entry remembers its source application, with the app icon cached locally.
-- Duplicate copies collapse into a single record; repeated use raises the usage count and refreshes the last-used time.
-- Pause or resume capture from the menu bar.
-
-**Find and organize**
-
-- Full-text search on SQLite FTS5 trigram indexes, with a `LIKE` fallback for one- and two-character queries, so Chinese words and short tokens still match.
-- Built-in categories for text, images and files, plus user-defined groups.
-- Favorites, pins and notes; writing a note can favorite the entry automatically.
-- Native virtualized history list with paging, keyboard navigation and match highlighting.
-- Retention cleanup by age and by count, always protecting favorites and pinned entries.
-
-**Reuse**
-
-- Paste with Return: the full representation is written back to the pasteboard and `⌘V` is sent to the frontmost app.
-- Copy, copy as plain text, drag text/images/files out, reveal in Finder, open links and mail addresses, save images to disk.
-- Paste one of the first ten visible entries directly with `⌘1`–`⌘0`.
-- Pin the panel open, or let it hide as soon as focus leaves.
-
-**Preview**
-
-- Space opens a native popover anchored to the selected row: rich text keeps bold, explicit colors and lists; images and files get dedicated layouts.
-- Arrow keys keep navigating while the preview stays open.
-
-**Privacy**
-
-- Detects private keys, tokens, AWS keys, JWTs and labeled secrets; entries can be skipped or redacted.
-- Per-app capture rules: never record a given app, ignore the panel shortcut while it is frontmost, or both. macOS password managers are blocked by default.
-- Clipboard contents, passwords and tokens never reach the logs.
-
-**Data and settings**
-
-- Seven settings categories: General, Appearance, Clipboard, Interaction, Data, System, About.
-- Theme `auto` / `light` / `dark`, language `auto` / 简体中文 / English.
-- Custom data directory with live relocation and automatic orphaned cache cleanup.
-- Backup and restore as `.ecopastebak`: plain ZIP or password-protected (Argon2id + XChaCha20-Poly1305), imported by merge or overwrite.
-- Login item, global shortcut recording, permission guidance, log folder diagnostics, and Sparkle updates signed with EdDSA.
-
-## Requirements
-
-- macOS 13 Ventura or later.
-- Apple Silicon or Intel Mac.
-- Accessibility permission to paste into other apps.
-- Full Disk Access only if you want to preview image files that live on disk.
+- **Capture** — plain and rich text, images, files and folders from any app; duplicate copies collapse into one entry, and capture can be paused from the menu bar.
+- **Find** — full-text search for Chinese words and short queries, built-in categories, custom groups, favorites, pins and notes.
+- **Reuse** — Return pastes into the frontmost app, `⌘1`–`⌘0` paste one of the first ten entries, and you can copy entries, copy them as plain text, drag text, images or files out to other apps, reveal them in Finder, or save images to disk.
+- **Preview** — Space opens a native preview popover for rich text, images and files while arrow keys keep navigating.
+- **Privacy** — private keys, tokens and passwords can be skipped or masked; per-app rules can block capture, copy as plain text, paste as plain text, skip sensitive content, or disable the panel shortcut; macOS password managers are blocked by default.
+- **Cleanup** — old entries are removed by age, count or storage limit, always protecting favorites and pinned entries.
+- **Settings** — theme, language, list density, copy and paste sound effects, custom data folder, launch at login, global shortcuts and Sparkle updates.
+- **Backup** — `.ecopastebak` backups as plain ZIP or password-protected archives, restored by merge or overwrite.
 
 ## Install
 
+EcoPaste requires macOS 13 Ventura or later, on Apple Silicon or Intel Macs.
+
 1. Download the DMG for your architecture from [Releases](https://github.com/ayangweb/EcoPaste/releases).
-2. Drag EcoPaste into `Applications` and launch it — it runs as a menu bar agent, and the Dock icon only appears while the settings window is open.
-3. On the first paste, macOS asks for Accessibility access. Enable EcoPaste under System Settings → Privacy & Security → Accessibility.
+2. Drag EcoPaste into `Applications` and launch it — it runs in the menu bar.
+3. On the first paste, macOS asks for Accessibility access. Enable EcoPaste in **System Settings → Privacy & Security → Accessibility**.
+
+Accessibility permission is required to paste into other apps. Full Disk Access is only needed to preview image files stored on disk.
+
+Release builds are ad-hoc signed and not notarized. If macOS blocks the first launch, allow it in **System Settings → Privacy & Security → Open Anyway**.
+
+Upgrading from 1.x? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
 
 ## Default shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | `⌥C` (Alt+C) | Open or hide the clipboard panel |
-| `⌥X` (Alt+X) | Open preferences |
+| `⌥X` (Alt+X) | Open settings |
 | `↑` / `↓`, Page Up/Down, Home/End | Move through history |
 | Return / `⌘V` | Paste the selected entry |
 | `⌘1`–`⌘0` | Paste one of the first ten visible entries |
@@ -104,71 +85,36 @@ Both global shortcuts can be re-recorded in Settings.
 
 ## Data on disk
 
-| Path | Contents |
-| --- | --- |
-| `~/Library/Application Support/com.ayangweb.eco-paste/prod` | Release data root |
-| `~/Library/Application Support/com.ayangweb.eco-paste/dev` | Development build data root |
-| `db/` | SQLite database |
-| `resources/` | Image, app icon and file icon cache |
-| `config/settings.json` | Preferences |
-| `state/` | Panel frame and window state |
-| `logs/` | Rotating logs |
-
-`storage.json` records the active data root, so a custom folder chosen in Settings → Data survives relaunches. Set `ECOPASTE_HOME` to point a development run at an isolated directory.
-
-## Build from source
-
-Requires macOS 13+, Xcode Command Line Tools, Go matching `go.mod` (1.27.5 or newer), the NSGo CLI pinned to the same version (`v0.6.0`), and Task (go-task) **v3.55.0**. CGO is not used.
-
-```bash
-git clone https://github.com/ayangweb/EcoPaste.git
-cd EcoPaste
-
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
-go install github.com/go-task/task/v3/cmd/task@v3.55.0
-
-task help        # list every task
-task verify      # changelog + gofmt + vet + tests
-task dev         # run with the development identity
-task build-dev   # build build/dev/EcoPaste.app
-task check       # NSGo view/bridge/package checks for arm64 and x64
+```text
+~/Library/Application Support/com.ayangweb.eco-paste/
+└── prod/                  # Data folder
+    ├── db/                # SQLite database
+    ├── resources/         # Image, app icon and file icon cache
+    ├── config/
+    │   └── settings.json  # Preferences
+    ├── state/             # Panel and window state
+    └── logs/              # Logs
 ```
 
-Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` is needed and the same `task <name>` commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` still require the macOS toolchain and NSGo CLI. If `task` is not found after `go install`, add the Go bin directory (`go env GOPATH` + `/bin`) to `PATH`; Homebrew (`brew install go-task`) and winget (`winget install Task.Task`) are alternatives.
-
-Development builds use bundle ID `com.ayangweb.eco-paste.dev` and only read and write `.../dev`. A development binary started with the release bundle ID exits immediately, so a checkout can never touch a real installation's LaunchServices entry, login item or history.
-
-`task build` produces a release-identity app for signed distribution; use it for release verification, not daily development.
-
-## Architecture
-
-| Path | Responsibility |
-| --- | --- |
-| `cmd/ecopaste/` | Entry point and NSGo packaging configuration |
-| `internal/app/` | Application wiring, window lifecycle, service assembly |
-| `internal/ui/` | NSGo views: layout, state, event forwarding |
-| `internal/presentation/` | Pure data contracts shared by app, UI and AppKit views |
-| `internal/native/macos/` | AppKit/CoreGraphics bridge (leaf layer) |
-| `internal/clipboard/` | Watcher, representation choice, write-back, deduplication, sensitive content |
-| `internal/database/` | SQLite schema initialization, validation and repositories |
-| `internal/settings/` | Settings model, patch merging, persistence |
-| `internal/backup/` | `.ecopastebak` export and import |
-| `internal/storage/` | Data roots, image and icon storage |
-| `internal/keystroke/` | Paste injection |
-| `internal/menu/`, `internal/tray/`, `internal/shortcut/` | Menus, status item, global hotkeys |
-| `internal/update/` | Sparkle update integration |
-| `internal/i18n/` | Chinese and English catalogs |
-| `internal/logging/`, `internal/permission/` | Logging and privacy permissions |
-
-Dependency direction is one-way: `cmd` → `app` → domain modules, while `native` stays a leaf and never reads the database, writes settings or drives UI. UI code never touches SQLite, the filesystem or raw AppKit pointers directly.
-
-## Security
-
-Clipboard data is sensitive by nature. If you find a vulnerability, please use GitHub's private security advisory instead of opening a public issue, and avoid attaching real clipboard contents, credentials or backup files to the report.
+You can move the data folder in Settings → Data.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. It covers the toolchain, native UI conventions, the test matrix, commit format and the bilingual changelog workflow.
+Found a bug or have an idea? Open an [issue](https://github.com/ayangweb/EcoPaste/issues). For security vulnerabilities, use GitHub's private security advisory instead of a public issue.
+
+Want to build from source or send a pull request? Read [CONTRIBUTING.md](./CONTRIBUTING.md) — it covers the toolchain, project layout, checks and commit workflow.
+
+## Star History
+
+<div align="center">
+  <a href="https://star-history.com/#ayangweb/EcoPaste&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ayangweb/EcoPaste&type=Date&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=ayangweb/EcoPaste&type=Date" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=ayangweb/EcoPaste&type=Date" />
+    </picture>
+  </a>
+</div>
 
 ## License
 

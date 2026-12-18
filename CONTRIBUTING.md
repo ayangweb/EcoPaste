@@ -33,7 +33,7 @@ task dev         # run the app with the development identity
 task build-dev   # build build/dev/EcoPaste.app
 ```
 
-Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` installation is required and the same commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` still need macOS tooling and the NSGo CLI.
+Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` installation is required and the same commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` still need macOS tooling and the NSGo CLI. If `task` is not found after `go install`, add the Go bin directory (`go env GOPATH` + `/bin`) to `PATH`; Homebrew (`brew install go-task`) and winget (`winget install Task.Task`) are alternatives.
 
 A development run uses bundle ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev`. It refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
 
@@ -44,14 +44,22 @@ A development run uses bundle ID `com.ayangweb.eco-paste.dev` and writes only to
 | Path | Responsibility |
 | --- | --- |
 | `cmd/ecopaste/` | Entry point, `nsgo.yaml` packaging configuration |
-| `internal/app/` | Application wiring, window lifecycle, services |
+| `internal/app/` | Application wiring, window lifecycle, service assembly |
 | `internal/ui/` | NSGo views: layout, state, event forwarding |
 | `internal/presentation/` | Pure data contracts shared by app, UI and AppKit views |
 | `internal/native/macos/` | AppKit/CoreGraphics bridge — a leaf layer |
-| `internal/clipboard/` | Representation choice, watcher, write-back, secrets |
-| `internal/database/`, `internal/settings/`, `internal/storage/` | Persistence and data roots |
-| `internal/backup/`, `internal/update/`, `internal/i18n/` | Backup, Sparkle, localization |
-| `internal/menu/`, `internal/tray/`, `internal/shortcut/`, `internal/keystroke/` | System integration |
+| `internal/clipboard/` | Watcher, representation choice, write-back, deduplication, sensitive content |
+| `internal/database/` | SQLite schema initialization, validation and repositories |
+| `internal/settings/` | Settings model, patch merging, persistence |
+| `internal/sourceapp/` | Source application identification and per-app policies |
+| `internal/backup/` | `.ecopastebak` export and import |
+| `internal/storage/` | Data roots, image and icon storage |
+| `internal/keystroke/` | Paste injection |
+| `internal/menu/`, `internal/tray/`, `internal/shortcut/` | Menus, status item, global hotkeys |
+| `internal/update/` | Sparkle update integration |
+| `internal/i18n/` | Chinese and English catalogs |
+| `internal/boundedcache/` | In-memory bounded cache |
+| `internal/logging/`, `internal/permission/` | Logging and privacy permissions |
 
 Dependency direction is one-way: `cmd` → `app` → domain modules. `native` never reads the database, writes settings or drives UI; `ui` never touches SQLite, the filesystem or raw AppKit pointers.
 
@@ -87,7 +95,7 @@ Dependency direction is one-way: `cmd` → `app` → domain modules. `native` ne
 Adding a setting means touching every layer:
 
 1. `internal/settings/settings.go` — camelCase field, default in `Default()`, validation in `Update`.
-2. The settings window — one control, bound to its own path, placed in exactly one of the seven categories (General, Appearance, Clipboard, Interaction, Data, System, About).
+2. The settings window — one control, bound to its own path, placed in exactly one of the six categories (General, Appearance, Clipboard, Interaction, Data, About).
 3. `TestSettingsModelAcceptsEveryVisiblePath`, `TestSettingsControlsEmitTheirOwnPath` and `TestEveryScalarSettingBelongsToOneCategory` must still pass.
 4. Both locale catalogs: `internal/i18n/locales/zh-CN.json` and `en-US.json`.
 
