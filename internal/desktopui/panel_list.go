@@ -31,7 +31,27 @@ func panelListArea(cx *core.Scope, state *panelState) core.Node {
 		Style: core.Style{FlexGrow: 1, MinHeight: core.Pt(0), Position: core.Relative},
 		Children: []core.Node{
 			panelList(cx, state),
+			panelEmptyOverlay(cx, state),
 			panelPreviewOverlay(cx, state),
+		},
+	}
+}
+
+// panelEmptyOverlay fills the list area with the empty state so it centers on
+// both axes. ui.List measures its Empty node at natural height at the top of
+// the scrolling content, which pins the placeholder just below the header.
+func panelEmptyOverlay(cx *core.Scope, state *panelState) core.Node {
+	return core.Show{
+		When: func() bool { return len(state.rows.Get()) == 0 },
+		Then: func(cx *core.Scope) core.Node {
+			return core.View{
+				TestID: "panel-empty-overlay",
+				Style: core.Style{
+					Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0),
+					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+				},
+				Children: []core.Node{panelEmptyState(cx, state)},
+			}
 		},
 	}
 }
@@ -109,7 +129,6 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 					return historyRowPressable(cx, state, rows[index], index)
 				})
 			},
-			Empty: panelEmptyState(cx, state),
 			Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
 			ListStyle: core.Style{
 				Padding: core.Edges{Left: historyListPaddingX, Right: historyListPaddingX, Top: 4, Bottom: 8},
@@ -196,8 +215,8 @@ func panelEmptyState(cx *core.Scope, state *panelState) core.Node {
 		}
 		return core.View{
 			Style: core.Style{
-				FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-				Padding: core.Symmetric(24, 32), Gap: 4, MinHeight: core.Pt(220),
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+				Padding: core.Symmetric(24, 32), Gap: 4,
 			},
 			Children: children,
 		}

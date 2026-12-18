@@ -7,6 +7,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
 func TestPanelEmptyStateMatchesMacOS(t *testing.T) {
@@ -35,4 +36,26 @@ func TestPanelEmptyStateMatchesMacOS(t *testing.T) {
 	if gap := detail.Frame.Origin.Y - (title.Frame.Origin.Y + title.Frame.Size.Height); math.Abs(float64(gap-4)) > 1 {
 		t.Fatalf("title-detail gap = %.1f, want 4", gap)
 	}
+
+	overlay := app.WaitFor("id:panel-empty-overlay", 2*time.Second)
+	iconBox := boundsWithin(icon, overlay)
+	detailBox := boundsWithin(detail, overlay)
+	contentTop := iconBox.Origin.Y
+	contentBottom := detailBox.Origin.Y + detailBox.Size.Height
+	if want, got := overlay.Frame.Size.Height/2, (contentTop+contentBottom)/2; math.Abs(float64(got-want)) > 1 {
+		t.Fatalf("empty state vertical center = %.1f, want %.1f within the list area", got, want)
+	}
+	if want, got := overlay.Frame.Size.Width/2, iconBox.Origin.X+iconBox.Size.Width/2; math.Abs(float64(got-want)) > 1 {
+		t.Fatalf("empty state horizontal center = %.1f, want %.1f within the list area", got, want)
+	}
+}
+
+// boundsWithin returns view's frame in ancestor's coordinate space.
+func boundsWithin(view, ancestor *nsgotest.View) core.Bounds {
+	b := view.Frame
+	for parent := view.Parent; parent != nil && parent != ancestor; parent = parent.Parent {
+		b.Origin.X += parent.Frame.Origin.X
+		b.Origin.Y += parent.Frame.Origin.Y
+	}
+	return b
 }
