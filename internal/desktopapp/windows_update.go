@@ -3,65 +3,57 @@
 package desktopapp
 
 import (
-	"log/slog"
+	"context"
+	"time"
 
-	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// checkWindowsUpdates runs NSGo's updater check from the about page. WinSparkle
-// owns its own window when available; otherwise the result is shown with a
-// native alert so the button always gives feedback.
-func checkWindowsUpdates(app *core.Scope) {
-	app.Post(func() { showWindowsUpdateCheck(app) })
+// windowsUpdateCheckTimeout bounds a manual check so a stalled updater feed
+// cannot leave the settings window showing its progress toast forever.
+const windowsUpdateCheckTimeout = 30 * time.Second
+
+type windowsUpdateAnswer struct {
+	development bool
+	check       core.UpdateCheck
 }
 
-func showWindowsUpdateCheck(app *core.Scope) {
-	if core.UpdaterStatus(app).Managed == core.UpdaterDevelopment {
-		showWindowsAlert(app, i18n.T(i18n.UpdateDevelopmentTitle), i18n.T(i18n.UpdateDevelopmentBody))
-		return
-	}
-	app.CheckForUpdates(core.UpdateRequest{Background: false}, func(result core.UpdateCheck) {
-		if result.Shown {
+// checkWindowsUpdates runs NSGo's updater check for the About page, tray menu
+// and application menu. WinSparkle owns its own window when available;
+// otherwise the outcome is returned so the settings window reports it with its
+// own toasts and update dialog rather than a separate native alert window.
+func checkWindowsUpdates(app *core.Scope) (desktopui.UpdateCheck, error) {
+	done := make(chan windowsUpdateAnswer, 1)
+	app.Post(func() {
+		if core.UpdaterStatus(app).Managed == core.UpdaterDevelopment {
+			done <- windowsUpdateAnswer{development: true}
 			return
 		}
+		app.CheckForUpdates(core.UpdateRequest{Background: false}, func(result core.UpdateCheck) {
+			done <- windowsUpdateAnswer{check: result}
+		})
+	})
+	ctx, cancel := context.WithTimeout(app.Context(), windowsUpdateCheckTimeout)
+	defer cancel()
+	select {
+	case answer := <-done:
+		if answer.development {
+			return desktopui.UpdateCheck{Development: true}, nil
+		}
+		result := answer.check
+		if result.Shown {
+			return desktopui.UpdateCheck{Handled: true}, nil
+		}
 		if result.Err != nil {
-			slog.Error("check for updates", "module", "desktopapp.update", "error", result.Err)
-			showWindowsAlert(app, i18n.T(i18n.UpdateCheckFailedTitle), i18n.T(i18n.UpdateCheckFailedBody))
-			return
+			return desktopui.UpdateCheck{}, result.Err
 		}
 		current := result.Current
 		if current == "" {
 			current = core.App().Version
 		}
-		if result.Version != "" && result.URL != "" {
-			app.ShowAlert(core.AlertConfig{
-				Title:   i18n.T(i18n.UpdateAvailableTitle),
-				Message: i18n.Tf(i18n.UpdateAvailableBody, result.Version, current),
-				Actions: []core.AlertAction{
-					{Label: i18n.T(i18n.UpdateOpenDownload)},
-					{Label: i18n.T(i18n.CommonCancel), Role: core.AlertCancel},
-				},
-			}, func(index int) {
-				if index != 0 {
-					return
-				}
-				app.OpenURL(result.URL, func(opened bool) {
-					if !opened {
-						showWindowsAlert(app, i18n.T(i18n.ErrorOpenLink), result.URL)
-					}
-				})
-			})
-			return
-		}
-		showWindowsAlert(app, i18n.T(i18n.UpdateUpToDateTitle), i18n.Tf(i18n.UpdateUpToDateBody, current))
-	})
-}
-
-func showWindowsAlert(app *core.Scope, title, message string) {
-	app.ShowAlert(core.AlertConfig{
-		Title:   title,
-		Message: message,
-		Actions: []core.AlertAction{{Label: i18n.T(i18n.CommonConfirm), Role: core.AlertCancel}},
-	}, nil)
+		return desktopui.UpdateCheck{Current: current, Version: result.Version, URL: result.URL}, nil
+	case <-ctx.Done():
+		return desktopui.UpdateCheck{}, ctx.Err()
+	}
 }

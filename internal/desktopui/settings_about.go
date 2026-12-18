@@ -97,9 +97,7 @@ func aboutInfoRows(cx *core.Scope, state *settingsState, model Model, output ui.
 	}
 	updateButton := aboutActionButton(cx, output,
 		i18n.T(i18n.SettingsUpdateCheck), i18n.T(i18n.SettingsUpdateCheck), "settings-about-update", disabled,
-		func() {
-			state.runAboutAction("update.check", func() error { return state.model.CheckForUpdates() }, "")
-		})
+		func() { state.checkForUpdates() })
 	versionRow := aboutRow(output, kubai.Tag(), aboutVersionTint, i18n.T(i18n.SettingsAboutVersion),
 		core.View{
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10},

@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -38,6 +39,10 @@ type settingsState struct {
 	backupPasswordAction func(string)
 
 	dataDirBusy *core.Signal[bool]
+
+	updateOpen     *core.Signal[bool]
+	updatePrompt   updatePrompt
+	updateSequence atomic.Uint64
 }
 
 const (
@@ -68,6 +73,7 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		backupPasswordOpen:  core.NewSignal(cx, false),
 		backupPasswordValue: core.NewSignal(cx, ""),
 		dataDirBusy:         core.NewSignal(cx, false),
+		updateOpen:          core.NewSignal(cx, false),
 		shortcutTarget:      core.NewSignal(cx, ""),
 		shortcutPreview:     core.NewSignal(cx, ""),
 		shortcutRefs: map[string]*core.Ref{
@@ -92,6 +98,25 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 						return
 					}
 					post(func() { state.openBackupRequest(path) })
+				}
+			}
+		}()
+	}
+	if model.UpdateRequests != nil && post != nil {
+		ctx := cx.Context()
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case _, open := <-model.UpdateRequests:
+					if !open {
+						return
+					}
+					post(func() {
+						state.tab.Set("about")
+						state.checkForUpdates()
+					})
 				}
 			}
 		}()
@@ -369,6 +394,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 				},
 				state.notices.toasts(ui.ToastBottom, 20, "settings-notices"),
 				backupPasswordDialog(state),
+				updateAlertDialog(state),
 			},
 		}
 	}

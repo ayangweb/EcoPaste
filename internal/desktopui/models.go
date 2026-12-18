@@ -33,6 +33,18 @@ type HistoryModel interface {
 	Updates() <-chan struct{}
 }
 
+// UpdateCheck is the outcome of a manual update check. Development marks a
+// build with no updater to ask, Handled that the platform updater showed its
+// own update window; otherwise Current names the running version and Version
+// and URL describe a newer release when one exists.
+type UpdateCheck struct {
+	Development bool
+	Handled     bool
+	Current     string
+	Version     string
+	URL         string
+}
+
 // SettingsModel reads and writes the persisted settings.
 type SettingsModel interface {
 	Load() presentation.SettingsValues
@@ -40,7 +52,8 @@ type SettingsModel interface {
 	OpenDataDir() error
 	ChangeDataDir(parent string) error
 	RestoreDefaultDataDir() error
-	CheckForUpdates() error
+	CheckForUpdates() (UpdateCheck, error)
+	OpenDownload(target string) error
 	CopyDiagnostics() error
 	OpenLogs() error
 	OpenSource() error
@@ -69,6 +82,9 @@ type Model struct {
 	Post func(func())
 	// BackupRequests delivers backup archives the system asked the app to open.
 	BackupRequests <-chan string
+	// UpdateRequests asks the settings window to open the About page and check
+	// for updates, for entries outside the window such as the tray and app menu.
+	UpdateRequests <-chan struct{}
 	Pinned         *core.Signal[bool]
 }
 

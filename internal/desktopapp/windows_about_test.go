@@ -90,7 +90,7 @@ func TestWindowsAboutPageRunsRealActions(t *testing.T) {
 	config := &desktopSettings{}
 	app := nsgotest.StartApp(t, func(scope *core.Scope) {
 		i18n.Bind(scope)
-		config.checkUpdates = func() error { checkWindowsUpdates(scope); return nil }
+		config.checkUpdates = func() (desktopui.UpdateCheck, error) { return checkWindowsUpdates(scope) }
 		config.copyDiagnostics = func() error {
 			report := windowsDiagnostics(env.paths, env.store, env.db, now)
 			if report == "" {
@@ -151,12 +151,8 @@ func TestWindowsAboutPageRunsRealActions(t *testing.T) {
 	}
 
 	app.Press("id:settings-about-update")
-	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 1 })
-	if title := app.Alerts()[0].Title; title != i18n.T(i18n.UpdateUpToDateTitle) {
-		t.Fatalf("up-to-date alert title = %q", title)
-	}
-	app.Answer(0)
-	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 0 })
+	app.WaitFor("text:"+i18n.T(i18n.UpdateUpToDateTitle), 2*time.Second)
+	app.WaitFor("text:"+i18n.Tf(i18n.UpdateUpToDateBody, core.App().Version), 2*time.Second)
 
 	app.Update = func(bool) core.UpdateCheck {
 		return core.UpdateCheck{
@@ -166,23 +162,22 @@ func TestWindowsAboutPageRunsRealActions(t *testing.T) {
 		}
 	}
 	app.Press("id:settings-about-update")
-	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 1 })
-	if title := app.Alerts()[0].Title; title != i18n.T(i18n.UpdateAvailableTitle) {
-		t.Fatalf("available alert title = %q", title)
-	}
-	app.Answer(0)
+	app.WaitFor("id:settings-update-dialog", 2*time.Second)
+	app.WaitFor("text:"+i18n.T(i18n.UpdateAvailableTitle), 2*time.Second)
+	app.WaitFor("text:"+i18n.Tf(i18n.UpdateAvailableBody, "2.1.0", "2.0.0"), 2*time.Second)
+	app.Press("id:settings-update-download")
+	app.WaitForGone("id:settings-update-dialog", 2*time.Second)
 	app.WaitUntil(2*time.Second, func() bool {
 		return len(app.OpenedURLs) == 3 && app.OpenedURLs[2] == "https://example.com/ecopaste/download"
 	})
-	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 0 })
 
 	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Err: errors.New("offline")} }
 	app.Press("id:settings-about-update")
-	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 1 })
-	if title := app.Alerts()[0].Title; title != i18n.T(i18n.UpdateCheckFailedTitle) {
-		t.Fatalf("failed alert title = %q", title)
+	app.WaitFor("text:"+i18n.T(i18n.UpdateCheckFailedTitle), 2*time.Second)
+	app.WaitFor("text:"+i18n.T(i18n.UpdateCheckFailedBody), 2*time.Second)
+	if len(app.Alerts()) != 0 {
+		t.Fatalf("update check opened native alerts: %+v", app.Alerts())
 	}
-	app.Answer(0)
 	if len(app.UpdateChecks) != 3 {
 		t.Fatalf("update checks = %d, want 3", len(app.UpdateChecks))
 	}
@@ -192,7 +187,7 @@ func TestWindowsAboutDevelopmentUpdateNotice(t *testing.T) {
 	config := &desktopSettings{}
 	app := nsgotest.StartApp(t, func(scope *core.Scope) {
 		i18n.Bind(scope)
-		config.checkUpdates = func() error { checkWindowsUpdates(scope); return nil }
+		config.checkUpdates = func() (desktopui.UpdateCheck, error) { return checkWindowsUpdates(scope) }
 		nsgo.SetMainView(scope, desktopui.SettingsWindow(desktopui.Model{Settings: config}))
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
 		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
@@ -202,9 +197,10 @@ func TestWindowsAboutDevelopmentUpdateNotice(t *testing.T) {
 	app.Press("id:settings-tab-about")
 	app.WaitFor("id:settings-about-update", 2*time.Second)
 	app.Press("id:settings-about-update")
-	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 1 })
-	if title := app.Alerts()[0].Title; title != i18n.T(i18n.UpdateDevelopmentTitle) {
-		t.Fatalf("development alert title = %q", title)
+	app.WaitFor("text:"+i18n.T(i18n.UpdateDevelopmentTitle), 2*time.Second)
+	app.WaitFor("text:"+i18n.T(i18n.UpdateDevelopmentBody), 2*time.Second)
+	if len(app.Alerts()) != 0 {
+		t.Fatalf("development notice opened native alerts: %+v", app.Alerts())
 	}
 	if len(app.UpdateChecks) != 0 {
 		t.Fatalf("development build requested an update check: %v", app.UpdateChecks)

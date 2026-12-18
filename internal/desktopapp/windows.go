@@ -164,9 +164,8 @@ func newPlatformRunner() (*runner, error) {
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
 		config.openDataDir = func() error { return openFolder(app, pathBox.Load().Root) }
-		config.checkUpdates = func() error {
-			checkWindowsUpdates(app)
-			return nil
+		config.checkUpdates = func() (desktopui.UpdateCheck, error) {
+			return checkWindowsUpdates(app)
 		}
 		config.openLogs = func() error {
 			return openFolderWithFailure(app, pathBox.Load().Logs, i18n.OpenLogsFailed)
@@ -200,7 +199,12 @@ func newPlatformRunner() (*runner, error) {
 		desktopShell = newShell(app, snapshot, navigate, togglePanel)
 		desktopShell.paused = runtime.watcher.Paused
 		desktopShell.onTogglePause = func() { runtime.watcher.SetPaused(!runtime.watcher.Paused()) }
-		desktopShell.onCheckUpdates = func() { checkWindowsUpdates(app) }
+		desktopShell.onCheckUpdates = func() {
+			navigate(desktopui.PageSettings)
+			if current.requestUpdate != nil {
+				current.requestUpdate()
+			}
+		}
 		desktopShell.onRestart = func() { desktop.Restart(app) }
 		desktopShell.wakeBlocked = func() bool {
 			id, _ := windows.ForegroundApp()
