@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Match the Windows capsule accent dots and selection fill to the active light or dark appearance, using the macOS system pink and indigo light and dark colors and updating them when the theme changes ([7c8cd790](https://github.com/ayangweb/EcoPaste/commit/7c8cd7904d5f714909798e6ac7b8355055bf9f3c))
 * Add a separator between Ungrouped and custom groups in the Windows history row context menu's Move to Group submenu, matching the macOS menu ([a4ad0663](https://github.com/ayangweb/EcoPaste/commit/a4ad06630ed442d5e8be7fe7a1ddf61f0196005f))
 * Keep the Windows preview overlay open when Delete targets a protected history item or the delete confirmation is cancelled, and close it only when the deletion actually runs, matching macOS ([8628f047](https://github.com/ayangweb/EcoPaste/commit/8628f047767e64f80fc58b77eadaedf441f8f4d3))
 * Show the Enter and Ctrl+Alt+C shortcut hints on the Windows history row context menu's Paste and Copy as Plain Text items, matching the shortcuts the panel handles and the macOS menu ([d55a8e57](https://github.com/ayangweb/EcoPaste/commit/d55a8e57d0d7e1887f34f74b85bb31802101e9de))
