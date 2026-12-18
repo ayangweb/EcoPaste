@@ -24,12 +24,21 @@ func (s *panelState) clearPreviewSelection() {
 	s.previewSelectionID = ""
 }
 
-// closePreview dismisses the preview overlay and drops its selection so the
-// next open cannot reuse a hidden selection, as macOS previewSelectionActive
-// guards against.
+// closePreview dismisses the preview overlay, drops its selection, and hands
+// focus back to the search field so the panel keeps its keyboard contract
+// after the focused preview card unmounts, as macOS does when its popover
+// closes.
 func (s *panelState) closePreview() {
+	wasOpen := s.previewOpen.Get()
 	s.clearPreviewSelection()
 	s.previewOpen.Set(false)
+	if !wasOpen || s.scope == nil || s.scope.Env().Lifecycle() != core.LifecycleActive || s.searchRef == nil {
+		return
+	}
+	// The search field is always mounted in the panel, so restoring its
+	// focus here avoids a focusless gap between the preview unmounting and a
+	// deferred focus callback running.
+	s.searchRef.Focus()
 }
 
 // copyPreviewSelection copies only the text selected in the visible preview

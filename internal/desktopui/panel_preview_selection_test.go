@@ -95,6 +95,10 @@ func TestPanelCopyShortcutIgnoresSelectionAfterPreviewCloses(t *testing.T) {
 	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 5)
 	app.Press("id:history-preview-close")
 	app.WaitForGone("id:history-preview", 2*time.Second)
+	// Closing the preview returns focus to the search field, where Ctrl+C
+	// belongs to the field; return to the list before asserting that the
+	// stale preview selection no longer owns the whole-entry copy shortcut.
+	app.Focus("id:history-list")
 	app.Key("mod+c")
 	waitForCopyResult(t, history, func() bool {
 		return history.copyCalls == 1 && history.copiedID == "one"

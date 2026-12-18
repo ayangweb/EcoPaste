@@ -244,9 +244,11 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 
 // dismissPreview mirrors the macOS preview key contract: item actions close
 // the preview before running, while navigation and preview toggling keep it.
+// It leaves focus restoration to the action that owns the next surface.
 func (s *panelState) dismissPreview() {
 	if s.previewOpen.Get() {
-		s.closePreview()
+		s.clearPreviewSelection()
+		s.previewOpen.Set(false)
 	}
 }
 

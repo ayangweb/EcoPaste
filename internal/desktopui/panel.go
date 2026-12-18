@@ -187,23 +187,23 @@ func (s *panelState) togglePreview() {
 		return
 	}
 	next := !s.previewOpen.Get()
-	if next {
-		if err := s.previewFailure(s.selectedID.Get()); err != nil {
-			s.preview.Set(presentation.HistoryPreview{})
-			s.failNotice(i18n.NoticePreviewFailed, err)
-			return
-		}
-		s.hoveredID.Set("")
+	if !next {
+		s.closePreview()
+		return
 	}
-	s.previewOpen.Set(next)
+	if err := s.previewFailure(s.selectedID.Get()); err != nil {
+		s.preview.Set(presentation.HistoryPreview{})
+		s.failNotice(i18n.NoticePreviewFailed, err)
+		return
+	}
+	s.hoveredID.Set("")
+	s.previewOpen.Set(true)
 	s.clearPreviewSelection()
-	if next {
-		s.scope.Post(func() {
-			if s.previewOpen.Get() && s.previewRef != nil {
-				s.previewRef.Focus()
-			}
-		})
-	}
+	s.scope.Post(func() {
+		if s.previewOpen.Get() && s.previewRef != nil {
+			s.previewRef.Focus()
+		}
+	})
 }
 
 // closeTransient dismisses overlays and dialogs when the panel hides so the

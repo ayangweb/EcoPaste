@@ -243,3 +243,44 @@ func TestPanelEscapeClosesPreviewBeforeHiding(t *testing.T) {
 		t.Fatalf("second escape hid panel %d times, want 1", hidden)
 	}
 }
+
+func TestPanelClosingPreviewRestoresSearchFocus(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
+		preview: presentation.HistoryPreview{
+			Enabled: true,
+			Kind:    "text",
+			Title:   "First clip",
+			Text:    "Preview body",
+		},
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:First clip", 2*time.Second)
+	if search := app.WaitFor("id:history-search", 2*time.Second); !search.Focused {
+		t.Fatal("search was not focused when the panel opened")
+	}
+	app.Key("space")
+	app.WaitFor("text:Preview body", 2*time.Second)
+	app.Key("space")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
+	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-search").Focused })
+	if !app.Find("id:history-search").Focused {
+		t.Fatal("closing preview with Space did not restore search focus")
+	}
+	app.Key("space")
+	app.WaitFor("text:Preview body", 2*time.Second)
+	app.Key("escape")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
+	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-search").Focused })
+	if !app.Find("id:history-search").Focused {
+		t.Fatal("closing preview with Escape did not restore search focus")
+	}
+	app.Key("space")
+	app.WaitFor("text:Preview body", 2*time.Second)
+	app.Press("id:history-preview-close")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
+	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-search").Focused })
+	if !app.Find("id:history-search").Focused {
+		t.Fatal("closing preview with the close button did not restore search focus")
+	}
+}
