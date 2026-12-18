@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Add a separator between Ungrouped and custom groups in the Windows history row context menu's Move to Group submenu, matching the macOS menu ([a4ad0663](https://github.com/ayangweb/EcoPaste/commit/a4ad06630ed442d5e8be7fe7a1ddf61f0196005f))
 * Keep the Windows preview overlay open when Delete targets a protected history item or the delete confirmation is cancelled, and close it only when the deletion actually runs, matching macOS ([8628f047](https://github.com/ayangweb/EcoPaste/commit/8628f047767e64f80fc58b77eadaedf441f8f4d3))
 * Show the Enter and Ctrl+Alt+C shortcut hints on the Windows history row context menu's Paste and Copy as Plain Text items, matching the shortcuts the panel handles and the macOS menu ([d55a8e57](https://github.com/ayangweb/EcoPaste/commit/d55a8e57d0d7e1887f34f74b85bb31802101e9de))
 * Delete the selected Windows panel item with Delete or Backspace while the search field is empty, keep both keys editing the query once it has text, and let Backspace delete from the focused history list like macOS ([c28b5bf3](https://github.com/ayangweb/EcoPaste/commit/c28b5bf3c15dffca015785037825ff247fb4ff6c))

@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* 为 Windows 历史行右键菜单“移动到分组”子菜单的“未分组”与自定义分组之间添加分隔线，与 macOS 菜单保持一致 ([a4ad0663](https://github.com/ayangweb/EcoPaste/commit/a4ad06630ed442d5e8be7fe7a1ddf61f0196005f))
 * 修复 Windows 在预览态按 Delete 删除受保护条目或取消删除确认时预览被提前关闭的问题：现在受保护条目或取消确认会保留预览，仅在确认并实际执行删除后关闭预览，与 macOS 保持一致 ([8628f047](https://github.com/ayangweb/EcoPaste/commit/8628f047767e64f80fc58b77eadaedf441f8f4d3))
 * 为 Windows 历史行右键菜单的粘贴与复制为纯文本项显示 Enter 与 Ctrl+Alt+C 快捷键提示，与面板实际生效的快捷键及 macOS 菜单保持一致 ([d55a8e57](https://github.com/ayangweb/EcoPaste/commit/d55a8e57d0d7e1887f34f74b85bb31802101e9de))
 * 修复 Windows 面板搜索框为空时按 Delete 或退格无法删除当前条目的问题：空查询下两键均可删除选中条目，输入查询后仍用于编辑文本，列表聚焦时退格也可删除，与 macOS 保持一致 ([c28b5bf3](https://github.com/ayangweb/EcoPaste/commit/c28b5bf3c15dffca015785037825ff247fb4ff6c))
