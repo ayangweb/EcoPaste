@@ -56,6 +56,7 @@
 * 像 macOS 预览一样在 Windows 支持 Ctrl+C 复制预览选区文字：只复制选中片段并保持预览打开，经自写保护写入剪贴板不新增历史记录，无选区或选区失效时回退为复制整条并关闭预览 ([00cabbda](https://github.com/ayangweb/EcoPaste/commit/00cabbdaeb687ec891c5f91e7dc4d79429f5975c))
 * 支持把 Windows 面板中的历史行拖出为文件：文件条目携带原文件、图片条目携带原始 PNG、文本条目暂存为 `.txt` 文件；拖拽被其他应用接受后未置顶面板自动隐藏，取消拖拽或已置顶时保持打开 ([62c781b6](https://github.com/ayangweb/EcoPaste/commit/62c781b63606d44c12dd940d9ecd37654a9979e0))
 * 在 Windows 与 Linux 剪贴板面板中用原生 Toast 栈显示成功与失败提示：提示悬浮于底部栏上方而不挤压布局，成功约 4 秒、失败约 8 秒后自动消失，新提示原位替换旧提示，并在面板隐藏时清除 ([0b33cee2](https://github.com/ayangweb/EcoPaste/commit/0b33cee295c1af187d721bd110b96283d07c71b4))
+* 在 Windows 与 Linux 设置窗口中用原生 Toast 栈显示加载、成功、警告与失败提示：将内联通知卡与错误页脚替换为底部悬浮 Toast，加载转结果原位更新，成功约 4 秒、警告与失败约 8 秒后自动消失，加载提示保留至操作结束 ([9d60231d](https://github.com/ayangweb/EcoPaste/commit/9d60231d801d06ae04ece48d863fd26e97f844fd))
 
 ### 🐛 问题修复
 
