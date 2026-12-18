@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* 修复 Windows 关闭面板浮层与确认对话框后焦点悬空的问题：分组命名、备注编辑、筛选菜单、快捷键帮助、清空与删除确认及预览失败关闭后都会把焦点交还搜索框，并补齐筛选菜单按 Esc 关闭且恢复焦点，关闭后可以直接继续输入查询并使用面板快捷键 ([275d8e6d](https://github.com/ayangweb/EcoPaste/commit/275d8e6dced13c4494d0198d4e5fb938cd209a5a))
 * 修复 Windows 通过 Space、Esc 或关闭按钮关闭预览后焦点悬空的问题：现在会把焦点交还搜索框，预览卡片卸载后可以直接继续输入查询并使用面板快捷键 ([dc808b8f](https://github.com/ayangweb/EcoPaste/commit/dc808b8f4d960188497037071b481ec7098f8fc6))
 * 修复 Windows 预览加载失败或打开失败条目预览时停留在加载态且无提示的问题：现在会关闭预览并显示本地化预览失败标题与后端原因；拖拽历史条目解析文件失败时也会显示本地化拖拽失败标题与原因，不再静默失败 ([d3a57037](https://github.com/ayangweb/EcoPaste/commit/d3a57037d6fcc192a16bfa5aec0ac1fcf0a691f5))
 * 修复 Windows 粘贴注入 Ctrl+V 失败时静默隐藏面板的问题：现在会重新打开面板并显示本地化粘贴失败标题与系统原因，且不播放粘贴音效 ([d1401c48](https://github.com/ayangweb/EcoPaste/commit/d1401c4897a1ef91d97287bad3e7b87464b3c5d6))

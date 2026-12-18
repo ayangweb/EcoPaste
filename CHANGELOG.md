@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Restore focus to the search field after closing Windows panel overlays and confirmation dialogs, including group prompts, the note editor, the filter menu, shortcut help, clear and delete confirmations and failed previews, and close the filter menu on Escape, so typing and panel shortcuts keep working without another click ([275d8e6d](https://github.com/ayangweb/EcoPaste/commit/275d8e6dced13c4494d0198d4e5fb938cd209a5a))
 * Restore focus to the search field when closing the Windows preview with Space, Escape, or the close button, so typing and panel shortcuts keep working after the preview card unmounts ([dc808b8f](https://github.com/ayangweb/EcoPaste/commit/dc808b8f4d960188497037071b481ec7098f8fc6))
 * Close the Windows preview and show a localized preview failure toast with the backend reason when a preview fails to load or a failed item is opened for preview, and show a localized drag failure toast with the reason when resolving dragged history files fails, instead of leaving the preview stuck loading or failing silently ([d3a57037](https://github.com/ayangweb/EcoPaste/commit/d3a57037d6fcc192a16bfa5aec0ac1fcf0a691f5))
 * Reopen the Windows panel and show a localized paste failure toast with the system reason when injecting Ctrl+V fails, instead of hiding the panel silently and skipping the paste sound ([d1401c48](https://github.com/ayangweb/EcoPaste/commit/d1401c4897a1ef91d97287bad3e7b87464b3c5d6))
