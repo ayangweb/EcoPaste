@@ -21,22 +21,23 @@ const (
 	previewTextFontSize   = 13
 	previewTextLineHeight = 19
 
-	previewCardInsetX  = 8
 	previewCardPadding = 14
 	previewCardBorder  = 1
 	previewImageRadius = 8
-	// previewCardMinHeight and previewCardMaxHeight mirror the macOS preview
-	// popover: it sizes to its content instead of covering the whole history
-	// list, with the same 92–460 pt range as NSPopover content.
-	previewCardMinHeight = 92
-	previewCardMaxHeight = 460
-	// previewImageMaxWidth and previewImageMaxHeight mirror the macOS preview
-	// popover content area: images shrink to fit, never upscale past their
-	// natural pixel size, and stay centered in the card body. The width removes
-	// the clipboard card border, the preview overlay insets, and the preview
-	// card border and padding that surround the body.
-	previewImageMaxWidth  = panelCardWidth - 2*previewCardBorder - 2*previewCardInsetX - 2*previewCardPadding - 2*previewCardBorder
+	// The preview floats in a popover anchored to the selected row, mirroring
+	// macOS's NSPopover on the row's right edge: default text/file width and
+	// height range, with a tighter cap near short screen edges.
+	previewPopoverWidth  = 380
+	previewPopoverMargin = 8
+	// The gap clears the row's trailing inset and the panel surface edge so the
+	// popover floats beside the panel as macOS's arrowed popover body does.
+	previewPopoverOffset  = 14
+	previewScreenMargin   = 72
+	previewCardMinHeight  = 92
+	previewCardMaxHeight  = 460
+	previewImageMinHeight = 180
 	previewImageMaxHeight = 280
+	previewImageMaxWidth  = previewPopoverWidth - 2*previewCardBorder - 2*previewCardPadding
 )
 
 func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
@@ -107,33 +108,92 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 }
 
 func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.Node {
-	return core.View{
+	anchorOff := state.previewAnchorOff.Get()
+	pointerEvents := core.PointerEventsOn
+	if anchorOff {
+		// Keep the overlay mounted so core keeps tracking the anchor, but drop
+		// its content so the invisible popup lets presses through to the panel.
+		pointerEvents = core.PointerEventsNone
+		children = nil
+	}
+	return core.Overlay{
+		AnchorFunc:     func() *core.Ref { return state.rowRef(state.selectedID.Get()) },
+		Placement:      core.PlaceRight,
+		Align:          core.AlignCenter,
+		Offset:         previewPopoverOffset,
+		Margin:         previewPopoverMargin,
+		HoldToRoom:     true,
+		PointerEvents:  pointerEvents,
+		OnPressOutside: func(core.Point) { state.closePreview() },
+		OnPosition:     func(pos core.OverlayPosition) { state.reportPreviewAnchor(pos.AnchorHidden) },
+		Ref:            state.previewRef,
+		TestID:         "history-preview",
+		Role:           core.RoleDialog,
+		LabelFunc: func() string {
+			if title := state.preview.Get().Title; title != "" {
+				return title
+			}
+			return i18n.T(i18n.PanelShortcutPreview)
+		},
+		Focusable: func() bool { return true },
 		Style: core.Style{
-			Position:     core.Absolute,
-			Top:          core.Pt(4),
-			Left:         core.Pt(previewCardInsetX),
-			Right:        core.Pt(previewCardInsetX),
+			Width:        core.Pt(previewPopoverWidth),
 			Padding:      core.All(previewCardPadding),
 			Gap:          10,
 			CornerRadius: 12,
 			BorderCurve:  core.BorderCurveContinuous,
 			BorderWidth:  previewCardBorder,
 			MinHeight:    core.Pt(previewCardMinHeight),
-			MaxHeight:    core.Pt(previewCardMaxHeight),
+			MaxHeight:    core.Pt(core.Points(previewPopoverMaxHeight(cx))),
 		},
 		StyleFunc: func() core.Style {
-			p := ui.ColorsOf(cx).Now()
-			return core.Style{
-				Background:  p.Surface,
-				BorderColor: p.Border,
-				Shadows:     []core.BoxShadow{ui.Shadow(0, 8, 24, -6, ui.Alpha(0x000000, 0.28))},
+			style := core.Style{
+				CornerRadius: 12,
+				BorderCurve:  core.BorderCurveContinuous,
+				BorderWidth:  previewCardBorder,
+				Color:        ui.ColorsOf(cx).Text(),
 			}
+			if anchorOff {
+				style.Opacity = core.Alpha(0)
+			}
+			return ui.FinOf(cx).Menu().Over(style)
 		},
-		TestID:    "history-preview",
-		Ref:       state.previewRef,
-		Focusable: func() bool { return true },
-		Children:  children,
+		Children: children,
 	}
+}
+
+// reportPreviewAnchor hides the popover while the selected row scrolls out of
+// sight, keeping the preview session so it returns when the row is back in
+// view, as macOS does with its preview popover.
+func (s *panelState) reportPreviewAnchor(hidden bool) {
+	if s.previewAnchorOff == nil || s.previewAnchorOff.Get() == hidden {
+		return
+	}
+	if hidden {
+		s.clearPreviewSelection()
+	}
+	s.scope.Post(func() {
+		if s.previewAnchorOff.Get() != hidden {
+			s.previewAnchorOff.Set(hidden)
+		}
+	})
+}
+
+// previewPopoverMaxHeight keeps the popover inside the display's work area
+// like macOS's maxPreviewHeight, leaving room for the anchor row and taskbar.
+func previewPopoverMaxHeight(cx *core.Scope) float64 {
+	display := cx.Env().Display()
+	return previewPopoverMaxHeightFor(float64(display.VisibleFrame.Size.Height))
+}
+
+func previewPopoverMaxHeightFor(visibleHeight float64) float64 {
+	limit := float64(previewCardMaxHeight)
+	if visibleHeight > 0 {
+		if available := visibleHeight - previewScreenMargin; available < limit {
+			limit = available
+		}
+	}
+	return math.Min(math.Max(limit, previewImageMinHeight), previewCardMaxHeight)
 }
 
 func previewActions(cx *core.Scope, state *panelState, item presentation.HistoryItem, value presentation.HistoryPreview) core.Node {

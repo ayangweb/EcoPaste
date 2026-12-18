@@ -39,6 +39,12 @@ func TestPanelNoticesUseOneToastAcrossOutcomes(t *testing.T) {
 
 	app.Press("id:panel-notice-close")
 	app.WaitForGone("id:panel-notice", 2*time.Second)
+	app.WaitForGone("id:history-preview", 2*time.Second)
+	// The transient popover closes on the outside press that dismissed the
+	// toast; reopen it and restore a preview selection for the next outcome.
+	app.Key("space")
+	app.WaitFor("id:history-preview-text", 2*time.Second)
+	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 5)
 
 	history.mu.Lock()
 	history.copyTextErr = errors.New("writer unavailable")

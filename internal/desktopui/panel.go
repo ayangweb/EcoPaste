@@ -36,6 +36,7 @@ type panelState struct {
 	previewRef       *core.Ref
 	previewImage     *core.Signal[previewImageDimensions]
 	previewViewport  *core.Signal[core.Size]
+	previewAnchorOff *core.Signal[bool]
 	// previewSelection and previewSelectionID remember the live preview text
 	// selection and the entry it belongs to, so a stale selection from a
 	// closed or switched preview never overrides the list copy shortcut.
@@ -81,6 +82,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		previewRef:       new(core.Ref),
 		previewImage:     core.NewSignal(cx, previewImageDimensions{}),
 		previewViewport:  core.NewSignal(cx, core.Size{}),
+		previewAnchorOff: core.NewSignal(cx, false),
 		display:          core.NewSignal(cx, panelDisplay(model)),
 		hoveredID:        core.NewSignal(cx, ""),
 		keyHintHeld:      core.NewSignal(cx, false),
@@ -264,6 +266,7 @@ func (s *panelState) togglePreview() {
 		return
 	}
 	s.hoveredID.Set("")
+	s.previewAnchorOff.Set(false)
 	s.previewOpen.Set(true)
 	s.clearPreviewSelection()
 	s.scope.Post(func() {
@@ -278,6 +281,7 @@ func (s *panelState) togglePreview() {
 func (s *panelState) closeTransient() {
 	s.cancelPendingClick()
 	s.hoveredID.Set("")
+	s.previewAnchorOff.Set(false)
 	s.previewOpen.Set(false)
 	s.clearPreviewSelection()
 	s.filterMenuOpen.Set(false)

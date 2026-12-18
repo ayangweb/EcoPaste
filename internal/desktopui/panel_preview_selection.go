@@ -31,6 +31,7 @@ func (s *panelState) clearPreviewSelection() {
 func (s *panelState) closePreview() {
 	wasOpen := s.previewOpen.Get()
 	s.clearPreviewSelection()
+	s.previewAnchorOff.Set(false)
 	s.previewOpen.Set(false)
 	if !wasOpen || s.scope == nil || s.scope.Env().Lifecycle() != core.LifecycleActive || s.searchRef == nil {
 		return

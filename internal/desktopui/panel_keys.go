@@ -255,6 +255,7 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 func (s *panelState) dismissPreview() {
 	if s.previewOpen.Get() {
 		s.clearPreviewSelection()
+		s.previewAnchorOff.Set(false)
 		s.previewOpen.Set(false)
 	}
 }
