@@ -4,8 +4,9 @@ version: 2.0.0
 build_number: 20000
 
 icon:
-  png: assets/Icon.png
-  windows: assets/IconWindows.png
+  png: assets/icon-mac.png
+  windows: assets/icon-non-mac.png
+  linux: assets/icon-non-mac.png
 
 dev:
   target: native
