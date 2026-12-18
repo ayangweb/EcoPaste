@@ -60,6 +60,7 @@
 
 ### 🐛 问题修复
 
+* 修复 Windows 面板搜索框为空时按 Delete 或退格无法删除当前条目的问题：空查询下两键均可删除选中条目，输入查询后仍用于编辑文本，列表聚焦时退格也可删除，与 macOS 保持一致 ([c28b5bf3](https://github.com/ayangweb/EcoPaste/commit/c28b5bf3c15dffca015785037825ff247fb4ff6c))
 * 修复 Windows 关闭面板浮层与确认对话框后焦点悬空的问题：分组命名、备注编辑、筛选菜单、快捷键帮助、清空与删除确认及预览失败关闭后都会把焦点交还搜索框，并补齐筛选菜单按 Esc 关闭且恢复焦点，关闭后可以直接继续输入查询并使用面板快捷键 ([275d8e6d](https://github.com/ayangweb/EcoPaste/commit/275d8e6dced13c4494d0198d4e5fb938cd209a5a))
 * 修复 Windows 通过 Space、Esc 或关闭按钮关闭预览后焦点悬空的问题：现在会把焦点交还搜索框，预览卡片卸载后可以直接继续输入查询并使用面板快捷键 ([dc808b8f](https://github.com/ayangweb/EcoPaste/commit/dc808b8f4d960188497037071b481ec7098f8fc6))
 * 修复 Windows 预览加载失败或打开失败条目预览时停留在加载态且无提示的问题：现在会关闭预览并显示本地化预览失败标题与后端原因；拖拽历史条目解析文件失败时也会显示本地化拖拽失败标题与原因，不再静默失败 ([d3a57037](https://github.com/ayangweb/EcoPaste/commit/d3a57037d6fcc192a16bfa5aec0ac1fcf0a691f5))

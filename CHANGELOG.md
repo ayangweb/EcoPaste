@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Delete the selected Windows panel item with Delete or Backspace while the search field is empty, keep both keys editing the query once it has text, and let Backspace delete from the focused history list like macOS ([c28b5bf3](https://github.com/ayangweb/EcoPaste/commit/c28b5bf3c15dffca015785037825ff247fb4ff6c))
 * Restore focus to the search field after closing Windows panel overlays and confirmation dialogs, including group prompts, the note editor, the filter menu, shortcut help, clear and delete confirmations and failed previews, and close the filter menu on Escape, so typing and panel shortcuts keep working without another click ([275d8e6d](https://github.com/ayangweb/EcoPaste/commit/275d8e6dced13c4494d0198d4e5fb938cd209a5a))
 * Restore focus to the search field when closing the Windows preview with Space, Escape, or the close button, so typing and panel shortcuts keep working after the preview card unmounts ([dc808b8f](https://github.com/ayangweb/EcoPaste/commit/dc808b8f4d960188497037071b481ec7098f8fc6))
 * Close the Windows preview and show a localized preview failure toast with the backend reason when a preview fails to load or a failed item is opened for preview, and show a localized drag failure toast with the reason when resolving dragged history files fails, instead of leaving the preview stuck loading or failing silently ([d3a57037](https://github.com/ayangweb/EcoPaste/commit/d3a57037d6fcc192a16bfa5aec0ac1fcf0a691f5))
