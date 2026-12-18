@@ -14,7 +14,7 @@ func startPanelWithEnv(t *testing.T, env core.Environment, opts ...nsgotest.Opti
 	history := &fakeHistory{items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}}}
 	all := append([]nsgotest.Option{
 		nsgotest.Environment(env),
-		nsgotest.Size(436, 576),
+		nsgotest.Size(420, 612),
 	}, opts...)
 	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)

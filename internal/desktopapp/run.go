@@ -19,9 +19,14 @@ import (
 )
 
 const (
-	panelWidth  = 436
-	panelHeight = 628
+	panelWidth  = desktopui.PanelMainWidth
+	panelHeight = desktopui.PanelMainHeight
 )
+
+type panelHandles struct {
+	main, capsule           *desktop.Window
+	mainScope, capsuleScope *core.Scope
+}
 
 type runner struct {
 	model           desktopui.Model
@@ -36,7 +41,15 @@ type runner struct {
 	requestUpdate   func()
 	onApp           func(app *core.Scope, navigate func(page string), togglePanel func())
 	onPanel         func(app *core.Scope, panel *desktop.Window)
-	closeFunc       func() error
+	// Non-activating panel hooks are only wired by Windows; Linux keeps the
+	// ordinary panel Show+Focus flow.
+	panelNoActivate   bool
+	beforePanelReveal func(panel *desktop.Window)
+	onPanelShown      func(app *core.Scope, panel *desktop.Window, active *core.Signal[bool])
+	onPanelReshown    func(app *core.Scope, panel *desktop.Window, active *core.Signal[bool])
+	beforePanelHide   func(panel *desktop.Window)
+	afterPanelHide    func()
+	closeFunc         func() error
 }
 
 // Run starts the desktop application and blocks until it exits.
@@ -79,22 +92,34 @@ func Run() error {
 		}
 		pinned := core.NewSignal(app, false)
 		current.model.Pinned = pinned
+		panelActive := core.NewSignal(app, false)
 
-		var panel *desktop.Window
-		var panelScope *core.Scope
+		handles := &panelHandles{}
 		var showSeq uint64
 		hidePanel := func() {
 			showSeq++
-			if panel == nil {
+			if handles.main == nil {
 				return
 			}
-			current.placer.save(panel)
-			panel.Hide()
+			current.placer.save(handles.main)
+			if current.beforePanelHide != nil {
+				current.beforePanelHide(handles.main)
+			}
+			handles.main.Hide()
+			if handles.capsule != nil {
+				handles.capsule.Hide()
+			}
+			if current.afterPanelHide != nil {
+				current.afterPanelHide()
+			}
+			if current.panelNoActivate {
+				panelActive.Set(false)
+			}
 		}
 		current.hidePanel = hidePanel
 		showSettings := func() {
 			app.Post(func() {
-				if panel != nil && panel.Visible() {
+				if handles.main != nil && handles.main.Visible() {
 					hidePanel()
 				}
 				window := app.MainWindow()
@@ -110,29 +135,64 @@ func Run() error {
 				current.beforeShowPanel()
 			}
 			app.Post(func() {
-				if panel == nil {
+				if handles.main == nil {
 					return
 				}
-				if toggle && panel.Visible() {
+				if toggle && handles.main.Visible() {
 					hidePanel()
 					return
 				}
 				showSeq++
 				seq := showSeq
 				reveal := func() {
-					if seq != showSeq || panel == nil {
+					if seq != showSeq || handles.main == nil {
 						return
 					}
-					if !panel.Visible() {
-						panel.Show()
+					preparePanelShow(handles)
+					wasVisible := handles.main.Visible()
+					if current.beforePanelReveal != nil {
+						current.beforePanelReveal(handles.main)
 					}
-					panel.Focus()
+					if !wasVisible {
+						handles.main.Show()
+					}
+					handles.main.Focus()
+					if handles.capsule != nil {
+						if !handles.capsule.Visible() {
+							handles.capsule.Show()
+						}
+						handles.capsule.Focus()
+					}
+					if wasVisible {
+						if current.onPanelReshown != nil {
+							current.onPanelReshown(app, handles.main, panelActive)
+						}
+					} else if current.onPanelShown != nil {
+						current.onPanelShown(app, handles.main, panelActive)
+					}
 				}
-				if current.placer == nil || panelScope == nil {
+				if current.placer == nil || handles.mainScope == nil {
 					reveal()
 					return
 				}
-				current.placer.place(app, panelScope, panelPlacementSize(panel), reveal)
+				size := panelPlacementSize(handles.main)
+				if handles.capsule != nil {
+					size.Height += desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap
+				}
+				apply := func(frame core.WindowFrame) {
+					if handles.mainScope == nil {
+						return
+					}
+					if handles.capsuleScope != nil {
+						mainFrame := frame
+						mainFrame.Y += core.Points(desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap)
+						desktop.SetWindowFrame(handles.mainScope, mainFrame)
+						desktop.SetWindowFrame(handles.capsuleScope, frame)
+						return
+					}
+					desktop.SetWindowFrame(handles.mainScope, frame)
+				}
+				current.placer.place(app, size, apply, reveal)
 			})
 		}
 		navigate := func(page string) {
@@ -147,16 +207,19 @@ func Run() error {
 
 		current.model.Post = app.Post
 		current.model.OpenSettings = showSettings
+		if current.panelNoActivate {
+			current.model.PanelActive = panelActive
+		}
 		current.model.OnFocusLost = func() {
 			app.Post(func() {
-				if panel != nil && panel.Visible() {
+				if handles.main != nil && handles.main.Visible() {
 					hidePanel()
 				}
 			})
 		}
 		current.model.OnHide = func() {
 			app.Post(func() {
-				if panel != nil {
+				if handles.main != nil {
 					hidePanel()
 				}
 			})
@@ -169,21 +232,15 @@ func Run() error {
 				window.Hide()
 			})
 		}
-		panelView := desktopui.ClipboardPanel(current.model)
-		panel = desktop.OpenPanel(app, desktop.PanelOptions{
-			Width:       panelWidth,
-			Height:      panelHeight,
-			Transparent: true,
-			NoAnimation: true,
-		}, func(cx *core.Scope) core.Node {
-			panelScope = cx
-			return panelView(cx)
-		})
-		if panel != nil {
-			panel.Hide()
+		fillClipboardPanel(app, current.model, handles)
+		if handles.main != nil {
+			handles.main.Hide()
+		}
+		if handles.capsule != nil {
+			handles.capsule.Hide()
 		}
 		if current.onPanel != nil {
-			current.onPanel(app, panel)
+			current.onPanel(app, handles.main)
 		}
 		if current.onApp != nil {
 			current.onApp(app, navigate, togglePanel)

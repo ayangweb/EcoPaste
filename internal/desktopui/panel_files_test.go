@@ -64,7 +64,7 @@ func TestPanelShowsFileRowsAndPreviewList(t *testing.T) {
 	model := Model{History: history, Settings: settings, Version: "2.0.0"}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(model)(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("text:folder", 2*time.Second)
 	assertNoIconBackdrop(t, app.WaitFor("id:history-file-icon-files-0", 2*time.Second))
 	assertNoIconBackdrop(t, app.WaitFor("id:history-source-icon-files", 2*time.Second))

@@ -93,6 +93,15 @@ func (s *historyState) setGroupPromptOpen(open bool) {
 	s.groupPromptOpen.Set(true)
 }
 
+// dismissGroupPrompt closes the group prompt before a press in the capsule
+// window, which is a separate window and so does not reach the main window's
+// overlay outside-press handler.
+func (s *historyState) dismissGroupPrompt() {
+	if s.groupPromptOpen.GetUntracked() {
+		s.closeGroupPrompt()
+	}
+}
+
 func (s *historyState) submitGroupPrompt() {
 	name := strings.TrimSpace(s.groupPromptName.Get())
 	if name == "" {
@@ -160,6 +169,7 @@ func (s *historyState) renameGroup(id, name string) {
 }
 
 func (s *historyState) openDeleteGroup(group presentation.GroupOption) {
+	s.dismissGroupPrompt()
 	s.groupDeleteID.Set(group.ID)
 	s.groupDeleteOpen.Set(true)
 }

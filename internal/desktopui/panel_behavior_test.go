@@ -122,7 +122,7 @@ func TestPanelOpenBehaviorPreservesAndResetsView(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(436, 576))
+	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(420, 612))
 	app.WaitFor("text:First clip", 2*time.Second)
 
 	// Select the second row and narrow the view to favorites before hiding.

@@ -33,7 +33,7 @@ func (s *panelState) closePreview() {
 	s.clearPreviewSelection()
 	s.previewAnchorOff.Set(false)
 	s.previewOpen.Set(false)
-	if !wasOpen || s.scope == nil || s.scope.Env().Lifecycle() != core.LifecycleActive || s.searchRef == nil {
+	if !wasOpen || s.scope == nil || !s.engaged() || s.searchRef == nil {
 		return
 	}
 	// The search field is always mounted in the panel, so restoring its

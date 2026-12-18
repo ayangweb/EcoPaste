@@ -290,6 +290,7 @@ func (s *historyState) openPanel() {
 }
 
 func (s *historyState) setCollection(groupID string, favorite bool) {
+	s.dismissGroupPrompt()
 	if s.groupID.Get() == groupID && s.favoriteOnly.Get() == favorite {
 		return
 	}

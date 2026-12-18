@@ -80,6 +80,10 @@ type Model struct {
 	// for updates, for entries outside the window such as the tray and app menu.
 	UpdateRequests <-chan struct{}
 	Pinned         *core.Signal[bool]
+	// PanelActive reports keyboard ownership supplied by a platform panel
+	// that shows without activating the app (Windows WS_EX_NOACTIVATE). When
+	// nil, the shared UI follows the OS window lifecycle as before.
+	PanelActive *core.Signal[bool]
 }
 
 const (

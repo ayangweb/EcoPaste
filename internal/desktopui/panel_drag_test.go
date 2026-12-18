@@ -66,7 +66,7 @@ func TestPanelRowDragAcceptedKeepsPinnedPanelOpen(t *testing.T) {
 			Pinned:  pinned,
 			OnHide:  func() { hidden.Add(1) },
 		})(cx)
-	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(436, 576))
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 612))
 	app.WaitFor("text:Draggable clip", 2*time.Second)
 	pinned.Set(true)
 	app.DragFilesOut("id:history-row-one", core.DragCopied)
@@ -85,7 +85,7 @@ func TestPanelRowDragErrorOffersNoFiles(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		state = newPanelState(cx, Model{History: history})
 		return state.notices.toasts(ui.ToastBottom, 30, "panel-notices")
-	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(436, 576))
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 612))
 	var paths []string
 	done := make(chan struct{})
 	app.Post(func() {

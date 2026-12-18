@@ -75,7 +75,7 @@ func TestPanelResetOpenRearmsSearchDeleteShortcuts(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(436, 576))
+	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(420, 612))
 	app.WaitFor("text:First clip", 2*time.Second)
 	app.Type("id:history-search", "Second")
 	app.WaitUntil(2*time.Second, func() bool { return searchText(app) == "Second" })

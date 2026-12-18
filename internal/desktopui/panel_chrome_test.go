@@ -32,46 +32,51 @@ func TestPanelGlassSurfaceLiftMatchesMacOS(t *testing.T) {
 	}
 }
 
-func TestPanelUsesSingleSurfaceWithCapsuleDivider(t *testing.T) {
+func TestPanelUsesTwoMacOSSurfacesWithCapsuleGap(t *testing.T) {
 	history := &fakeHistory{
 		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},
 	}
 	app := startPanel(t, Model{History: history})
+	windows := app.WaitFor("id:panel-windows", 2*time.Second)
 	root := app.WaitFor("id:panel-root", 2*time.Second)
 	surface := app.WaitFor("id:panel-surface", 2*time.Second)
 	rail := app.WaitFor("id:panel-capsule-rail", 2*time.Second)
-	divider := app.WaitFor("id:panel-capsule-divider", 2*time.Second)
 	card := app.WaitFor("id:panel-card", 2*time.Second)
 
+	windowsFrame := windows.Bounds()
 	rootFrame, surfaceFrame := root.Bounds(), surface.Bounds()
-	railFrame, dividerFrame, cardFrame := rail.Bounds(), divider.Bounds(), card.Bounds()
+	railFrame, cardFrame := rail.Bounds(), card.Bounds()
 	almostEqual := func(a, b float64) bool { return math.Abs(a-b) <= 0.5 }
 
-	if !almostEqual(float64(surfaceFrame.Origin.X), float64(rootFrame.Origin.X)+8) ||
-		!almostEqual(float64(surfaceFrame.Origin.Y), float64(rootFrame.Origin.Y)+8) ||
-		!almostEqual(float64(surfaceFrame.Size.Width), float64(rootFrame.Size.Width)-16) ||
-		!almostEqual(float64(surfaceFrame.Size.Height), float64(rootFrame.Size.Height)-16) {
-		t.Fatalf("panel surface = %+v, want root %+v inset by 8 on every side", surfaceFrame, rootFrame)
+	if !almostEqual(float64(windowsFrame.Size.Width), panelCardWidth) ||
+		!almostEqual(float64(windowsFrame.Size.Height), panelCardHeight+panelCapsuleHeight+panelCapsuleSurfaceGap) {
+		t.Fatalf("panel windows bounds = %+v, want %d x %d", windowsFrame, panelCardWidth, panelCardHeight+panelCapsuleHeight+panelCapsuleSurfaceGap)
 	}
-	if !almostEqual(float64(surfaceFrame.Size.Width), panelCardWidth) {
-		t.Fatalf("panel surface width = %v, want %d", surfaceFrame.Size.Width, panelCardWidth)
+	if !almostEqual(float64(railFrame.Origin.X), float64(windowsFrame.Origin.X)) ||
+		!almostEqual(float64(railFrame.Origin.Y), float64(windowsFrame.Origin.Y)) ||
+		!almostEqual(float64(railFrame.Size.Width), panelCardWidth) ||
+		!almostEqual(float64(railFrame.Size.Height), panelCapsuleHeight) {
+		t.Fatalf("capsule rail = %+v, want %d x %d at the top of the panel", railFrame, panelCardWidth, panelCapsuleHeight)
+	}
+	if !almostEqual(float64(rootFrame.Origin.X), float64(railFrame.Origin.X)) ||
+		!almostEqual(float64(rootFrame.Origin.Y), float64(railFrame.Origin.Y+railFrame.Size.Height)+panelCapsuleSurfaceGap) ||
+		!almostEqual(float64(rootFrame.Size.Width), panelCardWidth) ||
+		!almostEqual(float64(rootFrame.Size.Height), panelCardHeight) {
+		t.Fatalf("main panel root = %+v, want %v below rail %+v with %d gap", rootFrame, panelCapsuleSurfaceGap, railFrame, panelCapsuleSurfaceGap)
+	}
+	if !almostEqual(float64(surfaceFrame.Origin.X), float64(rootFrame.Origin.X)) ||
+		!almostEqual(float64(surfaceFrame.Origin.Y), float64(rootFrame.Origin.Y)) ||
+		!almostEqual(float64(surfaceFrame.Size.Width), float64(rootFrame.Size.Width)) ||
+		!almostEqual(float64(surfaceFrame.Size.Height), float64(rootFrame.Size.Height)) {
+		t.Fatalf("panel surface = %+v, want the main window %+v without outer padding", surfaceFrame, rootFrame)
 	}
 	innerLeft := float64(surfaceFrame.Origin.X) + 1
+	innerTop := float64(surfaceFrame.Origin.Y) + 1
 	innerWidth := float64(surfaceFrame.Size.Width) - 2
-	if !almostEqual(float64(railFrame.Origin.X), innerLeft) || !almostEqual(float64(railFrame.Size.Width), innerWidth) ||
-		!almostEqual(float64(railFrame.Origin.Y), float64(surfaceFrame.Origin.Y)+1) ||
-		!almostEqual(float64(railFrame.Size.Height), panelCapsuleSurfaceHeight) {
-		t.Fatalf("capsule rail = %+v, want %v wide and %d tall inside surface border", railFrame, innerWidth, panelCapsuleSurfaceHeight)
-	}
-	if !almostEqual(float64(dividerFrame.Origin.X), innerLeft) || !almostEqual(float64(dividerFrame.Size.Width), innerWidth) ||
-		!almostEqual(float64(dividerFrame.Origin.Y), float64(railFrame.Origin.Y+railFrame.Size.Height)) ||
-		!almostEqual(float64(dividerFrame.Size.Height), panelCapsuleDividerHeight) {
-		t.Fatalf("capsule divider = %+v, want %dpt line directly under rail %+v", dividerFrame, panelCapsuleDividerHeight, railFrame)
-	}
 	if !almostEqual(float64(cardFrame.Origin.X), innerLeft) || !almostEqual(float64(cardFrame.Size.Width), innerWidth) ||
-		!almostEqual(float64(cardFrame.Origin.Y), float64(dividerFrame.Origin.Y+dividerFrame.Size.Height)) ||
+		!almostEqual(float64(cardFrame.Origin.Y), innerTop) ||
 		!almostEqual(float64(cardFrame.Origin.Y+cardFrame.Size.Height), float64(surfaceFrame.Origin.Y+surfaceFrame.Size.Height)-1) {
-		t.Fatalf("panel content = %+v, want to start right under divider %+v and fill the surface", cardFrame, dividerFrame)
+		t.Fatalf("panel content = %+v, want to fill the main surface border %+v", cardFrame, surfaceFrame)
 	}
 }
 

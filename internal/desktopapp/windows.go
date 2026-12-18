@@ -156,6 +156,13 @@ func newPlatformRunner() (*runner, error) {
 			return err
 		},
 	}
+	focusHost := newWindowsPanelFocusHost()
+	current.panelNoActivate = true
+	current.beforePanelReveal = focusHost.beforeReveal
+	current.onPanelShown = focusHost.shown
+	current.onPanelReshown = focusHost.reshown
+	current.beforePanelHide = focusHost.beforeHide
+	current.afterPanelHide = focusHost.afterHide
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
 		sounds := newWindowsSounds(app, store, pathBox.Load().Resources)
 		config.sounds = sounds

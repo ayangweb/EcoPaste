@@ -37,7 +37,7 @@ func TestPanelFooterUsesLoadingAndZeroCountCopy(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	<-history.start
 
 	loading := app.WaitFor("id:history-footer >> text:"+i18n.T(i18n.PanelLoading), 2*time.Second)

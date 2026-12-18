@@ -468,7 +468,7 @@ func TestPanelShowsHistoryAndPreviewShortcuts(t *testing.T) {
 	model := Model{History: history, Settings: settings, Version: "2.0.0"}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(model)(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("text:First clip", 2*time.Second)
 	if !app.Exists("text:First clip") {
 		t.Fatal("history item was not rendered")
@@ -561,7 +561,7 @@ func TestPanelCategoriesAndFilterMenu(t *testing.T) {
 	model := Model{History: history}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(model)(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("text:Text clip", 2*time.Second)
 	app.Press("id:capsule-favorite")
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Image clip") })
@@ -602,7 +602,7 @@ func TestPanelGroupCapsulesFilterAndMove(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("id:capsule-group-g-work", 2*time.Second)
 	app.WaitFor("text:Free clip", 2*time.Second)
 	app.WaitFor("id:capsule-group-g-work", 2*time.Second)
@@ -675,7 +675,7 @@ func TestPanelGroupCapsulesOverflowMenu(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("id:capsule-group-g-work", 2*time.Second)
 	app.WaitFor("id:group-overflow", 2*time.Second)
 	if app.Exists("id:capsule-group-g-learning") {
@@ -701,7 +701,7 @@ func TestPanelGroupCreateRenameAndDelete(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("id:capsule-group-g-work", 2*time.Second)
 
 	app.Press("id:group-add")
@@ -906,7 +906,7 @@ func TestPanelRefreshesRowsFromUpdates(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("text:First clip", 2*time.Second)
 	history.mu.Lock()
 	history.items = append([]presentation.HistoryItem{{ID: "two", Kind: "text", Title: "Second clip"}}, history.items...)
@@ -927,7 +927,7 @@ func TestPanelOpenSettingsCallback(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(model)(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.Press("id:history-open-settings")
 	select {
 	case <-opened:
@@ -948,7 +948,7 @@ func TestHistoryDeleteConfirmation(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("text:Second clip", 2*time.Second)
 	app.Press("text:Second clip")
 	app.Key("space")
@@ -980,7 +980,7 @@ func TestHistoryClearConfirmation(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("text:Drop me", 2*time.Second)
 	app.Press("id:history-clear")
 	app.WaitFor("id:clear-confirm", 2*time.Second)
@@ -1024,6 +1024,52 @@ func TestHistoryClearConfirmation(t *testing.T) {
 	}
 }
 
+func TestPanelActiveSignalOverridesLifecycleFocus(t *testing.T) {
+	lost := 0
+	env := func(lifecycle core.Lifecycle) core.Environment {
+		return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}
+	}
+	var active *core.Signal[bool]
+	var pinned *core.Signal[bool]
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		active = core.NewSignal(cx, false)
+		pinned = core.NewSignal(cx, false)
+		return ClipboardPanel(Model{
+			History:     &fakeHistory{},
+			ReadOnly:    true,
+			Pinned:      pinned,
+			PanelActive: active,
+			OnFocusLost: func() { lost++ },
+		})(cx)
+	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(420, 612))
+	active.Set(true)
+	app.SetEnvironment(env(core.LifecycleInactive))
+	app.Settle()
+	if lost != 0 {
+		t.Fatalf("non-activating panel lost focus while active signal stayed true: %d", lost)
+	}
+	active.Set(false)
+	app.Settle()
+	if lost != 1 {
+		t.Fatalf("focus lost after active signal cleared = %d, want 1", lost)
+	}
+	app.SetEnvironment(env(core.LifecycleActive))
+	active.Set(true)
+	pinned.Set(true)
+	active.Set(false)
+	app.Settle()
+	if lost != 1 {
+		t.Fatalf("pinned non-activating panel still fired focus lost: %d", lost)
+	}
+	pinned.Set(false)
+	active.Set(true)
+	active.Set(false)
+	app.Settle()
+	if lost != 2 {
+		t.Fatalf("focus lost after unpin = %d, want 2", lost)
+	}
+}
+
 func TestPanelFocusLostRespectsPin(t *testing.T) {
 	lost := 0
 	env := func(lifecycle core.Lifecycle) core.Environment {
@@ -1038,7 +1084,7 @@ func TestPanelFocusLostRespectsPin(t *testing.T) {
 			Pinned:      pinned,
 			OnFocusLost: func() { lost++ },
 		})(cx)
-	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(436, 576))
+	}, nsgotest.Environment(env(core.LifecycleActive)), nsgotest.Size(420, 612))
 	if lost != 0 {
 		t.Fatalf("focus lost ran on mount: %d", lost)
 	}
@@ -1067,7 +1113,7 @@ func TestPanelFocusLostRespectsPin(t *testing.T) {
 func TestReadOnlyPanelHidesWriteActions(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{ReadOnly: true})(cx)
-	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(436, 576))
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	if app.Exists("id:history-clear") {
 		t.Fatal("read-only panel exposed clear action")
 	}

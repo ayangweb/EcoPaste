@@ -14,7 +14,7 @@ func startNoticePanel(t *testing.T, history *fakeHistory, opts ...nsgotest.Optio
 	t.Helper()
 	all := append([]nsgotest.Option{
 		nsgotest.Environment(panelTestEnv(core.LifecycleActive)),
-		nsgotest.Size(436, 576),
+		nsgotest.Size(420, 612),
 	}, opts...)
 	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)

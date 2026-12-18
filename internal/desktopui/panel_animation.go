@@ -18,15 +18,18 @@ func (s *panelState) startPanelFadeIn(cx *core.Scope) {
 	}
 	if core.Untracked(cx, cx.Env().ReduceMotion) {
 		s.panelFade.Set(1)
-		return
+	} else {
+		s.panelFade.Set(0)
+		// Own the run by the panel scope: the lifecycle effect reruns and would
+		// otherwise stop the animation through its own cleanup.
+		s.scope.Run(func() {
+			cx.StartAnimation(core.Timing(s.panelFade, 1, core.TimingConfig{
+				Duration: panelFadeDuration,
+				Easing:   core.BezierEasing(core.EaseOut),
+			}), nil)
+		})
 	}
-	s.panelFade.Set(0)
-	// Own the run by the panel scope: the lifecycle effect reruns and would
-	// otherwise stop the animation through its own cleanup.
-	s.scope.Run(func() {
-		cx.StartAnimation(core.Timing(s.panelFade, 1, core.TimingConfig{
-			Duration: panelFadeDuration,
-			Easing:   core.BezierEasing(core.EaseOut),
-		}), nil)
-	})
+	if s.panelFadeEpoch != nil {
+		s.panelFadeEpoch.Update(func(epoch int) int { return epoch + 1 })
+	}
 }

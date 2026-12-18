@@ -19,7 +19,7 @@ func startPanel(t *testing.T, model Model) *nsgotest.App {
 	t.Helper()
 	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(model)(cx)
-	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(436, 576))
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 612))
 }
 
 func TestPanelShortcutHelpPopover(t *testing.T) {
@@ -149,7 +149,7 @@ func TestPanelShortcutFlagsAndWindowPin(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		pinned = core.NewSignal(cx, false)
 		return ClipboardPanel(Model{History: history, Pinned: pinned})(cx)
-	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(436, 576))
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 612))
 	app.WaitFor("text:First clip", 2*time.Second)
 	app.Key("down")
 	app.Key("mod+d")

@@ -26,9 +26,10 @@ func newPanelPlacer(state *storage.WindowState, mode func() string) *panelPlacer
 }
 
 // place moves the panel for its configured position before done shows it.
-// done runs under the app scope and only when the placement pass finished.
-func (p *panelPlacer) place(app *core.Scope, panelScope *core.Scope, size presentation.Size, done func()) {
-	if p == nil || panelScope == nil || p.mode == nil {
+// apply receives the computed frame and done runs under the app scope only
+// when the placement pass finished.
+func (p *panelPlacer) place(app *core.Scope, size presentation.Size, apply func(core.WindowFrame), done func()) {
+	if p == nil || apply == nil || p.mode == nil {
 		done()
 		return
 	}
@@ -41,7 +42,7 @@ func (p *panelPlacer) place(app *core.Scope, panelScope *core.Scope, size presen
 		}
 		frame := panelFrame(mode, size, point, displays, p.saved())
 		app.Post(func() {
-			desktop.SetWindowFrame(panelScope, frame)
+			apply(frame)
 			done()
 		})
 	})

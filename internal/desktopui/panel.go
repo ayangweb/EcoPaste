@@ -14,14 +14,25 @@ import (
 // a second click cancels it and runs only the double-click action.
 const singleClickDelay = 500 * time.Millisecond
 
-// Panel chrome geometry follows the macOS panel's 420pt surface proportions
-// in one window: a 42pt capsule rail band on top, a 1pt divider, then the
-// search, list and footer content area.
+// Panel chrome geometry follows the macOS panel's two windows: a 420x42
+// capsule bar above a 420x560 card with a 10pt gap between them.
 const (
+	PanelMainWidth     = 420
+	PanelMainHeight    = 560
+	PanelCapsuleWidth  = 420
+	PanelCapsuleHeight = 42
+	PanelCapsuleGap    = 10
+
+	panelCardWidth            = PanelMainWidth
+	panelCardHeight           = PanelMainHeight
 	panelCardRadius           = 16
 	panelSurfaceBorder        = 1
-	panelCapsuleSurfaceHeight = 42
-	panelCapsuleDividerHeight = 1
+	panelCapsuleWidth         = PanelCapsuleWidth
+	panelCapsuleHeight        = PanelCapsuleHeight
+	panelCapsuleRadius        = 21
+	panelCapsuleSurfaceHeight = panelCapsuleHeight
+	panelCapsuleSurfaceGap    = PanelCapsuleGap
+	panelCapsuleSurfaceRadius = panelCapsuleRadius
 )
 
 type panelState struct {
@@ -57,8 +68,10 @@ type panelState struct {
 	pendingClick       *time.Timer
 	pendingClickID     string
 	pendingPaste       bool
+	groupPromptAnchor  core.Ref
 	panelFade          *core.AnimatedValue
 	panelFadeStyle     *core.AnimatedStyle
+	panelFadeEpoch     *core.Signal[int]
 }
 
 func newPanelState(cx *core.Scope, model Model) *panelState {
@@ -71,27 +84,29 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	history := newHistoryState(cx, model.History)
 	history.previewOpen = previewOpen
 	state := &panelState{
-		historyState:     history,
-		scope:            cx,
-		model:            model,
-		panelFade:        fade,
-		panelFadeStyle:   &core.AnimatedStyle{Opacity: fade},
-		previewOpen:      previewOpen,
-		filterMenuOpen:   core.NewSignal(cx, false),
-		shortcutHelpOpen: core.NewSignal(cx, false),
-		pinned:           pinned,
-		searchRef:        new(core.Ref),
-		listAreaRef:      new(core.Ref),
-		previewRef:       new(core.Ref),
-		previewImage:     core.NewSignal(cx, previewImageDimensions{}),
-		previewViewport:  core.NewSignal(cx, core.Size{}),
-		previewAnchorOff: core.NewSignal(cx, false),
-		previewPlacement: core.NewSignal(cx, core.PlaceRight),
-		previewArrowY:    core.NewSignal(cx, float64(previewCardMinHeight)/2),
-		display:          core.NewSignal(cx, panelDisplay(model)),
-		hoveredID:        core.NewSignal(cx, ""),
-		keyHintHeld:      core.NewSignal(cx, false),
-		keyHintFirst:     core.NewSignal(cx, 0),
+		historyState:      history,
+		scope:             cx,
+		model:             model,
+		groupPromptAnchor: core.Ref{},
+		panelFade:         fade,
+		panelFadeStyle:    &core.AnimatedStyle{Opacity: fade},
+		panelFadeEpoch:    core.NewSignal(cx, 0),
+		previewOpen:       previewOpen,
+		filterMenuOpen:    core.NewSignal(cx, false),
+		shortcutHelpOpen:  core.NewSignal(cx, false),
+		pinned:            pinned,
+		searchRef:         new(core.Ref),
+		listAreaRef:       new(core.Ref),
+		previewRef:        new(core.Ref),
+		previewImage:      core.NewSignal(cx, previewImageDimensions{}),
+		previewViewport:   core.NewSignal(cx, core.Size{}),
+		previewAnchorOff:  core.NewSignal(cx, false),
+		previewPlacement:  core.NewSignal(cx, core.PlaceRight),
+		previewArrowY:     core.NewSignal(cx, float64(previewCardMinHeight)/2),
+		display:           core.NewSignal(cx, panelDisplay(model)),
+		hoveredID:         core.NewSignal(cx, ""),
+		keyHintHeld:       core.NewSignal(cx, false),
+		keyHintFirst:      core.NewSignal(cx, 0),
 	}
 	history.restoreFocus = state.restoreSearchFocus
 	history.closePreview = state.closePreview
@@ -145,10 +160,19 @@ func (s *panelState) deleteSelectedItem() {
 // focused overlay unmounts, matching the macOS panel returning first responder
 // to its search field. Hidden panels never take focus from the foreground app.
 func (s *panelState) restoreSearchFocus() {
-	if s.scope == nil || s.scope.Env().Lifecycle() != core.LifecycleActive || s.searchRef == nil {
+	if s.scope == nil || !s.engaged() || s.searchRef == nil {
 		return
 	}
 	s.searchRef.Focus()
+}
+
+// engaged reports whether the panel owns keyboard interaction through either
+// its active OS window or the platform's non-activating activation signal.
+func (s *panelState) engaged() bool {
+	if s.model.PanelActive != nil {
+		return s.model.PanelActive.Get()
+	}
+	return s.scope != nil && s.scope.Env().Lifecycle() == core.LifecycleActive
 }
 
 func (s *panelState) setFilterMenuOpen(open bool) {
@@ -303,132 +327,227 @@ func (s *panelState) closeTransient() {
 	s.notices.dismiss(panelNoticeID)
 }
 
-// ClipboardPanel returns the view of the borderless clipboard panel. It
-// follows the macOS panel: search and tools on top, a list of rich rows and a
-// floating preview over the list.
+// ClipboardPanel returns the capsule rail and main card stacked in one view,
+// for tests and non-Windows shells. Windows opens the two views as separate
+// bound windows through ClipboardPanelWindows.
 func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 	var state *panelState
 	return func(cx *core.Scope) core.Node {
-		i18n.Watch(cx)
-		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactOff, System: ui.SystemAuto})
-		// macOS keeps scroll indicators overlaid and visible only while
-		// scrolling; NSGo's default Windows indicator stays pinned and bright.
-		base.SetScrollbarTheme(cx, ui.ScrollbarTheme(cx))
-		if state == nil {
-			state = newPanelState(cx, model)
-		}
-		cx.Effect(func() {
-			i18n.Watch(cx)
-			cx.SetTitle(i18n.T(i18n.PanelHistoryLabel))
-		})
-		focused := false
-		cx.Effect(func() {
-			switch cx.Env().Lifecycle() {
-			case core.LifecycleActive:
-				if !focused {
-					focused = true
-					state.startPanelFadeIn(cx)
-					state.refreshDisplay()
-					state.openPanel()
-					state.startKeyHintPolling(cx)
-					if state.searchRef != nil {
-						state.searchRef.Focus()
-					}
-				}
-			case core.LifecycleInactive:
-				if focused {
-					focused = false
-					state.stopKeyHintPolling()
-					state.closeTransient()
-					if !state.pinned.Get() && model.OnFocusLost != nil {
-						model.OnFocusLost()
-					}
-				}
-			default:
-				focused = false
-			}
-		})
-		bindPanelShortcuts(cx, state)
-		colors := ui.ColorsOf(cx)
-		rail := core.View{
-			TestID: "panel-capsule-rail",
-			Style: core.Style{
-				Width:      core.Pct(100),
-				Height:     core.Pt(panelCapsuleSurfaceHeight),
-				MinWidth:   core.Pt(0),
-				FlexShrink: core.NoShrink,
-			},
-			StyleFunc: func() core.Style {
-				return core.Style{Background: panelCapsuleRailSurface(colors.Now(), cx.Dark())}
-			},
-			Children: []core.Node{panelCapsules(cx, state)},
-		}
-		divider := core.View{
-			TestID: "panel-capsule-divider",
-			Style: core.Style{
-				Width:      core.Pct(100),
-				Height:     core.Pt(panelCapsuleDividerHeight),
-				FlexShrink: core.NoShrink,
-			},
-			StyleFunc: func() core.Style {
-				return core.Style{Background: colors.Border()}
-			},
-		}
-		card := core.View{
-			TestID: "panel-card",
-			Style: core.Style{
-				Width:     core.Pct(100),
-				FlexGrow:  1,
-				Direction: core.Column,
-				MinWidth:  core.Pt(0),
-				MinHeight: core.Pt(0),
-			},
-			Children: []core.Node{
-				panelHeader(cx, state),
-				panelListArea(cx, state),
-				panelFooter(cx, state),
-				panelDialogs(cx, state),
-			},
-		}
-		// NSGo exposes parent-child window binding only for Window surfaces:
-		// OpenPanel has no Parent option and refuses non-Window parents, so the
-		// Windows clipboard panel stays one window and separates the capsule
-		// rail from the content area with a divider inside one shared surface.
-		surface := core.View{
-			TestID: "panel-surface",
-			Style: core.Style{
-				Width:        core.Pct(100),
-				FlexGrow:     1,
-				Direction:    core.Column,
-				CornerRadius: panelCardRadius,
-				BorderCurve:  core.BorderCurveContinuous,
-				BorderWidth:  panelSurfaceBorder,
-				Overflow:     core.Hidden,
-				MinWidth:     core.Pt(0),
-				MinHeight:    core.Pt(0),
-			},
-			StyleFunc: func() core.Style {
-				return core.Style{
-					Background:  panelCardSurface(colors.Now(), cx.Dark()),
-					BorderColor: colors.Border(),
-					Shadows: []core.BoxShadow{
-						ui.Shadow(0, 12, 32, -8, ui.Alpha(0x000000, 0.34)),
-					},
-				}
-			},
-			Children: []core.Node{rail, divider, card},
-		}
+		preparePanelScope(cx)
+		state = ensurePanelState(cx, model, state)
 		return core.View{
-			TestID: "panel-root",
+			TestID: "panel-windows",
 			Style: core.Style{
 				Width:     core.Pct(100),
 				Height:    core.Pct(100),
-				Padding:   core.All(8),
 				Direction: core.Column,
-				Animated:  state.panelFadeStyle,
+				Gap:       core.Points(panelCapsuleSurfaceGap),
 			},
-			Children: []core.Node{surface, state.notices.toasts(ui.ToastBottom, 30, "panel-notices")},
+			Children: []core.Node{
+				core.View{
+					Style: core.Style{
+						Width:      core.Pct(100),
+						Height:     core.Pt(panelCapsuleHeight),
+						FlexShrink: core.NoShrink,
+					},
+					Children: []core.Node{panelCapsuleRoot(cx, state)},
+				},
+				core.View{
+					Style: core.Style{
+						Width:     core.Pct(100),
+						FlexGrow:  1,
+						MinHeight: core.Pt(0),
+						Direction: core.Column,
+					},
+					Children: []core.Node{panelMainRoot(cx, state, model)},
+				},
+			},
 		}
+	}
+}
+
+// ClipboardPanelWindows returns the roots of the two native panel windows:
+// the main card and its capsule child. They share one panel state, and only
+// the main window carries lifecycle effects and keyboard shortcuts.
+func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.Node) {
+	var state *panelState
+	ensure := func(cx *core.Scope) *panelState {
+		preparePanelScope(cx)
+		state = ensurePanelState(cx, model, state)
+		return state
+	}
+	main = func(cx *core.Scope) core.Node {
+		return panelMainRoot(cx, ensure(cx), model)
+	}
+	capsule = func(cx *core.Scope) core.Node {
+		return panelCapsuleRoot(cx, ensure(cx))
+	}
+	return main, capsule
+}
+
+func preparePanelScope(cx *core.Scope) {
+	i18n.Watch(cx)
+	ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactOff, System: ui.SystemAuto})
+	// macOS keeps scroll indicators overlaid and visible only while
+	// scrolling; NSGo's default Windows indicator stays pinned and bright.
+	base.SetScrollbarTheme(cx, ui.ScrollbarTheme(cx))
+}
+
+func ensurePanelState(cx *core.Scope, model Model, state *panelState) *panelState {
+	if state == nil {
+		state = newPanelState(cx, model)
+	}
+	return state
+}
+
+func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
+	cx.Effect(func() {
+		i18n.Watch(cx)
+		cx.SetTitle(i18n.T(i18n.PanelHistoryLabel))
+	})
+	focused := false
+	cx.Effect(func() {
+		lifecycle := cx.Env().Lifecycle()
+		active := lifecycle == core.LifecycleActive
+		if model.PanelActive != nil {
+			// A non-activating platform panel reports keyboard ownership
+			// itself; the OS lifecycle may stay Active after it lost the
+			// foreground for real, so it cannot be the source of truth.
+			active = model.PanelActive.Get()
+		}
+		if active {
+			if !focused {
+				focused = true
+				state.startPanelFadeIn(cx)
+				state.refreshDisplay()
+				state.openPanel()
+				state.startKeyHintPolling(cx)
+				if state.searchRef != nil {
+					state.searchRef.Focus()
+				}
+			}
+			return
+		}
+		if !focused {
+			return
+		}
+		focused = false
+		if model.PanelActive != nil || lifecycle == core.LifecycleInactive {
+			state.stopKeyHintPolling()
+			state.closeTransient()
+			if !state.pinned.Get() && model.OnFocusLost != nil {
+				model.OnFocusLost()
+			}
+		}
+	})
+	bindPanelShortcuts(cx, state)
+	colors := ui.ColorsOf(cx)
+	card := core.View{
+		TestID: "panel-card",
+		Style: core.Style{
+			Width:     core.Pct(100),
+			FlexGrow:  1,
+			Direction: core.Column,
+			MinWidth:  core.Pt(0),
+			MinHeight: core.Pt(0),
+		},
+		Children: []core.Node{
+			panelHeader(cx, state),
+			panelListArea(cx, state),
+			panelFooter(cx, state),
+			panelDialogs(cx, state),
+		},
+	}
+	surface := core.View{
+		TestID: "panel-surface",
+		Style: core.Style{
+			Width:        core.Pct(100),
+			FlexGrow:     1,
+			Direction:    core.Column,
+			CornerRadius: panelCardRadius,
+			BorderCurve:  core.BorderCurveContinuous,
+			BorderWidth:  panelSurfaceBorder,
+			Overflow:     core.Hidden,
+			MinWidth:     core.Pt(0),
+			MinHeight:    core.Pt(0),
+		},
+		StyleFunc: func() core.Style {
+			return core.Style{
+				Background:  panelCardSurface(colors.Now(), cx.Dark()),
+				BorderColor: colors.Border(),
+				Shadows: []core.BoxShadow{
+					ui.Shadow(0, 12, 32, -8, ui.Alpha(0x000000, 0.34)),
+				},
+			}
+		},
+		Children: []core.Node{card},
+	}
+	anchor := core.View{
+		TestID: "group-prompt-anchor",
+		Style: core.Style{
+			Position: core.Absolute,
+			Right:    core.Pt(9),
+			Top:      core.Pt(0),
+			Width:    core.Pt(1),
+			Height:   core.Pt(1),
+		},
+		PointerEvents: core.PointerEventsNone,
+		Ref:           &state.groupPromptAnchor,
+	}
+	return core.View{
+		TestID: "panel-root",
+		Style: core.Style{
+			Width:     core.Pct(100),
+			Height:    core.Pct(100),
+			Direction: core.Column,
+			Animated:  state.panelFadeStyle,
+		},
+		Children: []core.Node{
+			surface,
+			state.notices.toasts(ui.ToastBottom, 30, "panel-notices"),
+			anchor,
+			panelGroupPrompt(cx, state),
+		},
+	}
+}
+
+func panelCapsuleRoot(cx *core.Scope, state *panelState) core.Node {
+	colors := ui.ColorsOf(cx)
+	fade := core.NewAnimatedValue(cx, 1)
+	fadeStyle := &core.AnimatedStyle{Opacity: fade}
+	cx.Effect(func() {
+		epoch := state.panelFadeEpoch.Get()
+		if epoch == 0 || core.Untracked(cx, cx.Env().ReduceMotion) {
+			fade.Set(1)
+			return
+		}
+		fade.Set(0)
+		cx.StartAnimation(core.Timing(fade, 1, core.TimingConfig{
+			Duration: panelFadeDuration,
+			Easing:   core.BezierEasing(core.EaseOut),
+		}), nil)
+	})
+	return core.View{
+		TestID: "panel-capsule-rail",
+		Style: core.Style{
+			Width:        core.Pct(100),
+			Height:       core.Pct(100),
+			CornerRadius: panelCapsuleSurfaceRadius,
+			BorderCurve:  core.BorderCurveContinuous,
+			BorderWidth:  panelSurfaceBorder,
+			Animated:     fadeStyle,
+		},
+		StyleFunc: func() core.Style {
+			p := colors.Now()
+			return core.Style{
+				Background:  panelCapsuleRailSurface(p, cx.Dark()),
+				BorderColor: p.Border,
+				Shadows: []core.BoxShadow{
+					ui.Shadow(0, 4, 14, -2, ui.Alpha(0x000000, 0.22)),
+				},
+			}
+		},
+		Children: []core.Node{panelCapsules(cx, state)},
 	}
 }
 
@@ -498,7 +617,7 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 			core.View{
 				TestID:   "panel-new-group-slot",
 				Style:    core.Style{FlexShrink: core.NoShrink},
-				Children: []core.Node{panelGroupPopover(cx, state)},
+				Children: []core.Node{panelGroupAddButton(cx, state)},
 			},
 		},
 	}
