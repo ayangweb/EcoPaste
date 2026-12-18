@@ -47,7 +47,6 @@ func historyRowStyle(p ui.Palette, dark bool) core.Style {
 		Padding: core.Edges{
 			Left: historyRowLeadingInset, Right: historyRowTrailingInset, Top: 8, Bottom: 8,
 		},
-		Gap:          historyRowIconGap,
 		CornerRadius: historyRowRadius,
 		BorderCurve:  core.BorderCurveContinuous,
 		Background:   idle,

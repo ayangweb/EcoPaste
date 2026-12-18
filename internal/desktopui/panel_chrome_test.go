@@ -136,6 +136,26 @@ func TestPanelToolbarIconsCenteredInSlots(t *testing.T) {
 	}
 }
 
+func TestHistoryRowKeepsGapBetweenIconAndContent(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},
+	}
+	app := startPanel(t, Model{History: history, OpenSettings: func() {}})
+	row := app.WaitFor("id:history-row-one", 2*time.Second)
+	content := app.WaitFor("id:history-row-content-one", 2*time.Second)
+
+	rowFrame, contentFrame := row.Bounds(), content.Bounds()
+	gap := float64(contentFrame.Origin.X) - (float64(rowFrame.Origin.X) + historyRowIconSize)
+	if math.Abs(gap-historyRowIconGap) > 0.5 {
+		t.Fatalf("gap between row icon and content = %v, want %v (row=%+v content=%+v)", gap, historyRowIconGap, rowFrame, contentFrame)
+	}
+	rowRight := float64(rowFrame.Origin.X + rowFrame.Size.Width)
+	contentRight := float64(contentFrame.Origin.X + contentFrame.Size.Width)
+	if math.Abs(contentRight-rowRight) > 0.5 {
+		t.Fatalf("row content right edge = %v, want row right edge %v", contentRight, rowRight)
+	}
+}
+
 func TestPanelCapsuleRailMatchesMacOSGeometry(t *testing.T) {
 	history := &fakeHistory{
 		groups: []presentation.GroupOption{

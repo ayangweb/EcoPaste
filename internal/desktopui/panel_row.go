@@ -143,6 +143,7 @@ func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow,
 	children := []core.Node{
 		historyRowLeading(cx, state, item, index),
 		core.View{
+			TestID: "history-row-content-" + item.ID,
 			Style: core.Style{
 				FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
 				Gap: historyRowContentGap,
@@ -151,7 +152,10 @@ func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow,
 		},
 	}
 	return core.View{
-		Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Width: core.Pct(100), MinWidth: core.Pt(0)},
+		Style: core.Style{
+			Direction: core.Row, AlignItems: core.AlignCenter, Width: core.Pct(100), MinWidth: core.Pt(0),
+			Gap: historyRowIconGap,
+		},
 		Children: children,
 	}
 }
