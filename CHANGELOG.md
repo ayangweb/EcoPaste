@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Show the Enter and Ctrl+Alt+C shortcut hints on the Windows history row context menu's Paste and Copy as Plain Text items, matching the shortcuts the panel handles and the macOS menu ([d55a8e57](https://github.com/ayangweb/EcoPaste/commit/d55a8e57d0d7e1887f34f74b85bb31802101e9de))
 * Delete the selected Windows panel item with Delete or Backspace while the search field is empty, keep both keys editing the query once it has text, and let Backspace delete from the focused history list like macOS ([c28b5bf3](https://github.com/ayangweb/EcoPaste/commit/c28b5bf3c15dffca015785037825ff247fb4ff6c))
 * Restore focus to the search field after closing Windows panel overlays and confirmation dialogs, including group prompts, the note editor, the filter menu, shortcut help, clear and delete confirmations and failed previews, and close the filter menu on Escape, so typing and panel shortcuts keep working without another click ([275d8e6d](https://github.com/ayangweb/EcoPaste/commit/275d8e6dced13c4494d0198d4e5fb938cd209a5a))
 * Restore focus to the search field when closing the Windows preview with Space, Escape, or the close button, so typing and panel shortcuts keep working after the preview card unmounts ([dc808b8f](https://github.com/ayangweb/EcoPaste/commit/dc808b8f4d960188497037071b481ec7098f8fc6))
