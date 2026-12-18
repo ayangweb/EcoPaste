@@ -54,6 +54,7 @@
 * 像 macOS 一样在 Windows 与 Linux 预览卡片中渲染剪贴板 HTML 与 RTF 富文本：支持加粗、斜体、下划线、删除线、标题、列表、链接、等宽代码与行内颜色/背景色，在浅色与深色下自动保持文字可读，解析为空时回退纯文本；敏感内容脱敏预览不再暴露富文本标记，仅显示脱敏纯文本 ([cad90f46](https://github.com/ayangweb/EcoPaste/commit/cad90f4663230be2fd8e4b1c3ebd0622ce158e86))
 * 让 Windows 与 Linux 剪贴板面板在每次激活显示时像 macOS 一样用 0.14 秒 ease-out 曲线淡入，隐藏重开后重新淡入，系统开启减少动态效果时跳过动画直接显示 ([7e736419](https://github.com/ayangweb/EcoPaste/commit/7e736419aa2d8703facff52505ea03d6c798970e))
 * 像 macOS 预览一样在 Windows 支持 Ctrl+C 复制预览选区文字：只复制选中片段并保持预览打开，经自写保护写入剪贴板不新增历史记录，无选区或选区失效时回退为复制整条并关闭预览 ([00cabbda](https://github.com/ayangweb/EcoPaste/commit/00cabbdaeb687ec891c5f91e7dc4d79429f5975c))
+* 支持把 Windows 面板中的历史行拖出为文件：文件条目携带原文件、图片条目携带原始 PNG、文本条目暂存为 `.txt` 文件；拖拽被其他应用接受后未置顶面板自动隐藏，取消拖拽或已置顶时保持打开 ([62c781b6](https://github.com/ayangweb/EcoPaste/commit/62c781b63606d44c12dd940d9ecd37654a9979e0))
 
 ### 🐛 问题修复
 

@@ -54,6 +54,7 @@
 * Render clipboard HTML and RTF as rich text in the Windows and Linux preview card like macOS: support bold, italic, underline, strikethrough, headings, lists, links, monospace code and inline colors with light/dark readable ink and highlight backgrounds, fall back to plain text on empty markup, and keep sensitive previews masked as plain text without exposing rich markup ([cad90f46](https://github.com/ayangweb/EcoPaste/commit/cad90f4663230be2fd8e4b1c3ebd0622ce158e86))
 * Fade the Windows and Linux clipboard panel in over 0.14 seconds with an ease-out curve whenever it becomes active like macOS, restarting on each open and skipping the animation when reduced motion is enabled ([7e736419](https://github.com/ayangweb/EcoPaste/commit/7e736419aa2d8703facff52505ea03d6c798970e))
 * Copy selected preview text with Ctrl+C on Windows like the macOS preview: copy only the selected text while keeping the preview open, write it through the self-write guard without adding a new history item, and fall back to copying the whole item and closing the preview when there is no live selection ([00cabbda](https://github.com/ayangweb/EcoPaste/commit/00cabbdaeb687ec891c5f91e7dc4d79429f5975c))
+* Drag history rows out of the Windows panel as files: file entries carry their existing files, image entries their original PNG, and text entries a staged `.txt` file; accepting a drop dismisses an unpinned panel while cancelled drags and pinned panels stay open ([62c781b6](https://github.com/ayangweb/EcoPaste/commit/62c781b63606d44c12dd940d9ecd37654a9979e0))
 
 ### 🐛 Bug Fixes
 
