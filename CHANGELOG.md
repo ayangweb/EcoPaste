@@ -63,6 +63,7 @@
 
 ### 🐛 Bug Fixes
 
+* Show Windows source app logos and file icons without the rounded inset backdrop, and extract file icons from the shell's 256px jumbo image list so history rows and previews stay sharp ([b1335bf7](https://github.com/ayangweb/EcoPaste/commit/b1335bf745e1f58699b433d97cab4b488eed3aa9))
 * Render the Windows settings About page action links as plain accent text with no hover or pressed fill, lightening on hover and darkening on press like macOS ([fb138b28](https://github.com/ayangweb/EcoPaste/commit/fb138b28fe9bae725c4235b389e14ba7ba9e9af2))
 * Draw the Windows preview popover's arrow and card border as one continuous outline so the border wraps around the arrow instead of cutting through its base ([01378e8a](https://github.com/ayangweb/EcoPaste/commit/01378e8a988cb70fb23c5b526646be455d82eb30))
 * Keep the selected Windows history row fill in step with light and dark appearance changes while the row is hovered ([488fd98d](https://github.com/ayangweb/EcoPaste/commit/488fd98d3f25fef6adf1f3be383de079eee0fa64))
