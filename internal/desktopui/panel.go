@@ -47,6 +47,9 @@ type panelState struct {
 	keyHintHeld        *core.Signal[bool]
 	keyHintFirst       *core.Signal[int]
 	keyHintPolling     func()
+	keyScope           *core.Scope
+	searchDeleteScope  *core.Scope
+	searchDelete       []func()
 	pendingClick       *time.Timer
 	pendingClickID     string
 	pendingPaste       bool
@@ -85,7 +88,48 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	}
 	history.restoreFocus = state.restoreSearchFocus
 	history.closePreview = state.closePreview
+	history.queryChanged = state.syncSearchDeleteShortcuts
 	return state
+}
+
+// syncSearchDeleteShortcuts keeps Delete and Backspace removing the selected
+// row only while the search field is empty, as macOS does. While a query is
+// being edited those keys must stay with the text field, and a KeyAlways
+// binding would consume them before the field sees the press.
+func (s *panelState) syncSearchDeleteShortcuts() {
+	scope := s.keyScope
+	if scope == nil {
+		return
+	}
+	if s.searchDeleteScope != scope {
+		for _, remove := range s.searchDelete {
+			remove()
+		}
+		s.searchDelete = nil
+		s.searchDeleteScope = scope
+	}
+	if s.query.Get() != "" {
+		for _, remove := range s.searchDelete {
+			remove()
+		}
+		s.searchDelete = nil
+		return
+	}
+	if len(s.searchDelete) > 0 {
+		return
+	}
+	options := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
+	for _, key := range []string{"backspace", "delete"} {
+		s.searchDelete = append(s.searchDelete, scope.OnKeySequenceWith([]string{key}, options, s.deleteSelectedItem))
+	}
+}
+
+func (s *panelState) deleteSelectedItem() {
+	if s.shortcutBlocked() || s.model.ReadOnly {
+		return
+	}
+	s.dismissPreview()
+	s.requestDelete()
 }
 
 // restoreSearchFocus returns keyboard ownership to the search field after a

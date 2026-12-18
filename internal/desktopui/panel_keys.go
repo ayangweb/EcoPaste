@@ -228,13 +228,10 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		state.dismissPreview()
 		state.pasteItem()
 	})
-	cx.OnKeyWith("delete", core.KeyOptions{}, func() {
-		if state.shortcutBlocked() || state.model.ReadOnly {
-			return
-		}
-		state.dismissPreview()
-		state.requestDelete()
-	})
+	cx.OnKeyWith("delete", core.KeyOptions{}, state.deleteSelectedItem)
+	cx.OnKeyWith("backspace", core.KeyOptions{}, state.deleteSelectedItem)
+	state.keyScope = cx
+	state.syncSearchDeleteShortcuts()
 
 	for _, digit := range []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"} {
 		digit := digit

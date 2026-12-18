@@ -37,6 +37,7 @@ type historyState struct {
 	previewOpen         *core.Signal[bool]
 	closePreview        func()
 	restoreFocus        func()
+	queryChanged        func()
 	previewError        error
 	previewErrorID      string
 	selectedID          *core.Signal[string]
@@ -268,6 +269,9 @@ func (s *historyState) openPanel() {
 	if reset {
 		s.favoriteOnly.Set(false)
 		s.query.Set("")
+		if s.queryChanged != nil {
+			s.scope.Post(s.queryChanged)
+		}
 	}
 	filterChanged := nextFilter != s.filter.Get()
 	if filterChanged {
@@ -308,6 +312,9 @@ func (s *historyState) setQuery(value string) {
 		return
 	}
 	s.query.Set(value)
+	if s.queryChanged != nil {
+		s.queryChanged()
+	}
 	s.selectionFirst.Store(true)
 	s.reload()
 }
