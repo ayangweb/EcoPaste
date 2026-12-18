@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Keep a localized action title on Windows and Linux panel failure toasts and show the backend error reason below it, so copy, paste, delete, favorite, note and group failures no longer lose either the operation context or the specific cause ([9adfa476](https://github.com/ayangweb/EcoPaste/commit/9adfa47640e9b7ec0467cc3d8cfd29e9648cdf0a))
 * Simplify the Windows and Linux settings window like macOS: remove the decorative per-row Kubai icons and button icons so card rows lead with their title and action buttons show text only, keeping icons on the tab bar, About rows and source app rows ([388d9dc2](https://github.com/ayangweb/EcoPaste/commit/388d9dc28f0f1eac212c09d7c0765dd6fc904a4d))
 * Remove the dark inset well behind the Windows and Linux settings About app icon so the icon renders directly like the macOS about panel ([71b7f857](https://github.com/ayangweb/EcoPaste/commit/71b7f8577539fd5663c2fece185835baa02ac7f7))
 * Size the Windows and Linux preview card to its content between 92 and 460 points like the macOS preview popover instead of stretching it across the whole history list ([f87c569d](https://github.com/ayangweb/EcoPaste/commit/f87c569d01258c781062c55ec4339083c26aee67))
