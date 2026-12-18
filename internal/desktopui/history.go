@@ -616,6 +616,9 @@ func (s *historyState) deleteSelected() {
 		return
 	}
 	s.closeDeleteConfirm()
+	if s.closePreview != nil {
+		s.closePreview()
+	}
 	ctx := s.ctx
 	go func() {
 		err := s.model.Delete(ctx, id)

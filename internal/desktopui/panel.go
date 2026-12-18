@@ -128,7 +128,9 @@ func (s *panelState) deleteSelectedItem() {
 	if s.shortcutBlocked() || s.model.ReadOnly {
 		return
 	}
-	s.dismissPreview()
+	if row, ok := s.selectedRow(); !ok || !row.CanDelete {
+		return
+	}
 	s.requestDelete()
 }
 
