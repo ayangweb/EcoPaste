@@ -303,9 +303,8 @@ func capsuleTokensFor(text core.Color, selected, dark bool) capsuleTokens {
 
 func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
-	dark := cx.Dark()
 	selected := func() bool { return spec.selected != nil && spec.selected() }
-	ink := func() core.Color { return capsuleTokensFor(colors.Text(), selected(), dark).ink }
+	ink := func() core.Color { return capsuleTokensFor(colors.Text(), selected(), cx.Dark()).ink }
 	label := spec.text
 	if spec.label != nil {
 		label = spec.label
@@ -330,7 +329,7 @@ func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 			FlexShrink:   core.NoShrink,
 		},
 		StyleFunc: func() core.Style {
-			tokens := capsuleTokensFor(colors.Text(), selected(), dark)
+			tokens := capsuleTokensFor(colors.Text(), selected(), cx.Dark())
 			return core.Style{
 				Background: tokens.rest,
 				Hover:      &core.Style{Background: tokens.hover},
@@ -354,8 +353,10 @@ func segmentLeading(spec segmentButtonSpec, ink func() core.Color) core.Node {
 			TestID: spec.testID + "-dot",
 			Style: core.Style{
 				Width: core.Pt(panelCapsuleLeadingDot), Height: core.Pt(panelCapsuleLeadingDot),
-				CornerRadius: core.Points(panelCapsuleLeadingDot) / 2,
-				Background:   spec.dot(), FlexShrink: core.NoShrink,
+				CornerRadius: core.Points(panelCapsuleLeadingDot) / 2, FlexShrink: core.NoShrink,
+			},
+			StyleFunc: func() core.Style {
+				return core.Style{Background: spec.dot()}
 			},
 		}
 	}

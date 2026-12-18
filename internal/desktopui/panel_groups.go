@@ -11,9 +11,14 @@ import (
 )
 
 const (
-	groupCapsuleMaxChars  = 10
-	groupDotHex           = 0x5E5CE6
-	capsuleFavoriteDotHex = 0xFF375F
+	groupCapsuleMaxChars = 10
+	// The group and favorites dots follow macOS systemIndigoColor and
+	// systemPinkColor, which each resolve to a lighter or deeper shade for the
+	// current appearance.
+	groupDotLightHex           = 0x5856D6
+	groupDotDarkHex            = 0x5E5CE6
+	capsuleFavoriteDotLightHex = 0xFF2D55
+	capsuleFavoriteDotDarkHex  = 0xFF375F
 
 	// panelCardWidth mirrors the fixed clipboard panel width (436) minus the
 	// outer 8-point padding on both sides. The capsule widths below mirror
@@ -29,6 +34,14 @@ const (
 	panelCapsuleRailPaddingRight = 8
 	panelCapsuleRailChildren     = 4
 )
+
+func groupDotColor(dark bool) core.Color {
+	return pick(dark, groupDotDarkHex, groupDotLightHex)
+}
+
+func capsuleFavoriteDotColor(dark bool) core.Color {
+	return pick(dark, capsuleFavoriteDotDarkHex, capsuleFavoriteDotLightHex)
+}
 
 func panelGroupCapsules(cx *core.Scope, state *panelState, available float64) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
@@ -122,10 +135,13 @@ func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.
 					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
 				},
 				Children: []core.Node{core.View{
+					TestID: "group-overflow-dot-" + group.ID,
 					Style: core.Style{
 						Width: core.Pt(panelCapsuleLeadingDot), Height: core.Pt(panelCapsuleLeadingDot),
 						CornerRadius: core.Points(panelCapsuleLeadingDot) / 2,
-						Background:   core.RGB(groupDotHex),
+					},
+					StyleFunc: func() core.Style {
+						return core.Style{Background: groupDotColor(cx.Dark())}
 					},
 				}},
 			},
@@ -152,7 +168,7 @@ func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.
 func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOption) core.Node {
 	selected := func() bool { return state.groupID.Get() == group.ID }
 	button := segmentedButton(cx, segmentButtonSpec{
-		dot:      func() core.Color { return ui.Alpha(core.RGB(groupDotHex), 1) },
+		dot:      func() core.Color { return groupDotColor(cx.Dark()) },
 		text:     func() string { return groupCapsuleLabel(group.Name) },
 		label:    func() string { return group.Name },
 		testID:   "capsule-group-" + group.ID,

@@ -463,7 +463,7 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 				onPress:  func() { state.setCollection("", false) },
 			}),
 			segmentedButton(cx, segmentButtonSpec{
-				dot:      func() core.Color { return core.RGB(capsuleFavoriteDotHex) },
+				dot:      func() core.Color { return capsuleFavoriteDotColor(cx.Dark()) },
 				text:     favLabel,
 				testID:   "capsule-favorite",
 				selected: func() bool { return state.favoriteOnly.Get() },
