@@ -304,6 +304,12 @@ func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error 
 	return nil
 }
 
+// CopyText writes plain text to the pasteboard as a self-write so the watcher
+// does not record the copied preview fragment as clipboard history.
+func (h *windowsHistory) CopyText(_ context.Context, text string) error {
+	return h.copyText(text)
+}
+
 // copyText writes plain text to the pasteboard as a self-write so the watcher
 // does not record the copied diagnostics as clipboard history.
 func (h *windowsHistory) copyText(text string) error {

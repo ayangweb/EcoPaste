@@ -91,7 +91,7 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 							label:   func() string { return i18n.T(i18n.PanelShortcutClose) },
 							testID:  "history-preview-close",
 							tint:    func() core.Color { return colors.Muted() },
-							onPress: func() { state.previewOpen.Set(false) },
+							onPress: func() { state.closePreview() },
 						}),
 					},
 				}
@@ -270,7 +270,8 @@ func previewBody(cx *core.Scope, state *panelState, value presentation.HistoryPr
 	if value.Kind == "files" && value.FileList != nil && len(value.FileList.Files) > 0 {
 		children = append(children, previewFileList(cx, value.FileList))
 	} else if node, ok := previewRichText(value, cx.Env().Dark(), colors); ok {
-		children = append(children, node)
+		node.TestID = "history-preview-text"
+		children = append(children, previewSelectableText(state, node))
 	} else {
 		body := value.Text
 		if body == "" {
@@ -280,11 +281,12 @@ func previewBody(cx *core.Scope, state *panelState, value presentation.HistoryPr
 			body = value.RichFormat
 		}
 		if body != "" {
-			children = append(children, core.Text{
+			children = append(children, previewSelectableText(state, core.Text{
 				Content:    body,
 				Selectable: core.SelectableOn,
+				TestID:     "history-preview-text",
 				Style:      core.Style{FontSize: previewTextFontSize, LineHeight: previewTextLineHeight, Color: colors.Text()},
-			})
+			}))
 		}
 	}
 	return ui.ScrollView{

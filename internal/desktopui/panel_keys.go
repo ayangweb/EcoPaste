@@ -47,7 +47,7 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		case state.shortcutHelpOpen.Get():
 			state.shortcutHelpOpen.Set(false)
 		case state.previewOpen.Get():
-			state.previewOpen.Set(false)
+			state.closePreview()
 		default:
 			if state.model.OnHide != nil {
 				state.model.OnHide()
@@ -117,6 +117,9 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	})
 	cx.OnKeyWith("mod+c", core.KeyOptions{}, func() {
 		if state.shortcutBlocked() {
+			return
+		}
+		if state.copyPreviewSelection() {
 			return
 		}
 		state.dismissPreview()
@@ -243,7 +246,7 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 // the preview before running, while navigation and preview toggling keep it.
 func (s *panelState) dismissPreview() {
 	if s.previewOpen.Get() {
-		s.previewOpen.Set(false)
+		s.closePreview()
 	}
 }
 

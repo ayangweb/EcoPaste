@@ -513,6 +513,10 @@ func (*fakeShellHistory) Copy(context.Context, string, bool) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) CopyText(context.Context, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) Paste(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }

@@ -37,10 +37,13 @@ type fakeHistory struct {
 	savedNote    string
 	saveNoteErr  error
 	copiedID     string
+	copiedText   string
 	pastedID     string
 	copyCalls    int
+	copyTextCall int
 	pasteCalls   int
 	copyPlain    bool
+	copyTextErr  error
 	favoriteTog  int
 	pinnedTog    int
 	deletedID    string
@@ -106,6 +109,14 @@ func (f *fakeHistory) Copy(_ context.Context, id string, plain bool) error {
 	f.copyCalls++
 	f.copyPlain = plain
 	return nil
+}
+
+func (f *fakeHistory) CopyText(_ context.Context, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.copiedText = text
+	f.copyTextCall++
+	return f.copyTextErr
 }
 
 func (f *fakeHistory) Paste(_ context.Context, id string) error {

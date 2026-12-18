@@ -12,6 +12,7 @@ type HistoryModel interface {
 	List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error)
 	Preview(context.Context, string) (presentation.HistoryPreview, error)
 	Copy(context.Context, string, bool) error
+	CopyText(context.Context, string) error
 	Paste(context.Context, string) error
 	Open(context.Context, string) error
 	Reveal(context.Context, string) error

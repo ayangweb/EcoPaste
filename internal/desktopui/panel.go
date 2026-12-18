@@ -36,17 +36,22 @@ type panelState struct {
 	previewRef       *core.Ref
 	previewImage     *core.Signal[previewImageDimensions]
 	previewViewport  *core.Signal[core.Size]
-	previewReported  core.Size
-	display          *core.Signal[presentation.PanelDisplay]
-	hoveredID        *core.Signal[string]
-	keyHintHeld      *core.Signal[bool]
-	keyHintFirst     *core.Signal[int]
-	keyHintPolling   func()
-	pendingClick     *time.Timer
-	pendingClickID   string
-	pendingPaste     bool
-	panelFade        *core.AnimatedValue
-	panelFadeStyle   *core.AnimatedStyle
+	// previewSelection and previewSelectionID remember the live preview text
+	// selection and the entry it belongs to, so a stale selection from a
+	// closed or switched preview never overrides the list copy shortcut.
+	previewSelection   string
+	previewSelectionID string
+	previewReported    core.Size
+	display            *core.Signal[presentation.PanelDisplay]
+	hoveredID          *core.Signal[string]
+	keyHintHeld        *core.Signal[bool]
+	keyHintFirst       *core.Signal[int]
+	keyHintPolling     func()
+	pendingClick       *time.Timer
+	pendingClickID     string
+	pendingPaste       bool
+	panelFade          *core.AnimatedValue
+	panelFadeStyle     *core.AnimatedStyle
 }
 
 func newPanelState(cx *core.Scope, model Model) *panelState {
@@ -183,6 +188,7 @@ func (s *panelState) togglePreview() {
 		s.hoveredID.Set("")
 	}
 	s.previewOpen.Set(next)
+	s.clearPreviewSelection()
 	if next {
 		s.scope.Post(func() {
 			if s.previewOpen.Get() && s.previewRef != nil {
@@ -198,6 +204,7 @@ func (s *panelState) closeTransient() {
 	s.cancelPendingClick()
 	s.hoveredID.Set("")
 	s.previewOpen.Set(false)
+	s.clearPreviewSelection()
 	s.filterMenuOpen.Set(false)
 	s.shortcutHelpOpen.Set(false)
 	s.groupPromptOpen.Set(false)

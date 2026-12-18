@@ -229,3 +229,33 @@ func TestWindowsClipboardCaptureAndSelfWriteGuard(t *testing.T) {
 		t.Fatalf("after clearing all = %+v, %v", entries.Items, err)
 	}
 }
+
+func TestWindowsHistoryCopyTextUsesSelfWriteGuard(t *testing.T) {
+	env := newAboutTestEnv(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	env.source.set(clipboard.Payload{Text: "seed clip"}, clipboard.SourceApp{})
+	if captured, err := env.runtime.watcher.Poll(ctx); err != nil || !captured {
+		t.Fatalf("seed Poll() = %v, %v; want captured", captured, err)
+	}
+	history := &windowsHistory{
+		db: env.db, store: env.store, images: env.images,
+		runtime: env.runtime, changed: env.runtime.changed,
+	}
+	if err := history.CopyText(ctx, "selected fragment"); err != nil {
+		t.Fatalf("CopyText: %v", err)
+	}
+	env.writer.mu.Lock()
+	if len(env.writer.writes) != 1 || env.writer.writes[0].Text != "selected fragment" {
+		env.writer.mu.Unlock()
+		t.Fatalf("CopyText writes = %+v", env.writer.writes)
+	}
+	env.writer.mu.Unlock()
+	if captured, err := env.runtime.watcher.Poll(ctx); err != nil || captured {
+		t.Fatalf("Poll() after CopyText = %v, %v; want ignored self-write", captured, err)
+	}
+	entries, err := env.db.Page(ctx, database.Query{Limit: 10})
+	if err != nil || len(entries.Items) != 1 {
+		t.Fatalf("CopyText created extra history rows: %+v, %v", entries.Items, err)
+	}
+}
