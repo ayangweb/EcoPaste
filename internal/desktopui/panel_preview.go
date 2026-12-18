@@ -444,13 +444,20 @@ func panelAlertCancel(testID string, onPress func()) ui.AlertAction {
 
 func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 	confirmClear := ui.AlertDialog{
-		Open:            func() bool { return state.clearOpen.Get() },
-		OnOpenChange:    func(open bool, _ base.Reason) { state.clearOpen.Set(open) },
+		Open: func() bool { return state.clearOpen.Get() },
+		OnOpenChange: func(open bool, _ base.Reason) {
+			if !open {
+				state.closeClearConfirm()
+				return
+			}
+			state.clearOpen.Set(true)
+		},
+		OnClose:         state.restoreSearchFocus,
 		TitleFunc:       func() string { return i18n.T(i18n.ClearHistoryTitle) },
 		DescriptionFunc: func() string { return i18n.T(i18n.ClearHistoryBody) },
 		TestID:          "clear-confirm",
 		Actions: []ui.AlertAction{
-			panelAlertCancel("clear-cancel", func() { state.clearOpen.Set(false) }),
+			panelAlertCancel("clear-cancel", state.closeClearConfirm),
 			{
 				TextFunc: func() string { return i18n.T(i18n.ClearHistoryProtected) },
 				TestID:   "clear-protected",
@@ -468,16 +475,18 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 	confirmDelete := ui.AlertDialog{
 		Open: func() bool { return state.deleteOpen.Get() },
 		OnOpenChange: func(open bool, _ base.Reason) {
-			state.deleteOpen.Set(open)
 			if !open {
-				state.pendingID.Set("")
+				state.closeDeleteConfirm()
+				return
 			}
+			state.deleteOpen.Set(true)
 		},
+		OnClose:         state.restoreSearchFocus,
 		TitleFunc:       func() string { return i18n.T(i18n.DeleteItemTitle) },
 		DescriptionFunc: func() string { return i18n.T(i18n.DeleteItemDetail) },
 		TestID:          "delete-confirm",
 		Actions: []ui.AlertAction{
-			panelAlertCancel("delete-cancel", func() { state.pendingID.Set("") }),
+			panelAlertCancel("delete-cancel", state.closeDeleteConfirm),
 			{
 				TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
 				Variant:  ui.ButtonDanger,
@@ -490,21 +499,20 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 	confirmDeleteGroup := ui.AlertDialog{
 		Open: func() bool { return state.groupDeleteOpen.Get() },
 		OnOpenChange: func(open bool, _ base.Reason) {
-			state.groupDeleteOpen.Set(open)
 			if !open {
-				state.groupDeleteID.Set("")
+				state.closeGroupDeleteConfirm()
+				return
 			}
+			state.groupDeleteOpen.Set(true)
 		},
+		OnClose: state.restoreSearchFocus,
 		TitleFunc: func() string {
 			return i18n.Tf(i18n.GroupDeleteTitle, state.groupName(state.groupDeleteID.Get()))
 		},
 		DescriptionFunc: func() string { return i18n.T(i18n.GroupDeleteBody) },
 		TestID:          "group-delete-confirm",
 		Actions: []ui.AlertAction{
-			panelAlertCancel("group-delete-cancel", func() {
-				state.groupDeleteOpen.Set(false)
-				state.groupDeleteID.Set("")
-			}),
+			panelAlertCancel("group-delete-cancel", state.closeGroupDeleteConfirm),
 			{
 				TextFunc: func() string { return i18n.T(i18n.CommonDelete) },
 				Variant:  ui.ButtonDanger,
@@ -521,6 +529,7 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 				state.closeNoteEditor()
 			}
 		},
+		OnClose:         state.restoreSearchFocus,
 		TitleFunc:       func() string { return i18n.T(i18n.NoteEditTitle) },
 		DescriptionFunc: func() string { return i18n.T(i18n.NoteEditBody) },
 		TestID:          "note-editor",

@@ -19,8 +19,16 @@ func (s *panelState) shortcutBlocked() bool {
 		s.groupDeleteOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get() || s.noteOpen.Get()
 }
 
+func (s *panelState) setShortcutHelpOpen(open bool) {
+	wasOpen := s.shortcutHelpOpen.Get()
+	s.shortcutHelpOpen.Set(open)
+	if wasOpen && !open {
+		s.restoreSearchFocus()
+	}
+}
+
 func (s *panelState) toggleShortcutHelp() {
-	s.shortcutHelpOpen.Set(!s.shortcutHelpOpen.Get())
+	s.setShortcutHelpOpen(!s.shortcutHelpOpen.Get())
 }
 
 func (s *panelState) toggleWindowPinned() {
@@ -39,13 +47,15 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 			return
 		}
 		switch {
+		case state.filterMenuOpen.Get():
+			state.setFilterMenuOpen(false)
 		case state.groupPromptOpen.Get():
 			state.setGroupPromptOpen(false)
 		case state.groupDeleteOpen.Get():
 			state.groupDeleteOpen.Set(false)
 			state.groupDeleteID.Set("")
 		case state.shortcutHelpOpen.Get():
-			state.shortcutHelpOpen.Set(false)
+			state.setShortcutHelpOpen(false)
 		case state.previewOpen.Get():
 			state.closePreview()
 		default:
@@ -340,7 +350,7 @@ func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 	})
 	return base.Popover{
 		Open:         func() bool { return state.shortcutHelpOpen.Get() },
-		OnOpenChange: func(open bool, _ base.Reason) { state.shortcutHelpOpen.Set(open) },
+		OnOpenChange: func(open bool, _ base.Reason) { state.setShortcutHelpOpen(open) },
 		Placement:    core.PlaceTop,
 		Align:        core.AlignEnd,
 		Offset:       8,

@@ -67,9 +67,22 @@ func (s *historyState) openRenameGroup(group presentation.GroupOption) {
 }
 
 func (s *historyState) closeGroupPrompt() {
+	wasOpen := s.groupPromptOpen.Get()
 	s.groupPromptOpen.Set(false)
 	s.groupPromptRenameID.Set("")
 	s.groupPromptName.Set("")
+	if wasOpen {
+		s.returnFocus()
+	}
+}
+
+func (s *historyState) closeGroupDeleteConfirm() {
+	wasOpen := s.groupDeleteOpen.Get()
+	s.groupDeleteOpen.Set(false)
+	s.groupDeleteID.Set("")
+	if wasOpen {
+		s.returnFocus()
+	}
 }
 
 func (s *historyState) setGroupPromptOpen(open bool) {
@@ -156,8 +169,7 @@ func (s *historyState) deleteGroup() {
 		return
 	}
 	id := s.groupDeleteID.Get()
-	s.groupDeleteOpen.Set(false)
-	s.groupDeleteID.Set("")
+	s.closeGroupDeleteConfirm()
 	if id == "" {
 		return
 	}

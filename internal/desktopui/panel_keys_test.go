@@ -112,6 +112,10 @@ func TestPanelPreviewFailureClosesPreviewAndShowsReason(t *testing.T) {
 	if app.Exists("id:history-preview") {
 		t.Fatal("preview stayed open after a failed load")
 	}
+	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-search").Focused })
+	if !app.Find("id:history-search").Focused {
+		t.Fatal("closing a failed preview did not restore search focus")
+	}
 }
 
 func TestPanelNumberShortcutPastesNthRow(t *testing.T) {

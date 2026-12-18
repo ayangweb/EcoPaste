@@ -35,6 +35,8 @@ type historyState struct {
 	failure             *core.Signal[string]
 	preview             *core.Signal[presentation.HistoryPreview]
 	previewOpen         *core.Signal[bool]
+	closePreview        func()
+	restoreFocus        func()
 	previewError        error
 	previewErrorID      string
 	selectedID          *core.Signal[string]
@@ -55,6 +57,29 @@ type historyState struct {
 
 func (s *historyState) failNotice(failure i18n.Key, err error) {
 	s.notices.notify(panelNoticeID, noticeFailure, i18n.T(failure), noticeDetail(err))
+}
+
+func (s *historyState) returnFocus() {
+	if s.restoreFocus != nil {
+		s.restoreFocus()
+	}
+}
+
+func (s *historyState) closeClearConfirm() {
+	wasOpen := s.clearOpen.Get()
+	s.clearOpen.Set(false)
+	if wasOpen {
+		s.returnFocus()
+	}
+}
+
+func (s *historyState) closeDeleteConfirm() {
+	wasOpen := s.deleteOpen.Get()
+	s.deleteOpen.Set(false)
+	s.pendingID.Set("")
+	if wasOpen {
+		s.returnFocus()
+	}
 }
 
 func noticeDetail(err error) string {
@@ -346,7 +371,11 @@ func (s *historyState) loadPreview(id string) {
 				s.previewError = err
 				s.previewErrorID = id
 				if s.previewVisible() {
-					s.previewOpen.Set(false)
+					if s.closePreview != nil {
+						s.closePreview()
+					} else {
+						s.previewOpen.Set(false)
+					}
 					s.failNotice(i18n.NoticePreviewFailed, err)
 				}
 				return
@@ -430,9 +459,13 @@ func (s *historyState) openNoteEditor() {
 }
 
 func (s *historyState) closeNoteEditor() {
+	wasOpen := s.noteOpen.Get()
 	s.noteOpen.Set(false)
 	s.noteTargetID.Set("")
 	s.noteText.Set("")
+	if wasOpen {
+		s.returnFocus()
+	}
 }
 
 func (s *historyState) saveNote() {
@@ -575,8 +608,7 @@ func (s *historyState) deleteSelected() {
 	if id == "" {
 		return
 	}
-	s.deleteOpen.Set(false)
-	s.pendingID.Set("")
+	s.closeDeleteConfirm()
 	ctx := s.ctx
 	go func() {
 		err := s.model.Delete(ctx, id)
@@ -598,7 +630,7 @@ func (s *historyState) clearHistory(all bool) {
 	if s.model == nil {
 		return
 	}
-	s.clearOpen.Set(false)
+	s.closeClearConfirm()
 	ctx := s.ctx
 	go func() {
 		err := s.model.Clear(ctx, all)

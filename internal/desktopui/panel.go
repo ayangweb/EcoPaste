@@ -63,7 +63,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	previewOpen := core.NewSignal(cx, false)
 	history := newHistoryState(cx, model.History)
 	history.previewOpen = previewOpen
-	return &panelState{
+	state := &panelState{
 		historyState:     history,
 		scope:            cx,
 		model:            model,
@@ -82,6 +82,27 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		hoveredID:        core.NewSignal(cx, ""),
 		keyHintHeld:      core.NewSignal(cx, false),
 		keyHintFirst:     core.NewSignal(cx, 0),
+	}
+	history.restoreFocus = state.restoreSearchFocus
+	history.closePreview = state.closePreview
+	return state
+}
+
+// restoreSearchFocus returns keyboard ownership to the search field after a
+// focused overlay unmounts, matching the macOS panel returning first responder
+// to its search field. Hidden panels never take focus from the foreground app.
+func (s *panelState) restoreSearchFocus() {
+	if s.scope == nil || s.scope.Env().Lifecycle() != core.LifecycleActive || s.searchRef == nil {
+		return
+	}
+	s.searchRef.Focus()
+}
+
+func (s *panelState) setFilterMenuOpen(open bool) {
+	wasOpen := s.filterMenuOpen.Get()
+	s.filterMenuOpen.Set(open)
+	if wasOpen && !open {
+		s.restoreSearchFocus()
 	}
 }
 
@@ -495,7 +516,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	}
 	filterMenu := ui.Menu{
 		Open:         func() bool { return state.filterMenuOpen.Get() },
-		OnOpenChange: func(open bool, _ base.Reason) { state.filterMenuOpen.Set(open) },
+		OnOpenChange: func(open bool, _ base.Reason) { state.setFilterMenuOpen(open) },
 		Face: panelMenuFace(cx, iconButtonSpec{
 			icon:     iconFilter,
 			size:     panelHeaderIconSize,
