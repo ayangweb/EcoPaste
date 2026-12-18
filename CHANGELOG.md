@@ -60,6 +60,7 @@
 
 ### 🐛 Bug Fixes
 
+* Add the `mod+q` quit shortcut label and binding to the Windows tray and application menu Quit items, matching macOS ([93c3e303](https://github.com/ayangweb/EcoPaste/commit/93c3e303649f16c32298bb45ba78e59bfce3119a))
 * Lead the Windows image preview metadata with localized pixel dimensions when available—falling back to the item type when missing—to match macOS ([6bfa8f45](https://github.com/ayangweb/EcoPaste/commit/6bfa8f45c620777df05765fa33b506b1c6e192ce))
 * Use the dark gold highlight background for rich text `<mark>` previews in the Windows dark appearance while keeping explicit CSS background colors ([1db4b3be](https://github.com/ayangweb/EcoPaste/commit/1db4b3beb06725fb552281afdb93979257a3f4bb))
 * Refresh captured panel and settings colors—capsule buttons, shortcut help, group popover, note actions, settings tabs, and the backup password dialog—when the Windows appearance switches between light and dark ([11bf7e25](https://github.com/ayangweb/EcoPaste/commit/11bf7e25d5f379f5e256ceb94ae91b7b2b7c28d9))
