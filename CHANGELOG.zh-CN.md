@@ -4,6 +4,7 @@
 
 ### ✨ 新功能
 
+* 为 Windows 设置窗口新增 macOS 风格问号说明按钮并统一使用 NSGo 官方控件：将分区分组与设置行的补充说明收进悬停问号卡片，长说明在气泡宽度内自动换行，操作按钮改为官方胶囊按钮、备份密码改用官方对话框，设置失败提示统一显示本地化标题与具体原因 ([47cfc4bf](https://github.com/ayangweb/EcoPaste/commit/47cfc4bf6cd39afe159f9c084aea52e74c164221))
 * 将 Windows 与 Linux 的独立悬浮胶囊栏改为单一面板结构：42pt 胶囊栏区域收进同一个圆角面板内，并通过 1pt 分割线与搜索、列表和底栏内容区分隔，不再使用 10pt 透明间隙拼接两个独立元素 ([289d0aca](https://github.com/ayangweb/EcoPaste/commit/289d0aca1f2ee3ef274103e7f0b5dc3b9fdfd6a6))
 * 将 Windows 与 Linux 桌面界面与 macOS 双窗口布局对齐：包含六个 Kubai 图标标签页的设置窗口，以及独立的无边框剪贴板面板，支持分类胶囊、搜索、筛选菜单、富历史列表、预览浮层与窗口置顶行为 ([193e75de](https://github.com/ayangweb/EcoPaste/commit/193e75deef294938905c35e90575a63a0d7e177a))
 * 为 Windows 与 Linux 剪贴板面板新增键盘快捷键与 Kubai 图标快捷键帮助弹层：搜索框自动聚焦、方向键选择、Enter 与序号粘贴、复制、收藏、置顶、固定窗口、聚焦搜索、预览、删除与 Esc 逐级关闭 ([a07d2d3c](https://github.com/ayangweb/EcoPaste/commit/a07d2d3c19370bad6efc78a618fcec1ac465fd21))
