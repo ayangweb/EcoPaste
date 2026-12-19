@@ -225,7 +225,7 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 	}
 	defer rows.Close()
 
-	var page Page
+	page := Page{Items: make([]Item, 0, min(limit, 128))}
 	for rows.Next() {
 		item, err := scanListItem(rows)
 		if err != nil {
@@ -246,8 +246,9 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 }
 
 func filterSQL(q Query) (string, []any) {
-	clauses := []string{"1 = 1"}
-	var args []any
+	clauses := make([]string, 1, 5)
+	clauses[0] = "1 = 1"
+	args := make([]any, 0, 4)
 	keyword := strings.TrimSpace(q.Keyword)
 
 	switch q.Filter {
@@ -294,6 +295,9 @@ func ftsExpr(keyword string) (string, bool) {
 		if utf8.RuneCountInString(token) < 3 {
 			return "", false
 		}
+	}
+	if len(tokens) == 1 {
+		return `"` + strings.ReplaceAll(tokens[0], `"`, `""`) + `"*`, true
 	}
 	quoted := make([]string, 0, len(tokens))
 	for _, token := range tokens {
