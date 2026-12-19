@@ -236,13 +236,14 @@ func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQue
 	}
 	items := make([]presentation.HistoryItem, 0, len(page.Items))
 	display := historyDisplay(cfg)
+	icons := &historyIconCache{}
 	for _, item := range page.Items {
-		items = append(items, h.item(ctx, item, cfg, display))
+		items = append(items, h.item(ctx, item, cfg, display, icons))
 	}
 	return presentation.HistoryPage{Items: items, Total: page.Total, HasMore: page.HasMore}, nil
 }
 
-func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg settings.Clipboard, display presentation.PanelDisplay) presentation.HistoryItem {
+func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg settings.Clipboard, display presentation.PanelDisplay, icons *historyIconCache) presentation.HistoryItem {
 	row := presentation.HistoryItem{
 		ID:            entry.ID,
 		Kind:          string(entry.Kind),
@@ -262,7 +263,7 @@ func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg sett
 		row.SourceApp = *entry.SourceAppName
 	}
 	if entry.SourceAppIcon != nil && h.appIcons != nil {
-		row.SourceAppIcon = h.appIcons.ExistingPath(*entry.SourceAppIcon)
+		row.SourceAppIcon = icons.sourceApp(h.appIcons, *entry.SourceAppIcon)
 	}
 	if entry.Note != nil {
 		row.Note = *entry.Note
@@ -296,7 +297,7 @@ func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg sett
 		row.FileSummary = presentation.FileSummary(entries, len(files))
 		row.Files = make([]presentation.HistoryFile, 0, len(entries))
 		for _, fileEntry := range entries {
-			row.Files = append(row.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry)))
+			row.Files = append(row.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry, icons)))
 		}
 		if len(files) == 1 && len(entries) == 1 && entries[0].IsImage && entries[0].Exists {
 			if width, height, ok := storage.ImagePixelSize(entries[0].Path); ok {
@@ -319,14 +320,52 @@ func historyDisplay(cfg settings.Clipboard) presentation.PanelDisplay {
 	}
 }
 
-func (h *windowsHistory) fileIconPath(ctx context.Context, entry presentation.FileEntry) string {
+// historyIconCache shares icon existence lookups between rows of one page.
+type historyIconCache struct {
+	sourceApps map[string]string
+	fileTypes  map[string]string
+}
+
+func (c *historyIconCache) sourceApp(store *storage.AppIconStore, name string) string {
+	if path, ok := c.sourceApps[name]; ok {
+		return path
+	}
+	if c.sourceApps == nil {
+		c.sourceApps = make(map[string]string)
+	}
+	path := store.ExistingPath(name)
+	c.sourceApps[name] = path
+	return path
+}
+
+func (c *historyIconCache) fileType(key string, resolve func() string) string {
+	if path, ok := c.fileTypes[key]; ok {
+		return path
+	}
+	if c.fileTypes == nil {
+		c.fileTypes = make(map[string]string)
+	}
+	path := resolve()
+	c.fileTypes[key] = path
+	return path
+}
+
+func (h *windowsHistory) fileIconPath(ctx context.Context, entry presentation.FileEntry, icons *historyIconCache) string {
 	if h.fileIcons == nil {
 		return ""
 	}
+	key := windowsFileIconCacheKey(entry.Path, entry.IsDir)
 	if entry.Exists {
-		return h.fileIcons.path(ctx, entry.Path, entry.IsDir, true)
+		key += "\x00exists"
+	} else {
+		key += "\x00missing"
 	}
-	return h.fileIcons.Path(ctx, entry.Path, entry.IsDir)
+	return icons.fileType(key, func() string {
+		if entry.Exists {
+			return h.fileIcons.path(ctx, entry.Path, entry.IsDir, true)
+		}
+		return h.fileIcons.Path(ctx, entry.Path, entry.IsDir)
+	})
 }
 
 func historyFile(entry presentation.FileEntry, iconPath string) presentation.HistoryFile {
@@ -352,6 +391,7 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 	cfg := h.store.Snapshot().Clipboard
 	redact := entry.IsSensitive && cfg.Sensitive.RedactsSecrets()
 	preview := presentation.HistoryPreview{Enabled: true, Kind: string(entry.Kind)}
+	icons := &historyIconCache{}
 	switch entry.Kind {
 	case database.KindImage:
 		preview.Title = i18n.T(i18n.PreviewTitleImage)
@@ -369,7 +409,7 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 		preview.Text = presentation.FilePreviewText(entries, len(files))
 		list := &presentation.FilePreviewList{Files: make([]presentation.HistoryFile, 0, len(entries))}
 		for _, fileEntry := range entries {
-			list.Files = append(list.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry)))
+			list.Files = append(list.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry, icons)))
 		}
 		if len(entries) < len(files) {
 			list.Note = i18n.Tf(i18n.FilePreviewTruncated, len(entries), len(files))
