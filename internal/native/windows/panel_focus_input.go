@@ -268,8 +268,8 @@ func keyboardHookProc(nCode, wParam, lParam uintptr) uintptr {
 		return nextHook(nCode, wParam, lParam)
 	}
 	if !ctrlDown && !altDown && forwardsKeyAsChar(keyboard.vkCode) {
-		layout, cjk := p.foregroundLayout()
-		if isTextCandidateKey(keyboard.vkCode) && p.needsRealTextInput(cjk) {
+		layout, cjk, target := p.foregroundLayout()
+		if isTextCandidateKey(keyboard.vkCode) && p.needsRealTextInput(cjk, target) {
 			if p.activateForText(keyboard) {
 				return 1
 			}
@@ -382,19 +382,24 @@ func effectiveKeyVK(keyboard *kbdLLHookStruct) uint32 {
 	return vk
 }
 
-func (p *PanelFocus) foregroundLayout() (layout uintptr, cjk bool) {
+func (p *PanelFocus) foregroundTarget() uintptr {
 	target := ForegroundWindow()
 	if target == 0 || target == p.hwnd {
-		target = p.target.Load()
+		return p.target.Load()
 	}
+	return target
+}
+
+func (p *PanelFocus) foregroundLayout() (layout uintptr, cjk bool, target uintptr) {
+	target = p.foregroundTarget()
 	thread, _, _ := getWindowThreadProcessID.Call(target, 0)
 	layout, _, _ = getKeyboardLayoutPanel.Call(thread)
 	language := uint16(layout) & 0x3FF
 	switch language {
 	case 0x04, 0x11, 0x12: // Chinese, Japanese, Korean
-		return layout, true
+		return layout, true, target
 	default:
-		return layout, false
+		return layout, false, target
 	}
 }
 
@@ -417,13 +422,9 @@ func imeOpenStatus(hwnd uintptr) (open bool, ok bool) {
 	return result != 0, true
 }
 
-func (p *PanelFocus) needsRealTextInput(cjk bool) bool {
+func (p *PanelFocus) needsRealTextInput(cjk bool, target uintptr) bool {
 	if !cjk {
 		return false
-	}
-	target := ForegroundWindow()
-	if target == 0 || target == p.hwnd {
-		target = p.target.Load()
 	}
 	if open, ok := imeOpenStatus(target); ok {
 		return open
