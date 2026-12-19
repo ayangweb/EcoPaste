@@ -12,6 +12,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
+	"github.com/ayangweb/EcoPaste/internal/plugin"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -37,6 +38,7 @@ type clipboardRuntime struct {
 	watcher       *clipboard.Watcher
 	sounds        *soundPlayer
 	changed       chan struct{}
+	plugins       *plugin.Manager
 
 	dataMu sync.Mutex
 
@@ -60,6 +62,7 @@ func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payloa
 		return
 	}
 	r.sounds.trigger(copySound)
+	r.publishClipboardEvent(payload, "")
 	slog.Debug("captured clipboard item", "module", "app.clipboard")
 	if shouldRefreshHistory(r.store.Snapshot().Clipboard.Content.Sort, deduplicated) {
 		r.Signal()
