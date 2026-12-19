@@ -199,21 +199,33 @@ func pngToDIB(data []byte) ([]byte, error) {
 	if width <= 0 || height <= 0 {
 		return nil, errors.New("dib: invalid image size")
 	}
-	stride := width * 4
-	header := make([]byte, dibHeaderSize)
+	pixelSize := width * 4 * height
+	buf := make([]byte, dibHeaderSize+pixelSize)
+	header := buf[:dibHeaderSize]
 	binary.LittleEndian.PutUint32(header[0:4], dibHeaderSize)
 	binary.LittleEndian.PutUint32(header[4:8], uint32(int32(width)))
 	binary.LittleEndian.PutUint32(header[8:12], uint32(int32(height)))
 	binary.LittleEndian.PutUint16(header[12:14], 1)
 	binary.LittleEndian.PutUint16(header[14:16], 32)
 	binary.LittleEndian.PutUint32(header[16:20], biRGB)
-	binary.LittleEndian.PutUint32(header[20:24], uint32(stride*height))
-	pixels := make([]byte, stride*height)
+	binary.LittleEndian.PutUint32(header[20:24], uint32(pixelSize))
+	pixels := buf[dibHeaderSize:]
+	stride := width * 4
+	if _, ok := src.(*image.NRGBA); ok {
+		initPremultipliedTable()
+	}
+	var palettedPalette [][4]uint8
+	if paletted, ok := src.(*image.Paletted); ok {
+		palettedPalette = make([][4]uint8, len(paletted.Palette))
+		for i, entry := range paletted.Palette {
+			r, g, b, a := entry.RGBA()
+			palettedPalette[i] = [4]uint8{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(a >> 8)}
+		}
+	}
 	for y := 0; y < height; y++ {
 		dst := pixels[(height-1-y)*stride : (height-1-y)*stride+stride]
 		switch img := src.(type) {
 		case *image.NRGBA:
-			initPremultipliedTable()
 			offset := img.PixOffset(bounds.Min.X, bounds.Min.Y+y)
 			for x := 0; x < width; x++ {
 				px := img.Pix[offset+x*4 : offset+x*4+4]
@@ -247,15 +259,10 @@ func pngToDIB(data []byte) ([]byte, error) {
 				dst[dstOff+3] = 255
 			}
 		case *image.Paletted:
-			palette := make([][4]uint8, len(img.Palette))
-			for i, entry := range img.Palette {
-				r, g, b, a := entry.RGBA()
-				palette[i] = [4]uint8{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(a >> 8)}
-			}
 			offset := img.PixOffset(bounds.Min.X, bounds.Min.Y+y)
 			row := img.Pix[offset : offset+width]
 			for x := 0; x < width; x++ {
-				c := palette[row[x]]
+				c := palettedPalette[row[x]]
 				dstOff := x * 4
 				dst[dstOff] = c[2]
 				dst[dstOff+1] = c[1]
@@ -273,5 +280,5 @@ func pngToDIB(data []byte) ([]byte, error) {
 			}
 		}
 	}
-	return append(header, pixels...), nil
+	return buf, nil
 }
