@@ -313,7 +313,7 @@ func historyRowText(cx *core.Scope, state *panelState, item presentation.History
 	}
 	titleStyle := historyRowTitleStyle(item.Kind)
 	titleInk := historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.title })
-	var titleNode core.Node = highlightRowText(title, tokens, dark, titleMax, titleStyle, titleInk)
+	var titleNode core.Node
 	if swatch, ok := historyRowSwatchFor(item); ok {
 		titleStyle.FlexGrow = 1
 		titleStyle.FlexShrink = core.Shrink(1)
@@ -328,6 +328,8 @@ func historyRowText(cx *core.Scope, state *panelState, item presentation.History
 				highlightRowText(title, tokens, dark, titleMax, titleStyle, titleInk),
 			},
 		}
+	} else {
+		titleNode = highlightRowText(title, tokens, dark, titleMax, titleStyle, titleInk)
 	}
 	texts := []core.Node{titleNode}
 	if preview != "" {
