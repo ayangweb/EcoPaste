@@ -5,6 +5,7 @@
 ### ✨ 新功能
 
 * feat(plugin): 增加进程外插件运行时与插件 SDK ([f23f3ce7](https://github.com/ayangweb/EcoPaste/commit/f23f3ce79de45baff4059947dfdd963a8e6531b5))
+* feat(plugin): 将插件运行时接入应用生命周期 ([690b72f9](https://github.com/ayangweb/EcoPaste/commit/690b72f9620f449c5493baa78e6e579bf4e7e587))
 
 ### 🐛 问题修复
 
