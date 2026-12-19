@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -29,7 +30,7 @@ func TestApplySoundSettingValueFallsBackByAction(t *testing.T) {
 	if removed.CopySound != values.CopySound {
 		t.Fatalf("removing paste changed copy: %+v", removed.CopySound)
 	}
-	imported := applySettingValue(values, "sounds.copy.import", `C:\Sounds\new.wav`)
+	imported := applySettingValue(values, "sounds.copy.import", filepath.Join("Sounds", "new.wav"))
 	if imported.CopySound.Effect != "custom" || imported.CopySound.CustomName != "new.wav" {
 		t.Fatalf("imported copy = %+v", imported.CopySound)
 	}
@@ -99,13 +100,14 @@ func TestSettingsSoundsMatchMacOSLayoutAndActions(t *testing.T) {
 	waitCall("sounds.copy.preview", nil)
 
 	// Importing through the menu sends the chosen absolute path to the backend.
+	soundPath := filepath.Join(t.TempDir(), "My Sound.wav")
 	app.PickFiles = func(r nsgotest.FilePick) []core.File {
-		return []core.File{{Name: "My Sound.wav", Path: `C:\Music\My Sound.wav`}}
+		return []core.File{{Name: "My Sound.wav", Path: soundPath}}
 	}
 	app.Press("id:settings-sounds-copy-effect")
 	app.WaitFor("id:settings-sounds-copy-import", 2*time.Second)
 	app.Press("id:settings-sounds-copy-import")
-	waitCall("sounds.copy.import", `C:\Music\My Sound.wav`)
+	waitCall("sounds.copy.import", soundPath)
 	app.WaitFor("id:settings-sounds-copy-effect >> text:My Sound.wav", 2*time.Second)
 	if len(app.FilePicks) != 1 {
 		t.Fatalf("file picks = %d, want 1", len(app.FilePicks))
