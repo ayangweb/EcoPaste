@@ -18,7 +18,7 @@ var (
 	queryFullProcessImageName = kernel32.NewProc("QueryFullProcessImageNameW")
 
 	processPathBuffers = sync.Pool{New: func() any {
-		return make([]uint16, syscall.MAX_LONG_PATH)
+		return new([syscall.MAX_LONG_PATH]uint16)
 	}}
 )
 
@@ -50,7 +50,7 @@ func processImagePath(pid uint32) string {
 		return ""
 	}
 	defer closeHandle.Call(handle)
-	buf := processPathBuffers.Get().([]uint16)
+	buf := processPathBuffers.Get().(*[syscall.MAX_LONG_PATH]uint16)
 	defer processPathBuffers.Put(buf)
 	size := uint32(len(buf))
 	if ok, _, _ := queryFullProcessImageName.Call(handle, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size))); ok == 0 || size == 0 {
