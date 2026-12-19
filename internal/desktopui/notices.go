@@ -42,10 +42,6 @@ func (n *noticeCenter) success(id, title string) {
 	n.notify(id, noticeSuccess, title, "")
 }
 
-func (n *noticeCenter) info(id, title string) {
-	n.notify(id, noticeInfo, title, "")
-}
-
 func (n *noticeCenter) failure(id, title string) {
 	n.notify(id, noticeFailure, title, "")
 }

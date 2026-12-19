@@ -55,21 +55,6 @@ func filterSpecs() []filterSpec {
 	}
 }
 
-func emptyStateIcon(filter string, favoriteOnly, query bool) func() *kubai.Symbol {
-	if query {
-		return kubai.Search
-	}
-	if favoriteOnly {
-		return kubai.Star
-	}
-	for _, spec := range filterSpecs() {
-		if spec.value == filter {
-			return spec.icon
-		}
-	}
-	return kubai.Clipboard
-}
-
 func kindSymbol(kind, subKind string) func() *kubai.Symbol {
 	switch subKind {
 	case "url":
@@ -91,27 +76,6 @@ func kindSymbol(kind, subKind string) func() *kubai.Symbol {
 	}
 }
 
-func kindTint(kind, subKind string) func(bool) core.Color {
-	switch subKind {
-	case "url":
-		return purpleTint
-	case "email":
-		return greenTint
-	case "color":
-		return pinkTint
-	case "path":
-		return amberTint
-	}
-	switch kind {
-	case "image":
-		return orangeTint
-	case "files":
-		return tealTint
-	default:
-		return blueTint
-	}
-}
-
 func neutralTint(bool) core.Color     { return core.RGBA(0x64748B, 1) }
 func blueTint(dark bool) core.Color   { return pick(dark, 0x60A5FA, 0x3B82F6) }
 func orangeTint(dark bool) core.Color { return pick(dark, 0xFBBF24, 0xF59E0B) }
@@ -121,7 +85,6 @@ func greenTint(dark bool) core.Color  { return pick(dark, 0x4ADE80, 0x16A34A) }
 func pinkTint(dark bool) core.Color   { return pick(dark, 0xF472B6, 0xDB2777) }
 func amberTint(dark bool) core.Color  { return pick(dark, 0xF59E0B, 0xB45309) }
 func starTint(dark bool) core.Color   { return pick(dark, 0xFACC15, 0xEAB308) }
-func dangerTint(dark bool) core.Color { return pick(dark, 0xF87171, 0xDC2626) }
 
 func pick(dark bool, darkColor, lightColor uint32) core.Color {
 	if dark {

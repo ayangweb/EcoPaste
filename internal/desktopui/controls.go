@@ -161,19 +161,12 @@ const (
 )
 
 type pillButtonSpec struct {
-	icon     func(func() core.Color) core.Node
 	text     func() string
 	testID   string
 	variant  pillVariant
 	selected func() bool
 	disabled func() bool
 	onPress  func()
-}
-
-func functionalPillIcon(icon functionalIcon) func(func() core.Color) core.Node {
-	return func(color func() core.Color) core.Node {
-		return ui.IconOf(icon, panelPillIconSize, color)
-	}
 }
 
 type pillTokens struct {
@@ -216,16 +209,12 @@ func pillTokensFor(spec pillButtonSpec, colors ui.Colors) pillTokens {
 func pillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
 	current := func() pillTokens { return pillTokensFor(spec, colors) }
-	var children []core.Node
-	if spec.icon != nil {
-		children = append(children, spec.icon(func() core.Color { return current().fg }))
-	}
-	children = append(children, core.Text{
+	children := []core.Node{core.Text{
 		ContentFunc: spec.text,
 		MaxLines:    1,
 		Style:       core.Style{FontSize: 12, FontWeight: ui.Medium},
 		StyleFunc:   func() core.Style { return core.Style{Color: current().fg} },
-	})
+	}}
 	return base.Button{
 		LabelFunc: spec.text,
 		TestID:    spec.testID,

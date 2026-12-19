@@ -50,5 +50,4 @@ var (
 const (
 	panelToolbarIconSize core.Points = 16
 	panelNavIconSize     core.Points = 16
-	panelPillIconSize    core.Points = 15
 )
