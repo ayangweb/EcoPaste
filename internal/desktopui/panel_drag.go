@@ -64,8 +64,11 @@ func (s *panelState) blankListDragAt(x, y float64) bool {
 	if x >= areaRight-historyListScrollbarInset {
 		return false
 	}
-	for _, row := range s.rows.Get() {
-		card, ok := s.rowCardBounds(row.ID)
+	for _, entry := range s.rowRefs {
+		if entry.ref == nil {
+			continue
+		}
+		card, ok := entry.ref.Bounds()
 		if !ok {
 			continue
 		}
