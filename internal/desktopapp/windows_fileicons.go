@@ -44,6 +44,7 @@ func (c *windowsFileIconCache) Files(ctx context.Context, paths []string) {
 	if c == nil {
 		return
 	}
+	seen := make(map[string]struct{}, len(paths))
 	for _, path := range paths {
 		if ctx.Err() != nil {
 			return
@@ -52,6 +53,11 @@ func (c *windowsFileIconCache) Files(ctx context.Context, paths []string) {
 		if err != nil {
 			continue
 		}
+		key := windowsFileIconCacheKey(path, info.IsDir())
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
 		c.path(ctx, path, info.IsDir(), true)
 	}
 }
