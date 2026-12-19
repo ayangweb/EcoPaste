@@ -377,6 +377,13 @@ func (p *PanelFocus) startHookThread() error {
 		p.hookThreadID.Store(uint32(tid))
 		p.modBits = asyncModifierBits()
 		p.mods = modifierMask(p.modBits)
+		if p.ended.Load() {
+			unhookWindowsHookExPanel.Call(keyboardHook)
+			unhookWindowsHookExPanel.Call(mouseHook)
+			close(p.hookDone)
+			ready <- errors.New("panel focus stopped before hook thread started")
+			return
+		}
 		ready <- nil
 		for {
 			result, _, _ := getMessagePanel.Call(uintptr(unsafe.Pointer(&msg[0])), 0, 0, 0)
@@ -396,6 +403,11 @@ func (p *PanelFocus) startHookThread() error {
 	case err := <-ready:
 		return err
 	case <-timer.C:
+		p.ended.Store(true)
+		p.stopWatchOnce.Do(func() { close(p.stopWatch) })
+		if tid := p.hookThreadID.Load(); tid != 0 {
+			postThreadMessagePanel.Call(uintptr(tid), wmQuit, 0, 0)
+		}
 		return errors.New("panel input hook thread did not start")
 	}
 }
