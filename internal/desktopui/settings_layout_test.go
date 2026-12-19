@@ -126,6 +126,7 @@ func TestClipboardSelectAppliesCaptureAndHistoryLimits(t *testing.T) {
 	settingsModel := &fakeSettings{values: presentation.SettingsValues{
 		Sort: "updatedAtDesc", Retention: "forever",
 	}}
+	applied := make(chan struct{}, 2)
 	settingsModel.applyFn = func(path string, value any) {
 		text, ok := value.(string)
 		if !ok {
@@ -134,8 +135,10 @@ func TestClipboardSelectAppliesCaptureAndHistoryLimits(t *testing.T) {
 		switch path {
 		case "capture.maxTextMb":
 			settingsModel.values.MaxTextMB = 32
+			applied <- struct{}{}
 		case "history.retention":
 			settingsModel.values.Retention = text
+			applied <- struct{}{}
 		}
 	}
 	var app *nsgotest.App
@@ -156,6 +159,13 @@ func TestClipboardSelectAppliesCaptureAndHistoryLimits(t *testing.T) {
 	app.Press("id:settings-history-retention-4")
 	label := i18n.T(i18n.SettingsRetention3Months)
 	app.WaitFor("id:settings-history-retention >> text:"+label, 2*time.Second)
+	for range 2 {
+		select {
+		case <-applied:
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for settings apply")
+		}
+	}
 	if settingsModel.values.MaxTextMB != 32 || settingsModel.values.Retention != "3mo" {
 		t.Fatalf("values = %+v, want MaxTextMB 32 and retention 3mo", settingsModel.values)
 	}
