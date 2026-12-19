@@ -51,9 +51,6 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 			state.setFilterMenuOpen(false)
 		case state.groupPromptOpen.Get():
 			state.setGroupPromptOpen(false)
-		case state.groupDeleteOpen.Get():
-			state.groupDeleteOpen.Set(false)
-			state.groupDeleteID.Set("")
 		case state.shortcutHelpOpen.Get():
 			state.setShortcutHelpOpen(false)
 		case state.previewOpen.Get():
