@@ -3,6 +3,7 @@ package desktopui
 import (
 	"math"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -65,6 +66,10 @@ func (b *richTextBuilder) write(text string, style richTextStyle, preserve bool)
 		b.appendText(text, style)
 		return
 	}
+	if !strings.ContainsAny(text, " \t\n\r\f\v") {
+		b.appendText(text, style)
+		return
+	}
 	var out strings.Builder
 	space := false
 	for _, r := range text {
@@ -103,8 +108,8 @@ func (b *richTextBuilder) lastRune() (rune, bool) {
 		if text == "" {
 			continue
 		}
-		runes := []rune(text)
-		return runes[len(runes)-1], true
+		r, _ := utf8.DecodeLastRuneInString(text)
+		return r, true
 	}
 	return 0, false
 }

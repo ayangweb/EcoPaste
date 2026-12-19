@@ -36,6 +36,18 @@ func richSpanStyleAt(spans []core.Span, match string) (core.Style, bool) {
 	return core.Style{}, true
 }
 
+func TestRichTextBuilderNormalizesWhitespaceAndTracksMultibyteTail(t *testing.T) {
+	var builder richTextBuilder
+	builder.write(" hello \n\tworld ", richTextStyle{}, false)
+	builder.write("中文", richTextStyle{}, false)
+	builder.lineBreak()
+	builder.lineBreak()
+	got := builder.finish()
+	if len(got) != 1 || got[0].Text != "hello world 中文" {
+		t.Fatalf("finish() = %+v, want one run %q", got, "hello world 中文")
+	}
+}
+
 func TestRichPreviewSpansRendersHTMLFormatting(t *testing.T) {
 	source := `<html><head><style>p { color: red; }</style></head><body>` +
 		`<p>Hello <b>bold</b> <em>italic</em> <span style="color:#ff0000">red</span></p>` +
