@@ -10,19 +10,16 @@ import (
 )
 
 func historyRowMenu(cx *core.Scope, state *panelState, item presentation.HistoryRow) []core.Node {
-	favoriteLabel := i18n.T(i18n.MenuFavorite)
 	favoriteIcon := iconStar
 	if item.Favorite {
-		favoriteLabel = i18n.T(i18n.MenuUnfavorite)
 		favoriteIcon = iconStarFilled
 	}
-	pinLabel := i18n.T(i18n.MenuPin)
 	pinIcon := iconPin
 	if item.Pinned {
-		pinLabel = i18n.T(i18n.MenuUnpin)
 		pinIcon = iconPinFilled
 	}
-	children := []core.Node{
+	children := make([]core.Node, 0, 12)
+	children = append(children,
 		ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.MenuPaste) },
 			Icon:     iconClipboard,
@@ -37,7 +34,7 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 			TestID:   "row-menu-copy",
 			OnSelect: func() { state.copyItem(false) },
 		},
-	}
+	)
 	if item.Kind == "text" {
 		children = append(children, ui.MenuItem{
 			TextFunc: func() string { return i18n.T(i18n.MenuCopyPlain) },
@@ -97,14 +94,24 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 	children = append(children,
 		ui.MenuSeparator{},
 		ui.MenuItem{
-			Text:     favoriteLabel,
+			TextFunc: func() string {
+				if item.Favorite {
+					return i18n.T(i18n.MenuUnfavorite)
+				}
+				return i18n.T(i18n.MenuFavorite)
+			},
 			Icon:     favoriteIcon,
 			Shortcut: "mod+d",
 			TestID:   "row-menu-favorite",
 			OnSelect: func() { state.toggle(true) },
 		},
 		ui.MenuItem{
-			Text:     pinLabel,
+			TextFunc: func() string {
+				if item.Pinned {
+					return i18n.T(i18n.MenuUnpin)
+				}
+				return i18n.T(i18n.MenuPin)
+			},
 			Icon:     pinIcon,
 			Shortcut: "mod+t",
 			TestID:   "row-menu-pin",
@@ -129,15 +136,15 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 }
 
 func moveToGroupMenu(cx *core.Scope, state *panelState, item presentation.HistoryRow) core.Node {
-	children := []core.Node{
-		ui.MenuItem{
-			TextFunc: func() string { return i18n.T(i18n.MenuUngrouped) },
-			Checked:  func() bool { return item.GroupID == "" },
-			TestID:   "row-move-group-none",
-			OnSelect: func() { state.moveToGroup(item.ID, "") },
-		},
-	}
-	if groups := state.groups.Get(); len(groups) > 0 {
+	groups := state.groups.Get()
+	children := make([]core.Node, 0, len(groups)+2)
+	children = append(children, ui.MenuItem{
+		TextFunc: func() string { return i18n.T(i18n.MenuUngrouped) },
+		Checked:  func() bool { return item.GroupID == "" },
+		TestID:   "row-move-group-none",
+		OnSelect: func() { state.moveToGroup(item.ID, "") },
+	})
+	if len(groups) > 0 {
 		children = append(children, ui.MenuSeparator{})
 		for _, group := range groups {
 			group := group
