@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -55,6 +56,9 @@ type historyState struct {
 	previewSeq          atomic.Int64
 	groupsSeq           atomic.Int64
 	selectionFirst      atomic.Bool
+	listCancel          context.CancelFunc
+	previewCancel       context.CancelFunc
+	pendingSearch       func() bool
 }
 
 func (s *historyState) failNotice(failure i18n.Key, err error) {
@@ -151,8 +155,43 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 	return state
 }
 
-// historyPageSize matches the macOS panel's incremental page size.
+// searchDebounce matches the macOS panel: keystrokes within 120ms coalesce
+// into a single history query.
+const searchDebounce = 120 * time.Millisecond
+
 const historyPageSize = 80
+
+func (s *historyState) cancelPendingSearch() {
+	if s.pendingSearch != nil {
+		s.pendingSearch()
+		s.pendingSearch = nil
+	}
+}
+
+func (s *historyState) cancelListRequest() {
+	s.listSeq.Add(1)
+	if s.listCancel != nil {
+		s.listCancel()
+		s.listCancel = nil
+	}
+}
+
+func (s *historyState) cancelPreviewRequest() {
+	s.previewSeq.Add(1)
+	if s.previewCancel != nil {
+		s.previewCancel()
+		s.previewCancel = nil
+	}
+}
+
+// cancelRequests drops queued and in-flight history work when the panel
+// hides; the next open reloads from scratch.
+func (s *historyState) cancelRequests() {
+	s.cancelPendingSearch()
+	s.cancelListRequest()
+	s.loadingMore.Store(false)
+	s.loading.Set(false)
+}
 
 func (s *historyState) historyQuery(offset int) presentation.HistoryQuery {
 	return presentation.HistoryQuery{
@@ -169,6 +208,7 @@ func (s *historyState) reload() {
 	if s.model == nil {
 		return
 	}
+	s.cancelPendingSearch()
 	prevID := s.selectedID.Get()
 	prevIndex := -1
 	for index, row := range s.rows.Get() {
@@ -178,18 +218,22 @@ func (s *historyState) reload() {
 		}
 	}
 	selectFirst := s.selectionFirst.Swap(false)
-	seq := s.listSeq.Add(1)
+	s.cancelListRequest()
+	seq := s.listSeq.Load()
 	s.loadingMore.Store(false)
 	s.hasMore.Set(false)
 	query := s.historyQuery(0)
-	ctx := s.ctx
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.listCancel = cancel
 	s.loading.Set(true)
 	go func() {
+		defer cancel()
 		page, err := s.model.List(ctx, query)
 		s.scope.Post(func() {
-			if s.listSeq.Load() != seq || ctx.Err() != nil {
+			if s.listSeq.Load() != seq || s.ctx.Err() != nil {
 				return
 			}
+			s.listCancel = nil
 			s.loading.Set(false)
 			if err != nil {
 				slog.Error("load desktop history", "module", "desktopui.history", "error", err)
@@ -218,14 +262,17 @@ func (s *historyState) loadMore() {
 	}
 	seq := s.listSeq.Load()
 	query := s.historyQuery(len(items))
-	ctx := s.ctx
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.listCancel = cancel
 	s.loadingMore.Store(true)
 	go func() {
+		defer cancel()
 		page, err := s.model.List(ctx, query)
 		s.scope.Post(func() {
-			if s.listSeq.Load() != seq || ctx.Err() != nil {
+			if s.listSeq.Load() != seq || s.ctx.Err() != nil {
 				return
 			}
+			s.listCancel = nil
 			s.loadingMore.Store(false)
 			if err != nil {
 				slog.Error("load more desktop history", "module", "desktopui.history", "error", err)
@@ -318,7 +365,14 @@ func (s *historyState) setQuery(value string) {
 		s.queryChanged()
 	}
 	s.selectionFirst.Store(true)
-	s.reload()
+	s.cancelPendingSearch()
+	s.cancelListRequest()
+	s.loadingMore.Store(false)
+	s.loading.Set(false)
+	s.pendingSearch = s.scope.AfterFunc(searchDebounce, func() {
+		s.pendingSearch = nil
+		s.reload()
+	})
 }
 
 // syncSelection keeps the selected row across refreshes, selects the first row
@@ -367,14 +421,18 @@ func (s *historyState) loadPreview(id string) {
 	s.selectedID.Set(id)
 	s.previewError = nil
 	s.previewErrorID = id
-	ctx := s.ctx
-	seq := s.previewSeq.Add(1)
+	s.cancelPreviewRequest()
+	seq := s.previewSeq.Load()
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.previewCancel = cancel
 	go func() {
+		defer cancel()
 		preview, err := s.model.Preview(ctx, id)
 		s.scope.Post(func() {
-			if s.previewSeq.Load() != seq || ctx.Err() != nil {
+			if s.previewSeq.Load() != seq || s.ctx.Err() != nil {
 				return
 			}
+			s.previewCancel = nil
 			if err != nil {
 				slog.Error("load desktop preview", "module", "desktopui.history", "error", err)
 				s.preview.Set(presentation.HistoryPreview{})
@@ -401,7 +459,7 @@ func (s *historyState) clearSelection() {
 	s.selectedID.Set("")
 	s.selected.Clear()
 	s.preview.Set(presentation.HistoryPreview{})
-	s.previewSeq.Add(1)
+	s.cancelPreviewRequest()
 	s.closeNoteEditor()
 }
 

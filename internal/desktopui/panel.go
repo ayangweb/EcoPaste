@@ -309,6 +309,7 @@ func (s *panelState) togglePreview() {
 // next open starts with the same clean surface as the macOS panel.
 func (s *panelState) closeTransient() {
 	s.cancelPendingClick()
+	s.cancelRequests()
 	s.hoveredID.Set("")
 	s.previewAnchorOff.Set(false)
 	s.previewOpen.Set(false)
