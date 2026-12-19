@@ -3,7 +3,6 @@ package desktopui
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -19,7 +18,7 @@ type historyState struct {
 	scope               *core.Scope
 	ctx                 context.Context
 	query               *core.Signal[string]
-	queryTokens         *core.Signal[[]string]
+	queryHighlight      *core.Signal[*highlightMatcher]
 	filter              *core.Signal[string]
 	favoriteOnly        *core.Signal[bool]
 	groupID             *core.Signal[string]
@@ -103,7 +102,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		scope:               cx,
 		ctx:                 cx.Context(),
 		query:               core.NewSignal(cx, ""),
-		queryTokens:         core.NewSignalFunc(cx, []string(nil), slices.Equal),
+		queryHighlight:      core.NewSignalFunc(cx, (*highlightMatcher)(nil), equalHighlightMatchers),
 		filter:              core.NewSignal(cx, ""),
 		favoriteOnly:        core.NewSignal(cx, false),
 		groupID:             core.NewSignal(cx, ""),
@@ -361,7 +360,7 @@ func (s *historyState) setFilter(value string) {
 
 func (s *historyState) setQueryValue(value string) {
 	s.query.Set(value)
-	s.queryTokens.Set(highlightTokens(value))
+	s.queryHighlight.Set(compileHighlightQuery(value))
 }
 
 func (s *historyState) setQuery(value string) {

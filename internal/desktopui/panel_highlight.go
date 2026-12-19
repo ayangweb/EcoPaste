@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -39,17 +40,80 @@ func highlightTokens(query string) []string {
 	return tokens
 }
 
+type highlightToken struct {
+	runes  []rune
+	prefix []int
+}
+
+// highlightMatcher holds query tokens in the form every text node needs, so
+// row rendering reuses normalized runes and KMP tables instead of rebuilding
+// them for each title, preview and file name.
+type highlightMatcher struct {
+	tokens []highlightToken
+	keys   []string
+}
+
+func newHighlightMatcher(tokens []string) *highlightMatcher {
+	if len(tokens) == 0 {
+		return nil
+	}
+	matcher := &highlightMatcher{}
+	for _, token := range tokens {
+		runes := []rune(token)
+		if len(runes) == 0 {
+			continue
+		}
+		for i, character := range runes {
+			runes[i] = unicode.ToLower(character)
+		}
+		matcher.tokens = append(matcher.tokens, highlightToken{
+			runes:  runes,
+			prefix: highlightPrefix(runes),
+		})
+		matcher.keys = append(matcher.keys, string(runes))
+	}
+	if len(matcher.tokens) == 0 {
+		return nil
+	}
+	return matcher
+}
+
+func compileHighlightQuery(query string) *highlightMatcher {
+	return newHighlightMatcher(highlightTokens(query))
+}
+
+func equalHighlightMatchers(first, second *highlightMatcher) bool {
+	if first == nil || second == nil {
+		return first == second
+	}
+	return slices.Equal(first.keys, second.keys)
+}
+
+func highlightPrefix(needle []rune) []int {
+	prefix := make([]int, len(needle))
+	for i, length := 1, 0; i < len(needle); i++ {
+		for length > 0 && needle[i] != needle[length] {
+			length = prefix[length-1]
+		}
+		if needle[i] == needle[length] {
+			length++
+		}
+		prefix[i] = length
+	}
+	return prefix
+}
+
 // highlightRanges returns the rune ranges of text that match any token,
 // merging overlapping matches so adjacent highlights read as one run.
 func highlightRanges(text string, tokens []string) [][2]int {
 	if text == "" || len(tokens) == 0 {
 		return nil
 	}
-	return highlightRangesInRunes([]rune(text), tokens)
+	return newHighlightMatcher(tokens).rangesInRunes([]rune(text))
 }
 
-func highlightRangesInRunes(runes []rune, tokens []string) [][2]int {
-	if len(runes) == 0 || len(tokens) == 0 {
+func (m *highlightMatcher) rangesInRunes(runes []rune) [][2]int {
+	if m == nil || len(m.tokens) == 0 || len(runes) == 0 {
 		return nil
 	}
 	lower := make([]rune, len(runes))
@@ -57,15 +121,11 @@ func highlightRangesInRunes(runes []rune, tokens []string) [][2]int {
 		lower[i] = unicode.ToLower(character)
 	}
 	matched := make([]bool, len(runes))
-	for _, token := range tokens {
-		needle := []rune(token)
-		if len(needle) == 0 || len(needle) > len(lower) {
+	for _, token := range m.tokens {
+		if len(token.runes) > len(lower) {
 			continue
 		}
-		for i := range needle {
-			needle[i] = unicode.ToLower(needle[i])
-		}
-		markHighlightMatches(lower, needle, matched)
+		markHighlightMatches(lower, token.runes, token.prefix, matched)
 	}
 
 	var ranges [][2]int
@@ -84,19 +144,9 @@ func highlightRangesInRunes(runes []rune, tokens []string) [][2]int {
 	return ranges
 }
 
-func markHighlightMatches(text, needle []rune, matched []bool) {
+func markHighlightMatches(text, needle []rune, prefix []int, matched []bool) {
 	// KMP reuses the matched prefix after a mismatch, keeping long repeated
 	// queries from doing quadratic work on the main thread.
-	prefix := make([]int, len(needle))
-	for i, length := 1, 0; i < len(needle); i++ {
-		for length > 0 && needle[i] != needle[length] {
-			length = prefix[length-1]
-		}
-		if needle[i] == needle[length] {
-			length++
-		}
-		prefix[i] = length
-	}
 	length, markedEnd := 0, 0
 	for i, character := range text {
 		for length > 0 && character != needle[length] {
@@ -118,16 +168,15 @@ func markHighlightMatches(text, needle []rune, matched []bool) {
 	}
 }
 
-// highlightedSpans splits text into spans that paint the matched keyword
-// ranges with the highlighter background. It returns nil when nothing
-// matches, so callers keep a plain Content text node and the label's own
-// ink and font handling.
-func highlightedSpans(text string, tokens []string, dark bool) []core.Span {
-	if text == "" || len(tokens) == 0 {
+// spans splits text into spans that paint the matched keyword ranges with the
+// highlighter background. It returns nil when nothing matches, so callers keep
+// a plain Content text node and the label's own ink and font handling.
+func (m *highlightMatcher) spans(text string, dark bool) []core.Span {
+	if m == nil || text == "" {
 		return nil
 	}
 	runes := []rune(text)
-	ranges := highlightRangesInRunes(runes, tokens)
+	ranges := m.rangesInRunes(runes)
 	if len(ranges) == 0 {
 		return nil
 	}
@@ -155,12 +204,18 @@ func highlightedSpans(text string, tokens []string, dark bool) []core.Span {
 	return spans
 }
 
+// highlightedSpans paints matches for standalone callers that have raw query
+// tokens rather than a compiled matcher.
+func highlightedSpans(text string, tokens []string, dark bool) []core.Span {
+	return newHighlightMatcher(tokens).spans(text, dark)
+}
+
 // highlightRowText builds a text node that highlights query keywords in its
 // content while keeping the shared label style and selection ink.
-func highlightRowText(text string, tokens []string, dark bool, maxLines int, style core.Style, styleFunc func() core.Style) core.Text {
+func highlightRowText(text string, highlight *highlightMatcher, dark bool, maxLines int, style core.Style, styleFunc func() core.Style) core.Text {
 	var spans []core.Span
-	if len(tokens) > 0 {
-		spans = highlightedSpans(text, tokens, dark)
+	if highlight != nil {
+		spans = highlight.spans(text, dark)
 	}
 	return core.Text{
 		Content:   text,

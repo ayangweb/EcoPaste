@@ -10,6 +10,20 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
+func TestHighlightMatcherEqualityIgnoresCaseOnlyChanges(t *testing.T) {
+	first := compileHighlightQuery("Hello WORLD")
+	second := compileHighlightQuery("hello world")
+	if !equalHighlightMatchers(first, second) {
+		t.Fatal("case-only query change should keep the compiled matcher")
+	}
+	if equalHighlightMatchers(first, compileHighlightQuery("hello")) {
+		t.Fatal("different query tokens should replace the compiled matcher")
+	}
+	if !equalHighlightMatchers(nil, nil) || equalHighlightMatchers(first, nil) {
+		t.Fatal("empty matchers should only equal other empty matchers")
+	}
+}
+
 func TestHighlightTokensDedupesAndSplits(t *testing.T) {
 	tokens := highlightTokens("  Hello   hello WORLD  ")
 	if len(tokens) != 2 {
