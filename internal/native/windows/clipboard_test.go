@@ -4,10 +4,12 @@ package windows
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
 	"testing"
+	"unicode/utf16"
 )
 
 func TestHTMLRoundTrip(t *testing.T) {
@@ -18,6 +20,35 @@ func TestHTMLRoundTrip(t *testing.T) {
 	}
 	if got := extractHTMLFragment([]byte("<b>raw</b>")); got != "<b>raw</b>" {
 		t.Fatalf("raw HTML = %q", got)
+	}
+}
+
+func TestEncodeDropFilesLayout(t *testing.T) {
+	files := []string{`C:\notes\a.txt`, `C:\文档\报告.docx`}
+	data := encodeDropFiles(files)
+	if got := binary.LittleEndian.Uint32(data[0:4]); got != 20 {
+		t.Fatalf("header size = %d, want 20", got)
+	}
+	offset := 20
+	for _, want := range files {
+		start := offset
+		for offset+1 < len(data) && binary.LittleEndian.Uint16(data[offset:offset+2]) != 0 {
+			offset += 2
+		}
+		if offset+1 >= len(data) {
+			t.Fatalf("file list missing terminator after %q", want)
+		}
+		units := make([]uint16, 0, (offset-start)/2)
+		for i := start; i < offset; i += 2 {
+			units = append(units, binary.LittleEndian.Uint16(data[i:i+2]))
+		}
+		if got := string(utf16.Decode(units)); got != want {
+			t.Fatalf("path = %q, want %q", got, want)
+		}
+		offset += 2
+	}
+	if offset+2 != len(data) || binary.LittleEndian.Uint16(data[offset:offset+2]) != 0 {
+		t.Fatalf("encoded length = %d, consumed %d; want trailing double NUL", len(data), offset)
 	}
 }
 

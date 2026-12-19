@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -38,6 +39,10 @@ var (
 	globalFree   = kernel32.NewProc("GlobalFree")
 
 	dragQueryFileW = shell32.NewProc("DragQueryFileW")
+
+	htmlClipboardFormat = sync.OnceValue(func() uintptr { return clipboardFormat("HTML Format") })
+	rtfClipboardFormat  = sync.OnceValue(func() uintptr { return clipboardFormat("Rich Text Format") })
+	pngClipboardFormat  = sync.OnceValue(func() uintptr { return clipboardFormat("PNG") })
 )
 
 const (
@@ -102,12 +107,12 @@ func ReadPasteboard() (Reading, error) {
 	if raw, ok := clipboardBytes(cfUnicodeText); ok {
 		out.Text = decodeUTF16Z(raw)
 	}
-	if format := clipboardFormat("HTML Format"); format != 0 {
+	if format := htmlClipboardFormat(); format != 0 {
 		if raw, ok := clipboardBytes(format); ok {
 			out.HTML = extractHTMLFragment(raw)
 		}
 	}
-	if format := clipboardFormat("Rich Text Format"); format != 0 {
+	if format := rtfClipboardFormat(); format != 0 {
 		if raw, ok := clipboardBytes(format); ok {
 			out.RTF = string(trimNUL(raw))
 		}
@@ -264,7 +269,7 @@ func WritePasteboard(content WriteContent) error {
 		if err := add(cfDIB, dib); err != nil {
 			return err
 		}
-		if format := clipboardFormat("PNG"); format != 0 {
+		if format := pngClipboardFormat(); format != 0 {
 			_ = add(format, content.ImagePNG)
 		}
 	default:
@@ -275,14 +280,14 @@ func WritePasteboard(content WriteContent) error {
 			return err
 		}
 		if content.HTML != "" {
-			if format := clipboardFormat("HTML Format"); format != 0 {
+			if format := htmlClipboardFormat(); format != 0 {
 				if err := add(format, []byte(wrapHTML(content.HTML))); err != nil {
 					return err
 				}
 			}
 		}
 		if content.RTF != "" {
-			if format := clipboardFormat("Rich Text Format"); format != 0 {
+			if format := rtfClipboardFormat(); format != 0 {
 				if err := add(format, append([]byte(content.RTF), 0)); err != nil {
 					return err
 				}
@@ -312,18 +317,20 @@ func WritePasteboard(content WriteContent) error {
 }
 
 func encodeDropFiles(files []string) []byte {
-	size := 20
-	for _, path := range files {
-		size += (len(utf16.Encode([]rune(path))) + 1) * 2
+	encoded := make([][]uint16, len(files))
+	size := 20 + 2
+	for i, path := range files {
+		units := utf16.Encode([]rune(path))
+		encoded[i] = units
+		size += (len(units) + 1) * 2
 	}
-	size += 2
 	buf := make([]byte, size)
 	binary.LittleEndian.PutUint32(buf[0:4], 20)
 	binary.LittleEndian.PutUint32(buf[12:16], 0)
 	binary.LittleEndian.PutUint32(buf[16:20], 1)
 	offset := 20
-	for _, path := range files {
-		for _, unit := range utf16.Encode([]rune(path)) {
+	for _, units := range encoded {
+		for _, unit := range units {
 			binary.LittleEndian.PutUint16(buf[offset:], unit)
 			offset += 2
 		}
