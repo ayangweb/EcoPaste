@@ -834,6 +834,7 @@ func TestSettingsSelectsRenderStoredValues(t *testing.T) {
 
 func TestSettingsSelectAppliesAndShowsNewValue(t *testing.T) {
 	settingsModel := &fakeSettings{values: presentation.SettingsValues{Theme: "auto", Language: "auto"}}
+	appliedTheme := make(chan string, 1)
 	settingsModel.applyFn = func(path string, value any) {
 		theme, ok := value.(string)
 		if !ok {
@@ -842,6 +843,7 @@ func TestSettingsSelectAppliesAndShowsNewValue(t *testing.T) {
 		switch path {
 		case "appearance.theme":
 			settingsModel.values.Theme = theme
+			appliedTheme <- theme
 		case "appearance.language":
 			settingsModel.values.Language = theme
 		}
@@ -865,7 +867,11 @@ func TestSettingsSelectAppliesAndShowsNewValue(t *testing.T) {
 	if app.Exists("text:" + label + " >> nth=1") {
 		t.Fatalf("popup option remained after selection; texts: %v", app.Texts())
 	}
-	settingsModel.applied = append(settingsModel.applied, "")
+	select {
+	case <-appliedTheme:
+	case <-time.After(2 * time.Second):
+		t.Fatalf("theme selection was not applied; texts: %v", app.Texts())
+	}
 	if got := settingsModel.values.Theme; got != "light" {
 		t.Fatalf("stored theme = %q, want light", got)
 	}
