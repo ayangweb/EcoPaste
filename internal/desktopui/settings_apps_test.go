@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -85,10 +86,36 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 	waitRuleCheckbox(t, app, "settings-app-rule-0-skipSensitive", false, true)
 	app.WaitFor("text:"+i18n.T(i18n.SettingsAppRuleCaptureConflict), 2*time.Second)
 
+	nodeID := func(selector string) string { return fmt.Sprint(app.Find(selector).ID) }
+	rowIDs := map[string]string{
+		"row-0":    nodeID("id:settings-app-row-0"),
+		"row-1":    nodeID("id:settings-app-row-1"),
+		"icon-0":   nodeID(`id:settings-source-icon-C:\Apps\Notepad.exe`),
+		"select-1": nodeID("id:settings-app-select-1"),
+		"rule-box": nodeID("id:settings-app-rule-0-blockCapture"),
+	}
 	app.Press("id:settings-app-rule-0-blockCapture")
 	app.WaitFor("id:settings-app-rules-0 >> text:"+i18n.T(i18n.SettingsAppModeAllowed), 2*time.Second)
 	waitRuleCheckbox(t, app, "settings-app-rule-0-copyPlain", false, false)
 	app.WaitFor("text:"+i18n.T(i18n.SettingsAppRulePopoverHelp), 2*time.Second)
+	for name, want := range rowIDs {
+		var got string
+		switch name {
+		case "row-0":
+			got = nodeID("id:settings-app-row-0")
+		case "row-1":
+			got = nodeID("id:settings-app-row-1")
+		case "icon-0":
+			got = nodeID(`id:settings-source-icon-C:\Apps\Notepad.exe`)
+		case "select-1":
+			got = nodeID("id:settings-app-select-1")
+		case "rule-box":
+			got = nodeID("id:settings-app-rule-0-blockCapture")
+		}
+		if got != want {
+			t.Fatalf("%s node was rebuilt after toggling one rule: id %s -> %s", name, want, got)
+		}
+	}
 
 	app.Press("id:settings-app-rule-0-copyPlain")
 	waitRuleCheckbox(t, app, "settings-app-rule-0-copyPlain", true, false)

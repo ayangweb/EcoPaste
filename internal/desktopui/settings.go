@@ -6,6 +6,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -23,6 +24,7 @@ type settingsState struct {
 	pageHeight float64
 
 	appRulesOpen      *core.Signal[string]
+	appModes          map[string]*core.Signal[sourceapp.Mode]
 	shortcutTarget    *core.Signal[string]
 	shortcutPreview   *core.Signal[string]
 	shortcutRefs      map[string]*core.Ref
@@ -76,6 +78,10 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 	if state.model != nil {
 		initial = state.model.Load()
 	}
+	state.appModes = make(map[string]*core.Signal[sourceapp.Mode], len(initial.Apps))
+	for _, app := range initial.Apps {
+		state.appModes[app.ID] = core.NewSignal(cx, app.Mode)
+	}
 	state.values = core.NewSignalFunc(cx, initial, nil)
 	if model.BackupRequests != nil && post != nil {
 		ctx := cx.Context()
@@ -127,23 +133,84 @@ func (s *settingsState) apply(path string, value any) {
 	if s.readOnly || s.model == nil || s.post == nil {
 		return
 	}
+	if selection, ok := value.(presentation.SettingsAppSelection); ok && path == presentation.SourceAppModePath {
+		s.applySourceAppMode(selection)
+		return
+	}
 	// Update locally first: an appearance change rebuilds the window scope, which
 	// can drop a scope-bound completion post and leave the field showing the old value.
 	s.values.Update(func(v presentation.SettingsValues) presentation.SettingsValues {
 		return applySettingValue(v, path, value)
 	})
+	s.applyRemote(path, value, func() {
+		s.replaceValues(s.model.Load())
+	})
+}
+
+// applySourceAppMode updates one row's mode signal and applies it without
+// touching the settings values signal, so the rest of the source-app list is
+// not rebuilt.
+func (s *settingsState) applySourceAppMode(selection presentation.SettingsAppSelection) {
+	mode := s.appModeSignal(selection.ID, selection.Mode)
+	previous := mode.Get()
+	mode.Set(selection.Mode)
+	s.applyRemote(presentation.SourceAppModePath, selection, func() {
+		s.restoreSourceAppMode(selection.ID, previous)
+	})
+}
+
+func (s *settingsState) applyRemote(path string, value any, rollback func()) {
 	go func() {
 		err := s.model.Apply(path, value)
 		s.post(func() {
 			if err != nil {
 				slog.Error("apply desktop setting", "module", "desktopui.settings", "setting", path, "error", err)
 				s.notices.notify(settingsApplyNoticeID, noticeFailure, i18n.T(i18n.NoticeSettingsFailed), err.Error())
-				s.values.Set(s.model.Load())
+				rollback()
 				return
 			}
 			s.notices.dismiss(settingsApplyNoticeID)
 		})
 	}()
+}
+
+// appModeSignal is the live rule mode shared by one app's row and apply path.
+func (s *settingsState) appModeSignal(appID string, fallback sourceapp.Mode) *core.Signal[sourceapp.Mode] {
+	if signal, ok := s.appModes[appID]; ok {
+		return signal
+	}
+	signal := core.NewSignal(s.scope, fallback)
+	s.appModes[appID] = signal
+	return signal
+}
+
+// replaceValues reloads the settings values and resynchronizes every source
+// app's rule signal with the reloaded modes.
+func (s *settingsState) replaceValues(values presentation.SettingsValues) {
+	seen := make(map[string]struct{}, len(values.Apps))
+	for _, app := range values.Apps {
+		seen[app.ID] = struct{}{}
+		s.appModeSignal(app.ID, app.Mode).Set(app.Mode)
+	}
+	for id := range s.appModes {
+		if _, ok := seen[id]; !ok {
+			delete(s.appModes, id)
+		}
+	}
+	s.values.Set(values)
+}
+
+func (s *settingsState) restoreSourceAppMode(appID string, fallback sourceapp.Mode) {
+	mode := fallback
+	for _, app := range s.model.Load().Apps {
+		if app.ID == appID {
+			mode = app.Mode
+			break
+		}
+	}
+	if signal, ok := s.appModes[appID]; ok {
+		signal.Set(mode)
+	}
 }
 
 func applySettingValue(v presentation.SettingsValues, path string, value any) presentation.SettingsValues {
@@ -220,15 +287,6 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if s, ok := value.(string); ok {
 			v.OpenPreferenceShortcut = s
 		}
-	case presentation.SourceAppModePath:
-		if selection, ok := value.(presentation.SettingsAppSelection); ok {
-			for i := range v.Apps {
-				if v.Apps[i].ID == selection.ID {
-					v.Apps[i].Mode = selection.Mode
-					break
-				}
-			}
-		}
 	}
 	if event, command, ok := presentation.SoundCommand(path); ok {
 		return applySoundSettingValue(v, event, command, value)
@@ -244,7 +302,7 @@ func (s *settingsState) refresh() {
 	}
 	go func() {
 		values := s.model.Load()
-		s.post(func() { s.values.Set(values) })
+		s.post(func() { s.replaceValues(values) })
 	}()
 }
 

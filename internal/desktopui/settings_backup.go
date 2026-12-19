@@ -226,7 +226,7 @@ func (s *settingsState) runBackupImport(path, password, action string) {
 				return
 			}
 			if s.model != nil {
-				s.values.Set(s.model.Load())
+				s.replaceValues(s.model.Load())
 			}
 			s.showBackupNotice(backupImportNotice(result))
 		})

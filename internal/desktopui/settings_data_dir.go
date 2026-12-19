@@ -96,7 +96,7 @@ func (s *settingsState) runDataDirAction(loadingKey, failureKey, successKey i18n
 				return
 			}
 			values := s.model.Load()
-			s.values.Set(values)
+			s.replaceValues(values)
 			s.notices.notify(settingsDataDirNoticeID, noticeSuccess, i18n.T(successKey), values.DataDir)
 		})
 	}()

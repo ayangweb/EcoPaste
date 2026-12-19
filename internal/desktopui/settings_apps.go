@@ -86,14 +86,7 @@ func sourceAppRow(
 	dark bool,
 	disabled func() bool,
 ) core.Node {
-	mode := func() sourceapp.Mode {
-		for _, current := range state.values.Get().Apps {
-			if current.ID == app.ID {
-				return current.Mode
-			}
-		}
-		return app.Mode
-	}
+	mode := state.appModeSignal(app.ID, app.Mode).Get
 	summary := func() string {
 		i18n.Watch(cx)
 		text, _ := settingsAppModeText(mode())
