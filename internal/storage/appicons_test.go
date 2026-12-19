@@ -66,6 +66,14 @@ func TestAppIconStoreRejectsTraversal(t *testing.T) {
 	if store.Exists("../outside.png") {
 		t.Error("traversal path should not exist")
 	}
+	for _, name := range []string{".", ".."} {
+		if path := store.Path(name); path != "" {
+			t.Errorf("path(%q) = %q, want rejected", name, path)
+		}
+		if store.ExistingPath(name) != "" {
+			t.Errorf("existing path(%q) should be empty", name)
+		}
+	}
 }
 
 func TestDownscalePNG(t *testing.T) {
