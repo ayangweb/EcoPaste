@@ -408,63 +408,65 @@ func previewRichText(value presentation.HistoryPreview, dark bool, colors ui.Col
 }
 
 func previewImage(cx *core.Scope, state *panelState, path string) core.Node {
-	maxWidth, maxHeight := float64(previewImageMaxWidth), float64(previewImageMaxHeight)
-	if viewport := state.previewViewport.Get(); viewport.Width > 0 && viewport.Height > 0 {
-		maxWidth = math.Min(maxWidth, float64(viewport.Width))
-		maxHeight = float64(viewport.Height)
-	}
-	width, height := previewImageDisplaySize(maxWidth, maxWidth/1.5, maxWidth, maxHeight)
-	loaded := state.previewImage.Get()
-	if loaded.Path == path && loaded.Width > 0 && loaded.Height > 0 {
-		width, height = previewImageDisplaySize(
-			float64(loaded.Width), float64(loaded.Height), maxWidth, maxHeight,
-		)
-	}
-	return core.View{
-		TestID: "history-preview-image-viewport",
-		Style: core.Style{
-			FlexGrow:       1,
-			Width:          core.Pct(100),
-			MinHeight:      core.Pt(0),
-			AlignItems:     core.AlignCenter,
-			JustifyContent: core.JustifyCenter,
-		},
-		OnLayout: func(bounds core.Bounds) { state.reportPreviewViewport(bounds.Size) },
-		Children: []core.Node{core.View{
-			TestID: "history-preview-image-box",
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		maxWidth, maxHeight := float64(previewImageMaxWidth), float64(previewImageMaxHeight)
+		if viewport := state.previewViewport.Get(); viewport.Width > 0 && viewport.Height > 0 {
+			maxWidth = math.Min(maxWidth, float64(viewport.Width))
+			maxHeight = float64(viewport.Height)
+		}
+		width, height := previewImageDisplaySize(maxWidth, maxWidth/1.5, maxWidth, maxHeight)
+		loaded := state.previewImage.Get()
+		if loaded.Path == path && loaded.Width > 0 && loaded.Height > 0 {
+			width, height = previewImageDisplaySize(
+				float64(loaded.Width), float64(loaded.Height), maxWidth, maxHeight,
+			)
+		}
+		return core.View{
+			TestID: "history-preview-image-viewport",
 			Style: core.Style{
-				Width:      core.Pt(core.Points(width)),
-				Height:     core.Pt(core.Points(height)),
-				FlexShrink: core.NoShrink,
+				FlexGrow:       1,
+				Width:          core.Pct(100),
+				MinHeight:      core.Pt(0),
+				AlignItems:     core.AlignCenter,
+				JustifyContent: core.JustifyCenter,
 			},
-			Children: []core.Node{ui.Image{
-				Source:      core.ImageSource{URI: fileURI(path)},
-				ResizeMode:  core.Contain,
-				AspectRatio: float32(width / height),
-				TestID:      "history-preview-image",
-				OnLoad: func(pixels core.Size) {
-					if pixels.Width <= 0 || pixels.Height <= 0 {
-						return
-					}
-					dimensions := previewImageDimensions{
-						Path:   path,
-						Width:  int(math.Round(float64(pixels.Width))),
-						Height: int(math.Round(float64(pixels.Height))),
-					}
-					if state.previewImage.Get() != dimensions {
-						state.previewImage.Set(dimensions)
-					}
-				},
+			OnLayout: func(bounds core.Bounds) { state.reportPreviewViewport(bounds.Size) },
+			Children: []core.Node{core.View{
+				TestID: "history-preview-image-box",
 				Style: core.Style{
-					Width:        core.Pct(100),
-					Height:       core.Pct(100),
-					CornerRadius: previewImageRadius,
-					BorderCurve:  core.BorderCurveContinuous,
+					Width:      core.Pt(core.Points(width)),
+					Height:     core.Pt(core.Points(height)),
+					FlexShrink: core.NoShrink,
 				},
-				Placeholder: trimmedTile(kubai.Image, orangeTint, cx.Env().Dark(), 44),
+				Children: []core.Node{ui.Image{
+					Source:      core.ImageSource{URI: fileURI(path)},
+					ResizeMode:  core.Contain,
+					AspectRatio: float32(width / height),
+					TestID:      "history-preview-image",
+					OnLoad: func(pixels core.Size) {
+						if pixels.Width <= 0 || pixels.Height <= 0 {
+							return
+						}
+						dimensions := previewImageDimensions{
+							Path:   path,
+							Width:  int(math.Round(float64(pixels.Width))),
+							Height: int(math.Round(float64(pixels.Height))),
+						}
+						if state.previewImage.Get() != dimensions {
+							state.previewImage.Set(dimensions)
+						}
+					},
+					Style: core.Style{
+						Width:        core.Pct(100),
+						Height:       core.Pct(100),
+						CornerRadius: previewImageRadius,
+						BorderCurve:  core.BorderCurveContinuous,
+					},
+					Placeholder: trimmedTile(kubai.Image, orangeTint, cx.Env().Dark(), 44),
+				}},
 			}},
-		}},
-	}
+		}
+	})
 }
 
 // reportPreviewViewport lets an image preview scale to the current body area
