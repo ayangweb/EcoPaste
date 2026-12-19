@@ -5,6 +5,7 @@ package windows
 import (
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -15,6 +16,10 @@ var (
 	openProcess               = kernel32.NewProc("OpenProcess")
 	closeHandle               = kernel32.NewProc("CloseHandle")
 	queryFullProcessImageName = kernel32.NewProc("QueryFullProcessImageNameW")
+
+	processPathBuffers = sync.Pool{New: func() any {
+		return make([]uint16, syscall.MAX_LONG_PATH)
+	}}
 )
 
 const processQueryLimitedInformation = 0x1000
@@ -45,7 +50,8 @@ func processImagePath(pid uint32) string {
 		return ""
 	}
 	defer closeHandle.Call(handle)
-	buf := make([]uint16, syscall.MAX_LONG_PATH)
+	buf := processPathBuffers.Get().([]uint16)
+	defer processPathBuffers.Put(buf)
 	size := uint32(len(buf))
 	if ok, _, _ := queryFullProcessImageName.Call(handle, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size))); ok == 0 || size == 0 {
 		return ""

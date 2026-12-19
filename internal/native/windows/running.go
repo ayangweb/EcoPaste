@@ -28,6 +28,7 @@ var (
 	runningAppsMu      sync.Mutex
 	runningAppsWindows []AppInfo
 	runningAppsSeen    map[string]struct{}
+	runningAppsPids    map[uint32]struct{}
 )
 
 // RunningApps lists applications that currently own a visible, titled
@@ -36,19 +37,31 @@ func RunningApps() []AppInfo {
 	runningAppsMu.Lock()
 	runningAppsWindows = runningAppsWindows[:0]
 	runningAppsSeen = make(map[string]struct{})
+	runningAppsPids = make(map[uint32]struct{})
 	enumWindows.Call(enumWindowsCallback, 0)
 	out := append([]AppInfo(nil), runningAppsWindows...)
 	runningAppsSeen = nil
+	runningAppsPids = nil
 	runningAppsMu.Unlock()
 
-	sort.SliceStable(out, func(i, j int) bool {
-		left := strings.ToLower(out[i].Name)
-		right := strings.ToLower(out[j].Name)
-		if left == right {
-			return strings.ToLower(out[i].ID) < strings.ToLower(out[j].ID)
+	type keyedApp struct {
+		AppInfo
+		nameKey string
+		idKey   string
+	}
+	keyed := make([]keyedApp, len(out))
+	for i, app := range out {
+		keyed[i] = keyedApp{AppInfo: app, nameKey: strings.ToLower(app.Name), idKey: strings.ToLower(app.ID)}
+	}
+	sort.SliceStable(keyed, func(i, j int) bool {
+		if keyed[i].nameKey == keyed[j].nameKey {
+			return keyed[i].idKey < keyed[j].idKey
 		}
-		return left < right
+		return keyed[i].nameKey < keyed[j].nameKey
 	})
+	for i := range keyed {
+		out[i] = keyed[i].AppInfo
+	}
 	return out
 }
 
@@ -65,6 +78,13 @@ func collectRunningAppWindow(hwnd, _ uintptr) uintptr {
 	}
 	var pid uint32
 	getWindowThreadProcessID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if pid == 0 {
+		return 1
+	}
+	if _, seen := runningAppsPids[pid]; seen {
+		return 1
+	}
+	runningAppsPids[pid] = struct{}{}
 	path := processImagePath(pid)
 	if path == "" {
 		return 1
