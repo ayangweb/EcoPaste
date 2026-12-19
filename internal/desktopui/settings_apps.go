@@ -3,6 +3,7 @@ package desktopui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -12,6 +13,20 @@ import (
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
+)
+
+const sourceAppSelectWidth core.Points = 160
+
+// The rule popover keeps ui.Popover's surface and motion while its trigger is
+// the native Select field rather than ui.Popover's Button.
+var (
+	sourceAppPopoverMotion = core.Transition{
+		Duration:   140 * time.Millisecond,
+		Easing:     core.EaseOut,
+		Properties: core.TransitionOpacity | core.TransitionTransform,
+	}
+	sourceAppPopoverStarting = core.Style{Opacity: core.Alpha(0), Transform: core.Transform{Scale: 0.96}}
+	sourceAppPopoverEnding   = core.Style{Opacity: core.Alpha(0)}
 )
 
 var settingsAppRules = [...]struct {
@@ -139,7 +154,7 @@ func sourceAppRow(
 		TestID:  "settings-app-row-" + fmt.Sprint(index),
 		Leading: sourceAppIcon(cx, app, dark),
 		Title:   app.Name,
-		Control: ui.Popover{
+		Control: base.Popover{
 			Open: func() bool { return state.appRulesOpen.Get() == app.ID },
 			OnOpenChange: func(open bool, _ base.Reason) {
 				if open {
@@ -150,21 +165,44 @@ func sourceAppRow(
 					state.appRulesOpen.Set("")
 				}
 			},
-			Trigger: ui.Button{
-				TextFunc: summary,
-				LabelFunc: func() string {
-					return i18n.Tf(i18n.SettingsAppModeA11y, app.Name)
+			Trigger: core.View{
+				Style:                       core.Style{Width: core.Pt(sourceAppSelectWidth)},
+				PointerEvents:               core.PointerEventsNone,
+				AccessibilityElementsHidden: func() bool { return true },
+				Children: []core.Node{
+					ui.Select[string]{
+						Options: []ui.Option[string]{{
+							Value:     app.ID,
+							LabelFunc: summary,
+						}},
+						Value:     func() string { return app.ID },
+						LabelFunc: label,
+						Disabled:  func() bool { return true },
+						TestID:    fmt.Sprintf("settings-app-select-%d", index),
+						Style:     core.Style{Width: core.Pt(sourceAppSelectWidth)},
+					},
 				},
-				Variant: ui.ButtonSecondary,
-				Size:    ui.SizeSmall,
-				Style:   core.Style{MinWidth: core.Pt(80), FontSize: 12, CornerRadius: ui.RadiusFull},
 			},
 			Placement: core.PlaceBottom,
 			Align:     core.AlignEnd,
+			Offset:    4,
+			Margin:    8,
 			LabelFunc: label,
 			TestID:    fmt.Sprintf("settings-app-rules-%d", index),
-			Style:     core.Style{Width: core.Pt(286), Padding: core.All(12), Gap: 2},
-			Children:  rules,
+			Style:     core.Style{Width: core.Pt(sourceAppSelectWidth)},
+			StyleFunc: func() core.Style { return core.Style{FocusVisible: ui.FocusRing(cx, 2)} },
+			PopupStyle: core.Style{
+				Padding: core.All(12), Gap: 8, MinWidth: core.Pt(200), MaxWidth: core.Pt(360),
+				Transition: sourceAppPopoverMotion,
+			},
+			PopupStyleFunc: func() core.Style {
+				return ui.FinOf(cx).Menu().Over(core.Style{
+					CornerRadius: ui.RadiusCard, BorderWidth: 1, Color: ui.ColorsOf(cx).Text(),
+				}).Merge(core.Style{Width: core.Pt(286), Padding: core.All(12), Gap: 2})
+			},
+			StartingStyle: sourceAppPopoverStarting,
+			EndingStyle:   sourceAppPopoverEnding,
+			Children:      rules,
 		},
 	}
 }

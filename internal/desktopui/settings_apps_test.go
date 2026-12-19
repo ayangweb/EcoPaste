@@ -9,6 +9,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 )
 
 func waitRuleCheckbox(t *testing.T, app *nsgotest.App, id string, checked, disabled bool) {
@@ -60,7 +61,25 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 	app.WaitFor("text:Terminal", 2*time.Second)
 	assertNoIconBackdrop(t, app.WaitFor(`id:settings-source-icon-C:\Apps\Notepad.exe`, 2*time.Second))
 
+	trigger := app.WaitFor("id:settings-app-rules-0", 2*time.Second)
+	if trigger.Props.Role != core.RoleButton || trigger.Props.Expanded {
+		t.Fatalf("rule trigger role/expanded = %v/%v, want button/collapsed", trigger.Props.Role, trigger.Props.Expanded)
+	}
+	field := app.WaitFor("id:settings-app-select-0", 2*time.Second)
+	if field.Props.Role != core.RoleCombobox {
+		t.Fatalf("rule select role = %v, want combobox", field.Props.Role)
+	}
+	if got, want := float64(field.Frame.Size.Height), float64(ui.SizeDefault.Height()); got != want {
+		t.Fatalf("rule select height = %v, want native %v", got, want)
+	}
+	if !app.Exists("id:settings-app-select-0 >> text:" + i18n.T(i18n.SettingsAppModeBlockCapture)) {
+		t.Fatal("rule select field does not show the current rule summary")
+	}
+
 	app.Press("id:settings-app-rules-0")
+	if !app.Find("id:settings-app-rules-0").Props.Expanded {
+		t.Fatal("pressing the select trigger did not expand the rule panel")
+	}
 	waitRuleCheckbox(t, app, "settings-app-rule-0-blockCapture", true, false)
 	waitRuleCheckbox(t, app, "settings-app-rule-0-copyPlain", false, true)
 	waitRuleCheckbox(t, app, "settings-app-rule-0-skipSensitive", false, true)
