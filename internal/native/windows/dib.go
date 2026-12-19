@@ -7,9 +7,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"image"
-	"image/color"
 	"image/png"
 	"math/bits"
+	"sync"
 )
 
 const (
@@ -40,8 +40,10 @@ func dibToPNG(data []byte) ([]byte, error) {
 	if width <= 0 || height <= 0 {
 		return nil, errors.New("dib: invalid dimensions")
 	}
-	if !((compression == biRGB && (bitCount == 24 || bitCount == 32)) ||
-		((compression == biBitfields || compression == biAlphaBits) && bitCount == 32)) {
+	switch {
+	case compression == biRGB && (bitCount == 24 || bitCount == 32):
+	case (compression == biBitfields || compression == biAlphaBits) && bitCount == 32:
+	default:
 		return nil, errors.New("dib: unsupported pixel format")
 	}
 
@@ -58,7 +60,7 @@ func dibToPNG(data []byte) ([]byte, error) {
 	var redMask, greenMask, blueMask, alphaMask uint32
 	if compression == biBitfields || compression == biAlphaBits {
 		redMask, greenMask, blueMask = mask(0), mask(4), mask(8)
-		if headerSize >= 56 || headerSize >= 108 {
+		if headerSize >= 56 {
 			alphaMask = mask(12)
 		}
 	}
@@ -87,30 +89,46 @@ func dibToPNG(data []byte) ([]byte, error) {
 			srcY = height - 1 - y
 		}
 		row := data[pixelOffset+srcY*stride : pixelOffset+srcY*stride+stride]
-		for x := 0; x < width; x++ {
-			var r, g, b, a uint8
-			switch {
-			case bitCount == 24:
-				off := x * 3
-				b, g, r, a = row[off], row[off+1], row[off+2], 255
-			case compression == biRGB:
+		dst := img.Pix[y*img.Stride : y*img.Stride+width*4]
+		switch {
+		case bitCount == 24:
+			for x := 0; x < width; x++ {
+				src, dstOff := x*3, x*4
+				dst[dstOff] = row[src+2]
+				dst[dstOff+1] = row[src+1]
+				dst[dstOff+2] = row[src]
+				dst[dstOff+3] = 255
+			}
+		case compression == biRGB:
+			for x := 0; x < width; x++ {
 				off := x * 4
-				b, g, r, a = row[off], row[off+1], row[off+2], row[off+3]
+				b, g, r, a := row[off], row[off+1], row[off+2], row[off+3]
+				dst[off] = r
+				dst[off+1] = g
+				dst[off+2] = b
+				dst[off+3] = a
 				if a != 0 {
 					allAlphaZero = false
 				}
-			default:
-				value := binary.LittleEndian.Uint32(row[x*4 : x*4+4])
-				r = extractChannel(value, redMask)
-				g = extractChannel(value, greenMask)
-				b = extractChannel(value, blueMask)
-				if alphaMask != 0 {
-					a = extractChannel(value, alphaMask)
+			}
+		default:
+			red := newChannelExtractor(redMask)
+			green := newChannelExtractor(greenMask)
+			blue := newChannelExtractor(blueMask)
+			alpha := newChannelExtractor(alphaMask)
+			hasAlpha := alphaMask != 0
+			for x := 0; x < width; x++ {
+				off := x * 4
+				value := binary.LittleEndian.Uint32(row[off : off+4])
+				dst[off] = red.extract(value)
+				dst[off+1] = green.extract(value)
+				dst[off+2] = blue.extract(value)
+				if hasAlpha {
+					dst[off+3] = alpha.extract(value)
 				} else {
-					a = 255
+					dst[off+3] = 255
 				}
 			}
-			img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: a})
 		}
 	}
 	if allAlphaZero {
@@ -125,17 +143,49 @@ func dibToPNG(data []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-func extractChannel(value, mask uint32) uint8 {
+// channelExtractor extracts one masked channel from a 32-bit DIB pixel with
+// its shift and range precomputed once per image instead of per pixel.
+type channelExtractor struct {
+	shift uint
+	max   uint32
+}
+
+func newChannelExtractor(mask uint32) channelExtractor {
 	if mask == 0 {
+		return channelExtractor{}
+	}
+	shift := uint(bits.TrailingZeros32(mask))
+	return channelExtractor{shift: shift, max: mask >> shift}
+}
+
+func (c channelExtractor) extract(value uint32) uint8 {
+	if c.max == 0 {
 		return 0
 	}
-	shift := bits.TrailingZeros32(mask)
-	maxValue := mask >> shift
-	if maxValue == 0 {
-		return 0
+	v := (value >> c.shift) & c.max
+	if c.max == 0xff {
+		return uint8(v)
 	}
-	v := (value >> shift) & maxValue
-	return uint8((v*255 + maxValue/2) / maxValue)
+	return uint8((v*255 + c.max/2) / c.max)
+}
+
+var (
+	premultipliedOnce  sync.Once
+	premultipliedTable [256 * 256]uint8
+)
+
+func initPremultipliedTable() {
+	premultipliedOnce.Do(func() {
+		for alpha := 0; alpha < 256; alpha++ {
+			for channel := 0; channel < 256; channel++ {
+				value := uint32(channel)
+				value |= value << 8
+				value *= uint32(alpha)
+				value /= 0xff
+				premultipliedTable[alpha<<8|channel] = uint8(value >> 8)
+			}
+		}
+	})
 }
 
 // pngToDIB encodes PNG as a 32-bit BI_RGB clipboard DIB.
@@ -160,14 +210,67 @@ func pngToDIB(data []byte) ([]byte, error) {
 	binary.LittleEndian.PutUint32(header[20:24], uint32(stride*height))
 	pixels := make([]byte, stride*height)
 	for y := 0; y < height; y++ {
-		dstRow := pixels[(height-1-y)*stride : (height-1-y)*stride+stride]
-		for x := 0; x < width; x++ {
-			r, g, b, a := src.At(bounds.Min.X+x, bounds.Min.Y+y).RGBA()
-			off := x * 4
-			dstRow[off] = uint8(b >> 8)
-			dstRow[off+1] = uint8(g >> 8)
-			dstRow[off+2] = uint8(r >> 8)
-			dstRow[off+3] = uint8(a >> 8)
+		dst := pixels[(height-1-y)*stride : (height-1-y)*stride+stride]
+		switch img := src.(type) {
+		case *image.NRGBA:
+			initPremultipliedTable()
+			offset := img.PixOffset(bounds.Min.X, bounds.Min.Y+y)
+			for x := 0; x < width; x++ {
+				px := img.Pix[offset+x*4 : offset+x*4+4]
+				alphaRow := int(px[3]) << 8
+				dstOff := x * 4
+				dst[dstOff] = premultipliedTable[alphaRow|int(px[2])]
+				dst[dstOff+1] = premultipliedTable[alphaRow|int(px[1])]
+				dst[dstOff+2] = premultipliedTable[alphaRow|int(px[0])]
+				dst[dstOff+3] = px[3]
+			}
+		case *image.RGBA:
+			offset := img.PixOffset(bounds.Min.X, bounds.Min.Y+y)
+			row := img.Pix[offset : offset+width*4]
+			for x := 0; x < width; x++ {
+				px := row[x*4 : x*4+4]
+				dstOff := x * 4
+				dst[dstOff] = px[2]
+				dst[dstOff+1] = px[1]
+				dst[dstOff+2] = px[0]
+				dst[dstOff+3] = px[3]
+			}
+		case *image.Gray:
+			offset := img.PixOffset(bounds.Min.X, bounds.Min.Y+y)
+			row := img.Pix[offset : offset+width]
+			for x := 0; x < width; x++ {
+				value := row[x]
+				dstOff := x * 4
+				dst[dstOff] = value
+				dst[dstOff+1] = value
+				dst[dstOff+2] = value
+				dst[dstOff+3] = 255
+			}
+		case *image.Paletted:
+			palette := make([][4]uint8, len(img.Palette))
+			for i, entry := range img.Palette {
+				r, g, b, a := entry.RGBA()
+				palette[i] = [4]uint8{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(a >> 8)}
+			}
+			offset := img.PixOffset(bounds.Min.X, bounds.Min.Y+y)
+			row := img.Pix[offset : offset+width]
+			for x := 0; x < width; x++ {
+				c := palette[row[x]]
+				dstOff := x * 4
+				dst[dstOff] = c[2]
+				dst[dstOff+1] = c[1]
+				dst[dstOff+2] = c[0]
+				dst[dstOff+3] = c[3]
+			}
+		default:
+			for x := 0; x < width; x++ {
+				r, g, b, a := src.At(bounds.Min.X+x, bounds.Min.Y+y).RGBA()
+				dstOff := x * 4
+				dst[dstOff] = uint8(b >> 8)
+				dst[dstOff+1] = uint8(g >> 8)
+				dst[dstOff+2] = uint8(r >> 8)
+				dst[dstOff+3] = uint8(a >> 8)
+			}
 		}
 	}
 	return append(header, pixels...), nil
