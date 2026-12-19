@@ -390,10 +390,12 @@ func (p *PanelFocus) startHookThread() error {
 		unhookWindowsHookExPanel.Call(mouseHook)
 		close(p.hookDone)
 	}()
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
 	select {
 	case err := <-ready:
 		return err
-	case <-time.After(2 * time.Second):
+	case <-timer.C:
 		return errors.New("panel input hook thread did not start")
 	}
 }
