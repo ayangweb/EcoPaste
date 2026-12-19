@@ -268,14 +268,15 @@ func keyboardHookProc(nCode, wParam, lParam uintptr) uintptr {
 		return nextHook(nCode, wParam, lParam)
 	}
 	if !ctrlDown && !altDown && forwardsKeyAsChar(keyboard.vkCode) {
-		if isTextCandidateKey(keyboard.vkCode) && p.needsRealTextInput() {
+		layout, cjk := p.foregroundLayout()
+		if isTextCandidateKey(keyboard.vkCode) && p.needsRealTextInput(cjk) {
 			if p.activateForText(keyboard) {
 				return 1
 			}
 		}
-		chars, status := p.translateKey(keyboard)
+		chars, count, status := p.translateKey(keyboard, layout)
 		if status == panelCharText {
-			for _, char := range chars {
+			for _, char := range chars[:count] {
 				postMessagePanel.Call(p.hwnd, wmChar, uintptr(char), 1)
 			}
 			p.forwarded[keyboard.vkCode] = panelForward{kind: panelForwardChar}
@@ -416,8 +417,7 @@ func imeOpenStatus(hwnd uintptr) (open bool, ok bool) {
 	return result != 0, true
 }
 
-func (p *PanelFocus) needsRealTextInput() bool {
-	_, cjk := p.foregroundLayout()
+func (p *PanelFocus) needsRealTextInput(cjk bool) bool {
 	if !cjk {
 		return false
 	}
@@ -433,8 +433,7 @@ func (p *PanelFocus) needsRealTextInput() bool {
 	return true
 }
 
-func (p *PanelFocus) translateKey(keyboard *kbdLLHookStruct) ([]uint16, int) {
-	layout, _ := p.foregroundLayout()
+func (p *PanelFocus) translateKey(keyboard *kbdLLHookStruct, layout uintptr) ([8]uint16, int, int) {
 	var state [256]byte
 	if p.mods&panelModShift != 0 {
 		state[0x10] |= 0x80
@@ -459,7 +458,7 @@ func (p *PanelFocus) translateKey(keyboard *kbdLLHookStruct) ([]uint16, int) {
 	}
 	vk := effectiveKeyVK(keyboard)
 	if vk == 0 {
-		return nil, panelCharNone
+		return [8]uint16{}, 0, panelCharNone
 	}
 	var buffer [8]uint16
 	count, _, _ := toUnicodeExPanel.Call(
@@ -470,19 +469,17 @@ func (p *PanelFocus) translateKey(keyboard *kbdLLHookStruct) ([]uint16, int) {
 	)
 	n := int32(count)
 	if n < 0 {
-		return nil, panelCharDead
+		return [8]uint16{}, 0, panelCharDead
 	}
 	if n == 0 {
-		return nil, panelCharNone
+		return [8]uint16{}, 0, panelCharNone
 	}
-	chars := make([]uint16, 0, n)
 	for _, char := range buffer[:n] {
 		if char < 0x20 || char == 0x7F {
-			return nil, panelCharNone
+			return [8]uint16{}, 0, panelCharNone
 		}
-		chars = append(chars, char)
 	}
-	return chars, panelCharText
+	return buffer, int(n), panelCharText
 }
 
 func (p *PanelFocus) postPanelKey(down bool, vk, scan uint32, extended, repeated, alt bool) {
