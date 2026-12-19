@@ -120,6 +120,13 @@ func (m *highlightMatcher) rangesInRunes(runes []rune) [][2]int {
 	for i, character := range runes {
 		lower[i] = unicode.ToLower(character)
 	}
+	if len(m.tokens) == 1 {
+		token := m.tokens[0]
+		if len(token.runes) > len(lower) {
+			return nil
+		}
+		return singleTokenRanges(lower, token.runes, token.prefix)
+	}
 	matched := make([]bool, len(runes))
 	for _, token := range m.tokens {
 		if len(token.runes) > len(lower) {
@@ -140,6 +147,35 @@ func (m *highlightMatcher) rangesInRunes(runes []rune) [][2]int {
 		}
 		ranges = append(ranges, [2]int{start, end})
 		start = end
+	}
+	return ranges
+}
+
+// singleTokenRanges finds and merges overlapping matches without allocating a
+// per-rune boolean mask, covering the common one-keyword search path.
+func singleTokenRanges(text, needle []rune, prefix []int) [][2]int {
+	var ranges [][2]int
+	length := 0
+	for i, character := range text {
+		for length > 0 && character != needle[length] {
+			length = prefix[length-1]
+		}
+		if character == needle[length] {
+			length++
+		}
+		if length != len(needle) {
+			continue
+		}
+		end := i + 1
+		start := end - length
+		if count := len(ranges); count > 0 && start <= ranges[count-1][1] {
+			if end > ranges[count-1][1] {
+				ranges[count-1][1] = end
+			}
+		} else {
+			ranges = append(ranges, [2]int{start, end})
+		}
+		length = prefix[length-1]
 	}
 	return ranges
 }
