@@ -67,7 +67,10 @@ type fakeHistory struct {
 	openSet      bool
 }
 
-func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
+func (f *fakeHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
+	if err := ctx.Err(); err != nil {
+		return presentation.HistoryPage{}, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.queries = append(f.queries, query)
@@ -100,7 +103,10 @@ func (f *fakeHistory) List(_ context.Context, query presentation.HistoryQuery) (
 	return presentation.HistoryPage{Items: items[start:end], Total: int64(total), HasMore: end < total}, nil
 }
 
-func (f *fakeHistory) Preview(_ context.Context, id string) (presentation.HistoryPreview, error) {
+func (f *fakeHistory) Preview(ctx context.Context, id string) (presentation.HistoryPreview, error) {
+	if err := ctx.Err(); err != nil {
+		return presentation.HistoryPreview{}, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.previewedID = id
@@ -235,7 +241,10 @@ func (f *fakeHistory) Clear(_ context.Context, all bool) error {
 	return nil
 }
 
-func (f *fakeHistory) Groups(context.Context) ([]presentation.GroupOption, error) {
+func (f *fakeHistory) Groups(ctx context.Context) ([]presentation.GroupOption, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]presentation.GroupOption(nil), f.groups...), nil

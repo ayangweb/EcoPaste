@@ -37,7 +37,23 @@ func TestPanelEmptyStateMatchesMacOS(t *testing.T) {
 		t.Fatalf("title-detail gap = %.1f, want 4", gap)
 	}
 
-	overlay := app.WaitFor("id:panel-empty-overlay", 2*time.Second)
+	app.WaitUntil(2*time.Second, func() bool {
+		overlay := app.Find("id:panel-empty-overlay")
+		icon := app.Find("id:panel-empty-icon")
+		detail := app.Find("text:" + i18n.T(i18n.PanelEmptyDetail))
+		if overlay == nil || icon == nil || detail == nil {
+			return false
+		}
+		iconBox := boundsWithin(icon, overlay)
+		detailBox := boundsWithin(detail, overlay)
+		contentTop := iconBox.Origin.Y
+		contentBottom := detailBox.Origin.Y + detailBox.Size.Height
+		want := float64(overlay.Frame.Size.Height) / 2
+		return math.Abs(float64(contentTop+contentBottom)/2-want) <= 1
+	})
+	overlay := app.Find("id:panel-empty-overlay")
+	icon = app.Find("id:panel-empty-icon")
+	detail = app.Find("text:" + i18n.T(i18n.PanelEmptyDetail))
 	iconBox := boundsWithin(icon, overlay)
 	detailBox := boundsWithin(detail, overlay)
 	contentTop := iconBox.Origin.Y

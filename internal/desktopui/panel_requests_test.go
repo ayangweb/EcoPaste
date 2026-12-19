@@ -147,9 +147,17 @@ func TestPanelSearchCancelsInFlightQueryAndPendingDebounce(t *testing.T) {
 	clock.Advance(searchDebounce)
 	waitChannel(t, app, history.started, "slow query to start")
 
+	history.fakeHistory.mu.Lock()
+	clearBefore := len(history.fakeHistory.queries)
+	history.fakeHistory.mu.Unlock()
 	app.Clear("id:history-search")
 	clock.Advance(searchDebounce)
 	waitChannel(t, app, history.canceled, "superseded query to be canceled")
+	app.WaitUntil(2*time.Second, func() bool {
+		history.fakeHistory.mu.Lock()
+		defer history.fakeHistory.mu.Unlock()
+		return len(history.fakeHistory.queries) > clearBefore
+	})
 	app.WaitFor("text:First clip", 2*time.Second)
 
 	history.fakeHistory.mu.Lock()

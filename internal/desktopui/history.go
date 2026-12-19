@@ -3,6 +3,7 @@ package desktopui
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -106,7 +107,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		filter:              core.NewSignal(cx, ""),
 		favoriteOnly:        core.NewSignal(cx, false),
 		groupID:             core.NewSignal(cx, ""),
-		groups:              core.NewSignalFunc(cx, []presentation.GroupOption(nil), nil),
+		groups:              core.NewSignalFunc(cx, []presentation.GroupOption(nil), slices.Equal),
 		groupPromptOpen:     core.NewSignal(cx, false),
 		groupPromptName:     core.NewSignal(cx, ""),
 		groupPromptRenameID: core.NewSignal(cx, ""),
@@ -118,7 +119,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		loading:             core.NewSignal(cx, false),
 		hasMore:             core.NewSignal(cx, false),
 		failure:             core.NewSignal(cx, ""),
-		preview:             core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
+		preview:             core.NewSignalFunc(cx, presentation.HistoryPreview{}, func(a, b presentation.HistoryPreview) bool { return a == b }),
 		selectedID:          core.NewSignal(cx, ""),
 		pendingID:           core.NewSignal(cx, ""),
 		deleteOpen:          core.NewSignal(cx, false),
