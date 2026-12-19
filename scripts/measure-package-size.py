@@ -46,10 +46,14 @@ def measure_package(root: Path, architecture: str) -> dict:
     )
     contents = app / "Contents"
     resources = contents / "Resources"
+    # NSGo v0.7.0 removes Sparkle; keep the metric at 0 so reports and
+    # baselines from Sparkle-based releases remain comparable.
     sparkle = contents / "Frameworks" / "Sparkle.framework"
-    for directory in (app, resources, sparkle):
+    for directory in (app, resources):
         if not directory.is_dir() or directory.is_symlink():
             raise ValueError(f"missing regular bundle directory: {directory}")
+    if sparkle.is_symlink() or (sparkle.exists() and not sparkle.is_dir()):
+        raise ValueError(f"invalid Sparkle framework directory: {sparkle}")
     with (contents / "Info.plist").open("rb") as source:
         executable_name = plistlib.load(source).get("CFBundleExecutable")
     if (
@@ -69,7 +73,11 @@ def measure_package(root: Path, architecture: str) -> dict:
         "dmg": str(dmg.relative_to(root)),
         "executable_bytes": executable.stat().st_size,
         "bundle_bytes": sum(size for _, size in files),
-        "sparkle_bytes": sum(size for path, size in files if path.is_relative_to(sparkle)),
+        "sparkle_bytes": (
+            sum(size for path, size in files if path.is_relative_to(sparkle))
+            if sparkle.is_dir()
+            else 0
+        ),
         "resources_bytes": sum(size for path, size in files if path.is_relative_to(resources)),
         "dmg_bytes": dmg.stat().st_size,
         "regular_file_count": len(files),

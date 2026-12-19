@@ -38,16 +38,19 @@ func runSettingsWorker(t *testing.T, app *nsgotest.App, work func() error) error
 	t.Helper()
 	done := make(chan error, 1)
 	go func() { done <- work() }()
-	var result error
-	app.WaitUntil(2*time.Second, func() bool {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
 		select {
-		case result = <-done:
-			return true
+		case result := <-done:
+			return result
 		default:
-			return false
 		}
-	})
-	return result
+		if time.Now().After(deadline) {
+			t.Fatal("settings worker did not finish")
+		}
+		app.Settle()
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // A fresh binding competes with the app's actual NSGo registration, so it

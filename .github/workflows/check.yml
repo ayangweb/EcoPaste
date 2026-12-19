@@ -28,7 +28,7 @@ jobs:
         run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
       - name: Install NSGo
-        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
 
       - name: Verify
         run: task verify

@@ -1,5 +1,7 @@
 # 02 · NSGo 能力映射与目标架构
 
+> 2026-12-18 注：下文关于 Sparkle/WinSparkle 的映射与目标是迁移前/迁移中的历史基线。NSGo v0.7.0 已移除两者并改用内置签名更新器，当前实现与密钥兼容结论见 [07](./07-nsgo-upgrade-log.md)、[25](./25-updater-signing-migration.md)。
+
 > NSGo 源码快照：`github.com/nsgo-dev/nsgo`（`oneo-me/nsgo` 的规范模块路径）。
 > 关键事实来自 `ARCHITECTURE.md`、`docs/architecture/*`、`core/`、`desktop/`、`internal/platform/macos/`。
 

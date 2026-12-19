@@ -15,7 +15,7 @@ Thanks for taking the time to improve EcoPaste. It is a native macOS clipboard m
 - macOS 13 Ventura or later.
 - Xcode Command Line Tools (`xcode-select --install`).
 - Go matching `go.mod` — currently **1.27.5 or newer**.
-- NSGo CLI pinned to the same version as `go.mod` — currently **v0.6.0**.
+- NSGo CLI pinned to the same version as `go.mod` — currently **v0.7.0**.
 - Task (go-task) — currently **v3.55.0**.
 - No CGO: every command runs with `CGO_ENABLED=0`.
 
@@ -25,7 +25,7 @@ Thanks for taking the time to improve EcoPaste. It is a native macOS clipboard m
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.6.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
 go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
 task help        # list every task
@@ -56,7 +56,7 @@ A development run uses bundle ID `com.ayangweb.eco-paste.dev` and writes only to
 | `internal/storage/` | Data roots, image and icon storage |
 | `internal/keystroke/` | Paste injection |
 | `internal/menu/`, `internal/tray/`, `internal/shortcut/` | Menus, status item, global hotkeys |
-| `internal/update/` | Sparkle update integration |
+| `internal/update/` | Built-in NSGo updater entry |
 | `internal/i18n/` | Chinese and English catalogs |
 | `internal/boundedcache/` | In-memory bounded cache |
 | `internal/logging/`, `internal/permission/` | Logging and privacy permissions |
@@ -113,7 +113,7 @@ Rules:
 - Touch every `SELECT`, `INSERT`, `UPDATE`, `bind` and test struct when a schema changes.
 - Keep the published contracts stable: `content_hash = blake3("<kind>:<content>")`, `updated_at` means last reuse (notes, favorites, pins and groups must not refresh it), image files are `<digest>.png` under `origin/<digest[:2]>/`.
 - Never log clipboard contents, passwords, tokens or private keys; sensitive-content detection and redaction must stay testable.
-- Backup passwords, the Sparkle private key and signing certificates never enter the repository, CI logs or test fixtures.
+- Backup passwords, the update signing private key (`NSGO_UPDATES_KEY`) and signing certificates never enter the repository, CI logs or test fixtures.
 
 ## Checks
 
@@ -173,7 +173,7 @@ State what you actually verified, and what you did not, in the pull request.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
    - builds Apple Silicon and Intel DMGs,
-   - signs the appcast with `NSGO_UPDATES_KEY` and generates release notes from both Changelogs,
+   - signs `nsgo-update.yaml` and the legacy Sparkle appcasts with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
    - publishes the GitHub Release with a bilingual download table for the architectures actually built.
 5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
 

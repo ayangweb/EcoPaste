@@ -4,7 +4,7 @@
 
 ## 选型结论
 
-复用项目当前固定依赖 **NSGo v0.6.0**（本文权限方案与源码链接以 v0.5.0 为审计基线）：`Scope.PermissionStatus` 无提示检测、`Scope.OpenPermissionSettings` 跳转，以及 `desktop.GuidePermission` 原生授权引导。不新增 Go 或 Swift 依赖，不替换 AppKit 设置页和历史面板。按用户明确要求，每次从应用内前往授权时，先用 macOS 自带的 `tccutil` 重置当前应用的对应权限，再进入上述 NSGo 流程。辅助功能和完全磁盘访问均不调用 `Scope.RequestPermission`；授权由用户在系统设置中完成，避免辅助功能请求接口先弹出多余的系统提示。
+复用项目当前固定依赖 **NSGo v0.7.0**（本文权限方案与源码链接以 v0.5.0 为审计基线）：`Scope.PermissionStatus` 无提示检测、`Scope.OpenPermissionSettings` 跳转，以及 `desktop.GuidePermission` 原生授权引导。不新增 Go 或 Swift 依赖，不替换 AppKit 设置页和历史面板。按用户明确要求，每次从应用内前往授权时，先用 macOS 自带的 `tccutil` 重置当前应用的对应权限，再进入上述 NSGo 流程。辅助功能和完全磁盘访问均不调用 `Scope.RequestPermission`；授权由用户在系统设置中完成，避免辅助功能请求接口先弹出多余的系统提示。
 
 NSGo 的引导已有 PermissionFlow 的 Go 实现来源：其 [NOTICE](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/NOTICE) 说明 macOS 引导移植自 MyGo permissionflow，遵循 PermissionFlow 的面板、拖拽和布局行为，且未复制 Swift 源码。项目直接复用这套实现，比再维护一份 Swift 桥接更合适。
 

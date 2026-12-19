@@ -43,7 +43,7 @@ EcoPaste lives in the menu bar and remembers what you copy — text, images, fil
 - **Preview** — Space opens a native preview popover for rich text, images and files while arrow keys keep navigating.
 - **Privacy** — private keys, tokens and passwords can be skipped or masked; per-app rules can block capture, copy as plain text, paste as plain text, skip sensitive content, or disable the panel shortcut; macOS password managers are blocked by default.
 - **Cleanup** — old entries are removed by age, count or storage limit, always protecting favorites and pinned entries.
-- **Settings** — theme, language, list density, copy and paste sound effects, custom data folder, launch at login, global shortcuts and Sparkle updates.
+- **Settings** — theme, language, list density, copy and paste sound effects, custom data folder, launch at login, global shortcuts and built-in signed updates.
 - **Backup** — `.ecopastebak` backups as plain ZIP or password-protected archives, restored by merge or overwrite.
 
 ## Install
