@@ -148,9 +148,7 @@ func (h *windowsHistory) SaveNote(ctx context.Context, id, value string) error {
 	value = strings.TrimSpace(value)
 	var note *string
 	if value != "" {
-		if runes := []rune(value); len(runes) > windowsNoteMaxChars {
-			value = string(runes[:windowsNoteMaxChars])
-		}
+		value = presentation.TruncateRunes(value, windowsNoteMaxChars)
 		note = &value
 	}
 	if err := h.db.SetNote(ctx, id, note); err != nil {
@@ -162,7 +160,7 @@ func (h *windowsHistory) SaveNote(ctx context.Context, id, value string) error {
 	return nil
 }
 
-const windowsNoteMaxChars = 256
+const windowsNoteMaxChars = presentation.NoteMaxChars
 
 func (h *windowsHistory) ToggleFavorite(ctx context.Context, id string) (bool, error) {
 	return h.db.ToggleFavorite(ctx, id)

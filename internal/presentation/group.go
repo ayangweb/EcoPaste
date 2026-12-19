@@ -3,6 +3,7 @@ package presentation
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 )
@@ -16,7 +17,7 @@ func NormalizeGroupName(value string) (string, error) {
 	if name == "" {
 		return "", i18n.Error(i18n.ErrorGroupNameEmpty)
 	}
-	if runes := []rune(name); len(runes) > GroupNameMaxChars {
+	if utf8.RuneCountInString(name) > GroupNameMaxChars {
 		return "", fmt.Errorf(i18n.T(i18n.ErrorGroupNameLong), GroupNameMaxChars)
 	}
 	return name, nil
