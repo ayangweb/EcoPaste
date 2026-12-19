@@ -157,6 +157,14 @@ func (s *settingsState) cancelShortcut(path string) {
 	}
 }
 
+// cancelActiveShortcut releases the global shortcut suspension when the
+// settings page or window stops owning the recording session.
+func (s *settingsState) cancelActiveShortcut() {
+	if target := s.shortcutTarget.Get(); target != "" {
+		s.cancelShortcut(target)
+	}
+}
+
 func (s *settingsState) setShortcutSuspended(suspended bool) {
 	if s.shortcutSuspended == suspended {
 		return

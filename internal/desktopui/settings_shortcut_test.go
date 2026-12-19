@@ -113,6 +113,28 @@ func waitSuspend(t *testing.T, settingsModel *shortcutTestSettings, want bool) {
 	}
 }
 
+func TestSettingsShortcutRecorderCancelsWhenWindowInactive(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	app.WaitFor("text:Alt+C", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clipboard")
+	waitSuspend(t, settingsModel, true)
+	app.SetEnvironment(panelTestEnv(core.LifecycleInactive))
+	waitSuspend(t, settingsModel, false)
+}
+
+func TestSettingsShortcutRecorderCancelsWhenTabChanges(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	app.WaitFor("text:Alt+C", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clipboard")
+	waitSuspend(t, settingsModel, true)
+	app.Press("id:settings-tab-general")
+	waitSuspend(t, settingsModel, false)
+}
+
 func TestSettingsShortcutRecorderAppliesAndClears(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)

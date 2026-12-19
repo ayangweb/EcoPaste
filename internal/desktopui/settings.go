@@ -328,6 +328,12 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			i18n.Watch(cx)
 			cx.SetTitle(i18n.T(i18n.SettingsWindowTitle))
 		})
+		cx.Effect(func() {
+			if cx.Env().Lifecycle() == core.LifecycleActive {
+				return
+			}
+			state.cancelActiveShortcut()
+		})
 		body := core.Dynamic(func(cx *core.Scope) core.Node {
 			i18n.Watch(cx)
 			values := state.values.Get()
@@ -372,6 +378,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			},
 			Children: []core.Node{
 				settingsTabBar(cx, state.tab, func(id string) {
+					state.cancelActiveShortcut()
 					if id != "about" {
 						state.notices.dismiss(settingsAboutNoticeID)
 					}
