@@ -5,6 +5,7 @@ package windows
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -20,7 +21,28 @@ func TestHTMLRoundTrip(t *testing.T) {
 		t.Fatalf("extractHTMLFragment() = %q, want %q", got, fragment)
 	}
 	if got := extractHTMLFragment([]byte("<b>raw</b>")); got != "<b>raw</b>" {
-		t.Fatalf("raw HTML = %q", got)
+		t.Fatalf("raw HTML = %q, got %q", got, "<b>raw</b>")
+	}
+}
+
+func TestExtractHTMLFragmentHeaderVariants(t *testing.T) {
+	body := "<p>document body</p>"
+	const headFormat = "sTaRtHtMl:\t%010d\r\nEnDhTmL: %010d\r\n"
+	start := len(fmt.Sprintf(headFormat, 0, 0))
+	doc := fmt.Sprintf(headFormat, start, start+len(body)) + body
+	if got := extractHTMLFragment([]byte(doc)); got != body {
+		t.Fatalf("lowercase header fragment = %q, want %q", got, body)
+	}
+
+	const fragmentFormat = "StartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n"
+	docLen := len(fmt.Sprintf(fragmentFormat, 0, 0, 0, 0)) + len(body)
+	// Invalid fragment offsets fall back to the valid full-document range.
+	doc = fmt.Sprintf(fragmentFormat, 0, docLen, 9999, 9999) + body
+	if got := extractHTMLFragment([]byte(doc)); got != doc {
+		t.Fatalf("invalid fragment fallback = %q, want full document %q", got, doc)
+	}
+	if got := extractHTMLFragment([]byte(body + "\x00\x00")); got != body {
+		t.Fatalf("NUL-trimmed fallback = %q, want %q", got, body)
 	}
 }
 

@@ -3,10 +3,7 @@
 package windows
 
 import (
-	"bytes"
 	"fmt"
-	"regexp"
-	"strconv"
 	"strings"
 )
 
@@ -32,26 +29,99 @@ func wrapHTML(fragment string) string {
 	return string(buf)
 }
 
-var htmlHeaderPattern = regexp.MustCompile(`(?i)(StartFragment|EndFragment|StartHTML|EndHTML):\s*(\d+)`)
+const (
+	htmlFieldNone = iota
+	htmlFieldStartFragment
+	htmlFieldEndFragment
+	htmlFieldStartHTML
+	htmlFieldEndHTML
+)
+
+func htmlHeaderFieldAt(raw []byte) (int, int) {
+	if len(raw) == 0 {
+		return htmlFieldNone, 0
+	}
+	switch raw[0] {
+	case 's', 'S':
+		if len(raw) >= len("StartFragment") && equalFoldASCII(raw[:len("StartFragment")], "startfragment") {
+			return htmlFieldStartFragment, len("StartFragment")
+		}
+		if len(raw) >= len("StartHTML") && equalFoldASCII(raw[:len("StartHTML")], "starthtml") {
+			return htmlFieldStartHTML, len("StartHTML")
+		}
+	case 'e', 'E':
+		if len(raw) >= len("EndFragment") && equalFoldASCII(raw[:len("EndFragment")], "endfragment") {
+			return htmlFieldEndFragment, len("EndFragment")
+		}
+		if len(raw) >= len("EndHTML") && equalFoldASCII(raw[:len("EndHTML")], "endhtml") {
+			return htmlFieldEndHTML, len("EndHTML")
+		}
+	}
+	return htmlFieldNone, 0
+}
+
+func equalFoldASCII(raw []byte, lower string) bool {
+	for i := 0; i < len(lower); i++ {
+		c := raw[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != lower[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func isHTMLHeaderSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r'
+}
 
 // extractHTMLFragment reads the fragment offsets from a CF_HTML payload,
 // falling back to the full document or raw text when offsets are unusable.
 func extractHTMLFragment(raw []byte) string {
 	var startFragment, endFragment, startHTML, endHTML int
 	var hasStartFragment, hasEndFragment, hasStartHTML, hasEndHTML bool
-	for _, match := range htmlHeaderPattern.FindAllSubmatch(raw, -1) {
-		number, err := strconv.Atoi(string(match[2]))
-		if err != nil {
+	maxInt := int(^uint(0) >> 1)
+	for i := 0; i < len(raw); i++ {
+		field, nameLen := htmlHeaderFieldAt(raw[i:])
+		if field == htmlFieldNone {
 			continue
 		}
-		switch {
-		case bytes.EqualFold(match[1], []byte("StartFragment")):
+		j := i + nameLen
+		if j >= len(raw) || raw[j] != ':' {
+			continue
+		}
+		j++
+		for j < len(raw) && isHTMLHeaderSpace(raw[j]) {
+			j++
+		}
+		start := j
+		number := 0
+		overflow := false
+		for ; j < len(raw) && raw[j] >= '0' && raw[j] <= '9'; j++ {
+			digit := int(raw[j] - '0')
+			if overflow || number > (maxInt-digit)/10 {
+				overflow = true
+				continue
+			}
+			number = number*10 + digit
+		}
+		if j == start {
+			continue
+		}
+		i = j - 1
+		if overflow {
+			continue
+		}
+		switch field {
+		case htmlFieldStartFragment:
 			startFragment, hasStartFragment = number, true
-		case bytes.EqualFold(match[1], []byte("EndFragment")):
+		case htmlFieldEndFragment:
 			endFragment, hasEndFragment = number, true
-		case bytes.EqualFold(match[1], []byte("StartHTML")):
+		case htmlFieldStartHTML:
 			startHTML, hasStartHTML = number, true
-		case bytes.EqualFold(match[1], []byte("EndHTML")):
+		case htmlFieldEndHTML:
 			endHTML, hasEndHTML = number, true
 		}
 	}
