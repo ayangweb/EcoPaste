@@ -77,7 +77,23 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 		t.Fatal("rule select field does not show the current rule summary")
 	}
 
+	theme := core.DefaultTheme()
+	app.Hover("id:settings-app-rules-0")
+	app.WaitUntil(2*time.Second, func() bool {
+		return app.Find("id:settings-app-select-state-0").Style.Background == theme.Light.SurfaceHover
+	})
+	if got := app.Find("id:settings-app-select-state-0").Style.Background; got != theme.Light.SurfaceHover {
+		t.Fatalf("hovered select background = %v, want native SurfaceHover %v", got, theme.Light.SurfaceHover)
+	}
+	app.HoverOut()
+	app.WaitUntil(2*time.Second, func() bool {
+		return app.Find("id:settings-app-select-state-0").Style.Background == 0
+	})
+
 	app.Press("id:settings-app-rules-0")
+	if layer := app.Find("id:settings-app-select-state-0"); layer.Style.BorderWidth != 1 || layer.Style.BorderColor != theme.Light.Accent {
+		t.Fatalf("open select edge = %v/%v, want accent %v", layer.Style.BorderWidth, layer.Style.BorderColor, theme.Light.Accent)
+	}
 	if !app.Find("id:settings-app-rules-0").Props.Expanded {
 		t.Fatal("pressing the select trigger did not expand the rule panel")
 	}

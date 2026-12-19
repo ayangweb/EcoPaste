@@ -27,7 +27,16 @@ var (
 	}
 	sourceAppPopoverStarting = core.Style{Opacity: core.Alpha(0), Transform: core.Transform{Scale: 0.96}}
 	sourceAppPopoverEnding   = core.Style{Opacity: core.Alpha(0)}
+	// Mirrors ui's private quick transition so the Select field's state fill
+	// and edge animate at the same pace as a native ui.Select.
+	sourceAppSelectStateMotion = core.Transition{
+		Duration:   120 * time.Millisecond,
+		Easing:     core.EaseOut,
+		Properties: core.TransitionBackground | core.TransitionBorder,
+	}
 )
+
+const sourceAppSelectGroupPrefix = "source-app-select-state-"
 
 var settingsAppRules = [...]struct {
 	mode sourceapp.Mode
@@ -143,6 +152,7 @@ func sourceAppRow(
 		Style:    core.Style{FontSize: 11, LineHeight: 15, Color: output.Muted()},
 		MaxLines: 3,
 	})
+	selectGroup := sourceAppSelectGroupPrefix + fmt.Sprint(index)
 	return ui.FormRow{
 		TestID:  "settings-app-row-" + fmt.Sprint(index),
 		Leading: sourceAppIcon(cx, app, dark),
@@ -174,6 +184,33 @@ func sourceAppRow(
 						TestID:    fmt.Sprintf("settings-app-select-%d", index),
 						Style:     core.Style{Width: core.Pt(sourceAppSelectWidth)},
 					},
+					// The inner Select cannot take hover because the popover
+					// wrapper owns the pointer, so this state layer paints
+					// the native Select colors over its resting field.
+					core.View{
+						TestID:        fmt.Sprintf("settings-app-select-state-%d", index),
+						PointerEvents: core.PointerEventsNone,
+						Style: core.Style{
+							Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0),
+							CornerRadius: ui.RadiusControl, BorderCurve: core.BorderCurveContinuous,
+							Transition: sourceAppSelectStateMotion,
+						},
+						StyleFunc: func() core.Style {
+							colors := ui.ColorsOf(cx)
+							stateStyle := core.Style{
+								GroupStyle: &core.GroupStyle{
+									Name:   selectGroup,
+									Hover:  &core.Style{Background: colors.Hover()},
+									Active: &core.Style{Background: colors.Pressed()},
+								},
+							}
+							if state.appRulesOpen.Get() == app.ID {
+								stateStyle.BorderWidth = 1
+								stateStyle.BorderColor = colors.Accent()
+							}
+							return stateStyle
+						},
+					},
 				},
 			},
 			Placement: core.PlaceBottom,
@@ -182,7 +219,7 @@ func sourceAppRow(
 			Margin:    8,
 			LabelFunc: label,
 			TestID:    fmt.Sprintf("settings-app-rules-%d", index),
-			Style:     core.Style{Width: core.Pt(sourceAppSelectWidth)},
+			Style:     core.Style{Width: core.Pt(sourceAppSelectWidth), Group: selectGroup},
 			StyleFunc: func() core.Style { return core.Style{FocusVisible: ui.FocusRing(cx, 2)} },
 			PopupStyle: core.Style{
 				Padding: core.All(12), Gap: 8, MinWidth: core.Pt(200), MaxWidth: core.Pt(360),
