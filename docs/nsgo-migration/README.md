@@ -37,6 +37,7 @@
 | [23-clipboard-sounds.md](./23-clipboard-sounds.md) | 复制与粘贴音效的触发时机、资源授权、自定义文件和验收记录 |
 | [24-file-preview-presentation.md](./24-file-preview-presentation.md) | 文件预览的图标 + 文件名展示、路径辅助信息与验证 |
 | [25-updater-signing-migration.md](./25-updater-signing-migration.md) | NSGo v0.7.0 内置更新器、自定义更新界面、签名密钥兼容、历史升级与跨平台证书核实 |
+| [26-plugin-system.md](./26-plugin-system.md) | 插件系统调研、进程外插件模型、JSON-RPC 协议、权限/配置/依赖与分阶段实施 |
 
 ## 证据来源
 

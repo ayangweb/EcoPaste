@@ -1,0 +1,164 @@
+# 插件系统：架构、协议与分阶段实施
+
+本文记录 EcoPaste 2.0 插件系统的调研结论、底层架构、通信协议、权限/配置/依赖模型与验证方式。插件系统按“先底层、再插件”的顺序推进：第一阶段（架构与核心实现）与第二阶段（自测）完成后，再依次接入微信输入法插件与图片 OCR 插件。
+
+## 1. 调研与选型
+
+在确定方案前对比了以下成熟项目的插件/扩展机制：
+
+| 项目 | 关键设计 | 借鉴点 |
+| --- | --- | --- |
+| [VS Code](https://code.visualstudio.com/api) | 扩展宿主（Extension Host）独立进程；`contributes` 声明式贡献点；`engines.vscode` 兼容声明；`activationEvents` 按需激活 | 声明式 manifest、宿主与插件分离进程、版本兼容声明 |
+| [Figma Plugins](https://www.figma.com/plugin-docs/) | `manifest.json` 的 `networkAccess.allowedDomains`（含原因说明）；插件运行在受限沙箱；API 版本号 | 显式权限声明与可审计理由、API 版本协商 |
+| [HashiCorp go-plugin](https://github.com/hashicorp/go-plugin) | 子进程 + RPC/gRPC；握手 magic cookie、协议版本、TLS、日志重定向 | 子进程生命周期、握手校验、stdio 通信、日志隔离 |
+| [Raycast Extensions](https://developers.raycast.com/) | `package.json` 声明 `commands`、`preferences`（配置 schema）、`platforms`；扩展间依赖 | 配置 schema 驱动 UI、命令声明、平台限定 |
+| Chrome 扩展 | `permissions` 清单授权，安装/更新时提示新增权限 | 权限最小化、新增权限需重新确认 |
+| [Obsidian](https://docs.obsidian.md/Plugins) | `manifest.json` 的 `minAppVersion`、版本与更新校验 | 最低宿主版本约束 |
+| LSP / [MCP](https://modelcontextprotocol.io/) | JSON-RPC over stdio、能力协商 | 简单可靠的行分隔 JSON-RPC 通信、能力（capability）协商 |
+
+结论：采用**进程外插件模型**——插件是独立可执行文件，宿主以子进程方式启动它，通过 **JSON-RPC 2.0 over stdio（NDJSON）** 通信。理由：
+
+- 进程隔离天然满足“单个插件崩溃/卡死不影响主程序”，并可跨语言实现（插件不要求用 Go 编写）。
+- stdio 通信在所有桌面平台行为一致，无需开放网络端口或处理防火墙；stderr 直接重定向到独立日志文件。
+- Go 主程序保持 `CGO_ENABLED=0`，需要 cgo 或系统框架（如 macOS Vision、OpenSSL）的插件各自独立构建。
+- 相比 WASM/脚本嵌入，进程模型对依赖、语言、系统 API 的兼容面最广，架构复杂度可控。
+
+## 2. 模块与边界
+
+```text
+pkg/pluginapi/         # 独立的插件 SDK 模块（github.com/ayangweb/EcoPaste/pkg/pluginapi）
+plugins/<id>/          # 各插件独立模块与独立二进制（后续阶段）
+internal/plugin/       # 宿主侧插件运行时：发现、生命周期、RPC、权限、配置、依赖
+internal/app/          # 仅通过 internal/plugin 的接口接入（剪贴板、通知、OCR 动作等）
+```
+
+- 插件 SDK 是独立 Go module，不依赖 EcoPaste 主模块；第三方插件可在自己的仓库引用。
+- 插件相关逻辑全部收敛在 `internal/plugin` 与 `plugins/*`，核心业务代码不感知具体插件（例如不出现 `if plugin == "wechat-ime"`）。
+- 宿主与插件之间只通过公开协议交互，插件 manifest 与二进制放在扫描根目录中。
+
+## 3. 插件包与 Manifest
+
+插件是包含 `plugin.json` 的目录：
+
+```json
+{
+  "id": "acme.ocr",
+  "name": "OCR",
+  "version": "1.0.0",
+  "apiVersion": "1",
+  "minHostVersion": ">=2.0.0",
+  "entry": { "darwin/arm64": "bin/ocr-darwin-arm64", "darwin": "bin/ocr-darwin", "default": "bin/ocr" },
+  "permissions": ["clipboard.read"],
+  "capabilities": ["ocr"],
+  "dependencies": { "acme.base": "^1.0.0" },
+  "conflicts": { "acme.legacy-ocr": "*" },
+  "config": [ { "key": "endpoint", "type": "string", "title": "服务地址", "required": true } ],
+  "commands": [ { "id": "recognize", "title": "识别", "inputs": [] } ],
+  "author": "...", "license": "...", "homepage": "...", "description": "..."
+}
+```
+
+- 必填字段：`id`（反向域名风格，`^[a-z0-9][a-z0-9._-]{1,63}$`）、`name`、`version`、`apiVersion`、`entry`。
+- `entry` 支持字符串或按 `GOOS/GOARCH` → `GOOS` → `default` 的映射；路径必须为相对路径、正斜杠、不可越出插件目录。
+- `apiVersion` 为插件协议主版本号（当前为 `1`）；`minHostVersion` 使用内建 semver 约束（支持 `*`、`>=`、`<=`、`>`、`<`、`=`、`^`、`~` 及 `||`，版本必须为三段式 `X.Y.Z` 且无 `v` 前缀）。
+- 本地化文案 `LocalizedText` 支持纯字符串或按 locale 映射（如 `{"zh-CN": "...", "en-US": "..."}`），缺失时回退到 `zh-CN`/`en-US`/首项。
+
+### 扫描根与发现规则
+
+- `bundled`（应用内置）与 `user`（用户目录，位于数据根的 `plugins/`）两个扫描根，按 ID 去重，`bundled` 优先。
+- 无效 manifest（解析失败、校验失败、缺少当前平台入口、入口文件不存在）仍出现在 `List()` 中，状态为 `invalid`，附错误信息，不能启用。
+- 发现阶段只读文件系统；状态、配置、KV 与日志分别存放在宿主注入的 `ConfigDir`/`StateDir`/`LogDir`，插件目录本身可只读。
+
+## 4. 生命周期与隔离
+
+状态机：`disabled → starting → running → stopping → disabled`，异常分支 `backoff`（崩溃重启退避）与 `failed`（超过重启上限或初始化失败）；加载期间不可用为 `invalid`。
+
+1. **启动**：宿主创建 `initialize` 请求，携带 `protocolVersion`、`host{name,version,os,arch}`、`plugin{id,version,dir,dataDir,platform}`、已授权 `permissions`、解析后的 `config` 与 `locale`。插件必须返回兼容的 `protocolVersion`，否则宿主终止进程。
+2. **健康检查**：运行期间按 `PingInterval` 发送 `plugin.ping`；超时按异常退出处理。
+3. **崩溃恢复**：非主动退出的进程退出、初始化失败、健康检查失败都会按指数退避重启（`RestartBackoff` 起，最大 `MaxRestartBackoff`）；连续运行超过 `StableUptime` 后重启计数清零；累计超过 `MaxRestarts` 进入 `failed`，等待用户手动 `Restart`。
+4. **关闭**：先发送 `plugin.shutdown` 请求（`ShutdownTimeout` 内等待），随后发送 `plugin.exit` 通知并关闭 stdin；超时后 Unix 上向整个进程组发送 SIGTERM，再超时 SIGKILL，其他平台使用 `Process.Kill`。插件派生的子进程随进程组一起回收。
+5. **隔离**：每个插件实例有独立的 stdin/stdout/stderr 管道和日志文件（`<LogDir>/<id>.log`，自动滚动）；RPC 写入队列有界，慢插件会丢弃通知（如剪贴板事件）而不会阻塞宿主；宿主对插件调用设置 `CallTimeout`。
+
+## 5. 通信协议
+
+- 传输：NDJSON，每行一条 JSON-RPC 2.0 消息；单条消息上限 4 MiB（`MaxMessageBytes`）。stderr 仅作日志，不承载协议数据。
+- 宿主 → 插件方法：
+  - `plugin.initialize`（请求，必须首先完成）
+  - `plugin.ping`（请求）
+  - `plugin.shutdown`（请求）、`plugin.exit`（通知）
+  - `plugin.command`（请求，执行 manifest 声明的命令，参数按 `inputs` schema 校验）
+  - `ocr.recognize`（能力契约，见下）
+  - `config.changed`（通知，配置更新后推送）
+  - `clipboard.changed`（通知，仅在插件拥有 `clipboard.read` 时推送）
+- 插件 → 宿主方法（宿主按权限校验）：
+  - `host.clipboard.write`（`clipboard.write`）：写入文本/图片到剪贴板，返回 `itemId`；宿主写入标记来源为 `plugin:<id>`，避免插件捕获自己的回声。
+  - `host.notify`（`notifications`）：显示通知（info/success/warning/error）。
+  - `host.config.get`（无权限要求）：读取当前配置。
+  - `host.storage.get` / `host.storage.set` / `host.storage.delete`（`storage`）：每插件独立 KV 存储。
+- 错误码：标准 JSON-RPC 错误码外，定义 `-32001` 权限不足、`-32002` 不可用、`-32003` 冲突；SDK 提供 `NewError`/`Errorf`。
+- 插件 SDK（`pkg/pluginapi`）：`NewServer(name, version, Handlers)` + `Run(ctx)`；`Handlers` 包含 `Initialize`、`Shutdown`、`Command`、`OCRRecognize`、`OnClipboardChanged`、`OnConfigChanged`、`Handler`（自定义方法）。SDK 自动处理握手、权限前置检查、panic 恢复与并发请求。
+
+### 能力扩展点
+
+manifest 用 `capabilities` 声明扩展能力，宿主用 `Manager.HasCapability/ProviderID/CallCapability` 按能力名路由，不依赖具体插件 ID。当前定义 `ocr`：`ocr.recognize`，参数 `{imagePath, languages?}`，结果 `{text, blocks?, provider?}`。新增能力只需扩展协议与调用方，不需要修改插件运行时。
+
+## 6. 权限与安全
+
+- 权限清单：`clipboard.read`、`clipboard.write`、`storage`、`notifications`、`network`。`network` 为声明性权限（由插件实现/系统沙箱尊重，用于向用户明示）；其余由宿主在 RPC 入口强制校验，未授权返回 `-32001`。
+- 授权在启用时冻结为快照并持久化到 `<ConfigDir>/state.json` 的 `grantedPermissions`；运行中 manifest 变更不影响当前进程。
+- manifest 新增权限后，下次启动不会自动启用：状态置为 `failed` 并提示需要重新授权（错误包含 `requires approval` 与新增权限名）；用户再次 `SetEnabled(true)` 才更新授权并启动。
+- 依赖插件被自动启用时，按同样规则授予其声明权限；若已启用依赖的授权不覆盖新 manifest，启用方会被拒绝（`needs approval`）。
+- 配置中 `password` 类型字段持久化到权限 `0600` 的配置文件；日志不记录配置值、剪贴板内容或 RPC 参数。
+
+## 7. 配置管理与持久化
+
+- manifest `config` 字段声明配置 schema：`key`、`type`（`string`/`password`/`text`/`boolean`/`number`/`select`）、`title`、`description`、`placeholder`、`default`、`required`、`options`、`min`、`max`。UI 可按 schema 自动渲染设置表单（后续接入）。
+- 宿主负责校验与默认值：缺 `required` 文本项时 `SetEnabled` 拒绝启用；数值检查 `min`/`max`。
+- 配置存于 `<ConfigDir>/<id>.json`（目录 `0700`、文件 `0600`、临时文件 + rename 原子替换），更新时校验并推送 `config.changed` 给运行中的插件。
+- 启用状态与授权记录在 `<ConfigDir>/state.json`（同一原子写策略）。
+- 插件 KV 存于 `<StateDir>/<id>/storage.json`：key 必须匹配 `^[A-Za-z0-9._-]{1,128}$`，单值 ≤ 1 MiB，最多 1024 个 key。
+
+## 8. 依赖与冲突
+
+- `dependencies`：`{pluginId: semverConstraint}`；启用目标时 DFS 求依赖闭包，按依赖优先顺序依次启用。缺失、版本不满足、循环依赖、依赖本身无效时拒绝启用并返回明确原因。
+- `conflicts`：`{pluginId: semverConstraint}`，双向检查——候选插件声明与已启用插件冲突，或已启用插件声明与候选插件冲突，均拒绝启用。
+- 禁用被依赖的插件会被拒绝并列出依赖它的插件；禁用方不再依赖后可正常禁用。
+- 启动时对持久化 `enabled` 的插件做一致性检查：若依赖被禁用、版本不符或冲突，插件进入 `failed` 并记录原因，不自动破坏用户状态；修复依赖后 `Restart` 或重新启用即可。
+- 启动顺序：依赖先于被依赖方；同一批自动启用中任一失败则回滚本次新启动的插件并恢复原状态。
+
+## 9. 平台兼容
+
+- 进程创建、管道与信号处理分为 `process_unix.go`（`//go:build unix`，独立进程组 + 组信号）与 `process_other.go`（`//go:build !unix`，`Process.Kill`）；Windows 后续可在此增加 Job Object 等实现。
+- 路径统一 `filepath`，manifest 的 `entry` 使用正斜杠并在解析时 `filepath.FromSlash`。
+- 日志、配置、状态目录由宿主注入，符合各平台数据目录约定。
+- 插件按 `GOOS/GOARCH` 分发入口，内置插件可同时携带多平台二进制。
+
+## 10. 验证（第二阶段）
+
+`internal/plugin` 与 `pkg/pluginapi` 的自动测试覆盖：
+
+- semver 约束解析/比较、manifest 校验与平台入口选择、配置默认值与校验/持久化。
+- RPC：畸形行关闭连接、调用超时后忽略迟到响应且连接可继续使用、插件发起的宿主请求与通知分发。
+- 生命周期：启用/禁用、优雅关闭（含 marker 文件校验）、进程崩溃后自动重启、持续崩溃达到上限后 `failed` 并可手动 `Restart`、初始化超时、初始化报错、协议版本不兼容、关闭卡死被强杀、命令执行期间崩溃恢复。
+- 权限：无权限调用宿主 API 返回 `-32001`、`clipboard.read` 过滤剪贴板事件、manifest 新增权限后不自动启动、显式重新启用后权限生效、依赖自动启用授予权限且不静默授予新增权限。
+- 依赖与冲突：自动启用依赖、禁用被依赖方被拒、缺失依赖、版本不匹配、循环依赖、无效依赖、双向冲突与版本范围判断、持久化状态不一致时加载为 `failed`。
+- 配置与存储：默认值/更新推送 `config.changed`、持久化 KV 跨重启保留、非法 key 被拒、`host.config.get`。
+- 隔离：一个插件 panic/崩溃不影响其他插件与宿主调用。
+
+测试采用“测试二进制自启动为插件”的方式（`TestMain` 中依据 `ECOPASTE_PLUGIN_DIR` 与 `testplugin.json` 进入插件服务端），无需额外编译测试插件二进制，同时真实覆盖进程启动、管道、崩溃与信号路径。验证命令：
+
+```bash
+go test -race ./internal/plugin/...
+(cd pkg/pluginapi && go test -race ./...)
+go vet ./...
+gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
+```
+
+## 11. 当前进度与后续阶段
+
+- [x] 第一阶段：调研、`pkg/pluginapi` SDK、`internal/plugin` 运行时（发现、生命周期、RPC、权限、配置、依赖/冲突、能力扩展、跨平台进程处理）。
+- [x] 第二阶段：核心与 SDK 自动测试（含 race）通过；待接入 app 层与设置 UI 后补充端到端验证。
+- [ ] 接入 `internal/app`：插件目录、剪贴板写入与事件发布、通知、退出关闭；设置中的插件管理页。
+- [ ] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（独立模块与 cgo 构建，配对/同步/异常处理封装在插件内）。
+- [ ] 第四阶段：Windows 平台完善后再做跨设备同步联调（暂不开始）。
+- [ ] 第五阶段：图片 OCR 插件（优先 macOS Vision 原生 OCR，再支持可配置的第三方 OCR 服务声明式 HTTP 适配器），并在历史记录图片项接入识别动作。
