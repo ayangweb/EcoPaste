@@ -223,15 +223,26 @@ type richSpanStyle struct {
 // near-black or near-white neutral ink that would vanish in the current
 // appearance, and background highlights keep readable contrast.
 func richPreviewSpans(format, source string, dark bool, ink, accent core.Color) []core.Span {
-	var runs []richTextRun
-	switch {
-	case strings.EqualFold(strings.TrimSpace(format), "html"):
-		runs = parseHTMLPreviewRuns(source)
-	case strings.EqualFold(strings.TrimSpace(format), "rtf"):
-		runs = parseRTFPreviewRuns(source)
-	default:
+	normalized := strings.ToLower(strings.TrimSpace(format))
+	if normalized != "html" && normalized != "rtf" {
 		return nil
 	}
+	key := richPreviewSpanKey{format: normalized, source: source, dark: dark, ink: ink, accent: accent}
+	if spans, ok := richPreviewSpansCache.get(key); ok {
+		return spans
+	}
+	var runs []richTextRun
+	if normalized == "html" {
+		runs = parseHTMLPreviewRuns(source)
+	} else {
+		runs = parseRTFPreviewRuns(source)
+	}
+	spans := resolveRichPreviewSpans(runs, dark, ink, accent)
+	richPreviewSpansCache.put(key, spans)
+	return spans
+}
+
+func resolveRichPreviewSpans(runs []richTextRun, dark bool, ink, accent core.Color) []core.Span {
 	if len(runs) == 0 {
 		return nil
 	}
@@ -385,19 +396,21 @@ func richInkNeedsLabel(color core.Color, dark bool) bool {
 }
 
 func richContrast(first, second core.Color) float64 {
-	luminance := func(color core.Color) float64 {
-		red, green, blue := richColorChannels(color)
-		linear := func(value float64) float64 {
-			if value <= 0.03928 {
-				return value / 12.92
-			}
-			return math.Pow((value+0.055)/1.055, 2.4)
-		}
-		return 0.2126*linear(red) + 0.7152*linear(green) + 0.0722*linear(blue)
-	}
-	firstLuminance, secondLuminance := luminance(first), luminance(second)
+	firstLuminance, secondLuminance := richRelativeLuminance(first), richRelativeLuminance(second)
 	if firstLuminance < secondLuminance {
 		firstLuminance, secondLuminance = secondLuminance, firstLuminance
 	}
 	return (firstLuminance + 0.05) / (secondLuminance + 0.05)
+}
+
+func richRelativeLuminance(color core.Color) float64 {
+	red, green, blue := richColorChannels(color)
+	return 0.2126*richLinearChannel(red) + 0.7152*richLinearChannel(green) + 0.0722*richLinearChannel(blue)
+}
+
+func richLinearChannel(value float64) float64 {
+	if value <= 0.03928 {
+		return value / 12.92
+	}
+	return math.Pow((value+0.055)/1.055, 2.4)
 }

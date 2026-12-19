@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -157,6 +158,36 @@ func TestRichPreviewMarkHighlightAdaptsToAppearance(t *testing.T) {
 	style, ok = richSpanStyleAt(explicit, "custom")
 	if !ok || style.Background != core.RGB(0x336699) {
 		t.Fatalf("explicit mark background = %+v, ok=%t, want #336699 kept", style, ok)
+	}
+}
+
+func TestRichPreviewSpansCachesResolvedRenderings(t *testing.T) {
+	ink, accent := core.RGB(testRichInk), core.RGB(0x007aff)
+	source := `<p>cached <b>rich</b> preview</p>`
+	first := richPreviewSpans("HTML", source, false, ink, accent)
+	second := richPreviewSpans("html", source, false, ink, accent)
+	if len(first) == 0 || len(second) == 0 || &first[0] != &second[0] {
+		t.Fatalf("repeated renderings did not reuse cached spans: %v vs %v", len(first), len(second))
+	}
+	dark := richPreviewSpans("html", source, true, core.RGB(0xf5f5f7), accent)
+	if len(dark) == 0 || &dark[0] == &first[0] {
+		t.Fatal("dark appearance reused a light appearance cache entry")
+	}
+}
+
+func TestRichPreviewSpansCacheEvictsOldEntries(t *testing.T) {
+	ink, accent := core.RGB(testRichInk), core.RGB(0x007aff)
+	first := richPreviewSpans("html", `<p>entry <b>0</b></p>`, false, ink, accent)
+	for i := 1; i <= richPreviewSpanCacheEntries; i++ {
+		source := fmt.Sprintf(`<p>entry <b>%d</b></p>`, i)
+		richPreviewSpans("html", source, false, ink, accent)
+	}
+	again := richPreviewSpans("html", `<p>entry <b>0</b></p>`, false, ink, accent)
+	if len(first) == 0 || len(again) == 0 || &first[0] == &again[0] {
+		t.Fatal("oldest cache entry was not evicted after the cache filled")
+	}
+	if got := richSpansText(again); got != "entry 0" {
+		t.Fatalf("evicted entry reparse = %q, want %q", got, "entry 0")
 	}
 }
 
