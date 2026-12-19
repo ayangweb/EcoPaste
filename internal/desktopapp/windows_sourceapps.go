@@ -129,17 +129,19 @@ func (s *windowsSourceApps) List(ctx context.Context) ([]presentation.SettingsAp
 }
 
 func (s *windowsSourceApps) iconPath(id string, stored *string) string {
-	if stored != nil && *stored != "" && s.appIcons != nil && s.appIcons.Exists(*stored) {
-		return s.appIcons.Path(*stored)
+	if stored != nil && *stored != "" && s.appIcons != nil {
+		if path := s.appIcons.ExistingPath(*stored); path != "" {
+			return path
+		}
 	}
 	if s.icons == nil || s.appIcons == nil || !filepath.IsAbs(id) {
 		return ""
 	}
 	file := s.icons.File(id)
-	if file == nil || !s.appIcons.Exists(*file) {
+	if file == nil {
 		return ""
 	}
-	return s.appIcons.Path(*file)
+	return s.appIcons.ExistingPath(*file)
 }
 
 func (s *windowsSourceApps) SetMode(ctx context.Context, id, name string, mode sourceapp.Mode) error {

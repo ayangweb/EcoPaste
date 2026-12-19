@@ -68,14 +68,19 @@ func (c *windowsFileIconCache) Path(ctx context.Context, path string, isDir bool
 	}
 	key := windowsFileIconCacheKey(path, isDir)
 	if name, ok := c.files.Get(key); ok {
-		if name == "" || c.store.Exists(name) {
-			return c.iconPath(name)
+		if name == "" {
+			return ""
+		}
+		if path := c.store.ExistingPath(name); path != "" {
+			return path
 		}
 		c.files.Remove(key)
 	}
-	if name, ok, err := c.db.FileIcon(ctx, key); err == nil && ok && c.store.Exists(name) {
-		c.files.Put(key, name)
-		return c.iconPath(name)
+	if name, ok, err := c.db.FileIcon(ctx, key); err == nil && ok {
+		if path := c.store.ExistingPath(name); path != "" {
+			c.files.Put(key, name)
+			return path
+		}
 	}
 	if _, err := os.Stat(path); err == nil {
 		if name := storeWindowsFileIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {

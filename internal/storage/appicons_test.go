@@ -38,6 +38,26 @@ func TestAppIconStoreIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestAppIconStoreExistingPath(t *testing.T) {
+	store := NewAppIconStore(t.TempDir())
+	name, err := store.StorePNG([]byte("\x89PNG\r\n\x1a\nicon"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := store.ExistingPath(name), store.Path(name); got == "" || got != want {
+		t.Fatalf("existing path = %q, want %q", got, want)
+	}
+	if err := os.Remove(store.Path(name)); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.ExistingPath(name); got != "" {
+		t.Fatalf("removed icon still resolves to %q", got)
+	}
+	if got := store.ExistingPath("../outside.png"); got != "" {
+		t.Fatalf("traversal resolves to %q", got)
+	}
+}
+
 func TestAppIconStoreRejectsTraversal(t *testing.T) {
 	store := NewAppIconStore(t.TempDir())
 	if path := store.Path("../outside.png"); path != "" {

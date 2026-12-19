@@ -62,14 +62,22 @@ func (s *pngIconStore) Path(name string) string {
 	return filepath.Join(s.rootDir(), name)
 }
 
-// Exists reports whether the icon file is still present.
-func (s *pngIconStore) Exists(name string) bool {
+// ExistingPath returns the absolute path for an icon file name when the file
+// is still present, combining Path and Exists into one lookup.
+func (s *pngIconStore) ExistingPath(name string) string {
 	path := s.Path(name)
 	if path == "" {
-		return false
+		return ""
 	}
-	_, err := os.Stat(path)
-	return err == nil
+	if _, err := os.Stat(path); err != nil {
+		return ""
+	}
+	return path
+}
+
+// Exists reports whether the icon file is still present.
+func (s *pngIconStore) Exists(name string) bool {
+	return s.ExistingPath(name) != ""
 }
 
 // RemoveUnreferenced deletes PNG icons not present in the referenced set.

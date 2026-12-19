@@ -235,13 +235,14 @@ func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQue
 		return presentation.HistoryPage{}, err
 	}
 	items := make([]presentation.HistoryItem, 0, len(page.Items))
+	display := historyDisplay(cfg)
 	for _, item := range page.Items {
-		items = append(items, h.item(ctx, item, cfg))
+		items = append(items, h.item(ctx, item, cfg, display))
 	}
 	return presentation.HistoryPage{Items: items, Total: page.Total, HasMore: page.HasMore}, nil
 }
 
-func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg settings.Clipboard) presentation.HistoryItem {
+func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg settings.Clipboard, display presentation.PanelDisplay) presentation.HistoryItem {
 	row := presentation.HistoryItem{
 		ID:            entry.ID,
 		Kind:          string(entry.Kind),
@@ -260,8 +261,8 @@ func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg sett
 	if entry.SourceAppName != nil {
 		row.SourceApp = *entry.SourceAppName
 	}
-	if entry.SourceAppIcon != nil && h.appIcons != nil && h.appIcons.Exists(*entry.SourceAppIcon) {
-		row.SourceAppIcon = h.appIcons.Path(*entry.SourceAppIcon)
+	if entry.SourceAppIcon != nil && h.appIcons != nil {
+		row.SourceAppIcon = h.appIcons.ExistingPath(*entry.SourceAppIcon)
 	}
 	if entry.Note != nil {
 		row.Note = *entry.Note
@@ -289,7 +290,6 @@ func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg sett
 			row.ImagePath = h.images.OriginPath(entry.Content)
 		}
 	case database.KindFiles:
-		display := historyDisplay(cfg)
 		files := clipboard.DecodeFiles(entry.Content)
 		row.Title = presentation.FileTitle(files, display.FileMaxCount)
 		entries := presentation.DescribeFileEntries(files, entry.FileTypes, display.FileMaxCount)
