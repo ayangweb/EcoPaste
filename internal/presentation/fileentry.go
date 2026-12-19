@@ -126,10 +126,17 @@ func FilePreviewText(entries []FileEntry, total int) string {
 
 // IsImageFile reports whether path has a previewable image extension.
 func IsImageFile(path string) bool {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif", ".svg",
-		".bmp", ".ico", ".tif", ".tiff", ".heic", ".apng":
-		return true
+	ext := filepath.Ext(path)
+	switch len(ext) {
+	case 4:
+		return strings.EqualFold(ext, ".jpg") || strings.EqualFold(ext, ".png") ||
+			strings.EqualFold(ext, ".gif") || strings.EqualFold(ext, ".bmp") ||
+			strings.EqualFold(ext, ".ico") || strings.EqualFold(ext, ".svg") ||
+			strings.EqualFold(ext, ".tif")
+	case 5:
+		return strings.EqualFold(ext, ".jpeg") || strings.EqualFold(ext, ".webp") ||
+			strings.EqualFold(ext, ".avif") || strings.EqualFold(ext, ".tiff") ||
+			strings.EqualFold(ext, ".heic") || strings.EqualFold(ext, ".apng")
 	}
 	return false
 }

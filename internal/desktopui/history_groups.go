@@ -27,22 +27,13 @@ func (s *historyState) reloadGroups() {
 			}
 			s.groups.Set(groups)
 			id := s.groupID.Get()
-			if id != "" && !hasGroup(groups, id) {
+			if id != "" && !presentation.GroupExists(groups, id) {
 				s.groupID.Set("")
 				s.selectionFirst.Store(true)
 				s.reload()
 			}
 		})
 	}()
-}
-
-func hasGroup(groups []presentation.GroupOption, id string) bool {
-	for _, group := range groups {
-		if group.ID == id {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *historyState) groupName(id string) string {
