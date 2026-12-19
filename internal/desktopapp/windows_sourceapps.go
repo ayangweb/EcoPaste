@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 
@@ -61,56 +61,26 @@ func (s *windowsSourceApps) List(ctx context.Context) ([]presentation.SettingsAp
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]database.App, len(known))
-	for _, app := range known {
-		byID[app.ID] = app
+	byID := make(map[string]*database.App, len(known))
+	for i := range known {
+		byID[known[i].ID] = &known[i]
 	}
 	entries := make(map[string]presentation.SettingsApp)
 	for _, permission := range s.policy.Permissions() {
 		if s.Excluded(permission.AppID) {
 			continue
 		}
-		entry := presentation.SettingsApp{
-			ID:   permission.AppID,
-			Name: windowsAppName(permission.AppID),
-			Mode: permission.Mode,
-		}
-		if app, ok := byID[permission.AppID]; ok {
-			if app.Name != "" {
-				entry.Name = app.Name
-			}
-			entry.IconPath = s.iconPath(permission.AppID, app.IconFile)
-		} else {
-			entry.IconPath = s.iconPath(permission.AppID, nil)
-		}
-		entries[entry.ID] = entry
+		entries[permission.AppID] = s.entry(permission.AppID, "", byID[permission.AppID], permission.Mode)
 	}
 	if s.running != nil {
 		for _, running := range s.running() {
 			if s.Excluded(running.ID) {
 				continue
 			}
-			entry, exists := entries[running.ID]
-			if !exists {
-				entry = presentation.SettingsApp{
-					ID:   running.ID,
-					Name: running.Name,
-					Mode: sourceapp.ModeAllowed,
-				}
-				if app, ok := byID[running.ID]; ok {
-					if app.Name != "" {
-						entry.Name = app.Name
-					}
-					entry.IconPath = s.iconPath(running.ID, app.IconFile)
-				}
+			if _, exists := entries[running.ID]; exists {
+				continue
 			}
-			if entry.Name == "" {
-				entry.Name = windowsAppName(running.ID)
-			}
-			if entry.IconPath == "" {
-				entry.IconPath = s.iconPath(running.ID, nil)
-			}
-			entries[entry.ID] = entry
+			entries[running.ID] = s.entry(running.ID, running.Name, byID[running.ID], sourceapp.ModeAllowed)
 		}
 	}
 	out := make([]presentation.SettingsApp, 0, len(entries))
@@ -126,16 +96,32 @@ func (s *windowsSourceApps) List(ctx context.Context) ([]presentation.SettingsAp
 	for i, app := range out {
 		keyed[i] = keyedApp{app: app, nameKey: strings.ToLower(app.Name), idKey: strings.ToLower(app.ID)}
 	}
-	sort.SliceStable(keyed, func(i, j int) bool {
-		if keyed[i].nameKey == keyed[j].nameKey {
-			return keyed[i].idKey < keyed[j].idKey
+	slices.SortFunc(keyed, func(a, b keyedApp) int {
+		if order := strings.Compare(a.nameKey, b.nameKey); order != 0 {
+			return order
 		}
-		return keyed[i].nameKey < keyed[j].nameKey
+		return strings.Compare(a.idKey, b.idKey)
 	})
 	for i := range keyed {
 		out[i] = keyed[i].app
 	}
 	return out, nil
+}
+
+func (s *windowsSourceApps) entry(id, fallbackName string, app *database.App, mode sourceapp.Mode) presentation.SettingsApp {
+	entry := presentation.SettingsApp{ID: id, Name: fallbackName, Mode: mode}
+	var stored *string
+	if app != nil {
+		if app.Name != "" {
+			entry.Name = app.Name
+		}
+		stored = app.IconFile
+	}
+	if entry.Name == "" {
+		entry.Name = windowsAppName(id)
+	}
+	entry.IconPath = s.iconPath(id, stored)
+	return entry
 }
 
 func (s *windowsSourceApps) iconPath(id string, stored *string) string {
