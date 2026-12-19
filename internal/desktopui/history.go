@@ -3,6 +3,7 @@ package desktopui
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -18,6 +19,7 @@ type historyState struct {
 	scope               *core.Scope
 	ctx                 context.Context
 	query               *core.Signal[string]
+	queryTokens         *core.Signal[[]string]
 	filter              *core.Signal[string]
 	favoriteOnly        *core.Signal[bool]
 	groupID             *core.Signal[string]
@@ -101,6 +103,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 		scope:               cx,
 		ctx:                 cx.Context(),
 		query:               core.NewSignal(cx, ""),
+		queryTokens:         core.NewSignalFunc(cx, []string(nil), slices.Equal),
 		filter:              core.NewSignal(cx, ""),
 		favoriteOnly:        core.NewSignal(cx, false),
 		groupID:             core.NewSignal(cx, ""),
@@ -316,7 +319,7 @@ func (s *historyState) openPanel() {
 	reset := opening.ResetsView()
 	if reset {
 		s.favoriteOnly.Set(false)
-		s.query.Set("")
+		s.setQueryValue("")
 		if s.queryChanged != nil {
 			s.scope.Post(s.queryChanged)
 		}
@@ -356,11 +359,16 @@ func (s *historyState) setFilter(value string) {
 	s.reload()
 }
 
+func (s *historyState) setQueryValue(value string) {
+	s.query.Set(value)
+	s.queryTokens.Set(highlightTokens(value))
+}
+
 func (s *historyState) setQuery(value string) {
 	if s.query.Get() == value {
 		return
 	}
-	s.query.Set(value)
+	s.setQueryValue(value)
 	if s.queryChanged != nil {
 		s.queryChanged()
 	}

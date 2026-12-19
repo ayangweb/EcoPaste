@@ -45,7 +45,13 @@ func highlightRanges(text string, tokens []string) [][2]int {
 	if text == "" || len(tokens) == 0 {
 		return nil
 	}
-	runes := []rune(text)
+	return highlightRangesInRunes([]rune(text), tokens)
+}
+
+func highlightRangesInRunes(runes []rune, tokens []string) [][2]int {
+	if len(runes) == 0 || len(tokens) == 0 {
+		return nil
+	}
 	lower := make([]rune, len(runes))
 	for i, character := range runes {
 		lower[i] = unicode.ToLower(character)
@@ -117,7 +123,11 @@ func markHighlightMatches(text, needle []rune, matched []bool) {
 // matches, so callers keep a plain Content text node and the label's own
 // ink and font handling.
 func highlightedSpans(text string, tokens []string, dark bool) []core.Span {
-	ranges := highlightRanges(text, tokens)
+	if text == "" || len(tokens) == 0 {
+		return nil
+	}
+	runes := []rune(text)
+	ranges := highlightRangesInRunes(runes, tokens)
 	if len(ranges) == 0 {
 		return nil
 	}
@@ -130,7 +140,6 @@ func highlightedSpans(text string, tokens []string, dark bool) []core.Span {
 		Color:        core.RGB(highlightForeground),
 		CornerRadius: highlightCornerRadius,
 	}
-	runes := []rune(text)
 	spans := make([]core.Span, 0, len(ranges)*2+1)
 	start := 0
 	for _, r := range ranges {

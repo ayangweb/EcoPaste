@@ -169,7 +169,7 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 
 func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
 	display := state.display.Get()
-	tokens := highlightTokens(state.query.Get())
+	tokens := state.queryTokens.Get()
 	dark := cx.Dark()
 	children := []core.Node{
 		historyRowLeading(cx, state, item, index),
