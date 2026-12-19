@@ -205,11 +205,18 @@ func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOpt
 }
 
 func groupCapsuleLabel(name string) string {
-	runes := []rune(strings.TrimSpace(name))
-	if len(runes) <= groupCapsuleMaxChars {
-		return string(runes)
+	trimmed := strings.TrimSpace(name)
+	count, cut := 0, 0
+	for offset := range trimmed {
+		if count == groupCapsuleMaxChars {
+			return trimmed[:cut] + "…"
+		}
+		if count == groupCapsuleMaxChars-1 {
+			cut = offset
+		}
+		count++
 	}
-	return string(runes[:groupCapsuleMaxChars-1]) + "…"
+	return trimmed
 }
 
 func panelGroupAddButton(cx *core.Scope, state *panelState) core.Node {
