@@ -27,10 +27,18 @@ func newSoundPlayer(app *core.Scope) *soundPlayer {
 }
 
 func (p *soundPlayer) configure(cfg settings.Sounds, resources string, reload bool) {
+	if p == nil {
+		return
+	}
 	p.Player.Configure(cfg, resources, reload)
 }
 
-func (p *soundPlayer) trigger(event soundEvent) { p.Player.Trigger(sound.Event(event)) }
+func (p *soundPlayer) trigger(event soundEvent) {
+	if p == nil {
+		return
+	}
+	p.Player.Trigger(sound.Event(event))
+}
 
 func (p *soundPlayer) preview(ctx context.Context, event soundEvent) error {
 	return p.Player.Preview(ctx, sound.Event(event))
