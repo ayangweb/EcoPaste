@@ -88,61 +88,70 @@ func historyRowSelectionColor(dark bool) core.Color {
 }
 
 func panelList(cx *core.Scope, state *panelState) core.Node {
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		rows := state.rows.Get()
-		state.display.Get()
-		_list := ui.List{
-			Count:         func() int { return len(rows) },
-			Key:           func(i int) any { return rows[i].ID },
-			EstimatedSize: 62,
-			Gap:           historyListGap,
-			Selection:     state.selected,
-			Ref:           state.listRef,
-			TestID:        "history-list",
-			OnSelectionChange: func(_ *ui.Selection) {
-				keys := state.selected.Keys()
-				if len(keys) == 0 {
-					return
+	_list := ui.List{
+		Count: func() int { return len(state.rows.Get()) },
+		Key: func(i int) any {
+			rows := state.rows.Get()
+			if i < 0 || i >= len(rows) {
+				return i
+			}
+			return rows[i].ID
+		},
+		EstimatedSize: 62,
+		Gap:           historyListGap,
+		Selection:     state.selected,
+		Ref:           state.listRef,
+		TestID:        "history-list",
+		OnSelectionChange: func(_ *ui.Selection) {
+			keys := state.selected.Keys()
+			if len(keys) == 0 {
+				return
+			}
+			id, ok := keys[0].(string)
+			if !ok || id == state.selectedID.Get() {
+				return
+			}
+			state.selectRow(id)
+		},
+		OnLoadMore: state.loadMore,
+		OnActivate: func(i int) {
+			rows := state.rows.Get()
+			if i < 0 || i >= len(rows) || state.model.ReadOnly {
+				return
+			}
+			state.selectRow(rows[i].ID)
+			state.pasteItem()
+		},
+		RowLabel: func(i int) string {
+			rows := state.rows.Get()
+			if i < 0 || i >= len(rows) {
+				return ""
+			}
+			return rows[i].Title
+		},
+		Row: func(cx *core.Scope, row core.ListRow) core.Node {
+			return core.Dynamic(func(cx *core.Scope) core.Node {
+				rows := state.rows.Get()
+				index := row.Index()
+				if index < 0 || index >= len(rows) {
+					return core.View{}
 				}
-				id, ok := keys[0].(string)
-				if !ok || id == state.selectedID.Get() {
-					return
-				}
-				state.selectRow(id)
-			},
-			OnLoadMore: state.loadMore,
-			OnActivate: func(i int) {
-				if i < 0 || i >= len(rows) || state.model.ReadOnly {
-					return
-				}
-				state.selectRow(rows[i].ID)
-				state.pasteItem()
-			},
-			RowLabel: func(i int) string { return rows[i].Title },
-			Row: func(cx *core.Scope, row core.ListRow) core.Node {
-				return core.Dynamic(func(cx *core.Scope) core.Node {
-					rows := state.rows.Get()
-					index := row.Index()
-					if index < 0 || index >= len(rows) {
-						return core.View{}
-					}
-					return historyRowPressable(cx, state, rows[index], index)
-				})
-			},
-			Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
-			ListStyle: core.Style{
-				Padding: core.Edges{Left: historyListPaddingX, Right: historyListPaddingX, Top: 4, Bottom: 8},
-			},
-			RowStyleFunc: func() core.Style {
-				return historyRowStyle(ui.ColorsOf(cx).Now(), cx.Dark())
-			},
-		}
-		return core.View{
-			Ref:      state.listAreaRef,
-			Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
-			Children: []core.Node{_list},
-		}
-	})
+				return historyRowPressable(cx, state, rows[index], index)
+			})
+		},
+		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
+		ListStyle: core.Style{
+			Padding: core.Edges{Left: historyListPaddingX, Right: historyListPaddingX, Top: 4, Bottom: 8},
+		},
+		RowStyleFunc: func() core.Style {
+			return historyRowStyle(ui.ColorsOf(cx).Now(), cx.Dark())
+		},
+	}
+	return core.View{
+		Ref:      state.listAreaRef,
+		Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
+		Children: []core.Node{_list},
+	}
 }
 
 // panelEmptyIconSize is the decorative Kubai illustration above the empty
