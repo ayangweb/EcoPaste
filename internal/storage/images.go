@@ -98,8 +98,10 @@ func (s *ImageStore) ThumbPath(fileName string) string {
 // Remove deletes an image's original and thumbnail, ignoring missing
 // files.
 func (s *ImageStore) Remove(fileName string) error {
+	root := s.rootDir()
+	shard := shardName(fileName)
 	for _, dir := range []string{"origin", "thumbnails"} {
-		if err := os.Remove(filepath.Join(s.rootDir(), dir, shardName(fileName), fileName)); err != nil && !os.IsNotExist(err) {
+		if err := os.Remove(filepath.Join(root, dir, shard, fileName)); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("remove image: %w", err)
 		}
 	}
@@ -109,9 +111,11 @@ func (s *ImageStore) Remove(fileName string) error {
 // FileSize returns the combined size of an image's original and thumbnail
 // files. Missing files count as zero.
 func (s *ImageStore) FileSize(fileName string) (int64, error) {
+	root := s.rootDir()
+	shard := shardName(fileName)
 	var total int64
-	for _, path := range []string{s.OriginPath(fileName), s.ThumbPath(fileName)} {
-		info, err := os.Stat(path)
+	for _, dir := range []string{"origin", "thumbnails"} {
+		info, err := os.Stat(filepath.Join(root, dir, shard, fileName))
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -126,13 +130,14 @@ func (s *ImageStore) FileSize(fileName string) (int64, error) {
 // Usage returns the total size of the clipboard image files, originals and
 // thumbnails, under the store.
 func (s *ImageStore) Usage(ctx context.Context) (int64, error) {
+	root := s.rootDir()
 	var total int64
 	for _, dir := range []string{"origin", "thumbnails"} {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		root := filepath.Join(s.rootDir(), dir)
-		shards, err := os.ReadDir(root)
+		dirRoot := filepath.Join(root, dir)
+		shards, err := os.ReadDir(dirRoot)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -143,7 +148,7 @@ func (s *ImageStore) Usage(ctx context.Context) (int64, error) {
 			if !shard.IsDir() {
 				continue
 			}
-			entries, err := os.ReadDir(filepath.Join(root, shard.Name()))
+			entries, err := os.ReadDir(filepath.Join(dirRoot, shard.Name()))
 			if err != nil {
 				return 0, fmt.Errorf("list image shard: %w", err)
 			}
@@ -180,6 +185,7 @@ func (s *ImageStore) RemoveUnreferencedBefore(ctx context.Context, referenced ma
 }
 
 func (s *ImageStore) removeUnreferenced(ctx context.Context, referenced map[string]struct{}, cutoff time.Time) (int, int64, error) {
+	root := s.rootDir()
 	var (
 		files int
 		bytes int64
@@ -188,8 +194,8 @@ func (s *ImageStore) removeUnreferenced(ctx context.Context, referenced map[stri
 		if err := ctx.Err(); err != nil {
 			return files, bytes, err
 		}
-		root := filepath.Join(s.rootDir(), dir)
-		entries, err := os.ReadDir(root)
+		dirRoot := filepath.Join(root, dir)
+		entries, err := os.ReadDir(dirRoot)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -203,7 +209,7 @@ func (s *ImageStore) removeUnreferenced(ctx context.Context, referenced map[stri
 			if err := ctx.Err(); err != nil {
 				return files, bytes, err
 			}
-			shardPath := filepath.Join(root, shard.Name())
+			shardPath := filepath.Join(dirRoot, shard.Name())
 			names, err := os.ReadDir(shardPath)
 			if err != nil {
 				return files, bytes, fmt.Errorf("list image shard: %w", err)
