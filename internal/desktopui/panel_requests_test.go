@@ -227,3 +227,22 @@ func TestPanelPreviewCancelsSupersededRequest(t *testing.T) {
 		return history.previewedID == "two"
 	})
 }
+
+func TestPanelHideCancelsInFlightPreviewAndReloadsOnReopen(t *testing.T) {
+	history := &blockingPreviewHistory{
+		fakeHistory: &fakeHistory{items: panelHistoryItems()},
+		blockID:     "one",
+		started:     make(chan struct{}, 4),
+		canceled:    make(chan struct{}, 4),
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:First clip", 2*time.Second)
+	waitChannel(t, app, history.started, "blocked preview to start")
+
+	app.SetEnvironment(panelTestEnv(core.LifecycleInactive))
+	waitChannel(t, app, history.canceled, "hidden panel's preview to be canceled")
+
+	app.SetEnvironment(panelTestEnv(core.LifecycleActive))
+	app.WaitFor("text:First clip", 2*time.Second)
+	waitChannel(t, app, history.started, "reopened panel to reload preview")
+}

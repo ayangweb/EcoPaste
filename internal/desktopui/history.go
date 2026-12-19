@@ -30,6 +30,7 @@ type historyState struct {
 	groupDeleteOpen     *core.Signal[bool]
 	groupDeleteID       *core.Signal[string]
 	items               *core.Signal[[]presentation.HistoryItem]
+	itemIDs             map[string]struct{}
 	rows                *core.Signal[[]presentation.HistoryRow]
 	total               *core.Signal[int64]
 	loading             *core.Signal[bool]
@@ -60,6 +61,7 @@ type historyState struct {
 	selectionFirst      atomic.Bool
 	listCancel          context.CancelFunc
 	previewCancel       context.CancelFunc
+	previewDirty        bool
 	pendingSearch       func() bool
 }
 
@@ -179,12 +181,14 @@ func (s *historyState) cancelListRequest() {
 	}
 }
 
-func (s *historyState) cancelPreviewRequest() {
+func (s *historyState) cancelPreviewRequest() bool {
 	s.previewSeq.Add(1)
-	if s.previewCancel != nil {
-		s.previewCancel()
-		s.previewCancel = nil
+	if s.previewCancel == nil {
+		return false
 	}
+	s.previewCancel()
+	s.previewCancel = nil
+	return true
 }
 
 // cancelRequests drops queued and in-flight history work when the panel
@@ -192,6 +196,10 @@ func (s *historyState) cancelPreviewRequest() {
 func (s *historyState) cancelRequests() {
 	s.cancelPendingSearch()
 	s.cancelListRequest()
+	if s.cancelPreviewRequest() {
+		s.preview.Set(presentation.HistoryPreview{})
+		s.previewDirty = true
+	}
 	s.loadingMore.Store(false)
 	s.loading.Set(false)
 }
@@ -245,10 +253,17 @@ func (s *historyState) reload() {
 			}
 			s.failure.Set("")
 			s.hasMore.Set(page.HasMore && len(page.Items) > 0)
+			s.itemIDs = make(map[string]struct{}, len(page.Items))
+			for _, item := range page.Items {
+				s.itemIDs[item.ID] = struct{}{}
+			}
 			s.items.Set(page.Items)
 			s.rows.Set(presentation.HistoryRows(page.Items))
 			s.total.Set(page.Total)
 			s.syncSelection(prevID, prevIndex, selectFirst)
+			if s.previewDirty && s.selectedID.Get() != "" {
+				s.loadPreview(s.selectedID.Get())
+			}
 		})
 	}()
 }
@@ -284,22 +299,28 @@ func (s *historyState) loadMore() {
 				return
 			}
 			current := s.items.Get()
-			merged := make([]presentation.HistoryItem, 0, len(current)+len(page.Items))
-			merged = append(merged, current...)
-			seen := make(map[string]struct{}, len(current))
-			for _, item := range current {
-				seen[item.ID] = struct{}{}
-			}
+			added := make([]presentation.HistoryItem, 0, len(page.Items))
 			for _, item := range page.Items {
-				if _, exists := seen[item.ID]; exists {
+				if _, exists := s.itemIDs[item.ID]; exists {
 					continue
 				}
-				seen[item.ID] = struct{}{}
-				merged = append(merged, item)
+				if s.itemIDs == nil {
+					s.itemIDs = make(map[string]struct{})
+				}
+				s.itemIDs[item.ID] = struct{}{}
+				added = append(added, item)
 			}
-			if len(merged) != len(current) {
+			if len(added) > 0 {
+				merged := make([]presentation.HistoryItem, 0, len(current)+len(added))
+				merged = append(merged, current...)
+				merged = append(merged, added...)
+				currentRows := s.rows.Get()
+				addedRows := presentation.HistoryRows(added)
+				rows := make([]presentation.HistoryRow, 0, len(currentRows)+len(addedRows))
+				rows = append(rows, currentRows...)
+				rows = append(rows, addedRows...)
 				s.items.Set(merged)
-				s.rows.Set(presentation.HistoryRows(merged))
+				s.rows.Set(rows)
 			}
 			s.total.Set(page.Total)
 			s.hasMore.Set(page.HasMore && len(page.Items) > 0)
@@ -429,6 +450,7 @@ func (s *historyState) loadPreview(id string) {
 	s.selectedID.Set(id)
 	s.previewError = nil
 	s.previewErrorID = id
+	s.previewDirty = false
 	s.cancelPreviewRequest()
 	seq := s.previewSeq.Load()
 	ctx, cancel := context.WithCancel(s.ctx)
@@ -467,6 +489,7 @@ func (s *historyState) clearSelection() {
 	s.selectedID.Set("")
 	s.selected.Clear()
 	s.preview.Set(presentation.HistoryPreview{})
+	s.previewDirty = false
 	s.cancelPreviewRequest()
 	s.closeNoteEditor()
 }
