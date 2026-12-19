@@ -1,6 +1,6 @@
 # 19 · macOS 打包体积审计与优化
 
-> 2026-12-18 注：本文的 2,713,099 B Sparkle.framework 等数字是当时的测量基线；NSGo v0.7.0 已移除 Sparkle，后续发布构建需重新测量，历史数据不追溯改写。签名与迁移结论见 [25](./25-updater-signing-migration.md)。
+> 2026-12-18 注：本文的 2,713,099 B Sparkle.framework 等数字是当时的测量基线；NSGo v0.7.0 已移除 Sparkle，后续发布构建需重新测量，历史数据不追溯改写。`scripts/measure-package-size.py` 现在把缺失的 `Sparkle.framework` 记为 0 B，保持与历史基线可比较。签名与迁移结论见 [25](./25-updater-signing-migration.md)。
 
 > 审计日期：2026-12-12
 > 基线：`7c32f685`（`refactor/nsgo-migration`）

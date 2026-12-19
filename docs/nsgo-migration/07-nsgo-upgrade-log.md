@@ -51,6 +51,7 @@ GitHub Releases 与 Go module 元数据确认最新正式版为 **v0.7.0**，发
 - `.github/workflows/check.yml`、`.github/workflows/release.yml`：NSGo CLI 升级到 v0.7.0；发布上传 `nsgo-update.yaml`、`nsgo-update-notes-*.md`；新增 `SUPublicEDKey`、清单与 appcast 校验及 `nsgo publish preflight updates`。
 - `README.md`、`README.zh-CN.md`、`CONTRIBUTING.md`、`CONTRIBUTING.zh-CN.md`、`docs/platforms/macos.md`、`docs/nsgo-migration/README.md`、`04/05/09/10/11/15` 等当前状态文案已同步；`02/03/19` 保留历史记录并加注指向 07/25。
 - 新增 [25-updater-signing-migration.md](./25-updater-signing-migration.md)，记录密钥兼容、历史升级、跨平台证书、自定义界面与密钥轮换方案。
+- `scripts/measure-package-size.py` 将缺失的 `Sparkle.framework` 记为 0 B，修复 v0.7.0 构建在 CI 体积统计步骤的失败，历史基线仍可比较。
 
 ## 2026-12-12 · NSGo v0.6.0 与全部 Go 依赖升级
 
