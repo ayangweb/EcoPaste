@@ -13,17 +13,22 @@ const (
 	htmlPrefix = "Version:0.9\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n"
 	htmlOpen   = "<html><body><!--StartFragment-->"
 	htmlClose  = "<!--EndFragment--></body></html>"
+	// Each %010d field replaces five format characters with ten digits.
+	htmlHeaderLen = len(htmlPrefix) + 4*(10-5)
 )
 
 // wrapHTML encodes fragment in the CF_HTML byte-offset header Windows apps expect.
 func wrapHTML(fragment string) string {
-	headerLen := len(fmt.Sprintf(htmlPrefix, 0, 0, 0, 0))
-	startHTML := headerLen
+	startHTML := htmlHeaderLen
 	startFragment := startHTML + len(htmlOpen)
 	endFragment := startFragment + len(fragment)
 	endHTML := endFragment + len(htmlClose)
-	header := fmt.Sprintf(htmlPrefix, startHTML, endHTML, startFragment, endFragment)
-	return header + htmlOpen + fragment + htmlClose
+	buf := make([]byte, 0, endHTML)
+	buf = fmt.Appendf(buf, htmlPrefix, startHTML, endHTML, startFragment, endFragment)
+	buf = append(buf, htmlOpen...)
+	buf = append(buf, fragment...)
+	buf = append(buf, htmlClose...)
+	return string(buf)
 }
 
 var htmlHeaderPattern = regexp.MustCompile(`(?i)(StartFragment|EndFragment|StartHTML|EndHTML):\s*(\d+)`)
