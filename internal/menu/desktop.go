@@ -3,7 +3,6 @@ package menu
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/nsgo-dev/nsgo/desktop"
-	"github.com/nsgo-dev/nsgo/desktop/locales"
 )
 
 // DesktopActions are the application-level commands offered by the Windows
@@ -21,8 +20,7 @@ type DesktopActions struct {
 // leaves out macOS-only roles such as Hide Others; the remaining commands and
 // the Edit and Window roles match Application.
 func DesktopApplication(language string, actions DesktopActions) []desktop.MenuItem {
-	msgs := locales.In(language)
-	var appItems []desktop.MenuItem
+	appItems := make([]desktop.MenuItem, 0, 6)
 	if actions.OpenClipboard != nil {
 		appItems = append(appItems,
 			desktop.MenuItem{Label: i18n.T(i18n.TrayOpenClipboard), OnSelect: actions.OpenClipboard})
@@ -48,24 +46,10 @@ func DesktopApplication(language string, actions DesktopActions) []desktop.MenuI
 				desktop.MenuItem{Label: i18n.T(i18n.TrayQuit), Shortcut: "mod+q", OnSelect: actions.Quit})
 		}
 	}
+	edit, window := editAndWindowMenus(language)
 	return []desktop.MenuItem{
 		{Label: "EcoPaste", Items: appItems},
-		{Label: msgs.Edit(), Items: []desktop.MenuItem{
-			{Role: desktop.MenuUndo},
-			{Role: desktop.MenuRedo},
-			{Separator: true},
-			{Role: desktop.MenuCut},
-			{Role: desktop.MenuCopy},
-			{Role: desktop.MenuPaste},
-			{Role: desktop.MenuSelectAll},
-		}},
-		{Label: msgs.Window(), Items: []desktop.MenuItem{
-			{Role: desktop.MenuMinimize},
-			{Role: desktop.MenuZoom},
-			{Separator: true},
-			{Role: desktop.MenuToggleFullScreen},
-			{Separator: true},
-			{Role: desktop.MenuClose},
-		}},
+		edit,
+		window,
 	}
 }
