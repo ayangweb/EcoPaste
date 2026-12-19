@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"testing"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 func TestHTMLRoundTrip(t *testing.T) {
@@ -24,7 +25,7 @@ func TestHTMLRoundTrip(t *testing.T) {
 }
 
 func TestEncodeDropFilesLayout(t *testing.T) {
-	files := []string{`C:\notes\a.txt`, `C:\文档\报告.docx`}
+	files := []string{`C:\notes\a.txt`, `C:\文档\报告.docx`, `C:\emoji\😀.txt`}
 	data := encodeDropFiles(files)
 	if got := binary.LittleEndian.Uint32(data[0:4]); got != 20 {
 		t.Fatalf("header size = %d, want 20", got)
@@ -49,6 +50,53 @@ func TestEncodeDropFilesLayout(t *testing.T) {
 	}
 	if offset+2 != len(data) || binary.LittleEndian.Uint16(data[offset:offset+2]) != 0 {
 		t.Fatalf("encoded length = %d, consumed %d; want trailing double NUL", len(data), offset)
+	}
+}
+
+func TestUTF16ClipboardEncoding(t *testing.T) {
+	roundTrips := []string{"", "hello", "你好世界", "a😀b", "invalid\xffbyte", "\uFFFD"}
+	for _, text := range roundTrips {
+		raw := encodeUTF16Z(text)
+		units := utf16.Encode([]rune(text))
+		if len(raw) != (len(units)+1)*2 {
+			t.Fatalf("encodeUTF16Z(%q) length = %d, want %d", text, len(raw), (len(units)+1)*2)
+		}
+		for i, unit := range units {
+			if got := binary.LittleEndian.Uint16(raw[i*2:]); got != unit {
+				t.Fatalf("encodeUTF16Z(%q)[%d] = %#x, want %#x", text, i, got, unit)
+			}
+		}
+		if got := decodeUTF16Z(raw); got != string(utf16.Decode(units)) {
+			t.Fatalf("decodeUTF16Z(encodeUTF16Z(%q)) = %q, want %q", text, got, string(utf16.Decode(units)))
+		}
+	}
+
+	cases := [][]uint16{
+		{'h', 'i'},
+		{'你', '好'},
+		{0xD83D, 0xDE00},
+		{0xD800},
+		{0xDC00},
+		{0xD83D, 'a'},
+		{0xD800, 0xDC00},
+		{0xDC00, 0xD83D, 0xDE00},
+	}
+	for _, units := range cases {
+		raw := make([]byte, 0, (len(units)+1)*2)
+		for _, unit := range units {
+			raw = binary.LittleEndian.AppendUint16(raw, unit)
+		}
+		raw = append(raw, 0, 0)
+		want := string(utf16.Decode(units))
+		if got := decodeUTF16Z(raw); got != want {
+			t.Fatalf("decodeUTF16Z(%#v) = %q, want %q", units, got, want)
+		}
+	}
+	if got := decodeUTF16Z([]byte{0x3D, 0xD8, 0x00, 0x00}); got != string(utf8.RuneError) {
+		t.Fatalf("unpaired high surrogate before NUL = %q", got)
+	}
+	if got := decodeUTF16Z([]byte{0}); got != "" {
+		t.Fatalf("single-byte buffer = %q", got)
 	}
 }
 

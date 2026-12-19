@@ -9,10 +9,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 	"unicode/utf16"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -104,8 +106,8 @@ func ReadPasteboard() (Reading, error) {
 	defer closeClipboard.Call()
 
 	var out Reading
-	if raw, ok := clipboardBytes(cfUnicodeText); ok {
-		out.Text = decodeUTF16Z(raw)
+	if text, ok := clipboardText(cfUnicodeText); ok {
+		out.Text = text
 	}
 	if format := htmlClipboardFormat(); format != 0 {
 		if raw, ok := clipboardBytes(format); ok {
@@ -140,23 +142,40 @@ func clipboardFormat(name string) uintptr {
 	return id
 }
 
-func clipboardBytes(format uintptr) ([]byte, bool) {
+func clipboardView(format uintptr) ([]byte, uintptr, bool) {
 	handle, _, _ := getClipboardData.Call(format)
 	if handle == 0 {
-		return nil, false
+		return nil, 0, false
 	}
 	size, _, _ := globalSize.Call(handle)
 	if size == 0 {
-		return nil, false
+		return nil, 0, false
 	}
 	ptr, _, _ := globalLock.Call(handle)
 	if ptr == 0 {
+		return nil, 0, false
+	}
+	return ptrBytes(ptr, int(size)), handle, true
+}
+
+func clipboardBytes(format uintptr) ([]byte, bool) {
+	view, handle, ok := clipboardView(format)
+	if !ok {
 		return nil, false
 	}
 	defer globalUnlock.Call(handle)
-	data := make([]byte, size)
-	copy(data, ptrBytes(ptr, int(size)))
+	data := make([]byte, len(view))
+	copy(data, view)
 	return data, true
+}
+
+func clipboardText(format uintptr) (string, bool) {
+	view, handle, ok := clipboardView(format)
+	if !ok {
+		return "", false
+	}
+	defer globalUnlock.Call(handle)
+	return decodeUTF16Z(view), true
 }
 
 func ptrBytes(ptr uintptr, size int) []byte {
@@ -172,28 +191,68 @@ func trimNUL(data []byte) []byte {
 }
 
 func decodeUTF16Z(raw []byte) string {
-	count := len(raw) / 2
-	if count == 0 {
+	if len(raw) < 2 {
 		return ""
 	}
-	units := make([]uint16, 0, count)
+	var text strings.Builder
+	text.Grow(len(raw) / 2)
 	for i := 0; i+1 < len(raw); i += 2 {
-		value := binary.LittleEndian.Uint16(raw[i : i+2])
-		if value == 0 {
+		unit := binary.LittleEndian.Uint16(raw[i:])
+		if unit == 0 {
 			break
 		}
-		units = append(units, value)
+		if unit < 0xD800 || unit >= 0xE000 {
+			text.WriteRune(rune(unit))
+			continue
+		}
+		if unit < 0xDC00 && i+3 < len(raw) {
+			low := binary.LittleEndian.Uint16(raw[i+2:])
+			if low >= 0xDC00 && low < 0xE000 {
+				text.WriteRune(utf16.DecodeRune(rune(unit), rune(low)))
+				i += 2
+				continue
+			}
+		}
+		text.WriteRune(utf8.RuneError)
 	}
-	return string(utf16.Decode(units))
+	return text.String()
 }
 
 func encodeUTF16Z(text string) []byte {
-	units := utf16.Encode([]rune(text))
-	buf := make([]byte, (len(units)+1)*2)
-	for i, unit := range units {
-		binary.LittleEndian.PutUint16(buf[i*2:], unit)
-	}
+	buf := make([]byte, utf16EncodedSize(text)+2)
+	putUTF16(buf, text)
 	return buf
+}
+
+// utf16EncodedSize reports the little-endian UTF-16 byte length without the
+// terminator, matching utf16.Encode over the string's runes.
+func utf16EncodedSize(text string) int {
+	size := 0
+	for _, r := range text {
+		if r >= 0x10000 {
+			size += 4
+			continue
+		}
+		size += 2
+	}
+	return size
+}
+
+// putUTF16 writes text into dst as little-endian UTF-16, replacing invalid
+// runes with U+FFFD the same way utf16.Encode does.
+func putUTF16(dst []byte, text string) {
+	offset := 0
+	for _, r := range text {
+		if r >= 0x10000 {
+			r1, r2 := utf16.EncodeRune(r)
+			binary.LittleEndian.PutUint16(dst[offset:], uint16(r1))
+			binary.LittleEndian.PutUint16(dst[offset+2:], uint16(r2))
+			offset += 4
+			continue
+		}
+		binary.LittleEndian.PutUint16(dst[offset:], uint16(r))
+		offset += 2
+	}
 }
 
 func readDropFiles(handle uintptr) []string {
@@ -317,24 +376,18 @@ func WritePasteboard(content WriteContent) error {
 }
 
 func encodeDropFiles(files []string) []byte {
-	encoded := make([][]uint16, len(files))
-	size := 20 + 2
-	for i, path := range files {
-		units := utf16.Encode([]rune(path))
-		encoded[i] = units
-		size += (len(units) + 1) * 2
+	size := 22
+	for _, path := range files {
+		size += utf16EncodedSize(path) + 2
 	}
 	buf := make([]byte, size)
 	binary.LittleEndian.PutUint32(buf[0:4], 20)
 	binary.LittleEndian.PutUint32(buf[12:16], 0)
 	binary.LittleEndian.PutUint32(buf[16:20], 1)
 	offset := 20
-	for _, units := range encoded {
-		for _, unit := range units {
-			binary.LittleEndian.PutUint16(buf[offset:], unit)
-			offset += 2
-		}
-		offset += 2
+	for _, path := range files {
+		putUTF16(buf[offset:], path)
+		offset += utf16EncodedSize(path) + 2
 	}
 	return buf
 }
