@@ -49,11 +49,49 @@ func (b *richTextBuilder) appendText(text string, style richTextStyle) {
 	if text == "" {
 		return
 	}
-	if n := len(b.runs); n > 0 && b.runs[n-1].Style == style {
-		b.runs[n-1].Text += text
-		return
-	}
 	b.runs = append(b.runs, richTextRun{Text: text, Style: style})
+}
+
+// mergeRuns joins adjacent runs that kept the same style in one linear pass.
+func mergeRuns(runs []richTextRun) []richTextRun {
+	if len(runs) < 2 {
+		return runs
+	}
+	write := 0
+	for i := 0; i < len(runs); {
+		if runs[i].Text == "" {
+			i++
+			continue
+		}
+		style := runs[i].Style
+		end := i + 1
+		count := 1
+		for end < len(runs) {
+			if runs[end].Text == "" {
+				end++
+				continue
+			}
+			if runs[end].Style != style {
+				break
+			}
+			count++
+			end++
+		}
+		if count == 1 {
+			runs[write] = runs[i]
+		} else {
+			parts := make([]string, 0, count)
+			for k := i; k < end; k++ {
+				if runs[k].Text != "" {
+					parts = append(parts, runs[k].Text)
+				}
+			}
+			runs[write] = richTextRun{Text: strings.Join(parts, ""), Style: style}
+		}
+		write++
+		i = end
+	}
+	return runs[:write]
 }
 
 // write appends text, collapsing whitespace runs and dropping a leading space
@@ -164,7 +202,7 @@ func (b *richTextBuilder) finish() []richTextRun {
 		}
 		b.runs = b.runs[:len(b.runs)-1]
 	}
-	return b.runs
+	return mergeRuns(b.runs)
 }
 
 // richSpanStyle is the comparable resolved style used to merge adjacent runs
@@ -186,34 +224,50 @@ type richSpanStyle struct {
 // appearance, and background highlights keep readable contrast.
 func richPreviewSpans(format, source string, dark bool, ink, accent core.Color) []core.Span {
 	var runs []richTextRun
-	switch strings.ToLower(strings.TrimSpace(format)) {
-	case "html":
+	switch {
+	case strings.EqualFold(strings.TrimSpace(format), "html"):
 		runs = parseHTMLPreviewRuns(source)
-	case "rtf":
+	case strings.EqualFold(strings.TrimSpace(format), "rtf"):
 		runs = parseRTFPreviewRuns(source)
 	default:
 		return nil
 	}
-	var merged []richTextRun
-	var mergedStyles []richSpanStyle
-	for _, run := range runs {
-		if run.Text == "" {
-			continue
-		}
-		style := richResolveStyle(run.Style, dark, ink, accent)
-		if n := len(merged); n > 0 && mergedStyles[n-1] == style {
-			merged[n-1].Text += run.Text
-			continue
-		}
-		merged = append(merged, richTextRun{Text: run.Text, Style: run.Style})
-		mergedStyles = append(mergedStyles, style)
-	}
-	if len(merged) == 0 {
+	if len(runs) == 0 {
 		return nil
 	}
-	spans := make([]core.Span, 0, len(merged))
-	for i, run := range merged {
-		spans = append(spans, core.Span{Content: run.Text, Style: richCoreStyle(mergedStyles[i])})
+	spans := make([]core.Span, 0, len(runs))
+	for i := 0; i < len(runs); {
+		if runs[i].Text == "" {
+			i++
+			continue
+		}
+		style := richResolveStyle(runs[i].Style, dark, ink, accent)
+		end := i + 1
+		var parts []string
+		for end < len(runs) {
+			if runs[end].Text == "" {
+				end++
+				continue
+			}
+			next := richResolveStyle(runs[end].Style, dark, ink, accent)
+			if next != style {
+				break
+			}
+			if parts == nil {
+				parts = []string{runs[i].Text}
+			}
+			parts = append(parts, runs[end].Text)
+			end++
+		}
+		content := runs[i].Text
+		if len(parts) > 0 {
+			content = strings.Join(parts, "")
+		}
+		spans = append(spans, core.Span{Content: content, Style: richCoreStyle(style)})
+		i = end
+	}
+	if len(spans) == 0 {
+		return nil
 	}
 	return spans
 }

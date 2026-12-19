@@ -383,8 +383,8 @@ func previewRichText(value presentation.HistoryPreview, dark bool, colors ui.Col
 	if value.RichText == "" {
 		return core.Text{}, false
 	}
-	format := strings.ToLower(strings.TrimSpace(value.RichFormat))
-	if format != "html" && format != "rtf" {
+	format := strings.TrimSpace(value.RichFormat)
+	if !strings.EqualFold(format, "html") && !strings.EqualFold(format, "rtf") {
 		return core.Text{}, false
 	}
 	spans := richPreviewSpans(format, value.RichText, dark, colors.Text(), colors.Accent())
