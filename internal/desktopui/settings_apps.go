@@ -28,11 +28,11 @@ var (
 	sourceAppPopoverStarting = core.Style{Opacity: core.Alpha(0), Transform: core.Transform{Scale: 0.96}}
 	sourceAppPopoverEnding   = core.Style{Opacity: core.Alpha(0)}
 	// Mirrors ui's private quick transition so the Select field's state fill
-	// and edge animate at the same pace as a native ui.Select.
+	// animates at the same pace as a native ui.Select.
 	sourceAppSelectStateMotion = core.Transition{
 		Duration:   120 * time.Millisecond,
 		Easing:     core.EaseOut,
-		Properties: core.TransitionBackground | core.TransitionBorder,
+		Properties: core.TransitionBackground,
 	}
 )
 
@@ -197,18 +197,13 @@ func sourceAppRow(
 						},
 						StyleFunc: func() core.Style {
 							colors := ui.ColorsOf(cx)
-							stateStyle := core.Style{
+							return core.Style{
 								GroupStyle: &core.GroupStyle{
 									Name:   selectGroup,
 									Hover:  &core.Style{Background: colors.Hover()},
 									Active: &core.Style{Background: colors.Pressed()},
 								},
 							}
-							if state.appRulesOpen.Get() == app.ID {
-								stateStyle.BorderWidth = 1
-								stateStyle.BorderColor = colors.Accent()
-							}
-							return stateStyle
 						},
 					},
 				},

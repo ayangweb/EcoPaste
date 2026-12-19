@@ -91,8 +91,8 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 	})
 
 	app.Press("id:settings-app-rules-0")
-	if layer := app.Find("id:settings-app-select-state-0"); layer.Style.BorderWidth != 1 || layer.Style.BorderColor != theme.Light.Accent {
-		t.Fatalf("open select edge = %v/%v, want accent %v", layer.Style.BorderWidth, layer.Style.BorderColor, theme.Light.Accent)
+	if layer := app.Find("id:settings-app-select-state-0"); layer.Style.BorderWidth != 0 {
+		t.Fatalf("state layer border width = %v, want 0", layer.Style.BorderWidth)
 	}
 	if !app.Find("id:settings-app-rules-0").Props.Expanded {
 		t.Fatal("pressing the select trigger did not expand the rule panel")
