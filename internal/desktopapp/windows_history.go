@@ -323,6 +323,9 @@ func (h *windowsHistory) fileIconPath(ctx context.Context, entry presentation.Fi
 	if h.fileIcons == nil {
 		return ""
 	}
+	if entry.Exists {
+		return h.fileIcons.path(ctx, entry.Path, entry.IsDir, true)
+	}
 	return h.fileIcons.Path(ctx, entry.Path, entry.IsDir)
 }
 

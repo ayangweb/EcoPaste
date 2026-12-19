@@ -52,7 +52,7 @@ func (c *windowsFileIconCache) Files(ctx context.Context, paths []string) {
 		if err != nil {
 			continue
 		}
-		c.Path(ctx, path, info.IsDir())
+		c.path(ctx, path, info.IsDir(), true)
 	}
 }
 
@@ -60,6 +60,10 @@ func (c *windowsFileIconCache) Files(ctx context.Context, paths []string) {
 // first use. Cached icons remain useful after their source disappears; only
 // extraction requires a live path.
 func (c *windowsFileIconCache) Path(ctx context.Context, path string, isDir bool) string {
+	return c.path(ctx, path, isDir, false)
+}
+
+func (c *windowsFileIconCache) path(ctx context.Context, path string, isDir, knownExists bool) string {
 	if c == nil || c.store == nil || c.db == nil || path == "" {
 		return ""
 	}
@@ -82,7 +86,12 @@ func (c *windowsFileIconCache) Path(ctx context.Context, path string, isDir bool
 			return path
 		}
 	}
-	if _, err := os.Stat(path); err == nil {
+	exists := knownExists
+	if !exists {
+		_, err := os.Stat(path)
+		exists = err == nil
+	}
+	if exists {
 		if name := storeWindowsFileIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {
 			if err := c.db.UpsertFileIcon(ctx, key, *name); err == nil {
 				c.files.Put(key, *name)
