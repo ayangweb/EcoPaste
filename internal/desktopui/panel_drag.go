@@ -39,3 +39,43 @@ func (s *panelState) finishRowDrag(op core.DragOperation) {
 		s.model.OnHide()
 	}
 }
+
+// historyListScrollbarInset is the width of NSGo's overlay scrollbar strip on
+// the list's trailing edge; presses there keep scrolling instead of dragging.
+const historyListScrollbarInset = 10
+
+// blankListDragAt reports whether a point in the main window's points lands on
+// the history list background rather than on a row card or its scrollbar.
+// macOS starts a panel drag from the table's empty area and row spacing too,
+// while NSGo's scroll view owns presses across the whole list.
+func (s *panelState) blankListDragAt(x, y float64) bool {
+	if s == nil || s.listAreaRef == nil {
+		return false
+	}
+	area, ok := s.listAreaRef.Bounds()
+	if !ok || area.Size.Width <= 0 || area.Size.Height <= 0 {
+		return false
+	}
+	areaLeft, areaTop := float64(area.Origin.X), float64(area.Origin.Y)
+	areaRight, areaBottom := areaLeft+float64(area.Size.Width), areaTop+float64(area.Size.Height)
+	if x < areaLeft || x >= areaRight || y < areaTop || y >= areaBottom {
+		return false
+	}
+	if x >= areaRight-historyListScrollbarInset {
+		return false
+	}
+	for _, row := range s.rows.Get() {
+		card, ok := s.rowCardBounds(row.ID)
+		if !ok {
+			continue
+		}
+		left := float64(card.Origin.X) - historyRowLeadingInset
+		right := float64(card.Origin.X) + float64(card.Size.Width) + historyRowTrailingInset
+		top := float64(card.Origin.Y)
+		bottom := top + float64(card.Size.Height)
+		if x >= left && x < right && y >= top && y < bottom {
+			return false
+		}
+	}
+	return true
+}

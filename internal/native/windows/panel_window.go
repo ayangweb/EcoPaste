@@ -18,7 +18,9 @@ const (
 	panelWmLButtonDown     = 0x0201
 	panelWmLButtonUp       = 0x0202
 	panelWmMouseMove       = 0x0200
+	panelWmCaptureChanged  = 0x0215
 	panelWmNcLButtonDown   = 0x00A1
+	panelWmNcLButtonUp     = 0x00A2
 	panelWmNcLButtonDblClk = 0x00A3
 	panelHtCaption         = 2
 	panelMaNoActivate      = 3
@@ -61,6 +63,7 @@ type panelBindingRect struct {
 type panelWindowBinding struct {
 	owner       uintptr
 	capsule     uintptr
+	blankDrag   func(x, y float64) bool
 	syncing     bool
 	dragging    bool
 	dragOffsetX int32
@@ -81,8 +84,10 @@ var (
 // BindPanelWindows binds a capsule window to its main panel window: the
 // capsule is non-activating, stays owned by the main window, and moves the
 // main window with it when dragged (and follows when the main window moves).
-// Windows owned windows do not follow owner moves by themselves.
-func BindPanelWindows(owner, capsule uintptr) error {
+// Windows owned windows do not follow owner moves by themselves. blankDrag,
+// when not nil, reports whether a main-window client point in points is empty
+// list background so presses there can drag the window like the caption area.
+func BindPanelWindows(owner, capsule uintptr, blankDrag func(x, y float64) bool) error {
 	if owner == 0 || capsule == 0 {
 		return fmt.Errorf("panel window binding needs both window handles")
 	}
@@ -102,7 +107,7 @@ func BindPanelWindows(owner, capsule uintptr) error {
 	// stays above the main panel and hides with it.
 	_, _, _ = panelSetWindowLongPtrW.Call(capsule, panelGwlHwndParent, owner)
 
-	binding := &panelWindowBinding{owner: owner, capsule: capsule}
+	binding := &panelWindowBinding{owner: owner, capsule: capsule, blankDrag: blankDrag}
 	if err := installPanelSubclass(capsule, binding, true); err != nil {
 		return err
 	}
@@ -142,10 +147,18 @@ func panelSubclassProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		ret, _, _ := panelDefWindowProcW.Call(hwnd, msg, wParam, lParam)
 		return ret
 	}
-	if sub.capsule && msg == panelWmMouseActivate {
+	if msg == panelWmMouseActivate {
 		return panelMaNoActivate
 	}
-	if sub.capsule && sub.binding.handleDragMessage(hwnd, msg, wParam) {
+	if msg == panelWmCaptureChanged {
+		sub.binding.dragging = false
+	}
+	if !sub.capsule && msg == panelWmLButtonDown && sub.binding.blankDrag != nil {
+		if sub.binding.blankDragAt(hwnd, lParam) && sub.binding.startDrag(hwnd) {
+			return 0
+		}
+	}
+	if sub.binding.handleDragMessage(hwnd, msg, wParam) {
 		return 0
 	}
 	if msg == panelWmMove && !sub.binding.syncing {
@@ -160,27 +173,45 @@ func panelSubclassProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	return ret
 }
 
+func (b *panelWindowBinding) blankDragAt(hwnd, lParam uintptr) bool {
+	x := int16(lParam & 0xFFFF)
+	y := int16(lParam >> 16 & 0xFFFF)
+	dpi, _, _ := panelGetDpiForWindow.Call(hwnd)
+	if dpi == 0 {
+		dpi = 96
+	}
+	scale := 96 / float64(dpi)
+	return b.blankDrag(float64(x)*scale, float64(y)*scale)
+}
+
+func (b *panelWindowBinding) startDrag(hwnd uintptr) bool {
+	if b.dragging {
+		return false
+	}
+	var point panelPoint
+	if ok, _, _ := panelGetCursorPos.Call(uintptr(unsafe.Pointer(&point))); ok == 0 {
+		return false
+	}
+	var rect panelBindingRect
+	if ok, _, _ := panelGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rect))); ok == 0 {
+		return false
+	}
+	b.dragging = true
+	b.dragOffsetX = rect.Left - point.X
+	b.dragOffsetY = rect.Top - point.Y
+	panelSetCapture.Call(hwnd)
+	// Own the drag instead of handing it to DefWindowProc's move loop, which
+	// activates these WS_EX_NOACTIVATE panels and takes the foreground.
+	return true
+}
+
 func (b *panelWindowBinding) handleDragMessage(hwnd, msg, wParam uintptr) bool {
 	switch msg {
 	case panelWmNcLButtonDown, panelWmNcLButtonDblClk:
-		if wParam != panelHtCaption || b.dragging {
+		if wParam != panelHtCaption {
 			return false
 		}
-		var point panelPoint
-		if ok, _, _ := panelGetCursorPos.Call(uintptr(unsafe.Pointer(&point))); ok == 0 {
-			return false
-		}
-		var rect panelBindingRect
-		if ok, _, _ := panelGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rect))); ok == 0 {
-			return false
-		}
-		b.dragging = true
-		b.dragOffsetX = rect.Left - point.X
-		b.dragOffsetY = rect.Top - point.Y
-		panelSetCapture.Call(hwnd)
-		// Own the drag instead of handing it to DefWindowProc's move loop,
-		// which activates the capsule even with WS_EX_NOACTIVATE.
-		return true
+		return b.startDrag(hwnd)
 	case panelWmMouseMove:
 		if !b.dragging {
 			return false
@@ -192,9 +223,9 @@ func (b *panelWindowBinding) handleDragMessage(hwnd, msg, wParam uintptr) bool {
 		x, y := point.X+b.dragOffsetX, point.Y+b.dragOffsetY
 		const flags = panelSwpNoSize | panelSwpNoZOrder | panelSwpNoActivate | panelSwpNoSendChange
 		_, _, _ = panelSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), 0, 0, flags)
-		b.syncFrom(hwnd, true)
+		b.syncFrom(hwnd, hwnd == b.capsule)
 		return true
-	case panelWmLButtonUp:
+	case panelWmLButtonUp, panelWmNcLButtonUp:
 		if !b.dragging {
 			return false
 		}

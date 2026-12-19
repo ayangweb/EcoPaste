@@ -369,7 +369,10 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 // ClipboardPanelWindows returns the roots of the two native panel windows:
 // the main card and its capsule child. They share one panel state, and only
 // the main window carries lifecycle effects and keyboard shortcuts.
-func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.Node) {
+// blankListDrag reports whether a point in the main window's points lands on
+// the empty background of the history list, which the native window layer
+// turns into a window drag just as macOS does for the table background.
+func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.Node, blankListDrag func(x, y float64) bool) {
 	var state *panelState
 	ensure := func(cx *core.Scope) *panelState {
 		preparePanelScope(cx)
@@ -382,7 +385,10 @@ func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.No
 	capsule = func(cx *core.Scope) core.Node {
 		return panelCapsuleRoot(cx, ensure(cx))
 	}
-	return main, capsule
+	blankListDrag = func(x, y float64) bool {
+		return state != nil && state.blankListDragAt(x, y)
+	}
+	return main, capsule, blankListDrag
 }
 
 func preparePanelScope(cx *core.Scope) {
@@ -471,6 +477,7 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			MinWidth:     core.Pt(0),
 			MinHeight:    core.Pt(0),
 		},
+		Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn},
 		StyleFunc: func() core.Style {
 			return core.Style{
 				Background:  panelCardSurface(colors.Now(), cx.Dark()),
