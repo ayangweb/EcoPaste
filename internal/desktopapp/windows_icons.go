@@ -34,7 +34,13 @@ func (c *windowsAppIconCache) File(path string) *string {
 		return nil
 	}
 	if file, ok := c.files.Get(path); ok {
-		return file
+		if file == nil {
+			return nil
+		}
+		if c.store.ExistingPath(*file) != "" {
+			return file
+		}
+		c.files.Remove(path)
 	}
 	var file *string
 	if data := c.load(path); len(data) > 0 {

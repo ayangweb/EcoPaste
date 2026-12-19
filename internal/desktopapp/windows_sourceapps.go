@@ -151,7 +151,7 @@ func (s *windowsSourceApps) iconPath(id string, stored *string) string {
 	if file == nil {
 		return ""
 	}
-	return s.appIcons.ExistingPath(*file)
+	return s.appIcons.Path(*file)
 }
 
 func (s *windowsSourceApps) SetMode(ctx context.Context, id, name string, mode sourceapp.Mode) error {

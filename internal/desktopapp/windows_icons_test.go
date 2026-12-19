@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -72,6 +73,35 @@ func TestWindowsAppIconCacheResolvesOncePerPath(t *testing.T) {
 	}
 	if got := (*windowsAppIconCache)(nil).File(`C:\Apps\Editor.exe`); got != nil {
 		t.Fatalf("nil cache resolved to %q", *got)
+	}
+}
+
+func TestWindowsAppIconCacheReloadsMissingStoredFile(t *testing.T) {
+	store := storage.NewAppIconStore(t.TempDir())
+	data := testIconPNG(t)
+	loads := 0
+	cache := newWindowsAppIconCache(store)
+	cache.load = func(string) []byte {
+		loads++
+		return data
+	}
+
+	first := cache.File(`C:\Apps\Editor.exe`)
+	if first == nil || *first == "" {
+		t.Fatal("Editor.exe icon was not resolved")
+	}
+	if err := os.Remove(store.Path(*first)); err != nil {
+		t.Fatal(err)
+	}
+	second := cache.File(`C:\Apps\Editor.exe`)
+	if second == nil || *second != *first {
+		t.Fatalf("reloaded icon = %v, want %q", second, *first)
+	}
+	if !store.Exists(*second) {
+		t.Fatalf("reloaded icon %q does not exist", *second)
+	}
+	if loads != 2 {
+		t.Fatalf("load calls after missing stored file = %d, want 2", loads)
 	}
 }
 
