@@ -757,12 +757,11 @@ func TestPanelGroupCreateRenameAndDelete(t *testing.T) {
 	})
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("id:capsule-group-g-work") })
 	app.WaitFor("text:"+i18n.T(i18n.NoticeGroupDeleted), 2*time.Second)
-	history.mu.Lock()
-	lastQuery := history.queries[len(history.queries)-1]
-	history.mu.Unlock()
-	if lastQuery.GroupID != "" {
-		t.Fatalf("after deleting the selected group query = %+v, want all items", lastQuery)
-	}
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return len(history.queries) > 0 && history.queries[len(history.queries)-1].GroupID == ""
+	})
 }
 
 func TestSettingsWindowTabsAndActions(t *testing.T) {
@@ -1013,9 +1012,7 @@ func TestHistoryClearConfirmation(t *testing.T) {
 		t.Fatalf("clear protected = (calls %d, all %v), want (1, false)", calls, all)
 	}
 	app.WaitFor("text:Keep me", 2*time.Second)
-	if app.Exists("text:Drop me") {
-		t.Fatal("unprotected item remained after clear")
-	}
+	app.WaitForGone("text:Drop me", 2*time.Second)
 	app.Press("id:history-clear")
 	app.WaitFor("id:clear-confirm", 2*time.Second)
 	app.Press("id:clear-all")

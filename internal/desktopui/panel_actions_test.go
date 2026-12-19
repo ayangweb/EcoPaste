@@ -23,6 +23,7 @@ func TestPanelRowMenuActionsMatchItemKind(t *testing.T) {
 			ID: "plain", Kind: "text", Title: "Plain text", CanDelete: true,
 		}}}
 		app := startActionPanel(t, history)
+		app.WaitFor("id:history-row-plain", 2*time.Second)
 		app.RightClick("id:history-row-plain")
 		app.WaitFor("id:row-menu-copy-plain", 2*time.Second)
 		app.WaitFor("text:Enter", 2*time.Second)
@@ -47,6 +48,7 @@ func TestPanelRowMenuActionsMatchItemKind(t *testing.T) {
 			ID: "url", Kind: "text", SubKind: "url", Title: "www.example.com",
 		}}}
 		app := startActionPanel(t, history)
+		app.WaitFor("id:history-row-url", 2*time.Second)
 		app.RightClick("id:history-row-url")
 		app.WaitFor("id:row-menu-open", 2*time.Second)
 		app.WaitFor("id:row-menu-copy-plain", 2*time.Second)
@@ -66,6 +68,7 @@ func TestPanelRowMenuActionsMatchItemKind(t *testing.T) {
 			ID: "mail", Kind: "text", SubKind: "email", Title: "hello@example.com",
 		}}}
 		app := startActionPanel(t, history)
+		app.WaitFor("id:history-row-mail", 2*time.Second)
 		app.RightClick("id:history-row-mail")
 		app.WaitFor("id:row-menu-open", 2*time.Second)
 		app.Press("id:row-menu-open")
@@ -82,6 +85,7 @@ func TestPanelRowMenuActionsMatchItemKind(t *testing.T) {
 			{ID: "files", Kind: "files", Title: "a.txt", Files: []presentation.HistoryFile{{Name: "a.txt"}}},
 		}}
 		app := startActionPanel(t, history)
+		app.WaitFor("id:history-row-path", 2*time.Second)
 		app.RightClick("id:history-row-path")
 		app.WaitFor("id:row-menu-reveal", 2*time.Second)
 		app.WaitFor("id:row-menu-copy-plain", 2*time.Second)
@@ -95,6 +99,7 @@ func TestPanelRowMenuActionsMatchItemKind(t *testing.T) {
 			return history.revealedID == "path"
 		})
 		app.Settle()
+		app.WaitFor("id:history-row-files", 2*time.Second)
 		app.RightClick("id:history-row-files")
 		app.WaitFor("id:row-menu-reveal", 2*time.Second)
 		app.Press("id:row-menu-reveal")
@@ -110,6 +115,7 @@ func TestPanelRowMenuActionsMatchItemKind(t *testing.T) {
 			ID: "pic", Kind: "image", Title: "100 × 100",
 		}}}
 		app := startActionPanel(t, history)
+		app.WaitFor("id:history-row-pic", 2*time.Second)
 		app.RightClick("id:history-row-pic")
 		app.WaitFor("id:row-menu-save-image", 2*time.Second)
 		if app.Exists("id:row-menu-open") || app.Exists("id:row-menu-reveal") || app.Exists("id:row-menu-delete") {
@@ -128,6 +134,7 @@ func TestPanelRowMenuActionsMatchItemKind(t *testing.T) {
 			ID: "one", Kind: "text", Title: "First",
 		}}}
 		app := startActionPanel(t, history)
+		app.WaitFor("id:history-row-one", 2*time.Second)
 		app.RightClick("id:history-row-one")
 		app.WaitFor("id:row-menu-note", 2*time.Second)
 		app.Press("id:row-menu-note")
@@ -140,6 +147,7 @@ func TestPanelOpenShortcutAndFailureNotice(t *testing.T) {
 		ID: "url", Kind: "text", SubKind: "url", Title: "example.com",
 	}}}
 	app := startActionPanel(t, history)
+	app.WaitFor("id:history-row-url", 2*time.Second)
 	app.Key("mod+o")
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()
@@ -164,6 +172,7 @@ func TestPanelRevealShortcutRoutesFiles(t *testing.T) {
 		Files: []presentation.HistoryFile{{Name: "a.txt"}},
 	}}}
 	app := startActionPanel(t, history)
+	app.WaitFor("id:history-row-files", 2*time.Second)
 	app.Key("mod+o")
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()

@@ -71,7 +71,7 @@ func startPanelWithClock(t *testing.T, model Model, clock *core.ManualClock) *ns
 	t.Helper()
 	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(model)(cx)
-	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Clock(clock), nsgotest.Size(420, 612))
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Clock(clock), nsgotest.Size(420, 612), nsgotest.ManualFrames())
 }
 
 func waitChannel(t *testing.T, app *nsgotest.App, ch <-chan struct{}, what string) {

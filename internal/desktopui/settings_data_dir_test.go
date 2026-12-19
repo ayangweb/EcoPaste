@@ -116,6 +116,7 @@ func TestSettingsDataDirCancelsAndReportsFailure(t *testing.T) {
 	requireAlert(t, app, i18n.T(i18n.SettingsRestoreDirTitle), i18n.T(i18n.SettingsRestoreDirBody),
 		i18n.T(i18n.SettingsMigrateConfirm), i18n.T(i18n.CommonCancel))
 	app.Answer(0)
+	waitText(t, app, i18n.T(i18n.NoticeDataDirRestored))
 	if settingsModel.restoreCalls != 1 {
 		t.Fatalf("restore calls = %d, want 1", settingsModel.restoreCalls)
 	}

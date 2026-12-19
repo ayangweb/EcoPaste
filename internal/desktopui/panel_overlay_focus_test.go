@@ -54,13 +54,17 @@ func TestPanelClosingDialogsRestoresSearchFocus(t *testing.T) {
 
 	app.Press("id:history-clear")
 	app.WaitFor("id:clear-confirm", 2*time.Second)
+	history.mu.Lock()
+	queriesBefore := len(history.queries)
+	history.mu.Unlock()
 	app.Press("id:clear-protected")
 	app.WaitForGone("id:clear-confirm", 2*time.Second)
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()
 		defer history.mu.Unlock()
-		return history.clearCalls == 1
+		return history.clearCalls == 1 && len(history.queries) > queriesBefore
 	})
+	app.Settle()
 	waitForSearchFocus(t, app, "confirming clear history")
 
 	app.Focus("id:history-row-one")
