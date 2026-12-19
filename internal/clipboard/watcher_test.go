@@ -3,7 +3,9 @@ package clipboard
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
+	"time"
 )
 
 type pollSource struct {
@@ -23,6 +25,60 @@ func (f *pollSource) Read() (Payload, SourceApp, error) {
 		f.changeDuringRead = false
 	}
 	return f.payload, SourceApp{ID: "com.example.editor"}, f.err
+}
+
+type startSource struct {
+	mu    sync.Mutex
+	count int
+	text  string
+}
+
+func (s *startSource) ChangeCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count
+}
+
+func (s *startSource) Read() (Payload, SourceApp, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return Payload{Text: s.text}, SourceApp{ID: "com.example.editor"}, nil
+}
+
+func (s *startSource) update(text string) {
+	s.mu.Lock()
+	s.count++
+	s.text = text
+	s.mu.Unlock()
+}
+
+func TestWatcherStartRecordsBaselineBeforeReturning(t *testing.T) {
+	source := &startSource{count: 1, text: "before"}
+	captured := make(chan string, 1)
+	watcher := &Watcher{
+		Source:   source,
+		Interval: time.Millisecond,
+		Capture: func(_ context.Context, payload Payload, _ SourceApp) {
+			captured <- payload.Text
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := watcher.Start(ctx)
+	source.update("after")
+	select {
+	case got := <-captured:
+		if got != "after" {
+			t.Fatalf("captured %q, want after", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("change right after Start was not captured")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("watcher did not stop after cancel")
+	}
 }
 
 func TestWatcherPollReadsOnlyChanges(t *testing.T) {

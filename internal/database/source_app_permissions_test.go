@@ -17,7 +17,8 @@ func TestSourceAppPermissionsKeepUserChoiceOverSeededDefault(t *testing.T) {
 	}
 	defer db.Close()
 	ctx := context.Background()
-	if err := db.SeedSourceAppPermissions(ctx, sourceapp.Defaults()); err != nil {
+	defaults := permissionTestDefaults()
+	if err := db.SeedSourceAppPermissions(ctx, defaults); err != nil {
 		t.Fatal(err)
 	}
 	passwords := sourceapp.Permission{AppID: "com.apple.Passwords", Mode: sourceapp.ModeAllowed, Origin: sourceapp.OriginUser}
@@ -26,7 +27,7 @@ func TestSourceAppPermissionsKeepUserChoiceOverSeededDefault(t *testing.T) {
 	}
 	// Re-seeding at the next launch must not turn the user allowance back into
 	// a system default.
-	if err := db.SeedSourceAppPermissions(ctx, sourceapp.Defaults()); err != nil {
+	if err := db.SeedSourceAppPermissions(ctx, defaults); err != nil {
 		t.Fatal(err)
 	}
 	permissions, err := db.ListSourceAppPermissions(ctx)
@@ -46,6 +47,13 @@ func TestSourceAppPermissionsKeepUserChoiceOverSeededDefault(t *testing.T) {
 }
 
 const modeCheck = `CHECK (mode IN ('allowed', 'blockCapture', 'blockWake', 'blockCaptureAndWake', 'copyPlain', 'pastePlain'))`
+
+func permissionTestDefaults() []sourceapp.Permission {
+	return []sourceapp.Permission{
+		{AppID: "com.apple.keychainaccess", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginSystem},
+		{AppID: "com.apple.Passwords", Mode: sourceapp.ModeBlockCapture, Origin: sourceapp.OriginSystem},
+	}
+}
 
 func TestSourceAppPermissionsExpandModeConstraint(t *testing.T) {
 	for _, operation := range []string{"save", "seed", "merge"} {
@@ -182,13 +190,13 @@ func TestResetSourceAppPermissionsRestoresDefaultsAndReturnsRemovedIDs(t *testin
 	}
 	defer db.Close()
 	ctx := context.Background()
-	if err := db.SeedSourceAppPermissions(ctx, sourceapp.Defaults()); err != nil {
+	if err := db.SeedSourceAppPermissions(ctx, permissionTestDefaults()); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SaveSourceAppPermission(ctx, "com.example.user", sourceapp.ModeBlockWake, sourceapp.OriginUser); err != nil {
 		t.Fatal(err)
 	}
-	removed, err := db.ResetSourceAppPermissions(ctx, sourceapp.Defaults())
+	removed, err := db.ResetSourceAppPermissions(ctx, permissionTestDefaults())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +207,7 @@ func TestResetSourceAppPermissionsRestoresDefaultsAndReturnsRemovedIDs(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(permissions) != len(sourceapp.Defaults()) {
+	if len(permissions) != len(permissionTestDefaults()) {
 		t.Fatalf("permissions = %+v", permissions)
 	}
 	for _, permission := range permissions {

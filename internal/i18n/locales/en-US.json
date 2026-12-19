@@ -287,8 +287,10 @@
     "copied": "Copied to clipboard",
     "copyFailed": "Couldn’t copy",
     "dataDirMoveFailed": "Couldn’t change data folder",
+    "dataDirMoved": "Data folder changed",
     "dataDirMoving": "Changing data folder…",
     "dataDirRestoreFailed": "Couldn’t restore default data folder",
+    "dataDirRestored": "Default data folder restored",
     "dataDirRestoring": "Restoring default data folder…",
     "deleteFailed": "Couldn’t delete item",
     "dragFailed": "Couldn’t drag item",
@@ -374,6 +376,7 @@
     "historyLabel": "Clipboard history",
     "image": "Images",
     "loading": "Loading…",
+    "moreGroups": "More Groups",
     "newGroup": "New Group",
     "noMatches": "No matching items",
     "noMatchesDetail": "Try a different search or filter.",
@@ -415,16 +418,19 @@
     "about": {
       "diagnostics": "Diagnostics",
       "diagnosticsHelp": "Includes version, system, permissions, and runtime status for troubleshooting.",
+      "diagnosticsHelpWindows": "Includes version, system, capture and storage status for troubleshooting.",
       "feedback": "Feedback",
       "feedbackA11y": "Open GitHub Issues in your browser",
       "logs": "Log Folder",
       "logsHelp": "Show the log folder in Finder",
+      "logsHelpWindows": "Show the log folder in File Explorer",
       "source": "Source Code",
       "sourceA11y": "Open the GitHub repository in your browser",
       "version": "Version"
     },
     "apps": {
       "intro": "Click the button next to an app to choose its rules. Clear all selections to allow everything. Capture is off by default for Passwords and Keychain Access.",
+      "introWindows": "Click the rule button next to an app to combine rules. Clear all selections to allow everything.",
       "mode": {
         "allowed": "Unrestricted",
         "blockCapture": "Don’t Capture",
@@ -457,7 +463,7 @@
       "backupIntro": "Backup & Restore",
       "export": "Export Backup",
       "exportAction": "Export…",
-      "exportHint": "Package clipboard history, resources, and settings into an .ecopastebak file, optionally encrypted, to back up or move to another Mac.",
+      "exportHint": "Package clipboard history, resources, and settings into an .ecopastebak file, optionally encrypted, to back up or move to another device.",
       "import": "Import Backup",
       "importAction": "Import…",
       "importHint": "Restore clipboard history, resources, and settings from an .ecopastebak file, either merged into or overwriting the current data.",
@@ -530,6 +536,7 @@
     },
     "interaction": {
       "intro": "Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
+      "introWindows": "Mouse left-click actions apply inside the clipboard panel.",
       "autoFavorite": "Favorite After Saving a Note",
       "showOriginal": "Show Original Content on Hover",
       "clickAction": "Mouse Left-Click Action",
@@ -576,7 +583,8 @@
       "openClipboard": "Open Clipboard",
       "openPreference": "Open Settings",
       "recording": "Press Shortcut",
-      "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone."
+      "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone.",
+      "ruleWindows": "Include Ctrl, Alt, or Win in the shortcut. F1–F12 can be used alone."
     },
     "sort": {
       "created": "Date Created",
@@ -653,5 +661,15 @@
       "body": "Try again later.",
       "title": "Couldn’t check for updates"
     }
+  },
+  "shell": {
+    "readOnly": "Read-only preview",
+    "intro": "Windows and Linux share this NSGo interface.",
+    "placeholder": "Interface shell only — features are coming soon.",
+    "selectHint": "Select an item to preview its contents.",
+    "unavailable": "This feature isn't available yet.",
+    "readOnlyNote": "Preview mode. Editing is not available in this build.",
+    "showTrayIcon": "Show Tray Icon",
+    "openDataFolder": "Open Data Folder"
   }
 }

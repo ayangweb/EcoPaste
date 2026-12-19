@@ -1,0 +1,101 @@
+package desktopui
+
+import (
+	"testing"
+	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+)
+
+func waitRuleCheckbox(t *testing.T, app *nsgotest.App, id string, checked, disabled bool) {
+	t.Helper()
+	app.WaitUntil(2*time.Second, func() bool {
+		views := app.Query("id:" + id)
+		if len(views) != 1 {
+			return false
+		}
+		return views[0].Props.Checked == checked && views[0].Props.Disabled == disabled
+	})
+}
+
+func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{
+		Sort: "updatedAtDesc", Retention: "forever",
+		Apps: []presentation.SettingsApp{
+			{ID: `C:\Apps\Notepad.exe`, Name: "Notepad", IconPath: writePanelFileIcon(t), Mode: sourceapp.ModeBlockCapture},
+			{ID: `C:\Apps\Terminal.exe`, Name: "Terminal", Mode: sourceapp.ModeAllowed},
+		},
+	}}
+	applied := make(chan presentation.SettingsAppSelection, 8)
+	settingsModel.applyFn = func(path string, value any) {
+		if path != presentation.SourceAppModePath {
+			return
+		}
+		selection, ok := value.(presentation.SettingsAppSelection)
+		if !ok {
+			return
+		}
+		applied <- selection
+		for i := range settingsModel.values.Apps {
+			if settingsModel.values.Apps[i].ID == selection.ID {
+				settingsModel.values.Apps[i].Mode = selection.Mode
+			}
+		}
+	}
+	var app *nsgotest.App
+	model := Model{Settings: settingsModel, Version: "2.0.0"}
+	model.Post = func(fn func()) { app.Post(fn) }
+	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+
+	app.Press("id:settings-tab-clipboard")
+	app.WaitFor("text:"+i18n.T(i18n.SettingsAppsSection), 2*time.Second)
+	revealSettingsInfo(t, app, "settings-info-apps", i18n.T(i18n.SettingsAppsIntroWindows))
+	app.WaitFor("text:Notepad", 2*time.Second)
+	app.WaitFor("text:Terminal", 2*time.Second)
+	assertNoIconBackdrop(t, app.WaitFor(`id:settings-source-icon-C:\Apps\Notepad.exe`, 2*time.Second))
+
+	app.Press("id:settings-app-rules-0")
+	waitRuleCheckbox(t, app, "settings-app-rule-0-blockCapture", true, false)
+	waitRuleCheckbox(t, app, "settings-app-rule-0-copyPlain", false, true)
+	waitRuleCheckbox(t, app, "settings-app-rule-0-skipSensitive", false, true)
+	app.WaitFor("text:"+i18n.T(i18n.SettingsAppRuleCaptureConflict), 2*time.Second)
+
+	app.Press("id:settings-app-rule-0-blockCapture")
+	app.WaitFor("id:settings-app-rules-0 >> text:"+i18n.T(i18n.SettingsAppModeAllowed), 2*time.Second)
+	waitRuleCheckbox(t, app, "settings-app-rule-0-copyPlain", false, false)
+	app.WaitFor("text:"+i18n.T(i18n.SettingsAppRulePopoverHelp), 2*time.Second)
+
+	app.Press("id:settings-app-rule-0-copyPlain")
+	waitRuleCheckbox(t, app, "settings-app-rule-0-copyPlain", true, false)
+	app.WaitFor("id:settings-app-rules-0 >> text:"+i18n.T(i18n.SettingsAppModeCopyPlain), 2*time.Second)
+
+	app.Press("id:settings-app-rule-0-pastePlain")
+	wantSummary := i18n.Tf(i18n.SettingsAppRuleCount, 2)
+	app.WaitFor("id:settings-app-rules-0 >> text:"+wantSummary, 2*time.Second)
+
+	want := sourceapp.ModeCopyPlain | sourceapp.ModePastePlain
+	for i := 0; i < 3; i++ {
+		select {
+		case selection := <-applied:
+			if i == 2 && (selection.ID != `C:\Apps\Notepad.exe` || selection.Name != "Notepad" || selection.Mode != want) {
+				t.Fatalf("last selection = %+v, want Notepad mode %v", selection, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("source app selection %d was not applied", i)
+		}
+	}
+	if len(applied) != 0 {
+		t.Fatalf("unexpected extra selections: %d", len(applied))
+	}
+	for _, path := range settingsModel.applied {
+		if path != presentation.SourceAppModePath {
+			t.Fatalf("unexpected applied path %q", path)
+		}
+	}
+}

@@ -9,8 +9,8 @@
 
 EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
-- 当前唯一在研与验收平台是 **macOS（Apple Silicon 与 Intel）**，平台规则见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)。
-- Windows/Linux 只做架构准备：不新增平台代码、依赖、构建目标或兼容承诺；启动时按 [`docs/platforms/README.md`](./docs/platforms/README.md) 建立对应平台规则。
+- 现有构建与验收基线是 **macOS（Apple Silicon 与 Intel）**，平台规则见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)。
+- Windows/Linux 跨平台适配在长期分支 `feat/cross-platform-adaptation` 上统一推进，并围绕同一个 PR 持续更新；平台规则见 [`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)，共享 NSGo UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](./docs/nsgo-migration/25-cross-platform-adaptation.md)。Windows 优先实现实际功能，Linux 当前只保留共用 NSGo UI 壳子；适配不得改变 macOS 现有功能和行为。
 - 仓库不保留旧栈源码；参考旧实现查 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为只作参考，不构成兼容要求；2.0.0 仅对已发布 1.x 做一次性导入（见 §5）。
 - 按垂直切片推进，一次只做一个模块或一项独立功能，不做一次性大重写。
@@ -34,10 +34,11 @@ EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React �
 ### 1.1 分支
 
 - `master` 是基线分支，禁止直接提交或推送。
-- NSGo 迁移全程使用长期分支 `refactor/nsgo-migration`，从最新 `master` 创建一次，不按 Phase 另开分支。
-- 迁移分支只承载迁移相关改动；无关功能、修复或文档走 `feat/<scope>`、`fix/<scope>`、`docs/<scope>`。
+- 迁移全程使用长期分支 `refactor/nsgo-migration`（Windows/Linux 跨平台适配使用独立的长期分支 `feat/cross-platform-adaptation`），从最新 `master` 创建，不按阶段另开分支。
+- 长期分支只承载各自范围的改动；无关功能、修复或文档走 `feat/<scope>`、`fix/<scope>`、`docs/<scope>`。
+- 跨平台适配分支按小模块提交并推送到同一个 PR；每完成一个独立小模块并通过对应检查后即可在用户本轮明确授权范围内提交、推送。
 - 不把无关格式化、依赖升级或历史清理混入迁移提交。
-- 迁移分支只在 parity 通过后合并/切回 `master`。
+- 长期分支只在 parity 通过后合并/切回 `master`。
 
 ### 1.2 提交与推送授权
 
@@ -133,7 +134,7 @@ internal/native/<platform>/  # 平台原生桥接，叶子层
 ### 3.1 平台规则索引
 
 - 平台专属规则统一放在 [`docs/platforms/`](./docs/platforms/)；索引、平台状态与新增流程见 [`docs/platforms/README.md`](./docs/platforms/README.md)。
-- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）。Windows/Linux 规则文件只记录边界与待决策，未启动前不得据此实施。
+- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)，现有行为基线）、Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)，适配优先平台）、Linux（[`docs/platforms/linux.md`](./docs/platforms/linux.md)，当前只做共用 UI 壳子）。
 - 修改平台代码、UI、原生 API、构建、打包或验收前，必须完整阅读对应平台规则。
 
 ### 3.2 原生优先（全局原则）
@@ -276,24 +277,34 @@ go test -race ./...
 
 ## 9. 双语 Changelog 与 Release Notes
 
-### 9.1 文件与版本状态
+### 9.1 受众原则与内部迭代边界
+
+- **Change Log 是写给最终用户看的正式更新日志，不是开发过程的流水账。** 只描述用户能够感知和理解的功能、平台支持与重要改进；不按提交逐条罗列问题修复、UI 调整、对齐微调、视觉细节或内部优化。
+- **区分内部修复记录与正式更新日志。** 开发过程中的 Bug 修复、UI 调整、细节优化、重构与测试补充记录在提交信息、PR 描述及 [`docs/nsgo-migration/25-cross-platform-adaptation.md`](./docs/nsgo-migration/25-cross-platform-adaptation.md) 等开发文档中，不写入 Changelog。
+- **只有具备独立用户价值的重要功能，或平台支持级别的更新，才写入 Changelog。** 同一个用户可感知的结果合并为一条简洁描述，不拆成多条开发记录。
+- **Windows 跨平台适配分支在正式合并前统一以「支持 Windows 平台」为更新主题。** `feat/cross-platform-adaptation` 上无论完成多少 Bug 修复、UI 调整或细节优化，都属于 Windows 平台开发过程中的内部迭代，不逐项写入 Changelog，也不为单次修复创建 `docs(changelog): record ...` 之类的提交；`Unreleased` / `未发布` 只保留一条面向用户的简洁 Windows 平台支持汇总。只有出现具有独立用户价值的重要功能时，才在汇总之外补充一条独立的用户视角条目。
+- **不得删除或覆盖其他独立 PR 的 Changelog 条目。** 合并 `master` 带入的、或单独合并的非 Windows 适配 PR 条目（按真实提交链接区分）属于独立的面向用户更新，整理 Windows 主题汇总时必须原样保留，只清理和收敛本分支内部迭代产生的记录。
+- 平台完成 parity 验收并正式发布前，分支 `Unreleased` 中的汇总仅代表开发进度，不代表在 README 或已发布版本中宣称该平台已正式支持。
+
+### 9.2 文件与版本状态
 
 - `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者必须逐版本、逐章节、逐条目对应。
-- **PR 必须同步更新 Changelog**：只要 PR 包含用户需要知道或能感知的改动（新功能、问题修复、性能改进、行为/界面/文案变化等 `feat`、`fix`、`perf`、`revert` 提交），必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `Unreleased` / `未发布` 下的对应章节补充条目并通过 `make changelog`；不得等合并后再补或拆到单独的文档 PR。纯 `docs`、`chore`、`test` 或内部重构 PR 不写条目。
+- **PR 按用户价值同步更新 Changelog**：PR 包含具备独立用户价值的重要功能、平台支持更新或已确认的用户可见变更时，必须在同一个 PR 内更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `Unreleased` / `未发布` 下的对应章节补充条目并通过 `task changelog`；不得拆到单独的文档 PR。纯 `docs`、`chore`、`test`、内部重构，以及 Windows 适配分支内的常规修复、UI 调整和细节优化不写条目。
 - 版本标题统一为 `## [<version>](<url>) (<status>)`：英文状态使用 `Unreleased` 或 `YYYY-MM-DD`，中文使用 `未发布` 或同一日期。
 - 2.0.0 在正式打 tag 前必须保持 `Unreleased` / `未发布`；发布时只把该版本状态改成实际日期，不改动条目内容。
 - 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
 - 不再维护 `docs/releases/*.md`；发布说明与平台更新说明统一从两个 Changelog 生成。
 
-### 9.2 条目来源与顺序
+### 9.3 条目来源与顺序
 
-- 新条目只能来自实际 Git 提交或 PR：英文使用产生该改动的提交标题，中文做对应翻译，并保留短哈希及指向该提交的完整链接；PR 尚未合并时使用 PR 分支中的实际提交哈希，Changelog 自身的提交不单独写入。
-- 只记录 `feat`、`fix`、`perf`、`revert` 等用户可见变更；`docs`、`chore`、`test` 和纯内部重构不进入 Changelog。
+- 常规条目来自实际 Git 提交或 PR：英文以面向用户的简洁结果描述，中文做对应翻译，并保留短哈希及指向该提交的完整链接；PR 尚未合并时使用 PR 分支中的实际提交哈希，Changelog 自身的提交不单独写入。
+- 平台级汇总条目可以概括同一主题的多个提交，不要求逐条对应单个提交或使用提交标题；可链接到跟踪 PR（如 `[#1497](https://github.com/ayangweb/EcoPaste/pull/1497)`），不得虚构提交链接。
+- 只记录符合 §9.1 用户价值门槛的 `feat`、`fix`、`perf`、`revert` 等变更；`docs`、`chore`、`test`、纯内部重构，以及不构成独立用户价值的逐项修复、UI 调整与细节优化不进入 Changelog。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文标题按既有映射翻译。
 - 不得新增、删除、改写或总结 Release Notes 中的条目；Release Notes 必须与对应 Changelog 版本完全一致。
 - 新增版本时先改 `CHANGELOG.md`，再同步 `CHANGELOG.zh-CN.md`，最后运行校验。
 
-### 9.3 校验
+### 9.4 校验
 
 ```bash
 task changelog
@@ -301,7 +312,7 @@ task changelog
 
 校验覆盖版本顺序、发布状态、章节数量与顺序、条目数量与类型、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。
 
-### 9.4 Release Notes 生成
+### 9.5 Release Notes 生成
 
 - 发布说明由 `scripts/release-notes.sh` 生成，不手写、不另建发布说明文件。
 - GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。

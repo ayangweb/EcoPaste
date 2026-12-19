@@ -157,7 +157,7 @@ func TestChangeDataDirCopiesLiveData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(parent, customDataDirName, storage.Dev)
+	want := filepath.Join(parent, storage.CustomDataDirName, storage.Dev)
 	if moved.Root != want {
 		t.Fatalf("root = %q, want %q", moved.Root, want)
 	}
@@ -233,7 +233,7 @@ func TestChangeDataDirRemovesTargetOnFailure(t *testing.T) {
 	if _, err := runtime.changeDataDir(context.Background(), parent); err == nil {
 		t.Fatal("closed database snapshot was accepted")
 	}
-	target := filepath.Join(parent, customDataDirName, storage.Dev)
+	target := filepath.Join(parent, storage.CustomDataDirName, storage.Dev)
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		t.Errorf("failed target was kept: %v", err)
 	}

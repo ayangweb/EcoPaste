@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
 var (
@@ -20,7 +21,7 @@ var (
 	chooseSave   = macos.SavePanel
 )
 
-const noteMaxChars = 256
+const noteMaxChars = presentation.NoteMaxChars
 
 // Open opens a link, email or existing path.
 func (m *historyModel) Open(ctx context.Context, id string) error {
@@ -79,7 +80,7 @@ func (m *historyModel) SaveImage(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
 	}
-	if err := renameio.WriteFile(path, data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, data, 0o644); err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorSaveImage), err)
 	}
 	return nil
@@ -94,9 +95,7 @@ func (m *historyModel) SaveNote(ctx context.Context, id, value string) error {
 	value = strings.TrimSpace(value)
 	var note *string
 	if value != "" {
-		if runes := []rune(value); len(runes) > noteMaxChars {
-			value = string(runes[:noteMaxChars])
-		}
+		value = presentation.TruncateRunes(value, noteMaxChars)
 		note = &value
 	}
 	if err := m.runtime.db.SetNote(ctx, id, note); err != nil {

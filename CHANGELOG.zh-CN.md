@@ -2,6 +2,10 @@
 
 ## [2.0.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.1) (未发布)
 
+### ✨ 新功能
+
+* 新增 Windows 平台支持：EcoPaste 现已在 Windows 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复与更新检查 ([#1497](https://github.com/ayangweb/EcoPaste/pull/1497))
+
 ### 🐛 问题修复
 
 * fix(clipboard): 保留纯空白剪贴板内容 ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))

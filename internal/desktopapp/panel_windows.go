@@ -1,0 +1,224 @@
+//go:build windows
+
+package desktopapp
+
+import (
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/desktopui"
+	nativewindows "github.com/ayangweb/EcoPaste/internal/native/windows"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
+)
+
+// fillClipboardPanel opens the main card window and its capsule child as
+// non-activating NSGo panels so showing them keeps the foreground app and its
+// caret untouched. The capsule is bound to the main window natively (owned
+// popup), since PanelOptions has no parent option.
+func fillClipboardPanel(app *core.Scope, model desktopui.Model, handles *panelHandles) {
+	mainView, capsuleView, blankListDrag := desktopui.ClipboardPanelWindows(model)
+	binder := &panelWindowBinding{blankDrag: blankListDrag}
+	options := func(width, height core.Points) desktop.PanelOptions {
+		return desktop.PanelOptions{
+			Width:       width,
+			Height:      height,
+			Transparent: true,
+			NoAnimation: true,
+			NoActivate:  true,
+		}
+	}
+	handles.main = desktop.OpenPanel(app, options(core.Points(desktopui.PanelMainWidth), core.Points(desktopui.PanelMainHeight)), func(cx *core.Scope) core.Node {
+		handles.mainScope = cx
+		binder.watch(cx, false)
+		return mainView(cx)
+	})
+	if handles.main == nil {
+		return
+	}
+	handles.capsule = desktop.OpenPanel(app, options(core.Points(desktopui.PanelCapsuleWidth), core.Points(desktopui.PanelCapsuleHeight)), func(cx *core.Scope) core.Node {
+		handles.capsuleScope = cx
+		binder.watch(cx, true)
+		return capsuleView(cx)
+	})
+}
+
+func preparePanelShow(handles *panelHandles) {
+	if handles == nil {
+		return
+	}
+	if handles.mainScope != nil {
+		desktop.SetWindowLevel(handles.mainScope, desktop.WindowLevelFloating)
+	}
+	if handles.capsuleScope != nil {
+		desktop.SetWindowLevel(handles.capsuleScope, desktop.WindowLevelFloating)
+	}
+}
+
+type panelWindowBinding struct {
+	mu        sync.Mutex
+	owner     uintptr
+	capsule   uintptr
+	blankDrag func(x, y float64) bool
+	bound     bool
+}
+
+func (b *panelWindowBinding) watch(cx *core.Scope, capsule bool) {
+	cx.Effect(func() {
+		handle, ok := desktop.NativeWindow(cx)
+		if !ok || handle.Kind != desktop.NativeHandleWin32 || handle.Handle == 0 {
+			return
+		}
+		b.attach(uintptr(handle.Handle), capsule)
+	})
+}
+
+func (b *panelWindowBinding) attach(hwnd uintptr, capsule bool) {
+	b.mu.Lock()
+	if capsule {
+		b.capsule = hwnd
+	} else {
+		b.owner = hwnd
+	}
+	ready := b.owner != 0 && b.capsule != 0 && !b.bound
+	owner, child := b.owner, b.capsule
+	if ready {
+		b.bound = true
+	}
+	b.mu.Unlock()
+	if !ready {
+		return
+	}
+	if err := nativewindows.BindPanelWindows(owner, child, b.blankDrag); err != nil {
+		slog.Error("bind panel windows", "module", "desktopapp.panel", "error", err)
+	}
+}
+
+// windowsPanelFocusHost bridges the shared panel reveal/hide flow to the
+// Win32 non-activating focus controller. The OS foreground app is recorded
+// before showing and restored only when IME/dead-key entry had to activate the
+// panel for real.
+type windowsPanelFocusHost struct {
+	mu             sync.Mutex
+	target         uintptr
+	active         *nativewindows.PanelFocus
+	stopping       *nativewindows.PanelFocus
+	fallback       bool
+	fallbackTarget uintptr
+}
+
+func newWindowsPanelFocusHost() *windowsPanelFocusHost {
+	return &windowsPanelFocusHost{}
+}
+
+func panelNativeHandle(panel *desktop.Window) uintptr {
+	if panel == nil {
+		return 0
+	}
+	handle, ok := panel.NativeHandle()
+	if !ok || handle.Kind != desktop.NativeHandleWin32 || handle.Handle == 0 {
+		return 0
+	}
+	return uintptr(handle.Handle)
+}
+
+func (h *windowsPanelFocusHost) beforeReveal(panel *desktop.Window) {
+	hwnd := panelNativeHandle(panel)
+	foreground := nativewindows.ForegroundWindow()
+	if foreground == 0 || foreground == hwnd {
+		return
+	}
+	h.mu.Lock()
+	h.target = foreground
+	h.mu.Unlock()
+}
+
+func (h *windowsPanelFocusHost) shown(app *core.Scope, panel *desktop.Window, active *core.Signal[bool]) {
+	h.start(app, panel, active, 20)
+}
+
+func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, active *core.Signal[bool], retries int) {
+	if !panel.Visible() {
+		return
+	}
+	hwnd := panelNativeHandle(panel)
+	if hwnd == 0 {
+		if retries > 0 {
+			app.AfterFunc(15*time.Millisecond, func() {
+				app.Post(func() { h.start(app, panel, active, retries-1) })
+			})
+			return
+		}
+		// Without a native handle the non-activating path cannot start; let
+		// the panel take focus normally so it stays usable.
+		panel.Focus()
+		app.Post(func() { active.Set(true) })
+		return
+	}
+	h.mu.Lock()
+	target := h.target
+	h.mu.Unlock()
+	focus, err := nativewindows.BeginPanelFocus(hwnd, target, nativewindows.PanelFocusCallbacks{
+		OnFocusLost: func() {
+			app.Post(func() { active.Set(false) })
+		},
+		OnEngage: func() {
+			app.Post(func() { active.Set(true) })
+		},
+	})
+	if err != nil {
+		slog.Error("start non-activating panel focus", "module", "desktopapp.panel", "error", err)
+		if nativewindows.ActivateWindow(hwnd) {
+			h.mu.Lock()
+			h.fallback = true
+			h.fallbackTarget = target
+			h.mu.Unlock()
+			panel.Focus()
+			app.Post(func() { active.Set(true) })
+		}
+		return
+	}
+	h.mu.Lock()
+	h.active = focus
+	h.mu.Unlock()
+	app.Post(func() { active.Set(true) })
+}
+
+func (h *windowsPanelFocusHost) reshown(app *core.Scope, panel *desktop.Window, active *core.Signal[bool]) {
+	h.mu.Lock()
+	focus := h.active
+	h.mu.Unlock()
+	if focus != nil && nativewindows.EngagePanelFocus() {
+		return
+	}
+	h.start(app, panel, active, 20)
+}
+
+func (h *windowsPanelFocusHost) beforeHide(_ *desktop.Window) {
+	h.mu.Lock()
+	focus := h.active
+	h.active = nil
+	h.stopping = focus
+	h.mu.Unlock()
+	if focus != nil {
+		focus.Stop()
+	}
+}
+
+func (h *windowsPanelFocusHost) afterHide() {
+	h.mu.Lock()
+	stopping := h.stopping
+	h.stopping = nil
+	fallback := h.fallback
+	fallbackTarget := h.fallbackTarget
+	h.fallback = false
+	h.fallbackTarget = 0
+	h.mu.Unlock()
+	if stopping != nil {
+		stopping.RestoreForeground()
+	}
+	if fallback && fallbackTarget != 0 {
+		nativewindows.ActivateWindow(fallbackTarget)
+	}
+}

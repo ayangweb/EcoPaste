@@ -99,6 +99,9 @@ func readPayloadForEncryption(ctx context.Context, path string) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("backup payload is not a regular file")
+	}
 	size := info.Size()
 	maxSize := int64(int(^uint(0)>>1) - chacha20poly1305.Overhead)
 	if size < 0 || size > maxSize {

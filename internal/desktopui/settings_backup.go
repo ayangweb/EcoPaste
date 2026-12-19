@@ -1,0 +1,335 @@
+package desktopui
+
+import (
+	"log/slog"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+type backupNoticeKind uint8
+
+const (
+	backupNoticeSuccess backupNoticeKind = iota
+	backupNoticeWarning
+	backupNoticeLoading
+)
+
+type backupNotice struct {
+	kind    backupNoticeKind
+	title   string
+	message string
+}
+
+func (s *settingsState) canStartBackup() bool {
+	return !s.readOnly && s.model != nil && s.post != nil && s.scope != nil && !s.backupBusy.Get() && !s.dataDirBusy.Get()
+}
+
+func (s *settingsState) startBackupExport() {
+	if !s.canStartBackup() {
+		return
+	}
+	s.notices.dismiss(settingsBackupNoticeID)
+	encrypted := i18n.T(i18n.BackupExportEncrypted)
+	plain := i18n.T(i18n.BackupExportPlain)
+	base.ShowAlertDialog(s.scope, base.AlertDialog{
+		Title:         i18n.T(i18n.BackupExportTitle),
+		Description:   i18n.T(i18n.BackupExportBody),
+		CloseOnEscape: core.ToggleOn,
+		Actions: []core.AlertAction{
+			{Label: encrypted, Role: core.AlertDefault},
+			{Label: plain},
+			{Label: i18n.T(i18n.CommonCancel), Role: core.AlertCancel},
+		},
+	}, func(label string) {
+		switch label {
+		case encrypted:
+			s.askBackupPassword(func(password string) {
+				if password == "" {
+					s.notices.notify(settingsBackupNoticeID, noticeWarning, i18n.T(i18n.BackupExportFailed), i18n.T(i18n.BackupPasswordRequired))
+					return
+				}
+				s.runBackupExport(presentation.BackupModeEncrypted, password)
+			})
+		case plain:
+			confirm := i18n.T(i18n.BackupUnencryptedConfirm)
+			base.ShowAlertDialog(s.scope, base.AlertDialog{
+				Title:         i18n.T(i18n.BackupUnencryptedTitle),
+				Description:   i18n.T(i18n.BackupUnencryptedBody),
+				CloseOnEscape: core.ToggleOn,
+				Actions: []core.AlertAction{
+					{Label: confirm, Role: core.AlertDefault},
+					{Label: i18n.T(i18n.CommonCancel), Role: core.AlertCancel},
+				},
+			}, func(label string) {
+				if label == confirm {
+					s.runBackupExport(presentation.BackupModePlain, "")
+				}
+			})
+		}
+	})
+}
+
+func (s *settingsState) askBackupPassword(onConfirm func(string)) {
+	s.backupPasswordValue.Set("")
+	s.backupPasswordAction = onConfirm
+	s.backupPasswordOpen.Set(true)
+}
+
+func (s *settingsState) dismissBackupPassword() {
+	s.backupPasswordAction = nil
+	s.backupPasswordValue.Set("")
+	s.backupPasswordOpen.Set(false)
+}
+
+func (s *settingsState) confirmBackupPassword() {
+	action := s.backupPasswordAction
+	password := s.backupPasswordValue.Get()
+	s.dismissBackupPassword()
+	if action != nil {
+		action(password)
+	}
+}
+
+func (s *settingsState) runBackupExport(mode, password string) {
+	if s.model == nil || s.post == nil {
+		return
+	}
+	s.backupBusy.Set(true)
+	s.notices.notify(settingsBackupNoticeID, noticeLoading, i18n.T(i18n.NoticeBackupExporting), "")
+	go func() {
+		result, err := s.model.ExportBackup(mode, password)
+		s.post(func() {
+			s.backupBusy.Set(false)
+			if err != nil {
+				slog.Error("export desktop backup", "module", "desktopui.settings", "mode", mode, "error", err)
+				s.notices.notify(settingsBackupNoticeID, noticeFailure, i18n.T(i18n.BackupExportFailed), err.Error())
+				return
+			}
+			if !result.Saved {
+				s.notices.dismiss(settingsBackupNoticeID)
+				return
+			}
+			s.notices.notify(settingsBackupNoticeID, noticeSuccess, i18n.T(i18n.BackupExportedTitle),
+				i18n.Tf(i18n.BackupExportedBody, result.Path, result.Items, presentation.FormatBytes(result.TotalBytes)))
+		})
+	}()
+}
+
+func (s *settingsState) startBackupImport() {
+	if !s.canStartBackup() {
+		return
+	}
+	s.notices.dismiss(settingsBackupNoticeID)
+	s.scope.PickFiles(core.PickFilesOptions{
+		Limit:     1,
+		Types:     presentation.BackupFileTypes(),
+		TypesName: "EcoPaste Backup",
+		Title:     i18n.T(i18n.BackupImportPanelTitle),
+	}, func(files []core.File, err error) {
+		if err != nil {
+			s.notices.notify(settingsBackupNoticeID, noticeFailure, i18n.T(i18n.BackupImportFailed), err.Error())
+			return
+		}
+		if len(files) == 0 || files[0].Path == "" {
+			return
+		}
+		s.inspectBackupPath(files[0].Path)
+	})
+}
+
+func (s *settingsState) inspectBackupPath(path string) {
+	if path == "" || s.backupBusy.Get() || s.model == nil || s.post == nil {
+		return
+	}
+	s.backupBusy.Set(true)
+	go func() {
+		mode, inspectErr := s.model.InspectBackup(path)
+		s.post(func() {
+			s.backupBusy.Set(false)
+			if inspectErr != nil {
+				slog.Error("inspect desktop backup", "module", "desktopui.settings", "error", inspectErr)
+				s.notices.notify(settingsBackupNoticeID, noticeFailure, i18n.T(i18n.BackupImportFailed), inspectErr.Error())
+				return
+			}
+			if mode == presentation.BackupModeEncrypted {
+				s.askBackupPassword(func(password string) {
+					s.chooseBackupImport(path, password)
+				})
+				return
+			}
+			s.chooseBackupImport(path, "")
+		})
+	}()
+}
+
+func (s *settingsState) chooseBackupImport(path, password string) {
+	if s.scope == nil {
+		return
+	}
+	merge := i18n.T(i18n.BackupImportMerge)
+	overwrite := i18n.T(i18n.BackupImportOverwrite)
+	base.ShowAlertDialog(s.scope, base.AlertDialog{
+		Title:         i18n.T(i18n.BackupImportTitle),
+		Description:   i18n.T(i18n.BackupImportBody),
+		CloseOnEscape: core.ToggleOn,
+		Actions: []core.AlertAction{
+			{Label: merge, Role: core.AlertDefault},
+			{Label: overwrite, Role: core.AlertDestructive},
+			{Label: i18n.T(i18n.CommonCancel), Role: core.AlertCancel},
+		},
+	}, func(label string) {
+		switch label {
+		case merge:
+			s.runBackupImport(path, password, presentation.BackupImportMerge)
+		case overwrite:
+			confirm := i18n.T(i18n.BackupOverwriteConfirm)
+			base.ShowAlertDialog(s.scope, base.AlertDialog{
+				Title:         i18n.T(i18n.BackupOverwriteTitle),
+				Description:   i18n.T(i18n.BackupOverwriteBody),
+				CloseOnEscape: core.ToggleOn,
+				Actions: []core.AlertAction{
+					{Label: confirm, Role: core.AlertDestructive},
+					{Label: i18n.T(i18n.CommonCancel), Role: core.AlertCancel},
+				},
+			}, func(label string) {
+				if label == confirm {
+					s.runBackupImport(path, password, presentation.BackupImportOverwrite)
+				}
+			})
+		}
+	})
+}
+
+func (s *settingsState) runBackupImport(path, password, action string) {
+	if s.model == nil || s.post == nil {
+		return
+	}
+	loading := i18n.NoticeBackupImporting
+	failure := i18n.BackupImportFailed
+	if action == presentation.BackupImportMerge {
+		loading = i18n.NoticeBackupMerging
+		failure = i18n.BackupMergeFailed
+	}
+	s.backupBusy.Set(true)
+	s.notices.notify(settingsBackupNoticeID, noticeLoading, i18n.T(loading), "")
+	go func() {
+		result, err := s.model.ImportBackup(path, password, action)
+		s.post(func() {
+			s.backupBusy.Set(false)
+			if err != nil {
+				slog.Error("import desktop backup", "module", "desktopui.settings", "mode", action, "error", err)
+				s.notices.notify(settingsBackupNoticeID, noticeFailure, i18n.T(failure), err.Error())
+				return
+			}
+			if s.model != nil {
+				s.values.Set(s.model.Load())
+			}
+			s.showBackupNotice(backupImportNotice(result))
+		})
+	}()
+}
+
+func (s *settingsState) showBackupNotice(notice backupNotice) {
+	if notice.title == "" {
+		s.notices.dismiss(settingsBackupNoticeID)
+		return
+	}
+	kind := noticeSuccess
+	switch notice.kind {
+	case backupNoticeWarning:
+		kind = noticeWarning
+	case backupNoticeLoading:
+		kind = noticeLoading
+	}
+	s.notices.notify(settingsBackupNoticeID, kind, notice.title, notice.message)
+}
+
+func backupImportNotice(result presentation.BackupImportResult) backupNotice {
+	if result.Action == presentation.BackupImportMerge {
+		if result.SettingsError != "" {
+			return backupNotice{
+				kind:    backupNoticeWarning,
+				title:   i18n.T(i18n.BackupMergedNoSettings),
+				message: result.SettingsError,
+			}
+		}
+		message := i18n.Tf(i18n.BackupMergeSummary, result.Items, result.Skipped, result.Resources)
+		kind := backupNoticeSuccess
+		if result.AutostartError != "" {
+			message += "\n" + i18n.T(i18n.BackupAutostartFailed) + result.AutostartError
+			kind = backupNoticeWarning
+		}
+		return backupNotice{kind: kind, title: i18n.T(i18n.BackupMergedDoneTitle), message: message}
+	}
+	return backupNotice{
+		kind:    backupNoticeSuccess,
+		title:   i18n.T(i18n.BackupOverwrittenTitle),
+		message: i18n.Tf(i18n.BackupOverwrittenBody, result.Items),
+	}
+}
+
+func backupSettingsSection(cx *core.Scope, state *settingsState, output ui.Colors, disabled func() bool) core.Node {
+	busy := func() bool { return disabled() || state.backupBusy.Get() }
+	return ui.FormSection{
+		Title: i18n.T(i18n.SettingsBackupIntro),
+		Children: []core.Node{
+			settingsInfoRow(cx, output, i18n.T(i18n.SettingsExportBackup), settingsHelp{
+				key: i18n.SettingsExportBackupHint,
+				id:  "settings-info-backup-export",
+			}, settingsActionButton(func() string { return i18n.T(i18n.SettingsExportBackupAction) }, "settings-backup-export", false, busy, state.startBackupExport)),
+			settingsInfoRow(cx, output, i18n.T(i18n.SettingsImportBackup), settingsHelp{
+				key: i18n.SettingsImportBackupHint,
+				id:  "settings-info-backup-import",
+			}, settingsActionButton(func() string { return i18n.T(i18n.SettingsImportBackupAction) }, "settings-backup-import", false, busy, state.startBackupImport)),
+		},
+	}
+}
+
+func backupPasswordDialog(state *settingsState) core.Node {
+	return ui.Dialog{
+		Open: state.backupPasswordOpen.Get,
+		OnOpenChange: func(open bool, _ base.Reason) {
+			if !open {
+				state.dismissBackupPassword()
+			}
+		},
+		OnConfirm:              state.confirmBackupPassword,
+		Role:                   core.RoleAlertDialog,
+		TitleFunc:              func() string { return i18n.T(i18n.BackupPasswordTitle) },
+		DescriptionFunc:        func() string { return i18n.T(i18n.BackupPasswordBody) },
+		TestID:                 "settings-backup-password",
+		NoCloseOnBackdropPress: true,
+		Style:                  core.Style{Width: core.Pt(340)},
+		Children: []core.Node{
+			ui.Input{
+				Value:       state.backupPasswordValue.Get,
+				OnChange:    func(value string) { state.backupPasswordValue.Set(value) },
+				Masked:      true,
+				AutoFocus:   true,
+				Placeholder: i18n.T(i18n.BackupPasswordField),
+				TestID:      "settings-backup-password-input",
+				OnSubmit:    func(string) { state.confirmBackupPassword() },
+				Style:       core.Style{Width: core.Pct(100)},
+			},
+		},
+		Footer: []core.Node{
+			ui.Button{
+				Text:    i18n.T(i18n.CommonCancel),
+				Variant: ui.ButtonSecondary,
+				Size:    ui.SizeSmall,
+				TestID:  "settings-backup-password-cancel",
+				OnPress: state.dismissBackupPassword,
+			},
+			ui.Button{
+				Text:    i18n.T(i18n.CommonConfirm),
+				Size:    ui.SizeSmall,
+				TestID:  "settings-backup-password-confirm",
+				OnPress: state.confirmBackupPassword,
+			},
+		},
+	}
+}

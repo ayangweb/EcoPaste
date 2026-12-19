@@ -1,0 +1,489 @@
+package desktopui
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+)
+
+type historyState struct {
+	model               HistoryModel
+	scope               *core.Scope
+	ctx                 context.Context
+	query               *core.Signal[string]
+	queryHighlight      *core.Signal[*highlightMatcher]
+	filter              *core.Signal[string]
+	favoriteOnly        *core.Signal[bool]
+	groupID             *core.Signal[string]
+	groups              *core.Signal[[]presentation.GroupOption]
+	groupPromptOpen     *core.Signal[bool]
+	groupPromptName     *core.Signal[string]
+	groupPromptRenameID *core.Signal[string]
+	groupDeleteOpen     *core.Signal[bool]
+	groupDeleteID       *core.Signal[string]
+	items               *core.Signal[[]presentation.HistoryItem]
+	rows                *core.Signal[[]presentation.HistoryRow]
+	total               *core.Signal[int64]
+	loading             *core.Signal[bool]
+	hasMore             *core.Signal[bool]
+	loadingMore         atomic.Bool
+	failure             *core.Signal[string]
+	preview             *core.Signal[presentation.HistoryPreview]
+	previewOpen         *core.Signal[bool]
+	closePreview        func()
+	restoreFocus        func()
+	queryChanged        func()
+	previewError        error
+	previewErrorID      string
+	selectedID          *core.Signal[string]
+	pendingID           *core.Signal[string]
+	deleteOpen          *core.Signal[bool]
+	clearOpen           *core.Signal[bool]
+	noteOpen            *core.Signal[bool]
+	noteTargetID        *core.Signal[string]
+	noteText            *core.Signal[string]
+	notices             *noticeCenter
+	selected            *ui.Selection
+	listRef             *core.Ref
+	rowRefs             map[string]rowRefEntry
+	listSeq             atomic.Int64
+	previewSeq          atomic.Int64
+	groupsSeq           atomic.Int64
+	selectionFirst      atomic.Bool
+	listCancel          context.CancelFunc
+	previewCancel       context.CancelFunc
+	pendingSearch       func() bool
+}
+
+func (s *historyState) failNotice(failure i18n.Key, err error) {
+	s.notices.notify(panelNoticeID, noticeFailure, i18n.T(failure), noticeDetail(err))
+}
+
+func (s *historyState) returnFocus() {
+	if s.restoreFocus != nil {
+		s.restoreFocus()
+	}
+}
+
+func (s *historyState) closeClearConfirm() {
+	wasOpen := s.clearOpen.Get()
+	s.clearOpen.Set(false)
+	if wasOpen {
+		s.returnFocus()
+	}
+}
+
+func (s *historyState) closeDeleteConfirm() {
+	wasOpen := s.deleteOpen.Get()
+	s.deleteOpen.Set(false)
+	s.pendingID.Set("")
+	if wasOpen {
+		s.returnFocus()
+	}
+}
+
+func noticeDetail(err error) string {
+	if err == nil {
+		return ""
+	}
+	return strings.TrimSpace(err.Error())
+}
+
+func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
+	state := &historyState{
+		model:               model,
+		scope:               cx,
+		ctx:                 cx.Context(),
+		query:               core.NewSignal(cx, ""),
+		queryHighlight:      core.NewSignalFunc(cx, (*highlightMatcher)(nil), equalHighlightMatchers),
+		filter:              core.NewSignal(cx, ""),
+		favoriteOnly:        core.NewSignal(cx, false),
+		groupID:             core.NewSignal(cx, ""),
+		groups:              core.NewSignalFunc(cx, []presentation.GroupOption(nil), nil),
+		groupPromptOpen:     core.NewSignal(cx, false),
+		groupPromptName:     core.NewSignal(cx, ""),
+		groupPromptRenameID: core.NewSignal(cx, ""),
+		groupDeleteOpen:     core.NewSignal(cx, false),
+		groupDeleteID:       core.NewSignal(cx, ""),
+		items:               core.NewSignalFunc(cx, []presentation.HistoryItem(nil), nil),
+		rows:                core.NewSignalFunc(cx, []presentation.HistoryRow(nil), nil),
+		total:               core.NewSignal(cx, int64(0)),
+		loading:             core.NewSignal(cx, false),
+		hasMore:             core.NewSignal(cx, false),
+		failure:             core.NewSignal(cx, ""),
+		preview:             core.NewSignalFunc(cx, presentation.HistoryPreview{}, nil),
+		selectedID:          core.NewSignal(cx, ""),
+		pendingID:           core.NewSignal(cx, ""),
+		deleteOpen:          core.NewSignal(cx, false),
+		clearOpen:           core.NewSignal(cx, false),
+		noteOpen:            core.NewSignal(cx, false),
+		noteTargetID:        core.NewSignal(cx, ""),
+		noteText:            core.NewSignal(cx, ""),
+		notices:             newNoticeCenter(cx),
+		selected:            ui.NewSelection(cx, false),
+		listRef:             new(core.Ref),
+	}
+	if model != nil {
+		state.reload()
+		state.reloadGroups()
+		updates := model.Updates()
+		if updates != nil {
+			ctx := cx.Context()
+			go func() {
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case _, open := <-updates:
+						if !open {
+							return
+						}
+						cx.Post(func() {
+							state.reloadGroups()
+							state.reload()
+						})
+					}
+				}
+			}()
+		}
+	}
+	return state
+}
+
+// searchDebounce matches the macOS panel: keystrokes within 120ms coalesce
+// into a single history query.
+const searchDebounce = 120 * time.Millisecond
+
+const historyPageSize = 80
+
+func (s *historyState) cancelPendingSearch() {
+	if s.pendingSearch != nil {
+		s.pendingSearch()
+		s.pendingSearch = nil
+	}
+}
+
+func (s *historyState) cancelListRequest() {
+	s.listSeq.Add(1)
+	if s.listCancel != nil {
+		s.listCancel()
+		s.listCancel = nil
+	}
+}
+
+func (s *historyState) cancelPreviewRequest() {
+	s.previewSeq.Add(1)
+	if s.previewCancel != nil {
+		s.previewCancel()
+		s.previewCancel = nil
+	}
+}
+
+// cancelRequests drops queued and in-flight history work when the panel
+// hides; the next open reloads from scratch.
+func (s *historyState) cancelRequests() {
+	s.cancelPendingSearch()
+	s.cancelListRequest()
+	s.loadingMore.Store(false)
+	s.loading.Set(false)
+}
+
+func (s *historyState) historyQuery(offset int) presentation.HistoryQuery {
+	return presentation.HistoryQuery{
+		Keyword:      strings.TrimSpace(s.query.Get()),
+		Filter:       s.filter.Get(),
+		FavoriteOnly: s.favoriteOnly.Get(),
+		GroupID:      s.groupID.Get(),
+		Limit:        historyPageSize,
+		Offset:       offset,
+	}
+}
+
+func (s *historyState) reload() {
+	if s.model == nil {
+		return
+	}
+	s.cancelPendingSearch()
+	prevID := s.selectedID.Get()
+	prevIndex := -1
+	for index, row := range s.rows.Get() {
+		if row.ID == prevID {
+			prevIndex = index
+			break
+		}
+	}
+	selectFirst := s.selectionFirst.Swap(false)
+	s.cancelListRequest()
+	seq := s.listSeq.Load()
+	s.loadingMore.Store(false)
+	s.hasMore.Set(false)
+	query := s.historyQuery(0)
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.listCancel = cancel
+	s.loading.Set(true)
+	go func() {
+		defer cancel()
+		page, err := s.model.List(ctx, query)
+		s.scope.Post(func() {
+			if s.listSeq.Load() != seq || s.ctx.Err() != nil {
+				return
+			}
+			s.listCancel = nil
+			s.loading.Set(false)
+			if err != nil {
+				slog.Error("load desktop history", "module", "desktopui.history", "error", err)
+				s.failure.Set(i18n.T(i18n.NoticeHistoryLoadFailed))
+				return
+			}
+			s.failure.Set("")
+			s.hasMore.Set(page.HasMore && len(page.Items) > 0)
+			s.items.Set(page.Items)
+			s.rows.Set(presentation.HistoryRows(page.Items))
+			s.total.Set(page.Total)
+			s.syncSelection(prevID, prevIndex, selectFirst)
+		})
+	}()
+}
+
+// loadMore appends the next page when the list nears its end, like the macOS
+// panel. Selection and the preview stay untouched; only the tail grows.
+func (s *historyState) loadMore() {
+	if s.model == nil || s.loading.Get() || !s.hasMore.Get() || s.loadingMore.Load() {
+		return
+	}
+	items := s.items.Get()
+	if len(items) == 0 {
+		return
+	}
+	seq := s.listSeq.Load()
+	query := s.historyQuery(len(items))
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.listCancel = cancel
+	s.loadingMore.Store(true)
+	go func() {
+		defer cancel()
+		page, err := s.model.List(ctx, query)
+		s.scope.Post(func() {
+			if s.listSeq.Load() != seq || s.ctx.Err() != nil {
+				return
+			}
+			s.listCancel = nil
+			s.loadingMore.Store(false)
+			if err != nil {
+				slog.Error("load more desktop history", "module", "desktopui.history", "error", err)
+				s.hasMore.Set(false)
+				s.failNotice(i18n.NoticeHistoryLoadFailed, err)
+				return
+			}
+			current := s.items.Get()
+			merged := make([]presentation.HistoryItem, 0, len(current)+len(page.Items))
+			merged = append(merged, current...)
+			seen := make(map[string]struct{}, len(current))
+			for _, item := range current {
+				seen[item.ID] = struct{}{}
+			}
+			for _, item := range page.Items {
+				if _, exists := seen[item.ID]; exists {
+					continue
+				}
+				seen[item.ID] = struct{}{}
+				merged = append(merged, item)
+			}
+			if len(merged) != len(current) {
+				s.items.Set(merged)
+				s.rows.Set(presentation.HistoryRows(merged))
+			}
+			s.total.Set(page.Total)
+			s.hasMore.Set(page.HasMore && len(page.Items) > 0)
+		})
+	}()
+}
+
+// openPanel applies the configured open behavior. On macOS the same reset
+// runs whenever the panel becomes visible rather than only when it is created.
+func (s *historyState) openPanel() {
+	if s.model == nil {
+		s.reload()
+		return
+	}
+	opening := s.model.OpenBehavior()
+	nextFilter, nextGroup := presentation.OpenSelection(opening, s.filter.Get(), s.groupID.Get())
+	reset := opening.ResetsView()
+	if reset {
+		s.favoriteOnly.Set(false)
+		s.setQueryValue("")
+		if s.queryChanged != nil {
+			s.scope.Post(s.queryChanged)
+		}
+	}
+	filterChanged := nextFilter != s.filter.Get()
+	if filterChanged {
+		s.filter.Set(nextFilter)
+	}
+	groupChanged := nextGroup != s.groupID.Get()
+	if groupChanged {
+		s.groupID.Set(nextGroup)
+	}
+	if opening.ScrollTop || reset || filterChanged || groupChanged {
+		s.selectionFirst.Store(true)
+	}
+	s.reload()
+	s.reloadGroups()
+}
+
+func (s *historyState) setCollection(groupID string, favorite bool) {
+	s.dismissGroupPrompt()
+	if s.groupID.Get() == groupID && s.favoriteOnly.Get() == favorite {
+		return
+	}
+	s.groupID.Set(groupID)
+	s.favoriteOnly.Set(favorite)
+	s.selectionFirst.Store(true)
+	s.reload()
+}
+
+func (s *historyState) setFilter(value string) {
+	if s.filter.Get() == value {
+		return
+	}
+	s.filter.Set(value)
+	s.selectionFirst.Store(true)
+	s.reload()
+}
+
+func (s *historyState) setQueryValue(value string) {
+	s.query.Set(value)
+	s.queryHighlight.Set(compileHighlightQuery(value))
+}
+
+func (s *historyState) setQuery(value string) {
+	if s.query.Get() == value {
+		return
+	}
+	s.setQueryValue(value)
+	if s.queryChanged != nil {
+		s.queryChanged()
+	}
+	s.selectionFirst.Store(true)
+	s.cancelPendingSearch()
+	s.cancelListRequest()
+	s.loadingMore.Store(false)
+	s.loading.Set(false)
+	s.pendingSearch = s.scope.AfterFunc(searchDebounce, func() {
+		s.pendingSearch = nil
+		s.reload()
+	})
+}
+
+// syncSelection keeps the selected row across refreshes, selects the first row
+// after filters change or the panel resets, and replaces a deleted row with
+// its neighbor like the macOS table.
+func (s *historyState) syncSelection(prevID string, prevIndex int, selectFirst bool) {
+	rows := s.rows.Get()
+	s.pruneRowRefs(rows)
+	index := presentation.SelectionIndex(rows, prevID, prevIndex, selectFirst)
+	if index < 0 {
+		if s.selectedID.Get() != "" || len(s.selected.Keys()) > 0 {
+			s.clearSelection()
+		}
+		return
+	}
+	if selectFirst && s.listRef != nil {
+		s.listRef.ScrollToIndex(0, false)
+	}
+	id := rows[index].ID
+	if s.selectedID.Get() == id {
+		return
+	}
+	s.selected.Set(id)
+	s.loadPreview(id)
+}
+
+func (s *historyState) selectItem(id string) {
+	s.loadPreview(id)
+}
+
+func (s *historyState) previewVisible() bool {
+	return s.previewOpen != nil && s.previewOpen.Get()
+}
+
+func (s *historyState) previewFailure(id string) error {
+	if s.previewError == nil || s.previewErrorID != id {
+		return nil
+	}
+	return s.previewError
+}
+
+func (s *historyState) loadPreview(id string) {
+	if s.model == nil || id == "" {
+		return
+	}
+	s.selectedID.Set(id)
+	s.previewError = nil
+	s.previewErrorID = id
+	s.cancelPreviewRequest()
+	seq := s.previewSeq.Load()
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.previewCancel = cancel
+	go func() {
+		defer cancel()
+		preview, err := s.model.Preview(ctx, id)
+		s.scope.Post(func() {
+			if s.previewSeq.Load() != seq || s.ctx.Err() != nil {
+				return
+			}
+			s.previewCancel = nil
+			if err != nil {
+				slog.Error("load desktop preview", "module", "desktopui.history", "error", err)
+				s.preview.Set(presentation.HistoryPreview{})
+				s.previewError = err
+				s.previewErrorID = id
+				if s.previewVisible() {
+					if s.closePreview != nil {
+						s.closePreview()
+					} else {
+						s.previewOpen.Set(false)
+					}
+					s.failNotice(i18n.NoticePreviewFailed, err)
+				}
+				return
+			}
+			s.previewError = nil
+			s.previewErrorID = ""
+			s.preview.Set(preview)
+		})
+	}()
+}
+
+func (s *historyState) clearSelection() {
+	s.selectedID.Set("")
+	s.selected.Clear()
+	s.preview.Set(presentation.HistoryPreview{})
+	s.cancelPreviewRequest()
+	s.closeNoteEditor()
+}
+
+func (s *historyState) openNoteEditorFor(id string) {
+	if id == "" {
+		return
+	}
+	s.selectRow(id)
+	s.openNoteEditor()
+}
+
+func (s *historyState) selectedRow() (presentation.HistoryRow, bool) {
+	id := s.selectedID.Get()
+	for _, row := range s.rows.Get() {
+		if row.ID == id {
+			return row, true
+		}
+	}
+	return presentation.HistoryRow{}, false
+}

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -203,7 +203,7 @@ func CommitRoot(base, environment, dir string) error {
 	if err != nil {
 		return fmt.Errorf("encode storage identity: %w", err)
 	}
-	if err := renameio.WriteFile(filepath.Join(dir, identityName), data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(filepath.Join(dir, identityName), data, 0o644); err != nil {
 		return fmt.Errorf("write storage identity: %w", err)
 	}
 	bootstrap := filepath.Join(base, environment)
@@ -245,7 +245,7 @@ func writeManifest(bootstrap string, m manifest) error {
 		return fmt.Errorf("encode storage manifest: %w", err)
 	}
 	path := filepath.Join(bootstrap, manifestName)
-	if err := renameio.WriteFile(path, data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, data, 0o644); err != nil {
 		return fmt.Errorf("write storage manifest: %w", err)
 	}
 	return nil

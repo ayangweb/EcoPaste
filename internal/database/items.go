@@ -129,17 +129,15 @@ func (d *DB) Upsert(ctx context.Context, item *Item) (id string, deduplicated bo
 	if item.ContentHash == "" {
 		item.ContentHash = Hash(item.Kind, item.Content)
 	}
-	const lookup = `SELECT id FROM clipboard_items WHERE content_hash = ? ORDER BY created_at DESC LIMIT 1`
-	err = d.conn().QueryRowContext(ctx, lookup, item.ContentHash).Scan(&id)
+	const reuse = `UPDATE clipboard_items SET use_count = use_count + 1, updated_at = ?
+		WHERE id = (SELECT id FROM clipboard_items WHERE content_hash = ? ORDER BY created_at DESC LIMIT 1)
+		RETURNING id`
+	err = d.conn().QueryRowContext(ctx, reuse, now(), item.ContentHash).Scan(&id)
 	if err == nil {
-		if _, err := d.conn().ExecContext(ctx,
-			"UPDATE clipboard_items SET use_count = use_count + 1, updated_at = ? WHERE id = ?", now(), id); err != nil {
-			return "", false, fmt.Errorf("reuse clipboard item: %w", err)
-		}
 		return id, true, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return "", false, fmt.Errorf("find matching clipboard item: %w", err)
+		return "", false, fmt.Errorf("reuse clipboard item: %w", err)
 	}
 	if item.ID == "" {
 		item.ID = NewID()
@@ -227,13 +225,12 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 	}
 	defer rows.Close()
 
-	var page Page
+	page := Page{Items: make([]Item, 0, min(limit, 128))}
 	for rows.Next() {
-		item, err := scanListItem(rows)
-		if err != nil {
+		page.Items = append(page.Items, Item{})
+		if err := scanListItemInto(rows, &page.Items[len(page.Items)-1]); err != nil {
 			return Page{}, fmt.Errorf("scan clipboard item: %w", err)
 		}
-		page.Items = append(page.Items, *item)
 	}
 	if err := rows.Err(); err != nil {
 		return Page{}, fmt.Errorf("read clipboard items: %w", err)
@@ -248,8 +245,9 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 }
 
 func filterSQL(q Query) (string, []any) {
-	clauses := []string{"1 = 1"}
-	var args []any
+	clauses := make([]string, 1, 6)
+	clauses[0] = "1 = 1"
+	args := make([]any, 0, 6)
 	keyword := strings.TrimSpace(q.Keyword)
 
 	switch q.Filter {
@@ -277,9 +275,9 @@ func filterSQL(q Query) (string, []any) {
 			clauses = append(clauses, "clipboard_items.rowid IN (SELECT rowid FROM clipboard_items_fts WHERE clipboard_items_fts MATCH ?)")
 			args = append(args, expr)
 		} else {
-			escaped := escapeLike(keyword)
+			pattern := "%" + escapeLike(keyword) + "%"
 			clauses = append(clauses, `(clipboard_items.search_text LIKE ? ESCAPE '\' OR clipboard_items.note LIKE ? ESCAPE '\')`)
-			args = append(args, "%"+escaped+"%", "%"+escaped+"%")
+			args = append(args, pattern, pattern)
 		}
 	}
 	return " WHERE " + strings.Join(clauses, " AND "), args
@@ -297,6 +295,9 @@ func ftsExpr(keyword string) (string, bool) {
 			return "", false
 		}
 	}
+	if len(tokens) == 1 {
+		return `"` + strings.ReplaceAll(tokens[0], `"`, `""`) + `"*`, true
+	}
 	quoted := make([]string, 0, len(tokens))
 	for _, token := range tokens {
 		quoted = append(quoted, `"`+strings.ReplaceAll(token, `"`, `""`)+`"*`)
@@ -305,7 +306,11 @@ func ftsExpr(keyword string) (string, bool) {
 }
 
 func escapeLike(keyword string) string {
+	if !strings.ContainsAny(keyword, `\%_`) {
+		return keyword
+	}
 	var b strings.Builder
+	b.Grow(len(keyword) + 4)
 	for _, r := range keyword {
 		if r == '\\' || r == '%' || r == '_' {
 			b.WriteByte('\\')
@@ -377,54 +382,67 @@ type scanner interface {
 }
 
 func scanItem(row scanner) (*Item, error) {
-	return scanItemRow(row, false)
+	item := new(Item)
+	if err := scanItemRow(row, item, false); err != nil {
+		return nil, err
+	}
+	return item, nil
 }
 
 func scanListItem(row scanner) (*Item, error) {
-	return scanItemRow(row, true)
+	item := new(Item)
+	if err := scanItemRow(row, item, true); err != nil {
+		return nil, err
+	}
+	return item, nil
 }
 
-func scanItemRow(row scanner, withAppName bool) (*Item, error) {
-	var (
-		item                           Item
-		subKind, groupID, sourceAppID  sql.NullString
-		searchText, summary, fileTypes sql.NullString
-		size, width, height            sql.NullInt64
-		note, appName, appIcon         sql.NullString
-		createdAt, updatedAt           string
-	)
+func scanListItemInto(row scanner, item *Item) error {
+	return scanItemRow(row, item, true)
+}
+
+type itemScanValues struct {
+	subKind, groupID, sourceAppID  sql.NullString
+	searchText, summary, fileTypes sql.NullString
+	size, width, height            sql.NullInt64
+	note, appName, appIcon         sql.NullString
+	createdAt, updatedAt           string
+}
+
+func scanItemRow(row scanner, item *Item, withAppName bool) error {
+	var values itemScanValues
 	dest := [...]any{
-		&item.ID, &item.Kind, &subKind, &groupID, &sourceAppID, &item.Content,
-		&item.ContentHash, &searchText, &summary, &fileTypes, &size, &width,
-		&height, &item.UseCount, &item.IsFavorite, &item.IsPinned, &item.IsSensitive,
-		&note, &createdAt, &updatedAt,
-		&appName, &appIcon,
+		&item.ID, &item.Kind, &values.subKind, &values.groupID, &values.sourceAppID, &item.Content,
+		&item.ContentHash, &values.searchText, &values.summary, &values.fileTypes, &values.size, &values.width,
+		&values.height, &item.UseCount, &item.IsFavorite, &item.IsPinned, &item.IsSensitive,
+		&values.note, &values.createdAt, &values.updatedAt,
+		&values.appName, &values.appIcon,
 	}
 	columnCount := len(dest) - 2
 	if withAppName {
 		columnCount = len(dest)
 	}
 	if err := row.Scan(dest[:columnCount]...); err != nil {
-		return nil, err
+		return err
 	}
-	if subKind.Valid {
-		value := SubKind(subKind.String)
+	if values.subKind.Valid {
+		value := SubKind(values.subKind.String)
 		item.SubKind = &value
 	}
-	item.GroupID = nullable(&groupID)
-	item.SourceAppID = nullable(&sourceAppID)
-	item.SearchText = nullable(&searchText)
-	item.Summary = nullable(&summary)
-	item.FileTypes = nullable(&fileTypes)
-	item.Note = nullable(&note)
-	item.SourceAppName = nullable(&appName)
-	item.SourceAppIcon = nullable(&appIcon)
-	item.Size = nullableInt(&size)
-	item.Width = nullableInt(&width)
-	item.Height = nullableInt(&height)
-	item.CreatedAt = parseTime(createdAt)
-	item.UpdatedAt = parseTime(updatedAt)
-	return &item, nil
+	item.GroupID = nullable(&values.groupID)
+	item.SourceAppID = nullable(&values.sourceAppID)
+	item.SearchText = nullable(&values.searchText)
+	item.Summary = nullable(&values.summary)
+	item.FileTypes = nullable(&values.fileTypes)
+	item.Note = nullable(&values.note)
+	item.SourceAppName = nullable(&values.appName)
+	item.SourceAppIcon = nullable(&values.appIcon)
+	item.Size = nullableInt(&values.size)
+	item.Width = nullableInt(&values.width)
+	item.Height = nullableInt(&values.height)
+	item.CreatedAt = parseTime(values.createdAt)
+	item.UpdatedAt = parseTime(values.updatedAt)
+	return nil
 }
 
 func nullable(v *sql.NullString) *string {
