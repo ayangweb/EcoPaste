@@ -168,19 +168,21 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 }
 
 func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
-	display := state.display.Get()
-	highlight := state.queryHighlight.Get()
 	dark := cx.Dark()
 	children := []core.Node{
 		historyRowLeading(cx, state, item, index),
-		core.View{
-			TestID: "history-row-content-" + item.ID,
-			Style: core.Style{
-				FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
-				Gap: historyRowContentGap,
-			},
-			Children: historyRowColumn(cx, state, item, display, highlight, dark),
-		},
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			display := state.display.Get()
+			highlight := state.queryHighlight.Get()
+			return core.View{
+				TestID: "history-row-content-" + item.ID,
+				Style: core.Style{
+					FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
+					Gap: historyRowContentGap,
+				},
+				Children: historyRowColumn(cx, state, item, display, highlight, dark),
+			}
+		}),
 	}
 	return core.View{
 		Style: core.Style{
