@@ -384,7 +384,7 @@
 
 ## 13. 跨平台架构准备（2026-12-09）
 
-当前仍只支持 macOS。以下记录公共边界的调整，不代表 Windows/Linux 可构建或已验收；系统服务变更另见 W-11 / W-13，完整能力评估见 `15-cross-platform-foundation.md`。
+> 2026-12-09 记录：当时仍只支持 macOS；以下记录公共边界的调整，不代表当时 Windows/Linux 可构建或已验收。后续 Windows/Linux 跨平台实施见 [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md)；系统服务变更另见 W-11 / W-13，完整能力评估见 `15-cross-platform-foundation.md`。
 
 | ID | 模块 | 状态 | 验证方式 |
 | --- | --- | --- | --- |

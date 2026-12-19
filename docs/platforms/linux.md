@@ -37,7 +37,7 @@
 
 ## 6. 构建、测试与验收
 
-- 任务入口：`task help`；只编译入口可用 `go build ./cmd/ecopaste`（Linux 下 `go build ./...` 会包含 macOS 专属包并失败）；NSGo 检查：`task check`（等价 `nsgo check -target linux_x64 cmd/ecopaste`）；开发构建：`task build-dev`（`-target linux_x64 -installers=false`）。
+- 任务入口：`task help`；只编译入口可用 `go build ./cmd/ecopaste`（Linux 下 `go build ./...` 会包含 macOS/Windows 专属包并失败）；NSGo 检查：`task check`（等价 `nsgo check -target linux_x64 cmd/ecopaste`）；开发构建：`task build-dev`（`-target linux_x64 -installers=false`）。
 - 自动检查：`task verify`（`vet`/`test` 经 `scripts/pkglist` 仅检查当前平台可构建的包）；共享 UI 测试在 Windows 本机以 headless / `nsgotest` 覆盖，Linux 目标以 `nsgo check` 验证可构建。
 - 手工验收（壳子阶段）：Linux 桌面环境（GTK4 可用）下启动应用、窗口显示同一套导航/历史/设置壳子、占位空状态与禁用写操作正确、退出进程无残留。实际 Linux 桌面运行验收需在具备 GTK4 的环境完成，未执行前明确记录为未验证。
 - 不得以交叉编译通过代替 Linux 桌面手工验收。

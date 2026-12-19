@@ -202,6 +202,7 @@
     "readImage": "无法读取图片：%w",
     "restoreDefaultDir": "无法恢复默认数据目录：%w",
     "revealUnsupported": "该记录不支持在 Finder 中显示",
+    "revealUnsupportedWindows": "该记录不支持在文件夹中显示",
     "saveApp": "无法保存来源应用：%w",
     "saveImage": "无法存储图片：%w",
     "selectBundle": "请选择 macOS 应用（.app）",
@@ -268,6 +269,7 @@
     "paste": "粘贴",
     "pin": "置顶",
     "reveal": "在 Finder 中显示",
+    "revealWindows": "在文件夹中显示",
     "saveImage": "存储图片…",
     "sendEmail": "撰写邮件",
     "unfavorite": "取消收藏",
@@ -320,6 +322,7 @@
     "pinFailed": "更改置顶状态失败",
     "previewFailed": "预览失败",
     "revealFailed": "在 Finder 中显示失败",
+    "revealFailedWindows": "在文件夹中显示失败",
     "settingsFailed": "保存设置失败",
     "soundImportFailed": "导入音效失败",
     "soundPreviewFailed": "试听音效失败",
@@ -512,6 +515,7 @@
       "sort": "排序方式",
       "startup": "启动",
       "theme": "主题",
+      "trayGroup": "系统托盘",
       "trayIcon": "显示菜单栏图标"
     },
     "history": {

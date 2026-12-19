@@ -13,8 +13,8 @@
 
 | 平台 | 状态 | 规则 |
 | --- | --- | --- |
-| macOS | 在研，现有构建与验收基线，Windows/Linux 适配不得改变其行为 | [macos.md](./macos.md) |
-| Windows | 在研，跨平台适配优先平台（长期分支 `feat/cross-platform-adaptation`） | [windows.md](./windows.md) |
+| macOS | 现有构建与验收基线，支持 Apple Silicon 与 Intel；跨平台适配不得改变其行为 | [macos.md](./macos.md) |
+| Windows | 功能适配基本完成（长期分支 `feat/cross-platform-adaptation`），发布链路与剩余真机验收收尾中 | [windows.md](./windows.md) |
 | Linux | 已启动 UI 壳子，暂不实现实际核心功能 | [linux.md](./linux.md) |
 
 跨平台适配范围、共用 UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)。

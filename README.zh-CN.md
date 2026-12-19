@@ -9,9 +9,9 @@
 
   <div>
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="macOS" src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" /></a>
-    <!--
-    Windows 和 Linux 支持后再启用以下徽标：
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" /></a>
+    <!--
+    Linux 支持后再启用以下徽标：
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" /></a>
     -->
   </div>
@@ -25,7 +25,7 @@
 
 ## 简介
 
-EcoPaste 常驻菜单栏，记住你复制过的内容——文本、图片、文件和文件夹。按 `⌥C` 唤起面板，搜索、用空格预览，回车即可粘贴回目标应用。所有数据都保存在你 Mac 本地：没有账号、没有云同步，也没有遥测。
+EcoPaste 常驻 macOS 菜单栏和 Windows 系统托盘，记住你复制过的内容——文本、图片、文件和文件夹。按 `Alt+C`（macOS 上为 `⌥C`）唤起面板，搜索、用空格预览，回车即可粘贴回目标应用。所有数据都保存在你的电脑本地：没有账号、没有云同步，也没有遥测。
 
 <p align="center">
   <picture>
@@ -37,9 +37,9 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——文本、图片、�
 
 ## 功能
 
-- **采集** — 从任意应用采集纯文本、富文本、图片、文件和文件夹；重复复制合并为一条记录，并可在菜单栏暂停或继续采集。
+- **采集** — 从任意应用采集纯文本、富文本、图片、文件和文件夹；重复复制合并为一条记录，并可在 macOS 菜单栏或 Windows 托盘菜单中暂停或继续采集。
 - **查找** — 支持中文词和短关键词的全文搜索，内置分类、自定义分组、收藏、置顶和备注。
-- **复用** — 回车粘贴到最前台应用，`⌘1`–`⌘0` 粘贴前十条记录，支持复制、复制为纯文本、将文本、图片或文件拖出到其他应用、在 Finder 中显示以及将图片另存到磁盘。
+- **复用** — 回车粘贴到最前台应用，macOS 上按 `⌘1`–`⌘0`、Windows 上按 `Ctrl+1`–`Ctrl+0` 粘贴前十条记录，支持复制、复制为纯文本、将文本、图片或文件拖出到其他应用、在访达（macOS）或文件资源管理器（Windows）中显示以及将图片另存到磁盘。
 - **预览** — 空格打开原生预览浮层，查看富文本、图片和文件，同时用方向键继续切换条目。
 - **隐私** — 可跳过或脱敏私钥、Token 和密码；支持按应用设置不记录、复制为纯文本、粘贴为纯文本、跳过敏感内容以及禁用面板快捷键，macOS 密码管理类应用默认不收录。
 - **清理** — 支持按保留时长、条数或存储上限自动清理，收藏和置顶记录始终受保护。
@@ -48,7 +48,9 @@ EcoPaste 常驻菜单栏，记住你复制过的内容——文本、图片、�
 
 ## 安装
 
-EcoPaste 需要 macOS 13 Ventura 或更高版本，支持 Apple Silicon 和 Intel 芯片。
+EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯片）以及 64 位 Windows 10/11，暂不支持 Linux。
+
+**macOS**
 
 1. 从 [Releases](https://github.com/ayangweb/EcoPaste/releases) 下载对应架构的 DMG。
 2. 将 EcoPaste 拖入「应用程序」并启动，它会常驻菜单栏运行。
@@ -58,43 +60,49 @@ EcoPaste 需要 macOS 13 Ventura 或更高版本，支持 Apple Silicon 和 Inte
 
 正式版使用临时签名，未经过公证。如果首次启动被 macOS 拦截，请在**系统设置 → 隐私与安全性 → 仍要打开**中放行。
 
-从 1.x 升级？首次启动会自动导入历史记录（含分组）、设置和应用排除规则。旧版 `.ecopastebak` 备份和窗口状态不会导入。
+**Windows**
+
+Windows 版本正在完成发布准备：核心功能已实现，但 Releases 中尚未提供 Windows 安装包。在此之前可参考 [CONTRIBUTING.zh-CN.md](./CONTRIBUTING.zh-CN.md) 使用 `task build-dev` 从源码构建开发版。Windows 无需辅助功能权限。
+
+从 macOS 版 EcoPaste 1.x 升级？首次启动会自动导入历史记录（含分组）、设置和应用排除规则。旧版 `.ecopastebak` 备份和窗口状态不会导入。
 
 ## 默认快捷键
 
-| 快捷键 | 动作 |
-| --- | --- |
-| `⌥C`（Alt+C） | 打开或隐藏剪贴板面板 |
-| `⌥X`（Alt+X） | 打开设置 |
-| `↑` / `↓`、Page Up/Down、Home/End | 在历史中移动 |
-| 回车 / `⌘V` | 粘贴选中条目 |
-| `⌘1`–`⌘0` | 粘贴当前可见的前十条记录之一 |
-| 空格 | 预览选中条目 |
-| `⌘C` / `⌥⌘C` | 复制 / 复制为纯文本 |
-| `⌘O` | 打开链接或邮件地址，或在 Finder 中显示 |
-| `⌘D` / `⌘T` | 收藏 / 置顶 |
-| `⌘M` | 编辑备注 |
-| `⌘N` | 新建分组 |
-| `⌘P` | 固定面板 |
-| `⌘F` | 聚焦搜索框 |
-| `⌘K` | 快捷键速查 |
-| `⌫` | 删除选中条目 |
-| Esc | 关闭面板或预览 |
+| 动作 | macOS | Windows |
+| --- | --- | --- |
+| 打开或隐藏剪贴板面板 | `⌥C` | `Alt+C` |
+| 打开设置 | `⌥X` | `Alt+X` |
+| 在历史中移动 | `↑` / `↓`、Page Up/Down、Home/End | `↑` / `↓`、Page Up/Down、Home/End |
+| 粘贴选中条目 | 回车 / `⌘V` | Enter / `Ctrl+V` |
+| 粘贴当前可见的前十条记录之一 | `⌘1`–`⌘0` | `Ctrl+1`–`Ctrl+0` |
+| 预览选中条目 | 空格 | 空格 |
+| 复制 / 复制为纯文本 | `⌘C` / `⌥⌘C` | `Ctrl+C` / `Ctrl+Alt+C` |
+| 打开链接或邮件地址，或在访达 / 文件资源管理器中显示 | `⌘O` | `Ctrl+O` |
+| 收藏 / 置顶 | `⌘D` / `⌘T` | `Ctrl+D` / `Ctrl+T` |
+| 编辑备注 | `⌘M` | `Ctrl+M` |
+| 新建分组 | `⌘N` | `Ctrl+N` |
+| 固定面板 | `⌘P` | `Ctrl+P` |
+| 聚焦搜索框 | `⌘F` | `Ctrl+F` |
+| 快捷键速查 | `⌘K` | `Ctrl+K` |
+| 删除选中条目 | `⌫` | `Delete` |
+| 关闭面板或预览 | Esc | Esc |
 
 两个全局快捷键都可以在设置中重新录制。
 
 ## 数据位置
 
+两个平台使用相同的目录结构：
+
 ```text
-~/Library/Application Support/com.ayangweb.eco-paste/
-└── prod/                  # 数据目录
-    ├── db/                # SQLite 数据库
-    ├── resources/         # 图片、应用图标与文件图标缓存
-    ├── config/
-    │   └── settings.json  # 偏好设置
-    ├── state/             # 面板与窗口状态
-    └── logs/              # 日志
+db/                # SQLite 数据库
+resources/         # 图片、应用图标与文件图标缓存
+config/
+└── settings.json  # 偏好设置
+state/             # 面板与窗口状态
+logs/              # 日志
 ```
+
+macOS 位于 `~/Library/Application Support/com.ayangweb.eco-paste/`（正式版使用 `prod/`，开发版使用 `dev/`）；Windows 位于 `%AppData%\com.ayangweb.eco-paste\`（当前构建使用 `dev/`）。
 
 可在「设置 → 数据」中移动数据目录。
 

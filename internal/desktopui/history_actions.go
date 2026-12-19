@@ -21,7 +21,7 @@ func (s *historyState) revealItem(id string) {
 	if s.model == nil || id == "" {
 		return
 	}
-	s.runItemAction(id, i18n.NoticeRevealFailed, s.model.Reveal)
+	s.runItemAction(id, i18n.NoticeRevealFailedWindows, s.model.Reveal)
 }
 
 func (s *historyState) saveImage(id string) {

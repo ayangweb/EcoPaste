@@ -62,10 +62,10 @@ func (h *windowsHistory) Reveal(ctx context.Context, id string) error {
 	case entry.Kind == database.KindText && entry.SubKind != nil && *entry.SubKind == database.SubPath:
 		path = strings.TrimSpace(entry.Content)
 	default:
-		return i18n.Error(i18n.ErrorRevealUnsupported)
+		return i18n.Error(i18n.ErrorRevealUnsupportedWindows)
 	}
 	if h.revealPath == nil || path == "" {
-		return i18n.Error(i18n.ErrorRevealUnsupported)
+		return i18n.Error(i18n.ErrorRevealUnsupportedWindows)
 	}
 	return h.revealPath(path)
 }

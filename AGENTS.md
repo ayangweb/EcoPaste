@@ -9,8 +9,8 @@
 
 EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
-- 现有构建与验收基线是 **macOS（Apple Silicon 与 Intel）**，平台规则见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)。
-- Windows/Linux 跨平台适配在长期分支 `feat/cross-platform-adaptation` 上统一推进，并围绕同一个 PR 持续更新；平台规则见 [`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)，共享 NSGo UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](./docs/nsgo-migration/25-cross-platform-adaptation.md)。Windows 优先实现实际功能，Linux 当前只保留共用 NSGo UI 壳子；适配不得改变 macOS 现有功能和行为。
+- **macOS（Apple Silicon 与 Intel）** 是现有构建与验收基线，平台规则见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)；macOS 现有功能和行为不得因其他平台适配而改变。
+- **Windows** 在长期分支 `feat/cross-platform-adaptation` 上已完成主要功能适配，继续围绕同一个 PR 收尾发布链路与剩余真机验收，平台规则见 [`docs/platforms/windows.md`](./docs/platforms/windows.md)；**Linux** 当前只保留与 Windows 共用的 NSGo UI 壳子，平台规则见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。共享 NSGo UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](./docs/nsgo-migration/25-cross-platform-adaptation.md)。
 - 仓库不保留旧栈源码；参考旧实现查 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为只作参考，不构成兼容要求；2.0.0 仅对已发布 1.x 做一次性导入（见 §5）。
 - 按垂直切片推进，一次只做一个模块或一项独立功能，不做一次性大重写。
@@ -85,10 +85,12 @@ fix(history): preserve updated_at on metadata updates
 ```text
 docs/platforms/              # 各平台专属规则
 docs/nsgo-migration/         # 迁移分析、计划与验收文档
-cmd/ecopaste/                # 入口与 wiring
-internal/app/                # 应用编排、窗口生命周期、服务组装
-internal/ui/                 # UI 状态、视图绑定与事件转发
-internal/presentation/       # 跨层共享的纯数据契约与展示规则
+cmd/ecopaste/                # 入口与 wiring（macOS 入口、Windows/Linux 桌面入口）
+internal/app/                # macOS 应用编排、窗口生命周期、服务组装
+internal/ui/                 # macOS AppKit/NSGo 视图状态、绑定与事件转发
+internal/desktopapp/         # Windows/Linux 共享桌面装配：生命周期、服务注入与窗口路由
+internal/desktopui/          # Windows/Linux 共享 NSGo UI 视图
+internal/presentation/       # 所有平台共享的纯数据契约与展示规则
 internal/clipboard/          # 采集、表示选取、写回、去重、敏感内容
 internal/database/           # SQLite、migration、仓储
 internal/settings/           # 设置模型、patch、持久化
@@ -103,11 +105,11 @@ internal/sourceapp/          # 来源应用识别与策略
 internal/i18n/               # 文案目录
 internal/logging/            # 日志、脱敏与保留
 internal/boundedcache/       # 有界缓存
-internal/native/<platform>/  # 平台原生桥接，叶子层
+internal/native/<platform>/  # 平台原生桥接（macos、windows），叶子层
 ```
 
-- 依赖方向必须单向：`cmd` → `app` → 业务模块；`native` 是叶子层，不读数据库、不写设置、不依赖 UI。
-- `ui` 不直接访问 SQLite、文件系统或平台原生指针；通过 app service 接口。
+- 依赖方向必须单向：`cmd` → `app`/`desktopapp` → 业务模块；`native` 是叶子层，不读数据库、不写设置、不依赖 UI。
+- `ui`/`desktopui` 不直接访问 SQLite、文件系统或平台原生指针；通过 app service 接口。
 - 业务模块不依赖平台 UI 框架；平台能力通过消费方定义的窄接口注入。
 - 接口定义在消费方；不为“可能以后需要”的平台差异预建大而全的抽象或空实现。
 
@@ -134,7 +136,7 @@ internal/native/<platform>/  # 平台原生桥接，叶子层
 ### 3.1 平台规则索引
 
 - 平台专属规则统一放在 [`docs/platforms/`](./docs/platforms/)；索引、平台状态与新增流程见 [`docs/platforms/README.md`](./docs/platforms/README.md)。
-- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)，现有行为基线）、Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)，适配优先平台）、Linux（[`docs/platforms/linux.md`](./docs/platforms/linux.md)，当前只做共用 UI 壳子）。
+- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)，现有行为基线）、Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)，已完成主要功能适配，发布链路与真机验收收尾中）、Linux（[`docs/platforms/linux.md`](./docs/platforms/linux.md)，当前只做共用 UI 壳子）。
 - 修改平台代码、UI、原生 API、构建、打包或验收前，必须完整阅读对应平台规则。
 
 ### 3.2 原生优先（全局原则）
@@ -242,14 +244,14 @@ go test ./...
 go test -race ./...
 ```
 
-平台构建、窗口、打包检查按平台规则执行；macOS 见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“构建与验证”章节。
+平台构建、窗口、打包检查按对应平台规则执行：macOS 见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“构建与验证”章节，Windows 见 [`docs/platforms/windows.md`](./docs/platforms/windows.md) 的“构建、测试与手工验收”章节，Linux 见 [`docs/platforms/linux.md`](./docs/platforms/linux.md) 的“构建、测试与验收”章节。
 
 旧栈不参与自动检查；不要为了跑旧检查而恢复旧前端或 Tauri 工程。跨平台任务定义在 `Taskfile.yml`（Task / go-task v3.55.0），`task --list` 查看全部任务；提交前可运行 `task verify`（changelog + fmt + vet + test）。
 
 ### 6.2 手工验收
 
 - 自动检查不能替代目标平台真机验收；各平台验收清单由平台规则维护。
-- 当前 macOS 清单见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“手工验收”章节。
+- 当前 macOS 清单见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“手工验收”章节，Windows 清单见 [`docs/platforms/windows.md`](./docs/platforms/windows.md) 的“构建、测试与手工验收”章节，Linux 壳子验收见 [`docs/platforms/linux.md`](./docs/platforms/linux.md) 的“构建、测试与验收”章节。
 
 ### 6.3 完成定义
 

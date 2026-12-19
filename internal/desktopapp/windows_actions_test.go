@@ -126,7 +126,7 @@ func TestWindowsHistoryRevealSelectsExistingPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := history.Reveal(ctx, plainID); err == nil || err.Error() != i18n.T(i18n.ErrorRevealUnsupported) {
+	if err := history.Reveal(ctx, plainID); err == nil || err.Error() != i18n.T(i18n.ErrorRevealUnsupportedWindows) {
 		t.Fatalf("plain reveal error = %v", err)
 	}
 }

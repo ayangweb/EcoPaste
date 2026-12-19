@@ -202,6 +202,7 @@
     "readImage": "Couldn’t read the image: %w",
     "restoreDefaultDir": "Couldn’t restore the default data folder: %w",
     "revealUnsupported": "This item can’t be shown in Finder",
+    "revealUnsupportedWindows": "This item can’t be shown in File Explorer",
     "saveApp": "Couldn’t save the source app: %w",
     "saveImage": "Couldn’t save the image: %w",
     "selectBundle": "Select a macOS app (.app)",
@@ -268,6 +269,7 @@
     "paste": "Paste",
     "pin": "Pin",
     "reveal": "Show in Finder",
+    "revealWindows": "Show in File Explorer",
     "saveImage": "Save Image…",
     "sendEmail": "Compose Email",
     "unfavorite": "Remove from Favorites",
@@ -320,6 +322,7 @@
     "pinFailed": "Couldn’t update pinned status",
     "previewFailed": "Couldn’t preview item",
     "revealFailed": "Couldn’t show item in Finder",
+    "revealFailedWindows": "Couldn’t show item in File Explorer",
     "settingsFailed": "Couldn’t save settings",
     "soundImportFailed": "Couldn’t import sound",
     "soundPreviewFailed": "Couldn’t preview sound",
@@ -512,6 +515,7 @@
       "sort": "Sort By",
       "startup": "Startup",
       "theme": "Theme",
+      "trayGroup": "System Tray",
       "trayIcon": "Show Menu Bar Icon"
     },
     "history": {

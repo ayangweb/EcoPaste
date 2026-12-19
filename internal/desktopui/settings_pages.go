@@ -53,7 +53,7 @@ func generalSettings(cx *core.Scope, state *settingsState, values presentation.S
 			},
 		},
 		ui.FormSection{
-			Title: i18n.T(i18n.SettingsMenuBarGroup),
+			Title: i18n.T(i18n.SettingsTrayGroup),
 			Children: []core.Node{
 				boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
 			},

@@ -64,7 +64,7 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 	}
 	if item.SubKind == "path" || item.Kind == "files" {
 		children = append(children, ui.MenuItem{
-			TextFunc: func() string { return i18n.T(i18n.MenuReveal) },
+			TextFunc: func() string { return i18n.T(i18n.MenuRevealWindows) },
 			Icon:     iconFolderOpen,
 			Shortcut: "mod+o",
 			TestID:   "row-menu-reveal",

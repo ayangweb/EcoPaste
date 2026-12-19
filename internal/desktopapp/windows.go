@@ -180,7 +180,7 @@ func newPlatformRunner() (*runner, error) {
 			return openFileWithFailure(app, path, i18n.ErrorOpenFile)
 		}
 		history.revealPath = func(path string) error {
-			return revealFileWithFailure(app, path, i18n.NoticeRevealFailed)
+			return revealFileWithFailure(app, path, i18n.NoticeRevealFailedWindows)
 		}
 		history.saveFile = func(ctx context.Context, options core.SaveOptions) (bool, error) {
 			return saveFileWithContext(ctx, app, options)
