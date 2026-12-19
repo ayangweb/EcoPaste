@@ -227,11 +227,10 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 
 	page := Page{Items: make([]Item, 0, min(limit, 128))}
 	for rows.Next() {
-		item, err := scanListItem(rows)
-		if err != nil {
+		page.Items = append(page.Items, Item{})
+		if err := scanListItemInto(rows, &page.Items[len(page.Items)-1]); err != nil {
 			return Page{}, fmt.Errorf("scan clipboard item: %w", err)
 		}
-		page.Items = append(page.Items, *item)
 	}
 	if err := rows.Err(); err != nil {
 		return Page{}, fmt.Errorf("read clipboard items: %w", err)
@@ -246,9 +245,9 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 }
 
 func filterSQL(q Query) (string, []any) {
-	clauses := make([]string, 1, 5)
+	clauses := make([]string, 1, 6)
 	clauses[0] = "1 = 1"
-	args := make([]any, 0, 4)
+	args := make([]any, 0, 6)
 	keyword := strings.TrimSpace(q.Keyword)
 
 	switch q.Filter {
@@ -383,11 +382,23 @@ type scanner interface {
 }
 
 func scanItem(row scanner) (*Item, error) {
-	return scanItemRow(row, false)
+	item := new(Item)
+	if err := scanItemRow(row, item, false); err != nil {
+		return nil, err
+	}
+	return item, nil
 }
 
 func scanListItem(row scanner) (*Item, error) {
-	return scanItemRow(row, true)
+	item := new(Item)
+	if err := scanItemRow(row, item, true); err != nil {
+		return nil, err
+	}
+	return item, nil
+}
+
+func scanListItemInto(row scanner, item *Item) error {
+	return scanItemRow(row, item, true)
 }
 
 type itemScanValues struct {
@@ -398,8 +409,7 @@ type itemScanValues struct {
 	createdAt, updatedAt           string
 }
 
-func scanItemRow(row scanner, withAppName bool) (*Item, error) {
-	item := new(Item)
+func scanItemRow(row scanner, item *Item, withAppName bool) error {
 	var values itemScanValues
 	dest := [...]any{
 		&item.ID, &item.Kind, &values.subKind, &values.groupID, &values.sourceAppID, &item.Content,
@@ -413,7 +423,7 @@ func scanItemRow(row scanner, withAppName bool) (*Item, error) {
 		columnCount = len(dest)
 	}
 	if err := row.Scan(dest[:columnCount]...); err != nil {
-		return nil, err
+		return err
 	}
 	if values.subKind.Valid {
 		value := SubKind(values.subKind.String)
@@ -432,7 +442,7 @@ func scanItemRow(row scanner, withAppName bool) (*Item, error) {
 	item.Height = nullableInt(&values.height)
 	item.CreatedAt = parseTime(values.createdAt)
 	item.UpdatedAt = parseTime(values.updatedAt)
-	return item, nil
+	return nil
 }
 
 func nullable(v *sql.NullString) *string {
