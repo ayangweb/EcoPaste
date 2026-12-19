@@ -89,7 +89,7 @@ func TestWindowsAboutPageRunsRealActions(t *testing.T) {
 	config := &desktopSettings{}
 	app := nsgotest.StartApp(t, func(scope *core.Scope) {
 		i18n.Bind(scope)
-		config.checkUpdates = func() (desktopui.UpdateCheck, error) { return checkWindowsUpdates(scope) }
+		config.checkUpdates = func() { checkWindowsUpdates(scope) }
 		config.copyDiagnostics = func() error {
 			report := windowsDiagnostics(env.paths, env.store, env.db, now)
 			if report == "" {
@@ -154,42 +154,43 @@ func TestWindowsAboutPageRunsRealActions(t *testing.T) {
 	app.Press("id:settings-about-update")
 	app.WaitUntil(2*time.Second, func() bool { return len(app.UpdateChecks) == 1 })
 	if len(app.Alerts()) != 0 {
-		t.Fatalf("production update check opened alerts instead of WinSparkle's own window: %+v", app.Alerts())
+		t.Fatalf("production update check opened alerts instead of NSGo updater's native window: %+v", app.Alerts())
 	}
 	if app.Exists("id:settings-update-dialog") || app.Exists("id:settings-notice-update") {
 		t.Fatal("production update check showed custom in-window update UI")
 	}
 }
 
-func TestWindowsAboutDevelopmentUpdateNotice(t *testing.T) {
+func TestWindowsAboutDevelopmentUpdateUsesNSGoAlert(t *testing.T) {
 	config := &desktopSettings{}
 	app := nsgotest.StartApp(t, func(scope *core.Scope) {
 		i18n.Bind(scope)
-		config.checkUpdates = func() (desktopui.UpdateCheck, error) { return checkWindowsUpdates(scope) }
+		config.checkUpdates = func() { checkWindowsUpdates(scope) }
 		nsgo.SetMainView(scope, desktopui.SettingsWindow(desktopui.Model{Settings: config}))
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
 		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
 		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterDevelopment}))
+	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Managed: core.UpdaterDevelopment} }
 
 	app.WaitFor("id:settings-tab-about", 2*time.Second)
 	app.Press("id:settings-tab-about")
 	app.WaitFor("id:settings-about-update", 2*time.Second)
 	app.Press("id:settings-about-update")
-	app.WaitFor("text:"+i18n.T(i18n.UpdateDevelopmentTitle), 2*time.Second)
-	app.WaitFor("text:"+i18n.T(i18n.UpdateDevelopmentBody), 2*time.Second)
-	if len(app.Alerts()) != 0 {
-		t.Fatalf("development notice opened native alerts: %+v", app.Alerts())
+	app.WaitUntil(2*time.Second, func() bool { return len(app.Alerts()) == 1 })
+	if app.Exists("id:settings-notice-update") || app.Exists("id:settings-update-dialog") {
+		t.Fatal("development update check showed custom in-window update UI")
 	}
-	if len(app.UpdateChecks) != 0 {
-		t.Fatalf("development build requested an update check: %v", app.UpdateChecks)
+	if len(app.UpdateChecks) != 1 {
+		t.Fatalf("development update checks = %v, want 1", app.UpdateChecks)
 	}
+	app.Answer(0)
 }
 
-func TestWindowsAboutUpdateFallsBackToNSGoUpdaterAlert(t *testing.T) {
+func TestWindowsAboutUpdateUsesNSGoUpdaterAlert(t *testing.T) {
 	config := &desktopSettings{}
 	app := nsgotest.StartApp(t, func(scope *core.Scope) {
 		i18n.Bind(scope)
-		config.checkUpdates = func() (desktopui.UpdateCheck, error) { return checkWindowsUpdates(scope) }
+		config.checkUpdates = func() { checkWindowsUpdates(scope) }
 		nsgo.SetMainView(scope, desktopui.SettingsWindow(desktopui.Model{Settings: config}))
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
 		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
@@ -212,7 +213,7 @@ func TestWindowsAboutUpdateFallsBackToNSGoUpdaterAlert(t *testing.T) {
 	}
 }
 
-func TestWindowsShellUpdateCheckUsesNSGoUpdaterOrOpensAbout(t *testing.T) {
+func TestWindowsShellUpdateCheckUsesNSGoUpdater(t *testing.T) {
 	var scope *core.Scope
 	app := nsgotest.StartApp(t, func(cx *core.Scope) {
 		scope = cx
@@ -222,14 +223,10 @@ func TestWindowsShellUpdateCheckUsesNSGoUpdaterOrOpensAbout(t *testing.T) {
 		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
 		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, NativePreferences: true}))
 	app.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Shown: true} }
-	developmentShown := false
-	app.Post(func() { checkWindowsUpdatesFromShell(scope, func() { developmentShown = true }) })
+	app.Post(func() { checkWindowsUpdates(scope) })
 	app.WaitUntil(2*time.Second, func() bool { return len(app.UpdateChecks) == 1 })
-	if developmentShown {
-		t.Fatal("production shell check opened the development About page")
-	}
 	if len(app.Alerts()) != 0 {
-		t.Fatalf("production shell check opened alerts instead of WinSparkle's own window: %+v", app.Alerts())
+		t.Fatalf("production shell check opened alerts instead of NSGo updater's native window: %+v", app.Alerts())
 	}
 
 	var devScope *core.Scope
@@ -240,12 +237,11 @@ func TestWindowsShellUpdateCheckUsesNSGoUpdaterOrOpensAbout(t *testing.T) {
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
 		nsgotest.Size(480, 900), nsgotest.PendingAlerts(),
 		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterDevelopment}))
-	opened := false
-	developmentApp.Post(func() { checkWindowsUpdatesFromShell(devScope, func() { opened = true }) })
-	developmentApp.WaitUntil(2*time.Second, func() bool { return opened })
-	if len(developmentApp.UpdateChecks) != 0 {
-		t.Fatalf("development shell check requested an updater check: %v", developmentApp.UpdateChecks)
-	}
+	developmentApp.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Managed: core.UpdaterDevelopment} }
+	developmentApp.Post(func() { checkWindowsUpdates(devScope) })
+	developmentApp.WaitUntil(2*time.Second, func() bool { return len(developmentApp.UpdateChecks) == 1 })
+	developmentApp.WaitUntil(2*time.Second, func() bool { return len(developmentApp.Alerts()) == 1 })
+	developmentApp.Answer(0)
 }
 
 func TestWindowsDiagnosticsHandlesMissingDependenciesAndCustomRoot(t *testing.T) {

@@ -93,25 +93,6 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 			}
 		}()
 	}
-	if model.UpdateRequests != nil && post != nil {
-		ctx := cx.Context()
-		go func() {
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case _, open := <-model.UpdateRequests:
-					if !open {
-						return
-					}
-					post(func() {
-						state.tab.Set("about")
-						state.checkForUpdates()
-					})
-				}
-			}
-		}()
-	}
 	return state
 }
 

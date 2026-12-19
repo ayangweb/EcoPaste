@@ -51,7 +51,7 @@ func (f *shortcutTestSettings) ChangeDataDir(string) error { return nil }
 
 func (f *shortcutTestSettings) RestoreDefaultDataDir() error { return nil }
 
-func (f *shortcutTestSettings) CheckForUpdates() (UpdateCheck, error) { return UpdateCheck{}, nil }
+func (f *shortcutTestSettings) CheckForUpdates() error { return nil }
 
 func (f *shortcutTestSettings) CopyDiagnostics() error { return nil }
 

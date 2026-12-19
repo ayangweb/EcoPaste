@@ -660,10 +660,6 @@
     "checkFailed": {
       "body": "请稍后重试。",
       "title": "检查更新失败"
-    },
-    "development": {
-      "body": "当前为开发版，请使用正式版检查更新。",
-      "title": "开发版无法检查更新"
     }
   },
   "shell": {

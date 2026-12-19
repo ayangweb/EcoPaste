@@ -40,7 +40,6 @@ type runner struct {
 	showPanel       func()
 	beforeShowPanel func()
 	beforeView      func(app *core.Scope)
-	requestUpdate   func()
 	onApp           func(app *core.Scope, navigate func(page string), togglePanel func())
 	onPanel         func(app *core.Scope, panel *desktop.Window)
 	// Non-activating panel hooks are only wired by Windows; Linux keeps the
@@ -76,14 +75,6 @@ func Run() error {
 	}
 	backupRequests := make(chan string, 4)
 	current.model.BackupRequests = backupRequests
-	updateRequests := make(chan struct{}, 4)
-	current.model.UpdateRequests = updateRequests
-	current.requestUpdate = func() {
-		select {
-		case updateRequests <- struct{}{}:
-		default:
-		}
-	}
 	nsgo.Run(func(app *core.Scope) {
 		i18n.Bind(app)
 		applyTheme(app, current.theme)

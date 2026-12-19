@@ -33,13 +33,6 @@ type HistoryModel interface {
 	Updates() <-chan struct{}
 }
 
-// UpdateCheck is what the settings window still has to report after asking the
-// platform updater: production updaters present the check in their own
-// windows, while Development marks a build with no updater to ask.
-type UpdateCheck struct {
-	Development bool
-}
-
 // SettingsModel reads and writes the persisted settings.
 type SettingsModel interface {
 	Load() presentation.SettingsValues
@@ -47,7 +40,7 @@ type SettingsModel interface {
 	OpenDataDir() error
 	ChangeDataDir(parent string) error
 	RestoreDefaultDataDir() error
-	CheckForUpdates() (UpdateCheck, error)
+	CheckForUpdates() error
 	CopyDiagnostics() error
 	OpenLogs() error
 	OpenSource() error
@@ -76,9 +69,6 @@ type Model struct {
 	Post func(func())
 	// BackupRequests delivers backup archives the system asked the app to open.
 	BackupRequests <-chan string
-	// UpdateRequests asks the settings window to open the About page and check
-	// for updates, for entries outside the window such as the tray and app menu.
-	UpdateRequests <-chan struct{}
 	Pinned         *core.Signal[bool]
 	// PanelActive reports keyboard ownership supplied by a platform panel
 	// that shows without activating the app (Windows WS_EX_NOACTIVATE). When

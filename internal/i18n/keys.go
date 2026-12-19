@@ -237,8 +237,6 @@ const (
 	SettingsAboutLogsHelpWindows        = Key("settings.about.logsHelpWindows")
 	UpdateCheckFailedTitle              = Key("update.checkFailed.title")
 	UpdateCheckFailedBody               = Key("update.checkFailed.body")
-	UpdateDevelopmentTitle              = Key("update.development.title")
-	UpdateDevelopmentBody               = Key("update.development.body")
 
 	SettingsUnlimited = Key("settings.unlimited")
 

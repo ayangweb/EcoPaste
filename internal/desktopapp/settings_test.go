@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -232,7 +231,7 @@ func TestDesktopSettingsLoadsAndAppliesSourceApps(t *testing.T) {
 
 func TestDesktopSettingsAboutActions(t *testing.T) {
 	config := &desktopSettings{}
-	if _, err := config.CheckForUpdates(); err == nil || err.Error() != i18n.T(i18n.UpdateCheckFailedTitle) {
+	if err := config.CheckForUpdates(); err == nil || err.Error() != i18n.T(i18n.UpdateCheckFailedTitle) {
 		t.Fatalf("unset update callback error = %v, want %s", err, i18n.T(i18n.UpdateCheckFailedTitle))
 	}
 	actions := []struct {
@@ -252,7 +251,7 @@ func TestDesktopSettingsAboutActions(t *testing.T) {
 
 	var updates, diagnostics, logs int
 	var links []string
-	config.checkUpdates = func() (desktopui.UpdateCheck, error) { updates++; return desktopui.UpdateCheck{}, nil }
+	config.checkUpdates = func() { updates++ }
 	config.copyDiagnostics = func() error { diagnostics++; return nil }
 	config.openLogs = func() error { logs++; return nil }
 	config.openLink = func(target string) error {
@@ -260,7 +259,7 @@ func TestDesktopSettingsAboutActions(t *testing.T) {
 		return nil
 	}
 	for _, call := range []func() error{
-		func() error { _, err := config.CheckForUpdates(); return err },
+		config.CheckForUpdates,
 		config.CopyDiagnostics, config.OpenLogs, config.OpenSource, config.OpenIssues,
 	} {
 		if err := call(); err != nil {

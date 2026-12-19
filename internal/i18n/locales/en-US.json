@@ -660,10 +660,6 @@
     "checkFailed": {
       "body": "Try again later.",
       "title": "Couldn’t check for updates"
-    },
-    "development": {
-      "body": "Use a release build to check for updates.",
-      "title": "Updates unavailable in development builds"
     }
   },
   "shell": {

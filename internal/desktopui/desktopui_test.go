@@ -329,9 +329,8 @@ type fakeSettings struct {
 	sourceCalls      atomic.Int32
 	issuesCalls      atomic.Int32
 	aboutErr         error
-	updateResult     UpdateCheck
 	updateErr        error
-	updateFn         func() (UpdateCheck, error)
+	updateFn         func() error
 	applyFn          func(path string, value any)
 	applyErr         error
 	loadCalls        atomic.Int32
@@ -402,12 +401,12 @@ func (f *fakeSettings) RestoreDefaultDataDir() error {
 	return f.restoreErr
 }
 
-func (f *fakeSettings) CheckForUpdates() (UpdateCheck, error) {
+func (f *fakeSettings) CheckForUpdates() error {
 	f.updateCalls.Add(1)
 	if f.updateFn != nil {
 		return f.updateFn()
 	}
-	return f.updateResult, f.updateErr
+	return f.updateErr
 }
 
 func (f *fakeSettings) CopyDiagnostics() error {

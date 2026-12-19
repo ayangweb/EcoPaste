@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -56,7 +55,7 @@ type desktopSettings struct {
 	openDataDir           func() error
 	changeDataDir         func(context.Context, string) error
 	restoreDefaultDataDir func(context.Context) error
-	checkUpdates          func() (desktopui.UpdateCheck, error)
+	checkUpdates          func()
 	copyDiagnostics       func() error
 	openLogs              func() error
 	openLink              func(string) error
@@ -112,11 +111,12 @@ func (s *desktopSettings) RestoreDefaultDataDir() error {
 	return s.restoreDefaultDataDir(ctx)
 }
 
-func (s *desktopSettings) CheckForUpdates() (desktopui.UpdateCheck, error) {
+func (s *desktopSettings) CheckForUpdates() error {
 	if s.checkUpdates == nil {
-		return desktopui.UpdateCheck{}, i18n.Error(i18n.UpdateCheckFailedTitle)
+		return i18n.Error(i18n.UpdateCheckFailedTitle)
 	}
-	return s.checkUpdates()
+	s.checkUpdates()
+	return nil
 }
 
 func (s *desktopSettings) CopyDiagnostics() error {
