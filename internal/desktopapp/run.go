@@ -21,6 +21,8 @@ import (
 const (
 	panelWidth  = desktopui.PanelMainWidth
 	panelHeight = desktopui.PanelMainHeight
+
+	sharedFileTimeout = 5 * time.Second
 )
 
 type panelHandles struct {
@@ -270,51 +272,45 @@ func openFolder(app *core.Scope, path string) error {
 	return openFolderWithFailure(app, path, i18n.OpenDataDirFailed)
 }
 
-func openFolderWithFailure(app *core.Scope, path string, failure i18n.Key) error {
-	done := make(chan error, 1)
+type sharedFileOutcome struct {
+	opened bool
+	err    error
+}
+
+func openSharedFile(app *core.Scope, path string) (opened bool, err error, timedOut bool) {
+	done := make(chan sharedFileOutcome, 1)
 	app.Post(func() {
 		app.OpenFile(core.SharedFile{Path: path}, func(opened bool, err error) {
-			switch {
-			case err != nil:
-				done <- err
-			case !opened:
-				done <- i18n.Error(failure)
-			default:
-				done <- nil
-			}
+			done <- sharedFileOutcome{opened: opened, err: err}
 		})
 	})
+	timer := time.NewTimer(sharedFileTimeout)
+	defer timer.Stop()
 	select {
-	case err := <-done:
-		return err
-	case <-time.After(5 * time.Second):
-		return i18n.Error(failure)
+	case outcome := <-done:
+		return outcome.opened, outcome.err, false
+	case <-timer.C:
+		return false, nil, true
 	}
 }
 
-func openFileWithFailure(app *core.Scope, path string, failure i18n.Key) error {
-	done := make(chan error, 1)
-	app.Post(func() {
-		app.OpenFile(core.SharedFile{Path: path}, func(opened bool, err error) {
-			switch {
-			case err != nil:
-				done <- err
-			case !opened:
-				done <- i18n.Error(failure)
-			default:
-				done <- nil
-			}
-		})
-	})
-	select {
-	case err := <-done:
+func openFolderWithFailure(app *core.Scope, path string, failure i18n.Key) error {
+	opened, err, timedOut := openSharedFile(app, path)
+	if timedOut || !opened {
 		if err != nil {
-			return i18n.Error(failure)
+			return err
 		}
-		return nil
-	case <-time.After(5 * time.Second):
 		return i18n.Error(failure)
 	}
+	return nil
+}
+
+func openFileWithFailure(app *core.Scope, path string, failure i18n.Key) error {
+	opened, err, timedOut := openSharedFile(app, path)
+	if timedOut || err != nil || !opened {
+		return i18n.Error(failure)
+	}
+	return nil
 }
 
 func revealFileWithFailure(app *core.Scope, path string, failure i18n.Key) error {
@@ -325,13 +321,15 @@ func revealFileWithFailure(app *core.Scope, path string, failure i18n.Key) error
 	app.Post(func() {
 		app.RevealFile(path, func(err error) { done <- err })
 	})
+	timer := time.NewTimer(sharedFileTimeout)
+	defer timer.Stop()
 	select {
 	case err := <-done:
 		if err != nil {
 			return i18n.Error(failure)
 		}
 		return nil
-	case <-time.After(5 * time.Second):
+	case <-timer.C:
 		return i18n.Error(failure)
 	}
 }
@@ -364,13 +362,15 @@ func openExternalURL(app *core.Scope, target string) error {
 			done <- opened
 		})
 	})
+	timer := time.NewTimer(sharedFileTimeout)
+	defer timer.Stop()
 	select {
 	case opened := <-done:
 		if !opened {
 			return i18n.Error(i18n.ErrorOpenLink)
 		}
 		return nil
-	case <-time.After(5 * time.Second):
+	case <-timer.C:
 		return i18n.Error(i18n.ErrorOpenLink)
 	}
 }

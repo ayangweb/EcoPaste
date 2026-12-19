@@ -277,10 +277,12 @@ func (r *windowsClipboardRuntime) stop() {
 			if done == nil {
 				continue
 			}
+			timer := time.NewTimer(500 * time.Millisecond)
 			select {
 			case <-done:
-			case <-time.After(500 * time.Millisecond):
+			case <-timer.C:
 			}
+			timer.Stop()
 		}
 	})
 }

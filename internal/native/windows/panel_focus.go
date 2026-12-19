@@ -206,10 +206,12 @@ func (p *PanelFocus) Stop() {
 		postThreadMessagePanel.Call(uintptr(tid), wmQuit, 0, 0)
 	}
 	p.stopHookOnce.Do(func() {
+		timer := time.NewTimer(500 * time.Millisecond)
 		select {
 		case <-p.hookDone:
-		case <-time.After(500 * time.Millisecond):
+		case <-timer.C:
 		}
+		timer.Stop()
 		p.uninstallWindowProc()
 		activePanelFocus.CompareAndSwap(p, nil)
 	})

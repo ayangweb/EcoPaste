@@ -333,10 +333,12 @@ func (s *shell) applyShortcuts(bindings settings.Shortcuts, changed string) erro
 		s.shortcuts = bindings
 		s.registerHotKeys(bindings, changed, true, func(err error) { done <- err })
 	})
+	timer := time.NewTimer(hotKeyRegistrationTimeout)
+	defer timer.Stop()
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(hotKeyRegistrationTimeout):
+	case <-timer.C:
 		return fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabel(bindings, changed))
 	}
 }
