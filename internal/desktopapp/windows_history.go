@@ -320,10 +320,15 @@ func historyDisplay(cfg settings.Clipboard) presentation.PanelDisplay {
 	}
 }
 
+type historyFileIconKey struct {
+	cacheKey string
+	exists   bool
+}
+
 // historyIconCache shares icon existence lookups between rows of one page.
 type historyIconCache struct {
 	sourceApps map[string]string
-	fileTypes  map[string]string
+	fileTypes  map[historyFileIconKey]string
 }
 
 func (c *historyIconCache) sourceApp(store *storage.AppIconStore, name string) string {
@@ -338,34 +343,25 @@ func (c *historyIconCache) sourceApp(store *storage.AppIconStore, name string) s
 	return path
 }
 
-func (c *historyIconCache) fileType(key string, resolve func() string) string {
-	if path, ok := c.fileTypes[key]; ok {
-		return path
-	}
-	if c.fileTypes == nil {
-		c.fileTypes = make(map[string]string)
-	}
-	path := resolve()
-	c.fileTypes[key] = path
-	return path
-}
-
 func (h *windowsHistory) fileIconPath(ctx context.Context, entry presentation.FileEntry, icons *historyIconCache) string {
 	if h.fileIcons == nil {
 		return ""
 	}
-	key := windowsFileIconCacheKey(entry.Path, entry.IsDir)
-	if entry.Exists {
-		key += "\x00exists"
-	} else {
-		key += "\x00missing"
+	key := historyFileIconKey{cacheKey: windowsFileIconCacheKey(entry.Path, entry.IsDir), exists: entry.Exists}
+	if path, ok := icons.fileTypes[key]; ok {
+		return path
 	}
-	return icons.fileType(key, func() string {
-		if entry.Exists {
-			return h.fileIcons.path(ctx, entry.Path, entry.IsDir, true)
-		}
-		return h.fileIcons.Path(ctx, entry.Path, entry.IsDir)
-	})
+	if icons.fileTypes == nil {
+		icons.fileTypes = make(map[historyFileIconKey]string)
+	}
+	var path string
+	if entry.Exists {
+		path = h.fileIcons.path(ctx, entry.Path, entry.IsDir, true)
+	} else {
+		path = h.fileIcons.Path(ctx, entry.Path, entry.IsDir)
+	}
+	icons.fileTypes[key] = path
+	return path
 }
 
 func historyFile(entry presentation.FileEntry, iconPath string) presentation.HistoryFile {
