@@ -166,11 +166,19 @@ func (w *htmlPreviewWalker) walk(node *html.Node, style richTextStyle) {
 }
 
 func htmlHeadingSize(tag string, base float64) float64 {
-	sizes := map[string]float64{
-		"h1": 20, "h2": 18, "h3": 16, "h4": 15, "h5": 14, "h6": 13,
-	}
-	if size, ok := sizes[tag]; ok {
-		return size
+	switch tag {
+	case "h1":
+		return 20
+	case "h2":
+		return 18
+	case "h3":
+		return 16
+	case "h4":
+		return 15
+	case "h5":
+		return 14
+	case "h6":
+		return 13
 	}
 	if base > 0 {
 		return base
@@ -205,7 +213,7 @@ func htmlElementStyle(node *html.Node, style richTextStyle) richTextStyle {
 }
 
 func applyHTMLStyleDeclaration(style *richTextStyle, declaration string) {
-	for _, part := range strings.Split(declaration, ";") {
+	for part := range strings.SplitSeq(declaration, ";") {
 		key, value, ok := strings.Cut(part, ":")
 		if !ok {
 			continue
@@ -282,7 +290,7 @@ func htmlBackgroundColor(value string) (core.Color, bool) {
 	if parsed, ok := richParseColor(value); ok {
 		return parsed, true
 	}
-	for _, field := range strings.Fields(value) {
+	for field := range strings.FieldsSeq(value) {
 		if parsed, ok := richParseColor(field); ok {
 			return parsed, true
 		}
@@ -292,35 +300,47 @@ func htmlBackgroundColor(value string) (core.Color, bool) {
 
 func parseHTMLFontSize(value string, base float64) (float64, bool) {
 	lower := strings.ToLower(strings.TrimSpace(value))
-	suffixes := []struct {
-		suffix string
-		scale  func(float64) float64
-	}{
-		{"px", func(v float64) float64 { return v }},
-		{"pt", func(v float64) float64 { return v * 4 / 3 }},
-		{"em", func(v float64) float64 { return v * base }},
-		{"%", func(v float64) float64 { return v / 100 * base }},
+	var unit string
+	switch {
+	case strings.HasSuffix(lower, "px"):
+		unit = "px"
+	case strings.HasSuffix(lower, "pt"):
+		unit = "pt"
+	case strings.HasSuffix(lower, "em"):
+		unit = "em"
+	case strings.HasSuffix(lower, "%"):
+		unit = "%"
+	default:
+		return 0, false
 	}
-	for _, suffix := range suffixes {
-		if !strings.HasSuffix(lower, suffix.suffix) {
-			continue
-		}
-		number, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(lower, suffix.suffix)), 64)
-		if err != nil {
-			return 0, false
-		}
-		size := suffix.scale(number)
-		if size < 9 || size > 32 {
-			return 0, false
-		}
-		return size, true
+	number, err := strconv.ParseFloat(strings.TrimSpace(lower[:len(lower)-len(unit)]), 64)
+	if err != nil {
+		return 0, false
 	}
-	return 0, false
+	var size float64
+	switch unit {
+	case "px":
+		size = number
+	case "pt":
+		size = number * 4 / 3
+	case "em":
+		size = number * base
+	case "%":
+		size = number / 100 * base
+	}
+	if size < 9 || size > 32 {
+		return 0, false
+	}
+	return size, true
+}
+
+var monospaceFontFamilies = [...]string{
+	"monospace", "mono", "courier", "consolas", "menlo", "monaco", "lucida console",
 }
 
 func isMonospaceFontFamily(value string) bool {
 	lower := strings.ToLower(value)
-	for _, family := range []string{"monospace", "mono", "courier", "consolas", "menlo", "monaco", "lucida console"} {
+	for _, family := range monospaceFontFamilies {
 		if strings.Contains(lower, family) {
 			return true
 		}
