@@ -108,15 +108,11 @@ func (h *windowsHistory) SaveImage(ctx context.Context, id string) error {
 		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
 	}
 	defaultName := fmt.Sprintf("EcoPaste-%s.png", time.Now().Local().Format("20060102-150405"))
-	saved, err := h.saveFile(ctx, core.SaveOptions{Name: defaultName, MIME: "image/png", Data: data})
-	if err != nil {
+	if _, err := h.saveFile(ctx, core.SaveOptions{Name: defaultName, MIME: "image/png", Data: data}); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		return fmt.Errorf(i18n.T(i18n.ErrorSaveImage), err)
-	}
-	if !saved {
-		return nil
 	}
 	return nil
 }
