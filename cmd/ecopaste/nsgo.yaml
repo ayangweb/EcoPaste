@@ -19,14 +19,20 @@ release:
   github: ayangweb/EcoPaste
 
 updates:
+  # Ed25519 key from the Sparkle-based v2.0.0 release; v0.7.0 verifies both
+  # nsgo-update.yaml and the legacy appcasts with it. Do not rotate while
+  # v2.0.0 macOS clients still update through appcast-macos_*.xml.
   key: "ubRh/ZdLbV8yDhAmBvjrH82ZJRpliuUs3zDQ2TPzQz0="
   automatic: true
   automatic_downloads: false
+  # v2.0.0 macOS builds still read the Sparkle appcasts at the same URLs.
+  # Keep them until those clients have moved to the built-in updater.
+  legacy_appcasts: true
 
 apple:
   info:
-    # Sparkle.framework carries its own zh_CN.lproj; without this key macOS
-    # pins the embedded framework to the app's development language.
+    # Keep AppKit and bundled localization resources from being pinned to
+    # the development language; the release workflow verifies this key.
     CFBundleAllowMixedLocalizations: true
     # The app is a menu-bar agent: NSGo's HideDock would otherwise switch
     # the process from LaunchServices' Regular policy to Accessory after

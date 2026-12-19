@@ -135,7 +135,7 @@
 - 原生对话框与文件面板：`NSAlert` accessory、`NSSecureTextField`、复用 `NSOpenPanel`/`NSSavePanel` 实例并以 sheet 附着到触发窗口（无可用窗口时回退 app-modal），工作线程通过主线程桥接等待结果，主线程调用使用异步 completion。
 - 应用发现与图标：`NSWorkspace`/`NSRunningApplication` 枚举、bundle 解析和图标栅格化；公共数据契约是 `sourceapp.AppInfo`。
 - 单实例与窗口状态：`flock` + `SIGUSR1`、AppKit screen points；开发/正式数据根由 `.app/Contents/MacOS`、bundle ID 与开发构建标记决定。
-- 托盘、菜单、主题和更新：使用 NSGo desktop/core 服务；Sparkle/appcast 和平台菜单角色由平台集成负责。
+- 托盘、菜单、主题和更新：使用 NSGo desktop/core 服务；NSGo v0.7.0 内置更新器接管检查、签名验证、下载、安装与重启，平台层只保留菜单角色。
 - 文件图片元数据：`storage.ImagePixelSize` 使用标准解码器，不依赖 AppKit，可继续作为共享能力复用。
 
 ## 5. 数据、身份与发布
@@ -145,8 +145,9 @@
 - `storage.Mode` 由 `.app/Contents/MacOS`、bundle ID 和开发构建标记决定；不要绕过或硬编码环境判断。
 - 文件关联：`.ecopastebak`，UTI `com.ayangweb.eco-paste.backup`，role `editor`，conforms `public.data`。
 - 构建与打包配置在 `cmd/ecopaste/nsgo.yaml`；`LSUIElement`、`CFBundleAllowMixedLocalizations` 等 Apple 配置保持现有注释说明的语义。
-- 更新由 Sparkle/appcast 负责；appcast 使用 `scripts/release-notes.sh --mode appcast` 生成的双语 Changelog（不含下载区），作为 `nsgo build -release-notes` 的输入。
-- Sparkle 私钥、签名证书不得进入仓库或 CI 日志。
+- 更新由 NSGo v0.7.0 内置更新器负责：读取签名的 `nsgo-update.yaml` 清单，下载 DMG 并校验大小、SHA-256、`codesign --verify --deep --strict`、Bundle ID/Team ID 与更高 build，退出时替换应用。`scripts/release-notes.sh --mode appcast` 生成的双语 Changelog（不含下载区）作为 `nsgo build -release-notes` 的输入，长说明会写入 `nsgo-update-notes-*.md`。
+- **历史兼容**：`v2.0.0`（NSGo v0.6.0 + Sparkle）用户仍通过同路径的 `appcast-macos_<arch>.xml` 和 `SUPublicEDKey` 升级。保持 `updates.key`、`NSGO_UPDATES_KEY` 不变与 `legacy_appcasts: true`，直到旧版用户迁移完成；不得在依赖升级中生成或替换密钥。核实结论见 [25-updater-signing-migration.md](../nsgo-migration/25-updater-signing-migration.md)。
+- 更新签名私钥（`NSGO_UPDATES_KEY`）、签名证书与备份密码不得进入仓库或 CI 日志；CI 在发布前运行 `nsgo publish preflight updates cmd/ecopaste` 校验清单签名、包摘要和 legacy appcast。
 
 ## 6. 构建与验证
 
@@ -187,7 +188,7 @@ task size       # 统计双架构应用与 DMG 体积
 - 权限允许/拒绝、自启、数据目录切换、备份导入导出。
 - 深浅色、中文/英文、VoiceOver 基本可用。
 - 改 UI 后实际操作主路径和边界，不能只靠编译通过。
-- 发布前另行验收签名安装包的登录项、Sparkle 检查更新与发布链路。
+- 发布前另行验收签名安装包的登录项、检查更新提示、legacy appcast（v2.0.0 升级路径）与 `nsgo-update.yaml` 发布链路。
 
 ## 8. 参考文档
 

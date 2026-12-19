@@ -326,7 +326,6 @@
     "stack": "提示消息",
     "stackHelp": "悬停展开，移开收起；展开或使用键盘操作时暂停自动关闭。激活可切换展开状态。",
     "success": "成功",
-    "updateChecking": "正在检查更新…",
     "warning": "警告"
   },
   "openDataDir": {
@@ -658,10 +657,6 @@
     "version": "版本 %s"
   },
   "update": {
-    "available": {
-      "body": "版本 %s 已发布，当前版本为 %s。",
-      "title": "发现新版本"
-    },
     "checkFailed": {
       "body": "请稍后重试。",
       "title": "检查更新失败"
@@ -669,11 +664,6 @@
     "development": {
       "body": "当前为开发版，请使用正式版检查更新。",
       "title": "开发版无法检查更新"
-    },
-    "openDownload": "打开下载页面",
-    "upToDate": {
-      "body": "当前版本为 %s。",
-      "title": "已是最新版本"
     }
   },
   "shell": {

@@ -52,7 +52,6 @@ const (
 	NoticeBackupMerging        = Key("notice.backupMerging")
 	NoticeDataDirMoving        = Key("notice.dataDirMoving")
 	NoticeDataDirRestoring     = Key("notice.dataDirRestoring")
-	NoticeUpdateChecking       = Key("notice.updateChecking")
 
 	TrayOpenClipboard = Key("tray.openClipboard")
 	TrayPause         = Key("tray.pause")
@@ -240,11 +239,6 @@ const (
 	UpdateCheckFailedBody               = Key("update.checkFailed.body")
 	UpdateDevelopmentTitle              = Key("update.development.title")
 	UpdateDevelopmentBody               = Key("update.development.body")
-	UpdateUpToDateTitle                 = Key("update.upToDate.title")
-	UpdateUpToDateBody                  = Key("update.upToDate.body")
-	UpdateAvailableTitle                = Key("update.available.title")
-	UpdateAvailableBody                 = Key("update.available.body")
-	UpdateOpenDownload                  = Key("update.openDownload")
 
 	SettingsUnlimited = Key("settings.unlimited")
 

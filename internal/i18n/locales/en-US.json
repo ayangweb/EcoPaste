@@ -326,7 +326,6 @@
     "stack": "Notifications",
     "stackHelp": "Hover to expand, move away to collapse. Auto-dismissal pauses while expanded or using the keyboard. Activate to toggle.",
     "success": "Success",
-    "updateChecking": "Checking for updates…",
     "warning": "Warning"
   },
   "openDataDir": {
@@ -658,10 +657,6 @@
     "version": "Version %s"
   },
   "update": {
-    "available": {
-      "body": "Version %s is available. You’re using version %s.",
-      "title": "Update available"
-    },
     "checkFailed": {
       "body": "Try again later.",
       "title": "Couldn’t check for updates"
@@ -669,11 +664,6 @@
     "development": {
       "body": "Use a release build to check for updates.",
       "title": "Updates unavailable in development builds"
-    },
-    "openDownload": "Open Download Page",
-    "upToDate": {
-      "body": "You’re running version %s.",
-      "title": "You’re up to date"
     }
   },
   "shell": {

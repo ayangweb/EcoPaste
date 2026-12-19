@@ -48,6 +48,9 @@ var (
 )
 
 func init() {
+	// NSGo components such as the built-in updater resolve their catalogs
+	// against the app language, so register EcoPaste's catalog with NSGo.
+	nsgoi18n.SetApp(catalog)
 	current.Store(DefaultLanguage)
 	texts := loadCatalogs()[DefaultLanguage]
 	activeCatalog.Store(&texts)

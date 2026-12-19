@@ -191,8 +191,7 @@ func newPlatformRunner() (*runner, error) {
 		config.onAppearance = func(theme, language string) {
 			app.Post(func() {
 				applyTheme(app, theme)
-				resolved := i18n.ResolveLanguage(language, "")
-				i18n.Publish(resolved)
+				resolved := applyAppLanguage(app, language)
 				if desktopShell != nil {
 					desktopShell.applyApplicationMenu(string(resolved))
 					desktopShell.applyDockMenu(string(resolved))

@@ -12,7 +12,7 @@ import (
 )
 
 func panelTestEnv(lifecycle core.Lifecycle) core.Environment {
-	return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}
+	return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle, Locale: "en-US"}
 }
 
 func startPanel(t *testing.T, model Model) *nsgotest.App {

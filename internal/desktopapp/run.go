@@ -87,7 +87,7 @@ func Run() error {
 	nsgo.Run(func(app *core.Scope) {
 		i18n.Bind(app)
 		applyTheme(app, current.theme)
-		i18n.Publish(i18n.ResolveLanguage(current.language, ""))
+		applyAppLanguage(app, current.language)
 		desktop.SetShutdownMode(app, desktop.ShutdownOnExplicit)
 		if current.beforeView != nil {
 			current.beforeView(app)
@@ -264,6 +264,19 @@ func Run() error {
 		}
 	}, options...)
 	return nil
+}
+
+// applyAppLanguage resolves the stored language and keeps NSGo's locale in
+// sync so framework-provided text such as key labels follows EcoPaste's own
+// language setting. Auto clears the override and follows the system locale.
+func applyAppLanguage(app *core.Scope, requested string) i18n.Language {
+	app.SetLocale("")
+	resolved := i18n.ResolveLanguage(requested, app.Env().Locale())
+	i18n.Publish(resolved)
+	if requested != "" && requested != string(i18n.LanguageAuto) {
+		app.SetLocale(string(resolved))
+	}
+	return resolved
 }
 
 // openFolder asks the system file manager to open path through NSGo's

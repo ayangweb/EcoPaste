@@ -17,7 +17,7 @@ func checkWindowsUpdates(app *core.Scope) (desktopui.UpdateCheck, error) {
 	if core.UpdaterStatus(app).Managed == core.UpdaterDevelopment {
 		return desktopui.UpdateCheck{Development: true}, nil
 	}
-	app.Post(func() { updater.Check(app) })
+	updater.Check(app)
 	return desktopui.UpdateCheck{}, nil
 }
 

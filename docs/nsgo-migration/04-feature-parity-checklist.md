@@ -119,9 +119,9 @@
 | W-05 | P1 | 窗口生命周期 | `window/lifecycle/*` | 原生窗口状态机，无 WebView 重建 | 已通过 | 冷启动不显示面板、全局快捷键显示/隐藏、隐藏后写 窗口状态（见 W-06）；快捷键切换改为显式 `Show()`/`Hide()`，避免 Carbon 回调中的窗口命令未刷新；热键动作统一经 `Scope.Post` 投递到响应式图 goroutine，修复 Carbon 回调直接调用 `Show()` 触发的跨 goroutine panic（`TestHotKeyActionRunsOnGraphGoroutine`）；Esc 隐藏已复测；修复退出阶段热键清理阻塞主队列导致进程残留后，应用菜单退出、托盘“重新启动”与托盘“退出 EcoPaste”均真机通过：重启产生新进程，退出在 0.78 秒内结束且无残留 |
 | W-06 | P1 | 窗口几何持久化 | `window/state.rs` | `state/panel-frame.json` 存单个 AppKit 面板 frame | 已通过（自动化） | `TestWindowStateRoundTrip`、`TestWindowStateDropsBrokenFile` |
 | W-07 | P1 | 偏好窗口 | `window/mod.rs` | 原生侧栏 + `NSTabView` 设置窗口 | 已通过 | 左侧原生源码列表分类栏、右侧内容区；已打开窗口切换分类时同步选中侧栏行；已移除顶部设置项搜索入口，分类内的配置项保持不变 |
-| W-08 | P1 | 更新窗口 | `window/mod.rs` | Sparkle 原生更新窗口 | 迁移中 | 产品调整：不恢复独立 WebView 更新窗，入口合并到设置“更新”页、应用菜单和托盘；macOS 由 Sparkle 显示检查/下载/安装/重启界面，应用侧只传本地化不可用结果；真机开发版验证设置页与菜单入口，`updates` 与 release workflow 已接入，appcast 真实升级待 staging 验收 |
+| W-08 | P1 | 更新窗口 | `window/mod.rs` | Sparkle 原生更新窗口 | 迁移中 | 产品调整：不恢复独立 WebView 更新窗，入口合并到设置“关于”页、应用菜单和托盘；v0.7.0 起由 NSGo 内置 `updater.Check` 显示原生检查/下载/安装/重启提示，中英文文案经注册的 i18n 目录提供；单元测试覆盖提示与动作，`updates`/release workflow 已按 v0.7.0 同步，legacy appcast 与真实发布升级待 staging 验收 |
 | W-09 | P1 | 引导窗口 | `window/mod.rs` | 不提供首启引导浮层 | 不纳入 macOS 首版（产品调整） | 冷启动不再自动展开面板或显示引导；权限缺失在粘贴动作和设置“权限”页提示；引导代码与 `onboarding` 设置字段已移除，见 S-14 |
-| W-10 | P0 | 托盘 | `tray/mod.rs` | `NSStatusItem` + `NSMenu`：打开剪贴板、暂停/继续、偏好、检查更新、版本、重启、退出 | 迁移中 | 状态栏菜单已收敛；首项统一为「打开剪贴板」/“Open Clipboard”，移除「读取剪贴板」（C-20）；清除、备份、存储占用、缓存清理、数据/日志目录、源代码移入面板工具栏或设置窗口，检查更新、版本、重启保留在托盘；更新项与应用菜单共用同一 Sparkle 检查路径；菜单仍每次点击重建以刷新暂停状态与快捷键；待真机回归托盘菜单 |
+| W-10 | P0 | 托盘 | `tray/mod.rs` | `NSStatusItem` + `NSMenu`：打开剪贴板、暂停/继续、偏好、检查更新、版本、重启、退出 | 迁移中 | 状态栏菜单已收敛；首项统一为「打开剪贴板」/“Open Clipboard”，移除「读取剪贴板」（C-20）；清除、备份、存储占用、缓存清理、数据/日志目录、源代码移入面板工具栏或设置窗口，检查更新、版本、重启保留在托盘；更新项与应用菜单共用同一 `internal/update` / NSGo 内置检查路径；菜单仍每次点击重建以刷新暂停状态与快捷键；待真机回归托盘菜单 |
 | W-11 | P0 | 全局快捷键 | `shortcut/mod.rs` | `desktop.RegisterHotKey` | 迁移中（NSGo 接入已自动验证） | 2026-12-09 删除自建 Carbon 注册器，改为 NSGo child owner 与 `HotKey.State`；启动异步、设置/备份 worker 等待逐键结果，支持占用反馈、失败回滚、清空、录制暂停/恢复、取消和退出。动作由应用 owner 执行，窗口关闭回调不随重绑销毁。全仓 Go/vet/race、NSGo check/test/build 通过；隔离 bundle 录制、重复提示、持久化和退出已操作验证；跨应用物理唤起/隐藏和外部应用占用仍待复验。见 [15](./15-cross-platform-foundation.md) |
 | W-12 | P1 | 快捷键录制 | 前端录制器 | 原生 `NSTextField` 捕获 | 已通过 | 原生输入框捕获组合键，Delete 清空、Esc 取消；`TestSettingsModelAppliesShortcutAndRejectsDuplicate`；真机快捷键页完成录制与写盘 |
 | W-13 | P1 | 开机自启 | `autostart/macos.rs` | NSGo 登录启动服务 | 迁移中（NSGo 接入已自动验证） | 2026-12-09：删除自建 SMAppService 桥接，设置/重置/启动/备份共享 app 协调器。`TestAutostart*` 覆盖查询→设置→复核、未生效不保存、gate 包含配置写入、最新值读取、超时/重复/晚到回调和退出；备份 worker 集成、全量 Go/vet/race 与 NSGo 检查/构建通过。隔离开发包启动和关闭状态展示正常；临时 bundle 注销被系统拒绝后仍查询 false，不能据此确认注销。官方 bool 无法区分待批准和所有失败原因；签名安装包的真实开关、系统批准、重新登录待验收，不沿用旧桥接的真机结论。详见 `15-cross-platform-foundation.md` |
@@ -131,7 +131,7 @@
 | W-17 | P1 | 原生右键菜单 | `menu/clipboard_item.rs` | `NSMenu` 按内容动态生成动作 | 已通过 | URL/图片/路径菜单与分组子菜单已真机验证；`⌘C`/`⌘V`/`⌥⌘C`/`⌥⌘V` 与标准编辑菜单复制/粘贴已真机验证；所有已支持快捷键的动作在菜单项右侧显示对应提示——粘贴 `↩`、复制 `⌘C`、复制为纯文本 `⌥⌘C`、打开链接/邮件与 Finder 显示 `⌘O`、备注 `⌘M`、收藏 `⌘D`、置顶 `⌘T`、删除 `⌫`，保存图片与移动到分组无快捷键不显示；提示由 `NSMenuItem` 原生 keyEquivalent 渲染，映射集中在 `contextMenuAccelerator` 并由 `TestContextMenuAccelerators` 校验 |
 | W-18 | P1 | 权限 | `PermissionControl` | NSGo 权限检测与原生引导；每次前往授权先重置对应权限 | 迁移中（自动重置与无提示跳转通过） | 2026-12-07：复用现有 NSGo v0.5.0，app 协调器将两项状态原子发布；unknown/unavailable 不折叠成拒绝。应用/非激活面板焦点、系统设置、唤醒/会话恢复刷新；粘贴前即时 AX 校验。按用户明确要求，设置页与 Toast 每次前往授权均先后台 `tccutil reset` 当前 Bundle 对应服务，成功后用无提示的 `PermissionStatus` 检测再打开设置，移除会触发系统辅助功能弹框的 `RequestPermission` 步骤；已授权和重复点击也执行，失败短路、串行与替换取消且不做全局重置。20 项应用权限测试及 4 项原生重置测试、全量 Go/vet、race 与 NSGo 检查/构建通过；两类权限在 NotAsked/Denied/Granted/Unknown 状态下重复操作仍只检测、不消费系统回答。独立开发身份和临时数据根真机连续点击辅助功能两次，均直接打开对应设置页且无系统请求弹框；完全磁盘访问跳转回归通过。真实授予/从已授权状态撤销、拖入引导、跨应用粘贴仍待人工验收。详见 `10-permission-management.md`；既有 Toast 定时历史波动与退出清理超时 R-52 保留记录 |
 | W-19 | P2 | 防默认行为 | `core/prevent_default.rs` | 无 WebView，不需要 | 不纳入 macOS 首版 | 确认无 WebView 入口 |
-| W-20 | P1 | 更新 | `update.rs` | NSGo updater + Sparkle appcast | 迁移中 | 已接 `core.CheckForUpdates` 与 NSGo updater：macOS 由 Sparkle 负责检查、EdDSA 校验、下载、安装和重启；应用菜单、托盘和设置“关于”页共用入口，非 Sparkle 结果使用本地化提示；`TestDescribeUpdateResult`、`TestSettingsModelChecksUpdates`、`TestApplicationUpdateItem`；真机开发版验证入口与不可用提示，`nsgo.yaml` 的 `updates` 与 release workflow 已接入，测试 appcast/真实升级仍待 `NSGO_UPDATES_KEY` 与 staging 验收 |
+| W-20 | P1 | 更新 | `update.rs` | NSGo 内置更新器 | 迁移中 | 已升级到 NSGo v0.7.0 并接入 `updater.Check`：检查、清单/包校验、下载、安装和重启由 NSGo 负责；`nsgo.yaml` 保持原 Ed25519 key 并显式保留 `legacy_appcasts: true`；应用菜单、托盘和设置“关于”页共用入口；`update_test.go` 与设置测试覆盖入口和提示；`nsgo.yaml`/CI 已同步，真实签名发布与 v2.0.0→v0.7.0 升级仍待 `NSGO_UPDATES_KEY` 与 staging 验收，签名核实见 25 |
 | W-21 | P1 | 日志 | `tauri-plugin-log` | 结构化记录、脱敏、5 MB 轮转压缩、可调级别及内部固定保留期 | 迁移中 | 日志系统内部固定保留 14 天；启动和每小时清理过期归档/崩溃日志，仍最多保留 20 个归档；活动主日志不按年龄删除；级别与打开目录入口保留。`TestOpenAppliesBuiltInLogRetention`、`TestLogCleanupKeepsNewestTwentyArchives`、原级别/脱敏/轮转/权限测试覆盖；真实崩溃验收未执行 |
 
 ## 6. UI 页面与交互
@@ -142,7 +142,7 @@
 | U-02 | P1 | Preview 页面 | `src/pages/Preview` | 原生 `NSPopover` 预览 | 已通过 | 真机 Space 打开、Space/Esc 关闭，popover 锚定列表行且不遮挡面板；文本、HTML、图片预览均正常；方向键在预览中切换条目并同步内容（不关闭 popover）；预览无额外背景、无分隔线，文本/图片/文件按类型排版，标题固定为「文本预览」「图片预览」「文件预览」，长内容在屏幕内滚动；`TestPreviewRedactsSensitiveText` |
 | U-03 | P1 | Preference 页面 | `src/pages/Preference` | 原生分类导航与表单 | 已通过 | 当前偏好设置按通用、外观、剪贴板、交互、数据、关于六类组织（原独立的系统页已按产品调整移除）。登录启动、快捷键和辅助功能/完全磁盘访问权限归通用；主题、语言和列表密度归外观；大小限制与来源应用规则归剪贴板（格式优先级已于 2026-12-14 移除）。面板打开、搜索、复制粘贴与预览动作归交互；排序、保留策略、敏感内容、删除、存储与备份归数据；版本、更新、项目链接、诊断信息复制和日志目录归关于。`TestEveryScalarSettingBelongsToOneCategory` 校验字段唯一归类，`TestSettingsPagesMatchNavigation` 校验导航页齐全；改组不改变设置 schema 路径。中英文标签通过共享 i18n catalog。权限行的状态改为胶囊按钮：已授权为绿色「✓ 已授权」只读徽章，无悬停/按下反馈也不响应点击；未授权为红色「↗ 去授权」并打开对应系统设置页；标题层级不再提供分组级帮助图标，仅保留每项权限自身的说明。关于页把诊断信息与日志目录并入同一信息卡片，行标题精简为「诊断信息」「日志目录」，补充 Kubai 图标，操作沿用卡片行右侧强调色文字按钮，不再单设分组标题。来源应用行显示「不限制」、单项规则名或规则数，点按按钮在原生 `NSPopover` 中连续勾选。`TestSettingsSourceAppRulesCombineAndEnforceCapturePriority` 验证多选与禁用状态。隔离开发包已实测中英文、深浅色、设置页切换、重启保留与清空规则。 |
 | U-04 | P1 | Onboarding 页面 | `src/pages/Onboarding` | 不提供独立引导页面 | 不纳入 macOS 首版（产品调整） | 产品调整：移除首启引导流程与相关面板浮层，`internal/onboarding`、对应 UI、i18n 与设置字段均已删除；权限、快捷键、排除应用与备份恢复分别由设置页、系统权限提示和备份导入承担 |
-| U-05 | P1 | Update 页面 | `src/pages/Update` | 原生更新状态/进度 | 迁移中 | 产品调整：不再自绘更新状态机，设置“更新”页展示当前版本与检查入口，下载进度、安装和重启交给 Sparkle 原生窗口；不可用或非 Sparkle 结果使用本地化提示；`updates` 与 release workflow 已接入，appcast 真实升级待 staging 验收 |
+| U-05 | P1 | Update 页面 | `src/pages/Update` | 原生更新状态/进度 | 迁移中 | 产品调整：不再自绘更新状态机，设置“关于”页展示当前版本与检查入口；v0.7.0 起下载进度、安装和重启交给 NSGo 内置更新器提示，不可用/检查失败使用本地化提示；真实发布升级待 staging 验收 |
 | U-06 | P2 | ContextMenu 页面 | `src/pages/ContextMenu` | macOS 使用 `NSMenu`，不迁移 WebView 菜单窗 | 参考 | 对比菜单结构 |
 | U-07 | P0 | 列表虚拟滚动 | `react-virtuoso` | `NSTableView` 原生虚拟化 | 已通过 | `NSTableView` 原生复用与 80 条分页；隔离数据目录导入 1 万条记录，首屏 80 条、原生滚动加载至 160 条、连续 End 导航加载至 240 条，搜索 `9999` 约 1.3 秒返回 1 条，无崩溃；选择态刷新只遍历可视行（`rowsInRect:` 取可视范围），键盘连续导航不再随已加载条数线性变慢；加载下一页时复用已测量行高、仅测量新增页，追加时不再重测全部已加载项，并用 `insertRowsAtIndexes:withAnimation:` 增量插入而非整表 `reloadData`，既有 cell 与滚动位置保持不变、加载更多不再闪烁；切换分类/分组/搜索强制选中首行并滚动到顶部，避免沿用旧滚动偏移；`TestReusedRowHeightsOnlyExtendsUnchangedPrefix`、`TestRowsExtendRequiresUnchangedPrefix`、`TestCanAppendRows` 覆盖行高复用与追加判定边界 |
 | U-08 | P1 | 键盘导航 | `src/hooks` 的键盘逻辑 | 上下/Page/Home/End/Enter/Esc，以及打开/收藏/备注/新建分组/粘贴前 10 项 | 已通过（产品精简） | 真机 ↑/↓、Home/End、⌘F、⌘C、⌥⌘C、⌘V 通过；向表格发送原生 PageDown/PageUp 键码 121/116，选择从无选中跳到第 5 条、再回到第 1 条，页大小按可见行计算；兼容专用键与 Fn+↑/↓，并支持 macOS 首/末行快捷键 Fn+←/→ 与 ⌘↑/↓；`⌘D` 收藏、`⌘M` 编辑备注、`⌘N` 新建分组已真机验证，焦点在搜索框时同样生效，`⌘M` 由面板 event monitor 抢先处理以免被窗口菜单的最小化截获；`⌘O` 按内容打开链接/邮件或在 Finder 显示路径与文件，粘贴统一保留原始文本格式；`⌘1–0` 粘贴前 10 项，分别由 `TestHistoryKeyAction`、`TestCommandDigitIndex` 覆盖；真机按 `⌘1` 进入既有辅助功能权限提示，确认按键已路由；搜索框聚焦时，空搜索下 ↑/↓ 切换选中、Enter 粘贴、Backspace 删除，非空搜索下 Backspace/左右方向键仍编辑文本，`TestSearchModeKeyAction` 覆盖 |
@@ -182,7 +182,7 @@
 | S-12 | clipboard.sounds | `copy`、`paste` | 独立开关、选择、导入与试听 | 已通过 | `TestSoundSettingsPersistIndependently`、`TestSoundImportValidationAndSharedFiles`、`TestBackupMergeRestoresCustomSound`。Apple Silicon 开发包已验证“交互”页控件显隐、导入与失败保留、试听操作和重启回显 |
 | S-13 | clipboard_app_permissions | `app_id` + `mode` + `origin` | 每个应用一条规则组合。启动时为「密码」和「钥匙串访问」写入 `system` 默认「不记录」。清空规则保留 `user` 的 `allowed` 选择。1.x `filters.excludedAppIds` 一次性导入为 `blockCapture`/`user`。 | 已通过 | `TestSourceAppPermissionsKeepUserChoiceOverSeededDefault`、`TestSourceAppPermissionsExpandModeConstraint`、`TestSourceAppPermissionsRollBackModeCheckOnMergeFailure` 覆盖用户选择、已有配置与历史保留、事务回滚。`TestSettingsSourceAppEditsStayOrderedAcrossRefreshAndClose`、`TestBackupMergeRefreshesSourceAppRulesInOpenSettings` 覆盖连续勾选、失败恢复和合并后刷新。 |
 | S-14 | onboarding | `completed`、`lastStep`、`legacyImport{checked,imported,importTypes,importedAt}` | 移除引导/导入设置 | 不纳入 macOS 首版（产品调整） | `Onboarding` 结构与设置字段已移除 |
-| S-15 | update | 已移除 | 无独立更新配置，更新行为由 NSGo/Sparkle 管理（§8.1） | 已移除（产品调整） | 更新检查入口保留，正式 appcast 与签名升级验收仍见 W-20 |
+| S-15 | update | 已移除 | 无独立更新配置，更新行为由 NSGo 内置更新器管理，旧 Sparkle appcast 仅作历史兼容（§8.1、25） | 已移除（产品调整） | 更新检查入口保留，正式 appcast 与签名升级验收仍见 W-20 |
 | S-16 | 默认值 | `settings.Default()` | 缺字段时补当前默认值 | 已通过 | `TestLoadKeepsDefaultsForMissingFields`、`TestOpenFallsBackToDefaultsForUnreadableSettings`、`TestSettingsJSONRoundTripsPublishedCamelCase`：缺字段、空文件、损坏 JSON、类型错误和非法枚举均回退完整默认值，camelCase 编码可无损回环 |
 | S-17 | 写入语义 | 对象深合并、数组替换、`.tmp` + rename | patch 语义与原子写一致 | 已通过 | `TestUpdateDeepMergesObjectsAndReplacesArrays`、`TestWriteIsAtomicAndReadable`、`TestConcurrentUpdatesKeepCompleteSettings`；并发 patch 不丢字段，残留 `.tmp` 不影响主文件读取，原子替换后可读 |
 | S-18 | 跨字段校验 | 快捷键不重复、`selectGroupOnOpen` 编码合法 | 错误可定位且不破坏旧值 | 已通过 | `TestUpdateRejectsInvalidValuesWithoutChangingSettings`、`TestUpdateRejectsDuplicateShortcuts`：非法枚举、快捷键冲突和非法打开分组均拒绝，内存快照与磁盘文件保持原值 |
@@ -200,7 +200,7 @@
 | `clipboard.window.idleDestroySeconds` | 原生面板没有空闲销毁调度 |
 | `clipboard.preview.hoverEnabled` | 不实现通用悬停预览，保留 Space 预览 |
 | `clipboard.preview.hoverDelayMs` | 没有悬停预览调度，专属校验一并删除 |
-| `update.autoCheck` | 未传入更新器，自动检查应由 NSGo/Sparkle 管理 |
+| `update.autoCheck` | 未传入更新器，自动检查由 NSGo 内置更新器管理 |
 | `update.frequency` | 没有对应调度，专属枚举与校验一并删除 |
 | `update.includeBeta` | 未接入 Beta 发布渠道 |
 | `update.includeNightly` | 未接入 Nightly 发布渠道 |
@@ -406,7 +406,7 @@
 | --- | --- | --- |
 | I-02 文案目录 | 移除只承担普通字符串查表的 `go-i18n` 及其模板反射路径，继续使用 NSGo 官方语言匹配；JSON、Key、格式化与响应式接口保留 | 隔离基线的 549 个 Key × 中英文 1,098 条旧实现输出逐条一致；缺失/空译文回退、未知 Key、非法目录值与并发切换测试通过；全仓 Go/vet/race、依赖校验通过；Apple Silicon 实测中英文切换、设置、容量通知、搜索空状态及图片预览，HTML 样本字符集问题与其余人工验收边界见审计文档 |
 | macOS 双架构分发 | arm64 DMG 7,384,576 → 6,469,632 B（−12.39%），x64 DMG 8,705,024 → 7,599,616 B（−12.70%）；应用分别减少 3,701,816 / 4,066,136 B | 隔离同源构建、相同工具链与测量脚本；NSGo 双架构检查及构建通过，`nsgo test` 为 0 个场景；尚不代表签名公证、真实更新或完整物理交互验收 |
-| 体积跟踪 | 增加普通文件逻辑字节统计、基线 JSON 比较、`make size` 与 CI 构建后记录 | 不重复计算 Sparkle 符号链接；许可证、图标、语言和完整更新框架保留；SQLite 内联和 shader tag 实验收益不足，未写入默认构建 |
+| 体积跟踪 | 增加普通文件逻辑字节统计、基线 JSON 比较、`make size` 与 CI 构建后记录 | 不重复计算符号链接；v0.7.0 已移除 Sparkle.framework，后续构建重新测量（历史基线见 19）；SQLite 内联和 shader tag 实验收益不足，未写入默认构建 |
 
 ## 15. 验收记录规则
 

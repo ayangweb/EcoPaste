@@ -16,6 +16,8 @@ const (
 	keyHintShortcuts = "K"
 	keyHintNewGroup  = "N"
 
+	keyHintPollInterval = 16 * time.Millisecond
+
 	keyHintToolbarSize     = 16
 	keyHintToolbarRadius   = 4
 	keyHintToolbarFontSize = 11
@@ -67,25 +69,34 @@ func (s *panelState) modifierHeld(cx *core.Scope) bool {
 	return core.KeyHeld(cx, "mod")
 }
 
-// startKeyHintPolling samples the modifier and the list's first visible row
-// once per display frame while the panel is active, then stops on hide.
+// startKeyHintPolling samples the modifier and the list's first visible row on
+// a timer while the panel is active, then stops on hide. A timer avoids
+// keeping the display frame loop running continuously.
 func (s *panelState) startKeyHintPolling(cx *core.Scope) {
 	if s.keyHintPolling != nil {
 		return
 	}
 	s.syncKeyHints(cx)
-	var loop func(time.Time)
-	loop = func(time.Time) {
-		s.syncKeyHints(cx)
-		s.keyHintPolling = cx.RequestAnimationFrame(loop)
+	var poll func()
+	poll = func() {
+		if s.keyHintPolling == nil {
+			return
+		}
+		s.syncKeyHints(s.scope)
+		s.scope.Run(func() {
+			s.keyHintPolling = s.scope.AfterFunc(keyHintPollInterval, poll)
+		})
 	}
-	s.keyHintPolling = cx.RequestAnimationFrame(loop)
+	s.scope.Run(func() {
+		s.keyHintPolling = s.scope.AfterFunc(keyHintPollInterval, poll)
+	})
 }
 
 func (s *panelState) stopKeyHintPolling() {
 	if s.keyHintPolling != nil {
-		s.keyHintPolling()
+		stop := s.keyHintPolling
 		s.keyHintPolling = nil
+		stop()
 	}
 	s.setKeyHintState(false, 0)
 }

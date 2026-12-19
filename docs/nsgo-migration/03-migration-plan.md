@@ -1,5 +1,7 @@
 # 03 · 渐进式迁移计划
 
+> 2026-12-18 注：本文是迁移计划的历史记录；第 8 节的 Sparkle/更新窗口安排已被 NSGo v0.7.0 内置更新器取代，现状见 [07](./07-nsgo-upgrade-log.md)、[25](./25-updater-signing-migration.md)。
+
 > 目标：以 Go + NSGo + AppKit 实现 EcoPaste 2.0.0。旧工程仅供参考；2.0.0 是兼容性基线。
 > 当前范围：macOS。Windows/Linux 不进入新架构的实现与验收。
 > 下文旧代码路径均相对于 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支；当前工作区不再保留旧栈源码。

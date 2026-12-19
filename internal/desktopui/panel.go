@@ -61,7 +61,7 @@ type panelState struct {
 	hoveredID          *core.Signal[string]
 	keyHintHeld        *core.Signal[bool]
 	keyHintFirst       *core.Signal[int]
-	keyHintPolling     func()
+	keyHintPolling     func() bool
 	keyScope           *core.Scope
 	searchDeleteScope  *core.Scope
 	searchDelete       []func()
