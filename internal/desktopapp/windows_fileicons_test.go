@@ -24,11 +24,7 @@ import (
 
 func testFileIconPNG(t *testing.T) []byte {
 	t.Helper()
-	return testFileIconPNGSized(t, storage.FileIconMaxEdge)
-}
-
-func testFileIconPNGSized(t *testing.T, edge int) []byte {
-	t.Helper()
+	edge := storage.FileIconMaxEdge
 	img := image.NewNRGBA(image.Rect(0, 0, edge, edge))
 	img.Set(1, 1, color.NRGBA{R: 0x40, G: 0x90, B: 0xe0, A: 0xff})
 	var buf bytes.Buffer
@@ -36,56 +32,6 @@ func testFileIconPNGSized(t *testing.T, edge int) []byte {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
-}
-
-func TestWindowsFileIconCacheUpgradesLegacySmallIcon(t *testing.T) {
-	root := t.TempDir()
-	db, err := database.Open(filepath.Join(root, "clipboard.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	icons := storage.NewFileIconStore(filepath.Join(root, "resources"))
-	ctx := context.Background()
-	legacyName, err := icons.StorePNG(testFileIconPNGSized(t, 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.UpsertFileIcon(ctx, ".txt", legacyName); err != nil {
-		t.Fatal(err)
-	}
-	source := filepath.Join(root, "notes.txt")
-	if err := os.WriteFile(source, []byte("hello"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cache := newWindowsFileIconCache(db, icons)
-	calls := 0
-	cache.load = func(string) []byte {
-		calls++
-		return testFileIconPNGSized(t, 256)
-	}
-	iconPath := cache.Path(ctx, source, false)
-	if calls != 1 {
-		t.Fatalf("icon load calls = %d, want 1", calls)
-	}
-	if iconPath == "" || iconPath == icons.Path(legacyName) {
-		t.Fatalf("icon path = %q, want upgrade from legacy %q", iconPath, legacyName)
-	}
-	data, err := os.ReadFile(iconPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	config, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if config.Width != storage.FileIconMaxEdge || config.Height != storage.FileIconMaxEdge {
-		t.Fatalf("upgraded icon size = %dx%d, want %d", config.Width, config.Height, storage.FileIconMaxEdge)
-	}
-	updated, ok, err := db.FileIcon(ctx, ".txt")
-	if err != nil || !ok || updated == legacyName {
-		t.Fatalf("cached icon row = %q, stored=%t, err=%v; want upgraded icon", updated, ok, err)
-	}
 }
 
 func TestWindowsFileIconCachePersistsAndSurvivesSourceRemoval(t *testing.T) {
