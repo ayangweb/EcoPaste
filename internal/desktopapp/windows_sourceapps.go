@@ -117,14 +117,24 @@ func (s *windowsSourceApps) List(ctx context.Context) ([]presentation.SettingsAp
 	for _, entry := range entries {
 		out = append(out, entry)
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		left := strings.ToLower(out[i].Name)
-		right := strings.ToLower(out[j].Name)
-		if left == right {
-			return strings.ToLower(out[i].ID) < strings.ToLower(out[j].ID)
+	type keyedApp struct {
+		app     presentation.SettingsApp
+		nameKey string
+		idKey   string
+	}
+	keyed := make([]keyedApp, len(out))
+	for i, app := range out {
+		keyed[i] = keyedApp{app: app, nameKey: strings.ToLower(app.Name), idKey: strings.ToLower(app.ID)}
+	}
+	sort.SliceStable(keyed, func(i, j int) bool {
+		if keyed[i].nameKey == keyed[j].nameKey {
+			return keyed[i].idKey < keyed[j].idKey
 		}
-		return left < right
+		return keyed[i].nameKey < keyed[j].nameKey
 	})
+	for i := range keyed {
+		out[i] = keyed[i].app
+	}
 	return out, nil
 }
 

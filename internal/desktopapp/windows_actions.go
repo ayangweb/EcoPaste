@@ -25,7 +25,7 @@ func (h *windowsHistory) Open(ctx context.Context, id string) error {
 		value := strings.TrimSpace(entry.Content)
 		switch *entry.SubKind {
 		case database.SubURL:
-			if strings.HasPrefix(strings.ToLower(value), "www.") {
+			if hasLeadingWww(value) {
 				value = "https://" + value
 			}
 			if h.openURL == nil {
@@ -68,6 +68,10 @@ func (h *windowsHistory) Reveal(ctx context.Context, id string) error {
 		return i18n.Error(i18n.ErrorRevealUnsupported)
 	}
 	return h.revealPath(path)
+}
+
+func hasLeadingWww(value string) bool {
+	return len(value) >= 4 && strings.EqualFold(value[:4], "www.")
 }
 
 func firstExistingPath(paths []string) string {
