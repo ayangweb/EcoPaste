@@ -248,6 +248,23 @@ func TestPanelEscapeClosesPreviewBeforeHiding(t *testing.T) {
 	}
 }
 
+func TestPanelSpaceTogglesPreviewAfterRowClick(t *testing.T) {
+	history := &fakeHistory{
+		items:   []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
+		preview: presentation.HistoryPreview{Enabled: true, Kind: "text", Title: "First clip", Text: "Preview body"},
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Press("text:First clip")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Find("id:history-search").Focused })
+	app.Key("space")
+	app.WaitFor("text:Preview body", 2*time.Second)
+	app.Key("space")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
+	app.Key("space")
+	app.WaitFor("text:Preview body", 2*time.Second)
+}
+
 func TestPanelClosingPreviewRestoresSearchFocus(t *testing.T) {
 	history := &fakeHistory{
 		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},

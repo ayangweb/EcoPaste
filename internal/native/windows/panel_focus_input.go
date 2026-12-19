@@ -200,6 +200,15 @@ func nextHook(nCode, wParam, lParam uintptr) uintptr {
 	return result
 }
 
+// forwardsKeyAsChar reports whether a key is translated here into WM_CHAR
+// for the panel's focused text field. Space stays a key so NSGo's keymap sees
+// it as the preview toggle whenever no text field owns the focus (after a row
+// click, or while the preview is focused), while its own loop still turns a
+// space typed into the search field into WM_CHAR.
+func forwardsKeyAsChar(vk uint32) bool {
+	return vk != 0x20
+}
+
 func keyboardHookProc(nCode, wParam, lParam uintptr) uintptr {
 	if int32(nCode) < 0 {
 		return nextHook(nCode, wParam, lParam)
@@ -258,7 +267,7 @@ func keyboardHookProc(nCode, wParam, lParam uintptr) uintptr {
 	if isSystemPassthroughKey(keyboard.vkCode) {
 		return nextHook(nCode, wParam, lParam)
 	}
-	if !ctrlDown && !altDown {
+	if !ctrlDown && !altDown && forwardsKeyAsChar(keyboard.vkCode) {
 		if isTextCandidateKey(keyboard.vkCode) && p.needsRealTextInput() {
 			if p.activateForText(keyboard) {
 				return 1
