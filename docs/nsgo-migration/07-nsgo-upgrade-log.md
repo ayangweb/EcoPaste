@@ -2,6 +2,44 @@
 
 > 本文件记录依赖升级的依据与结论，按 `AGENTS.md` §4.1 对 NSGo 新 API/新特性做官方能力评估。
 > 当前版本：**NSGo v0.6.0**（2026-12-12 完成升级）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+> 最近评估：2026-12-19 评估 NSGo v0.7.0 与直接依赖更新，结论为暂不升级，依据见下方“NSGo v0.7.0 能力评估”。
+
+## 2026-12-19 · NSGo v0.7.0 能力评估（暂不升级）
+
+### 版本与范围
+
+`go list -m -u all` 显示 `github.com/nsgo-dev/nsgo` 有正式版 **v0.7.0**（2026-12-17 发布），`golang.org/x/crypto` 有 **v0.62.0**；其余 11 个直接依赖均为最新稳定版。评估依据为已下载的 v0.7.0 模块源码与 [官方 CHANGELOG](https://github.com/nsgo-dev/nsgo/blob/v0.7.0/CHANGELOG.md)，不以 main 分支或预发布版本作为依据。
+
+### 与项目相关的破坏性变更
+
+| 官方变更 | 项目影响与处理 |
+| --- | --- |
+| 内置签名更新器取代 Sparkle / WinSparkle；移除 `SetUpdaterAutomaticDownloads`、`SetUpdaterChannel`，更新清单改为 `nsgo-update.yaml`，更新密钥改用算法感知的 `updatekey` API | 发布链路依赖 `scripts/release-notes.sh --mode appcast`、workflow 中的 `sparkle:edSignature` 校验、`nsgo.yaml` 的 `updates.key` 与 macOS/Windows 原生更新窗口。升级需要同步迁移更新清单签名、CI 发布步骤和更新密钥，并在 macOS 与 Windows 真机验证；当前工作环境只能覆盖 Windows，无法完成 macOS 构建与真机回归，按 `AGENTS.md` §4 的升级要求暂不执行。`internal/update/` 与 `internal/desktopapp/windows_update.go` 继续使用 v0.6.0 的原生更新路径。 |
+| `core.UpdateCheck` 的 `Signature`/`Key` 字段替换为 `SHA256`/`Size`/`Sources`；`updater.State.Available`/`Notes` 改为结构化 `Release`/`Notes` | 项目使用 `core.UpdateCheck{Version, URL, Shown, Err}` 与 `core.UpdaterStatus(app).Managed`，字段仍兼容；但 `updater.Check` 的展示与下载行为已切换为内置更新器，必须与上面的发布链路迁移一起验证，不能单独升级。 |
+| 移除 `ui.Button`/`ui.AlertAction` 的 `Color` 字段，改用 `ui.ButtonVariant` | 项目现有 `ui.AlertAction` 与 `ui.Button` 调用均已使用 `Variant`（未使用 `Color`），无代码改动。 |
+| `DesktopViewProps.DragValue` 与 `core.DragValue` 改为 `desktop.StartDrag` | 项目只使用 `DragFiles`，未使用 `DragValue`，无代码改动。 |
+| 移除 `core.CurrentColor`、`core.Composition` 不再可比较、`RegisterFont` 返回值变化、`SetClipboard` 可变参数等 | 项目未使用这些 API，无代码改动。 |
+
+### 新能力与性能修复评估
+
+| 官方能力或修复 | 评估与决定 |
+| --- | --- |
+| 视图提交、带 key `List` 更新、flexbox 布局、响应式文本与 Tailwind 样式共享提速；`RequestAnimationFrame`/owner 清理泄漏修复；`List` 反向锚点与百分比高度布局修复 | 与 Windows 面板相关且有价值，但伴随更新器与发布链路迁移，留到独立升级任务一并验证，不在本分支零散升级 NSGo。 |
+| Windows 透明窗口仅提交受损区域、跳过受损区域外的平面滤镜；D3D/D2D 设备丢失、COM pinning、完整退出清理修复 | 对 Windows 渲染与退出路径有益；依赖框架内部行为变化，需真机回归，暂随 v0.7.0 升级整体评估。 |
+| `core.DecodeImage`/`ProbeImage`/`RasterizeSVG`、WIC 缩放解码本地图片 | 项目图片预览与 Windows DIB 剪贴板桥接有自有实现和字节级行为测试；DIB 不在这些 API 覆盖范围内，不替换现有实现，也不为使用新 API 引入额外路径。 |
+| `core.Watch`、`NewAsyncMemo`、`core.Box`、`core.Element` 增量更新、`core.ColorMap`、`core.List.AnimateFollowEnd` | 当前面板状态与滚动行为已由现有信号和列表驱动，没有明确收益，不采用。 |
+| `ui.ListRow`、`ui.Masonry`、新 `ui.TabShell`、`ui.Select` 弹窗尺寸与响应式标题等 | 现有 `ui.List`（含 `RowType`）、设置页 `ui.FormSection`/`ui.Select` 已覆盖当前需求；不为了新组件重写已验收界面。 |
+| GPU 计算、相机/屏幕/语音、DevTools、Spotlight/快捷方式、Android/iOS 等 | 与本项目桌面剪贴板场景无关，不采用。 |
+
+### 其他直接依赖与整理
+
+- `golang.org/x/crypto` v0.61.0 → v0.62.0：逐文件比较项目实际导入的 `argon2`、`chacha20poly1305`（以及被引用的 `internal/alias`、`internal/poly1305`、`internal/chacha20`）源码，与 v0.61.0 完全一致；备份加密行为与参数没有变化，本次不升级，避免无收益的版本抖动。
+- `go mod tidy` 补齐了 `github.com/alecthomas/chroma/v2 v2.27.0` 与 `github.com/dlclark/regexp2/v2 v2.14.0` 的 `go.sum` 校验行（由 NSGo 的跨平台构建标签引用，不影响 `go.mod` 模块图）。
+- 直接依赖仍全部被当前代码使用，没有可移除项；没有为替代现有实现而新增依赖。
+
+### 结论
+
+本轮保持 **NSGo v0.6.0**、`x/crypto` v0.61.0 与本地 `nsgo` CLI v0.6.0；等具备 macOS 构建与真机验证条件后，将 NSGo v0.7.0 升级、发布/更新链路迁移、CLI 与文档版本同步（`AGENTS.md` §4.2）作为单独提交处理。
 
 ## 2026-12-12 · NSGo v0.6.0 与全部 Go 依赖升级
 
