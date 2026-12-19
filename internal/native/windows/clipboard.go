@@ -261,12 +261,17 @@ func readDropFiles(handle uintptr) []string {
 		return nil
 	}
 	paths := make([]string, 0, count)
+	var buf []uint16
 	for i := uintptr(0); i < count; i++ {
 		length, _, _ := dragQueryFileW.Call(handle, i, 0, 0)
 		if length == 0 {
 			continue
 		}
-		buf := make([]uint16, length+1)
+		if cap(buf) < int(length)+1 {
+			buf = make([]uint16, length+1)
+		} else {
+			buf = buf[:length+1]
+		}
 		copied, _, _ := dragQueryFileW.Call(handle, i, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
 		if copied == 0 {
 			continue

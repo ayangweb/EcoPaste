@@ -102,19 +102,22 @@ func imageListIcon(index int32, listType uintptr) uintptr {
 	if hr != 0 || list == nil {
 		return 0
 	}
-	defer comCall(list, imageListRelease)
+	defer syscall.SyscallN(comVTableEntry(list, imageListRelease), uintptr(list))
 	var hIcon uintptr
-	hr = comCall(list, imageListGetIcon, uintptr(index), ildTransparent, uintptr(unsafe.Pointer(&hIcon)))
+	hr, _, _ = syscall.SyscallN(
+		comVTableEntry(list, imageListGetIcon),
+		uintptr(list),
+		uintptr(index),
+		ildTransparent,
+		uintptr(unsafe.Pointer(&hIcon)),
+	)
 	if hr != 0 {
 		return 0
 	}
 	return hIcon
 }
 
-func comCall(object unsafe.Pointer, method int, args ...uintptr) uintptr {
+func comVTableEntry(object unsafe.Pointer, method int) uintptr {
 	vtable := *(*unsafe.Pointer)(object)
-	proc := *(*uintptr)(unsafe.Add(vtable, uintptr(method)*unsafe.Sizeof(uintptr(0))))
-	call := append([]uintptr{uintptr(object)}, args...)
-	result, _, _ := syscall.SyscallN(proc, call...)
-	return result
+	return *(*uintptr)(unsafe.Add(vtable, uintptr(method)*unsafe.Sizeof(uintptr(0))))
 }
