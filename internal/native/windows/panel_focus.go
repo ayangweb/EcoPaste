@@ -27,7 +27,6 @@ var (
 	setWindowsHookExPanel      = user32.NewProc("SetWindowsHookExW")
 	unhookWindowsHookExPanel   = user32.NewProc("UnhookWindowsHookEx")
 	callNextHookExPanel        = user32.NewProc("CallNextHookEx")
-	getKeyStatePanel           = user32.NewProc("GetKeyState")
 	getKeyboardStatePanel      = user32.NewProc("GetKeyboardState")
 	setKeyboardStatePanel      = user32.NewProc("SetKeyboardState")
 	getKeyboardLayoutPanel     = user32.NewProc("GetKeyboardLayout")

@@ -28,7 +28,6 @@ var (
 	getClipboardData   = user32.NewProc("GetClipboardData")
 	setClipboardData   = user32.NewProc("SetClipboardData")
 	registerFormatW    = user32.NewProc("RegisterClipboardFormatW")
-	isFormatAvailable  = user32.NewProc("IsClipboardFormatAvailable")
 	enumClipboard      = user32.NewProc("EnumClipboardFormats")
 	getClipboardSerial = user32.NewProc("GetClipboardSequenceNumber")
 
@@ -310,14 +309,6 @@ func WritePasteboard(content WriteContent) error {
 		return i18n.Error(i18n.ErrorPasteboardTextWrite)
 	}
 	return nil
-}
-
-type dropFilesHeader struct {
-	PFiles uint32
-	PtX    int32
-	PtY    int32
-	FNC    int32
-	FWide  int32
 }
 
 func encodeDropFiles(files []string) []byte {
