@@ -9,18 +9,25 @@ import (
 // sits fully inside the list viewport.
 const revealSlack core.Points = 0.5
 
+// rowRefEntry marks mounted row refs during pruning so a rows update does not
+// allocate a keep-set proportional to the loaded history.
+type rowRefEntry struct {
+	ref  *core.Ref
+	keep bool
+}
+
 // rowRef returns the stable ref attached to a row's pressable surface so the
 // panel can read where the row currently sits in the list viewport.
 func (s *historyState) rowRef(id string) *core.Ref {
 	if s.rowRefs == nil {
-		s.rowRefs = make(map[string]*core.Ref)
+		s.rowRefs = make(map[string]rowRefEntry)
 	}
-	ref := s.rowRefs[id]
-	if ref == nil {
-		ref = new(core.Ref)
-		s.rowRefs[id] = ref
+	entry, ok := s.rowRefs[id]
+	if !ok || entry.ref == nil {
+		entry.ref = new(core.Ref)
+		s.rowRefs[id] = entry
 	}
-	return ref
+	return entry.ref
 }
 
 // pruneRowRefs drops refs of rows that left the list.
@@ -28,14 +35,19 @@ func (s *historyState) pruneRowRefs(rows []presentation.HistoryRow) {
 	if len(s.rowRefs) == 0 {
 		return
 	}
-	keep := make(map[string]struct{}, len(rows))
 	for _, row := range rows {
-		keep[row.ID] = struct{}{}
-	}
-	for id := range s.rowRefs {
-		if _, ok := keep[id]; !ok {
-			delete(s.rowRefs, id)
+		if entry, ok := s.rowRefs[row.ID]; ok && !entry.keep {
+			entry.keep = true
+			s.rowRefs[row.ID] = entry
 		}
+	}
+	for id, entry := range s.rowRefs {
+		if !entry.keep {
+			delete(s.rowRefs, id)
+			continue
+		}
+		entry.keep = false
+		s.rowRefs[id] = entry
 	}
 }
 
@@ -86,11 +98,11 @@ func (s *historyState) revealIndex(index int) {
 // ref measures the content inside the card's vertical padding, while the list
 // aligns and reveals whole cells, so the cell is rebuilt around it.
 func (s *historyState) rowCardBounds(id string) (core.Bounds, bool) {
-	ref := s.rowRefs[id]
-	if ref == nil {
+	entry, ok := s.rowRefs[id]
+	if !ok || entry.ref == nil {
 		return core.Bounds{}, false
 	}
-	content, ok := ref.Bounds()
+	content, ok := entry.ref.Bounds()
 	if !ok {
 		return core.Bounds{}, false
 	}

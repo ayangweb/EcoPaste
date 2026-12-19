@@ -219,3 +219,33 @@ func TestPanelJumpSelectionRevealsEdges(t *testing.T) {
 		t.Fatalf("Home aligned the first row at %v, want viewport top %v", firstTop, viewTop)
 	}
 }
+
+func TestPruneRowRefsDropsMissingRowsAndClearsKeepFlags(t *testing.T) {
+	state := &historyState{}
+	first := state.rowRef("first")
+	state.rowRef("second")
+	rows := []presentation.HistoryRow{{ID: "first"}, {ID: "third"}}
+
+	state.pruneRowRefs(rows)
+	if got := state.rowRef("first"); got != first {
+		t.Fatal("prune replaced the ref of a retained row")
+	}
+	if _, ok := state.rowRefs["second"]; ok {
+		t.Fatal("prune kept the ref of a removed row")
+	}
+
+	third := state.rowRef("third")
+	state.pruneRowRefs(rows)
+	if _, ok := state.rowRefs["first"]; !ok {
+		t.Fatal("second prune dropped a retained first-row ref")
+	}
+	if _, ok := state.rowRefs["third"]; !ok {
+		t.Fatal("second prune dropped a retained third-row ref")
+	}
+	if got := state.rowRef("third"); got != third {
+		t.Fatal("second prune replaced a retained third-row ref")
+	}
+	if got := state.rowRef("first"); got != first {
+		t.Fatal("second prune replaced a retained first-row ref")
+	}
+}

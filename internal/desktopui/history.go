@@ -52,7 +52,7 @@ type historyState struct {
 	notices             *noticeCenter
 	selected            *ui.Selection
 	listRef             *core.Ref
-	rowRefs             map[string]*core.Ref
+	rowRefs             map[string]rowRefEntry
 	listSeq             atomic.Int64
 	previewSeq          atomic.Int64
 	groupsSeq           atomic.Int64
