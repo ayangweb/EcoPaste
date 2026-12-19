@@ -2,6 +2,10 @@
 
 ## [2.0.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.1) (未发布)
 
+### ✨ 新功能
+
+* feat(plugin): 增加进程外插件运行时与插件 SDK ([f23f3ce7](https://github.com/ayangweb/EcoPaste/commit/f23f3ce79de45baff4059947dfdd963a8e6531b5))
+
 ### 🐛 问题修复
 
 * fix(clipboard): 保留纯空白剪贴板内容 ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))

@@ -2,6 +2,10 @@
 
 ## [2.0.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.1) (Unreleased)
 
+### ✨ Features
+
+* feat(plugin): add out-of-process plugin runtime and SDK ([f23f3ce7](https://github.com/ayangweb/EcoPaste/commit/f23f3ce79de45baff4059947dfdd963a8e6531b5))
+
 ### 🐛 Bug Fixes
 
 * fix(clipboard): preserve whitespace-only clipboard content ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
