@@ -98,17 +98,12 @@ func historyRowInkColor(colors ui.Colors, selected bool, kind historyRowInkKind)
 }
 
 // historyRowInkStyle keeps a text node's ink in step with the list selection
-// without rebuilding the row card. Both colors are resolved once when the row
-// is built so selection changes only compare the selected id.
+// and appearance changes without rebuilding the row card.
 func historyRowInkStyle(cx *core.Scope, state *panelState, id string, kind historyRowInkKind) func() core.Style {
 	colors := ui.ColorsOf(cx)
-	normal := historyRowInkColor(colors, false, kind)
-	selected := historyRowInkColor(colors, true, kind)
 	return func() core.Style {
-		if state.selectedID.Get() == id {
-			return core.Style{Color: selected}
-		}
-		return core.Style{Color: normal}
+		selected := state.selectedID.Get() == id
+		return core.Style{Color: historyRowInkColor(colors, selected, kind)}
 	}
 }
 
@@ -147,10 +142,6 @@ func historyRowPressable(cx *core.Scope, state *panelState, item presentation.Hi
 // is inset by the cell's padding so it covers exactly the card, and lies under
 // the row content while the cell keeps its focus outline.
 func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core.Node {
-	selectedStyle := core.Style{
-		Background: historyRowSelectionColor(cx.Dark()),
-		Opacity:    core.Alpha(1),
-	}
 	hiddenStyle := core.Style{Opacity: core.Alpha(0)}
 	return core.View{
 		TestID: "history-row-selection-" + id,
@@ -166,7 +157,7 @@ func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core
 		},
 		StyleFunc: func() core.Style {
 			if state.selectedID.Get() == id {
-				return selectedStyle
+				return core.Style{Background: historyRowSelectionColor(cx.Dark()), Opacity: core.Alpha(1)}
 			}
 			return hiddenStyle
 		},
