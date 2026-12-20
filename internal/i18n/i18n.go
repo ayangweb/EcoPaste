@@ -105,7 +105,7 @@ func Current() Language {
 // the graph's goroutine before any component reads Watch.
 func Bind(cx *core.Scope) {
 	if languageSignal == nil {
-		languageSignal = core.NewSignal(cx, Current())
+		languageSignal = core.NewSignalFunc(cx, Current(), func(a, b Language) bool { return a == b })
 	}
 }
 
@@ -114,6 +114,9 @@ func Bind(cx *core.Scope) {
 func Publish(language Language) {
 	if language == LanguageAuto || !Supported(language) {
 		language = DefaultLanguage
+	}
+	if language == Current() {
+		return
 	}
 	SetLanguage(string(language))
 	if languageSignal != nil {
