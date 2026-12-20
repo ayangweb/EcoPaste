@@ -75,8 +75,9 @@ tasks:
         stage_root="build/plugins/.stage"
         rm -rf "$packages_dir" "$stage_root"
         mkdir -p "$packages_dir" "$stage_root"
-        for id in wechat-ime ocr; do
-          version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "plugins/$id/plugin.json")"
+        for manifest in plugins/*/plugin.json; do
+          id="$(basename "$(dirname "$manifest")")"
+          version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$manifest")"
           stage="$stage_root/$id"
           mkdir -p "$stage"
           scripts/build-plugin-target.sh "$id" "$host_os" "$host_arch" 1 "$stage"
@@ -89,10 +90,16 @@ tasks:
     desc: 运行内置插件测试（需要 cgo；微信输入法插件需要 OpenSSL）
     cmds:
       - |
+        set -euo pipefail
         openssl_prefix="$(brew --prefix openssl@4 2>/dev/null || brew --prefix openssl 2>/dev/null || true)"
-        export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-$openssl_prefix/lib/pkgconfig}"
-        cd plugins/wechat-ime && CGO_ENABLED=1 go test ./...
-      - cd plugins/ocr && CGO_ENABLED=1 go test ./...
+        if [ -n "$openssl_prefix" ]; then
+          export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-$openssl_prefix/lib/pkgconfig}"
+        fi
+        for mod in plugins/*/go.mod; do
+          dir="$(dirname "$mod")"
+          echo "==> test $dir"
+          (cd "$dir" && CGO_ENABLED=1 go test ./...)
+        done
 
   changelog:
     desc: 校验中英文 Changelog 结构与链接一致
