@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 )
@@ -21,6 +22,10 @@ func (m *Manager) discoverLocked() {
 			continue
 		}
 		for _, item := range items {
+			// Skip hidden directories such as .staging-* and .backup-* leftovers.
+			if strings.HasPrefix(item.Name(), ".") {
+				continue
+			}
 			dir := filepath.Join(root.Dir, item.Name())
 			info, err := os.Stat(dir)
 			if err != nil || !info.IsDir() {

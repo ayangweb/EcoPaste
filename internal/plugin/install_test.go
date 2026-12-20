@@ -222,3 +222,90 @@ func TestRefreshRejectsClosedManager(t *testing.T) {
 		t.Fatalf("Refresh after Close = %v, want ErrClosed", err)
 	}
 }
+
+func TestDiscoverySkipsHiddenPluginDirectories(t *testing.T) {
+	env := newTestEnv(t)
+	env.install(env.user, ".backup-ghost", map[string]any{"id": "ghost"}, nil)
+	env.install(env.user, "demo", nil, nil)
+	manager := env.manager(nil)
+	if _, ok := manager.Get("ghost"); ok {
+		t.Fatal("hidden directory was discovered as a plugin")
+	}
+	if info, ok := manager.Get("demo"); !ok || info.State != StateDisabled {
+		t.Fatalf("real plugin info = %+v, present=%v", info, ok)
+	}
+}
+
+func TestInstallerRejectsDuplicateArchiveEntries(t *testing.T) {
+	packagesDir := filepath.Join(t.TempDir(), "packages")
+	if err := os.MkdirAll(packagesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var buffer bytes.Buffer
+	writer := zip.NewWriter(&buffer)
+	write := func(name, content string) {
+		header := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		if name != ManifestFileName {
+			header.SetMode(0o755)
+		}
+		part, err := writer.CreateHeader(header)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(ManifestFileName, testPluginManifest(t, "demo", "1.0.0"))
+	write("bin/darwin/arm64/demo", "first")
+	write("./bin/darwin/arm64/demo", "second")
+	write("bin/darwin/amd64/demo", "binary")
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	archivePath := filepath.Join(packagesDir, PackageArchiveName("demo", "1.0.0"))
+	if err := os.WriteFile(archivePath, buffer.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(buffer.Bytes())
+	if err := os.WriteFile(archivePath+".sha256", []byte(hex.EncodeToString(sum[:])+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	installer, err := NewInstaller(InstallerOptions{RootDir: filepath.Join(t.TempDir(), "plugins"), GOOS: "darwin", GOARCH: "arm64"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := installer.InstallArchive(context.Background(), archivePath); err == nil || !strings.Contains(err.Error(), "duplicate") {
+		t.Fatalf("duplicate archive entry error = %v", err)
+	}
+}
+
+func TestScanPackagesSkipsOversizedArchive(t *testing.T) {
+	packagesDir := filepath.Join(t.TempDir(), "packages")
+	if err := os.MkdirAll(packagesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oversized := filepath.Join(packagesDir, "plugin-huge-1.0.0.zip")
+	file, err := os.Create(oversized)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Truncate(maxPluginArchiveBytes + 1); err != nil {
+		file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	installer, err := NewInstaller(InstallerOptions{RootDir: filepath.Join(t.TempDir(), "plugins"), GOOS: "darwin", GOARCH: "arm64"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	packages, err := installer.ScanPackages(packagesDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packages) != 0 {
+		t.Fatalf("oversized archive was accepted: %+v", packages)
+	}
+}

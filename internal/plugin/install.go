@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -138,7 +137,7 @@ func (i *Installer) InstallArchive(ctx context.Context, archivePath string) (Man
 	if err != nil {
 		return Manifest{}, fmt.Errorf("resolve plugin archive: %w", err)
 	}
-	archive, err := readLimitedFile(archivePath, maxPluginArchiveBytes)
+	actual, err := hashLimitedFile(archivePath, maxPluginArchiveBytes)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("read plugin archive: %w", err)
 	}
@@ -150,10 +149,14 @@ func (i *Installer) InstallArchive(ctx context.Context, archivePath string) (Man
 	if err != nil {
 		return Manifest{}, err
 	}
-	actual := sha256.Sum256(archive)
-	if subtle.ConstantTimeCompare(actual[:], expected) != 1 {
+	if subtle.ConstantTimeCompare(actual, expected) != 1 {
 		return Manifest{}, fmt.Errorf("plugin archive checksum mismatch: got %x", actual)
 	}
+	archiveFile, archiveReader, err := openPluginArchive(archivePath)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("open plugin archive: %w", err)
+	}
+	defer archiveFile.Close()
 	if err := os.MkdirAll(i.rootDir, 0o755); err != nil {
 		return Manifest{}, fmt.Errorf("create plugin root: %w", err)
 	}
@@ -162,7 +165,7 @@ func (i *Installer) InstallArchive(ctx context.Context, archivePath string) (Man
 		return Manifest{}, fmt.Errorf("create plugin staging directory: %w", err)
 	}
 	defer os.RemoveAll(staging)
-	if err := extractPluginArchive(archive, staging); err != nil {
+	if err := extractPluginArchive(archiveReader, staging); err != nil {
 		return Manifest{}, fmt.Errorf("extract plugin archive: %w", err)
 	}
 	manifestData, err := os.ReadFile(filepath.Join(staging, ManifestFileName))
@@ -227,14 +230,11 @@ func (i *Installer) Uninstall(pluginID string) error {
 }
 
 func readPackageManifest(archivePath, goos, goarch string) (Manifest, error) {
-	data, err := os.ReadFile(archivePath)
+	archiveFile, reader, err := openPluginArchive(archivePath)
 	if err != nil {
 		return Manifest{}, err
 	}
-	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return Manifest{}, err
-	}
+	defer archiveFile.Close()
 	var manifestData []byte
 	foundEntry := false
 	for _, file := range reader.File {
@@ -280,6 +280,49 @@ func readPackageManifest(archivePath, goos, goarch string) (Manifest, error) {
 	return *manifest, nil
 }
 
+func openPluginArchive(archivePath string) (*os.File, *zip.Reader, error) {
+	file, err := os.Open(archivePath)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := file.Stat()
+	if err != nil {
+		file.Close()
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		file.Close()
+		return nil, nil, errors.New("plugin archive is not a regular file")
+	}
+	if info.Size() > maxPluginArchiveBytes {
+		file.Close()
+		return nil, nil, fmt.Errorf("plugin archive exceeds %d bytes", maxPluginArchiveBytes)
+	}
+	reader, err := zip.NewReader(file, info.Size())
+	if err != nil {
+		file.Close()
+		return nil, nil, err
+	}
+	return file, reader, nil
+}
+
+func hashLimitedFile(path string, limit int64) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	written, err := io.Copy(hash, io.LimitReader(file, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if written > limit {
+		return nil, fmt.Errorf("file exceeds %d bytes", limit)
+	}
+	return hash.Sum(nil), nil
+}
+
 func readLimitedFile(path string, limit int64) ([]byte, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -308,15 +351,12 @@ func parseChecksum(body []byte) ([]byte, error) {
 	return decoded, nil
 }
 
-func extractPluginArchive(data []byte, dir string) error {
-	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return fmt.Errorf("open zip: %w", err)
-	}
+func extractPluginArchive(reader *zip.Reader, dir string) error {
 	if len(reader.File) > maxPluginArchiveFiles {
 		return fmt.Errorf("archive has too many files (%d)", len(reader.File))
 	}
 	var total int64
+	seen := make(map[string]struct{}, len(reader.File))
 	for _, file := range reader.File {
 		name := strings.ReplaceAll(file.Name, "\\", "/")
 		clean := path.Clean(name)
@@ -326,6 +366,10 @@ func extractPluginArchive(data []byte, dir string) error {
 		if file.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("archive entry %q is a symlink", file.Name)
 		}
+		if _, exists := seen[clean]; exists {
+			return fmt.Errorf("archive contains duplicate path %q", clean)
+		}
+		seen[clean] = struct{}{}
 		target, err := safeJoin(dir, clean)
 		if err != nil {
 			return err
