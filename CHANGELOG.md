@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (Unreleased)
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD)
 
 ### ✨ Features
 

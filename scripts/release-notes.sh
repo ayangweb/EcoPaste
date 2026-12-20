@@ -84,10 +84,17 @@ fi
 slug="$(awk '/^name:/{print $2; exit}' cmd/ecopaste/nsgo.yaml | tr '[:upper:]' '[:lower:]')"
 [[ -n "$slug" ]] || fail "cannot resolve the application slug from cmd/ecopaste/nsgo.yaml"
 
+changelog_version="$version"
+if [[ "$allow_unreleased" == true ]] &&
+  ! grep -qE "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.md &&
+  grep -qE "^##[[:space:]]+\\[?Unreleased\\]?" CHANGELOG.md; then
+  changelog_version="Unreleased"
+fi
+
 extract_section() {
   local file="$1"
 
-  awk -v version="$version" '
+  awk -v version="$changelog_version" '
   function is_target_heading(line) {
     return line ~ "^##[[:space:]]+\\[?" version "\\]?"
   }
@@ -119,17 +126,17 @@ trap 'rm -f "$en_notes" "$zh_notes"' EXIT
 extract_section CHANGELOG.md >"$en_notes"
 extract_section CHANGELOG.zh-CN.md >"$zh_notes"
 
-[[ -s "$en_notes" ]] || fail "CHANGELOG.md does not contain a release section for ${version}"
-[[ -s "$zh_notes" ]] || fail "CHANGELOG.zh-CN.md does not contain a release section for ${version}"
+[[ -s "$en_notes" ]] || fail "CHANGELOG.md does not contain a release section for ${changelog_version}"
+[[ -s "$zh_notes" ]] || fail "CHANGELOG.zh-CN.md does not contain a release section for ${changelog_version}"
 
-en_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.md || true)"
-zh_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.zh-CN.md || true)"
-if [[ "$en_heading" == *"(Unreleased)"* || "$zh_heading" == *"(未发布)"* ]]; then
+en_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${changelog_version}\\]?" CHANGELOG.md || true)"
+zh_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${changelog_version}\\]?" CHANGELOG.zh-CN.md || true)"
+if [[ "$en_heading" == *"[Unreleased]"* || "$en_heading" == *"(Unreleased)"* || "$zh_heading" == *"(未发布)"* ]]; then
   [[ "$allow_unreleased" == true ]] || fail \
-    "${version} is still marked as unreleased; set the release date in both changelogs before publishing"
+    "${changelog_version} is still marked as unreleased; set the release date in both changelogs before publishing"
 fi
 
-go run ./scripts/changelog --version "$version" >/dev/null
+go run ./scripts/changelog --version "$changelog_version" >/dev/null
 
 download_table() {
   local language="$1"

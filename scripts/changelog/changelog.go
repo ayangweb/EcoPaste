@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	releaseHeading = regexp.MustCompile(`^## \[([^\]]+)\]\(([^)]+)\) \(([^)]+)\)$`)
+	releaseHeading = regexp.MustCompile(`^## \[([^\]]+)\]\(([^)]+)\)(?: \(([^)]+)\))?$`)
 	sectionHeading = regexp.MustCompile(`^### (.+)$`)
 	listItem       = regexp.MustCompile(`^(?:[-*+] |\d+\. )`)
 	markdownLink   = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
@@ -254,6 +254,15 @@ func compareUnits(label string, source, target []string) []string {
 }
 
 func validateStatus(source, target changelogRelease) []string {
+	if source.status == "" && target.status == "" {
+		if source.version != "Unreleased" || target.version != "Unreleased" {
+			return []string{"release status is missing"}
+		}
+		return nil
+	}
+	if source.version == "Unreleased" || target.version == "Unreleased" {
+		return []string{"Unreleased heading must not include a status"}
+	}
 	var issues []string
 	if !enStatus.MatchString(source.status) {
 		issues = append(issues, fmt.Sprintf(

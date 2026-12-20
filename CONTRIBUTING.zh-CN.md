@@ -162,13 +162,13 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 - Changelog 面向最终用户，只记录对用户有实际意义的重要功能、新增能力和重大改进；普通 Bug 修复、内部重构、UI 微调、代码优化和临时性问题不写入，仅崩溃、数据丢失、安全或兼容性等显著影响的修复合并为一条面向用户的说明。完整规范见 `AGENTS.md` §9。
 - 条目必须来自真实提交或 PR：英文用面向用户的简洁表述概括该变更（可改写提交标题），中文做对应翻译，两边都保留短哈希与完整链接；同一功能或同一问题的多个提交合并为一条。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
-- 打完标签前版本状态保持 `Unreleased` / `未发布`；发布时在两边同时改成实际日期。
+- 打完标签前，待发布内容统一放在 `[Unreleased]` 标题下；发布时在两边同时改为 `## [<version>](<release-url>) (YYYY-MM-DD)`。
 - 改完任一文件后运行 `task changelog`。
 
 ## 发布流程（维护者）
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
-2. 更新两份 Changelog，把版本状态从 `Unreleased` / `未发布` 改为发布日期。
+2. 更新两份 Changelog，把 `Unreleased` 标题改为发布版本号与发布日期。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；

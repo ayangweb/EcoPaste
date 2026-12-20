@@ -10,7 +10,7 @@ import (
 const (
 	englishChangelog = `# Changelog
 
-## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (Unreleased)
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)
 
 ### ✨ Features
 
@@ -19,7 +19,7 @@ const (
 
 	chineseChangelog = `# Changelog
 
-## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (未发布)
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)
 
 ### ✨ 新功能
 
@@ -64,6 +64,21 @@ func TestValidateReleaseAcceptsSynchronizedPair(t *testing.T) {
 	}
 }
 
+func TestValidateReleasedHeadingRequiresStatus(t *testing.T) {
+	heading := "## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)"
+	released := "## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0)"
+	dir := t.TempDir()
+	writeChangelogPair(t,
+		dir,
+		strings.Replace(englishChangelog, heading, released, 1),
+		strings.Replace(chineseChangelog, heading, released, 1),
+	)
+
+	if issues := validateChangelogDir(t, dir); !strings.Contains(strings.Join(issues, "\n"), "release status is missing") {
+		t.Fatalf("expected missing status issue, got:\n%s", strings.Join(issues, "\n"))
+	}
+}
+
 func TestValidateReleaseDetectsDifferences(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -99,11 +114,11 @@ func TestValidateReleaseDetectsDifferences(t *testing.T) {
 			name: "status differs",
 			zh: strings.Replace(
 				chineseChangelog,
-				"(未发布)",
-				"(2026-12-16)",
+				"compare/v1.0.0...HEAD)\n",
+				"compare/v1.0.0...HEAD) (未发布)\n",
 				1,
 			),
-			wants: "release status differs",
+			wants: "Unreleased heading must not include a status",
 		},
 	}
 
