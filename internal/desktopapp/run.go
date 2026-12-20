@@ -86,11 +86,14 @@ func Run() error {
 		pinned := core.NewSignal(app, false)
 		current.model.Pinned = pinned
 		panelActive := core.NewSignal(app, false)
+		panelVisible := core.NewSignal(app, false)
+		current.model.PanelVisible = panelVisible
 
 		handles := &panelHandles{}
 		var showSeq uint64
 		hidePanel := func() {
 			showSeq++
+			panelVisible.Set(false)
 			if handles.main == nil {
 				return
 			}
@@ -149,6 +152,7 @@ func Run() error {
 					if !wasVisible {
 						handles.main.Show()
 					}
+					panelVisible.Set(true)
 					handles.main.Focus()
 					if handles.capsule != nil {
 						if !handles.capsule.Visible() {

@@ -74,6 +74,9 @@ type Model struct {
 	// that shows without activating the app (Windows WS_EX_NOACTIVATE). When
 	// nil, the shared UI follows the OS window lifecycle as before.
 	PanelActive *core.Signal[bool]
+	// PanelVisible reports whether the panel window is currently shown. When
+	// nil, history updates are applied regardless of panel visibility.
+	PanelVisible *core.Signal[bool]
 }
 
 const (

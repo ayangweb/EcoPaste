@@ -200,6 +200,45 @@ func TestPanelHideCancelsInFlightQuery(t *testing.T) {
 	waitChannel(t, app, history.canceled, "hidden panel's query to be canceled")
 }
 
+func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
+	history := &fakeHistory{
+		items:   panelHistoryItems(),
+		updates: make(chan struct{}, 1),
+	}
+	var visible *core.Signal[bool]
+	model := Model{History: history}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		visible = core.NewSignal(cx, false)
+		model.PanelVisible = visible
+		return ClipboardPanel(model)(cx)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleInactive)), nsgotest.Size(420, 612), nsgotest.ManualFrames())
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return len(history.queries) == 1
+	})
+
+	history.updates <- struct{}{}
+	app.WaitUntil(2*time.Second, func() bool { return len(history.updates) == 0 })
+	app.Settle()
+	time.Sleep(20 * time.Millisecond)
+	app.Settle()
+	history.mu.Lock()
+	hiddenQueries := len(history.queries)
+	history.mu.Unlock()
+	if hiddenQueries != 1 {
+		t.Fatalf("hidden panel ran %d queries, want 1", hiddenQueries)
+	}
+
+	visible.Set(true)
+	history.updates <- struct{}{}
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return len(history.queries) == 2
+	})
+}
+
 func TestPanelPreviewCancelsSupersededRequest(t *testing.T) {
 	history := &blockingPreviewHistory{
 		fakeHistory: &fakeHistory{

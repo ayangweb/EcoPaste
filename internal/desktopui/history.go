@@ -99,7 +99,7 @@ func noticeDetail(err error) string {
 	return strings.TrimSpace(err.Error())
 }
 
-func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
+func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bool]) *historyState {
 	state := &historyState{
 		model:               model,
 		scope:               cx,
@@ -149,6 +149,12 @@ func newHistoryState(cx *core.Scope, model HistoryModel) *historyState {
 							return
 						}
 						cx.Post(func() {
+							// A hidden panel reloads from scratch when it opens
+							// again, so applying background updates only repeats
+							// queries nobody can see.
+							if visible != nil && !visible.Get() {
+								return
+							}
 							state.reloadGroups()
 							state.reload()
 						})

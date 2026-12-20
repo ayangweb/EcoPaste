@@ -82,7 +82,7 @@ func TestLoadMoreAppendsPagesAndStopsAtEnd(t *testing.T) {
 	var state *historyState
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		if state == nil {
-			state = newHistoryState(cx, history)
+			state = newHistoryState(cx, history, nil)
 			cx.Effect(func() {
 				state.hasMore.Get()
 				state.loading.Get()

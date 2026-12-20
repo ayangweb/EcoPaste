@@ -81,7 +81,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	}
 	fade := core.NewAnimatedValue(cx, 0)
 	previewOpen := core.NewSignal(cx, false)
-	history := newHistoryState(cx, model.History)
+	history := newHistoryState(cx, model.History, model.PanelVisible)
 	history.previewOpen = previewOpen
 	state := &panelState{
 		historyState:      history,
