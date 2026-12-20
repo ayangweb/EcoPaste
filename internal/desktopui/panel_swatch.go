@@ -56,6 +56,7 @@ func historyRowColorSwatch(cx *core.Scope, itemID string, swatch historyRowSwatc
 	}
 	children := make([]core.Node, 0, historyRowColorSwatchChecks*historyRowColorSwatchChecks/2+2)
 	if checker {
+		tone := ui.Alpha(colors.Text(), colorSwatchCheckToneAlpha)
 		for row := 0; row < historyRowColorSwatchChecks; row++ {
 			for column := 0; column < historyRowColorSwatchChecks; column++ {
 				if (row+column)%2 == 0 {
@@ -66,7 +67,7 @@ func historyRowColorSwatch(cx *core.Scope, itemID string, swatch historyRowSwatc
 					Left:     core.Pt(core.Points(column * colorSwatchCheckSize)),
 					Top:      core.Pt(core.Points(row * colorSwatchCheckSize)),
 					Width:    core.Pt(colorSwatchCheckSize), Height: core.Pt(colorSwatchCheckSize),
-					Background: ui.Alpha(colors.Text(), colorSwatchCheckToneAlpha),
+					Background: tone,
 				}})
 			}
 		}
