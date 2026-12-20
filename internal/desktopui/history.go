@@ -155,7 +155,8 @@ func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bo
 							if visible != nil && !visible.Get() {
 								return
 							}
-							state.reloadGroups()
+							// Clipboard updates cannot change groups; group
+							// actions reload them explicitly after mutating.
 							state.reload()
 						})
 					}

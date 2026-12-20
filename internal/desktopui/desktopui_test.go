@@ -61,6 +61,7 @@ type fakeHistory struct {
 	movedItemID  string
 	movedGroupID string
 	queries      []presentation.HistoryQuery
+	groupCalls   int
 	updates      chan struct{}
 	panelOptions presentation.HistoryPanelOptions
 	openBehavior presentation.HistoryOpenBehavior
@@ -247,6 +248,7 @@ func (f *fakeHistory) Groups(ctx context.Context) ([]presentation.GroupOption, e
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.groupCalls++
 	return append([]presentation.GroupOption(nil), f.groups...), nil
 }
 

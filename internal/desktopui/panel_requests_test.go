@@ -239,6 +239,36 @@ func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
 	})
 }
 
+func TestPanelUpdateDoesNotReloadGroups(t *testing.T) {
+	history := &fakeHistory{
+		items:   panelHistoryItems(),
+		updates: make(chan struct{}, 1),
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:First clip", 2*time.Second)
+
+	history.mu.Lock()
+	queriesBefore := len(history.queries)
+	groupsBefore := history.groupCalls
+	history.mu.Unlock()
+	if groupsBefore == 0 {
+		t.Fatal("initial open did not load groups")
+	}
+
+	history.updates <- struct{}{}
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return len(history.queries) > queriesBefore
+	})
+	history.mu.Lock()
+	groupsAfter := history.groupCalls
+	history.mu.Unlock()
+	if groupsAfter != groupsBefore {
+		t.Fatalf("groups reloaded on clipboard update: %d -> %d", groupsBefore, groupsAfter)
+	}
+}
+
 func TestPanelPreviewCancelsSupersededRequest(t *testing.T) {
 	history := &blockingPreviewHistory{
 		fakeHistory: &fakeHistory{
