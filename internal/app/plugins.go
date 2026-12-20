@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
+	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/plugin"
@@ -66,7 +67,7 @@ func (h *pluginHost) WriteClipboard(ctx context.Context, pluginID string, params
 		return pluginapi.ClipboardWriteResult{}, pluginapi.NewError(pluginapi.CodeUnavailable, "clipboard content was not accepted by history policy")
 	}
 	runtime.Signal()
-	runtime.publishClipboardEvent(payload, pluginapi.PluginOrigin(pluginID))
+	runtime.publishClipboardEvent(payload, pluginapi.PluginOrigin(pluginID), id)
 	return pluginapi.ClipboardWriteResult{ItemID: id}, nil
 }
 
@@ -176,7 +177,7 @@ func normalizePluginPNG(data []byte) ([]byte, error) {
 // publishClipboardEvent forwards a clipboard change to plugins holding
 // clipboard.read. origin is empty for external copies and plugin:<id> for
 // writes made through a plugin.
-func (r *clipboardRuntime) publishClipboardEvent(payload clipboard.Payload, origin string) {
+func (r *clipboardRuntime) publishClipboardEvent(payload clipboard.Payload, origin, itemID string) {
 	if r == nil || r.plugins == nil {
 		return
 	}
@@ -187,6 +188,7 @@ func (r *clipboardRuntime) publishClipboardEvent(payload clipboard.Payload, orig
 		event.Files = append([]string(nil), payload.Files...)
 	case len(payload.PNG) > 0:
 		event.Kind = pluginapi.ClipboardKindImage
+		event.ImagePath = r.itemImagePath(context.Background(), itemID)
 	case payload.Text != "" || payload.HTML != "" || payload.RTF != "":
 		event.Kind = pluginapi.ClipboardKindText
 		event.Text = payload.Text
@@ -194,6 +196,20 @@ func (r *clipboardRuntime) publishClipboardEvent(payload clipboard.Payload, orig
 		return
 	}
 	r.plugins.PublishClipboardChanged(event)
+}
+
+// itemImagePath resolves the stored file of a captured image item so plugins
+// that need a file path (rather than bytes) can read it without the host
+// copying the image again.
+func (r *clipboardRuntime) itemImagePath(ctx context.Context, itemID string) string {
+	if r == nil || itemID == "" || r.db == nil || r.images == nil {
+		return ""
+	}
+	item, err := r.db.FindByID(ctx, itemID)
+	if err != nil || item == nil || item.Kind != database.KindImage || item.Content == "" {
+		return ""
+	}
+	return r.images.OriginPath(item.Content)
 }
 
 // startPlugins discovers and starts enabled plugins. Failures are logged and

@@ -53,7 +53,7 @@ func (r *clipboardRuntime) Signal() {
 }
 
 func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
-	_, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
+	id, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
 	if err != nil {
 		slog.Error("capture clipboard item", "module", "app.clipboard", "error", err)
 		return
@@ -62,7 +62,7 @@ func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payloa
 		return
 	}
 	r.sounds.trigger(copySound)
-	r.publishClipboardEvent(payload, "")
+	r.publishClipboardEvent(payload, "", id)
 	slog.Debug("captured clipboard item", "module", "app.clipboard")
 	if shouldRefreshHistory(r.store.Snapshot().Clipboard.Content.Sort, deduplicated) {
 		r.Signal()
