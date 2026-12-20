@@ -17,13 +17,17 @@ func TruncateRunes(text string, limit int) string {
 		return ""
 	}
 	count := 0
-	for offset := range text {
+	invalid := false
+	for offset, character := range text {
 		if count == limit {
-			if utf8.ValidString(text[:offset]) {
+			if !invalid || utf8.ValidString(text[:offset]) {
 				return text[:offset]
 			}
 			// Preserve replacement-rune semantics for malformed input.
 			return string([]rune(text)[:limit])
+		}
+		if character == utf8.RuneError {
+			invalid = true
 		}
 		count++
 	}
