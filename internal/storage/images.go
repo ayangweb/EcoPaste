@@ -267,7 +267,7 @@ func (s *ImageStore) writeThumbnail(fileName string, data []byte, width, height 
 	if err != nil {
 		return err
 	}
-	if err := writeIfMissing(path, thumb); err != nil {
+	if err := writeNewFile(path, thumb); err != nil {
 		return fmt.Errorf("store thumbnail: %w", err)
 	}
 	return nil
@@ -279,10 +279,14 @@ func writeIfMissing(path string, data []byte) error {
 	} else if !os.IsNotExist(err) {
 		return err
 	}
+	return writeNewFile(path, data)
+}
+
+func writeNewFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return atomicfile.WriteFile(path, data, 0o644)
+	return atomicfile.WriteFileNew(path, data, 0o644)
 }
 
 func thumbnailPNG(data []byte, width, height int) ([]byte, error) {

@@ -45,6 +45,31 @@ func TestWriteFileReplacesAndPreservesPermissions(t *testing.T) {
 	}
 }
 
+func TestWriteFileNewCreatesAndReplaces(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "image.png")
+	if err := WriteFileNew(path, []byte("first"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFileNew(path, []byte("second"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "second" {
+		t.Fatalf("content = %q, want second", data)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "image.png" {
+		t.Fatalf("temporary files left behind: %v", entries)
+	}
+}
+
 func TestTempFileCleanupRemovesTemporaryFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "target")

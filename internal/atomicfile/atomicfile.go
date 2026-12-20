@@ -15,6 +15,16 @@ func WriteFile(name string, data []byte, perm os.FileMode) error {
 	if info, err := os.Stat(name); err == nil && info.Mode().IsRegular() {
 		perm = info.Mode().Perm()
 	}
+	return writeFile(name, data, perm)
+}
+
+// WriteFileNew is WriteFile for a destination the caller has just verified is
+// absent, so it skips the permission lookup of an existing file.
+func WriteFileNew(name string, data []byte, perm os.FileMode) error {
+	return writeFile(name, data, perm)
+}
+
+func writeFile(name string, data []byte, perm os.FileMode) error {
 	file, err := TempFile(filepath.Dir(name), name)
 	if err != nil {
 		return err
