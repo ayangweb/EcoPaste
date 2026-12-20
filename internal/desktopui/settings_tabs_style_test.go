@@ -50,3 +50,54 @@ func TestSettingsTabBarUsesThemeTokens(t *testing.T) {
 		t.Fatalf("new active tab title color = %v, want %v", color, theme.Light.Accent)
 	}
 }
+
+func TestSettingsTabIconsUseOpaqueMutedInkMatchingLabels(t *testing.T) {
+	theme := core.DefaultTheme()
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{
+		Theme: "auto", Language: "en-US",
+	}}
+	model := Model{Settings: settingsModel, Version: "2.0.0"}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+	app.WaitFor("id:settings-tab-about", 2*time.Second)
+
+	var hasDrawingColor func(*nsgotest.View, core.Color) bool
+	hasDrawingColor = func(view *nsgotest.View, want core.Color) bool {
+		if view == nil {
+			return false
+		}
+		if view.Kind == nsgotest.KindCanvas && view.Drawing != nil {
+			for _, op := range view.Drawing.Ops {
+				if core.Color(op.Color) == want {
+					return true
+				}
+			}
+		}
+		for _, child := range view.Children {
+			if hasDrawingColor(child, want) {
+				return true
+			}
+		}
+		return false
+	}
+
+	wantLight := theme.Light.TextMuted.Over(theme.Light.Background)
+	if _, _, _, alpha := wantLight.Components(); alpha != 1 {
+		t.Fatalf("expected opaque light muted ink, alpha = %v", alpha)
+	}
+	if !hasDrawingColor(app.Find("id:settings-tab-about"), wantLight) {
+		t.Fatalf("light inactive tab icon does not use opaque muted ink %v", wantLight)
+	}
+
+	app.SetEnvironment(core.Environment{
+		OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive, Dark: true,
+	})
+	wantDark := theme.Dark.TextMuted.Over(theme.Dark.Background)
+	app.WaitUntil(2*time.Second, func() bool {
+		return hasDrawingColor(app.Find("id:settings-tab-about"), wantDark)
+	})
+	if !hasDrawingColor(app.Find("id:settings-tab-about"), wantDark) {
+		t.Fatalf("dark inactive tab icon does not use opaque muted ink %v", wantDark)
+	}
+}

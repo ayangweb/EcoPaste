@@ -138,8 +138,14 @@ func settingsTabBackground(active bool, colors ui.Colors, dark bool) core.Color 
 	return ui.Alpha(colors.Accent(), alpha)
 }
 
+// settingsTabIconColor 返回标签图标颜色。Kubai 图标按参考蓝的相对明暗重新着色，
+// 传入带透明度的 Muted 会按预乘后的分量计算，导致未选中图标浅色下偏深、深色下偏亮；
+// 先按页面底色合成为不透明色，让图标与下方标签文字的观感一致。
 func settingsTabIconColor(active bool, colors ui.Colors) core.Color {
-	return settingsTabColor(active, colors)
+	if active {
+		return colors.Accent()
+	}
+	return colors.Muted().Over(colors.Background())
 }
 
 func settingsTabColor(active bool, colors ui.Colors) core.Color {
