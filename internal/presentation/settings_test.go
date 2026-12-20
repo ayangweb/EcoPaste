@@ -16,3 +16,15 @@ func TestParsePluginEnabledPath(t *testing.T) {
 		t.Fatalf("PluginEnabledPath = %q", got)
 	}
 }
+
+func TestParsePluginConfigPath(t *testing.T) {
+	id, key, ok := ParsePluginConfigPath(PluginConfigPath("ocr", "endpoint"))
+	if !ok || id != "ocr" || key != "endpoint" {
+		t.Fatalf("ParsePluginConfigPath = %q, %q, %v", id, key, ok)
+	}
+	for _, path := range []string{"plugins.ocr.config.", "plugins..config.key", "plugins.ocr.config.a.b", "plugins.ocr.enabled"} {
+		if _, _, ok := ParsePluginConfigPath(path); ok {
+			t.Errorf("ParsePluginConfigPath(%q) accepted invalid path", path)
+		}
+	}
+}

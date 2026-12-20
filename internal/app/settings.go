@@ -24,6 +24,7 @@ type settingsModel struct {
 	plugins              func() []presentation.SettingsPlugin
 	pluginChanges        func() <-chan struct{}
 	setPluginEnabled     func(string, bool) error
+	updatePluginConfig   func(string, string, any) error
 	sourceAppsChanged    <-chan struct{}
 	listSourceApps       func() ([]sourceApp, error)
 	setSourceAppMode     func(id, name string, mode sourceapp.Mode) error

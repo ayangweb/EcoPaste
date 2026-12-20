@@ -66,6 +66,7 @@ type settingsField struct {
 	title   i18n.Key
 	get     func(presentation.SettingsValues) any
 	sound   *soundPicker
+	input   *textInput
 }
 
 const (
@@ -326,6 +327,15 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 			if selectPopup(field, value) {
 				v.layoutPopup(field)
 			}
+		case "text":
+			if field.input == nil {
+				continue
+			}
+			value := pluginFieldString(field.get(values))
+			if send[objc.ID](field.input.field, sel("currentEditor")) == 0 &&
+				field.input.stringValue() != value {
+				field.input.setStringValue(value)
+			}
 		}
 	}
 	v.lastValues = values
@@ -381,6 +391,10 @@ func (v *SettingsView) Close() {
 	for _, field := range v.fields {
 		if field.kind == "popup" {
 			discardSettingsPopup(field.control)
+		}
+		if field.input != nil {
+			field.input.dispose()
+			field.input = nil
 		}
 	}
 	v.discardSourceAppRows()

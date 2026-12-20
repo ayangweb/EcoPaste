@@ -2,6 +2,9 @@ package app
 
 import (
 	"context"
+	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -113,6 +116,44 @@ func (w *settingsWiring) newModel() *settingsModel {
 		}
 		return nil
 	}
+	model.updatePluginConfig = func(id, key string, value any) error {
+		plugins := w.pluginManager()
+		if plugins == nil {
+			return clipboardServiceDown()
+		}
+		info, ok := plugins.Get(id)
+		if !ok {
+			return fmt.Errorf("plugin %s not found", id)
+		}
+		for _, field := range info.Config {
+			if field.Key != key {
+				continue
+			}
+			if field.Type == "number" {
+				if text, ok := value.(string); ok {
+					number, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+					if err != nil {
+						return fmt.Errorf("plugin config %s/%s: %w", id, key, err)
+					}
+					value = number
+				}
+			}
+			return runWithTimeout(w.runtime(), 15*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
+				plugins := rt.pluginManager()
+				if plugins == nil {
+					return clipboardServiceDown()
+				}
+				if err := plugins.UpdateConfig(ctx, id, map[string]any{key: value}); err != nil {
+					return err
+				}
+				if plugins.HasCapability("ocr") {
+					rt.triggerOCRBackfillWhenReady()
+				}
+				return nil
+			})
+		}
+		return fmt.Errorf("plugin %s has no config field %q", id, key)
+	}
 	model.setPluginEnabled = func(id string, enabled bool) error {
 		plugins := w.pluginManager()
 		if plugins == nil {
@@ -144,7 +185,7 @@ func (w *settingsWiring) pluginManager() *plugin.Manager {
 }
 
 func settingsPlugin(info plugin.Info) presentation.SettingsPlugin {
-	return presentation.SettingsPlugin{
+	pluginInfo := presentation.SettingsPlugin{
 		ID:          info.ID,
 		Name:        info.Name,
 		Description: info.Description,
@@ -154,6 +195,18 @@ func settingsPlugin(info plugin.Info) presentation.SettingsPlugin {
 		Enabled:     info.Enabled,
 		Permissions: info.Permissions,
 	}
+	for _, field := range info.Config {
+		converted := presentation.SettingsPluginField{
+			Key: field.Key, Type: field.Type, Title: field.Title, Description: field.Description,
+			Placeholder: field.Placeholder, Value: field.Value, Required: field.Required,
+			Min: field.Min, Max: field.Max,
+		}
+		for _, option := range field.Options {
+			converted.Options = append(converted.Options, presentation.SettingsPluginOption{Value: option.Value, Label: option.Label})
+		}
+		pluginInfo.Config = append(pluginInfo.Config, converted)
+	}
+	return pluginInfo
 }
 
 func (w *settingsWiring) setAppearance(theme string) error {

@@ -3,6 +3,8 @@
 package macos
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -44,12 +46,13 @@ func (v *SettingsView) applyPlugins(values presentation.SettingsValues) {
 		view := send[objc.ID](subviews, sel("objectAtIndex:"), uint(index))
 		view.Send(sel("removeFromSuperview"))
 	}
+	previous := v.currentTab
+	v.currentTab = "plugins"
 	top := 18.0
+	v.lastValues = values
 	for _, plugin := range values.Plugins {
 		top = v.addPluginCard(document, top, plugin)
 	}
-	previous := v.currentTab
-	v.currentTab = "plugins"
 	v.finishPage(document)
 	v.currentTab = previous
 	if previous == "plugins" {
@@ -75,13 +78,17 @@ func (v *SettingsView) addPluginCard(document objc.ID, top float64, plugin prese
 	document.Send(sel("addSubview:"), label)
 
 	cardTop := top + 24
-	height := 4 * settingsRowHeight
+	rows := 4 + len(plugin.Config)
+	height := float64(rows) * settingsRowHeight
 	addSettingsListCard(document, CGRect{
 		Origin: CGPoint{X: settingsContentX, Y: cardTop},
 		Size:   CGSize{Width: settingsContentWidth, Height: height},
 	})
-	for row := 1; row < 4; row++ {
+	for row := 1; row < rows; row++ {
 		v.addCardSeparatorOffset(document, cardTop, float64(row)*settingsRowHeight)
+	}
+	for index, config := range plugin.Config {
+		v.addPluginConfigRow(document, cardTop, 4+index, plugin.ID, config)
 	}
 
 	description := plugin.Description
@@ -184,4 +191,139 @@ func pluginPermissionsText(plugin presentation.SettingsPlugin) string {
 		names = append(names, name)
 	}
 	return prefix + strings.Join(names, "、")
+}
+
+func (v *SettingsView) addPluginConfigRow(document objc.ID, cardTop float64, row int, pluginID string, config presentation.SettingsPluginField) {
+	rowTop := settingsRowTop(cardTop, row)
+	width := settingsContentWidth - 2*settingsRowInset - pluginConfigControlWidth - 12
+	titleY := rowTop + 7
+	if config.Description == "" {
+		titleY = rowTop + (settingsRowHeight-18)/2
+	}
+	title := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(config.Title))
+	title.Send(sel("setFont:"), systemFont(13))
+	title.Send(sel("setLineBreakMode:"), int64(4))
+	title.Send(sel("setMaximumNumberOfLines:"), int64(1))
+	title.Send(sel("setFrame:"), CGRect{
+		Origin: CGPoint{X: settingsContentX + settingsRowInset, Y: titleY},
+		Size:   CGSize{Width: width, Height: 18},
+	})
+	document.Send(sel("addSubview:"), title)
+	if config.Description != "" {
+		desc := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(config.Description))
+		desc.Send(sel("setFont:"), systemFont(11))
+		desc.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+		desc.Send(sel("setLineBreakMode:"), int64(4))
+		desc.Send(sel("setFrame:"), CGRect{
+			Origin: CGPoint{X: settingsContentX + settingsRowInset, Y: rowTop + 24},
+			Size:   CGSize{Width: width, Height: 14},
+		})
+		document.Send(sel("addSubview:"), desc)
+	}
+
+	id := pluginID
+	key := config.Key
+	path := presentation.PluginConfigPath(id, key)
+	controlX := settingsContentX + settingsContentWidth - settingsRowInset - pluginConfigControlWidth
+	getValue := func(s presentation.SettingsValues) any {
+		field := pluginConfigField(pluginByID(s.Plugins, id), key)
+		if field == nil {
+			return nil
+		}
+		return field.Value
+	}
+	switch config.Type {
+	case "boolean":
+		control := objc.ID(class("NSSwitch")).Send(sel("new"))
+		control.Send(sel("setControlSize:"), int64(2))
+		control.Send(sel("setFrame:"), CGRect{
+			Origin: CGPoint{X: controlX + pluginConfigControlWidth - settingsSwitchWidth, Y: rowTop + (settingsRowHeight-settingsSwitchHeight)/2},
+			Size:   CGSize{Width: settingsSwitchWidth, Height: settingsSwitchHeight},
+		})
+		control.Send(sel("setTarget:"), settingsTarget)
+		control.Send(sel("setAction:"), sel("toggleChanged:"))
+		control.Send(sel("setAccessibilityLabel:"), nsString(config.Title))
+		v.addField(document, control, &settingsField{
+			path: path, kind: "bool", control: control,
+			get: func(s presentation.SettingsValues) any { return pluginFieldBool(getValue(s)) },
+		})
+	case "select":
+		options := make([]settingsOption, 0, len(config.Options))
+		for _, option := range config.Options {
+			options = append(options, settingsOption{Title: option.Label, Value: option.Value})
+		}
+		control := newSettingsPopup(CGRect{
+			Origin: CGPoint{X: controlX, Y: rowTop + (settingsRowHeight-settingsPopupHeight)/2},
+			Size:   CGSize{Width: pluginConfigControlWidth, Height: settingsPopupHeight},
+		})
+		control.Send(sel("setTarget:"), settingsTarget)
+		control.Send(sel("setAction:"), sel("popupChanged:"))
+		field := &settingsField{
+			path: path, kind: "popup", control: control, choices: options,
+			get: func(s presentation.SettingsValues) any { return pluginFieldString(getValue(s)) },
+		}
+		v.addField(document, control, field)
+		v.populatePopup(field, pluginFieldString(getValue(v.lastValues)))
+		control.Send(sel("setAccessibilityLabel:"), nsString(config.Title))
+	case "password", "number", "string", "text":
+		var input *textInput
+		if config.Type == "password" {
+			input = newSecureTextInput(settingsControlHeight)
+		} else {
+			input = newTextInput(settingsControlHeight)
+		}
+		input.setFrame(controlX, rowTop+(settingsRowHeight-settingsControlHeight)/2, pluginConfigControlWidth, settingsControlHeight)
+		if config.Placeholder != "" {
+			input.setPlaceholder(config.Placeholder)
+		}
+		input.setStringValue(pluginFieldString(getValue(v.lastValues)))
+		input.setAccessibilityLabel(config.Title)
+		save := func() {
+			value := input.stringValue()
+			if value == pluginFieldString(getValue(v.lastValues)) {
+				return
+			}
+			v.cx.Emit("change", presentation.SettingsChange{Path: path, Value: value})
+		}
+		input.setReturnHandler(save)
+		input.setEndEditingHandler(save)
+		v.addField(document, input.control, &settingsField{
+			path: path, kind: "text", control: input.control, input: input,
+			get: func(s presentation.SettingsValues) any { return getValue(s) },
+		})
+	}
+}
+
+const pluginConfigControlWidth = 180.0
+
+func pluginConfigField(plugin presentation.SettingsPlugin, key string) *presentation.SettingsPluginField {
+	for index := range plugin.Config {
+		if plugin.Config[index].Key == key {
+			return &plugin.Config[index]
+		}
+	}
+	return nil
+}
+
+func pluginFieldString(value any) string {
+	switch typed := value.(type) {
+	case string:
+		return typed
+	case float64:
+		return strconv.FormatFloat(typed, 'f', -1, 64)
+	case bool:
+		if typed {
+			return "true"
+		}
+		return "false"
+	case nil:
+		return ""
+	default:
+		return fmt.Sprint(typed)
+	}
+}
+
+func pluginFieldBool(value any) bool {
+	typed, _ := value.(bool)
+	return typed
 }

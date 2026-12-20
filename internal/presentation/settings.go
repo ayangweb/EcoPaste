@@ -48,10 +48,54 @@ type SettingsPlugin struct {
 	Error       string
 	Enabled     bool
 	Permissions []string
+	Config      []SettingsPluginField
+}
+
+// SettingsPluginField describes one rendered plugin configuration field.
+type SettingsPluginField struct {
+	Key         string
+	Type        string
+	Title       string
+	Description string
+	Placeholder string
+	Value       any
+	Required    bool
+	Options     []SettingsPluginOption
+	Min         *float64
+	Max         *float64
+}
+
+// SettingsPluginOption is one choice of a select configuration field.
+type SettingsPluginOption struct {
+	Value string
+	Label string
 }
 
 // PluginEnabledPath is the settings change path for one plugin's enabled switch.
 func PluginEnabledPath(id string) string { return "plugins." + id + ".enabled" }
+
+// PluginConfigPath is the settings change path for one plugin config field.
+func PluginConfigPath(id, key string) string {
+	return "plugins." + id + ".config." + key
+}
+
+// ParsePluginConfigPath extracts the plugin id and config key from a path.
+func ParsePluginConfigPath(path string) (string, string, bool) {
+	if path[:min(len(path), len("plugins."))] != "plugins." {
+		return "", "", false
+	}
+	rest := path[len("plugins."):]
+	index := strings.Index(rest, ".config.")
+	if index <= 0 {
+		return "", "", false
+	}
+	id := rest[:index]
+	key := rest[index+len(".config."):]
+	if key == "" || strings.ContainsAny(id, ". ") || strings.ContainsAny(key, ". ") {
+		return "", "", false
+	}
+	return id, key, true
+}
 
 // ParsePluginEnabledPath extracts the plugin id from an enabled-switch path.
 func ParsePluginEnabledPath(path string) (string, bool) {

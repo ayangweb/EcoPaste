@@ -134,6 +134,9 @@ func (m *settingsModel) applyCaptureLimit(field string, value any) error {
 }
 
 func (m *settingsModel) Apply(path string, value any) error {
+	if id, key, ok := presentation.ParsePluginConfigPath(path); ok {
+		return m.applyPluginConfig(id, key, value)
+	}
 	if id, ok := presentation.ParsePluginEnabledPath(path); ok {
 		enabled, _ := value.(bool)
 		if m.setPluginEnabled == nil {
@@ -189,4 +192,11 @@ func (m *settingsModel) saveSetting(path string, value any, patch map[string]any
 	}
 	m.notifyChanged()
 	return nil
+}
+
+func (m *settingsModel) applyPluginConfig(id, key string, value any) error {
+	if m.updatePluginConfig == nil {
+		return clipboardServiceDown()
+	}
+	return m.updatePluginConfig(id, key, value)
 }
