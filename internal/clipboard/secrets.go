@@ -49,19 +49,63 @@ func ContainsSecret(text string) bool {
 	if value == "" {
 		return false
 	}
-	// Required literals let ordinary prose skip unrelated regex scans.
-	return strings.Contains(value, "-----BEGIN ") && strings.Contains(value, "PRIVATE KEY-----") && privateKeyPattern.MatchString(value) ||
-		strings.ContainsAny(value, "_-") && hasVendorTokenPrefix(value) && vendorTokenPattern.MatchString(value) ||
-		(strings.Contains(value, "AKIA") || strings.Contains(value, "ASIA")) && awsAccessKeyPattern.MatchString(value) ||
-		strings.Contains(value, "eyJ") && jwtPattern.MatchString(value) ||
-		strings.ContainsAny(value, ":=") && containsLabeledSecretCandidate(value) && labeledSecretPattern.MatchString(value)
+	// One byte pass collects every literal and delimiter candidate, so
+	// ordinary prose and long code text avoid repeated whole-string scans.
+	var hasPEMBegin, hasPEMKey, hasAWS, hasJWT, hasVendor, hasLabeled bool
+	for index := 0; index < len(value); index++ {
+		switch value[index] {
+		case '-':
+			if !hasPEMBegin && strings.HasPrefix(value[index:], "-----BEGIN ") {
+				hasPEMBegin = true
+			}
+			if !hasVendor && vendorTokenPrefixes.endsWith(value, index+1) {
+				hasVendor = true
+			}
+		case '_':
+			if !hasVendor && vendorTokenPrefixes.endsWith(value, index+1) {
+				hasVendor = true
+			}
+		case ':', '=':
+			if !hasLabeled && hasLabeledSecretValue(value, index) && hasLabeledSecretLabel(value, index) {
+				hasLabeled = true
+			}
+		case 'P':
+			if !hasPEMKey && strings.HasPrefix(value[index:], "PRIVATE KEY-----") {
+				hasPEMKey = true
+			}
+		case 'A':
+			if !hasAWS && (strings.HasPrefix(value[index:], "AKIA") || strings.HasPrefix(value[index:], "ASIA")) {
+				hasAWS = true
+			}
+		case 'e':
+			if !hasJWT && strings.HasPrefix(value[index:], "eyJ") {
+				hasJWT = true
+			}
+		}
+	}
+	return hasPEMBegin && hasPEMKey && privateKeyPattern.MatchString(value) ||
+		hasVendor && vendorTokenPattern.MatchString(value) ||
+		hasAWS && awsAccessKeyPattern.MatchString(value) ||
+		hasJWT && jwtPattern.MatchString(value) ||
+		hasLabeled && labeledSecretPattern.MatchString(value)
+}
+
+// indexAnyByte returns the first index of a or b in value, avoiding the
+// per-rune ASCII-set work of IndexAny on large clipboard text.
+func indexAnyByte(value string, a, b byte) int {
+	for index := 0; index < len(value); index++ {
+		if c := value[index]; c == a || c == b {
+			return index
+		}
+	}
+	return -1
 }
 
 // hasVendorTokenPrefix reports whether value contains a vendor token prefix,
 // scanning only delimiters instead of every text rune.
 func hasVendorTokenPrefix(value string) bool {
 	for offset := 0; offset < len(value); {
-		position := strings.IndexAny(value[offset:], "_-")
+		position := indexAnyByte(value[offset:], '_', '-')
 		if position < 0 {
 			return false
 		}
@@ -79,7 +123,7 @@ func hasVendorTokenPrefix(value string) bool {
 // clipboard text. It returns true for every possible regexp match.
 func containsLabeledSecretCandidate(value string) bool {
 	for offset := 0; offset < len(value); {
-		position := strings.IndexAny(value[offset:], ":=")
+		position := indexAnyByte(value[offset:], ':', '=')
 		if position < 0 {
 			return false
 		}
