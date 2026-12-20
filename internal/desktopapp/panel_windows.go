@@ -18,7 +18,8 @@ import (
 // caret untouched. The capsule is bound to the main window natively (owned
 // popup), since PanelOptions has no parent option.
 func fillClipboardPanel(app *core.Scope, model desktopui.Model, handles *panelHandles) {
-	mainView, capsuleView, blankListDrag := desktopui.ClipboardPanelWindows(model)
+	mainView, capsuleView, blankListDrag, prepareShow := desktopui.ClipboardPanelWindows(model)
+	handles.prepareShow = prepareShow
 	binder := &panelWindowBinding{blankDrag: blankListDrag}
 	options := func(width, height core.Points) desktop.PanelOptions {
 		return desktop.PanelOptions{
@@ -42,6 +43,29 @@ func fillClipboardPanel(app *core.Scope, model desktopui.Model, handles *panelHa
 		binder.watch(cx, true)
 		return capsuleView(cx)
 	})
+	handles.deferReveal = deferPanelReveal(handles)
+}
+
+// deferPanelReveal clears both panel windows to a transparent frame before
+// they are shown again. NSGo keeps a hidden window's last presented frame, so
+// showing first and fading in afterwards flashes the previous opaque frame.
+// The fade reset reaches the window threads in one batch; posting WM_PAINT on
+// the next engine pass queues the paint of that transparent frame behind the
+// batch and ahead of the show commands, so the windows are already empty the
+// moment they become visible.
+func deferPanelReveal(handles *panelHandles) func(app *core.Scope, show func()) {
+	return func(app *core.Scope, show func()) {
+		if handles.prepareShow != nil {
+			handles.prepareShow()
+		}
+		owner := panelNativeHandle(handles.main)
+		capsule := panelNativeHandle(handles.capsule)
+		app.Post(func() {
+			nativewindows.PaintHiddenPanelWindow(owner)
+			nativewindows.PaintHiddenPanelWindow(capsule)
+			show()
+		})
+	}
 }
 
 func preparePanelShow(handles *panelHandles) {

@@ -12,6 +12,7 @@ import (
 
 const (
 	panelGapPoints         = 10
+	panelWmPaint           = 0x000F
 	panelWmMove            = 0x0003
 	panelWmMouseActivate   = 0x0021
 	panelWmNcDestroy       = 0x0082
@@ -49,6 +50,7 @@ var (
 	panelReleaseCapture       = panelUser32.NewProc("ReleaseCapture")
 	panelGetCursorPos         = panelUser32.NewProc("GetCursorPos")
 	panelSetForegroundWindow  = panelUser32.NewProc("SetForegroundWindow")
+	panelPostMessageW         = panelUser32.NewProc("PostMessageW")
 	panelSubclassCallbackOnce = syscall.NewCallback(panelSubclassProc)
 )
 
@@ -116,6 +118,20 @@ func BindPanelWindows(owner, capsule uintptr, blankDrag func(x, y float64) bool)
 		return err
 	}
 	return nil
+}
+
+// PaintHiddenPanelWindow queues a paint of a hidden panel window so the frame
+// its views hold now reaches the compositor before the window is shown again.
+// Windows sends no WM_PAINT to hidden windows, so a panel parked at zero
+// opacity would otherwise keep its last opaque frame until ShowWindow has
+// already revealed it. Posting the paint keeps it behind the batch that
+// carries the zero opacity in the window's message queue.
+func PaintHiddenPanelWindow(hwnd uintptr) bool {
+	if hwnd == 0 {
+		return false
+	}
+	ok, _, _ := panelPostMessageW.Call(hwnd, panelWmPaint, 0, 0)
+	return ok != 0
 }
 
 func installPanelSubclass(hwnd uintptr, binding *panelWindowBinding, capsule bool) error {

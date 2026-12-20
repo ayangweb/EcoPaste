@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -8,6 +9,22 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
+
+// gatedHistory holds List until gate is closed, so a test can inspect a cold
+// panel while its first history page is still in flight.
+type gatedHistory struct {
+	*fakeHistory
+	gate chan struct{}
+}
+
+func (g *gatedHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
+	select {
+	case <-g.gate:
+	case <-ctx.Done():
+		return presentation.HistoryPage{}, ctx.Err()
+	}
+	return g.fakeHistory.List(ctx, query)
+}
 
 func startPanelWithEnv(t *testing.T, env core.Environment, opts ...nsgotest.Option) *nsgotest.App {
 	t.Helper()
@@ -42,6 +59,34 @@ func TestPanelFadeInAnimatesRootOpacity(t *testing.T) {
 	}
 }
 
+func TestPanelColdOpenWaitsForFirstPageBeforeFading(t *testing.T) {
+	gate := make(chan struct{})
+	history := &gatedHistory{
+		fakeHistory: &fakeHistory{items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}}},
+		gate:        gate,
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ClipboardPanel(Model{History: history})(cx)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 612), nsgotest.ManualFrames())
+	root := "id:panel-root"
+	// The first page is still loading: the fade has to wait so the content
+	// lands at zero opacity instead of showing up mid-fade.
+	app.Advance(panelFadeDuration)
+	if got := app.Animated(root).Opacity; got != 0 {
+		t.Fatalf("opacity while the first page loads = %v, want 0", got)
+	}
+	close(gate)
+	app.WaitUntil(2*time.Second, func() bool { return len(app.Query("id:history-row-one")) == 1 })
+	app.Advance(70 * time.Millisecond)
+	if mid := app.Animated(root).Opacity; mid <= 0.5 || mid >= 1 {
+		t.Fatalf("mid-fade opacity after the first page landed = %v, want easeOut progress between 0.5 and 1", mid)
+	}
+	app.Advance(panelFadeDuration)
+	if got := app.Animated(root).Opacity; got != 1 {
+		t.Fatalf("settled opacity = %v, want 1", got)
+	}
+}
+
 func TestPanelFadeInSkipsUnderReduceMotion(t *testing.T) {
 	env := panelTestEnv(core.LifecycleActive)
 	env.ReduceMotion = true
@@ -66,5 +111,87 @@ func TestPanelFadeInRestartsOnNextActivation(t *testing.T) {
 	app.Advance(panelFadeDuration)
 	if got := app.Animated("id:panel-root").Opacity; got != 1 {
 		t.Fatalf("second fade settled opacity = %v, want 1", got)
+	}
+}
+
+func TestPanelCapsuleFadeTracksMainWindowFade(t *testing.T) {
+	app := startPanelWithEnv(t, panelTestEnv(core.LifecycleActive), nsgotest.ManualFrames())
+	rail := "id:panel-capsule-rail"
+	if got := app.Animated(rail).Opacity; got != 0 {
+		t.Fatalf("initial capsule opacity = %v, want 0", got)
+	}
+	app.Advance(70 * time.Millisecond)
+	mid := app.Animated(rail).Opacity
+	if mid <= 0.5 || mid >= 1 {
+		t.Fatalf("mid-fade capsule opacity = %v, want easeOut progress between 0.5 and 1", mid)
+	}
+	if got := app.Animated("id:panel-root").Opacity; got != mid {
+		t.Fatalf("capsule opacity = %v, want same as main root %v", got, mid)
+	}
+	app.Advance(70 * time.Millisecond)
+	if got := app.Animated(rail).Opacity; got != 1 {
+		t.Fatalf("settled capsule opacity = %v, want 1", got)
+	}
+}
+
+func TestPanelCapsuleRerenderKeepsFadeValue(t *testing.T) {
+	app := startPanelWithEnv(t, panelTestEnv(core.LifecycleActive), nsgotest.ManualFrames())
+	app.Advance(40 * time.Millisecond)
+	before := app.Animated("id:panel-capsule-rail").Opacity
+	if before <= 0 || before >= 1 {
+		t.Fatalf("mid-fade capsule opacity = %v, want between 0 and 1", before)
+	}
+	// Switching the collection re-renders the capsule rail mid-fade; the rail
+	// must keep the fade's value instead of binding a fresh opaque value.
+	app.Press("id:capsule-favorite")
+	if got := app.Animated("id:panel-capsule-rail").Opacity; got != before {
+		t.Fatalf("capsule opacity after re-render = %v, want unchanged %v", got, before)
+	}
+}
+
+func TestPanelResetFadeParksPanelTransparentUntilNextActivation(t *testing.T) {
+	history := &fakeHistory{items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}}}
+	var prepareShow func()
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		main, capsule, _, prepare := ClipboardPanelWindows(Model{History: history})
+		prepareShow = prepare
+		return core.View{
+			Style: core.Style{Width: core.Pct(100), Height: core.Pct(100), Direction: core.Column},
+			Children: []core.Node{
+				core.View{Style: core.Style{Width: core.Pct(100), Height: core.Pt(panelCapsuleHeight)}, Children: []core.Node{capsule(cx)}},
+				core.View{Style: core.Style{Width: core.Pct(100), FlexGrow: 1}, Children: []core.Node{main(cx)}},
+			},
+		}
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(panelCardWidth, panelCardHeight+panelCapsuleHeight), nsgotest.ManualFrames())
+	if prepareShow == nil {
+		t.Fatal("ClipboardPanelWindows returned no prepareShow")
+	}
+	app.Advance(panelFadeDuration)
+	for _, id := range []string{"id:panel-root", "id:panel-capsule-rail"} {
+		if got := app.Animated(id).Opacity; got != 1 {
+			t.Fatalf("settled %s opacity = %v, want 1", id, got)
+		}
+	}
+	prepareShow()
+	app.Settle()
+	for _, id := range []string{"id:panel-root", "id:panel-capsule-rail"} {
+		if got := app.Animated(id).Opacity; got != 0 {
+			t.Fatalf("%s opacity after reset = %v, want 0", id, got)
+		}
+	}
+	// The reset parks the panel without starting a fade of its own.
+	app.Advance(panelFadeDuration)
+	for _, id := range []string{"id:panel-root", "id:panel-capsule-rail"} {
+		if got := app.Animated(id).Opacity; got != 0 {
+			t.Fatalf("%s opacity parked = %v, want 0 until the next activation", id, got)
+		}
+	}
+	app.SetEnvironment(panelTestEnv(core.LifecycleInactive))
+	app.SetEnvironment(panelTestEnv(core.LifecycleActive))
+	app.Advance(panelFadeDuration)
+	for _, id := range []string{"id:panel-root", "id:panel-capsule-rail"} {
+		if got := app.Animated(id).Opacity; got != 1 {
+			t.Fatalf("%s opacity after next activation = %v, want 1", id, got)
+		}
 	}
 }

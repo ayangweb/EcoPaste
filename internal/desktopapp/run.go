@@ -28,6 +28,11 @@ const (
 type panelHandles struct {
 	main, capsule           *desktop.Window
 	mainScope, capsuleScope *core.Scope
+	// prepareShow parks the panel views at zero opacity before a reveal.
+	prepareShow func()
+	// deferReveal, set on Windows, replaces the last composed frame with that
+	// transparent one before it runs show on the next engine pass.
+	deferReveal func(app *core.Scope, show func())
 }
 
 type runner struct {
@@ -149,24 +154,34 @@ func Run() error {
 					if current.beforePanelReveal != nil {
 						current.beforePanelReveal(handles.main)
 					}
-					if !wasVisible {
-						handles.main.Show()
-					}
-					panelVisible.Set(true)
-					handles.main.Focus()
-					if handles.capsule != nil {
-						if !handles.capsule.Visible() {
-							handles.capsule.Show()
+					show := func() {
+						if seq != showSeq || handles.main == nil {
+							return
 						}
-						handles.capsule.Focus()
-					}
-					if wasVisible {
-						if current.onPanelReshown != nil {
-							current.onPanelReshown(app, handles.main, panelActive)
+						if !wasVisible {
+							handles.main.Show()
 						}
-					} else if current.onPanelShown != nil {
-						current.onPanelShown(app, handles.main, panelActive)
+						panelVisible.Set(true)
+						handles.main.Focus()
+						if handles.capsule != nil {
+							if !handles.capsule.Visible() {
+								handles.capsule.Show()
+							}
+							handles.capsule.Focus()
+						}
+						if wasVisible {
+							if current.onPanelReshown != nil {
+								current.onPanelReshown(app, handles.main, panelActive)
+							}
+						} else if current.onPanelShown != nil {
+							current.onPanelShown(app, handles.main, panelActive)
+						}
 					}
+					if !wasVisible && handles.deferReveal != nil {
+						handles.deferReveal(app, show)
+						return
+					}
+					show()
 				}
 				if current.placer == nil || handles.mainScope == nil {
 					reveal()

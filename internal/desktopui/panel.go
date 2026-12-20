@@ -71,7 +71,13 @@ type panelState struct {
 	groupPromptAnchor  core.Ref
 	panelFade          *core.AnimatedValue
 	panelFadeStyle     *core.AnimatedStyle
-	panelFadeEpoch     *core.Signal[int]
+	fadePending        bool
+	// The capsule lives in its own native window on Windows, so its fade is a
+	// second AnimatedValue owned by the capsule scope's tree and created once
+	// when that window first renders.
+	capsuleFadeScope *core.Scope
+	capsuleFade      *core.AnimatedValue
+	capsuleFadeStyle *core.AnimatedStyle
 }
 
 func newPanelState(cx *core.Scope, model Model) *panelState {
@@ -90,7 +96,6 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		groupPromptAnchor: core.Ref{},
 		panelFade:         fade,
 		panelFadeStyle:    &core.AnimatedStyle{Opacity: fade},
-		panelFadeEpoch:    core.NewSignal(cx, 0),
 		previewOpen:       previewOpen,
 		filterMenuOpen:    core.NewSignal(cx, false),
 		shortcutHelpOpen:  core.NewSignal(cx, false),
@@ -366,7 +371,9 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 // blankListDrag reports whether a point in the main window's points lands on
 // the empty background of the history list, which the native window layer
 // turns into a window drag just as macOS does for the table background.
-func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.Node, blankListDrag func(x, y float64) bool) {
+// prepareShow parks both windows at zero opacity so a platform that keeps the
+// last composed frame while hidden can clear it before showing the panel.
+func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.Node, blankListDrag func(x, y float64) bool, prepareShow func()) {
 	var state *panelState
 	ensure := func(cx *core.Scope) *panelState {
 		preparePanelScope(cx)
@@ -382,7 +389,12 @@ func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.No
 	blankListDrag = func(x, y float64) bool {
 		return state != nil && state.blankListDragAt(x, y)
 	}
-	return main, capsule, blankListDrag
+	prepareShow = func() {
+		if state != nil {
+			state.resetPanelFade()
+		}
+	}
+	return main, capsule, blankListDrag, prepareShow
 }
 
 func preparePanelScope(cx *core.Scope) {
@@ -418,9 +430,9 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 		if active {
 			if !focused {
 				focused = true
-				state.startPanelFadeIn(cx)
 				state.refreshDisplay()
 				state.openPanel()
+				state.requestPanelFadeIn(cx)
 				state.startKeyHintPolling(cx)
 				if state.searchRef != nil {
 					state.searchRef.Focus()
@@ -432,6 +444,7 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			return
 		}
 		focused = false
+		state.fadePending = false
 		if model.PanelActive != nil || lifecycle == core.LifecycleInactive {
 			state.stopKeyHintPolling()
 			state.closeTransient()
@@ -439,6 +452,11 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 				model.OnFocusLost()
 			}
 		}
+	})
+	// A cold open waits for the first history page before fading in; see
+	// requestPanelFadeIn. Runs the deferred fade once that page lands.
+	cx.Effect(func() {
+		state.settlePendingPanelFade(cx)
 	})
 	bindPanelShortcuts(cx, state)
 	colors := ui.ColorsOf(cx)
@@ -515,20 +533,7 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 
 func panelCapsuleRoot(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
-	fade := core.NewAnimatedValue(cx, 1)
-	fadeStyle := &core.AnimatedStyle{Opacity: fade}
-	cx.Effect(func() {
-		epoch := state.panelFadeEpoch.Get()
-		if epoch == 0 || core.Untracked(cx, cx.Env().ReduceMotion) {
-			fade.Set(1)
-			return
-		}
-		fade.Set(0)
-		cx.StartAnimation(core.Timing(fade, 1, core.TimingConfig{
-			Duration: panelFadeDuration,
-			Easing:   core.BezierEasing(core.EaseOut),
-		}), nil)
-	})
+	fadeStyle := state.capsuleFadeStyleFor(cx)
 	railStyle := ui.Themed(cx, func() core.Style {
 		p := colors.Now()
 		return core.Style{
