@@ -255,18 +255,19 @@ func fileTypes(files []FileReference) *string {
 	if len(files) == 0 {
 		return nil
 	}
-	types := make([]byte, 0, len(files)*2-1)
+	var types strings.Builder
+	types.Grow(len(files)*2 - 1)
 	for index, file := range files {
 		if index > 0 {
-			types = append(types, ',')
+			types.WriteByte(',')
 		}
 		if file.IsDir {
-			types = append(types, 'd')
+			types.WriteByte('d')
 		} else {
-			types = append(types, 'f')
+			types.WriteByte('f')
 		}
 	}
-	value := string(types)
+	value := types.String()
 	return &value
 }
 
