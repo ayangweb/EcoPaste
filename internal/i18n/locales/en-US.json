@@ -681,7 +681,8 @@
         "all": "All",
         "installed": "Installed",
         "available": "Available",
-        "a11y": "Filter plugins"
+        "a11y": "Filter plugins",
+        "help": "Use the left and right arrow keys to switch filters"
       },
       "installedEmpty": "No plugins installed yet",
       "installedEmptyHint": "Install a plugin from the catalog to enable, configure, and run it here.",

@@ -16,7 +16,7 @@ const (
 	settingsPluginSearchY      = 18.0
 	settingsPluginSearchHeight = 28.0
 	settingsPluginFilterY      = 54.0
-	settingsPluginFilterHeight = 24.0
+	settingsPluginFilterHeight = settingsControlHeight
 	settingsPluginListTop      = 96.0
 	settingsPluginRowHeight    = 72.0
 	settingsPluginSectionTitle = 24.0
@@ -53,26 +53,7 @@ func (v *SettingsView) renderPluginHeader(document objc.ID) {
 	settingsViews[search] = v
 	v.pluginSearch = search
 
-	filter := objc.ID(class("NSSegmentedControl")).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{
-		Origin: CGPoint{X: settingsContentX, Y: settingsPluginFilterY},
-		Size:   CGSize{Width: settingsContentWidth, Height: settingsPluginFilterHeight},
-	})
-	filter.Send(sel("setSegmentCount:"), int64(3))
-	filter.Send(sel("setControlSize:"), int64(0))
-	filter.Send(sel("setSegmentStyle:"), int64(1))
-	labels := []i18n.Key{
-		i18n.SettingsPluginsFilterAll,
-		i18n.SettingsPluginsFilterInstalled,
-		i18n.SettingsPluginsFilterAvailable,
-	}
-	for index, key := range labels {
-		filter.Send(sel("setLabel:forSegment:"), nsString(i18n.T(key)), int64(index))
-		filter.Send(sel("setWidth:forSegment:"), settingsContentWidth/float64(len(labels)), int64(index))
-	}
-	filter.Send(sel("setSelectedSegment:"), int64(v.pluginFilter))
-	filter.Send(sel("setTarget:"), settingsTarget)
-	filter.Send(sel("setAction:"), sel("pluginFilterChanged:"))
-	filter.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsPluginsFilterA11y)))
+	filter := newSettingsPluginFilterTabs(v, settingsContentX, settingsPluginFilterY, settingsContentWidth, settingsPluginFilterHeight)
 	document.Send(sel("addSubview:"), filter)
 	filter.Send(sel("release"))
 	settingsViews[filter] = v

@@ -110,6 +110,19 @@ func (v *SettingsView) renderPluginsDocument(values presentation.SettingsValues)
 	}
 }
 
+// setPluginFilter switches the list scope. The filter tab control animates its
+// indicator here so every selection path (mouse, keyboard, tests) stays in sync.
+func (v *SettingsView) setPluginFilter(filter int) {
+	if filter < settingsPluginFilterAll || filter > settingsPluginFilterAvailable || filter == v.pluginFilter {
+		return
+	}
+	v.pluginFilter = filter
+	if state := settingsPluginFilterTabsByView[v.pluginFilterControl]; state != nil {
+		state.selectFilter(filter)
+	}
+	v.rerenderPluginsList(v.lastValues)
+}
+
 // rerenderPluginsList rebuilds only the list under the persistent search and
 // filter header, keeping focus in the search field while the user types.
 func (v *SettingsView) rerenderPluginsList(values presentation.SettingsValues) {
@@ -188,6 +201,10 @@ func (v *SettingsView) releasePluginHeader() {
 		if control != 0 {
 			delete(settingsViews, control)
 		}
+	}
+	if state := settingsPluginFilterTabsByView[v.pluginFilterControl]; state != nil {
+		state.stop()
+		delete(settingsPluginFilterTabsByView, v.pluginFilterControl)
 	}
 	v.pluginSearch = 0
 	v.pluginFilterControl = 0

@@ -48,7 +48,6 @@ func settingsTargetMethods() []objc.MethodDef {
 		{Cmd: sel("pluginActionPressed:"), Fn: settingsPluginActionPressed},
 		{Cmd: sel("pluginDetailPressed:"), Fn: settingsPluginDetailPressed},
 		{Cmd: sel("pluginBackPressed:"), Fn: settingsPluginBackPressed},
-		{Cmd: sel("pluginFilterChanged:"), Fn: settingsPluginFilterChanged},
 		{Cmd: sel("pluginSearchChanged:"), Fn: settingsPluginSearchChanged},
 	}
 }
@@ -114,19 +113,6 @@ func settingsPluginBackPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if view := settingsViews[sender]; view != nil {
 		view.closePluginDetail()
 	}
-}
-
-func settingsPluginFilterChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
-	view := settingsViews[sender]
-	if view == nil {
-		return
-	}
-	filter := int(send[int64](sender, sel("selectedSegment")))
-	if filter < settingsPluginFilterAll || filter > settingsPluginFilterAvailable || filter == view.pluginFilter {
-		return
-	}
-	view.pluginFilter = filter
-	view.rerenderPluginsList(view.lastValues)
 }
 
 func settingsPluginSearchChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {

@@ -197,8 +197,7 @@ func TestSettingsPluginFilterAndSearchHandlers(t *testing.T) {
 		values := pluginTestValues()
 		view.SetProp("values", values)
 
-		view.pluginFilterControl.Send(sel("setSelectedSegment:"), int64(settingsPluginFilterAvailable))
-		settingsPluginFilterChanged(0, 0, view.pluginFilterControl)
+		view.setPluginFilter(settingsPluginFilterAvailable)
 		if view.pluginFilter != settingsPluginFilterAvailable {
 			t.Errorf("filter = %d, want available", view.pluginFilter)
 		}
@@ -221,8 +220,7 @@ func TestSettingsPluginFilterAndSearchHandlers(t *testing.T) {
 			t.Errorf("empty search left an installed row")
 		}
 
-		view.pluginFilterControl.Send(sel("setSelectedSegment:"), int64(settingsPluginFilterAll))
-		settingsPluginFilterChanged(0, 0, view.pluginFilterControl)
+		view.setPluginFilter(settingsPluginFilterAll)
 		view.pluginSearch.Send(sel("setStringValue:"), nsString("微信"))
 		settingsPluginSearchChanged(0, 0, view.pluginSearch)
 		if pluginActionButton(view, "wechat-ime", "install") == 0 {
@@ -239,6 +237,79 @@ func TestSettingsPluginFilterAndSearchHandlers(t *testing.T) {
 		}
 		if pluginRowFor(view, "ocr") == 0 {
 			t.Errorf("clearing search did not restore installed row")
+		}
+	})
+}
+
+func TestSettingsPluginFilterTabsControl(t *testing.T) {
+	onMain(func() {
+		view := newSettings(settingsEmitterFunc(func(string, any) {}))
+		defer view.Close()
+		view.currentTab = "plugins"
+		view.SetProp("values", pluginTestValues())
+
+		tabs := view.pluginFilterControl
+		state := settingsPluginFilterTabsByView[tabs]
+		if tabs == 0 || state == nil {
+			t.Fatalf("filter tabs control was not created")
+		}
+		wantLabels := []string{
+			i18n.T(i18n.SettingsPluginsFilterAll),
+			i18n.T(i18n.SettingsPluginsFilterInstalled),
+			i18n.T(i18n.SettingsPluginsFilterAvailable),
+		}
+		if !reflect.DeepEqual(state.labels, wantLabels) {
+			t.Errorf("filter labels = %q, want %q", state.labels, wantLabels)
+		}
+		if state.selected != settingsPluginFilterAll || state.slide.value != 0 || state.slide.target != 0 {
+			t.Errorf("initial tab state = selected %d, slide %v->%v", state.selected, state.slide.value, state.slide.target)
+		}
+		if got := goString(send[objc.ID](tabs, sel("accessibilityLabel"))); got != i18n.T(i18n.SettingsPluginsFilterA11y) {
+			t.Errorf("accessibility label = %q", got)
+		}
+		if got := goString(tabs.Send(sel("accessibilityRole"))); got != "AXTabGroup" {
+			t.Errorf("accessibility role = %q, want AXTabGroup", got)
+		}
+		if got := goString(tabs.Send(sel("accessibilityValue"))); got != wantLabels[0] {
+			t.Errorf("accessibility value = %q, want %q", got, wantLabels[0])
+		}
+
+		rect := bounds(tabs)
+		if rect.Size.Height != settingsControlHeight {
+			t.Errorf("filter tabs height = %v, want %v", rect.Size.Height, settingsControlHeight)
+		}
+		slotWidth := (rect.Size.Width - 2*settingsPluginFilterPadding) / 3
+		for index := range 3 {
+			point := CGPoint{
+				X: settingsPluginFilterPadding + (float64(index)+0.5)*slotWidth,
+				Y: rect.Size.Height / 2,
+			}
+			if got := settingsPluginFilterIndexAtPoint(rect, point); got != index {
+				t.Errorf("index at %+v = %d, want %d", point, got, index)
+			}
+		}
+		if got := settingsPluginFilterIndexAtPoint(rect, CGPoint{X: -1, Y: 4}); got != -1 {
+			t.Errorf("outside point index = %d, want -1", got)
+		}
+		if got := settingsPluginFilterIndexAtPoint(rect, CGPoint{X: 1, Y: 4}); got != -1 {
+			t.Errorf("track padding point index = %d, want -1", got)
+		}
+
+		state.setHover(settingsPluginFilterInstalled)
+		if state.hover != settingsPluginFilterInstalled || state.hovers[settingsPluginFilterInstalled].target != 1 {
+			t.Errorf("hover state did not track the installed tab")
+		}
+		state.setHover(settingsPluginFilterAll)
+		if state.hover != -1 || state.hovers[settingsPluginFilterAll].target != 0 {
+			t.Errorf("selected tab must not keep a hover target")
+		}
+
+		view.setPluginFilter(settingsPluginFilterAvailable)
+		if state.selected != settingsPluginFilterAvailable || state.slide.target != float64(settingsPluginFilterAvailable) {
+			t.Errorf("selection = %d, slide target = %v", state.selected, state.slide.target)
+		}
+		if got := goString(tabs.Send(sel("accessibilityValue"))); got != wantLabels[settingsPluginFilterAvailable] {
+			t.Errorf("accessibility value after switch = %q", got)
 		}
 	})
 }
@@ -567,8 +638,7 @@ func TestSettingsPluginEmptyStates(t *testing.T) {
 			t.Errorf("catalog actions rendered without catalog items")
 		}
 
-		view.pluginFilterControl.Send(sel("setSelectedSegment:"), int64(settingsPluginFilterAvailable))
-		settingsPluginFilterChanged(0, 0, view.pluginFilterControl)
+		view.setPluginFilter(settingsPluginFilterAvailable)
 		if pluginRowFor(view, "wechat-ime") != 0 {
 			t.Errorf("available filter kept installed row without a catalog")
 		}
@@ -613,8 +683,12 @@ func TestSettingsPluginCleanupOnCloseReleasesBindings(t *testing.T) {
 		view := newSettings(settingsEmitterFunc(func(string, any) {}))
 		view.currentTab = "plugins"
 		view.SetProp("values", pluginTestValues())
+		tabs := view.pluginFilterControl
 		view.openPluginDetail("ocr")
 		view.Close()
+		if settingsPluginFilterTabsByView[tabs] != nil {
+			t.Errorf("filter tabs state leaked after close")
+		}
 		for control, binding := range settingsPluginActions {
 			if binding.view == view {
 				t.Errorf("action binding leaked for %v", control)

@@ -681,7 +681,8 @@
         "all": "全部",
         "installed": "已安装",
         "available": "可安装",
-        "a11y": "筛选插件"
+        "a11y": "筛选插件",
+        "help": "使用左右方向键切换筛选"
       },
       "installedEmpty": "还没有安装插件",
       "installedEmptyHint": "从插件目录安装后，可在这里启用、配置和运行命令。",

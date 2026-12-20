@@ -243,6 +243,7 @@ const (
 	SettingsPluginsFilterInstalled        = Key("settings.plugins.filter.installed")
 	SettingsPluginsFilterAvailable        = Key("settings.plugins.filter.available")
 	SettingsPluginsFilterA11y             = Key("settings.plugins.filter.a11y")
+	SettingsPluginsFilterHelp             = Key("settings.plugins.filter.help")
 	SettingsPluginsInstalled              = Key("settings.plugins.installed")
 	SettingsPluginsInstalledEmpty         = Key("settings.plugins.installedEmpty")
 	SettingsPluginsInstalledEmptyHint     = Key("settings.plugins.installedEmptyHint")
