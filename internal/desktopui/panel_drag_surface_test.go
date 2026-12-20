@@ -18,7 +18,7 @@ func TestPanelBlankAreasDragWindow(t *testing.T) {
 	}
 	var blankDrag func(x, y float64) bool
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		main, _, blank, _ := ClipboardPanelWindows(Model{History: history})
+		main, _, blank, _, _ := ClipboardPanelWindows(Model{History: history})
 		blankDrag = blank
 		return main(cx)
 	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(panelCardWidth, panelCardHeight))
@@ -63,7 +63,7 @@ func TestPanelEmptyListBackgroundDragsWindow(t *testing.T) {
 	history := &fakeHistory{}
 	var blankDrag func(x, y float64) bool
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		main, _, blank, _ := ClipboardPanelWindows(Model{History: history})
+		main, _, blank, _, _ := ClipboardPanelWindows(Model{History: history})
 		blankDrag = blank
 		return main(cx)
 	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(panelCardWidth, panelCardHeight))

@@ -18,8 +18,9 @@ import (
 // caret untouched. The capsule is bound to the main window natively (owned
 // popup), since PanelOptions has no parent option.
 func fillClipboardPanel(app *core.Scope, model desktopui.Model, handles *panelHandles) {
-	mainView, capsuleView, blankListDrag, prepareShow := desktopui.ClipboardPanelWindows(model)
+	mainView, capsuleView, blankListDrag, prepareShow, fadeOut := desktopui.ClipboardPanelWindows(model)
 	handles.prepareShow = prepareShow
+	handles.fadeOut = fadeOut
 	binder := &panelWindowBinding{blankDrag: blankListDrag}
 	options := func(width, height core.Points) desktop.PanelOptions {
 		return desktop.PanelOptions{
@@ -130,6 +131,10 @@ type windowsPanelFocusHost struct {
 	stopping       *nativewindows.PanelFocus
 	fallback       bool
 	fallbackTarget uintptr
+	// hideEpoch advances on every hide; a focus start that was scheduled
+	// before a hide sees the change and does not resurrect focus while the
+	// panel is fading out.
+	hideEpoch uint64
 }
 
 func newWindowsPanelFocusHost() *windowsPanelFocusHost {
@@ -166,11 +171,22 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 	if !panel.Visible() {
 		return
 	}
+	h.mu.Lock()
+	epoch := h.hideEpoch
+	h.mu.Unlock()
 	hwnd := panelNativeHandle(panel)
 	if hwnd == 0 {
 		if retries > 0 {
 			app.AfterFunc(15*time.Millisecond, func() {
-				app.Post(func() { h.start(app, panel, active, retries-1) })
+				app.Post(func() {
+					h.mu.Lock()
+					stale := h.hideEpoch != epoch
+					h.mu.Unlock()
+					if stale {
+						return
+					}
+					h.start(app, panel, active, retries-1)
+				})
 			})
 			return
 		}
@@ -182,7 +198,11 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 	}
 	h.mu.Lock()
 	target := h.target
+	stale := h.hideEpoch != epoch
 	h.mu.Unlock()
+	if stale {
+		return
+	}
 	focus, err := nativewindows.BeginPanelFocus(hwnd, target, nativewindows.PanelFocusCallbacks{
 		OnFocusLost: func() {
 			app.Post(func() { active.Set(false) })
@@ -195,18 +215,36 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 		slog.Error("start non-activating panel focus", "module", "desktopapp.panel", "error", err)
 		if nativewindows.ActivateWindow(hwnd) {
 			h.mu.Lock()
-			h.fallback = true
-			h.fallbackTarget = target
+			stale = h.hideEpoch != epoch
+			if !stale {
+				h.fallback = true
+				h.fallbackTarget = target
+			}
 			h.mu.Unlock()
+			if stale {
+				return
+			}
 			panel.Focus()
 			app.Post(func() { active.Set(true) })
 		}
 		return
 	}
 	h.mu.Lock()
+	if h.hideEpoch != epoch {
+		h.mu.Unlock()
+		focus.Stop()
+		return
+	}
 	h.active = focus
 	h.mu.Unlock()
-	app.Post(func() { active.Set(true) })
+	app.Post(func() {
+		h.mu.Lock()
+		stale := h.hideEpoch != epoch
+		h.mu.Unlock()
+		if !stale {
+			active.Set(true)
+		}
+	})
 }
 
 func (h *windowsPanelFocusHost) reshown(app *core.Scope, panel *desktop.Window, active *core.Signal[bool]) {
@@ -221,6 +259,7 @@ func (h *windowsPanelFocusHost) reshown(app *core.Scope, panel *desktop.Window, 
 
 func (h *windowsPanelFocusHost) beforeHide(_ *desktop.Window) {
 	h.mu.Lock()
+	h.hideEpoch++
 	focus := h.active
 	h.active = nil
 	h.stopping = focus

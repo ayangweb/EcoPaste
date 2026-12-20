@@ -33,6 +33,9 @@ type panelHandles struct {
 	// deferReveal, set on Windows, replaces the last composed frame with that
 	// transparent one before it runs show on the next engine pass.
 	deferReveal func(app *core.Scope, show func())
+	// fadeOut, set on Windows, fades both panel windows to zero opacity before
+	// they are hidden; nil hides immediately.
+	fadeOut func(done func(finished bool))
 }
 
 type runner struct {
@@ -96,8 +99,13 @@ func Run() error {
 
 		handles := &panelHandles{}
 		var showSeq uint64
+		hiding := false
 		hidePanel := func() {
+			if hiding {
+				return
+			}
 			showSeq++
+			seq := showSeq
 			panelVisible.Set(false)
 			if handles.main == nil {
 				return
@@ -106,16 +114,36 @@ func Run() error {
 			if current.beforePanelHide != nil {
 				current.beforePanelHide(handles.main)
 			}
-			handles.main.Hide()
-			if handles.capsule != nil {
-				handles.capsule.Hide()
-			}
+			// Focus and foreground are handed back before the closing fade
+			// starts so a hide-and-paste keystroke still reaches the restored
+			// app even while the panel is fading out.
 			if current.afterPanelHide != nil {
 				current.afterPanelHide()
 			}
 			if current.panelNoActivate {
 				panelActive.Set(false)
 			}
+			finishHide := func() {
+				if seq != showSeq || handles.main == nil {
+					return
+				}
+				hiding = false
+				handles.main.Hide()
+				if handles.capsule != nil {
+					handles.capsule.Hide()
+				}
+			}
+			if handles.fadeOut != nil && handles.main.Visible() {
+				hiding = true
+				handles.fadeOut(func(finished bool) {
+					if !finished {
+						return
+					}
+					app.Post(finishHide)
+				})
+				return
+			}
+			finishHide()
 		}
 		current.hidePanel = hidePanel
 		showSettings := func() {
@@ -139,7 +167,7 @@ func Run() error {
 				if handles.main == nil {
 					return
 				}
-				if toggle && handles.main.Visible() {
+				if toggle && handles.main.Visible() && !hiding {
 					hidePanel()
 					return
 				}
@@ -158,6 +186,7 @@ func Run() error {
 						if seq != showSeq || handles.main == nil {
 							return
 						}
+						hiding = false
 						if !wasVisible {
 							handles.main.Show()
 						}

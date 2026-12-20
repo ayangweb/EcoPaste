@@ -9,6 +9,11 @@ import (
 // panelFadeDuration mirrors the macOS panel's 0.14s easeOut fade-in.
 const panelFadeDuration = 140 * time.Millisecond
 
+// panelFadeOutDuration is the closing fade's length. It stays shorter than
+// the 120ms paste delay so a hide-and-paste finishes hiding the windows before
+// the keystroke is injected, and eases in so the card lingers then vanishes.
+const panelFadeOutDuration = 100 * time.Millisecond
+
 // capsuleFadeStyleFor returns the capsule window's own opacity fade, created
 // once on the capsule scope's tree. Re-rendering the rail (filter changes,
 // theme, list updates) must keep the running fade's value instead of binding
@@ -67,6 +72,49 @@ func (s *panelState) settlePendingPanelFade(cx *core.Scope) {
 	}
 	s.fadePending = false
 	s.startPanelFadeIn(cx)
+}
+
+// startPanelFadeOut fades both panel windows from their current opacity to
+// zero and reports through done whether the main window reached zero opacity.
+// The windows stay visible during the fade; the caller hides them after done.
+// Reduced motion zeroes both windows and finishes at once.
+func (s *panelState) startPanelFadeOut(done func(finished bool)) {
+	if s.panelFade == nil {
+		if done != nil {
+			done(true)
+		}
+		return
+	}
+	if core.Untracked(s.scope, s.scope.Env().ReduceMotion) {
+		s.resetPanelFade()
+		if done != nil {
+			done(true)
+		}
+		return
+	}
+	finished := false
+	finish := func(ok bool) {
+		if finished {
+			return
+		}
+		finished = true
+		if done != nil {
+			done(ok)
+		}
+	}
+	s.runPanelFadeOut(s.scope, s.panelFade, finish)
+	if s.capsuleFade != nil && s.capsuleFadeScope != nil {
+		s.runPanelFadeOut(s.capsuleFadeScope, s.capsuleFade, nil)
+	}
+}
+
+func (s *panelState) runPanelFadeOut(scope *core.Scope, fade *core.AnimatedValue, done func(finished bool)) {
+	scope.Run(func() {
+		scope.StartAnimation(core.Timing(fade, 0, core.TimingConfig{
+			Duration: panelFadeOutDuration,
+			Easing:   core.BezierEasing(core.EaseIn),
+		}), done)
+	})
 }
 
 // startPanelFadeIn restarts the panel's opacity fade whenever the window

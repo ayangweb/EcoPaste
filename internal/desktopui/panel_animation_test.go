@@ -153,7 +153,7 @@ func TestPanelResetFadeParksPanelTransparentUntilNextActivation(t *testing.T) {
 	history := &fakeHistory{items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}}}
 	var prepareShow func()
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		main, capsule, _, prepare := ClipboardPanelWindows(Model{History: history})
+		main, capsule, _, prepare, _ := ClipboardPanelWindows(Model{History: history})
 		prepareShow = prepare
 		return core.View{
 			Style: core.Style{Width: core.Pct(100), Height: core.Pct(100), Direction: core.Column},
@@ -193,5 +193,93 @@ func TestPanelResetFadeParksPanelTransparentUntilNextActivation(t *testing.T) {
 		if got := app.Animated(id).Opacity; got != 1 {
 			t.Fatalf("%s opacity after next activation = %v, want 1", id, got)
 		}
+	}
+}
+
+// startTwoWindowPanel mounts both Windows panel windows in one test tree and
+// hands back the fade hooks returned by ClipboardPanelWindows.
+func startTwoWindowPanel(t *testing.T, env core.Environment, history *fakeHistory) (*nsgotest.App, func(func(bool))) {
+	t.Helper()
+	var fadeOut func(func(bool))
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		main, capsule, _, _, fade := ClipboardPanelWindows(Model{History: history})
+		fadeOut = fade
+		return core.View{
+			Style: core.Style{Width: core.Pct(100), Height: core.Pct(100), Direction: core.Column},
+			Children: []core.Node{
+				core.View{Style: core.Style{Width: core.Pct(100), Height: core.Pt(panelCapsuleHeight)}, Children: []core.Node{capsule(cx)}},
+				core.View{Style: core.Style{Width: core.Pct(100), FlexGrow: 1}, Children: []core.Node{main(cx)}},
+			},
+		}
+	}, nsgotest.Environment(env), nsgotest.Size(panelCardWidth, panelCardHeight+panelCapsuleHeight), nsgotest.ManualFrames())
+	if fadeOut == nil {
+		t.Fatal("ClipboardPanelWindows returned no fadeOut")
+	}
+	return app, fadeOut
+}
+
+func TestPanelFadeOutFadesBothWindowsToZero(t *testing.T) {
+	history := &fakeHistory{items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}}}
+	app, fadeOut := startTwoWindowPanel(t, panelTestEnv(core.LifecycleActive), history)
+	app.Advance(panelFadeDuration)
+	for _, id := range []string{"id:panel-root", "id:panel-capsule-rail"} {
+		if got := app.Animated(id).Opacity; got != 1 {
+			t.Fatalf("settled %s opacity = %v, want 1", id, got)
+		}
+	}
+	var results []bool
+	app.Post(func() {
+		fadeOut(func(finished bool) { results = append(results, finished) })
+	})
+	app.Advance(panelFadeOutDuration / 2)
+	mainMid := app.Animated("id:panel-root").Opacity
+	capsuleMid := app.Animated("id:panel-capsule-rail").Opacity
+	if mainMid <= 0 || mainMid >= 1 {
+		t.Fatalf("mid-fade-out main opacity = %v, want between 0 and 1", mainMid)
+	}
+	// EaseIn is slower than linear at the start, so half the duration keeps
+	// the card above half opacity.
+	if mainMid <= 0.5 {
+		t.Fatalf("mid-fade-out main opacity = %v, want easeIn to keep more than half at the midpoint", mainMid)
+	}
+	if capsuleMid != mainMid {
+		t.Fatalf("mid-fade-out capsule opacity = %v, want same as main %v", capsuleMid, mainMid)
+	}
+	if len(results) != 0 {
+		t.Fatalf("fade-out finished early: %v", results)
+	}
+	app.Advance(panelFadeOutDuration)
+	for _, id := range []string{"id:panel-root", "id:panel-capsule-rail"} {
+		if got := app.Animated(id).Opacity; got != 0 {
+			t.Fatalf("%s opacity after fade-out = %v, want 0", id, got)
+		}
+	}
+	if len(results) != 1 || !results[0] {
+		t.Fatalf("fade-out results = %v, want one finished report", results)
+	}
+}
+
+func TestPanelFadeOutSkipsUnderReduceMotion(t *testing.T) {
+	env := panelTestEnv(core.LifecycleActive)
+	env.ReduceMotion = true
+	history := &fakeHistory{items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}}}
+	app, fadeOut := startTwoWindowPanel(t, env, history)
+	for _, id := range []string{"id:panel-root", "id:panel-capsule-rail"} {
+		if got := app.Animated(id).Opacity; got != 1 {
+			t.Fatalf("reduced-motion %s opacity = %v, want 1 immediately", id, got)
+		}
+	}
+	var results []bool
+	app.Post(func() {
+		fadeOut(func(finished bool) { results = append(results, finished) })
+	})
+	app.Settle()
+	for _, id := range []string{"id:panel-root", "id:panel-capsule-rail"} {
+		if got := app.Animated(id).Opacity; got != 0 {
+			t.Fatalf("reduced-motion %s opacity after fade-out = %v, want 0", id, got)
+		}
+	}
+	if len(results) != 1 || !results[0] {
+		t.Fatalf("reduced-motion fade-out results = %v, want one finished report", results)
 	}
 }

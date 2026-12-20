@@ -373,7 +373,10 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 // turns into a window drag just as macOS does for the table background.
 // prepareShow parks both windows at zero opacity so a platform that keeps the
 // last composed frame while hidden can clear it before showing the panel.
-func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.Node, blankListDrag func(x, y float64) bool, prepareShow func()) {
+// fadeOut fades both windows down to zero opacity and reports when the fade
+// ends, so the host can keep the windows visible while they fade out and hide
+// them once it finishes.
+func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.Node, blankListDrag func(x, y float64) bool, prepareShow func(), fadeOut func(done func(finished bool))) {
 	var state *panelState
 	ensure := func(cx *core.Scope) *panelState {
 		preparePanelScope(cx)
@@ -394,7 +397,16 @@ func ClipboardPanelWindows(model Model) (main, capsule func(*core.Scope) core.No
 			state.resetPanelFade()
 		}
 	}
-	return main, capsule, blankListDrag, prepareShow
+	fadeOut = func(done func(finished bool)) {
+		if state == nil {
+			if done != nil {
+				done(true)
+			}
+			return
+		}
+		state.startPanelFadeOut(done)
+	}
+	return main, capsule, blankListDrag, prepareShow, fadeOut
 }
 
 func preparePanelScope(cx *core.Scope) {
