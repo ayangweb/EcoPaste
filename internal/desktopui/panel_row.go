@@ -84,12 +84,17 @@ func historyRowPaletteFor(colors ui.Colors, selected bool) historyRowPalette {
 }
 
 // historyRowInkStyle keeps a text node's ink in step with the list selection
-// without rebuilding the row card.
+// without rebuilding the row card. Both palette colors are resolved once when
+// the row is built so selection changes only compare the selected id.
 func historyRowInkStyle(cx *core.Scope, state *panelState, id string, pick func(historyRowPalette) core.Color) func() core.Style {
 	colors := ui.ColorsOf(cx)
+	normal := pick(historyRowPaletteFor(colors, false))
+	selected := pick(historyRowPaletteFor(colors, true))
 	return func() core.Style {
-		selected := state.selectedID.Get() == id
-		return core.Style{Color: pick(historyRowPaletteFor(colors, selected))}
+		if state.selectedID.Get() == id {
+			return core.Style{Color: selected}
+		}
+		return core.Style{Color: normal}
 	}
 }
 
