@@ -61,10 +61,11 @@ func historyFileRows(cx *core.Scope, state *panelState, itemID string, files []p
 	rows := make([]core.Node, 0, count)
 	for index, file := range files[:count] {
 		decoration := core.TextDecorationNone
+		ink := historyRowInkFile
 		if file.Missing {
 			decoration = core.TextDecorationLineThrough
+			ink = historyRowInkMissingFile
 		}
-		missing := file.Missing
 		rows = append(rows, core.View{
 			Style: core.Style{
 				Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6,
@@ -78,12 +79,7 @@ func historyFileRows(cx *core.Scope, state *panelState, itemID string, files []p
 						FontSize: 12, LineHeight: 15,
 						TextDecoration: decoration, FlexShrink: core.Shrink(1),
 					},
-					historyRowInkStyle(cx, state, itemID, func(p historyRowPalette) core.Color {
-						if missing {
-							return p.missingFile
-						}
-						return p.file
-					}),
+					historyRowInkStyle(cx, state, itemID, ink),
 				),
 			},
 		})

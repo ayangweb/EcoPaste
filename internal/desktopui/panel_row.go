@@ -63,33 +63,47 @@ func historyRowContentWidth() float64 {
 		historyRowTrailingInset - historyRowIconSize - historyRowIconGap
 }
 
-// historyRowPalette mirrors macOS historyRowTextColors: the selected card
+// Row ink colors mirror macOS historyRowTextColors: the selected card
 // switches to the alternate selection ink, with 0.9/0.82 secondary tints.
-type historyRowPalette struct {
-	title, preview, detail, file, missingFile core.Color
-}
+type historyRowInkKind uint8
 
-func historyRowPaletteFor(colors ui.Colors, selected bool) historyRowPalette {
+const (
+	historyRowInkTitle historyRowInkKind = iota
+	historyRowInkPreview
+	historyRowInkDetail
+	historyRowInkFile
+	historyRowInkMissingFile
+)
+
+func historyRowInkColor(colors ui.Colors, selected bool, kind historyRowInkKind) core.Color {
 	if selected {
 		base := colors.OnAccent()
-		return historyRowPalette{
-			title: base, preview: ui.Alpha(base, 0.9), detail: ui.Alpha(base, 0.82),
-			file: base, missingFile: base,
+		switch kind {
+		case historyRowInkPreview:
+			return ui.Alpha(base, 0.9)
+		case historyRowInkDetail:
+			return ui.Alpha(base, 0.82)
+		default:
+			return base
 		}
 	}
-	return historyRowPalette{
-		title: colors.Text(), preview: colors.Muted(), detail: colors.Faint(),
-		file: colors.Text(), missingFile: colors.Muted(),
+	switch kind {
+	case historyRowInkPreview, historyRowInkMissingFile:
+		return colors.Muted()
+	case historyRowInkDetail:
+		return colors.Faint()
+	default:
+		return colors.Text()
 	}
 }
 
 // historyRowInkStyle keeps a text node's ink in step with the list selection
-// without rebuilding the row card. Both palette colors are resolved once when
-// the row is built so selection changes only compare the selected id.
-func historyRowInkStyle(cx *core.Scope, state *panelState, id string, pick func(historyRowPalette) core.Color) func() core.Style {
+// without rebuilding the row card. Both colors are resolved once when the row
+// is built so selection changes only compare the selected id.
+func historyRowInkStyle(cx *core.Scope, state *panelState, id string, kind historyRowInkKind) func() core.Style {
 	colors := ui.ColorsOf(cx)
-	normal := pick(historyRowPaletteFor(colors, false))
-	selected := pick(historyRowPaletteFor(colors, true))
+	normal := historyRowInkColor(colors, false, kind)
+	selected := historyRowInkColor(colors, true, kind)
 	return func() core.Style {
 		if state.selectedID.Get() == id {
 			return core.Style{Color: selected}
@@ -247,7 +261,7 @@ func historyRowColumn(cx *core.Scope, state *panelState, item presentation.Histo
 		children = append(children, highlightRowText(
 			state, detail, dark, 1,
 			core.Style{FontSize: 11, LineHeight: 14},
-			historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.detail }),
+			historyRowInkStyle(cx, state, item.ID, historyRowInkDetail),
 		))
 	}
 	return children
@@ -305,7 +319,7 @@ func historyRowNote(cx *core.Scope, state *panelState, item presentation.History
 		Children: []core.Node{highlightRowText(
 			state, title, dark, max(display.TextMaxLines, 1),
 			historyRowTitleStyle(item.Kind),
-			historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.title }),
+			historyRowInkStyle(cx, state, item.ID, historyRowInkTitle),
 		)},
 	}
 }
@@ -323,7 +337,7 @@ func historyRowText(cx *core.Scope, state *panelState, item presentation.History
 		preview = ""
 	}
 	titleStyle := historyRowTitleStyle(item.Kind)
-	titleInk := historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.title })
+	titleInk := historyRowInkStyle(cx, state, item.ID, historyRowInkTitle)
 	var titleNode core.Node
 	if swatch, ok := historyRowSwatchFor(item); ok {
 		titleStyle.FlexGrow = 1
@@ -347,7 +361,7 @@ func historyRowText(cx *core.Scope, state *panelState, item presentation.History
 		texts = append(texts, highlightRowText(
 			state, preview, dark, min(display.TextMaxLines-1, 4),
 			core.Style{FontSize: 12, LineHeight: 15},
-			historyRowInkStyle(cx, state, item.ID, func(p historyRowPalette) core.Color { return p.preview }),
+			historyRowInkStyle(cx, state, item.ID, historyRowInkPreview),
 		))
 	}
 	return core.View{
