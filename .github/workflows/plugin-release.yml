@@ -1,0 +1,140 @@
+name: Plugin Release
+
+on:
+  push:
+    tags:
+      - "plugins/*/v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Plugin tag, e.g. plugins/wechat-ime/v0.1.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      plugin_id: ${{ steps.meta.outputs.plugin_id }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref="${{ github.event.inputs.tag || github.ref_name }}"
+          if [[ ! "$ref" =~ ^plugins/([a-z0-9][a-z0-9-]*)/v([0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?)$ ]]; then
+            echo "invalid plugin release tag: $ref" >&2
+            exit 1
+          fi
+          id="${BASH_REMATCH[1]}"; version="${BASH_REMATCH[2]}"
+          test -f "plugins/$id/plugin.json" || { echo "unknown plugin: $id" >&2; exit 1; }
+          python3 -c 'import json,sys; m=json.load(open("plugins/"+sys.argv[1]+"/plugin.json")); sys.exit(0 if m["version"]==sys.argv[2] else "manifest version mismatch: "+m["version"]+" != "+sys.argv[2])' "$id" "$version"
+          echo "tag=$ref" >> "$GITHUB_OUTPUT"
+          echo "plugin_id=$id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build-darwin:
+    needs: prepare
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: amd64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: plugins/${{ needs.prepare.outputs.plugin_id }}/go.mod
+          cache-dependency-path: |
+            plugins/${{ needs.prepare.outputs.plugin_id }}/go.sum
+            pkg/pluginapi/go.sum
+      - name: Install OpenSSL for wechat-ime
+        if: needs.prepare.outputs.plugin_id == 'wechat-ime'
+        run: brew install openssl@4 || brew install openssl
+      - name: Build
+        run: |
+          scripts/build-plugin-target.sh "${{ needs.prepare.outputs.plugin_id }}" darwin "${{ matrix.arch }}" 1 stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-darwin-${{ matrix.arch }}
+          path: stage/bin
+          if-no-files-found: error
+
+  build-other:
+    needs: prepare
+    if: needs.prepare.outputs.plugin_id == 'ocr'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: plugins/ocr/go.mod
+          cache-dependency-path: |
+            plugins/ocr/go.sum
+            pkg/pluginapi/go.sum
+      - name: Build portable targets
+        run: |
+          set -euo pipefail
+          for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            scripts/build-plugin-target.sh ocr "${target%/*}" "${target#*/}" 0 stage
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-portable
+          path: stage/bin
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build-darwin, build-other]
+    if: always() && needs.prepare.result == 'success' && needs.build-darwin.result == 'success' && (needs.build-other.result == 'success' || needs.build-other.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: plugin-*
+          path: stage
+          merge-multiple: true
+      - name: Package archive and checksum
+        run: |
+          scripts/package-plugin.sh "${{ needs.prepare.outputs.plugin_id }}" "${{ needs.prepare.outputs.version }}" stage dist
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id="${{ needs.prepare.outputs.plugin_id }}"
+          version="${{ needs.prepare.outputs.version }}"
+          tag="${{ needs.prepare.outputs.tag }}"
+          name="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["name"])' "plugins/$id/plugin.json")"
+          cat > notes.md <<NOTES
+          ## $name v$version
+
+          EcoPaste 插件独立发布包（与应用本体版本独立）。
+
+          - 插件标识：\`$id\`
+          - 安装方式：EcoPaste 设置 → 插件 → 官方插件 → 安装，或下载下方 zip 归档
+          - 校验文件：\`plugin-$id-$version.zip.sha256\`
+
+          安装后需在插件列表中手动开启并确认权限。
+          NOTES
+          gh release create "$tag" dist/plugin-$id-$version.zip dist/plugin-$id-$version.zip.sha256 \
+            --title "$name v$version" --notes-file notes.md --verify-tag

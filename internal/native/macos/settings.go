@@ -40,7 +40,9 @@ type SettingsView struct {
 	appRules            *settingsAppRulePopover
 	pluginsDocument     objc.ID
 	pluginsRendered     bool
+	pluginsSignature    string
 	pluginLabels        map[string]settingsPluginLabels
+	pluginButtons       []objc.ID
 	commandInputs       []*textInput
 	shortcutRecorders   []*shortcutRecorder
 	infoButtons         []objc.ID
@@ -394,6 +396,11 @@ func (v *SettingsView) Close() {
 			delete(settingsPluginCommands, control)
 		}
 	}
+	for control, binding := range settingsPluginActions {
+		if binding.view == v {
+			delete(settingsPluginActions, control)
+		}
+	}
 	for _, input := range v.commandInputs {
 		if input != nil {
 			input.dispose()
@@ -401,6 +408,9 @@ func (v *SettingsView) Close() {
 	}
 	v.commandInputs = nil
 	for _, field := range v.fields {
+		if field.kind == "removed" {
+			continue
+		}
 		if field.kind == "popup" {
 			discardSettingsPopup(field.control)
 		}

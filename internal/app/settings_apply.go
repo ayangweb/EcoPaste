@@ -146,6 +146,29 @@ func (m *settingsModel) Apply(path string, value any) error {
 		m.storePluginCommandResult(path, result)
 		return nil
 	}
+	if id, action, ok := presentation.ParsePluginActionPath(path); ok {
+		var result string
+		var err error
+		switch action {
+		case "install":
+			if m.installPlugin == nil {
+				return clipboardServiceDown()
+			}
+			result, err = m.installPlugin(id)
+		case "uninstall":
+			if m.uninstallPlugin == nil {
+				return clipboardServiceDown()
+			}
+			result, err = m.uninstallPlugin(id)
+		default:
+			return fmt.Errorf("unknown plugin action %q", action)
+		}
+		if err != nil {
+			return err
+		}
+		m.storePluginCommandResult(path, result)
+		return nil
+	}
 	if id, key, ok := presentation.ParsePluginConfigPath(path); ok {
 		return m.applyPluginConfig(id, key, value)
 	}

@@ -332,7 +332,12 @@
     "ocrFailed": "文字识别失败",
     "ocrCopied": "已识别文字并复制到剪贴板",
     "pluginCommandDone": "命令已执行",
-    "pluginCommandFailed": "插件命令执行失败"
+    "pluginCommandFailed": "插件命令执行失败",
+    "pluginActionFailed": "插件操作失败",
+    "pluginInstallDone": "已安装 %s v%s，请在插件列表中开启并确认权限",
+    "pluginUpdateDone": "%s 已更新到 v%s",
+    "pluginUpToDate": "已是最新版本 v%s",
+    "pluginUninstalled": "已卸载 %s"
   },
   "openDataDir": {
     "failed": "打开数据目录失败"
@@ -658,7 +663,14 @@
         "network": "网络访问"
       },
       "confirmTitle": "启用插件",
-      "confirmAction": "启用"
+      "confirmAction": "启用",
+      "installed": "已安装插件",
+      "catalog": "官方插件（安装后使用）",
+      "install": "安装",
+      "update": "检查更新",
+      "uninstall": "卸载",
+      "uninstallConfirmTitle": "卸载插件",
+      "uninstallConfirmAction": "卸载"
     }
   },
   "subKind": {
@@ -688,6 +700,18 @@
     "checkFailed": {
       "body": "请稍后重试。",
       "title": "检查更新失败"
+    }
+  },
+  "plugin": {
+    "catalog": {
+      "wechat-ime": {
+        "name": "微信输入法同步",
+        "description": "通过微信输入法跨设备同步文本与图片（基于 wx-ime-sdk）。安装并开启后使用。"
+      },
+      "ocr": {
+        "name": "图片文字识别",
+        "description": "复制图片后自动在后台识别文字，并可通过识别内容搜索历史图片。支持 macOS 原生 Vision 与任意第三方 HTTP OCR 服务。"
+      }
     }
   }
 }

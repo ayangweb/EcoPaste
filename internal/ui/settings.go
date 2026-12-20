@@ -131,8 +131,9 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 				}
 				err := model.Apply(change.Path, change.Value)
 				_, _, pluginCommand := presentation.ParsePluginCommandPath(change.Path)
+				_, _, pluginAction := presentation.ParsePluginActionPath(change.Path)
 				commandResult := ""
-				if err == nil && pluginCommand {
+				if err == nil && (pluginCommand || pluginAction) {
 					if provider, ok := model.(interface{ PluginCommandResult(string) string }); ok {
 						commandResult = provider.PluginCommandResult(change.Path)
 					}
@@ -165,7 +166,7 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 						}
 						return
 					}
-					if pluginCommand {
+					if pluginCommand || pluginAction {
 						notices.show(macos.Notice{
 							Kind:    macos.NoticeSuccess,
 							Title:   i18n.T(i18n.NoticePluginCommandDone),
@@ -273,6 +274,9 @@ func copyDiagnostics(model SettingsModel, notices *windowNotices, post func(func
 func settingsFailureTitle(path string) i18n.Key {
 	if _, _, ok := presentation.ParsePluginCommandPath(path); ok {
 		return i18n.NoticePluginCommandFailed
+	}
+	if _, _, ok := presentation.ParsePluginActionPath(path); ok {
+		return i18n.NoticePluginActionFailed
 	}
 	switch path {
 	case presentation.CopySoundPath + ".import", presentation.PasteSoundPath + ".import":

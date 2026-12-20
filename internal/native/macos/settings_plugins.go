@@ -4,6 +4,7 @@ package macos
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,30 +24,79 @@ type settingsPluginCommandBinding struct {
 	inputs map[string]func() any
 }
 
-var settingsPluginCommands = map[objc.ID]*settingsPluginCommandBinding{}
+type settingsPluginActionBinding struct {
+	view   *SettingsView
+	path   string
+	id     string
+	action string
+}
+
+var (
+	settingsPluginCommands = map[objc.ID]*settingsPluginCommandBinding{}
+	settingsPluginActions  = map[objc.ID]*settingsPluginActionBinding{}
+)
+
+func newPluginLabel(text string, x, y, width, height float64, font objc.ID, color objc.ID, lines int64) objc.ID {
+	label := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(text))
+	label.Send(sel("setFont:"), font)
+	if color != 0 {
+		label.Send(sel("setTextColor:"), color)
+	}
+	if lines > 1 {
+		label.Send(sel("setLineBreakMode:"), int64(4))
+		label.Send(sel("setMaximumNumberOfLines:"), lines)
+	} else {
+		label.Send(sel("setLineBreakMode:"), int64(4))
+		label.Send(sel("setMaximumNumberOfLines:"), int64(1))
+	}
+	label.Send(sel("setFrame:"), CGRect{Origin: CGPoint{X: x, Y: y}, Size: CGSize{Width: width, Height: height}})
+	return label
+}
 
 func (v *SettingsView) buildPluginsPage() {
 	document := v.newPage("plugins")
-	empty := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(i18n.T(i18n.SettingsPluginsEmpty)))
-	empty.Send(sel("setFont:"), systemFont(13))
-	empty.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
-	empty.Send(sel("setFrame:"), CGRect{
-		Origin: CGPoint{X: settingsContentX + 4, Y: 24},
-		Size:   CGSize{Width: settingsContentWidth - 8, Height: 18},
-	})
+	v.pluginLabels = map[string]settingsPluginLabels{}
+	empty := newPluginLabel(i18n.T(i18n.SettingsPluginsEmpty), settingsContentX+4, 24, settingsContentWidth-8, 18, systemFont(13), objc.ID(classNSColor).Send(sel("secondaryLabelColor")), 1)
 	document.Send(sel("addSubview:"), empty)
-	v.bindString(empty, i18n.SettingsPluginsEmpty)
 	v.pluginsDocument = document
 	v.finishPage(document)
 }
 
-// applyPlugins builds the plugin list the first time plugin data arrives. The
-// page is created with every window, but plugin discovery finishes before the
-// settings model is loaded, so the list normally renders in one pass.
+func pluginsStructureSignature(values presentation.SettingsValues) string {
+	var b strings.Builder
+	for _, plugin := range values.Plugins {
+		fmt.Fprintf(&b, "P|%s|%s|%s|%s|%v|", plugin.ID, plugin.Name, plugin.Version, plugin.Description, plugin.Permissions)
+		for _, field := range plugin.Config {
+			fmt.Fprintf(&b, "C|%s|%s|%s|%s|%s|%v|%v|%v|", field.Key, field.Type, field.Title, field.Description, field.Placeholder, field.Required, field.Min, field.Max)
+			for _, option := range field.Options {
+				fmt.Fprintf(&b, "o|%s|%s|", option.Value, option.Label)
+			}
+		}
+		for _, command := range plugin.Commands {
+			fmt.Fprintf(&b, "K|%s|%s|%s|", command.ID, command.Title, command.Description)
+			for _, input := range command.Inputs {
+				fmt.Fprintf(&b, "i|%s|%s|%s|%s|%s|%v|", input.Key, input.Type, input.Title, input.Description, input.Placeholder, input.Required)
+			}
+		}
+	}
+	for _, item := range values.PluginCatalog {
+		fmt.Fprintf(&b, "G|%s|%s|%s|%v|%s|", item.ID, item.Name, item.Description, item.Installed, item.InstalledVersion)
+	}
+	return b.String()
+}
+
+// applyPlugins renders the installed plugin list and official catalog, and
+// rebuilds the page only when its structure changes (install/uninstall/update)
+// so editing config inputs does not lose focus.
 func (v *SettingsView) applyPlugins(values presentation.SettingsValues) {
-	if v.pluginsRendered || v.pluginsDocument == 0 || len(values.Plugins) == 0 {
+	if v.pluginsDocument == 0 {
 		return
 	}
+	signature := pluginsStructureSignature(values)
+	if v.pluginsRendered && signature == v.pluginsSignature {
+		return
+	}
+	v.pluginsSignature = signature
 	v.pluginsRendered = true
 	document := v.pluginsDocument
 	subviews := send[objc.ID](document, sel("subviews"))
@@ -54,18 +104,145 @@ func (v *SettingsView) applyPlugins(values presentation.SettingsValues) {
 		view := send[objc.ID](subviews, sel("objectAtIndex:"), uint(index))
 		view.Send(sel("removeFromSuperview"))
 	}
+	v.cleanupPluginControls()
 	previous := v.currentTab
 	v.currentTab = "plugins"
 	top := 18.0
-	v.lastValues = values
+	v.addDynamicSectionLabel(document, top, i18n.T(i18n.SettingsPluginsInstalled))
+	top += 24
+	if len(values.Plugins) == 0 {
+		addSettingsListCard(document, CGRect{
+			Origin: CGPoint{X: settingsContentX, Y: top},
+			Size:   CGSize{Width: settingsContentWidth, Height: settingsRowHeight},
+		})
+		empty := newPluginLabel(i18n.T(i18n.SettingsPluginsEmpty), settingsContentX+settingsRowInset, top+(settingsRowHeight-18)/2,
+			settingsContentWidth-2*settingsRowInset, 18, systemFont(13), objc.ID(classNSColor).Send(sel("secondaryLabelColor")), 1)
+		document.Send(sel("addSubview:"), empty)
+		top += settingsRowHeight + settingsGroupGap
+	}
 	for _, plugin := range values.Plugins {
 		top = v.addPluginCard(document, top, plugin)
+	}
+	v.addDynamicSectionLabel(document, top, i18n.T(i18n.SettingsPluginsCatalog))
+	top += 24
+	for _, item := range values.PluginCatalog {
+		top = v.addPluginCatalogCard(document, top, item)
 	}
 	v.finishPage(document)
 	v.currentTab = previous
 	if previous == "plugins" {
 		v.resizeWindow(true)
 	}
+}
+
+func (v *SettingsView) cleanupPluginControls() {
+	for _, field := range v.fields {
+		if field.tab != "plugins" || field.kind == "removed" {
+			continue
+		}
+		if field.control != 0 {
+			field.control.Send(sel("removeFromSuperview"))
+			delete(settingsViews, field.control)
+		}
+		if field.kind == "popup" && field.control != 0 {
+			discardSettingsPopup(field.control)
+		}
+		if field.input != nil {
+			field.input.dispose()
+			field.input = nil
+		}
+		field.control = 0
+		field.kind = "removed"
+	}
+	for control, binding := range settingsPluginCommands {
+		if binding.view == v {
+			delete(settingsPluginCommands, control)
+		}
+	}
+	for control, binding := range settingsPluginActions {
+		if binding.view == v {
+			delete(settingsPluginActions, control)
+		}
+	}
+	for _, input := range v.commandInputs {
+		if input != nil {
+			input.control.Send(sel("removeFromSuperview"))
+			input.dispose()
+		}
+	}
+	v.commandInputs = nil
+	for _, button := range v.pluginButtons {
+		discardSettingsButton(button)
+		delete(settingsViews, button)
+	}
+	v.buttons = slices.DeleteFunc(v.buttons, func(button objc.ID) bool {
+		return settingsButtons[button] == nil
+	})
+	v.pluginButtons = nil
+	v.pluginLabels = map[string]settingsPluginLabels{}
+}
+
+func (v *SettingsView) addDynamicSectionLabel(document objc.ID, top float64, text string) {
+	label := newPluginLabel(text, settingsContentX+4, top, settingsContentWidth-8, 16, settingsSectionFont(),
+		objc.ID(classNSColor).Send(sel("secondaryLabelColor")), 1)
+	document.Send(sel("addSubview:"), label)
+}
+
+func (v *SettingsView) addPluginCatalogCard(document objc.ID, top float64, item presentation.SettingsPluginCatalogItem) float64 {
+	const cardHeight = 76.0
+	cardTop := top
+	addSettingsListCard(document, CGRect{
+		Origin: CGPoint{X: settingsContentX, Y: cardTop},
+		Size:   CGSize{Width: settingsContentWidth, Height: cardHeight},
+	})
+	title := item.Name
+	if title == "" {
+		title = item.ID
+	}
+	if item.Installed && item.InstalledVersion != "" {
+		title += " · v" + item.InstalledVersion
+	}
+	reserved := 100.0
+	if item.Installed {
+		reserved = 156.0
+	}
+	textWidth := settingsContentWidth - 2*settingsRowInset - reserved
+	titleLabel := newPluginLabel(title, settingsContentX+settingsRowInset, cardTop+10, textWidth, 18, systemFont(13), 0, 1)
+	document.Send(sel("addSubview:"), titleLabel)
+	desc := item.Description
+	if desc == "" {
+		desc = "—"
+	}
+	descLabel := newPluginLabel(desc, settingsContentX+settingsRowInset, cardTop+30, textWidth, 34, systemFont(11),
+		objc.ID(classNSColor).Send(sel("secondaryLabelColor")), 2)
+	document.Send(sel("addSubview:"), descLabel)
+	right := settingsContentX + settingsContentWidth - settingsRowInset
+	buttonY := cardTop + (cardHeight-settingsButtonHeight)/2
+	if item.Installed {
+		uninstall := v.addPluginActionButton(document, right, buttonY, i18n.T(i18n.SettingsPluginsUninstall), item.ID, "uninstall")
+		uninstallFrame := send[CGRect](uninstall, sel("frame"))
+		v.addPluginActionButton(document, uninstallFrame.Origin.X-8, buttonY, i18n.T(i18n.SettingsPluginsUpdate), item.ID, "install")
+	} else {
+		v.addPluginActionButton(document, right, buttonY, i18n.T(i18n.SettingsPluginsInstall), item.ID, "install")
+	}
+	return cardTop + cardHeight + 12
+}
+
+func (v *SettingsView) addPluginActionButton(document objc.ID, right, y float64, text, pluginID, action string) objc.ID {
+	button := v.addSettingsButton(document, 0, y, settingsButtonSpec{
+		Text:      text,
+		Action:    "pluginActionPressed:",
+		Variant:   settingsButtonOutline,
+		RightEdge: right,
+	})
+	v.pluginButtons = append(v.pluginButtons, button)
+	settingsPluginActions[button] = &settingsPluginActionBinding{
+		view:   v,
+		path:   presentation.PluginActionPath(pluginID, action),
+		id:     pluginID,
+		action: action,
+	}
+	return button
 }
 
 func (v *SettingsView) addPluginCard(document objc.ID, top float64, plugin presentation.SettingsPlugin) float64 {
@@ -285,7 +462,7 @@ func (v *SettingsView) addPluginConfigRow(document objc.ID, cardTop float64, row
 			get: func(s presentation.SettingsValues) any { return pluginFieldString(getValue(s)) },
 		}
 		v.addField(document, control, field)
-		v.populatePopup(field, pluginFieldString(getValue(v.lastValues)))
+		v.populatePopup(field, pluginFieldString(config.Value))
 		control.Send(sel("setAccessibilityLabel:"), nsString(config.Title))
 	case "password", "number", "string", "text":
 		var input *textInput
@@ -298,7 +475,7 @@ func (v *SettingsView) addPluginConfigRow(document objc.ID, cardTop float64, row
 		if config.Placeholder != "" {
 			input.setPlaceholder(config.Placeholder)
 		}
-		input.setStringValue(pluginFieldString(getValue(v.lastValues)))
+		input.setStringValue(pluginFieldString(config.Value))
 		input.setAccessibilityLabel(config.Title)
 		save := func() {
 			value := input.stringValue()
@@ -416,6 +593,7 @@ func (v *SettingsView) addPluginCommandRow(document objc.ID, cardTop float64, ro
 		Variant:   settingsButtonOutline,
 		RightEdge: settingsContentX + settingsContentWidth - settingsRowInset,
 	})
+	v.pluginButtons = append(v.pluginButtons, button)
 	settingsPluginCommands[button] = &settingsPluginCommandBinding{
 		view:   v,
 		path:   presentation.PluginCommandPath(pluginID, command.ID),

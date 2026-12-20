@@ -22,10 +22,13 @@ type settingsModel struct {
 	setLanguage          func(string) error
 	applySound           func(soundEvent, string, any) error
 	plugins              func() []presentation.SettingsPlugin
+	pluginCatalog        func() []presentation.SettingsPluginCatalogItem
 	pluginChanges        func() <-chan struct{}
 	setPluginEnabled     func(string, bool) error
 	updatePluginConfig   func(string, string, any) error
 	runPluginCommand     func(string, string, map[string]any) (string, error)
+	installPlugin        func(string) (string, error)
+	uninstallPlugin      func(string) (string, error)
 	pluginResultMu       sync.Mutex
 	pluginResults        map[string]string
 	sourceAppsChanged    <-chan struct{}
@@ -83,6 +86,7 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
 		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
 		Plugins:                m.loadPlugins(),
+		PluginCatalog:          m.loadPluginCatalog(),
 	}
 }
 
@@ -145,6 +149,13 @@ func (m *settingsModel) loadPlugins() []presentation.SettingsPlugin {
 		return nil
 	}
 	return m.plugins()
+}
+
+func (m *settingsModel) loadPluginCatalog() []presentation.SettingsPluginCatalogItem {
+	if m.pluginCatalog == nil {
+		return nil
+	}
+	return m.pluginCatalog()
 }
 
 // PluginChanges reports plugin state changes for an open settings window.

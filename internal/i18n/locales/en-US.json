@@ -332,7 +332,12 @@
     "ocrFailed": "Text recognition failed",
     "ocrCopied": "Recognized text copied to clipboard",
     "pluginCommandDone": "Command completed",
-    "pluginCommandFailed": "Plugin command failed"
+    "pluginCommandFailed": "Plugin command failed",
+    "pluginActionFailed": "Plugin action failed",
+    "pluginInstallDone": "Installed %s v%s. Enable it and confirm permissions in the plugin list.",
+    "pluginUpdateDone": "%s updated to v%s",
+    "pluginUpToDate": "Already up to date (v%s)",
+    "pluginUninstalled": "Uninstalled %s"
   },
   "openDataDir": {
     "failed": "Couldn’t open data folder"
@@ -658,7 +663,14 @@
         "network": "Network access"
       },
       "confirmTitle": "Enable plugin",
-      "confirmAction": "Enable"
+      "confirmAction": "Enable",
+      "installed": "Installed plugins",
+      "catalog": "Official plugins (install to use)",
+      "install": "Install",
+      "update": "Check for updates",
+      "uninstall": "Uninstall",
+      "uninstallConfirmTitle": "Uninstall plugin",
+      "uninstallConfirmAction": "Uninstall"
     }
   },
   "subKind": {
@@ -688,6 +700,18 @@
     "checkFailed": {
       "body": "Try again later.",
       "title": "Couldn’t check for updates"
+    }
+  },
+  "plugin": {
+    "catalog": {
+      "wechat-ime": {
+        "name": "WeChat IME Sync",
+        "description": "Sync clipboard text and images across devices with WeChat IME (wx-ime-sdk). Install and enable to use."
+      },
+      "ocr": {
+        "name": "Image OCR",
+        "description": "Automatically extract text from copied images in the background and search image history by recognized text. Supports macOS Vision and any third-party HTTP OCR service."
+      }
     }
   }
 }

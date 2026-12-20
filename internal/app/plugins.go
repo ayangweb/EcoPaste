@@ -13,6 +13,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,12 +23,135 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/plugin"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
 const maxPluginImageBytes = 16 << 20
+
+// officialPlugins lists the plugins installable from GitHub Releases in the
+// EcoPaste repository. Plugin binaries are distributed separately from the
+// app and are never linked into the core.
+var officialPlugins = []string{"wechat-ime", "ocr"}
+
+func isOfficialPlugin(id string) bool { return slices.Contains(officialPlugins, id) }
+
+func (r *clipboardRuntime) pluginInstaller() (*plugin.Installer, error) {
+	if r == nil || r.paths == nil {
+		return nil, clipboardServiceDown()
+	}
+	return plugin.NewInstaller(plugin.InstallerOptions{
+		Repository: plugin.DefaultPluginRepository,
+		RootDir:    filepath.Join(r.paths.Root, "plugins"),
+		GOOS:       runtime.GOOS,
+		GOARCH:     runtime.GOARCH,
+	})
+}
+
+func (r *clipboardRuntime) pluginCatalog() []presentation.SettingsPluginCatalogItem {
+	items := make([]presentation.SettingsPluginCatalogItem, 0, len(officialPlugins))
+	manager := r.pluginManager()
+	for _, id := range officialPlugins {
+		item := presentation.SettingsPluginCatalogItem{ID: id}
+		switch id {
+		case "wechat-ime":
+			item.Name = i18n.T(i18n.PluginCatalogWechatIMEName)
+			item.Description = i18n.T(i18n.PluginCatalogWechatIMEDescription)
+		case "ocr":
+			item.Name = i18n.T(i18n.PluginCatalogOCRName)
+			item.Description = i18n.T(i18n.PluginCatalogOCRDescription)
+		}
+		if manager != nil {
+			if info, ok := manager.Get(id); ok {
+				item.Installed = true
+				item.InstalledVersion = info.Version
+			}
+		}
+		items = append(items, item)
+	}
+	return items
+}
+
+func (r *clipboardRuntime) installOfficialPlugin(ctx context.Context, id string) (string, error) {
+	if !isOfficialPlugin(id) {
+		return "", fmt.Errorf("plugin %s is not an official plugin", id)
+	}
+	installer, err := r.pluginInstaller()
+	if err != nil {
+		return "", err
+	}
+	release, err := installer.LatestRelease(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	manager := r.pluginManager()
+	updating := false
+	if manager != nil {
+		if info, ok := manager.Get(id); ok {
+			installingVersion, err := plugin.ParseVersion(info.Version)
+			if err == nil {
+				latest, latestErr := plugin.ParseVersion(release.Version)
+				if latestErr == nil && plugin.Compare(installingVersion, latest) >= 0 {
+					return i18n.Tf(i18n.PluginUpToDate, info.Version), nil
+				}
+			}
+			updating = true
+		}
+	}
+	if err := installer.Install(ctx, release); err != nil {
+		return "", err
+	}
+	if manager != nil {
+		if err := manager.Refresh(ctx); err != nil {
+			return "", err
+		}
+	}
+	if r.ocr != nil {
+		r.triggerOCRBackfillWhenReady()
+	}
+	name := r.officialPluginName(id)
+	if updating {
+		return i18n.Tf(i18n.PluginUpdateDone, name, release.Version), nil
+	}
+	return i18n.Tf(i18n.PluginInstallDone, name, release.Version), nil
+}
+
+func (r *clipboardRuntime) uninstallOfficialPlugin(ctx context.Context, id string) (string, error) {
+	if !isOfficialPlugin(id) {
+		return "", fmt.Errorf("plugin %s is not an official plugin", id)
+	}
+	installer, err := r.pluginInstaller()
+	if err != nil {
+		return "", err
+	}
+	manager := r.pluginManager()
+	if manager != nil {
+		if _, ok := manager.Get(id); ok {
+			_ = manager.SetEnabled(ctx, id, false)
+		}
+	}
+	if err := installer.Uninstall(id); err != nil {
+		return "", err
+	}
+	if manager != nil {
+		if err := manager.Refresh(ctx); err != nil {
+			return "", err
+		}
+	}
+	return i18n.Tf(i18n.PluginUninstalled, r.officialPluginName(id)), nil
+}
+
+func (r *clipboardRuntime) officialPluginName(id string) string {
+	switch id {
+	case "wechat-ime":
+		return i18n.T(i18n.PluginCatalogWechatIMEName)
+	case "ocr":
+		return i18n.T(i18n.PluginCatalogOCRName)
+	}
+	return id
+}
 
 // pluginHost bridges plugin RPC calls to EcoPaste's clipboard service and
 // native notices. It lives in the app layer so the plugin runtime stays free

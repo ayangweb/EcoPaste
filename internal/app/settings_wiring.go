@@ -112,6 +112,19 @@ func (w *settingsWiring) newModel() *settingsModel {
 		}
 		return items
 	}
+	model.pluginCatalog = func() []presentation.SettingsPluginCatalogItem {
+		return w.runtime().pluginCatalog()
+	}
+	model.installPlugin = func(id string) (string, error) {
+		return runWithTimeoutValue(w.runtime(), 2*time.Minute, func(ctx context.Context, rt *clipboardRuntime) (string, error) {
+			return rt.installOfficialPlugin(ctx, id)
+		})
+	}
+	model.uninstallPlugin = func(id string) (string, error) {
+		return runWithTimeoutValue(w.runtime(), 30*time.Second, func(ctx context.Context, rt *clipboardRuntime) (string, error) {
+			return rt.uninstallOfficialPlugin(ctx, id)
+		})
+	}
 	model.pluginChanges = func() <-chan struct{} {
 		if plugins := w.pluginManager(); plugins != nil {
 			return plugins.Changes()

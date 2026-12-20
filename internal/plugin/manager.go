@@ -1221,5 +1221,58 @@ func (m *Manager) Close(ctx context.Context) error {
 	return nil
 }
 
+// Refresh stops running plugin processes, rediscovers plugin directories and
+// restarts enabled plugins from the persisted state. It is used after
+// installing, updating or removing a plugin while the app is running.
+func (m *Manager) Refresh(ctx context.Context) error {
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return ErrClosed
+	}
+	type runningEntry struct {
+		done chan struct{}
+	}
+	var running []runningEntry
+	for _, e := range m.entries {
+		if e.runCancel != nil {
+			e.runCancel()
+		}
+		if e.runDone == nil {
+			continue
+		}
+		select {
+		case <-e.runDone:
+			continue
+		default:
+			running = append(running, runningEntry{done: e.runDone})
+		}
+	}
+	m.mu.Unlock()
+	for _, item := range running {
+		select {
+		case <-item.done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return ErrClosed
+	}
+	state, err := m.store.loadState()
+	if err != nil {
+		m.logf("plugins: %v; keeping in-memory state", err)
+	} else {
+		m.state = state
+	}
+	m.entries = map[string]*entry{}
+	m.discoverLocked()
+	m.restoreEnabledLocked()
+	m.notifyChangeLocked()
+	return nil
+}
+
 // ShutdownTimeout returns the configured graceful shutdown timeout.
 func (m *Manager) ShutdownTimeout() time.Duration { return m.shutdownTimeout() }

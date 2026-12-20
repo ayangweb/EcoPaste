@@ -64,16 +64,18 @@ tasks:
       - go test -race ./...
 
   plugins:
-    desc: 构建内置插件到 cmd/ecopaste/resources/plugins（macOS；微信输入法插件需要 cgo 与 OpenSSL，OCR 插件链接系统 Vision）
+    desc: 按宿主平台构建两个插件到 build/plugins/<id> 供开发加载（设置 ECOPASTE_PLUGINS_DIR=build/plugins）
     cmds:
-      - mkdir -p cmd/ecopaste/resources/plugins/wechat-ime cmd/ecopaste/resources/plugins/ocr
-      - cp plugins/wechat-ime/plugin.json cmd/ecopaste/resources/plugins/wechat-ime/plugin.json
-      - cp plugins/ocr/plugin.json cmd/ecopaste/resources/plugins/ocr/plugin.json
       - |
-        openssl_prefix="$(brew --prefix openssl@4 2>/dev/null || brew --prefix openssl 2>/dev/null || true)"
-        export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-$openssl_prefix/lib/pkgconfig}"
-        cd plugins/wechat-ime && CGO_ENABLED=1 go build -trimpath -o ../../cmd/ecopaste/resources/plugins/wechat-ime/wechat-ime .
-      - cd plugins/ocr && CGO_ENABLED=1 go build -trimpath -o ../../cmd/ecopaste/resources/plugins/ocr/ocr .
+        set -euo pipefail
+        host_os="$(go env GOOS)"
+        host_arch="$(go env GOARCH)"
+        for id in wechat-ime ocr; do
+          rm -rf "build/plugins/$id"
+          mkdir -p "build/plugins/$id"
+          cp "plugins/$id/plugin.json" "build/plugins/$id/plugin.json"
+          scripts/build-plugin-target.sh "$id" "$host_os" "$host_arch" 1 "build/plugins/$id"
+        done
 
   plugins-test:
     desc: 运行内置插件测试（需要 cgo；微信输入法插件需要 OpenSSL）

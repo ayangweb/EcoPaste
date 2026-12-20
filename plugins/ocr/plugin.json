@@ -11,11 +11,22 @@
   "version": "0.1.0",
   "apiVersion": "1",
   "minHostVersion": ">=2.0.0",
-  "entry": "ocr",
+  "entry": {
+    "darwin/arm64": "bin/darwin/arm64/ocr",
+    "darwin/amd64": "bin/darwin/amd64/ocr",
+    "linux/amd64": "bin/linux/amd64/ocr",
+    "linux/arm64": "bin/linux/arm64/ocr",
+    "windows/amd64": "bin/windows/amd64/ocr.exe",
+    "windows/arm64": "bin/windows/arm64/ocr.exe"
+  },
   "author": "EcoPaste",
   "license": "Apache-2.0",
-  "permissions": ["network"],
-  "capabilities": ["ocr"],
+  "permissions": [
+    "network"
+  ],
+  "capabilities": [
+    "ocr"
+  ],
   "config": [
     {
       "key": "provider",
@@ -30,9 +41,27 @@
       },
       "default": "auto",
       "options": [
-        { "value": "auto", "label": { "zh-CN": "自动", "en-US": "Auto" } },
-        { "value": "native", "label": { "zh-CN": "系统原生", "en-US": "System native" } },
-        { "value": "remote", "label": { "zh-CN": "第三方服务", "en-US": "Third-party service" } }
+        {
+          "value": "auto",
+          "label": {
+            "zh-CN": "自动",
+            "en-US": "Auto"
+          }
+        },
+        {
+          "value": "native",
+          "label": {
+            "zh-CN": "系统原生",
+            "en-US": "System native"
+          }
+        },
+        {
+          "value": "remote",
+          "label": {
+            "zh-CN": "第三方服务",
+            "en-US": "Third-party service"
+          }
+        }
       ]
     },
     {
@@ -70,8 +99,14 @@
       },
       "default": "POST",
       "options": [
-        { "value": "POST", "label": "POST" },
-        { "value": "PUT", "label": "PUT" }
+        {
+          "value": "POST",
+          "label": "POST"
+        },
+        {
+          "value": "PUT",
+          "label": "PUT"
+        }
       ]
     },
     {
@@ -87,9 +122,18 @@
       },
       "default": "json",
       "options": [
-        { "value": "json", "label": "JSON" },
-        { "value": "form", "label": "Form" },
-        { "value": "multipart", "label": "Multipart" }
+        {
+          "value": "json",
+          "label": "JSON"
+        },
+        {
+          "value": "form",
+          "label": "Form"
+        },
+        {
+          "value": "multipart",
+          "label": "Multipart"
+        }
       ]
     },
     {

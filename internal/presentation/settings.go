@@ -36,6 +36,7 @@ type SettingsValues struct {
 	OpenClipboardShortcut  string
 	OpenPreferenceShortcut string
 	Plugins                []SettingsPlugin
+	PluginCatalog          []SettingsPluginCatalogItem
 }
 
 // SettingsPlugin is one row in the plugin management list.
@@ -80,8 +81,29 @@ type SettingsPluginOption struct {
 	Label string
 }
 
+// SettingsPluginCatalogItem is one installable official plugin not yet managed
+// by the local plugin runtime, or an installed one with available actions.
+type SettingsPluginCatalogItem struct {
+	ID               string
+	Name             string
+	Description      string
+	Installed        bool
+	InstalledVersion string
+}
+
 // PluginEnabledPath is the settings change path for one plugin's enabled switch.
 func PluginEnabledPath(id string) string { return "plugins." + id + ".enabled" }
+
+// PluginActionPath is the settings change path for a plugin lifecycle action
+// such as install or uninstall.
+func PluginActionPath(id, action string) string {
+	return "plugins." + id + ".action." + action
+}
+
+// ParsePluginActionPath extracts the plugin id and lifecycle action.
+func ParsePluginActionPath(path string) (string, string, bool) {
+	return parsePluginActionPath(path, ".action.")
+}
 
 // PluginConfigPath is the settings change path for one plugin config field.
 func PluginConfigPath(id, key string) string {

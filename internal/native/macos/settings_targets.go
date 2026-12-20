@@ -44,6 +44,7 @@ func settingsTargetMethods() []objc.MethodDef {
 		{Cmd: sel("openIssuesPressed:"), Fn: settingsOpenIssuesPressed},
 		{Cmd: sel("shortcutDeletePressed:"), Fn: settingsShortcutDeletePressed},
 		{Cmd: sel("pluginCommandPressed:"), Fn: settingsPluginCommandPressed},
+		{Cmd: sel("pluginActionPressed:"), Fn: settingsPluginActionPressed},
 	}
 }
 
@@ -64,6 +65,34 @@ func settingsPluginCommandPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		input[key] = get()
 	}
 	view.cx.Emit("change", presentation.SettingsChange{Path: binding.path, Value: input})
+}
+
+func settingsPluginActionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	binding := settingsPluginActions[sender]
+	if binding == nil || binding.view == nil {
+		return
+	}
+	view := binding.view
+	if binding.action == "uninstall" {
+		item := pluginCatalogByID(view.lastValues.PluginCatalog, binding.id)
+		name := item.Name
+		if name == "" {
+			name = binding.id
+		}
+		if !Confirm(i18n.T(i18n.SettingsPluginsUninstallConfirmTitle), name, i18n.T(i18n.SettingsPluginsUninstallConfirmAction)) {
+			return
+		}
+	}
+	view.cx.Emit("change", presentation.SettingsChange{Path: binding.path, Value: nil})
+}
+
+func pluginCatalogByID(items []presentation.SettingsPluginCatalogItem, id string) presentation.SettingsPluginCatalogItem {
+	for _, item := range items {
+		if item.ID == id {
+			return item
+		}
+	}
+	return presentation.SettingsPluginCatalogItem{ID: id}
 }
 
 func settingsToggleChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {

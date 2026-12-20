@@ -40,3 +40,15 @@ func TestParsePluginCommandPath(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePluginActionPath(t *testing.T) {
+	id, action, ok := ParsePluginActionPath(PluginActionPath("wechat-ime", "install"))
+	if !ok || id != "wechat-ime" || action != "install" {
+		t.Fatalf("ParsePluginActionPath = %q, %q, %v", id, action, ok)
+	}
+	for _, path := range []string{"plugins.wechat-ime.action.", "plugins..action.install", "plugins.wechat-ime.enabled", "plugins.wechat-ime.action.bad space"} {
+		if _, _, ok := ParsePluginActionPath(path); ok {
+			t.Errorf("ParsePluginActionPath(%q) accepted invalid path", path)
+		}
+	}
+}

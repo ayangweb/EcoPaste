@@ -11,10 +11,19 @@
   "version": "0.1.0",
   "apiVersion": "1",
   "minHostVersion": ">=2.0.0",
-  "entry": "wechat-ime",
+  "entry": {
+    "darwin/arm64": "bin/darwin/arm64/wechat-ime",
+    "darwin/amd64": "bin/darwin/amd64/wechat-ime"
+  },
   "author": "EcoPaste",
   "license": "Apache-2.0",
-  "permissions": ["clipboard.read", "clipboard.write", "storage", "notifications", "network"],
+  "permissions": [
+    "clipboard.read",
+    "clipboard.write",
+    "storage",
+    "notifications",
+    "network"
+  ],
   "config": [
     {
       "key": "deviceName",
