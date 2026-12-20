@@ -3,6 +3,7 @@ package desktopui
 import (
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"golang.org/x/text/encoding/charmap"
@@ -193,18 +194,20 @@ func (p *rtfPreviewParser) parseControl(index int) int {
 		if index+2 > len(p.source) {
 			return len(p.source)
 		}
-		value, err := strconv.ParseUint(p.source[index:index+2], 16, 8)
+		value, ok := parseHexByte(p.source[index : index+2])
 		index += 2
-		if err != nil {
+		if !ok {
 			return index
 		}
-		raw := []byte{byte(value)}
+		var rawStack [16]byte
+		raw := rawStack[:1]
+		raw[0] = value
 		for index+3 < len(p.source) && p.source[index] == '\\' && p.source[index+1] == '\'' {
-			nextValue, nextErr := strconv.ParseUint(p.source[index+2:index+4], 16, 8)
-			if nextErr != nil {
+			nextValue, nextOK := parseHexByte(p.source[index+2 : index+4])
+			if !nextOK {
 				break
 			}
-			raw = append(raw, byte(nextValue))
+			raw = append(raw, nextValue)
 			index += 4
 		}
 		if !p.skipping() && p.skipChars == 0 {
@@ -390,10 +393,43 @@ func (p *rtfPreviewParser) decodeBytes(raw []byte) string {
 	case "65001", "utf8":
 		return string(raw)
 	}
-	if decoded, err := charmap.Windows1252.NewDecoder().Bytes(raw); err == nil {
-		return string(decoded)
+	// Windows-1252 is the RTF default; most escapes are a single byte, so a
+	// small stack buffer avoids a decoder allocation for the common case.
+	var stack [32]byte
+	out := stack[:0]
+	for _, value := range raw {
+		if value < utf8.RuneSelf {
+			out = append(out, value)
+			continue
+		}
+		out = utf8.AppendRune(out, charmap.Windows1252.DecodeByte(value))
 	}
-	return string(raw)
+	return string(out)
+}
+
+func parseHexByte(encoded string) (byte, bool) {
+	high, ok := hexNibble(encoded[0])
+	if !ok {
+		return 0, false
+	}
+	low, ok := hexNibble(encoded[1])
+	if !ok {
+		return 0, false
+	}
+	return high<<4 | low, true
+}
+
+func hexNibble(character byte) (byte, bool) {
+	switch {
+	case character >= '0' && character <= '9':
+		return character - '0', true
+	case character >= 'a' && character <= 'f':
+		return character - 'a' + 10, true
+	case character >= 'A' && character <= 'F':
+		return character - 'A' + 10, true
+	default:
+		return 0, false
+	}
 }
 
 func isASCIIAlpha(value byte) bool {

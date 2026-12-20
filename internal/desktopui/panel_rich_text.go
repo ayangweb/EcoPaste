@@ -80,13 +80,16 @@ func mergeRuns(runs []richTextRun) []richTextRun {
 		if count == 1 {
 			runs[write] = runs[i]
 		} else {
-			parts := make([]string, 0, count)
+			size := 0
 			for k := i; k < end; k++ {
-				if runs[k].Text != "" {
-					parts = append(parts, runs[k].Text)
-				}
+				size += len(runs[k].Text)
 			}
-			runs[write] = richTextRun{Text: strings.Join(parts, ""), Style: style}
+			var builder strings.Builder
+			builder.Grow(size)
+			for k := i; k < end; k++ {
+				builder.WriteString(runs[k].Text)
+			}
+			runs[write] = richTextRun{Text: builder.String(), Style: style}
 		}
 		write++
 		i = end
@@ -109,6 +112,7 @@ func (b *richTextBuilder) write(text string, style richTextStyle, preserve bool)
 		return
 	}
 	var out strings.Builder
+	out.Grow(len(text))
 	space := false
 	for _, r := range text {
 		if r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\f' || r == '\v' {
@@ -414,9 +418,18 @@ func richContrast(first, second core.Color) float64 {
 }
 
 func richRelativeLuminance(color core.Color) float64 {
-	red, green, blue := richColorChannels(color)
-	return 0.2126*richLinearChannel(red) + 0.7152*richLinearChannel(green) + 0.0722*richLinearChannel(blue)
+	return 0.2126*richLinearChannelTable[color>>24&0xff] +
+		0.7152*richLinearChannelTable[color>>16&0xff] +
+		0.0722*richLinearChannelTable[color>>8&0xff]
 }
+
+var richLinearChannelTable = func() [256]float64 {
+	var table [256]float64
+	for value := range table {
+		table[value] = richLinearChannel(float64(value) / 255)
+	}
+	return table
+}()
 
 func richLinearChannel(value float64) float64 {
 	if value <= 0.03928 {
