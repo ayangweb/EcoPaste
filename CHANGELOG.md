@@ -8,6 +8,9 @@
 * feat(plugin): integrate plugin runtime into app lifecycle ([690b72f9](https://github.com/ayangweb/EcoPaste/commit/690b72f9620f449c5493baa78e6e579bf4e7e587))
 * feat(plugin): add WeChat IME sync plugin ([53fedfd3](https://github.com/ayangweb/EcoPaste/commit/53fedfd3bedbf625321be4bf2f0805f458d2b291))
 * feat(plugin): add image OCR plugin ([8b790c09](https://github.com/ayangweb/EcoPaste/commit/8b790c0933425e0af81d5c3b1c5b2409365eb72e))
+* feat(plugin): add plugin management settings page ([321a99c9](https://github.com/ayangweb/EcoPaste/commit/321a99c970b7d8b7f42de3281a8cae5fca7f47f1))
+* feat(history): add OCR action for image items ([7d4987e5](https://github.com/ayangweb/EcoPaste/commit/7d4987e5d12932e707b146d7c9eae31265269ca5))
+* feat(plugin): include stored image path in clipboard events ([4e54e967](https://github.com/ayangweb/EcoPaste/commit/4e54e967b2a832cf407159b8e1bee510d1b5a080))
 
 ### 🐛 Bug Fixes
 

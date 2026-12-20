@@ -8,6 +8,9 @@
 * feat(plugin): 将插件运行时接入应用生命周期 ([690b72f9](https://github.com/ayangweb/EcoPaste/commit/690b72f9620f449c5493baa78e6e579bf4e7e587))
 * feat(plugin): 增加微信输入法同步插件 ([53fedfd3](https://github.com/ayangweb/EcoPaste/commit/53fedfd3bedbf625321be4bf2f0805f458d2b291))
 * feat(plugin): 增加图片文字识别插件 ([8b790c09](https://github.com/ayangweb/EcoPaste/commit/8b790c0933425e0af81d5c3b1c5b2409365eb72e))
+* feat(plugin): 增加插件管理设置页 ([321a99c9](https://github.com/ayangweb/EcoPaste/commit/321a99c970b7d8b7f42de3281a8cae5fca7f47f1))
+* feat(history): 为历史图片项增加 OCR 动作 ([7d4987e5](https://github.com/ayangweb/EcoPaste/commit/7d4987e5d12932e707b146d7c9eae31265269ca5))
+* feat(plugin): 在剪贴板事件中附带图片存储路径 ([4e54e967](https://github.com/ayangweb/EcoPaste/commit/4e54e967b2a832cf407159b8e1bee510d1b5a080))
 
 ### 🐛 问题修复
 
