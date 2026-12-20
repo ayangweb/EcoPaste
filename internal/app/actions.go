@@ -96,26 +96,17 @@ func (m *historyModel) OCR(ctx context.Context, id string) error {
 	if item.Kind != database.KindImage {
 		return i18n.Error(i18n.ErrorNotImage)
 	}
-	if m.runtime == nil || m.runtime.plugins == nil || !m.runtime.plugins.HasCapability("ocr") {
+	if m.runtime == nil {
 		return i18n.Error(i18n.ErrorOCRUnavailable)
 	}
 	data, err := m.runtime.images.Read(item.Content)
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
 	}
-	path, cleanup, err := writeOCRImage(data)
+	text, err := recognizeImageText(ctx, m.runtime, data)
 	if err != nil {
 		return err
 	}
-	defer cleanup()
-	var result struct {
-		Text string `json:"text"`
-	}
-	if _, err := m.runtime.plugins.CallCapability(ctx, "ocr", "ocr.recognize",
-		map[string]any{"imagePath": path}, &result); err != nil {
-		return err
-	}
-	text := strings.TrimSpace(result.Text)
 	if text == "" {
 		return i18n.Error(i18n.ErrorOCRNoText)
 	}
@@ -123,6 +114,29 @@ func (m *historyModel) OCR(ctx context.Context, id string) error {
 		return i18n.Error(i18n.ErrorOCRCopy)
 	}
 	return nil
+}
+
+// recognizeImageText runs the enabled OCR plugin against image bytes and
+// returns trimmed recognized text. It reports ErrorOCRUnavailable when no
+// plugin provides the ocr capability.
+func recognizeImageText(ctx context.Context, runtime *clipboardRuntime, data []byte) (string, error) {
+	plugins := runtime.pluginManager()
+	if plugins == nil || !plugins.HasCapability("ocr") {
+		return "", i18n.Error(i18n.ErrorOCRUnavailable)
+	}
+	path, cleanup, err := writeOCRImage(data)
+	if err != nil {
+		return "", err
+	}
+	defer cleanup()
+	var result struct {
+		Text string `json:"text"`
+	}
+	if _, err := plugins.CallCapability(ctx, "ocr", "ocr.recognize",
+		map[string]any{"imagePath": path}, &result); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(result.Text), nil
 }
 
 // writeOCRImage stages the image in a private temporary file for the OCR

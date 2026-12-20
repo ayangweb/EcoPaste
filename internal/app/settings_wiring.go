@@ -119,10 +119,11 @@ func (w *settingsWiring) newModel() *settingsModel {
 			return clipboardServiceDown()
 		}
 		return runWithTimeout(w.runtime(), 15*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
-			if rt.plugins == nil {
+			plugins := rt.pluginManager()
+			if plugins == nil {
 				return clipboardServiceDown()
 			}
-			return rt.plugins.SetEnabled(ctx, id, enabled)
+			return plugins.SetEnabled(ctx, id, enabled)
 		})
 	}
 	return model
@@ -133,7 +134,7 @@ func (w *settingsWiring) pluginManager() *plugin.Manager {
 	if runtime == nil {
 		return nil
 	}
-	return runtime.plugins
+	return runtime.pluginManager()
 }
 
 func settingsPlugin(info plugin.Info) presentation.SettingsPlugin {

@@ -133,3 +133,53 @@ func assertSearchIntegrity(t *testing.T, db *DB) {
 		t.Fatalf("FTS integrity check: %v", err)
 	}
 }
+
+func TestSetImageSearchTextIsSearchableAndKeepsUpdatedAt(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	item := testItem(KindImage, "hash.png", "")
+	id, _, err := db.Upsert(ctx, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "receipt total 42"
+	if err := db.SetImageSearchText(ctx, id, &text); err != nil {
+		t.Fatal(err)
+	}
+	page, err := db.Page(ctx, Query{Keyword: "receipt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != id {
+		t.Fatalf("search for OCR text returned %+v", page.Items)
+	}
+	after, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.SearchText == nil || *after.SearchText != text {
+		t.Fatalf("search text = %v, want %q", after.SearchText, text)
+	}
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Errorf("updated_at changed from %v to %v", before.UpdatedAt, after.UpdatedAt)
+	}
+	// Text items must not be rewritten by the image-only method.
+	textID, _, err := db.Upsert(ctx, testItem(KindText, "original", "original"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetImageSearchText(ctx, textID, &text); err != nil {
+		t.Fatal(err)
+	}
+	textItem, err := db.FindByID(ctx, textID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if textItem.SearchText == nil || *textItem.SearchText != "original" {
+		t.Fatalf("text item search text was changed to %v", textItem.SearchText)
+	}
+}

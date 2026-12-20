@@ -68,6 +68,9 @@ func (h *pluginHost) WriteClipboard(ctx context.Context, pluginID string, params
 	}
 	runtime.Signal()
 	runtime.publishClipboardEvent(payload, pluginapi.PluginOrigin(pluginID), id)
+	if len(payload.PNG) > 0 {
+		runtime.ocr.Enqueue(id)
+	}
 	return pluginapi.ClipboardWriteResult{ItemID: id}, nil
 }
 
@@ -178,7 +181,8 @@ func normalizePluginPNG(data []byte) ([]byte, error) {
 // clipboard.read. origin is empty for external copies and plugin:<id> for
 // writes made through a plugin.
 func (r *clipboardRuntime) publishClipboardEvent(payload clipboard.Payload, origin, itemID string) {
-	if r == nil || r.plugins == nil {
+	plugins := r.pluginManager()
+	if plugins == nil {
 		return
 	}
 	event := pluginapi.ClipboardChangedParams{Origin: origin}
@@ -195,7 +199,7 @@ func (r *clipboardRuntime) publishClipboardEvent(payload clipboard.Payload, orig
 	default:
 		return
 	}
-	r.plugins.PublishClipboardChanged(event)
+	plugins.PublishClipboardChanged(event)
 }
 
 // itemImagePath resolves the stored file of a captured image item so plugins
@@ -244,7 +248,7 @@ func startPlugins(paths *storage.Paths, runtime *clipboardRuntime) *plugin.Manag
 		return nil
 	}
 	if runtime != nil {
-		runtime.plugins = manager
+		runtime.setPluginManager(manager)
 	}
 	return manager
 }

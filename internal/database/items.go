@@ -346,6 +346,17 @@ func (d *DB) SetNote(ctx context.Context, id string, note *string) error {
 	return nil
 }
 
+// SetImageSearchText updates the searchable OCR text of an image item without
+// touching updated_at. The FTS triggers keep the search index in sync.
+func (d *DB) SetImageSearchText(ctx context.Context, id string, text *string) error {
+	_, err := d.conn().ExecContext(ctx,
+		"UPDATE clipboard_items SET search_text = ? WHERE id = ? AND kind = 'image'", text, id)
+	if err != nil {
+		return fmt.Errorf("update image search text: %w", err)
+	}
+	return nil
+}
+
 // MarkFavorite sets the favorite flag without touching updated_at.
 func (d *DB) MarkFavorite(ctx context.Context, id string) error {
 	if _, err := d.conn().ExecContext(ctx,
