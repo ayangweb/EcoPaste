@@ -49,7 +49,13 @@ func HistoryRowAt(item HistoryItem, now time.Time) HistoryRow {
 	// timestamp; everything else stays out of the row.
 	detail := TypeName(item.Kind, item.SubKind)
 	if !item.CreatedAt.IsZero() {
-		detail += " · " + RelativeTime(now, item.CreatedAt)
+		relative := RelativeTime(now, item.CreatedAt)
+		var builder strings.Builder
+		builder.Grow(len(detail) + len(relative) + 3)
+		builder.WriteString(detail)
+		builder.WriteString(" · ")
+		builder.WriteString(relative)
+		detail = builder.String()
 	}
 	return HistoryRow{
 		ID:             item.ID,
