@@ -330,7 +330,9 @@
     "success": "Success",
     "warning": "Warning",
     "ocrFailed": "Text recognition failed",
-    "ocrCopied": "Recognized text copied to clipboard"
+    "ocrCopied": "Recognized text copied to clipboard",
+    "pluginCommandDone": "Command completed",
+    "pluginCommandFailed": "Plugin command failed"
   },
   "openDataDir": {
     "failed": "Couldn’t open data folder"

@@ -41,6 +41,7 @@ type SettingsView struct {
 	pluginsDocument     objc.ID
 	pluginsRendered     bool
 	pluginLabels        map[string]settingsPluginLabels
+	commandInputs       []*textInput
 	shortcutRecorders   []*shortcutRecorder
 	infoButtons         []objc.ID
 	buttons             []objc.ID
@@ -388,6 +389,17 @@ func (v *SettingsView) Close() {
 			delete(settingsViews, control)
 		}
 	}
+	for control, binding := range settingsPluginCommands {
+		if binding.view == v {
+			delete(settingsPluginCommands, control)
+		}
+	}
+	for _, input := range v.commandInputs {
+		if input != nil {
+			input.dispose()
+		}
+	}
+	v.commandInputs = nil
 	for _, field := range v.fields {
 		if field.kind == "popup" {
 			discardSettingsPopup(field.control)

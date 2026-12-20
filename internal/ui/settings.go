@@ -130,6 +130,13 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 					return
 				}
 				err := model.Apply(change.Path, change.Value)
+				_, _, pluginCommand := presentation.ParsePluginCommandPath(change.Path)
+				commandResult := ""
+				if err == nil && pluginCommand {
+					if provider, ok := model.(interface{ PluginCommandResult(string) string }); ok {
+						commandResult = provider.PluginCommandResult(change.Path)
+					}
+				}
 				if done != nil {
 					close(done)
 				}
@@ -157,6 +164,13 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 							nativeRef.Command("shortcutRejected", change.Path)
 						}
 						return
+					}
+					if pluginCommand {
+						notices.show(macos.Notice{
+							Kind:    macos.NoticeSuccess,
+							Title:   i18n.T(i18n.NoticePluginCommandDone),
+							Message: commandResult,
+						})
 					}
 					if shortcutChange {
 						nativeRef.Command("shortcutAccepted", change)
@@ -257,6 +271,9 @@ func copyDiagnostics(model SettingsModel, notices *windowNotices, post func(func
 }
 
 func settingsFailureTitle(path string) i18n.Key {
+	if _, _, ok := presentation.ParsePluginCommandPath(path); ok {
+		return i18n.NoticePluginCommandFailed
+	}
 	switch path {
 	case presentation.CopySoundPath + ".import", presentation.PasteSoundPath + ".import":
 		return i18n.NoticeSoundImportFailed

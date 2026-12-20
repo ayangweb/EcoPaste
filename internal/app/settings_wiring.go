@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 	"github.com/ayangweb/EcoPaste/internal/update"
+	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
@@ -116,6 +118,48 @@ func (w *settingsWiring) newModel() *settingsModel {
 		}
 		return nil
 	}
+	model.runPluginCommand = func(id, command string, input map[string]any) (string, error) {
+		plugins := w.pluginManager()
+		if plugins == nil {
+			return "", clipboardServiceDown()
+		}
+		info, ok := plugins.Get(id)
+		if !ok {
+			return "", fmt.Errorf("plugin %s not found", id)
+		}
+		for _, declared := range info.Commands {
+			if declared.ID != command {
+				continue
+			}
+			for _, field := range declared.Inputs {
+				value, exists := input[field.Key]
+				if !exists {
+					continue
+				}
+				if field.Type == "number" {
+					if text, ok := value.(string); ok {
+						number, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+						if err != nil {
+							return "", fmt.Errorf("plugin command %s/%s input %s: %w", id, command, field.Key, err)
+						}
+						input[field.Key] = number
+					}
+				}
+			}
+			break
+		}
+		return runWithTimeoutValue(w.runtime(), 30*time.Second, func(ctx context.Context, rt *clipboardRuntime) (string, error) {
+			plugins := rt.pluginManager()
+			if plugins == nil {
+				return "", clipboardServiceDown()
+			}
+			result, err := plugins.RunCommand(ctx, id, command, input)
+			if err != nil {
+				return "", err
+			}
+			return formatPluginCommandResult(result), nil
+		})
+	}
 	model.updatePluginConfig = func(id, key string, value any) error {
 		plugins := w.pluginManager()
 		if plugins == nil {
@@ -196,17 +240,43 @@ func settingsPlugin(info plugin.Info) presentation.SettingsPlugin {
 		Permissions: info.Permissions,
 	}
 	for _, field := range info.Config {
-		converted := presentation.SettingsPluginField{
-			Key: field.Key, Type: field.Type, Title: field.Title, Description: field.Description,
-			Placeholder: field.Placeholder, Value: field.Value, Required: field.Required,
-			Min: field.Min, Max: field.Max,
+		pluginInfo.Config = append(pluginInfo.Config, settingsPluginField(field))
+	}
+	for _, command := range info.Commands {
+		converted := presentation.SettingsPluginCommand{ID: command.ID, Title: command.Title, Description: command.Description}
+		for _, input := range command.Inputs {
+			converted.Inputs = append(converted.Inputs, settingsPluginField(input))
 		}
-		for _, option := range field.Options {
-			converted.Options = append(converted.Options, presentation.SettingsPluginOption{Value: option.Value, Label: option.Label})
-		}
-		pluginInfo.Config = append(pluginInfo.Config, converted)
+		pluginInfo.Commands = append(pluginInfo.Commands, converted)
 	}
 	return pluginInfo
+}
+
+func settingsPluginField(field plugin.FieldInfo) presentation.SettingsPluginField {
+	converted := presentation.SettingsPluginField{
+		Key: field.Key, Type: field.Type, Title: field.Title, Description: field.Description,
+		Placeholder: field.Placeholder, Value: field.Value, Required: field.Required,
+		Min: field.Min, Max: field.Max,
+	}
+	for _, option := range field.Options {
+		converted.Options = append(converted.Options, presentation.SettingsPluginOption{Value: option.Value, Label: option.Label})
+	}
+	return converted
+}
+
+func formatPluginCommandResult(result pluginapi.CommandResult) string {
+	message := strings.TrimSpace(result.Message)
+	if len(result.Data) == 0 {
+		return message
+	}
+	data, err := json.MarshalIndent(result.Data, "", "  ")
+	if err != nil {
+		return message
+	}
+	if message == "" {
+		return string(data)
+	}
+	return message + "\n" + string(data)
 }
 
 func (w *settingsWiring) setAppearance(theme string) error {

@@ -134,6 +134,18 @@ func (m *settingsModel) applyCaptureLimit(field string, value any) error {
 }
 
 func (m *settingsModel) Apply(path string, value any) error {
+	if id, command, ok := presentation.ParsePluginCommandPath(path); ok {
+		input, _ := value.(map[string]any)
+		if m.runPluginCommand == nil {
+			return clipboardServiceDown()
+		}
+		result, err := m.runPluginCommand(id, command, input)
+		if err != nil {
+			return err
+		}
+		m.storePluginCommandResult(path, result)
+		return nil
+	}
 	if id, key, ok := presentation.ParsePluginConfigPath(path); ok {
 		return m.applyPluginConfig(id, key, value)
 	}

@@ -49,6 +49,15 @@ type SettingsPlugin struct {
 	Enabled     bool
 	Permissions []string
 	Config      []SettingsPluginField
+	Commands    []SettingsPluginCommand
+}
+
+// SettingsPluginCommand is one user-invocable plugin command.
+type SettingsPluginCommand struct {
+	ID          string
+	Title       string
+	Description string
+	Inputs      []SettingsPluginField
 }
 
 // SettingsPluginField describes one rendered plugin configuration field.
@@ -79,22 +88,36 @@ func PluginConfigPath(id, key string) string {
 	return "plugins." + id + ".config." + key
 }
 
-// ParsePluginConfigPath extracts the plugin id and config key from a path.
-func ParsePluginConfigPath(path string) (string, string, bool) {
-	if path[:min(len(path), len("plugins."))] != "plugins." {
+// PluginCommandPath is the settings change path for one plugin command.
+func PluginCommandPath(id, command string) string {
+	return "plugins." + id + ".command." + command
+}
+
+// ParsePluginCommandPath extracts the plugin id and command name from a path.
+func ParsePluginCommandPath(path string) (string, string, bool) {
+	return parsePluginActionPath(path, ".command.")
+}
+
+func parsePluginActionPath(path, marker string) (string, string, bool) {
+	if len(path) <= len("plugins.") || path[:len("plugins.")] != "plugins." {
 		return "", "", false
 	}
 	rest := path[len("plugins."):]
-	index := strings.Index(rest, ".config.")
+	index := strings.Index(rest, marker)
 	if index <= 0 {
 		return "", "", false
 	}
 	id := rest[:index]
-	key := rest[index+len(".config."):]
-	if key == "" || strings.ContainsAny(id, ". ") || strings.ContainsAny(key, ". ") {
+	name := rest[index+len(marker):]
+	if name == "" || strings.ContainsAny(id, ". ") || strings.ContainsAny(name, ". ") {
 		return "", "", false
 	}
-	return id, key, true
+	return id, name, true
+}
+
+// ParsePluginConfigPath extracts the plugin id and config key from a path.
+func ParsePluginConfigPath(path string) (string, string, bool) {
+	return parsePluginActionPath(path, ".config.")
 }
 
 // ParsePluginEnabledPath extracts the plugin id from an enabled-switch path.

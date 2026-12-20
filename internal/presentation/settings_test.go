@@ -28,3 +28,15 @@ func TestParsePluginConfigPath(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePluginCommandPath(t *testing.T) {
+	id, command, ok := ParsePluginCommandPath(PluginCommandPath("wechat-ime", "pair"))
+	if !ok || id != "wechat-ime" || command != "pair" {
+		t.Fatalf("ParsePluginCommandPath = %q, %q, %v", id, command, ok)
+	}
+	for _, path := range []string{"plugins.ocr.command.", "plugins..command.status", "plugins.ocr.command.a.b", "plugins.ocr.config.key"} {
+		if _, _, ok := ParsePluginCommandPath(path); ok {
+			t.Errorf("ParsePluginCommandPath(%q) accepted invalid path", path)
+		}
+	}
+}

@@ -330,7 +330,9 @@
     "success": "成功",
     "warning": "警告",
     "ocrFailed": "文字识别失败",
-    "ocrCopied": "已识别文字并复制到剪贴板"
+    "ocrCopied": "已识别文字并复制到剪贴板",
+    "pluginCommandDone": "命令已执行",
+    "pluginCommandFailed": "插件命令执行失败"
   },
   "openDataDir": {
     "failed": "打开数据目录失败"

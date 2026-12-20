@@ -26,6 +26,8 @@ const (
 	NoticeRevealFailed         = Key("notice.revealFailed")
 	NoticeImageSaveFailed      = Key("notice.imageSaveFailed")
 	NoticeOCRFailed            = Key("notice.ocrFailed")
+	NoticePluginCommandDone    = Key("notice.pluginCommandDone")
+	NoticePluginCommandFailed  = Key("notice.pluginCommandFailed")
 	NoticeOCRCopied            = Key("notice.ocrCopied")
 	NoticeNoteSaveFailed       = Key("notice.noteSaveFailed")
 	NoticeGroupMoveFailed      = Key("notice.groupMoveFailed")

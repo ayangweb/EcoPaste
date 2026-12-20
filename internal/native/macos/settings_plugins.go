@@ -17,6 +17,14 @@ type settingsPluginLabels struct {
 	permissions objc.ID
 }
 
+type settingsPluginCommandBinding struct {
+	view   *SettingsView
+	path   string
+	inputs map[string]func() any
+}
+
+var settingsPluginCommands = map[objc.ID]*settingsPluginCommandBinding{}
+
 func (v *SettingsView) buildPluginsPage() {
 	document := v.newPage("plugins")
 	empty := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(i18n.T(i18n.SettingsPluginsEmpty)))
@@ -78,7 +86,11 @@ func (v *SettingsView) addPluginCard(document objc.ID, top float64, plugin prese
 	document.Send(sel("addSubview:"), label)
 
 	cardTop := top + 24
-	rows := 4 + len(plugin.Config)
+	commandRows := 0
+	for _, command := range plugin.Commands {
+		commandRows += len(command.Inputs) + 1
+	}
+	rows := 4 + len(plugin.Config) + commandRows
 	height := float64(rows) * settingsRowHeight
 	addSettingsListCard(document, CGRect{
 		Origin: CGPoint{X: settingsContentX, Y: cardTop},
@@ -89,6 +101,16 @@ func (v *SettingsView) addPluginCard(document objc.ID, top float64, plugin prese
 	}
 	for index, config := range plugin.Config {
 		v.addPluginConfigRow(document, cardTop, 4+index, plugin.ID, config)
+	}
+	row := 4 + len(plugin.Config)
+	for _, command := range plugin.Commands {
+		getters := map[string]func() any{}
+		for _, input := range command.Inputs {
+			getters[input.Key] = v.addPluginCommandInputRow(document, cardTop, row, input)
+			row++
+		}
+		v.addPluginCommandRow(document, cardTop, row, plugin.ID, command, getters)
+		row++
 	}
 
 	description := plugin.Description
@@ -326,4 +348,77 @@ func pluginFieldString(value any) string {
 func pluginFieldBool(value any) bool {
 	typed, _ := value.(bool)
 	return typed
+}
+
+func (v *SettingsView) addPluginCommandInputRow(document objc.ID, cardTop float64, row int, input presentation.SettingsPluginField) func() any {
+	rowTop := settingsRowTop(cardTop, row)
+	width := settingsContentWidth - 2*settingsRowInset - pluginConfigControlWidth - 12
+	title := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(input.Title))
+	title.Send(sel("setFont:"), systemFont(13))
+	title.Send(sel("setLineBreakMode:"), int64(4))
+	title.Send(sel("setMaximumNumberOfLines:"), int64(1))
+	title.Send(sel("setFrame:"), CGRect{
+		Origin: CGPoint{X: settingsContentX + settingsRowInset, Y: rowTop + (settingsRowHeight-18)/2},
+		Size:   CGSize{Width: width, Height: 18},
+	})
+	document.Send(sel("addSubview:"), title)
+
+	controlX := settingsContentX + settingsContentWidth - settingsRowInset - pluginConfigControlWidth
+	var field *textInput
+	if input.Type == "password" {
+		field = newSecureTextInput(settingsControlHeight)
+	} else {
+		field = newTextInput(settingsControlHeight)
+	}
+	field.setFrame(controlX, rowTop+(settingsRowHeight-settingsControlHeight)/2, pluginConfigControlWidth, settingsControlHeight)
+	if input.Placeholder != "" {
+		field.setPlaceholder(input.Placeholder)
+	}
+	field.setStringValue(pluginFieldString(input.Value))
+	field.setAccessibilityLabel(input.Title)
+	field.control.Send(sel("setTag:"), int64(len(v.fields)+1))
+	document.Send(sel("addSubview:"), field.control)
+	field.control.Send(sel("release"))
+	v.commandInputs = append(v.commandInputs, field)
+	return func() any { return field.stringValue() }
+}
+
+func (v *SettingsView) addPluginCommandRow(document objc.ID, cardTop float64, row int, pluginID string, command presentation.SettingsPluginCommand, inputs map[string]func() any) {
+	rowTop := settingsRowTop(cardTop, row)
+	width := settingsContentWidth - 2*settingsRowInset - 120
+	titleY := rowTop + 7
+	if command.Description == "" {
+		titleY = rowTop + (settingsRowHeight-18)/2
+	}
+	title := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(command.Title))
+	title.Send(sel("setFont:"), systemFont(13))
+	title.Send(sel("setLineBreakMode:"), int64(4))
+	title.Send(sel("setMaximumNumberOfLines:"), int64(1))
+	title.Send(sel("setFrame:"), CGRect{
+		Origin: CGPoint{X: settingsContentX + settingsRowInset, Y: titleY},
+		Size:   CGSize{Width: width, Height: 18},
+	})
+	document.Send(sel("addSubview:"), title)
+	if command.Description != "" {
+		desc := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(command.Description))
+		desc.Send(sel("setFont:"), systemFont(11))
+		desc.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+		desc.Send(sel("setLineBreakMode:"), int64(4))
+		desc.Send(sel("setFrame:"), CGRect{
+			Origin: CGPoint{X: settingsContentX + settingsRowInset, Y: rowTop + 24},
+			Size:   CGSize{Width: width, Height: 14},
+		})
+		document.Send(sel("addSubview:"), desc)
+	}
+	button := v.addSettingsButton(document, 0, rowTop+(settingsRowHeight-settingsButtonHeight)/2, settingsButtonSpec{
+		Text:      command.Title,
+		Action:    "pluginCommandPressed:",
+		Variant:   settingsButtonOutline,
+		RightEdge: settingsContentX + settingsContentWidth - settingsRowInset,
+	})
+	settingsPluginCommands[button] = &settingsPluginCommandBinding{
+		view:   v,
+		path:   presentation.PluginCommandPath(pluginID, command.ID),
+		inputs: inputs,
+	}
 }
