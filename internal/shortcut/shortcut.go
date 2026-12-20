@@ -5,15 +5,12 @@
 package shortcut
 
 import (
-	"strconv"
 	"strings"
 )
 
 var modifiers = map[string]struct{}{
 	"command": {}, "control": {}, "alt": {}, "shift": {},
 }
-
-var captureModifiers = []string{"command", "control", "alt", "shift"}
 
 // IsModifier reports whether name is a supported modifier, case-insensitively.
 func IsModifier(name string) bool {
@@ -45,15 +42,13 @@ func IsStandaloneKey(key string) bool {
 }
 
 func functionKey(key string) bool {
-	if len(key) < 2 || key[0] != 'f' {
+	switch key {
+	case "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10",
+		"f11", "f12", "f13", "f14", "f15", "f16", "f17", "f18", "f19", "f20":
+		return true
+	default:
 		return false
 	}
-	for i := 1; i <= 20; i++ {
-		if key == "f"+strconv.Itoa(i) {
-			return true
-		}
-	}
-	return false
 }
 
 // Same reports whether two stored shortcut strings are equal apart from case
@@ -104,15 +99,31 @@ func (r *Recording) Modifiers() []string {
 // so modifiers can be pressed after the key and still form the same
 // combination.
 func (r *Recording) UpdateModifiers(held []string) {
-	next := make([]string, 0, len(held))
-	set := map[string]bool{}
+	var command, control, alt, shift bool
 	for _, name := range held {
-		set[strings.ToLower(name)] = true
-	}
-	for _, name := range captureModifiers {
-		if set[name] {
-			next = append(next, name)
+		switch strings.ToLower(name) {
+		case "command":
+			command = true
+		case "control":
+			control = true
+		case "alt":
+			alt = true
+		case "shift":
+			shift = true
 		}
+	}
+	next := make([]string, 0, 4)
+	if command {
+		next = append(next, "command")
+	}
+	if control {
+		next = append(next, "control")
+	}
+	if alt {
+		next = append(next, "alt")
+	}
+	if shift {
+		next = append(next, "shift")
 	}
 	r.modifiers = next
 }
@@ -178,12 +189,17 @@ func ModifiersReduced(before, after []string) bool {
 	if len(after) >= len(before) {
 		return false
 	}
-	set := map[string]bool{}
-	for _, name := range after {
-		set[name] = true
-	}
 	for _, name := range before {
-		if !set[name] {
+		if !containsName(after, name) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsName(names []string, target string) bool {
+	for _, name := range names {
+		if name == target {
 			return true
 		}
 	}
