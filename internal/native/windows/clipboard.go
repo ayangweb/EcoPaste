@@ -98,34 +98,46 @@ func open() error {
 	return fmt.Errorf("open clipboard: %w", last)
 }
 
-// ReadPasteboard snapshots every representation EcoPaste can store.
+// ReadPasteboard snapshots every representation EcoPaste can store. Only the
+// clipboard copy happens while the Win32 clipboard is open; decoding HTML and
+// images runs afterwards so other applications are not blocked by the work.
 func ReadPasteboard() (Reading, error) {
 	if err := open(); err != nil {
 		return Reading{}, err
 	}
-	defer closeClipboard.Call()
-
-	var out Reading
-	if text, ok := clipboardText(cfUnicodeText); ok {
-		out.Text = text
-	}
-	if format := htmlClipboardFormat(); format != 0 {
-		if raw, ok := clipboardBytes(format); ok {
-			out.HTML = extractHTMLFragment(raw)
+	var (
+		out                     Reading
+		htmlRaw, rtfRaw, dibRaw []byte
+		hasHTML, hasRTF, hasDIB bool
+	)
+	func() {
+		defer closeClipboard.Call()
+		if text, ok := clipboardText(cfUnicodeText); ok {
+			out.Text = text
 		}
-	}
-	if format := rtfClipboardFormat(); format != 0 {
-		if raw, ok := clipboardBytes(format); ok {
-			out.RTF = string(trimNUL(raw))
+		if format := htmlClipboardFormat(); format != 0 {
+			htmlRaw, hasHTML = clipboardBytes(format)
 		}
+		if format := rtfClipboardFormat(); format != 0 {
+			rtfRaw, hasRTF = clipboardBytes(format)
+		}
+		if raw, ok := clipboardBytes(cfDIBV5); ok {
+			dibRaw, hasDIB = raw, true
+		} else if raw, ok := clipboardBytes(cfDIB); ok {
+			dibRaw, hasDIB = raw, true
+		}
+		if handle, _, _ := getClipboardData.Call(cfHDrop); handle != 0 {
+			out.Files = readDropFiles(handle)
+		}
+	}()
+	if hasHTML {
+		out.HTML = extractHTMLFragment(htmlRaw)
 	}
-	if raw, ok := clipboardBytes(cfDIBV5); ok {
-		out.PNG, _ = dibToPNG(raw)
-	} else if raw, ok := clipboardBytes(cfDIB); ok {
-		out.PNG, _ = dibToPNG(raw)
+	if hasRTF {
+		out.RTF = string(trimNUL(rtfRaw))
 	}
-	if handle, _, _ := getClipboardData.Call(cfHDrop); handle != 0 {
-		out.Files = readDropFiles(handle)
+	if hasDIB {
+		out.PNG, _ = dibToPNG(dibRaw)
 	}
 	if out.Text == "" && out.HTML == "" && out.RTF == "" && len(out.PNG) == 0 && len(out.Files) == 0 {
 		return Reading{}, nil
