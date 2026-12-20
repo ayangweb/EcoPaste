@@ -25,24 +25,26 @@ import (
 )
 
 type windowsHistory struct {
-	db          *database.DB
-	store       *settings.Store
-	images      *storage.ImageStore
-	appIcons    *storage.AppIconStore
-	fileIcons   *windowsFileIconCache
-	runtime     *windowsClipboardRuntime
-	changed     <-chan struct{}
-	policy      *sourceapp.Policy
-	excluded    func(string) bool
-	pasteMu     sync.Mutex
-	pasteTarget string
-	drag        dragState
-	onPaste     func(context.Context) error
-	onHide      func()
-	openURL     func(string) error
-	openPath    func(string) error
-	revealPath  func(string) error
-	saveFile    func(context.Context, core.SaveOptions) (bool, error)
+	db             *database.DB
+	store          *settings.Store
+	images         *storage.ImageStore
+	appIcons       *storage.AppIconStore
+	fileIcons      *windowsFileIconCache
+	runtime        *windowsClipboardRuntime
+	changed        <-chan struct{}
+	policy         *sourceapp.Policy
+	excluded       func(string) bool
+	pasteMu        sync.Mutex
+	pasteTarget    string
+	drag           dragState
+	imageSizesOnce sync.Once
+	imageSizes     *fileImageSizeCache
+	onPaste        func(context.Context) error
+	onHide         func()
+	openURL        func(string) error
+	openPath       func(string) error
+	revealPath     func(string) error
+	saveFile       func(context.Context, core.SaveOptions) (bool, error)
 }
 
 func newPlatformRunner() (*runner, error) {

@@ -292,7 +292,7 @@ func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg sett
 			row.Files = append(row.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry, icons)))
 		}
 		if len(files) == 1 && len(entries) == 1 && entries[0].IsImage && entries[0].Exists {
-			if width, height, ok := storage.ImagePixelSize(entries[0].Path); ok {
+			if width, height, ok := h.cachedImageSize(entries[0].Path); ok {
 				row.ImageWidth = width
 				row.ImageHeight = height
 				row.ImagePath = entries[0].Path
@@ -404,7 +404,7 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 		}
 		preview.FileList = list
 		if len(entries) == 1 && entries[0].IsImage && entries[0].Exists {
-			if _, _, ok := storage.ImagePixelSize(entries[0].Path); ok {
+			if _, _, ok := h.cachedImageSize(entries[0].Path); ok {
 				preview.ImagePath = entries[0].Path
 			}
 		}
