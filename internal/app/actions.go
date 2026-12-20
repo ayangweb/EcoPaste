@@ -12,6 +12,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 )
 
 var (
@@ -121,7 +122,7 @@ func (m *historyModel) OCR(ctx context.Context, id string) error {
 // plugin provides the ocr capability.
 func recognizeImageText(ctx context.Context, runtime *clipboardRuntime, data []byte) (string, error) {
 	plugins := runtime.pluginManager()
-	if plugins == nil || !plugins.HasCapability("ocr") {
+	if plugins == nil || !plugins.HasCapability(pluginapi.CapabilityOCR) {
 		return "", i18n.Error(i18n.ErrorOCRUnavailable)
 	}
 	path, cleanup, err := writeOCRImage(data)
@@ -132,7 +133,7 @@ func recognizeImageText(ctx context.Context, runtime *clipboardRuntime, data []b
 	var result struct {
 		Text string `json:"text"`
 	}
-	if _, err := plugins.CallCapability(ctx, "ocr", "ocr.recognize",
+	if _, err := plugins.CallCapability(ctx, pluginapi.CapabilityOCR, pluginapi.MethodOCRRecognize,
 		map[string]any{"imagePath": path}, &result); err != nil {
 		return "", err
 	}

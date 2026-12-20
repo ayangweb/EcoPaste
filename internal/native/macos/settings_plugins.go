@@ -80,7 +80,7 @@ func pluginsStructureSignature(values presentation.SettingsValues) string {
 		}
 	}
 	for _, item := range values.PluginCatalog {
-		fmt.Fprintf(&b, "G|%s|%s|%s|%v|%s|%s|", item.ID, item.Name, item.Description, item.Installed, item.InstalledVersion, item.AvailableVersion)
+		fmt.Fprintf(&b, "G|%s|%s|%s|%v|%s|%s|%v|", item.ID, item.Name, item.Description, item.Installed, item.InstalledVersion, item.AvailableVersion, item.UpdateAvailable)
 	}
 	return b.String()
 }
@@ -146,9 +146,9 @@ func (v *SettingsView) applyPlugins(values presentation.SettingsValues) {
 }
 
 func (v *SettingsView) cleanupPluginControls() {
-	for _, field := range v.fields {
-		if field.tab != "plugins" || field.kind == "removed" {
-			continue
+	v.fields = slices.DeleteFunc(v.fields, func(field *settingsField) bool {
+		if field.tab != "plugins" {
+			return false
 		}
 		if field.control != 0 {
 			field.control.Send(sel("removeFromSuperview"))
@@ -163,7 +163,8 @@ func (v *SettingsView) cleanupPluginControls() {
 		}
 		field.control = 0
 		field.kind = "removed"
-	}
+		return true
+	})
 	for control, binding := range settingsPluginCommands {
 		if binding.view == v {
 			delete(settingsPluginCommands, control)
@@ -235,7 +236,7 @@ func (v *SettingsView) addPluginCatalogCard(document objc.ID, top float64, item 
 		if item.AvailableVersion != "" {
 			uninstallFrame := send[CGRect](uninstall, sel("frame"))
 			label := i18n.T(i18n.SettingsPluginsReinstall)
-			if item.AvailableVersion != item.InstalledVersion {
+			if item.UpdateAvailable {
 				label = i18n.T(i18n.SettingsPluginsUpdate)
 			}
 			v.addPluginActionButton(document, uninstallFrame.Origin.X-8, buttonY, label, item.ID, "install")

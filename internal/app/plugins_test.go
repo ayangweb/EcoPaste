@@ -330,3 +330,43 @@ func TestUninstallPropagatesDisableFailure(t *testing.T) {
 		t.Fatalf("plugin directory removed despite disable failure: %v", err)
 	}
 }
+
+func TestLocalPluginCatalogMarksUpdateAvailableOnlyForNewerVersions(t *testing.T) {
+	packages := filepath.Join(t.TempDir(), "packages")
+	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "binary-one")
+	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", packages)
+	rt, _, _ := testPluginRuntime(t)
+	ctx := context.Background()
+	if _, err := rt.installOfficialPlugin(ctx, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	catalog := rt.pluginCatalog()
+	if len(catalog) != 1 || catalog[0].UpdateAvailable {
+		t.Fatalf("fresh install marked update: %+v", catalog)
+	}
+
+	writeLocalTestPluginPackage(t, packages, "demo", "2.0.0", "binary-two")
+	catalog = rt.pluginCatalog()
+	if len(catalog) != 1 || !catalog[0].UpdateAvailable || catalog[0].InstalledVersion != "1.0.0" || catalog[0].AvailableVersion != "2.0.0" {
+		t.Fatalf("newer package not marked update: %+v", catalog)
+	}
+	if _, err := rt.installOfficialPlugin(ctx, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	catalog = rt.pluginCatalog()
+	if len(catalog) != 1 || catalog[0].UpdateAvailable || catalog[0].InstalledVersion != "2.0.0" {
+		t.Fatalf("updated install still marked update: %+v", catalog)
+	}
+
+	// A local package older than the installed plugin is a reinstall choice,
+	// not an update.
+	for _, suffix := range []string{".zip", ".zip.sha256"} {
+		if err := os.Remove(filepath.Join(packages, plugin.PackageArchiveName("demo", "2.0.0")) + strings.TrimPrefix(suffix, ".zip")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	catalog = rt.pluginCatalog()
+	if len(catalog) != 1 || catalog[0].UpdateAvailable || catalog[0].AvailableVersion != "1.0.0" || catalog[0].InstalledVersion != "2.0.0" {
+		t.Fatalf("downgrade package marked update: %+v", catalog)
+	}
+}

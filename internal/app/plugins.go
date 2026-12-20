@@ -92,6 +92,7 @@ func (r *clipboardRuntime) localPluginCatalog() []presentation.SettingsPluginCat
 			if info, ok := manager.Get(pkg.PluginID); ok {
 				item.Installed = true
 				item.InstalledVersion = info.Version
+				item.UpdateAvailable = pluginPackageNewer(pkg.Version, info.Version)
 			}
 		}
 		items = append(items, item)
@@ -171,11 +172,9 @@ func (r *clipboardRuntime) installOfficialPlugin(ctx context.Context, id string)
 	if manager != nil {
 		if info, ok := manager.Get(id); ok {
 			reinstalling = true
-			if installedVersion, err := plugin.ParseVersion(info.Version); err == nil {
-				if packageVersion, err := plugin.ParseVersion(selected.Version); err == nil && plugin.Compare(packageVersion, installedVersion) > 0 {
-					updating = true
-					reinstalling = false
-				}
+			if pluginPackageNewer(selected.Version, info.Version) {
+				updating = true
+				reinstalling = false
 			}
 		}
 	}
@@ -203,6 +202,21 @@ func (r *clipboardRuntime) installOfficialPlugin(ctx context.Context, id string)
 	default:
 		return i18n.Tf(i18n.PluginInstallDone, name, manifest.Version), nil
 	}
+}
+
+// pluginPackageNewer reports whether the local package version is a strict
+// semver upgrade over the installed version. Same-version reinstall and
+// downgrades are not treated as updates.
+func pluginPackageNewer(packageVersion, installedVersion string) bool {
+	parsedPackage, err := plugin.ParseVersion(packageVersion)
+	if err != nil {
+		return false
+	}
+	parsedInstalled, err := plugin.ParseVersion(installedVersion)
+	if err != nil {
+		return false
+	}
+	return plugin.Compare(parsedPackage, parsedInstalled) > 0
 }
 
 func (r *clipboardRuntime) uninstallOfficialPlugin(ctx context.Context, id string) (string, error) {

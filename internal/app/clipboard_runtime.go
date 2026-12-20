@@ -45,6 +45,7 @@ type clipboardRuntime struct {
 	dataMu sync.Mutex
 
 	backupOverwritePending atomic.Bool
+	ocrReadyPending        atomic.Bool
 }
 
 func (r *clipboardRuntime) setPluginManager(manager *plugin.Manager) {

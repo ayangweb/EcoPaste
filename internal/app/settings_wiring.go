@@ -203,7 +203,7 @@ func (w *settingsWiring) newModel() *settingsModel {
 				if err := plugins.UpdateConfig(ctx, id, map[string]any{key: value}); err != nil {
 					return err
 				}
-				if plugins.HasCapability("ocr") {
+				if plugins.HasCapability(pluginapi.CapabilityOCR) {
 					rt.triggerOCRBackfillWhenReady()
 				}
 				return nil

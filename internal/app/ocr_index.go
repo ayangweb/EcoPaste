@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 )
 
 const (
@@ -151,7 +152,7 @@ func (i *ocrIndexer) process(ctx context.Context, id string) {
 		return
 	}
 	plugins := runtime.pluginManager()
-	if plugins == nil || !plugins.HasCapability("ocr") {
+	if plugins == nil || !plugins.HasCapability(pluginapi.CapabilityOCR) {
 		return
 	}
 	item, err := runtime.db.FindByID(ctx, id)
@@ -219,10 +220,13 @@ func (r *clipboardRuntime) triggerOCRBackfillWhenReady() {
 	}
 	ready := func() bool {
 		plugins := r.pluginManager()
-		return plugins != nil && plugins.HasCapability("ocr")
+		return plugins != nil && plugins.HasCapability(pluginapi.CapabilityOCR)
 	}
 	if ready() {
 		r.ocr.TriggerBackfill()
+		return
+	}
+	if !r.ocrReadyPending.CompareAndSwap(false, true) {
 		return
 	}
 	ctx := r.ctx
@@ -230,6 +234,7 @@ func (r *clipboardRuntime) triggerOCRBackfillWhenReady() {
 		ctx = context.Background()
 	}
 	go func() {
+		defer r.ocrReadyPending.Store(false)
 		ticker := time.NewTicker(200 * time.Millisecond)
 		defer ticker.Stop()
 		deadline := time.NewTimer(15 * time.Second)

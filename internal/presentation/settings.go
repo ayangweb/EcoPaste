@@ -90,6 +90,7 @@ type SettingsPluginCatalogItem struct {
 	Installed        bool
 	InstalledVersion string
 	AvailableVersion string
+	UpdateAvailable  bool
 }
 
 // PluginEnabledPath is the settings change path for one plugin's enabled switch.
