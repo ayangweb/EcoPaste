@@ -226,9 +226,10 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 	defer rows.Close()
 
 	page := Page{Items: make([]Item, 0, min(limit, 128))}
+	state := newItemScanState()
 	for rows.Next() {
 		page.Items = append(page.Items, Item{})
-		if err := scanListItemInto(rows, &page.Items[len(page.Items)-1]); err != nil {
+		if err := state.scan(rows, &page.Items[len(page.Items)-1], true); err != nil {
 			return Page{}, fmt.Errorf("scan clipboard item: %w", err)
 		}
 	}
@@ -383,7 +384,7 @@ type scanner interface {
 
 func scanItem(row scanner) (*Item, error) {
 	item := new(Item)
-	if err := scanItemRow(row, item, false); err != nil {
+	if err := newItemScanState().scan(row, item, false); err != nil {
 		return nil, err
 	}
 	return item, nil
@@ -391,14 +392,10 @@ func scanItem(row scanner) (*Item, error) {
 
 func scanListItem(row scanner) (*Item, error) {
 	item := new(Item)
-	if err := scanItemRow(row, item, true); err != nil {
+	if err := newItemScanState().scan(row, item, true); err != nil {
 		return nil, err
 	}
 	return item, nil
-}
-
-func scanListItemInto(row scanner, item *Item) error {
-	return scanItemRow(row, item, true)
 }
 
 type itemScanValues struct {
@@ -409,52 +406,126 @@ type itemScanValues struct {
 	createdAt, updatedAt           string
 }
 
-func scanItemRow(row scanner, item *Item, withAppName bool) error {
-	var values itemScanValues
-	dest := [...]any{
-		&item.ID, &item.Kind, &values.subKind, &values.groupID, &values.sourceAppID, &item.Content,
-		&item.ContentHash, &values.searchText, &values.summary, &values.fileTypes, &values.size, &values.width,
-		&values.height, &item.UseCount, &item.IsFavorite, &item.IsPinned, &item.IsSensitive,
-		&values.note, &values.createdAt, &values.updatedAt,
-		&values.appName, &values.appIcon,
+// itemNullValues owns the copied nullable values for one scanned item so
+// pointers stay valid after the reusable scan buffers move to the next row.
+type itemNullValues struct {
+	subKind                        SubKind
+	groupID, sourceAppID           string
+	searchText, summary, fileTypes string
+	note, appName, appIcon         string
+	size, width, height            int64
+}
+
+// itemScanState keeps the Scan destination array and nullable scan buffers
+// reusable across rows of one query.
+type itemScanState struct {
+	values itemScanValues
+	dest   [22]any
+}
+
+func newItemScanState() *itemScanState {
+	state := &itemScanState{}
+	state.dest = [...]any{
+		nil, nil, &state.values.subKind, &state.values.groupID, &state.values.sourceAppID, nil,
+		nil, &state.values.searchText, &state.values.summary, &state.values.fileTypes, &state.values.size, &state.values.width,
+		&state.values.height, nil, nil, nil, nil,
+		&state.values.note, &state.values.createdAt, &state.values.updatedAt,
+		&state.values.appName, &state.values.appIcon,
 	}
-	columnCount := len(dest) - 2
+	return state
+}
+
+func (s *itemScanState) scan(row scanner, item *Item, withAppName bool) error {
+	s.dest[0] = &item.ID
+	s.dest[1] = &item.Kind
+	s.dest[5] = &item.Content
+	s.dest[6] = &item.ContentHash
+	s.dest[13] = &item.UseCount
+	s.dest[14] = &item.IsFavorite
+	s.dest[15] = &item.IsPinned
+	s.dest[16] = &item.IsSensitive
+	columnCount := len(s.dest) - 2
 	if withAppName {
-		columnCount = len(dest)
+		columnCount = len(s.dest)
 	}
-	if err := row.Scan(dest[:columnCount]...); err != nil {
+	if err := row.Scan(s.dest[:columnCount]...); err != nil {
 		return err
 	}
-	if values.subKind.Valid {
-		value := SubKind(values.subKind.String)
-		item.SubKind = &value
-	}
-	item.GroupID = nullable(&values.groupID)
-	item.SourceAppID = nullable(&values.sourceAppID)
-	item.SearchText = nullable(&values.searchText)
-	item.Summary = nullable(&values.summary)
-	item.FileTypes = nullable(&values.fileTypes)
-	item.Note = nullable(&values.note)
-	item.SourceAppName = nullable(&values.appName)
-	item.SourceAppIcon = nullable(&values.appIcon)
-	item.Size = nullableInt(&values.size)
-	item.Width = nullableInt(&values.width)
-	item.Height = nullableInt(&values.height)
-	item.CreatedAt = parseTime(values.createdAt)
-	item.UpdatedAt = parseTime(values.updatedAt)
+	s.values.assign(item, withAppName)
 	return nil
 }
 
-func nullable(v *sql.NullString) *string {
-	if !v.Valid {
-		return nil
+func ensureNullValues(box **itemNullValues) *itemNullValues {
+	if *box == nil {
+		*box = new(itemNullValues)
 	}
-	return &v.String
+	return *box
 }
 
-func nullableInt(v *sql.NullInt64) *int64 {
-	if !v.Valid {
-		return nil
+func (v *itemScanValues) assign(item *Item, withAppName bool) {
+	var box *itemNullValues
+	if v.subKind.Valid {
+		storage := ensureNullValues(&box)
+		storage.subKind = SubKind(v.subKind.String)
+		item.SubKind = &storage.subKind
 	}
-	return &v.Int64
+	if v.groupID.Valid {
+		storage := ensureNullValues(&box)
+		storage.groupID = v.groupID.String
+		item.GroupID = &storage.groupID
+	}
+	if v.sourceAppID.Valid {
+		storage := ensureNullValues(&box)
+		storage.sourceAppID = v.sourceAppID.String
+		item.SourceAppID = &storage.sourceAppID
+	}
+	if v.searchText.Valid {
+		storage := ensureNullValues(&box)
+		storage.searchText = v.searchText.String
+		item.SearchText = &storage.searchText
+	}
+	if v.summary.Valid {
+		storage := ensureNullValues(&box)
+		storage.summary = v.summary.String
+		item.Summary = &storage.summary
+	}
+	if v.fileTypes.Valid {
+		storage := ensureNullValues(&box)
+		storage.fileTypes = v.fileTypes.String
+		item.FileTypes = &storage.fileTypes
+	}
+	if v.note.Valid {
+		storage := ensureNullValues(&box)
+		storage.note = v.note.String
+		item.Note = &storage.note
+	}
+	if withAppName {
+		if v.appName.Valid {
+			storage := ensureNullValues(&box)
+			storage.appName = v.appName.String
+			item.SourceAppName = &storage.appName
+		}
+		if v.appIcon.Valid {
+			storage := ensureNullValues(&box)
+			storage.appIcon = v.appIcon.String
+			item.SourceAppIcon = &storage.appIcon
+		}
+	}
+	if v.size.Valid {
+		storage := ensureNullValues(&box)
+		storage.size = v.size.Int64
+		item.Size = &storage.size
+	}
+	if v.width.Valid {
+		storage := ensureNullValues(&box)
+		storage.width = v.width.Int64
+		item.Width = &storage.width
+	}
+	if v.height.Valid {
+		storage := ensureNullValues(&box)
+		storage.height = v.height.Int64
+		item.Height = &storage.height
+	}
+	item.CreatedAt = parseTime(v.createdAt)
+	item.UpdatedAt = parseTime(v.updatedAt)
 }
