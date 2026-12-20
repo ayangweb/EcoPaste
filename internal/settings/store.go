@@ -99,6 +99,9 @@ func (s *Store) Update(patch map[string]any) (Settings, error) {
 	if err := validate(merged); err != nil {
 		return Settings{}, err
 	}
+	if merged == s.current {
+		return s.current, nil
+	}
 	if err := s.write(merged); err != nil {
 		return Settings{}, err
 	}
