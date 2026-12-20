@@ -21,6 +21,8 @@ if not entry or entry.startswith("/") or ".." in entry.split("/"):
 print(entry)
 PY
 )" || { echo "plugin $id has no valid entry for $goos/$goarch" >&2; exit 1; }
+mkdir -p "$outdir"
+outdir="$(cd "$outdir" && pwd)"
 target="$outdir/$entry"
 mkdir -p "$(dirname "$target")"
 if [ "$id" = "wechat-ime" ] && [ "$goos" = "darwin" ]; then
