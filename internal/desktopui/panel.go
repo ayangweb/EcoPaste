@@ -488,13 +488,16 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			panelDialogs(cx, state),
 		},
 	}
+	// Each panel window is a transparent surface sized exactly to its rounded
+	// card, and Windows draws no system shadow around a transparent panel.
+	// NSGo clips view box shadows to the window rectangle, so an outer shadow
+	// on the card would only show through the corner gaps between the rounded
+	// card and the rectangular window bounds as dark right-angle wedges. The
+	// card keeps its rounded fill and border without a clipped outer shadow.
 	surfaceStyle := ui.Themed(cx, func() core.Style {
 		return core.Style{
 			Background:  panelCardSurface(colors.Now(), cx.Dark()),
 			BorderColor: colors.Border(),
-			Shadows: []core.BoxShadow{
-				ui.Shadow(0, 12, 32, -8, ui.Alpha(0x000000, 0.34)),
-			},
 		}
 	})
 	surface := core.View{
@@ -546,14 +549,13 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 func panelCapsuleRoot(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
 	fadeStyle := state.capsuleFadeStyleFor(cx)
+	// The capsule window is the same size-to-content transparent panel as the
+	// main card; it draws no outer shadow for the same clipped-corner reason.
 	railStyle := ui.Themed(cx, func() core.Style {
 		p := colors.Now()
 		return core.Style{
 			Background:  panelCapsuleRailSurface(p, cx.Dark()),
 			BorderColor: p.Border,
-			Shadows: []core.BoxShadow{
-				ui.Shadow(0, 4, 14, -2, ui.Alpha(0x000000, 0.22)),
-			},
 		}
 	})
 	return core.View{

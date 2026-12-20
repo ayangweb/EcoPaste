@@ -237,3 +237,36 @@ func TestPanelCapsuleRailMatchesMacOSGeometry(t *testing.T) {
 		t.Fatalf("group dot size = %v x %v, want %d square", dot.Frame.Size.Width, dot.Frame.Size.Height, panelCapsuleLeadingDot)
 	}
 }
+
+// TestPanelWindowsDrawNoClippedOuterShadow guards the root cause of the dark
+// right-angle corner shadows: both panel windows are transparent surfaces
+// sized exactly to their rounded cards, so an outer box shadow on either
+// surface is clipped to the rectangular window bounds and only shows in the
+// corner gaps. Both surfaces keep their rounded shape and border instead.
+func TestPanelWindowsDrawNoClippedOuterShadow(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},
+	}
+	app := startPanel(t, Model{History: history})
+	for _, tc := range []struct {
+		id     string
+		radius core.Points
+	}{
+		{"panel-surface", panelCardRadius},
+		{"panel-capsule-rail", panelCapsuleSurfaceRadius},
+	} {
+		view := app.WaitFor("id:"+tc.id, 2*time.Second)
+		if view.Style.Effects != nil && len(view.Style.Effects.Shadows) > 0 {
+			t.Fatalf("%s shadows = %+v, want none: the window clips outer shadows into corner wedges", tc.id, view.Style.Effects.Shadows)
+		}
+		if view.Style.ShadowColor != 0 || view.Style.ShadowRadius != 0 {
+			t.Fatalf("%s legacy shadow = %#x radius %v, want none", tc.id, uint32(view.Style.ShadowColor), view.Style.ShadowRadius)
+		}
+		if view.Style.CornerRadius != tc.radius {
+			t.Fatalf("%s corner radius = %v, want %v", tc.id, view.Style.CornerRadius, tc.radius)
+		}
+		if view.Style.BorderWidth != panelSurfaceBorder {
+			t.Fatalf("%s border width = %v, want %d", tc.id, view.Style.BorderWidth, panelSurfaceBorder)
+		}
+	}
+}
