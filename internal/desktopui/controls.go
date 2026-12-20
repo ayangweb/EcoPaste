@@ -102,7 +102,7 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 }
 
 func panelIconNode(cx *core.Scope, spec iconButtonSpec, colors ui.Colors) core.Node {
-	tint := func() core.Color { return iconButtonColor(colors, spec) }
+	tint := func() core.Color { return iconButtonColor(colors, cx.Dark(), spec) }
 	return hintedIcon(spec.hintHeld, spec.keyHint, "key-hint-"+spec.testID, func() core.Node {
 		if spec.staticIcon {
 			return ui.Icon(spec.icon, panelToolbarIconSize, tint)
@@ -137,20 +137,20 @@ func panelMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 		StyleFunc: buttonStyle,
 		Children: []core.Node{hintedIcon(spec.hintHeld, spec.keyHint, "key-hint-"+spec.testID, func() core.Node {
 			return ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
-				return iconButtonColor(colors, spec)
+				return iconButtonColor(colors, cx.Dark(), spec)
 			})
 		})},
 	}
 }
 
-func iconButtonColor(colors ui.Colors, spec iconButtonSpec) core.Color {
+func iconButtonColor(colors ui.Colors, dark bool, spec iconButtonSpec) core.Color {
 	if spec.tint != nil {
 		return spec.tint()
 	}
 	if spec.selected != nil && spec.selected() {
 		return colors.Accent()
 	}
-	return colors.Muted()
+	return panelSecondaryInk(colors.Now(), dark)
 }
 
 type pillVariant uint8
@@ -274,37 +274,43 @@ type segmentButtonSpec struct {
 
 // panelCapsuleLabelAlpha is the label opacity of an unselected capsule,
 // matching macOS panelNavLabelAlpha.
-const panelCapsuleLabelAlpha = 0.66
+const (
+	panelCapsuleLabelAlpha   = 0.66
+	panelCapsuleSelectedRest = 0.62
+	panelCapsuleSelectedDark = 0.18
+	panelCapsuleHoverRest    = 0.30
+	panelCapsuleHoverDark    = 0.08
+)
 
 // capsuleTokens mirrors macOS drawNavCapsule: unselected capsules stay clear
-// until hover, selected ones take a white lift over the dark glass and full
-// ink while unselected labels keep 66% alpha. The light NSGo surface is pure
-// white instead of frosted glass, so light fills use the text tint to remain
-// visible.
+// until a 30% (light) or 8% (dark) white hover, selected ones take a 62% light
+// or 18% dark white lift, and unselected labels keep 66% alpha. In light the
+// unselected ink is pure black at 66%, as NSColor.colorWithAlphaComponent
+// replaces alpha on labelColor.
 type capsuleTokens struct {
 	rest, hover, ink core.Color
 }
 
 func capsuleTokensFor(text core.Color, selected, dark bool) capsuleTokens {
-	if dark {
-		if selected {
-			fill := ui.Alpha(core.RGB(0xFFFFFF), 0.18)
-			return capsuleTokens{rest: fill, hover: fill, ink: text}
+	white := core.RGB(0xFFFFFF)
+	if selected {
+		fill := ui.Alpha(white, panelCapsuleSelectedRest)
+		if dark {
+			fill = ui.Alpha(white, panelCapsuleSelectedDark)
 		}
+		return capsuleTokens{rest: fill, hover: fill, ink: text}
+	}
+	if dark {
 		return capsuleTokens{
-			rest:  ui.Alpha(core.RGB(0xFFFFFF), 0),
-			hover: ui.Alpha(core.RGB(0xFFFFFF), 0.08),
+			rest:  ui.Alpha(white, 0),
+			hover: ui.Alpha(white, panelCapsuleHoverDark),
 			ink:   ui.Alpha(text, panelCapsuleLabelAlpha),
 		}
 	}
-	if selected {
-		fill := ui.Alpha(text, 0.10)
-		return capsuleTokens{rest: fill, hover: fill, ink: text}
-	}
 	return capsuleTokens{
-		rest:  ui.Alpha(text, 0),
-		hover: ui.Alpha(text, 0.07),
-		ink:   ui.Alpha(text, panelCapsuleLabelAlpha),
+		rest:  ui.Alpha(white, 0),
+		hover: ui.Alpha(white, panelCapsuleHoverRest),
+		ink:   ui.Alpha(core.RGB(0x000000), panelCapsuleLabelAlpha),
 	}
 }
 
@@ -312,7 +318,8 @@ func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
 	selected := func() bool { return spec.selected != nil && spec.selected() }
 	tokens := ui.Themed(cx, func() capsuleTokens {
-		return capsuleTokensFor(colors.Text(), selected(), cx.Dark())
+		dark := cx.Dark()
+		return capsuleTokensFor(panelLabelInk(colors.Now(), dark), selected(), dark)
 	})
 	buttonStyle := ui.Themed(cx, func() core.Style {
 		tokens := tokens()
@@ -351,7 +358,7 @@ func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 			core.Text{
 				ContentFunc: spec.text,
 				MaxLines:    1,
-				Style:       core.Style{FontSize: 13, FontWeight: ui.Medium},
+				Style:       core.Style{FontSize: 13, FontWeight: ui.Regular},
 				StyleFunc: ui.Themed(cx, func() core.Style {
 					return core.Style{Color: ink()}
 				}),

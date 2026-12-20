@@ -15,11 +15,13 @@ func TestPanelGlassSurfaceLiftMatchesMacOS(t *testing.T) {
 	theme := core.DefaultTheme()
 	light := ui.Palette{Surface: theme.Light.Surface, Text: theme.Light.Text}
 	dark := ui.Palette{Surface: theme.Dark.Surface, Text: theme.Dark.Text}
-	if got := panelCardSurface(light, false); got != light.Surface {
-		t.Fatalf("light card surface = %v, want white NSGo surface", got)
+	if got := panelCardSurface(light, false); got == light.Surface {
+		t.Fatalf("light card surface = %v, want the tinted macOS glass surface, not pure white", got)
+	} else if want := panelLightGlassSurface(light, 0.14); got != want {
+		t.Fatalf("light card surface = %v, want macOS glass lift %v", got, want)
 	}
-	if got := panelCapsuleRailSurface(light, false); got != ui.Mix(light.Surface, light.Text, 0.045) {
-		t.Fatalf("light rail surface = %v, want 4.5%% text tint", got)
+	if got, want := panelCapsuleRailSurface(light, false), panelLightGlassSurface(light, 0.10); got != want {
+		t.Fatalf("light rail surface = %v, want 10%% cool tint %v", got, want)
 	}
 	if got, want := panelCardSurface(dark, true), panelDarkGlassSurface(dark, 0.15); got != want {
 		t.Fatalf("dark card surface = %v, want macOS glass lift %v", got, want)

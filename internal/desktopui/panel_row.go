@@ -12,19 +12,22 @@ import (
 )
 
 // Row geometry follows the macOS history table: the card is inset from the
-// list edge, the 30pt source icon sits in a fixed leading column, and the
+// list edge, the source icon sits in a fixed 30pt leading column, and the
 // content column keeps the metadata line below the title, preview, image or
-// file rows.
+// file rows. macOS app icons carry transparent padding in their artwork
+// (about 25-26pt visible in the 30pt column), while Windows extracts full-bleed
+// icons, so the icon is drawn at 25pt centered in the 30pt column.
 const (
-	historyRowLeadingInset  = 5
-	historyRowTrailingInset = 16
-	historyRowIconGap       = 11
-	historyRowIconSize      = 30
-	historyRowContentGap    = 6
-	historyRowTextGap       = 2
-	historyRowImageRadius   = 8
-	historyRowMinHeight     = 52
-	historyRowRadius        = 10
+	historyRowLeadingInset   = 5
+	historyRowTrailingInset  = 16
+	historyRowIconGap        = 11
+	historyRowIconSize       = 30
+	historyRowSourceIconSize = 25
+	historyRowContentGap     = 6
+	historyRowTextGap        = 2
+	historyRowImageRadius    = 8
+	historyRowMinHeight      = 48
+	historyRowRadius         = 10
 
 	defaultTextMaxLines   = 3
 	defaultImageMaxHeight = 64
@@ -75,9 +78,9 @@ const (
 	historyRowInkMissingFile
 )
 
-func historyRowInkColor(colors ui.Colors, selected bool, kind historyRowInkKind) core.Color {
+func historyRowInkColor(p ui.Palette, dark, selected bool, kind historyRowInkKind) core.Color {
 	if selected {
-		base := colors.OnAccent()
+		base := p.OnAccent
 		switch kind {
 		case historyRowInkPreview:
 			return ui.Alpha(base, 0.9)
@@ -89,11 +92,11 @@ func historyRowInkColor(colors ui.Colors, selected bool, kind historyRowInkKind)
 	}
 	switch kind {
 	case historyRowInkPreview, historyRowInkMissingFile:
-		return colors.Muted()
+		return panelSecondaryInk(p, dark)
 	case historyRowInkDetail:
-		return colors.Faint()
+		return panelTertiaryInk(p, dark)
 	default:
-		return colors.Text()
+		return panelLabelInk(p, dark)
 	}
 }
 
@@ -103,7 +106,7 @@ func historyRowInkStyle(cx *core.Scope, state *panelState, id string, kind histo
 	colors := ui.ColorsOf(cx)
 	return func() core.Style {
 		selected := state.selectedID.Get() == id
-		return core.Style{Color: historyRowInkColor(colors, selected, kind)}
+		return core.Style{Color: historyRowInkColor(colors.Now(), cx.Dark(), selected, kind)}
 	}
 }
 
@@ -218,13 +221,20 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 		Children: []core.Node{kubai.Icon{
 			Symbol: kindSymbol(item.Kind, item.SubKind)(),
 			Size:   18,
-			Color:  colors.Muted(),
+			Color:  panelSecondaryInk(colors.Now(), cx.Dark()),
 		}},
 	}
 	if item.SourceIconPath == "" {
 		source = fallback
 	} else {
-		source = bareImage(cx, core.ImageSource{URI: fileURI(item.SourceIconPath)}, historyRowIconSize, fallback, "history-source-icon-"+item.ID)
+		icon := bareImage(cx, core.ImageSource{URI: fileURI(item.SourceIconPath)}, historyRowSourceIconSize, fallback, "history-source-icon-"+item.ID)
+		source = core.View{
+			Style: core.Style{
+				Width: core.Pt(historyRowIconSize), Height: core.Pt(historyRowIconSize),
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
+			},
+			Children: []core.Node{icon},
+		}
 	}
 	badgeTestID := "history-key-hint-" + item.ID
 	return core.Show{
@@ -296,7 +306,7 @@ func historyRowContent(cx *core.Scope, state *panelState, item presentation.Hist
 }
 
 func historyRowTitleStyle(kind string) core.Style {
-	weight := ui.Semibold
+	weight := ui.Medium
 	if kind == "text" {
 		weight = ui.Regular
 	}

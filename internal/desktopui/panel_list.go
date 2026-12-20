@@ -18,9 +18,11 @@ const (
 	historyListPaddingX = 10
 	historyListGap      = 10
 
-	// historyRowVerticalPadding is the card's vertical inset inside the list
-	// cell; reveal measurements add it around the row content.
-	historyRowVerticalPadding = 8
+	// historyRowVerticalPadding is the visible card's vertical padding: macOS
+	// pads each cell by 8pt and draws the card 2pt inset on both sides, leaving
+	// 6pt around the content inside the visible card. Reveal measurements add it
+	// around the row content.
+	historyRowVerticalPadding = 6
 
 	// historyRowSelectionLightHex and historyRowSelectionDarkHex are the
 	// default sRGB values of macOS NSColor.selectedContentBackgroundColor.
@@ -59,14 +61,16 @@ func panelEmptyOverlay(cx *core.Scope, state *panelState) core.Node {
 }
 
 // historyRowStyle mirrors macOS drawHistoryRowCard: every row sits on a
-// barely-there card fill that lifts on hover, and the selected row takes the
-// emphasized selection fill with the alternate selection ink.
+// translucent white card fill (24% light / 6% dark) that lifts on hover
+// (44% / 12%), and the selected row takes the emphasized selection fill with
+// the alternate selection ink.
 func historyRowStyle(p ui.Palette, dark bool) core.Style {
-	idle := ui.Alpha(p.Text, 0.04)
-	hover := ui.Alpha(p.Text, 0.09)
+	white := core.RGB(0xFFFFFF)
+	idle := ui.Alpha(white, 0.24)
+	hover := ui.Alpha(white, 0.44)
 	if dark {
-		idle = ui.Alpha(p.Text, 0.06)
-		hover = ui.Alpha(p.Text, 0.12)
+		idle = ui.Alpha(white, 0.06)
+		hover = ui.Alpha(white, 0.12)
 	}
 	return core.Style{
 		MinHeight: core.Pt(historyRowMinHeight),
@@ -133,7 +137,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			}
 			return rows[i].ID
 		},
-		EstimatedSize: 62,
+		EstimatedSize: 58,
 		Gap:           historyListGap,
 		Selection:     state.selected,
 		Ref:           state.listRef,
@@ -184,7 +188,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 		},
 		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
 		ListStyle: core.Style{
-			Padding: core.Edges{Left: historyListPaddingX, Right: historyListPaddingX, Top: 4, Bottom: 8},
+			Padding: core.Edges{Left: historyListPaddingX, Right: historyListPaddingX, Top: 5, Bottom: 8},
 		},
 		RowStyleFunc: rowStyle,
 	}
@@ -203,6 +207,9 @@ func panelEmptyState(cx *core.Scope, state *panelState) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		i18n.Watch(cx)
 		colors := ui.ColorsOf(cx)
+		dark := cx.Dark()
+		titleInk := panelSecondaryInk(colors.Now(), dark)
+		detailInk := panelTertiaryInk(colors.Now(), dark)
 		icon := kubai.Clipboard
 		title := i18n.T(i18n.PanelEmpty)
 		detail := i18n.T(i18n.PanelEmptyDetail)
@@ -250,7 +257,7 @@ func panelEmptyState(cx *core.Scope, state *panelState) core.Node {
 			core.Text{
 				Content: title,
 				Style: core.Style{
-					FontSize: 13, LineHeight: 17, Color: colors.Muted(), TextAlign: core.TextAlignCenter,
+					FontSize: 13, LineHeight: 17, Color: titleInk, TextAlign: core.TextAlignCenter,
 					Margin: core.Edges{Top: 4},
 				},
 				MaxLines: 2,
@@ -260,7 +267,7 @@ func panelEmptyState(cx *core.Scope, state *panelState) core.Node {
 			children = append(children, core.Text{
 				Content:  detail,
 				MaxLines: 3,
-				Style:    core.Style{FontSize: 11, LineHeight: 15, Color: colors.Faint(), TextAlign: core.TextAlignCenter},
+				Style:    core.Style{FontSize: 11, LineHeight: 15, Color: detailInk, TextAlign: core.TextAlignCenter},
 			})
 		}
 		return core.View{

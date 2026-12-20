@@ -7,31 +7,37 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
-// panelCardSurface and panelCapsuleRailSurface approximate the macOS two
-// panels' dark frosted-glass lift over the opaque NSGo surface; light keeps
-// the white card and a faintly tinted rail.
+// panelCardSurface and panelCapsuleRailSurface approximate the macOS frosted
+// glass surfaces: dark lifts the opaque NSGo surface with a faint blue tint,
+// light uses the measured cool gray glass card (#DFE3E7) and a slightly lighter
+// capsule rail (#E8EBEE).
 func panelCardSurface(p ui.Palette, dark bool) core.Color {
 	if dark {
 		return panelDarkGlassSurface(p, 0.15)
 	}
-	return p.Surface
+	return panelLightGlassSurface(p, 0.14)
 }
 
 func panelCapsuleRailSurface(p ui.Palette, dark bool) core.Color {
 	if dark {
 		return panelDarkGlassSurface(p, 0.22)
 	}
-	return ui.Mix(p.Surface, p.Text, 0.045)
+	return panelLightGlassSurface(p, 0.10)
 }
 
 const (
-	panelDarkGlassTintHex = 0x5A7BA6
-	panelDarkGlassTintMix = 0.06
+	panelDarkGlassTintHex  = 0x5A7BA6
+	panelDarkGlassTintMix  = 0.06
+	panelLightGlassTintHex = 0x1A3652
 )
 
 func panelDarkGlassSurface(p ui.Palette, lift float32) core.Color {
 	lifted := ui.Mix(p.Surface, p.Text, lift)
 	return ui.Mix(lifted, core.RGB(panelDarkGlassTintHex), panelDarkGlassTintMix)
+}
+
+func panelLightGlassSurface(p ui.Palette, lift float32) core.Color {
+	return ui.Mix(p.Surface, core.RGB(panelLightGlassTintHex), lift)
 }
 
 func panelCapsules(cx *core.Scope, state *panelState) core.Node {
@@ -55,7 +61,7 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 		Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn},
 		Children: []core.Node{
 			segmentedButton(cx, segmentButtonSpec{
-				dot:      func() core.Color { return colors.Faint() },
+				dot:      func() core.Color { return panelTertiaryInk(colors.Now(), cx.Dark()) },
 				text:     allLabel,
 				testID:   "capsule-all",
 				selected: func() bool { return !state.favoriteOnly.Get() && state.groupID.Get() == "" },
@@ -104,7 +110,9 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	// panel surface, with no rim or glyph, and places the toolbar icons to
 	// its right with a 10pt gap before the first icon.
 	search := core.View{
-		Style: core.Style{Position: core.Relative, FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(26)},
+		// 2pt header gap + 8pt margin gives the macOS 10pt gap between the
+		// search field and the first toolbar icon.
+		Style: core.Style{Position: core.Relative, FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(26), Margin: core.Edges{Right: 8}},
 		Children: []core.Node{
 			ui.Input{
 				Value:       func() string { return state.query.Get() },
@@ -122,6 +130,14 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 					BorderColor: transparent,
 					Hover:       &core.Style{BorderColor: transparent},
 				},
+				StyleFunc: func() core.Style {
+					p := colors.Now()
+					dark := cx.Dark()
+					return core.Style{
+						Color:            panelLabelInk(p, dark),
+						PlaceholderColor: panelSecondaryInk(p, dark),
+					}
+				},
 			},
 			core.Show{
 				When: func() bool { return state.query.Get() != "" },
@@ -133,7 +149,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 							label:   func() string { return i18n.T(i18n.CommonCancel) },
 							testID:  "history-search-clear",
 							size:    24,
-							tint:    func() core.Color { return colors.Muted() },
+							tint:    func() core.Color { return panelSecondaryInk(colors.Now(), cx.Dark()) },
 							onPress: func() { state.setQuery("") },
 						})},
 					}
@@ -166,7 +182,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 			icon:     iconFilter,
 			size:     panelHeaderIconSize,
 			selected: filterActive,
-			tint:     func() core.Color { return filterIconColor(colors, filterActive()) },
+			tint:     func() core.Color { return filterIconColor(colors, cx.Dark(), filterActive()) },
 		}),
 		Placement: core.PlaceBottom,
 		Align:     core.AlignEnd,
@@ -233,7 +249,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		Style: core.Style{
 			Direction:  core.Row,
 			AlignItems: core.AlignCenter,
-			Padding:    core.Edges{Left: 13, Right: 10, Top: 9, Bottom: 4},
+			Padding:    core.Edges{Left: 13, Right: 8.5, Top: 8.5, Bottom: 4.5},
 			Gap:        2,
 			FlexShrink: core.NoShrink,
 		},
@@ -248,11 +264,11 @@ func filterName(value string) string {
 	return value
 }
 
-func filterIconColor(colors ui.Colors, active bool) core.Color {
+func filterIconColor(colors ui.Colors, dark, active bool) core.Color {
 	if active {
 		return colors.Accent()
 	}
-	return colors.Muted()
+	return panelSecondaryInk(colors.Now(), dark)
 }
 
 func pinLabel(pinned bool) string {

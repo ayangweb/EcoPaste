@@ -8,6 +8,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 )
 
 func TestPanelEmptyStateMatchesMacOS(t *testing.T) {
@@ -21,13 +22,14 @@ func TestPanelEmptyStateMatchesMacOS(t *testing.T) {
 	}
 
 	theme := core.DefaultTheme()
+	lightPalette := ui.Palette{Text: theme.Light.Text}
 	title := app.WaitFor("text:"+i18n.T(i18n.PanelEmpty), 2*time.Second)
-	if title.TextStyle.Font.Size != 13 || title.TextStyle.LineHeight != 17 || title.TextStyle.Color != theme.Light.TextMuted {
-		t.Fatalf("empty title style = %+v, want 13/17 secondary ink", title.TextStyle)
+	if got, want := title.TextStyle.Color, panelSecondaryInk(lightPalette, false); title.TextStyle.Font.Size != 13 || title.TextStyle.LineHeight != 17 || got != want {
+		t.Fatalf("empty title style = %+v, want 13/17 secondary ink %v", title.TextStyle, want)
 	}
 	detail := app.WaitFor("text:"+i18n.T(i18n.PanelEmptyDetail), 2*time.Second)
-	if detail.TextStyle.Font.Size != 11 || detail.TextStyle.LineHeight != 15 || detail.TextStyle.Color != theme.Light.Colors["faint"] {
-		t.Fatalf("empty detail style = %+v, want 11/15 tertiary ink", detail.TextStyle)
+	if got, want := detail.TextStyle.Color, panelTertiaryInk(lightPalette, false); detail.TextStyle.Font.Size != 11 || detail.TextStyle.LineHeight != 15 || got != want {
+		t.Fatalf("empty detail style = %+v, want 11/15 tertiary ink %v", detail.TextStyle, want)
 	}
 
 	if gap := title.Frame.Origin.Y - (icon.Frame.Origin.Y + icon.Frame.Size.Height); math.Abs(float64(gap-8)) > 1 {

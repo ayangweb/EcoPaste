@@ -10,6 +10,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 )
 
 type footerBlockingHistory struct {
@@ -40,15 +41,18 @@ func TestPanelFooterUsesLoadingAndZeroCountCopy(t *testing.T) {
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	<-history.start
 
+	theme := core.DefaultTheme()
+	lightPalette := ui.Palette{Text: theme.Light.Text}
+	darkPalette := ui.Palette{Text: theme.Dark.Text}
 	loading := app.WaitFor("id:history-footer >> text:"+i18n.T(i18n.PanelLoading), 2*time.Second)
-	if got, want := loading.TextStyle.Color, core.DefaultTheme().Light.Colors["faint"]; got != want {
-		t.Fatalf("loading footer color = %v, want faint %v", got, want)
+	if got, want := loading.TextStyle.Color, panelTertiaryInk(lightPalette, false); got != want {
+		t.Fatalf("loading footer color = %v, want tertiary ink %v", got, want)
 	}
 
 	close(history.release)
 	zero := app.WaitFor("id:history-footer >> text:"+labelCount(0), 2*time.Second)
-	if got, want := zero.TextStyle.Color, core.DefaultTheme().Light.TextMuted; got != want {
-		t.Fatalf("zero count footer color = %v, want muted %v", got, want)
+	if got, want := zero.TextStyle.Color, panelSecondaryInk(lightPalette, false); got != want {
+		t.Fatalf("zero count footer color = %v, want secondary ink %v", got, want)
 	}
 	if app.Exists("id:history-footer >> text:" + i18n.T(i18n.PanelHistoryLabel)) {
 		t.Fatal("empty footer still shows the panel label instead of a zero count")
@@ -58,9 +62,9 @@ func TestPanelFooterUsesLoadingAndZeroCountCopy(t *testing.T) {
 		OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive, Dark: true,
 	})
 	app.WaitUntil(2*time.Second, func() bool {
-		return app.Find("id:history-footer >> text:"+labelCount(0)).TextStyle.Color == core.DefaultTheme().Dark.TextMuted
+		return app.Find("id:history-footer >> text:"+labelCount(0)).TextStyle.Color == panelSecondaryInk(darkPalette, true)
 	})
-	if got, want := app.Find("id:history-footer >> text:"+labelCount(0)).TextStyle.Color, core.DefaultTheme().Dark.TextMuted; got != want {
+	if got, want := app.Find("id:history-footer >> text:"+labelCount(0)).TextStyle.Color, panelSecondaryInk(darkPalette, true); got != want {
 		t.Fatalf("dark zero count footer color = %v, want %v", got, want)
 	}
 }

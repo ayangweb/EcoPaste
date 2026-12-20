@@ -16,12 +16,13 @@ func TestHistoryRowCardStyleMatchesMacOS(t *testing.T) {
 		Accent:   theme.Light.Accent,
 		OnAccent: theme.Light.AccentText,
 	}
+	white := core.RGB(0xFFFFFF)
 	style := historyRowStyle(light, false)
-	if style.Background != ui.Alpha(light.Text, 0.04) {
-		t.Fatalf("light idle fill = %v, want 4%% text alpha", style.Background)
+	if style.Background != ui.Alpha(white, 0.24) {
+		t.Fatalf("light idle fill = %v, want 24%% white alpha", style.Background)
 	}
-	if style.Hover == nil || style.Hover.Background != ui.Alpha(light.Text, 0.09) {
-		t.Fatalf("light hover fill = %+v, want 9%% text alpha", style.Hover)
+	if style.Hover == nil || style.Hover.Background != ui.Alpha(white, 0.44) {
+		t.Fatalf("light hover fill = %+v, want 44%% white alpha", style.Hover)
 	}
 	if style.Selected == nil || style.Selected.Background != core.RGB(historyRowSelectionLightHex) || style.Selected.Color != light.OnAccent {
 		t.Fatalf("light selected style = %+v, want macOS selected-content fill with on-accent ink", style.Selected)
@@ -33,11 +34,11 @@ func TestHistoryRowCardStyleMatchesMacOS(t *testing.T) {
 		OnAccent: theme.Dark.AccentText,
 	}
 	style = historyRowStyle(dark, true)
-	if style.Background != ui.Alpha(dark.Text, 0.06) {
-		t.Fatalf("dark idle fill = %v, want 6%% text alpha", style.Background)
+	if style.Background != ui.Alpha(white, 0.06) {
+		t.Fatalf("dark idle fill = %v, want 6%% white alpha", style.Background)
 	}
-	if style.Hover == nil || style.Hover.Background != ui.Alpha(dark.Text, 0.12) {
-		t.Fatalf("dark hover fill = %+v, want 12%% text alpha", style.Hover)
+	if style.Hover == nil || style.Hover.Background != ui.Alpha(white, 0.12) {
+		t.Fatalf("dark hover fill = %+v, want 12%% white alpha", style.Hover)
 	}
 	if style.Selected == nil || style.Selected.Background != core.RGB(historyRowSelectionDarkHex) || style.Selected.Color != dark.OnAccent {
 		t.Fatalf("dark selected style = %+v, want macOS selected-content fill with on-accent ink", style.Selected)
@@ -88,13 +89,14 @@ func TestPanelRowSelectedTextSwitchesToAlternateInk(t *testing.T) {
 	title := app.WaitFor("text:First clip", 2*time.Second)
 	app.WaitFor("text:First preview", 2*time.Second)
 	theme := core.DefaultTheme()
+	lightPalette := ui.Palette{Text: theme.Light.Text, OnAccent: theme.Light.AccentText}
 	onAccent := theme.Light.AccentText
 	if title.TextStyle.Color != onAccent {
 		t.Fatalf("selected title color = %v, want on-accent %v", title.TextStyle.Color, onAccent)
 	}
 	second := app.WaitFor("text:Second clip", 2*time.Second)
-	if second.TextStyle.Color != theme.Light.Text {
-		t.Fatalf("unselected title color = %v, want text %v", second.TextStyle.Color, theme.Light.Text)
+	if got, want := second.TextStyle.Color, panelLabelInk(lightPalette, false); got != want {
+		t.Fatalf("unselected title color = %v, want panel label ink %v", got, want)
 	}
 	if preview := app.Find("text:First preview"); preview.TextStyle.Color != ui.Alpha(onAccent, 0.9) {
 		t.Fatalf("selected preview color = %v, want 90%% on-accent", preview.TextStyle.Color)
@@ -104,10 +106,10 @@ func TestPanelRowSelectedTextSwitchesToAlternateInk(t *testing.T) {
 	app.WaitUntil(2*time.Second, func() bool {
 		return app.Find("text:Second clip").TextStyle.Color == onAccent
 	})
-	if first := app.Find("text:First clip"); first.TextStyle.Color != theme.Light.Text {
-		t.Fatalf("previous title color = %v, want normal text %v", first.TextStyle.Color, theme.Light.Text)
+	if first := app.Find("text:First clip"); first.TextStyle.Color != panelLabelInk(lightPalette, false) {
+		t.Fatalf("previous title color = %v, want panel label ink %v", first.TextStyle.Color, panelLabelInk(lightPalette, false))
 	}
-	if preview := app.Find("text:First preview"); preview.TextStyle.Color != theme.Light.TextMuted {
-		t.Fatalf("previous preview color = %v, want muted %v", preview.TextStyle.Color, theme.Light.TextMuted)
+	if preview := app.Find("text:First preview"); preview.TextStyle.Color != panelSecondaryInk(lightPalette, false) {
+		t.Fatalf("previous preview color = %v, want panel secondary ink %v", preview.TextStyle.Color, panelSecondaryInk(lightPalette, false))
 	}
 }

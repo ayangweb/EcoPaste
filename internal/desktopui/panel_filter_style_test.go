@@ -7,6 +7,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 )
 
 func firstTint(view *nsgotest.View) core.Color {
@@ -31,27 +32,29 @@ func firstTint(view *nsgotest.View) core.Color {
 	return 0
 }
 
-func TestPanelFilterIconUsesMutedIdleAndAccentActiveInBothThemes(t *testing.T) {
+func TestPanelFilterIconUsesSecondaryIdleAndAccentActiveInBothThemes(t *testing.T) {
 	history := &fakeHistory{items: []presentation.HistoryItem{
 		{ID: "text", Kind: "text", Title: "Text clip"},
 		{ID: "image", Kind: "image", Title: "Image clip"},
 	}}
 	app := startPanel(t, Model{History: history})
 	theme := core.DefaultTheme()
+	lightIdle := panelSecondaryInk(ui.Palette{Text: theme.Light.Text}, false)
+	darkIdle := panelSecondaryInk(ui.Palette{Text: theme.Dark.Text}, true)
 
 	tint := firstTint(app.Find("id:history-filter"))
-	if tint != theme.Light.TextMuted {
-		t.Fatalf("light idle filter tint = %v, want muted %v", tint, theme.Light.TextMuted)
+	if tint != lightIdle {
+		t.Fatalf("light idle filter tint = %v, want secondary ink %v", tint, lightIdle)
 	}
 
 	app.SetEnvironment(core.Environment{
 		OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive, Dark: true,
 	})
 	app.WaitUntil(2*time.Second, func() bool {
-		return firstTint(app.Find("id:history-filter")) == theme.Dark.TextMuted
+		return firstTint(app.Find("id:history-filter")) == darkIdle
 	})
-	if got := firstTint(app.Find("id:history-filter")); got != theme.Dark.TextMuted {
-		t.Fatalf("dark idle filter tint = %v, want muted %v", got, theme.Dark.TextMuted)
+	if got := firstTint(app.Find("id:history-filter")); got != darkIdle {
+		t.Fatalf("dark idle filter tint = %v, want secondary ink %v", got, darkIdle)
 	}
 
 	app.Press("id:history-filter")

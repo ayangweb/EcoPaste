@@ -12,18 +12,20 @@ import (
 
 func TestCapsuleTokensMatchMacOS(t *testing.T) {
 	theme := core.DefaultTheme()
-	light := theme.Light.Text
+	white := core.RGB(0xFFFFFF)
+	black := core.RGB(0x000000)
+	lightPalette := ui.Palette{Text: theme.Light.Text}
+	light := panelLabelInk(lightPalette, false)
 	unselected := capsuleTokensFor(light, false, false)
-	if unselected.rest != ui.Alpha(light, 0) || unselected.hover != ui.Alpha(light, 0.07) || unselected.ink != ui.Alpha(light, 0.66) {
-		t.Fatalf("light unselected tokens = %+v, want clear rest, 7%% hover fill and 66%% ink", unselected)
+	if unselected.rest != ui.Alpha(white, 0) || unselected.hover != ui.Alpha(white, 0.30) || unselected.ink != ui.Alpha(black, 0.66) {
+		t.Fatalf("light unselected tokens = %+v, want clear rest, 30%% white hover fill and 66%% black ink", unselected)
 	}
 	selected := capsuleTokensFor(light, true, false)
-	if selected.rest != ui.Alpha(light, 0.10) || selected.hover != ui.Alpha(light, 0.10) || selected.ink != light {
-		t.Fatalf("light selected tokens = %+v, want steady 10%% fill and full ink", selected)
+	if selected.rest != ui.Alpha(white, 0.62) || selected.hover != ui.Alpha(white, 0.62) || selected.ink != light {
+		t.Fatalf("light selected tokens = %+v, want steady 62%% white fill and full label ink", selected)
 	}
 
 	dark := theme.Dark.Text
-	white := core.RGB(0xFFFFFF)
 	unselected = capsuleTokensFor(dark, false, true)
 	if unselected.rest != ui.Alpha(white, 0) || unselected.hover != ui.Alpha(white, 0.08) || unselected.ink != ui.Alpha(dark, 0.66) {
 		t.Fatalf("dark unselected tokens = %+v, want clear rest, 8%% white hover fill and 66%% ink", unselected)
@@ -40,28 +42,31 @@ func TestPanelCapsuleSelectionUsesNeutralFill(t *testing.T) {
 	}}
 	app := startPanel(t, Model{History: history})
 	theme := core.DefaultTheme()
-	text := theme.Light.Text
+	lightPalette := ui.Palette{Text: theme.Light.Text}
+	text := panelLabelInk(lightPalette, false)
+	white := core.RGB(0xFFFFFF)
+	black := core.RGB(0x000000)
 
 	all := app.WaitFor("id:capsule-all", 2*time.Second)
-	if all.Style.Background != ui.Alpha(text, 0.10) {
-		t.Fatalf("selected capsule fill = %v, want 10%% text alpha", all.Style.Background)
+	if all.Style.Background != ui.Alpha(white, 0.62) {
+		t.Fatalf("selected capsule fill = %v, want 62%% white", all.Style.Background)
 	}
 	allLabel := app.Find("id:capsule-all >> text:" + i18n.T(i18n.PanelAll))
 	if allLabel.TextStyle.Color != text {
 		t.Fatalf("selected capsule ink = %v, want %v", allLabel.TextStyle.Color, text)
 	}
 	allDot := app.WaitFor("id:capsule-all-dot", 2*time.Second)
-	if allDot.Style.Background != ui.Alpha(text, 0.38) {
-		t.Fatalf("all dot = %v, want 38%% text alpha", allDot.Style.Background)
+	if allDot.Style.Background != panelTertiaryInk(lightPalette, false) {
+		t.Fatalf("all dot = %v, want panel tertiary ink %v", allDot.Style.Background, panelTertiaryInk(lightPalette, false))
 	}
 
 	fav := app.WaitFor("id:capsule-favorite", 2*time.Second)
-	if fav.Style.Background != ui.Alpha(text, 0) {
+	if fav.Style.Background != ui.Alpha(white, 0) {
 		t.Fatalf("unselected capsule fill = %v, want transparent", fav.Style.Background)
 	}
 	favLabel := app.Find("id:capsule-favorite >> text:" + i18n.T(i18n.PanelFavorites))
-	if favLabel.TextStyle.Color != ui.Alpha(text, 0.66) {
-		t.Fatalf("unselected capsule ink = %v, want 66%% text alpha", favLabel.TextStyle.Color)
+	if favLabel.TextStyle.Color != ui.Alpha(black, 0.66) {
+		t.Fatalf("unselected capsule ink = %v, want 66%% black", favLabel.TextStyle.Color)
 	}
 	favDot := app.WaitFor("id:capsule-favorite-dot", 2*time.Second)
 	if favDot.Style.Background != core.RGB(capsuleFavoriteDotLightHex) {
@@ -73,9 +78,9 @@ func TestPanelCapsuleSelectionUsesNeutralFill(t *testing.T) {
 
 	app.Press("id:capsule-favorite")
 	app.WaitUntil(2*time.Second, func() bool {
-		return app.Find("id:capsule-favorite").Style.Background == ui.Alpha(text, 0.10)
+		return app.Find("id:capsule-favorite").Style.Background == ui.Alpha(white, 0.62)
 	})
-	if all := app.Find("id:capsule-all"); all.Style.Background != ui.Alpha(text, 0) {
+	if all := app.Find("id:capsule-all"); all.Style.Background != ui.Alpha(white, 0) {
 		t.Fatalf("previous capsule fill = %v, want transparent", all.Style.Background)
 	}
 }

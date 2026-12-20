@@ -21,9 +21,9 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 			Style:    core.Style{FontSize: 11},
 			StyleFunc: func() core.Style {
 				if state.loading.Get() {
-					return core.Style{Color: c.Faint()}
+					return core.Style{Color: panelTertiaryInk(c.Now(), cx.Dark())}
 				}
-				return core.Style{Color: c.Muted()}
+				return core.Style{Color: panelSecondaryInk(c.Now(), cx.Dark())}
 			},
 		}
 	})

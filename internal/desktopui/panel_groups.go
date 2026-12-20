@@ -67,7 +67,7 @@ func panelGroupCapsules(cx *core.Scope, state *panelState, available float64) co
 }
 
 func segmentCapsuleWidth(cx *core.Scope, label string, leading float64) float64 {
-	text := float64(cx.MeasureText(label, core.Font{Size: 13, Weight: core.FontWeightMedium}).Width)
+	text := float64(cx.MeasureText(label, core.Font{Size: 13, Weight: core.FontWeightNormal}).Width)
 	return 2*panelCapsulePadX + leading + panelCapsuleLabelGap + text + 1
 }
 
@@ -223,15 +223,16 @@ func panelGroupAddButton(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
 	label := func() string { return i18n.T(i18n.PanelNewGroup) }
 	buttonStyle := ui.Themed(cx, func() core.Style {
+		hover := panelLabelInk(colors.Now(), cx.Dark())
 		rest := core.Color(0)
 		if state.groupPromptOpen.Get() {
-			rest = ui.Alpha(colors.Text(), 0.08)
+			rest = ui.Alpha(hover, iconButtonHoverAlpha)
 		}
 		return core.Style{
 			Background: rest,
-			Hover:      &core.Style{Background: ui.Alpha(colors.Text(), 0.08)},
-			Pressed:    &core.Style{Background: ui.Alpha(colors.Text(), 0.14)},
-			Expanded:   &core.Style{Background: ui.Alpha(colors.Text(), 0.08)},
+			Hover:      &core.Style{Background: ui.Alpha(hover, iconButtonHoverAlpha)},
+			Pressed:    &core.Style{Background: ui.Alpha(hover, iconButtonPressedAlpha)},
+			Expanded:   &core.Style{Background: ui.Alpha(hover, iconButtonHoverAlpha)},
 		}
 	})
 	plus := core.View{
@@ -250,7 +251,7 @@ func panelGroupAddButton(cx *core.Scope, state *panelState) core.Node {
 		Style: core.Style{
 			Width:          core.Pt(panelCapsuleActionSize),
 			Height:         core.Pt(panelCapsuleActionSize),
-			CornerRadius:   8,
+			CornerRadius:   panelCapsuleActionSize / 2,
 			BorderCurve:    core.BorderCurveContinuous,
 			FlexShrink:     core.NoShrink,
 			AlignItems:     core.AlignCenter,
@@ -259,7 +260,9 @@ func panelGroupAddButton(cx *core.Scope, state *panelState) core.Node {
 		},
 		StyleFunc: buttonStyle,
 		Children: []core.Node{hintedIcon(state.keyHintHeld, keyHintNewGroup, "key-hint-group-add", func() core.Node {
-			return ui.Icon(iconPlus, panelNavIconSize, colors.Muted)
+			return ui.Icon(iconPlus, panelNavIconSize, func() core.Color {
+				return panelSecondaryInk(colors.Now(), cx.Dark())
+			})
 		})},
 	}
 	return ui.Tooltip{TextFunc: label, Placement: core.PlaceBottom, Trigger: plus}
