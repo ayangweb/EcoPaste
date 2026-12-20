@@ -605,7 +605,8 @@
       "appearance": "外观",
       "clipboard": "剪贴板",
       "interaction": "交互",
-      "data": "数据"
+      "data": "数据",
+      "plugins": "插件"
     },
     "theme": {
       "auto": "跟随系统",
@@ -623,7 +624,32 @@
       "hint": "重新打开面板时保留上次的筛选、分组和搜索词；开启“清空上次筛选”后从“全部”和列表顶部开始。",
       "scrollTop": "滚动到顶部"
     },
-    "windowTitle": "设置"
+    "windowTitle": "设置",
+    "plugins": {
+      "empty": "未发现插件",
+      "enable": "启用",
+      "status": "状态",
+      "permissions": "权限",
+      "noPermissions": "无",
+      "state": {
+        "disabled": "已停用",
+        "starting": "启动中",
+        "running": "运行中",
+        "stopping": "停止中",
+        "backoff": "重启等待中",
+        "failed": "启动失败",
+        "invalid": "插件无效"
+      },
+      "permission": {
+        "clipboard": {
+          "read": "读取剪贴板",
+          "write": "写入剪贴板"
+        },
+        "storage": "插件存储",
+        "notifications": "系统通知",
+        "network": "网络访问"
+      }
+    }
   },
   "subKind": {
     "color": "颜色",

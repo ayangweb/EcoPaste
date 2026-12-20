@@ -7,6 +7,8 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/plugin"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -93,7 +95,58 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.openLogs = w.openLogs
 	model.openDataDir = w.openDataDir
 	model.diagnostics = w.diagnostics
+	model.plugins = func() []presentation.SettingsPlugin {
+		plugins := w.pluginManager()
+		if plugins == nil {
+			return nil
+		}
+		infos := plugins.List()
+		items := make([]presentation.SettingsPlugin, 0, len(infos))
+		for _, info := range infos {
+			items = append(items, settingsPlugin(info))
+		}
+		return items
+	}
+	model.pluginChanges = func() <-chan struct{} {
+		if plugins := w.pluginManager(); plugins != nil {
+			return plugins.Changes()
+		}
+		return nil
+	}
+	model.setPluginEnabled = func(id string, enabled bool) error {
+		plugins := w.pluginManager()
+		if plugins == nil {
+			return clipboardServiceDown()
+		}
+		return runWithTimeout(w.runtime(), 15*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
+			if rt.plugins == nil {
+				return clipboardServiceDown()
+			}
+			return rt.plugins.SetEnabled(ctx, id, enabled)
+		})
+	}
 	return model
+}
+
+func (w *settingsWiring) pluginManager() *plugin.Manager {
+	runtime := w.runtime()
+	if runtime == nil {
+		return nil
+	}
+	return runtime.plugins
+}
+
+func settingsPlugin(info plugin.Info) presentation.SettingsPlugin {
+	return presentation.SettingsPlugin{
+		ID:          info.ID,
+		Name:        info.Name,
+		Description: info.Description,
+		Version:     info.Version,
+		State:       info.State,
+		Error:       info.Error,
+		Enabled:     info.Enabled,
+		Permissions: info.Permissions,
+	}
 }
 
 func (w *settingsWiring) setAppearance(theme string) error {

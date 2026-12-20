@@ -218,6 +218,27 @@ const (
 	SettingsTabInteraction = Key("settings.tab.interaction")
 	SettingsTabData        = Key("settings.tab.data")
 	SettingsTabAbout       = Key("settings.tab.about")
+	SettingsTabPlugins     = Key("settings.tab.plugins")
+
+	SettingsPluginsEmpty        = Key("settings.plugins.empty")
+	SettingsPluginsEnable       = Key("settings.plugins.enable")
+	SettingsPluginsStatus       = Key("settings.plugins.status")
+	SettingsPluginsPermissions  = Key("settings.plugins.permissions")
+	SettingsPluginsNoPermission = Key("settings.plugins.noPermissions")
+
+	SettingsPluginsStateDisabled = Key("settings.plugins.state.disabled")
+	SettingsPluginsStateStarting = Key("settings.plugins.state.starting")
+	SettingsPluginsStateRunning  = Key("settings.plugins.state.running")
+	SettingsPluginsStateStopping = Key("settings.plugins.state.stopping")
+	SettingsPluginsStateBackoff  = Key("settings.plugins.state.backoff")
+	SettingsPluginsStateFailed   = Key("settings.plugins.state.failed")
+	SettingsPluginsStateInvalid  = Key("settings.plugins.state.invalid")
+
+	SettingsPluginsPermissionClipboardRead  = Key("settings.plugins.permission.clipboard.read")
+	SettingsPluginsPermissionClipboardWrite = Key("settings.plugins.permission.clipboard.write")
+	SettingsPluginsPermissionStorage        = Key("settings.plugins.permission.storage")
+	SettingsPluginsPermissionNotifications  = Key("settings.plugins.permission.notifications")
+	SettingsPluginsPermissionNetwork        = Key("settings.plugins.permission.network")
 
 	SettingsUpdateIntro          = Key("settings.update.intro")
 	SettingsUpdateCheck          = Key("settings.update.check")

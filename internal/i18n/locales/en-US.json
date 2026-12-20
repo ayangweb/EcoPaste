@@ -605,7 +605,8 @@
       "appearance": "Appearance",
       "clipboard": "Clipboard",
       "interaction": "Interaction",
-      "data": "Data"
+      "data": "Data",
+      "plugins": "Plugins"
     },
     "theme": {
       "auto": "System",
@@ -623,7 +624,32 @@
       "hint": "The panel keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top.",
       "scrollTop": "Scroll to Top"
     },
-    "windowTitle": "Settings"
+    "windowTitle": "Settings",
+    "plugins": {
+      "empty": "No plugins found",
+      "enable": "Enabled",
+      "status": "Status",
+      "permissions": "Permissions",
+      "noPermissions": "None",
+      "state": {
+        "disabled": "Disabled",
+        "starting": "Starting",
+        "running": "Running",
+        "stopping": "Stopping",
+        "backoff": "Restart backoff",
+        "failed": "Failed to start",
+        "invalid": "Invalid plugin"
+      },
+      "permission": {
+        "clipboard": {
+          "read": "Read clipboard",
+          "write": "Write clipboard"
+        },
+        "storage": "Plugin storage",
+        "notifications": "Notifications",
+        "network": "Network access"
+      }
+    }
   },
   "subKind": {
     "color": "Color",

@@ -35,6 +35,30 @@ type SettingsValues struct {
 	Apps                   []SettingsApp
 	OpenClipboardShortcut  string
 	OpenPreferenceShortcut string
+	Plugins                []SettingsPlugin
+}
+
+// SettingsPlugin is one row in the plugin management list.
+type SettingsPlugin struct {
+	ID          string
+	Name        string
+	Description string
+	Version     string
+	State       string
+	Error       string
+	Enabled     bool
+	Permissions []string
+}
+
+// PluginEnabledPath is the settings change path for one plugin's enabled switch.
+func PluginEnabledPath(id string) string { return "plugins." + id + ".enabled" }
+
+// ParsePluginEnabledPath extracts the plugin id from an enabled-switch path.
+func ParsePluginEnabledPath(path string) (string, bool) {
+	if len(path) <= len("plugins.")+len(".enabled") || path[:len("plugins.")] != "plugins." || path[len(path)-len(".enabled"):] != ".enabled" {
+		return "", false
+	}
+	return path[len("plugins.") : len(path)-len(".enabled")], true
 }
 
 // SoundSettings keeps an imported choice available while a preset is selected.

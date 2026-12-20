@@ -38,6 +38,9 @@ type SettingsView struct {
 	apps                []presentation.SettingsApp
 	appsRowViews        []settingsAppRowView
 	appRules            *settingsAppRulePopover
+	pluginsDocument     objc.ID
+	pluginsRendered     bool
+	pluginLabels        map[string]settingsPluginLabels
 	shortcutRecorders   []*shortcutRecorder
 	infoButtons         []objc.ID
 	buttons             []objc.ID
@@ -80,6 +83,7 @@ var settingsTabs = map[string]i18n.Key{
 	"clipboard":   i18n.SettingsTabClipboard,
 	"interaction": i18n.SettingsTabInteraction,
 	"data":        i18n.SettingsTabData,
+	"plugins":     i18n.SettingsTabPlugins,
 	"about":       i18n.SettingsTabAbout,
 }
 
@@ -154,12 +158,13 @@ func newSettings(cx settingsEmitter) *SettingsView {
 	registerSettingsOnce.Do(registerSettingsTargets)
 	registerSettingsLayoutOnce.Do(registerSettingsLayoutTargets)
 	v := &SettingsView{
-		cx:          cx,
-		view:        objc.ID(settingsRootClass).Send(sel("new")),
-		language:    string(i18n.Current()),
-		tabItems:    map[string]objc.ID{},
-		pageHeights: map[string]float64{},
-		pageViews:   map[string]objc.ID{},
+		cx:           cx,
+		view:         objc.ID(settingsRootClass).Send(sel("new")),
+		language:     string(i18n.Current()),
+		tabItems:     map[string]objc.ID{},
+		pageHeights:  map[string]float64{},
+		pageViews:    map[string]objc.ID{},
+		pluginLabels: map[string]settingsPluginLabels{},
 	}
 	v.view.Send(sel("setAutoresizesSubviews:"), false)
 	settingsRoots[v.view] = v
@@ -179,6 +184,7 @@ func newSettings(cx settingsEmitter) *SettingsView {
 	v.buildClipboardPage()
 	v.buildInteractionPage()
 	v.buildDataPage()
+	v.buildPluginsPage()
 	v.buildAboutPage()
 	settingsTabMu.Lock()
 	settingsOpenViews[v] = struct{}{}
@@ -302,6 +308,7 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 		v.restore.Send(sel("setEnabled:"), values.CanRestoreDataDir)
 	}
 	v.applyApps(values)
+	v.applyPlugins(values)
 	v.applyShortcuts(values)
 	for _, field := range v.fields {
 		switch field.kind {
@@ -322,6 +329,7 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 		}
 	}
 	v.lastValues = values
+	v.refreshPluginLabels(values)
 	if v.appRules != nil && prev.SecretHandling != values.SecretHandling {
 		v.appRules.update(v.apps[v.appRules.row].Mode, values.SecretHandling)
 	}

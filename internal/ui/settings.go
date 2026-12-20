@@ -43,6 +43,7 @@ func settingsTabs() []settingsTab {
 		{id: "clipboard", icon: kubai.Clipboard},
 		{id: "interaction", icon: kubai.Mouse},
 		{id: "data", icon: kubai.Database},
+		{id: "plugins", icon: kubai.Component},
 		{id: "about", icon: kubai.Info},
 	}
 }
@@ -85,25 +86,18 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 				active = nil
 			}
 		})
-		if notifier, ok := model.(interface{ SourceAppsChanges() <-chan struct{} }); ok {
-			if changes := notifier.SourceAppsChanges(); changes != nil {
-				cx.Effect(func() {
-					go func() {
-						for {
-							select {
-							case <-ctx.Done():
-								return
-							case _, open := <-changes:
-								if !open {
-									return
-								}
-								cx.Post(refresh)
-							}
-						}
-					}()
-				})
+		watchSettingsChanges(cx, refresh, func() <-chan struct{} {
+			if notifier, ok := model.(interface{ SourceAppsChanges() <-chan struct{} }); ok {
+				return notifier.SourceAppsChanges()
 			}
-		}
+			return nil
+		})
+		watchSettingsChanges(cx, refresh, func() <-chan struct{} {
+			if notifier, ok := model.(interface{ PluginChanges() <-chan struct{} }); ok {
+				return notifier.PluginChanges()
+			}
+			return nil
+		})
 		notices := newWindowNotices(cx, nativeRef)
 		selected := core.NewSignal(cx, macos.InitialSettingsTab())
 		apply := func(change presentation.SettingsChange) {
@@ -215,6 +209,29 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 			},
 		}
 	}
+}
+
+func watchSettingsChanges(cx *core.Scope, refresh func(), changes func() <-chan struct{}) {
+	channel := changes()
+	if channel == nil {
+		return
+	}
+	ctx := cx.Context()
+	cx.Effect(func() {
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case _, open := <-channel:
+					if !open {
+						return
+					}
+					cx.Post(refresh)
+				}
+			}
+		}()
+	})
 }
 
 func isShortcutPath(path string) bool {
