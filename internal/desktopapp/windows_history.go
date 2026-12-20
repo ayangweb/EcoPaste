@@ -432,13 +432,18 @@ func previewMeta(item *database.Item, leading string) string {
 	if label == "" || subKind != "" {
 		label = presentation.TypeName(string(item.Kind), subKind)
 	}
-	parts := []string{label}
+	var meta strings.Builder
+	meta.Grow(len(label) + 48)
+	meta.WriteString(label)
 	if item.Size != nil && item.Kind != database.KindImage {
-		parts = append(parts, presentation.FormatBytes(*item.Size))
+		meta.WriteString(" · ")
+		meta.WriteString(presentation.FormatBytes(*item.Size))
 	}
 	if item.SourceAppName != nil && *item.SourceAppName != "" {
-		parts = append(parts, *item.SourceAppName)
+		meta.WriteString(" · ")
+		meta.WriteString(*item.SourceAppName)
 	}
-	parts = append(parts, item.CreatedAt.Local().Format(time.DateTime))
-	return strings.Join(parts, " · ")
+	meta.WriteString(" · ")
+	meta.WriteString(item.CreatedAt.Local().Format(time.DateTime))
+	return meta.String()
 }
