@@ -14,6 +14,7 @@
 * feat(ocr): 后台识别复制图片并写入搜索索引 ([160902ac](https://github.com/ayangweb/EcoPaste/commit/160902ac12b9be9de67c7068d8c0def136f2b99c))
 * feat(ocr): 为已有历史图片回填 OCR 搜索索引 ([51b9865e](https://github.com/ayangweb/EcoPaste/commit/51b9865ed8ae0f3636714bc06f991e5a627ce42e))
 * feat(plugin): 在插件设置页渲染配置表单 ([f30a0692](https://github.com/ayangweb/EcoPaste/commit/f30a0692668605c4f2029c169d9ad8a898b274a7))
+* feat(plugin): 在插件设置页增加插件命令按钮 ([ac4eda34](https://github.com/ayangweb/EcoPaste/commit/ac4eda34fec6ab4bb7ad4ab25defd2353e10a23e))
 
 ### 🐛 问题修复
 
