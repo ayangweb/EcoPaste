@@ -28,6 +28,9 @@ func highlightTokens(query string) []string {
 	if len(fields) == 0 {
 		return nil
 	}
+	if len(fields) == 1 {
+		return fields
+	}
 	seen := make(map[string]struct{}, len(fields))
 	tokens := make([]string, 0, len(fields))
 	for _, field := range fields {
