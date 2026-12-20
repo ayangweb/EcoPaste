@@ -92,6 +92,14 @@ func historyRowSwatchCircle(swatch historyRowSwatch, scale float32) core.View {
 	style := core.Style{
 		Position: core.Absolute, BorderCurve: core.BorderCurveContinuous,
 	}
+	if scale == 1 {
+		if len(swatch.gradients) > 0 {
+			style.Gradients = swatch.gradients
+		} else {
+			style.Background = swatch.color
+		}
+		return core.View{Style: style}
+	}
 	if len(swatch.gradients) > 0 {
 		gradients := make([]core.Gradient, len(swatch.gradients))
 		for index, gradient := range swatch.gradients {
