@@ -81,7 +81,7 @@ internal/app/          # 仅通过 internal/plugin 的接口接入（剪贴板�
 
 ## 5. 通信协议
 
-- 传输：NDJSON，每行一条 JSON-RPC 2.0 消息；单条消息上限 4 MiB（`MaxMessageBytes`）。stderr 仅作日志，不承载协议数据。
+- 传输：NDJSON，每行一条 JSON-RPC 2.0 消息；单条消息上限 32 MiB（`MaxMessageBytes`）。stderr 仅作日志，不承载协议数据。
 - 宿主 → 插件方法：
   - `plugin.initialize`（请求，必须首先完成）
   - `plugin.ping`（请求）
@@ -96,7 +96,7 @@ internal/app/          # 仅通过 internal/plugin 的接口接入（剪贴板�
   - `host.config.get`（无权限要求）：读取当前配置。
   - `host.storage.get` / `host.storage.set` / `host.storage.delete`（`storage`）：每插件独立 KV 存储。
 - 错误码：标准 JSON-RPC 错误码外，定义 `-32001` 权限不足、`-32002` 不可用、`-32003` 冲突；SDK 提供 `NewError`/`Errorf`。
-- 插件 SDK（`pkg/pluginapi`）：`NewServer(name, version, Handlers)` + `Run(ctx)`；`Handlers` 包含 `Initialize`、`Shutdown`、`Command`、`OCRRecognize`、`OnClipboardChanged`、`OnConfigChanged`、`Handler`（自定义方法）。SDK 自动处理握手、权限前置检查、panic 恢复与并发请求。
+- 插件 SDK（`pkg/pluginapi`）：`NewServer(name, version, Handlers)` + `Run(ctx)`；`Handlers` 包含 `Initialize`、`Shutdown`、`Command`、`OCRRecognize`、`OnClipboardChanged`、`OnConfigChanged` 与 `Methods`（`map[string]Handler` 自定义方法表）。SDK 自动处理握手、权限前置检查、panic 恢复与并发请求。
 
 ### 能力扩展点
 
