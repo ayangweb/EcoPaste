@@ -240,11 +240,19 @@ func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
 	}
 
 	visible.Set(true)
-	history.updates <- struct{}{}
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()
 		defer history.mu.Unlock()
 		return len(history.queries) == 1
+	})
+	history.mu.Lock()
+	openedQueries := len(history.queries)
+	history.mu.Unlock()
+	history.updates <- struct{}{}
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return len(history.queries) == openedQueries+1
 	})
 }
 

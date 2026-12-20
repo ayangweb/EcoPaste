@@ -117,9 +117,10 @@ func (s *panelState) runPanelFadeOut(scope *core.Scope, fade *core.AnimatedValue
 	})
 }
 
-// startPanelFadeIn restarts the panel's opacity fade whenever the window
-// becomes active. Reduced motion jumps straight to fully visible, matching
-// the macOS animateIn early return.
+// startPanelFadeIn restarts the panel's opacity fade whenever the window is
+// revealed again, matching macOS windowDidOrderOnScreen. Regaining focus
+// while already visible must not call this. Reduced motion jumps straight to
+// fully visible, matching the macOS animateIn early return.
 func (s *panelState) startPanelFadeIn(cx *core.Scope) {
 	if s.panelFade == nil {
 		return

@@ -430,25 +430,51 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 		cx.SetTitle(i18n.T(i18n.PanelHistoryLabel))
 	})
 	focused := false
-	cx.Effect(func() {
-		lifecycle := cx.Env().Lifecycle()
-		active := lifecycle == core.LifecycleActive
+	revealed := false
+	active := func() bool {
 		if model.PanelActive != nil {
 			// A non-activating platform panel reports keyboard ownership
 			// itself; the OS lifecycle may stay Active after it lost the
 			// foreground for real, so it cannot be the source of truth.
-			active = model.PanelActive.Get()
+			return model.PanelActive.Get()
 		}
-		if active {
-			if !focused {
-				focused = true
-				state.refreshDisplay()
-				state.openPanel()
-				state.requestPanelFadeIn(cx)
-				state.startKeyHintPolling(cx)
-				if state.searchRef != nil {
-					state.searchRef.Focus()
-				}
+		return cx.Env().Lifecycle() == core.LifecycleActive
+	}
+	// The opening reset and fade belong to the window being revealed. A pinned
+	// panel that loses and regains keyboard ownership stays visible the whole
+	// time, so treating that focus change as a reveal replays the opacity
+	// animation and reloads the list for no reason.
+	cx.Effect(func() {
+		visible := false
+		if model.PanelVisible != nil {
+			visible = model.PanelVisible.Get()
+		} else {
+			visible = active()
+		}
+		if visible {
+			if revealed {
+				return
+			}
+			revealed = true
+			state.refreshDisplay()
+			state.openPanel()
+			state.requestPanelFadeIn(cx)
+			return
+		}
+		if revealed {
+			revealed = false
+			state.fadePending = false
+		}
+	})
+	cx.Effect(func() {
+		if active() {
+			if focused {
+				return
+			}
+			focused = true
+			state.startKeyHintPolling(cx)
+			if state.searchRef != nil {
+				state.searchRef.Focus()
 			}
 			return
 		}
@@ -456,12 +482,14 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			return
 		}
 		focused = false
-		state.fadePending = false
-		if model.PanelActive != nil || lifecycle == core.LifecycleInactive {
+		if model.PanelActive != nil || cx.Env().Lifecycle() == core.LifecycleInactive {
 			state.stopKeyHintPolling()
 			state.closeTransient()
-			if !state.pinned.Get() && model.OnFocusLost != nil {
-				model.OnFocusLost()
+			if !state.pinned.Get() {
+				state.fadePending = false
+				if model.OnFocusLost != nil {
+					model.OnFocusLost()
+				}
 			}
 		}
 	})

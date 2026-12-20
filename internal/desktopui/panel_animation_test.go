@@ -114,6 +114,67 @@ func TestPanelFadeInRestartsOnNextActivation(t *testing.T) {
 	}
 }
 
+func TestPinnedPanelRefocusKeepsRevealedOpacity(t *testing.T) {
+	history := &fakeHistory{items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}}}
+	var active, visible, pinned *core.Signal[bool]
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		active = core.NewSignal(cx, false)
+		visible = core.NewSignal(cx, false)
+		pinned = core.NewSignal(cx, true)
+		return ClipboardPanel(Model{
+			History:      history,
+			ReadOnly:     true,
+			Pinned:       pinned,
+			PanelActive:  active,
+			PanelVisible: visible,
+		})(cx)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 612), nsgotest.ManualFrames())
+	root := "id:panel-root"
+	visible.Set(true)
+	active.Set(true)
+	app.Settle()
+	app.Advance(panelFadeDuration)
+	if got := app.Animated(root).Opacity; got != 1 {
+		t.Fatalf("settled opacity = %v, want 1", got)
+	}
+	history.mu.Lock()
+	queriesBefore := len(history.queries)
+	history.mu.Unlock()
+	active.Set(false)
+	app.Settle()
+	if got := app.Animated(root).Opacity; got != 1 {
+		t.Fatalf("opacity after pinned focus loss = %v, want 1", got)
+	}
+	active.Set(true)
+	app.Settle()
+	if got := app.Animated(root).Opacity; got != 1 {
+		t.Fatalf("opacity right after refocus = %v, want 1 without replaying the fade", got)
+	}
+	app.Advance(panelFadeDuration)
+	if got := app.Animated(root).Opacity; got != 1 {
+		t.Fatalf("opacity after refocus settled = %v, want 1", got)
+	}
+	history.mu.Lock()
+	queriesAfter := len(history.queries)
+	history.mu.Unlock()
+	if queriesAfter != queriesBefore {
+		t.Fatalf("refocus reloaded history: %d -> %d queries", queriesBefore, queriesAfter)
+	}
+	visible.Set(false)
+	active.Set(false)
+	app.Settle()
+	visible.Set(true)
+	app.Settle()
+	if got := app.Animated(root).Opacity; got != 0 {
+		t.Fatalf("opacity after reveal = %v, want 0 before the fade", got)
+	}
+	active.Set(true)
+	app.Advance(panelFadeDuration)
+	if got := app.Animated(root).Opacity; got != 1 {
+		t.Fatalf("reveal fade settled opacity = %v, want 1", got)
+	}
+}
+
 func TestPanelCapsuleFadeTracksMainWindowFade(t *testing.T) {
 	app := startPanelWithEnv(t, panelTestEnv(core.LifecycleActive), nsgotest.ManualFrames())
 	rail := "id:panel-capsule-rail"
