@@ -1,0 +1,144 @@
+{
+  "id": "wechat-ime",
+  "name": {
+    "zh-CN": "微信输入法同步",
+    "en-US": "WeChat IME Sync"
+  },
+  "description": {
+    "zh-CN": "通过微信输入法跨设备剪贴板同步文本与图片，基于 wx-ime-sdk 实现。",
+    "en-US": "Sync clipboard text and images across devices with WeChat IME, powered by wx-ime-sdk."
+  },
+  "version": "0.1.0",
+  "apiVersion": "1",
+  "minHostVersion": ">=2.0.0",
+  "entry": "wechat-ime",
+  "author": "EcoPaste",
+  "license": "Apache-2.0",
+  "permissions": ["clipboard.read", "clipboard.write", "storage", "notifications", "network"],
+  "config": [
+    {
+      "key": "deviceName",
+      "type": "string",
+      "title": {
+        "zh-CN": "设备名称",
+        "en-US": "Device name"
+      },
+      "description": {
+        "zh-CN": "首次连接时显示在微信输入法中的设备名称，创建身份后不可更改。",
+        "en-US": "Name shown in WeChat IME when the device identity is first created; it cannot be changed afterwards."
+      },
+      "default": "EcoPaste",
+      "required": true
+    },
+    {
+      "key": "syncEnabled",
+      "type": "boolean",
+      "title": {
+        "zh-CN": "启用同步",
+        "en-US": "Enable sync"
+      },
+      "description": {
+        "zh-CN": "关闭后暂时停止收发跨设备剪贴板内容。",
+        "en-US": "Pause sending and receiving clipboard items across devices."
+      },
+      "default": true
+    },
+    {
+      "key": "syncImages",
+      "type": "boolean",
+      "title": {
+        "zh-CN": "同步图片",
+        "en-US": "Sync images"
+      },
+      "description": {
+        "zh-CN": "允许发送和接收图片，关闭后只同步文本。",
+        "en-US": "Allow sending and receiving images; when off only text is synced."
+      },
+      "default": true
+    },
+    {
+      "key": "pollIntervalSec",
+      "type": "number",
+      "title": {
+        "zh-CN": "拉取间隔（秒）",
+        "en-US": "Poll interval (seconds)"
+      },
+      "description": {
+        "zh-CN": "向微信输入法服务查询新剪贴板内容的间隔，范围 2-60 秒。",
+        "en-US": "How often to poll WeChat IME for new clipboard values, from 2 to 60 seconds."
+      },
+      "default": 4,
+      "min": 2,
+      "max": 60
+    }
+  ],
+  "commands": [
+    {
+      "id": "status",
+      "title": {
+        "zh-CN": "同步状态",
+        "en-US": "Sync status"
+      },
+      "description": {
+        "zh-CN": "查看配对状态、已配对设备与最近同步结果。",
+        "en-US": "Inspect pairing state, paired devices and recent sync results."
+      }
+    },
+    {
+      "id": "pair",
+      "title": {
+        "zh-CN": "配对设备",
+        "en-US": "Pair device"
+      },
+      "description": {
+        "zh-CN": "输入微信输入法显示的 6 位配对码完成配对。",
+        "en-US": "Join using the six-digit pairing code shown in WeChat IME."
+      },
+      "inputs": [
+        {
+          "key": "code",
+          "type": "string",
+          "title": {
+            "zh-CN": "配对码",
+            "en-US": "Pairing code"
+          },
+          "placeholder": "123456",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "cancel-pairing",
+      "title": {
+        "zh-CN": "取消配对",
+        "en-US": "Cancel pairing"
+      },
+      "description": {
+        "zh-CN": "取消正在等待对方确认的配对。",
+        "en-US": "Cancel a pairing that is waiting for the peer."
+      }
+    },
+    {
+      "id": "send",
+      "title": {
+        "zh-CN": "发送文本",
+        "en-US": "Send text"
+      },
+      "description": {
+        "zh-CN": "手动将一段文本发送到已配对设备。",
+        "en-US": "Manually send text to paired devices."
+      },
+      "inputs": [
+        {
+          "key": "text",
+          "type": "string",
+          "title": {
+            "zh-CN": "文本",
+            "en-US": "Text"
+          },
+          "required": true
+        }
+      ]
+    }
+  ]
+}

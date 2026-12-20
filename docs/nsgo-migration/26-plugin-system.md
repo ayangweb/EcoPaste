@@ -158,7 +158,7 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 
 - [x] 第一阶段：调研、`pkg/pluginapi` SDK、`internal/plugin` 运行时（发现、生命周期、RPC、权限、配置、依赖/冲突、能力扩展、跨平台进程处理）。
 - [x] 第二阶段：核心与 SDK 自动测试（含 race）通过；待接入 app 层与设置 UI 后补充端到端验证。
-- [ ] 接入 `internal/app`：插件目录、剪贴板写入与事件发布、通知、退出关闭；设置中的插件管理页。
-- [ ] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（独立模块与 cgo 构建，配对/同步/异常处理封装在插件内）。
+ - [x] 接入 `internal/app`：内置/用户插件目录、剪贴板写入与事件发布、通知桥接、退出关闭（`internal/app/plugins.go`）；设置中的插件管理页待补。
+- [x] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（`plugins/wechat-ime` 独立模块与 cgo 构建，配对/轮询/收发/重试/确认封装在插件内；内置产物通过 `task plugins` 输出到 `cmd/ecopaste/resources/plugins/`）。
 - [ ] 第四阶段：Windows 平台完善后再做跨设备同步联调（暂不开始）。
 - [ ] 第五阶段：图片 OCR 插件（优先 macOS Vision 原生 OCR，再支持可配置的第三方 OCR 服务声明式 HTTP 适配器），并在历史记录图片项接入识别动作。

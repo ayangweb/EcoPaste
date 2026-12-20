@@ -63,6 +63,24 @@ tasks:
     cmds:
       - go test -race ./...
 
+  plugins:
+    desc: 构建内置插件到 cmd/ecopaste/resources/plugins（macOS，微信输入法插件需要 cgo 与 OpenSSL）
+    cmds:
+      - mkdir -p cmd/ecopaste/resources/plugins/wechat-ime
+      - cp plugins/wechat-ime/plugin.json cmd/ecopaste/resources/plugins/wechat-ime/plugin.json
+      - |
+        openssl_prefix="$(brew --prefix openssl@4 2>/dev/null || brew --prefix openssl 2>/dev/null || true)"
+        export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-$openssl_prefix/lib/pkgconfig}"
+        cd plugins/wechat-ime && CGO_ENABLED=1 go build -trimpath -o ../../cmd/ecopaste/resources/plugins/wechat-ime/wechat-ime .
+
+  plugins-test:
+    desc: 运行内置插件测试（微信输入法插件需要 cgo 与 OpenSSL）
+    cmds:
+      - |
+        openssl_prefix="$(brew --prefix openssl@4 2>/dev/null || brew --prefix openssl 2>/dev/null || true)"
+        export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-$openssl_prefix/lib/pkgconfig}"
+        cd plugins/wechat-ime && CGO_ENABLED=1 go test ./...
+
   changelog:
     desc: 校验中英文 Changelog 结构与链接一致
     cmds:

@@ -2,6 +2,7 @@
 *.log
 
 # Go / NSGo build outputs
+cmd/ecopaste/resources/plugins/
 build/
 .nsgo/
 *.app
