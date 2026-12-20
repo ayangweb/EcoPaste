@@ -65,6 +65,23 @@ type historyState struct {
 	pendingSearch       func() bool
 }
 
+// updateReloadQueue collapses bursts of background updates into one posted
+// reload. The queued flag clears before the reload runs so updates arriving
+// while it is in flight can schedule the next one.
+type updateReloadQueue struct {
+	queued atomic.Bool
+}
+
+func (q *updateReloadQueue) request(post func(func()), run func()) {
+	if !q.queued.CompareAndSwap(false, true) {
+		return
+	}
+	post(func() {
+		q.queued.Store(false)
+		run()
+	})
+}
+
 func (s *historyState) failNotice(failure i18n.Key, err error) {
 	s.notices.notify(panelNoticeID, noticeFailure, i18n.T(failure), noticeDetail(err))
 }
@@ -141,6 +158,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bo
 		updates := model.Updates()
 		if updates != nil {
 			ctx := cx.Context()
+			var queue updateReloadQueue
 			go func() {
 				for {
 					select {
@@ -150,7 +168,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bo
 						if !open {
 							return
 						}
-						cx.Post(func() {
+						queue.request(cx.Post, func() {
 							// A hidden panel reloads from scratch when it opens
 							// again, so applying background updates only repeats
 							// queries nobody can see.
