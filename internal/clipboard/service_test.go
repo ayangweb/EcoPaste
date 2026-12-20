@@ -559,6 +559,11 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 			if afterWrite.UseCount != before.UseCount || !afterWrite.CreatedAt.Equal(before.CreatedAt) || !afterWrite.UpdatedAt.Equal(before.UpdatedAt) {
 				t.Fatalf("internal write changed row: before=%+v after=%+v", before, afterWrite)
 			}
+			// Windows wall time advances on a coarse tick; wait so the repeat
+			// can record a strictly later updated_at.
+			for !time.Now().UTC().After(before.UpdatedAt) {
+				time.Sleep(time.Millisecond)
+			}
 			source.count++
 			if read, err := watcher.Poll(ctx); err != nil || !read {
 				t.Fatalf("external repeat poll = %t, %v", read, err)
