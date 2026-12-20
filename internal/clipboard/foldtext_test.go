@@ -36,3 +36,17 @@ func TestContainsLabeledSecretCandidateRejectsShortValue(t *testing.T) {
 		t.Fatal("folded label with a full-length value should match the candidate prefilter")
 	}
 }
+
+func TestSecretPrefiltersMatchFoldedPrefixesAtEnd(t *testing.T) {
+	for _, value := range []string{"xghſ_y", "SK-123", "api_toKen_123", "GITHUB_PAT_x"} {
+		if !hasVendorTokenPrefix(value) {
+			t.Errorf("hasVendorTokenPrefix(%q) = false, want true", value)
+		}
+	}
+	if hasVendorTokenPrefix("func_name(value_key)") {
+		t.Fatal("ordinary identifiers should not pass the vendor prefix prefilter")
+	}
+	if !containsLabeledSecretCandidate("aſecret_key=" + strings.Repeat("m", 24)) {
+		t.Fatal("folded label preceded by a word should still pass the prefilter")
+	}
+}

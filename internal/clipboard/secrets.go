@@ -24,16 +24,13 @@ var (
 	// Labeled secrets in config, JSON and env files.
 	labeledSecretPattern = regexp.MustCompile(`(?i)\b(?:api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer)\b['"]?\s*[:=]\s*['"]?[A-Za-z0-9][A-Za-z0-9._~+/=-]{23,}['"]?`)
 
-	vendorTokenPrefixes = newFoldPrefixGroups(
+	vendorTokenPrefixes = newFoldPrefixDelimiterGroups(
 		"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_",
 		"sk-",
 		"xoxb-", "xoxa-", "xoxp-", "xoxr-", "xoxs-",
-		"api_token_", "api-token_", "apitoken_",
-		"access_token_", "access-token_", "accesstoken_",
-		"refresh_token_", "refresh-token_", "refreshtoken_",
-		"secret_token_", "secret-token_", "secrettoken_",
+		"token_",
 	)
-	labeledSecretPrefixes = newFoldPrefixGroups(
+	labeledSecretPrefixes = newFoldPrefixEndGroups(
 		"api_key", "apikey", "api-key",
 		"secret_key", "secretkey", "secret-key",
 		"client_secret", "clientsecret", "client-secret",
@@ -54,10 +51,27 @@ func ContainsSecret(text string) bool {
 	}
 	// Required literals let ordinary prose skip unrelated regex scans.
 	return strings.Contains(value, "-----BEGIN ") && strings.Contains(value, "PRIVATE KEY-----") && privateKeyPattern.MatchString(value) ||
-		strings.ContainsAny(value, "_-") && containsFoldPrefix(value, vendorTokenPrefixes) && vendorTokenPattern.MatchString(value) ||
+		strings.ContainsAny(value, "_-") && hasVendorTokenPrefix(value) && vendorTokenPattern.MatchString(value) ||
 		(strings.Contains(value, "AKIA") || strings.Contains(value, "ASIA")) && awsAccessKeyPattern.MatchString(value) ||
 		strings.Contains(value, "eyJ") && jwtPattern.MatchString(value) ||
 		strings.ContainsAny(value, ":=") && containsLabeledSecretCandidate(value) && labeledSecretPattern.MatchString(value)
+}
+
+// hasVendorTokenPrefix reports whether value contains a vendor token prefix,
+// scanning only delimiters instead of every text rune.
+func hasVendorTokenPrefix(value string) bool {
+	for offset := 0; offset < len(value); {
+		position := strings.IndexAny(value[offset:], "_-")
+		if position < 0 {
+			return false
+		}
+		end := offset + position + 1
+		if vendorTokenPrefixes.endsWith(value, end) {
+			return true
+		}
+		offset = end
+	}
+	return false
 }
 
 // containsLabeledSecretCandidate checks the literal label and value shape
@@ -65,30 +79,46 @@ func ContainsSecret(text string) bool {
 // clipboard text. It returns true for every possible regexp match.
 func containsLabeledSecretCandidate(value string) bool {
 	for offset := 0; offset < len(value); {
-		r, size := utf8.DecodeRuneInString(value[offset:])
-		first := foldedASCIIFirst(r)
-		for _, prefix := range labeledSecretPrefixes[first] {
-			end, ok := foldPrefixEnd(value[offset:], prefix)
-			if ok && hasLabeledSecretValue(value, offset+end) {
-				return true
-			}
+		position := strings.IndexAny(value[offset:], ":=")
+		if position < 0 {
+			return false
 		}
-		offset += size
+		delimiter := offset + position
+		if hasLabeledSecretValue(value, delimiter) && hasLabeledSecretLabel(value, delimiter) {
+			return true
+		}
+		offset = delimiter + 1
 	}
 	return false
 }
 
-func hasLabeledSecretValue(value string, offset int) bool {
-	if offset < len(value) && (value[offset] == '\'' || value[offset] == '"') {
-		offset++
+// hasLabeledSecretLabel reports whether a secret keyword ends just before the
+// delimiter, allowing the optional quote and whitespace the regexp accepts.
+func hasLabeledSecretLabel(value string, delimiter int) bool {
+	end := delimiter
+	for end > 0 && isRegexSpace(value[end-1]) {
+		end--
 	}
-	for offset < len(value) && isRegexSpace(value[offset]) {
-		offset++
+	if end > 0 && (value[end-1] == '\'' || value[end-1] == '"') {
+		end--
 	}
-	if offset >= len(value) || (value[offset] != ':' && value[offset] != '=') {
+	start, ok := labeledSecretPrefixes.endsWith(value, end)
+	if !ok {
 		return false
 	}
-	offset++
+	if start == 0 || value[start] >= utf8.RuneSelf {
+		// A folded non-ASCII rune counts as a non-word character for \b, so
+		// only an ASCII-leading label can be rejected by a word prefix here.
+		return true
+	}
+	before := value[start-1]
+	return !isTokenStart(before) && before != '_'
+}
+
+// hasLabeledSecretValue checks the token shape following delimiter against
+// the regexp's optional quote, whitespace and minimum token length.
+func hasLabeledSecretValue(value string, delimiter int) bool {
+	offset := delimiter + 1
 	for offset < len(value) && isRegexSpace(value[offset]) {
 		offset++
 	}
