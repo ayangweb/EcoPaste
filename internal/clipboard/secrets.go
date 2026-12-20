@@ -49,67 +49,61 @@ func ContainsSecret(text string) bool {
 	if value == "" {
 		return false
 	}
-	// One byte pass collects every literal and delimiter candidate, so
-	// ordinary prose and long code text avoid repeated whole-string scans.
-	var hasPEMBegin, hasPEMKey, hasAWS, hasJWT, hasVendor, hasLabeled bool
-	for index := 0; index < len(value); index++ {
-		switch value[index] {
-		case '-':
-			if !hasPEMBegin && strings.HasPrefix(value[index:], "-----BEGIN ") {
-				hasPEMBegin = true
-			}
-			if !hasVendor && vendorTokenPrefixes.endsWith(value, index+1) {
-				hasVendor = true
-			}
-		case '_':
-			if !hasVendor && vendorTokenPrefixes.endsWith(value, index+1) {
-				hasVendor = true
-			}
-		case ':', '=':
-			if !hasLabeled && hasLabeledSecretValue(value, index) && hasLabeledSecretLabel(value, index) {
-				hasLabeled = true
-			}
-		case 'P':
-			if !hasPEMKey && strings.HasPrefix(value[index:], "PRIVATE KEY-----") {
-				hasPEMKey = true
-			}
-		case 'A':
-			if !hasAWS && (strings.HasPrefix(value[index:], "AKIA") || strings.HasPrefix(value[index:], "ASIA")) {
-				hasAWS = true
-			}
-		case 'e':
-			if !hasJWT && strings.HasPrefix(value[index:], "eyJ") {
-				hasJWT = true
-			}
-		}
+	// Cheap literal and delimiter probes reject ordinary prose and long code
+	// text before running a regexp; vectorized byte searches keep large
+	// clipboard payloads linear without scanning every byte in Go.
+	if strings.Contains(value, "PRIVATE KEY-----") &&
+		strings.Contains(value, "-----BEGIN ") &&
+		privateKeyPattern.MatchString(value) {
+		return true
 	}
-	return hasPEMBegin && hasPEMKey && privateKeyPattern.MatchString(value) ||
-		hasVendor && vendorTokenPattern.MatchString(value) ||
-		hasAWS && awsAccessKeyPattern.MatchString(value) ||
-		hasJWT && jwtPattern.MatchString(value) ||
-		hasLabeled && labeledSecretPattern.MatchString(value)
+	if hasVendorTokenPrefix(value) && vendorTokenPattern.MatchString(value) {
+		return true
+	}
+	if (strings.Contains(value, "AKIA") || strings.Contains(value, "ASIA")) &&
+		awsAccessKeyPattern.MatchString(value) {
+		return true
+	}
+	if containsJWTStart(value) && jwtPattern.MatchString(value) {
+		return true
+	}
+	return containsLabeledSecretCandidate(value) && labeledSecretPattern.MatchString(value)
 }
 
-// indexAnyByte returns the first index of a or b in value, avoiding the
-// per-rune ASCII-set work of IndexAny on large clipboard text.
-func indexAnyByte(value string, a, b byte) int {
-	for index := 0; index < len(value); index++ {
-		if c := value[index]; c == a || c == b {
-			return index
+// containsJWTStart reports whether value contains "eyJ". Searching the rare
+// trailing byte avoids the repeated first-byte false hits on ordinary prose.
+func containsJWTStart(value string) bool {
+	for offset := 0; offset < len(value); {
+		position := strings.IndexByte(value[offset:], 'J')
+		if position < 0 {
+			return false
 		}
+		index := offset + position
+		if index >= 2 && value[index-2] == 'e' && value[index-1] == 'y' {
+			return true
+		}
+		offset = index + 1
 	}
-	return -1
+	return false
 }
 
 // hasVendorTokenPrefix reports whether value contains a vendor token prefix,
-// scanning only delimiters instead of every text rune.
+// probing delimiter bytes with vectorized string searches.
 func hasVendorTokenPrefix(value string) bool {
+	return hasVendorTokenPrefixAtDelimiter(value, '_') || hasVendorTokenPrefixAtDelimiter(value, '-')
+}
+
+func hasVendorTokenPrefixAtDelimiter(value string, delimiter byte) bool {
 	for offset := 0; offset < len(value); {
-		position := indexAnyByte(value[offset:], '_', '-')
+		position := strings.IndexByte(value[offset:], delimiter)
 		if position < 0 {
 			return false
 		}
 		end := offset + position + 1
+		if end < 2 || (value[end-2] < utf8.RuneSelf && !isVendorTokenPrefixLetter(value[end-2])) {
+			offset = end
+			continue
+		}
 		if vendorTokenPrefixes.endsWith(value, end) {
 			return true
 		}
@@ -118,20 +112,39 @@ func hasVendorTokenPrefix(value string) bool {
 	return false
 }
 
+// isVendorTokenPrefixLetter reports whether c can precede a vendor token
+// delimiter; folded ASCII letters that end no known prefix are skipped
+// without the full prefix lookup.
+func isVendorTokenPrefixLetter(c byte) bool {
+	if c >= 'A' && c <= 'Z' {
+		c += 'a' - 'A'
+	}
+	switch c {
+	case 'a', 'b', 'k', 'n', 'o', 'p', 'r', 's', 't', 'u':
+		return true
+	default:
+		return false
+	}
+}
+
 // containsLabeledSecretCandidate checks the literal label and value shape
 // labeledSecretPattern requires before running the full regexp over a large
 // clipboard text. It returns true for every possible regexp match.
 func containsLabeledSecretCandidate(value string) bool {
+	return containsLabeledSecretAtDelimiter(value, ':') || containsLabeledSecretAtDelimiter(value, '=')
+}
+
+func containsLabeledSecretAtDelimiter(value string, delimiter byte) bool {
 	for offset := 0; offset < len(value); {
-		position := indexAnyByte(value[offset:], ':', '=')
+		position := strings.IndexByte(value[offset:], delimiter)
 		if position < 0 {
 			return false
 		}
-		delimiter := offset + position
-		if hasLabeledSecretValue(value, delimiter) && hasLabeledSecretLabel(value, delimiter) {
+		index := offset + position
+		if hasLabeledSecretLabel(value, index) && hasLabeledSecretValue(value, index) {
 			return true
 		}
-		offset = delimiter + 1
+		offset = index + 1
 	}
 	return false
 }
@@ -146,6 +159,9 @@ func hasLabeledSecretLabel(value string, delimiter int) bool {
 	if end > 0 && (value[end-1] == '\'' || value[end-1] == '"') {
 		end--
 	}
+	if end > 0 && value[end-1] < utf8.RuneSelf && !isLabeledSecretLabelEnd(value[end-1]) {
+		return false
+	}
 	start, ok := labeledSecretPrefixes.endsWith(value, end)
 	if !ok {
 		return false
@@ -157,6 +173,18 @@ func hasLabeledSecretLabel(value string, delimiter int) bool {
 	}
 	before := value[start-1]
 	return !isTokenStart(before) && before != '_'
+}
+
+func isLabeledSecretLabelEnd(c byte) bool {
+	if c >= 'A' && c <= 'Z' {
+		c += 'a' - 'A'
+	}
+	switch c {
+	case 'n', 'r', 't', 'y':
+		return true
+	default:
+		return false
+	}
 }
 
 // hasLabeledSecretValue checks the token shape following delimiter against
