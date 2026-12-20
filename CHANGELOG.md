@@ -16,6 +16,7 @@
 * feat(plugin): render plugin config form in settings page ([f30a0692](https://github.com/ayangweb/EcoPaste/commit/f30a0692668605c4f2029c169d9ad8a898b274a7))
 * feat(plugin): add plugin command buttons to settings page ([ac4eda34](https://github.com/ayangweb/EcoPaste/commit/ac4eda34fec6ab4bb7ad4ab25defd2353e10a23e))
 * feat(plugin): confirm permissions before enabling plugin ([a3cd342d](https://github.com/ayangweb/EcoPaste/commit/a3cd342d5ba015cfe0dd6f83ad29dc612b130e0d))
+* feat(plugin): install official plugins from GitHub releases ([b3d8c10b](https://github.com/ayangweb/EcoPaste/commit/b3d8c10b9ee3759801e442816e36068a0275c000))
 
 ### 🐛 Bug Fixes
 

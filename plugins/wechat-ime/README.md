@@ -7,15 +7,22 @@
 需要 cgo、C 编译器、pkg-config 和带 secp128r1 的 OpenSSL：
 
 ```sh
-# macOS
+# macOS（宿主机开发构建到 build/plugins/wechat-ime）
 brew install openssl@4 pkg-config
-export PKG_CONFIG_PATH="$(brew --prefix openssl@4)/lib/pkgconfig"
-cd plugins/wechat-ime
-CGO_ENABLED=1 go build -o ../../cmd/ecopaste/resources/plugins/wechat-ime/wechat-ime .
-cp plugin.json ../../cmd/ecopaste/resources/plugins/wechat-ime/plugin.json
+scripts/build-plugin-target.sh wechat-ime darwin arm64 1 build/plugins/wechat-ime
+cp plugin.json build/plugins/wechat-ime/plugin.json
 ```
 
-或在仓库根目录执行 `task plugins`。开发调试时可用 `ECOPASTE_PLUGINS_DIR=cmd/ecopaste/resources/plugins` 指定内置插件目录。
+或在仓库根目录执行 `task plugins` 同时构建两个插件。开发调试时设置 `ECOPASTE_PLUGINS_DIR=build/plugins` 作为插件发现目录；正式使用时在 EcoPaste「设置 → 插件」中点击「安装」，应用会从 GitHub Release `plugins/wechat-ime/vX.Y.Z` 下载、校验并安装到用户插件目录。
+
+## 发布
+
+```sh
+git tag plugins/wechat-ime/v0.1.0
+git push origin plugins/wechat-ime/v0.1.0
+```
+
+推送后 `.github/workflows/plugin-release.yml` 会构建 macOS arm64/amd64 产物，生成 `plugin-wechat-ime-<version>.zip` 与 `.sha256`，并创建独立于应用本体的 GitHub Release。版本号必须与 `plugin.json` 的 `version` 一致。
 
 ## 行为
 

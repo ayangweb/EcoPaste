@@ -1,6 +1,12 @@
 # 图片文字识别（OCR）插件
 
-实现 `ocr` 能力（`ocr.recognize`，参数 `{imagePath, languages?}`，返回 `{text, blocks?, provider?}`）。
+实现 `ocr` 能力（`ocr.recognize`，参数 `{imagePath, languages?}`，返回 `{text, blocks?, provider?}`）。OCR 与微信输入法插件一样是**安装式官方插件**：在 EcoPaste「设置 → 插件 → 官方插件」中安装并启用后，复制图片会在后台自动识别并写入搜索索引（历史图片会自动回填）；安装后仍需手动启用并确认权限。
+
+## 构建与发布
+
+- 本地开发：`task plugins` 会按宿主平台构建到 `build/plugins/ocr/`，设置 `ECOPASTE_PLUGINS_DIR=build/plugins` 即可加载。
+- 正式分发：推送 `plugins/ocr/v<X.Y.Z>` tag 触发 `.github/workflows/plugin-release.yml`，产出 `plugin-ocr-<version>.zip` 与 `.sha256` 到独立 GitHub Release。zip 包含 `plugin.json`、macOS arm64/amd64（Vision 原生）、Linux amd64/arm64 与 Windows amd64/arm64（非 macOS 使用第三方 HTTP 服务）。
+- `plugin.json` 的 `entry` 是平台到二进制路径的映射，打包脚本会验证所有声明平台均已产出。
 
 ## 两种识别方式
 

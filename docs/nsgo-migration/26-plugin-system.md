@@ -159,7 +159,7 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 第一阶段：调研、`pkg/pluginapi` SDK、`internal/plugin` 运行时（发现、生命周期、RPC、权限、配置、依赖/冲突、能力扩展、跨平台进程处理）。
 - [x] 第二阶段：核心与 SDK 自动测试（含 race）通过；待接入 app 层与设置 UI 后补充端到端验证。
 - [x] 接入 `internal/app`：内置/用户插件目录、剪贴板写入与事件发布（含图片存储路径 `imagePath`）、通知桥接、退出关闭（`internal/app/plugins.go`）；设置窗口新增「插件」页，提供插件列表、状态与权限展示及启用/停用开关（`internal/native/macos/settings_plugins.go`）。
-- [x] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（`plugins/wechat-ime` 独立模块与 cgo 构建，配对/轮询/收发/重试/确认封装在插件内；内置产物通过 `task plugins` 输出到 `cmd/ecopaste/resources/plugins/`）。
+- [x] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（`plugins/wechat-ime` 独立模块与 cgo 构建，配对/轮询/收发/重试/确认封装在插件内；通过 GitHub Release 独立发布，在设置页安装后启用）。
 - [ ] 第四阶段：Windows 平台完善后再做跨设备同步联调（暂不开始）。
 - [x] 第五阶段（插件本体）：`plugins/ocr` 独立模块，macOS 原生 OCR 直接调用 Vision（`vision_darwin.m` + cgo，其他平台回退 stub），第三方 OCR 采用声明式 HTTP 适配器（`provider`/`endpoint`/`method`/`bodyFormat`/`headers`/`query`/`bodyTemplate`/`responseTextPath`/`responseErrorPath`/`apiKey`/`timeoutSec`，支持 json/form/multipart 与 `{{imageBase64}}` 等占位符、路径通配提取与错误路径）。
 - [x] 历史记录图片项右键菜单新增「识别图片文字」，调用 `ocr` 能力（`ocr.recognize`）并将识别文字复制到剪贴板，带中英文 i18n 与失败提示。
@@ -168,4 +168,18 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 设置窗口插件配置表单：按 manifest 字段类型渲染文本/密码/数字/下拉/开关控件，修改后通过 `UpdateConfig` 持久化并推送 `config.changed`；输入控件支持回车与失焦提交。
 - [x] 历史图片 OCR 回填：启动时或启用/修改 OCR 插件配置后，后台扫描 `search_text` 为空的图片（按新到旧分页）并逐张识别索引。
 - [x] 插件命令按钮：按 manifest commands 渲染输入框与操作按钮（如微信输入法状态/配对/取消配对/发送文本、OCR 状态/识别图片），执行结果通过设置窗口通知展示（`internal/native/macos/settings_plugins.go`、`internal/app/settings_wiring.go`、`internal/ui/settings.go`）
-- [x] 启用插件前弹出权限确认，展示插件名称与权限列表，取消后开关恢复关闭状态。。
+- [x] 启用插件前弹出权限确认，展示插件名称与权限列表，取消后开关恢复关闭状态。
+- [x] 插件安装与独立分发：GitHub Releases 安装器、管理器热重载、设置页官方插件目录（安装/检查更新/卸载）、独立插件发布工作流。
+
+## 12. 插件分发：GitHub 同仓独立发布（Monorepo, Independent Releases）
+
+调研结论：VS Code Marketplace、Homebrew taps、Obsidian 社区插件与 Raycast 都把插件视为独立制品，由清单/索引指向具体版本产物；在只能依赖 GitHub 链接的约束下，采用 **同一仓库 + `plugins/<id>/v<semver>` tag + 按插件独立的 GitHub Release**。应用本体继续使用 `v*` tag，二者互不触发；没有自定义域名或中心服务。
+
+- **发布 tag 与资源命名**：`plugins/<plugin-id>/v<X.Y.Z>`；Release 附件固定为 `plugin-<plugin-id>-<X.Y.Z>.zip` 与 `.zip.sha256`。标签版本必须与 `plugins/<id>/plugin.json` 的 `version` 一致，否则 `plugin-release.yml` 在 prepare 阶段失败。
+- **归档布局**：zip 根目录为 `plugin.json` 与 `bin/<goos>/<goarch>/<binary>`；manifest 的 `entry` 是平台映射（例如 `darwin/arm64`、`windows/amd64`），`build-plugin-target.sh` 按映射选择输出路径，`package-plugin.sh` 验证每个映射入口均存在且非空后才打包。
+- **CI 工作流**（`.github/workflows/plugin-release.yml`）：由 tag push 或手动输入 tag 触发。`build-darwin` 在 `macos-15`（arm64）与 `macos-15-intel`（amd64）原生编译，微信输入法插件安装 OpenSSL；OCR 额外由 `build-other` 在 Ubuntu 上以 `CGO_ENABLED=0` 交叉编译 Linux/Windows（Windows 上调用第三方 OCR 服务，Vision 原生能力仅 macOS）。`publish` 汇总产物、校验、生成校验和，并通过 `gh release create` 创建独立 Release。
+- **安装器**（`internal/plugin/install.go`）：调用 `GET https://api.github.com/repos/ayangweb/EcoPaste/releases?per_page=100`，只接受非 draft/prerelease 且 tag 匹配 `plugins/<id>/v<semver>` 的 Release；按 semver 选取最新版本，要求同名 zip 与 `.sha256` 同时存在。下载后校验 SHA-256；zip 解压限制条目数、总展开大小、拒绝绝对路径、`..`、符号链接与非普通文件；校验 manifest 的 id/version 与 release 一致且当前平台入口存在；先在插件根目录临时目录完整解压校验，再原子替换旧目录，失败回滚保留旧版本。
+- **用户插件目录**：`<数据根>/plugins/<id>/`；安装/更新/卸载只改该目录。应用启动时 `Manager.Load` 发现用户插件（默认停用），安装或卸载后调用 `Manager.Refresh` 停止运行中进程、重新发现并恢复已启用项与授权状态。安装后不会自动开启，仍需在设置页手动启用并确认权限。
+- **设置页入口**：插件页顶部展示已安装插件与官方插件目录（`wechat-ime`、`ocr`），未安装显示「安装」，已安装显示「检查更新」与「卸载」（卸载前弹窗确认）。安装/更新通过 `pluginActionPressed:` 走与插件命令一致的异步变更通道，失败与成功均以通知展示；结构变化时重建插件页，普通配置输入不会因刷新丢失焦点。
+- **OCR 采用安装式而非内置**：插件系统的核心目标之一是应用与插件独立版本、独立发布；把 OCR 也作为官方插件从同一 Release 机制安装，可避免应用升级被插件二进制或第三方配置绑死，也让不关注 OCR 的用户不承担下载体积。安装启用后后台索引器自动处理新复制的图片并回填历史图片；其逻辑仍在 `ocr` 能力契约之后，核心只通过 `HasCapability("ocr")` / `CallCapability` 调用。
+- **本地开发**：`task plugins` 按宿主平台把两个插件构建到 `build/plugins/<id>/`，设置 `ECOPASTE_PLUGINS_DIR=build/plugins` 即可作为开发目录加载；该目录不再默认打包进 `cmd/ecopaste/resources/plugins/`。`ECOPASTE_PLUGINS_DIR` 仅作为开发覆盖，不作为正式分发渠道。
