@@ -76,6 +76,20 @@ func settingsToggleChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		return
 	}
 	on := send[int64](sender, sel("state")) == 1
+	if on {
+		if id, ok := presentation.ParsePluginEnabledPath(field.path); ok {
+			plugin := pluginByID(v.lastValues.Plugins, id)
+			name := plugin.Name
+			if name == "" {
+				name = id
+			}
+			body := name + "\n\n" + pluginPermissionsText(plugin)
+			if !Confirm(i18n.T(i18n.SettingsPluginsConfirmTitle), body, i18n.T(i18n.SettingsPluginsConfirmAction)) {
+				sender.Send(sel("setState:"), int64(0))
+				return
+			}
+		}
+	}
 	v.cx.Emit("change", presentation.SettingsChange{Path: field.path, Value: on})
 }
 

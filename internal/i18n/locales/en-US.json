@@ -656,7 +656,9 @@
         "storage": "Plugin storage",
         "notifications": "Notifications",
         "network": "Network access"
-      }
+      },
+      "confirmTitle": "Enable plugin",
+      "confirmAction": "Enable"
     }
   },
   "subKind": {

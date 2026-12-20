@@ -656,7 +656,9 @@
         "storage": "插件存储",
         "notifications": "系统通知",
         "network": "网络访问"
-      }
+      },
+      "confirmTitle": "启用插件",
+      "confirmAction": "启用"
     }
   },
   "subKind": {

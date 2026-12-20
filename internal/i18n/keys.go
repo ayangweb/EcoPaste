@@ -225,11 +225,13 @@ const (
 	SettingsTabAbout       = Key("settings.tab.about")
 	SettingsTabPlugins     = Key("settings.tab.plugins")
 
-	SettingsPluginsEmpty        = Key("settings.plugins.empty")
-	SettingsPluginsEnable       = Key("settings.plugins.enable")
-	SettingsPluginsStatus       = Key("settings.plugins.status")
-	SettingsPluginsPermissions  = Key("settings.plugins.permissions")
-	SettingsPluginsNoPermission = Key("settings.plugins.noPermissions")
+	SettingsPluginsEmpty         = Key("settings.plugins.empty")
+	SettingsPluginsEnable        = Key("settings.plugins.enable")
+	SettingsPluginsConfirmTitle  = Key("settings.plugins.confirmTitle")
+	SettingsPluginsConfirmAction = Key("settings.plugins.confirmAction")
+	SettingsPluginsStatus        = Key("settings.plugins.status")
+	SettingsPluginsPermissions   = Key("settings.plugins.permissions")
+	SettingsPluginsNoPermission  = Key("settings.plugins.noPermissions")
 
 	SettingsPluginsStateDisabled = Key("settings.plugins.state.disabled")
 	SettingsPluginsStateStarting = Key("settings.plugins.state.starting")
