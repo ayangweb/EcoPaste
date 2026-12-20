@@ -448,3 +448,31 @@ func cloneMap(source map[string]any) map[string]any {
 	}
 	return clone
 }
+func (m *Manager) startSupervisorLocked(e *entry) {
+	if m.closed || !e.valid || !e.enabled {
+		return
+	}
+	if supervisorActiveLocked(e) {
+		return
+	}
+	runCtx, cancel := context.WithCancel(m.ctx)
+	runDone := make(chan struct{})
+	e.runCancel = cancel
+	e.runDone = runDone
+	e.state = StateStarting
+	e.stateErr = ""
+	e.inst = nil
+	go m.supervise(e, runCtx, runDone)
+}
+
+func supervisorActiveLocked(e *entry) bool {
+	if e.runDone == nil {
+		return false
+	}
+	select {
+	case <-e.runDone:
+		return false
+	default:
+		return true
+	}
+}
