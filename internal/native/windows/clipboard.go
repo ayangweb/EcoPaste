@@ -9,7 +9,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"strings"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -106,15 +106,13 @@ func ReadPasteboard() (Reading, error) {
 		return Reading{}, err
 	}
 	var (
-		out                     Reading
-		htmlRaw, rtfRaw, dibRaw []byte
-		hasHTML, hasRTF, hasDIB bool
+		out                              Reading
+		textRaw, htmlRaw, rtfRaw, dibRaw []byte
+		hasText, hasHTML, hasRTF, hasDIB bool
 	)
 	func() {
 		defer closeClipboard.Call()
-		if text, ok := clipboardText(cfUnicodeText); ok {
-			out.Text = text
-		}
+		textRaw, hasText = clipboardBytes(cfUnicodeText)
 		if format := htmlClipboardFormat(); format != 0 {
 			htmlRaw, hasHTML = clipboardBytes(format)
 		}
@@ -130,6 +128,9 @@ func ReadPasteboard() (Reading, error) {
 			out.Files = readDropFiles(handle)
 		}
 	}()
+	if hasText {
+		out.Text = decodeUTF16Z(textRaw)
+	}
 	if hasHTML {
 		out.HTML = extractHTMLFragment(htmlRaw)
 	}
@@ -181,15 +182,6 @@ func clipboardBytes(format uintptr) ([]byte, bool) {
 	return data, true
 }
 
-func clipboardText(format uintptr) (string, bool) {
-	view, handle, ok := clipboardView(format)
-	if !ok {
-		return "", false
-	}
-	defer globalUnlock.Call(handle)
-	return decodeUTF16Z(view), true
-}
-
 func ptrBytes(ptr uintptr, size int) []byte {
 	p := *(*unsafe.Pointer)(unsafe.Pointer(&ptr))
 	return unsafe.Slice((*byte)(p), size)
@@ -206,34 +198,84 @@ func decodeUTF16Z(raw []byte) string {
 	if len(raw) < 2 {
 		return ""
 	}
-	var text strings.Builder
-	text.Grow(len(raw) / 2)
+	var out []byte
+	reservedWide := false
 	for i := 0; i+1 < len(raw); i += 2 {
 		unit := binary.LittleEndian.Uint16(raw[i:])
 		if unit == 0 {
 			break
 		}
+		if out == nil {
+			if unit < utf8.RuneSelf {
+				out = make([]byte, 0, len(raw)/2)
+			} else {
+				out = make([]byte, 0, len(raw)+len(raw)/2)
+				reservedWide = true
+			}
+		}
+		if unit < utf8.RuneSelf {
+			out = append(out, byte(unit))
+			continue
+		}
+		if !reservedWide {
+			if target := len(raw) + len(raw)/2; cap(out) < target {
+				out = slices.Grow(out, target-len(out))
+			}
+			reservedWide = true
+		}
 		if unit < 0xD800 || unit >= 0xE000 {
-			text.WriteRune(rune(unit))
+			out = appendUTF8(out, rune(unit))
 			continue
 		}
 		if unit < 0xDC00 && i+3 < len(raw) {
 			low := binary.LittleEndian.Uint16(raw[i+2:])
 			if low >= 0xDC00 && low < 0xE000 {
-				text.WriteRune(utf16.DecodeRune(rune(unit), rune(low)))
+				out = appendUTF8(out, utf16.DecodeRune(rune(unit), rune(low)))
 				i += 2
 				continue
 			}
 		}
-		text.WriteRune(utf8.RuneError)
+		out = appendUTF8(out, utf8.RuneError)
 	}
-	return text.String()
+	if len(out) == 0 {
+		return ""
+	}
+	return unsafe.String(unsafe.SliceData(out), len(out))
+}
+
+func appendUTF8(dst []byte, r rune) []byte {
+	switch {
+	case r < 0x80:
+		return append(dst, byte(r))
+	case r < 0x800:
+		return append(dst, byte(0xC0|r>>6), byte(0x80|r&0x3F))
+	case r < 0x10000:
+		return append(dst, byte(0xE0|r>>12), byte(0x80|r>>6&0x3F), byte(0x80|r&0x3F))
+	default:
+		return append(dst, byte(0xF0|r>>18), byte(0x80|r>>12&0x3F), byte(0x80|r>>6&0x3F), byte(0x80|r&0x3F))
+	}
 }
 
 func encodeUTF16Z(text string) []byte {
+	if isASCII(text) {
+		buf := make([]byte, len(text)*2+2)
+		for index := 0; index < len(text); index++ {
+			buf[index*2] = text[index]
+		}
+		return buf
+	}
 	buf := make([]byte, utf16EncodedSize(text)+2)
 	putUTF16(buf, text)
 	return buf
+}
+
+func isASCII(text string) bool {
+	for index := 0; index < len(text); index++ {
+		if text[index] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }
 
 // utf16EncodedSize reports the little-endian UTF-16 byte length without the
@@ -251,8 +293,9 @@ func utf16EncodedSize(text string) int {
 }
 
 // putUTF16 writes text into dst as little-endian UTF-16, replacing invalid
-// runes with U+FFFD the same way utf16.Encode does.
-func putUTF16(dst []byte, text string) {
+// runes with U+FFFD the same way utf16.Encode does, and returns the written
+// byte length.
+func putUTF16(dst []byte, text string) int {
 	offset := 0
 	for _, r := range text {
 		if r >= 0x10000 {
@@ -265,6 +308,7 @@ func putUTF16(dst []byte, text string) {
 		binary.LittleEndian.PutUint16(dst[offset:], uint16(r))
 		offset += 2
 	}
+	return offset
 }
 
 func readDropFiles(handle uintptr) []string {
@@ -403,8 +447,7 @@ func encodeDropFiles(files []string) []byte {
 	binary.LittleEndian.PutUint32(buf[16:20], 1)
 	offset := 20
 	for _, path := range files {
-		putUTF16(buf[offset:], path)
-		offset += utf16EncodedSize(path) + 2
+		offset += putUTF16(buf[offset:], path) + 2
 	}
 	return buf
 }
