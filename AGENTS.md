@@ -276,24 +276,33 @@ go test -race ./...
 
 ## 9. 双语 Changelog 与 Release Notes
 
-### 9.1 文件与版本状态
+Changelog 面向最终用户，只说明每个版本中真正值得用户了解的变化，不是开发过程流水账。
+
+### 9.1 编写原则与适用范围
+
+- **面向用户，而非记录开发过程**：只记录对最终用户有实际意义的重要功能、新增能力和重大改进；条目从用户视角描述可感知的变化与价值，不照搬内部实现术语，不罗列开发过程。
+- **过滤无意义的修复记录**：普通 Bug 修复、内部重构、UI 微调、代码优化及开发过程中产生的临时性问题，原则上不单独写入 Changelog。仅当修复对用户有显著影响（如崩溃、数据丢失、安全或兼容性问题）时，才合并为面向用户影响的说明，不按提交逐条罗列。
+- **保持更新日志简洁**：只保留有必要让用户了解的更新内容，避免过度细分和堆砌修复条目；同一功能或同一问题的多个提交合并为一条说明。
+- **统一所有分支的规范**：以上标准适用于项目的所有开发分支，不因平台或分支类型不同而改变；规则统一维护在 `master` 的 `AGENTS.md`，各开发分支通过新建或同步自 `master` 继承，不在分支内单独修改。平台规则不得放宽本节要求。
+
+### 9.2 文件与版本状态
 
 - `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者必须逐版本、逐章节、逐条目对应。
-- **PR 必须同步更新 Changelog**：只要 PR 包含用户需要知道或能感知的改动（新功能、问题修复、性能改进、行为/界面/文案变化等 `feat`、`fix`、`perf`、`revert` 提交），必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `Unreleased` / `未发布` 下的对应章节补充条目并通过 `make changelog`；不得等合并后再补或拆到单独的文档 PR。纯 `docs`、`chore`、`test` 或内部重构 PR 不写条目。
+- **PR 按需同步更新 Changelog**：只有 PR 包含符合 §9.1 的用户可见重要变更时，才必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `Unreleased` / `未发布` 下的对应章节补充条目并通过 `task changelog`；不得等合并后再补或拆到单独的文档 PR。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写条目。
 - 版本标题统一为 `## [<version>](<url>) (<status>)`：英文状态使用 `Unreleased` 或 `YYYY-MM-DD`，中文使用 `未发布` 或同一日期。
 - 2.0.0 在正式打 tag 前必须保持 `Unreleased` / `未发布`；发布时只把该版本状态改成实际日期，不改动条目内容。
 - 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
 - 不再维护 `docs/releases/*.md`；发布说明与平台更新说明统一从两个 Changelog 生成。
 
-### 9.2 条目来源与顺序
+### 9.3 条目来源与顺序
 
-- 新条目只能来自实际 Git 提交或 PR：英文使用产生该改动的提交标题，中文做对应翻译，并保留短哈希及指向该提交的完整链接；PR 尚未合并时使用 PR 分支中的实际提交哈希，Changelog 自身的提交不单独写入。
-- 只记录 `feat`、`fix`、`perf`、`revert` 等用户可见变更；`docs`、`chore`、`test` 和纯内部重构不进入 Changelog。
+- 新条目必须来自实际存在的 Git 提交或 PR，不得凭空编造：英文使用面向用户的简洁表述概括该变更（可改写提交标题以突出用户可感知的结果，不照搬内部实现术语），中文做对应翻译，并保留短哈希及指向对应提交的完整链接；PR 尚未合并时使用 PR 分支中的实际提交哈希，Changelog 自身的提交不单独写入。
+- 条目按 §9.1 筛选：只记录对用户有实际意义的重要功能、新增能力和重大改进；`docs`、`chore`、`test`、内部重构与普通 Bug 修复不进入 Changelog。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文标题按既有映射翻译。
 - 不得新增、删除、改写或总结 Release Notes 中的条目；Release Notes 必须与对应 Changelog 版本完全一致。
 - 新增版本时先改 `CHANGELOG.md`，再同步 `CHANGELOG.zh-CN.md`，最后运行校验。
 
-### 9.3 校验
+### 9.4 校验
 
 ```bash
 task changelog
@@ -301,7 +310,7 @@ task changelog
 
 校验覆盖版本顺序、发布状态、章节数量与顺序、条目数量与类型、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。
 
-### 9.4 Release Notes 生成
+### 9.5 Release Notes 生成
 
 - 发布说明由 `scripts/release-notes.sh` 生成，不手写、不另建发布说明文件。
 - GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。
