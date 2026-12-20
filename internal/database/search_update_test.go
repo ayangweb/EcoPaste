@@ -226,3 +226,48 @@ func TestUnindexedImagesPagesNewestFirst(t *testing.T) {
 		t.Fatalf("final page = %+v, want empty", rest)
 	}
 }
+
+func TestEmptyOCRResultMarksImageIndexed(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	item := testItem(KindImage, "blank.png", "")
+	id, _, err := db.Upsert(ctx, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexed, err := db.ImageOCRIndexed(ctx, id)
+	if err != nil || indexed {
+		t.Fatalf("initial ImageOCRIndexed = %v, err = %v", indexed, err)
+	}
+	unindexed, err := db.UnindexedImages(ctx, 0, 10)
+	if err != nil || len(unindexed) != 1 || unindexed[0].ID != id {
+		t.Fatalf("initial unindexed = %+v, err = %v", unindexed, err)
+	}
+
+	if err := db.SetImageSearchText(ctx, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	indexed, err = db.ImageOCRIndexed(ctx, id)
+	if err != nil || !indexed {
+		t.Fatalf("ImageOCRIndexed after empty result = %v, err = %v", indexed, err)
+	}
+	unindexed, err = db.UnindexedImages(ctx, 0, 10)
+	if err != nil || len(unindexed) != 0 {
+		t.Fatalf("unindexed after empty result = %+v, err = %v", unindexed, err)
+	}
+	after, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.SearchText != nil {
+		t.Fatalf("search text = %v, want nil", *after.SearchText)
+	}
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Errorf("updated_at changed from %v to %v", before.UpdatedAt, after.UpdatedAt)
+	}
+	assertSearchIntegrity(t, db)
+}

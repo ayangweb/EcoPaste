@@ -165,7 +165,14 @@ func (i *ocrIndexer) process(ctx context.Context, id string) {
 	if item == nil || item.Kind != database.KindImage || item.Content == "" {
 		return
 	}
-	if item.SearchText != nil && strings.TrimSpace(*item.SearchText) != "" {
+	indexed, err := runtime.db.ImageOCRIndexed(ctx, id)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("read image OCR state", "module", "app.ocr", "item", id, "error", err)
+		}
+		return
+	}
+	if indexed || (item.SearchText != nil && strings.TrimSpace(*item.SearchText) != "") {
 		return
 	}
 	data, err := runtime.images.Read(item.Content)
@@ -184,17 +191,31 @@ func (i *ocrIndexer) process(ctx context.Context, id string) {
 		}
 		return
 	}
-	text = normalizeOCRSearchText(text)
-	if text == "" {
+	i.storeResult(ctx, id, text)
+}
+
+// storeResult persists a successful OCR pass. Empty results are still marked
+// indexed so later backfills skip them; only failed OCR attempts remain
+// eligible for retry.
+func (i *ocrIndexer) storeResult(ctx context.Context, id, text string) {
+	runtime := i.runtime
+	if runtime == nil || runtime.db == nil {
 		return
 	}
-	if err := runtime.db.SetImageSearchText(ctx, id, &text); err != nil {
+	normalized := normalizeOCRSearchText(text)
+	var stored *string
+	if normalized != "" {
+		stored = &normalized
+	}
+	if err := runtime.db.SetImageSearchText(ctx, id, stored); err != nil {
 		if ctx.Err() == nil {
 			slog.Warn("store OCR search text", "module", "app.ocr", "item", id, "error", err)
 		}
 		return
 	}
-	runtime.Signal()
+	if stored != nil {
+		runtime.Signal()
+	}
 }
 
 // normalizeOCRSearchText bounds the indexed text and trims surrounding
