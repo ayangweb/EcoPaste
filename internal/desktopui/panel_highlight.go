@@ -229,6 +229,11 @@ func (m *highlightMatcher) spans(text string, dark bool) []core.Span {
 	if m.asciiOnly && isASCIIString(text) {
 		return m.asciiSpans(text, dark)
 	}
+	if utf8.ValidString(text) {
+		return m.utf8Spans(text, dark)
+	}
+	// Malformed UTF-8 is normalized through runes so spans keep replacing
+	// each invalid byte with U+FFFD like the original renderer did.
 	runes := []rune(text)
 	ranges := m.rangesInRunes(runes)
 	if len(ranges) == 0 {
@@ -297,19 +302,47 @@ func (m *highlightMatcher) asciiSpans(text string, dark bool) []core.Span {
 			}
 			markHighlightByteMatches(text, token.ascii, token.prefix, matched)
 		}
-		for start := 0; start < len(matched); {
-			if !matched[start] {
-				start++
-				continue
-			}
-			end := start + 1
-			for end < len(matched) && matched[end] {
-				end++
-			}
-			ranges = append(ranges, [2]int{start, end})
-			start = end
-		}
+		ranges = matchedByteRanges(matched)
 	}
+	return highlightByteSpans(text, ranges, dark)
+}
+
+// utf8Spans walks valid UTF-8 text rune by rune while keeping byte offsets, so
+// highlight ranges can slice the original string without allocating rune and
+// lower-case copies.
+func (m *highlightMatcher) utf8Spans(text string, dark bool) []core.Span {
+	var ranges [][2]int
+	if len(m.tokens) == 1 {
+		token := m.tokens[0]
+		ranges = singleTokenUTF8Ranges(text, token.runes, token.prefix)
+	} else {
+		matched := make([]bool, len(text))
+		for _, token := range m.tokens {
+			markHighlightUTF8Matches(text, token.runes, token.prefix, matched)
+		}
+		ranges = matchedByteRanges(matched)
+	}
+	return highlightByteSpans(text, ranges, dark)
+}
+
+func matchedByteRanges(matched []bool) [][2]int {
+	var ranges [][2]int
+	for start := 0; start < len(matched); {
+		if !matched[start] {
+			start++
+			continue
+		}
+		end := start + 1
+		for end < len(matched) && matched[end] {
+			end++
+		}
+		ranges = append(ranges, [2]int{start, end})
+		start = end
+	}
+	return ranges
+}
+
+func highlightByteSpans(text string, ranges [][2]int, dark bool) []core.Span {
 	if len(ranges) == 0 {
 		return nil
 	}
@@ -327,6 +360,70 @@ func (m *highlightMatcher) asciiSpans(text string, dark bool) []core.Span {
 		spans = append(spans, core.Span{Content: text[start:]})
 	}
 	return spans
+}
+
+func singleTokenUTF8Ranges(text string, needle []rune, prefix []int) [][2]int {
+	var ranges [][2]int
+	length := 0
+	for offset := 0; offset < len(text); {
+		character, size := utf8.DecodeRuneInString(text[offset:])
+		character = unicode.ToLower(character)
+		for length > 0 && character != needle[length] {
+			length = prefix[length-1]
+		}
+		if character == needle[length] {
+			length++
+		}
+		next := offset + size
+		if length == len(needle) {
+			start := utf8RangeStart(text, next, len(needle))
+			if count := len(ranges); count > 0 && start <= ranges[count-1][1] {
+				if next > ranges[count-1][1] {
+					ranges[count-1][1] = next
+				}
+			} else {
+				ranges = append(ranges, [2]int{start, next})
+			}
+			length = prefix[length-1]
+		}
+		offset = next
+	}
+	return ranges
+}
+
+func markHighlightUTF8Matches(text string, needle []rune, prefix []int, matched []bool) {
+	length, markedEnd := 0, 0
+	for offset := 0; offset < len(text); {
+		character, size := utf8.DecodeRuneInString(text[offset:])
+		character = unicode.ToLower(character)
+		for length > 0 && character != needle[length] {
+			length = prefix[length-1]
+		}
+		if character == needle[length] {
+			length++
+		}
+		next := offset + size
+		if length == len(needle) {
+			start := max(utf8RangeStart(text, next, len(needle)), markedEnd)
+			for index := start; index < next; index++ {
+				matched[index] = true
+			}
+			markedEnd = next
+			length = prefix[length-1]
+		}
+		offset = next
+	}
+}
+
+// utf8RangeStart walks back runeCount runes from the end of a matched valid
+// UTF-8 range to find its starting byte offset.
+func utf8RangeStart(text string, end, runeCount int) int {
+	start := end
+	for range runeCount {
+		_, size := utf8.DecodeLastRuneInString(text[:start])
+		start -= size
+	}
+	return start
 }
 
 func singleTokenByteRanges(text string, needle []byte, prefix []int) [][2]int {

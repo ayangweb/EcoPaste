@@ -261,6 +261,57 @@ func TestHighlightASCIISpansMatchRunePath(t *testing.T) {
 	}
 }
 
+func TestHighlightUnicodeSpansMatchRunePath(t *testing.T) {
+	tests := []struct {
+		text   string
+		tokens []string
+	}{
+		{text: "复制的文本内容可以通过搜索关键词高亮显示", tokens: []string{"搜索"}},
+		{text: "Hello 世界 Hello", tokens: []string{"hello", "世界"}},
+		{text: "K😀𐐀k", tokens: []string{"k", "𐐨"}},
+		{text: "abab世界ababa", tokens: []string{"aba"}},
+		{text: "坏\xff字节", tokens: []string{"坏"}},
+	}
+	for _, tc := range tests {
+		matcher := newHighlightMatcher(tc.tokens)
+		got := matcher.spans(tc.text, false)
+		want := runeHighlightSpans(tc.text, matcher, false)
+		if len(got) != len(want) {
+			t.Fatalf("spans(%q) = %d spans, rune path = %d", tc.text, len(got), len(want))
+		}
+		for i := range got {
+			if got[i].Content != want[i].Content ||
+				got[i].Style.Background != want[i].Style.Background ||
+				got[i].Style.Color != want[i].Style.Color ||
+				got[i].Style.CornerRadius != want[i].Style.CornerRadius {
+				t.Fatalf("span[%d] = %#v, rune path = %#v", i, got[i], want[i])
+			}
+		}
+	}
+}
+
+func runeHighlightSpans(text string, matcher *highlightMatcher, dark bool) []core.Span {
+	runes := []rune(text)
+	ranges := matcher.rangesInRunes(runes)
+	if len(ranges) == 0 {
+		return nil
+	}
+	style := highlightSpanStyle(dark)
+	spans := make([]core.Span, 0, len(ranges)*2+1)
+	start := 0
+	for _, r := range ranges {
+		if r[0] > start {
+			spans = append(spans, core.Span{Content: string(runes[start:r[0]])})
+		}
+		spans = append(spans, core.Span{Content: string(runes[r[0]:r[1]]), Style: style})
+		start = r[1]
+	}
+	if start < len(runes) {
+		spans = append(spans, core.Span{Content: string(runes[start:])})
+	}
+	return spans
+}
+
 func BenchmarkHighlightSpans(b *testing.B) {
 	cases := []struct {
 		name   string
