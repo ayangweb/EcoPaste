@@ -108,12 +108,8 @@ func (s *historyState) moveSelection(delta int) {
 		return
 	}
 	current := -1
-	id := s.selectedID.Get()
-	for i, row := range rows {
-		if row.ID == id {
-			current = i
-			break
-		}
+	if index, ok := s.rowPosition(s.selectedID.Get()); ok {
+		current = index
 	}
 	next := presentation.NextRowIndex(current, delta, len(rows))
 	if next < 0 {
@@ -163,12 +159,15 @@ func (s *historyState) pasteNth(offset int) {
 
 func (s *historyState) selectedItem() (presentation.HistoryItem, bool) {
 	id := s.selectedID.Get()
-	for _, item := range s.items.Get() {
-		if item.ID == id {
-			return item, true
-		}
+	index, ok := s.rowPosition(id)
+	if !ok {
+		return presentation.HistoryItem{}, false
 	}
-	return presentation.HistoryItem{}, false
+	items := s.items.Get()
+	if index >= len(items) {
+		return presentation.HistoryItem{}, false
+	}
+	return items[index], true
 }
 
 func (s *historyState) requestDelete() {

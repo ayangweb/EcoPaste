@@ -30,7 +30,7 @@ type historyState struct {
 	groupDeleteOpen     *core.Signal[bool]
 	groupDeleteID       *core.Signal[string]
 	items               *core.Signal[[]presentation.HistoryItem]
-	itemIDs             map[string]struct{}
+	rowIndex            map[string]int
 	rows                *core.Signal[[]presentation.HistoryRow]
 	total               *core.Signal[int64]
 	loading             *core.Signal[bool]
@@ -228,13 +228,7 @@ func (s *historyState) reload() {
 	}
 	s.cancelPendingSearch()
 	prevID := s.selectedID.Get()
-	prevIndex := -1
-	for index, row := range s.rows.Get() {
-		if row.ID == prevID {
-			prevIndex = index
-			break
-		}
-	}
+	prevIndex, _ := s.rowPosition(prevID)
 	selectFirst := s.selectionFirst.Swap(false)
 	s.cancelListRequest()
 	seq := s.listSeq.Load()
@@ -260,9 +254,9 @@ func (s *historyState) reload() {
 			}
 			s.failure.Set("")
 			s.hasMore.Set(page.HasMore && len(page.Items) > 0)
-			s.itemIDs = make(map[string]struct{}, len(page.Items))
-			for _, item := range page.Items {
-				s.itemIDs[item.ID] = struct{}{}
+			s.rowIndex = make(map[string]int, len(page.Items))
+			for index, item := range page.Items {
+				s.rowIndex[item.ID] = index
 			}
 			s.items.Set(page.Items)
 			s.rows.Set(presentation.HistoryRows(page.Items))
@@ -307,14 +301,17 @@ func (s *historyState) loadMore() {
 			}
 			current := s.items.Get()
 			added := make([]presentation.HistoryItem, 0, len(page.Items))
+			if s.rowIndex == nil {
+				s.rowIndex = make(map[string]int, len(current)+len(page.Items))
+				for index, item := range current {
+					s.rowIndex[item.ID] = index
+				}
+			}
 			for _, item := range page.Items {
-				if _, exists := s.itemIDs[item.ID]; exists {
+				if _, exists := s.rowIndex[item.ID]; exists {
 					continue
 				}
-				if s.itemIDs == nil {
-					s.itemIDs = make(map[string]struct{})
-				}
-				s.itemIDs[item.ID] = struct{}{}
+				s.rowIndex[item.ID] = len(current) + len(added)
 				added = append(added, item)
 			}
 			if len(added) > 0 {
@@ -417,7 +414,7 @@ func (s *historyState) setQuery(value string) {
 func (s *historyState) syncSelection(prevID string, prevIndex int, selectFirst bool) {
 	rows := s.rows.Get()
 	s.pruneRowRefs(rows)
-	index := presentation.SelectionIndex(rows, prevID, prevIndex, selectFirst)
+	index := s.selectionIndex(rows, prevID, prevIndex, selectFirst)
 	if index < 0 {
 		if s.selectedID.Get() != "" || len(s.selected.Keys()) > 0 {
 			s.clearSelection()
@@ -509,12 +506,43 @@ func (s *historyState) openNoteEditorFor(id string) {
 	s.openNoteEditor()
 }
 
-func (s *historyState) selectedRow() (presentation.HistoryRow, bool) {
-	id := s.selectedID.Get()
-	for _, row := range s.rows.Get() {
-		if row.ID == id {
-			return row, true
+func (s *historyState) rowPosition(id string) (int, bool) {
+	if id == "" || s.rowIndex == nil {
+		return 0, false
+	}
+	rows := s.rows.Get()
+	index, ok := s.rowIndex[id]
+	if !ok || index < 0 || index >= len(rows) {
+		return 0, false
+	}
+	return index, true
+}
+
+func (s *historyState) selectionIndex(rows []presentation.HistoryRow, currentID string, previousIndex int, selectFirst bool) int {
+	if len(rows) == 0 {
+		return -1
+	}
+	if selectFirst {
+		return 0
+	}
+	if currentID != "" {
+		if index, ok := s.rowIndex[currentID]; ok && index >= 0 && index < len(rows) {
+			return index
 		}
 	}
-	return presentation.HistoryRow{}, false
+	if previousIndex < 0 {
+		return 0
+	}
+	if previousIndex >= len(rows) {
+		return len(rows) - 1
+	}
+	return previousIndex
+}
+
+func (s *historyState) selectedRow() (presentation.HistoryRow, bool) {
+	index, ok := s.rowPosition(s.selectedID.Get())
+	if !ok {
+		return presentation.HistoryRow{}, false
+	}
+	return s.rows.Get()[index], true
 }

@@ -211,19 +211,12 @@ func (s *panelState) clickRow(id string, clicks int) {
 	if id == "" {
 		return
 	}
-	rows := s.rows.Get()
-	index := -1
-	for i, row := range rows {
-		if row.ID == id {
-			index = i
-			break
-		}
-	}
+	index, found := s.rowPosition(id)
 	s.selectRow(id)
 	if s.searchRef != nil {
 		s.searchRef.Blur()
 	}
-	if index >= 0 {
+	if found {
 		s.revealIndex(index)
 	}
 	if s.model.ReadOnly || s.model.History == nil {
