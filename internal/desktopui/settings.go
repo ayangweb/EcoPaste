@@ -24,6 +24,8 @@ type settingsState struct {
 	pageHeight float64
 
 	appRulesOpen      *core.Signal[string]
+	appRuleTriggers   map[string]*core.Ref
+	windowSize        *core.Signal[core.Size]
 	appModes          map[string]*core.Signal[sourceapp.Mode]
 	shortcutTarget    *core.Signal[string]
 	shortcutPreview   *core.Signal[string]
@@ -63,6 +65,8 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		notices:             newNoticeCenter(cx),
 		tab:                 core.NewSignal(cx, "general"),
 		appRulesOpen:        core.NewSignal(cx, ""),
+		appRuleTriggers:     make(map[string]*core.Ref),
+		windowSize:          core.NewSignal(cx, core.Size{}),
 		backupBusy:          core.NewSignal(cx, false),
 		backupPasswordOpen:  core.NewSignal(cx, false),
 		backupPasswordValue: core.NewSignal(cx, ""),
@@ -172,6 +176,17 @@ func (s *settingsState) applyRemote(path string, value any, rollback func()) {
 			s.notices.dismiss(settingsApplyNoticeID)
 		})
 	}()
+}
+
+// appRuleTrigger is the pressable select field of appID's row, kept across
+// rebuilds so the rule panel can find where its trigger is.
+func (s *settingsState) appRuleTrigger(appID string) *core.Ref {
+	trigger, ok := s.appRuleTriggers[appID]
+	if !ok {
+		trigger = new(core.Ref)
+		s.appRuleTriggers[appID] = trigger
+	}
+	return trigger
 }
 
 // appModeSignal is the live rule mode shared by one app's row and apply path.
@@ -415,9 +430,11 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			StyleFunc: func() core.Style {
 				return core.Style{Background: ui.ColorsOf(cx).Background()}
 			},
+			OnLayout: func(bounds core.Bounds) { state.windowSize.Set(bounds.Size) },
 			Children: []core.Node{
 				settingsTabBar(cx, state.tab, func(id string) {
 					state.cancelActiveShortcut()
+					state.appRulesOpen.Set("")
 					if id != "about" {
 						state.notices.dismiss(settingsAboutNoticeID)
 					}
@@ -427,8 +444,10 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 				}),
 				ui.ScrollView{
 					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
+					OnScroll: func(core.ScrollEvent) { state.appRulesOpen.Set("") },
 					Children: []core.Node{body},
 				},
+				sourceAppRulesOverlay(cx, state, ui.ColorsOf(cx), func() bool { return state.readOnly }),
 				state.notices.toasts(ui.ToastBottom, 20, "settings-notices"),
 				backupPasswordDialog(state),
 			},
