@@ -88,15 +88,13 @@
 
 ## 构建与测试
 
+在仓库根目录执行 `task plugins` 构建并打包本地插件包到 `build/plugins/packages/`；执行 `task plugins-test` 运行插件测试（包含 macOS Vision 对空白图片的真实调用）。也可以单独运行：
+
 ```sh
 cd plugins/ocr
-CGO_ENABLED=1 go test ./...      # 包含 macOS Vision 对空白图片的真实调用
-CGO_ENABLED=1 go build -o ../../cmd/ecopaste/resources/plugins/ocr/ocr .
-cp plugin.json ../../cmd/ecopaste/resources/plugins/ocr/plugin.json
+CGO_ENABLED=1 go test ./...
 ```
-
-或在仓库根目录执行 `task plugins` / `task plugins-test`。
 
 ## 验证边界
 
-已覆盖：模板渲染与未知占位符报错、JSON/form/multipart 请求构造、认证头/查询/body 占位符替换、嵌套与通配响应提取、错误路径、HTTP 错误与重定向、配置校验、provider 选择、manifest 契约，以及 macOS Vision 原生调用链路。未覆盖：使用真实付费账号调用各家第三方服务（实现通过本地 httptest 服务验证协议形状），以及设置页插件配置表单与命令按钮（待后续接入）。
+已覆盖：模板渲染与未知占位符报错、JSON/form/multipart 请求构造、认证头/查询/body 占位符替换、嵌套与通配响应提取、错误路径、HTTP 错误与重定向、配置校验、provider 选择、上下文取消传递、manifest 契约，以及 macOS Vision 原生调用链路。未覆盖：使用真实付费账号调用各家第三方服务（实现通过本地 httptest 服务验证协议形状）。

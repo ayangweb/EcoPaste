@@ -48,6 +48,9 @@ func (p *ocrPlugin) config() ocrConfig {
 }
 
 func (p *ocrPlugin) recognize(ctx context.Context, imagePath string, languages []string) (pluginapi.OCRRecognizeResult, error) {
+	if err := ctx.Err(); err != nil {
+		return pluginapi.OCRRecognizeResult{}, pluginapi.NewError(pluginapi.CodeUnavailable, "OCR 请求已取消")
+	}
 	cfg := p.config()
 	if strings.TrimSpace(imagePath) == "" {
 		return pluginapi.OCRRecognizeResult{}, pluginapi.NewError(pluginapi.CodeInvalidParams, "imagePath is required")
@@ -92,11 +95,11 @@ func (p *ocrPlugin) recognize(ctx context.Context, imagePath string, languages [
 	}
 }
 
-func (p *ocrPlugin) command(_ context.Context, name string, input map[string]any) (pluginapi.CommandResult, error) {
+func (p *ocrPlugin) command(ctx context.Context, name string, input map[string]any) (pluginapi.CommandResult, error) {
 	switch name {
 	case "recognize":
 		imagePath, _ := input["imagePath"].(string)
-		result, err := p.recognize(context.Background(), imagePath, nil)
+		result, err := p.recognize(ctx, imagePath, nil)
 		if err != nil {
 			return pluginapi.CommandResult{}, err
 		}

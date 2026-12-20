@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -23,6 +24,15 @@ const (
 	maxTemplateBytes   = 64 << 10
 	defaultJSONBody    = `{"imageBase64":"{{imageBase64}}","mimeType":"{{imageMIME}}","languages":"{{languages}}"}`
 	maxErrorBodyLength = 400
+)
+
+var (
+	placeholderPattern = regexp.MustCompile(`\{\{([^{}]*)\}\}`)
+	remoteHTTPClient   = &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 )
 
 // remoteRequest performs one generic HTTP OCR request configured by the user.
@@ -45,9 +55,10 @@ func recognizeRemote(ctx context.Context, cfg ocrConfig, imagePath string, langu
 	if len(languages) > 0 {
 		firstLanguage = languages[0]
 	}
+	imageBase64 := base64.StdEncoding.EncodeToString(data)
 	vars := map[string]string{
-		"imageBase64":  base64.StdEncoding.EncodeToString(data),
-		"imageDataURL": "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(data),
+		"imageBase64":  imageBase64,
+		"imageDataURL": "data:" + mimeType + ";base64," + imageBase64,
 		"imageMIME":    mimeType,
 		"imagePath":    imagePath,
 		"languages":    languageText,
@@ -96,13 +107,7 @@ func recognizeRemote(ctx context.Context, cfg ocrConfig, imagePath string, langu
 	}
 	request.Header.Set("Accept", "application/json")
 
-	client := &http.Client{
-		Timeout: cfg.Timeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
-	response, err := client.Do(request)
+	response, err := remoteHTTPClient.Do(request)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return "", errors.New("第三方 OCR 请求超时")
@@ -143,7 +148,12 @@ func readImageFile(path string) ([]byte, string, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, "", errors.New("图片路径不能为空")
 	}
-	info, err := os.Stat(path)
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, "", fmt.Errorf("无法读取图片：%w", err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
 	if err != nil {
 		return nil, "", fmt.Errorf("无法读取图片：%w", err)
 	}
@@ -153,9 +163,12 @@ func readImageFile(path string) ([]byte, string, error) {
 	if info.Size() > maxImageBytes {
 		return nil, "", fmt.Errorf("图片超过 %d MiB 限制", maxImageBytes>>20)
 	}
-	data, err := os.ReadFile(path)
+	data, err := io.ReadAll(io.LimitReader(file, maxImageBytes+1))
 	if err != nil {
 		return nil, "", fmt.Errorf("无法读取图片：%w", err)
+	}
+	if len(data) > maxImageBytes {
+		return nil, "", fmt.Errorf("图片超过 %d MiB 限制", maxImageBytes>>20)
 	}
 	if len(data) == 0 {
 		return nil, "", errors.New("图片内容为空")
@@ -308,25 +321,29 @@ func renderValue(value any, vars map[string]string) (any, error) {
 
 func renderString(template string, vars map[string]string) (string, error) {
 	trimmed := strings.TrimSpace(template)
-	if strings.HasPrefix(trimmed, "{{") && strings.HasSuffix(trimmed, "}}") && strings.Count(trimmed, "{{") == 1 {
-		name := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(trimmed, "{{"), "}}"))
+	matches := placeholderPattern.FindAllStringSubmatchIndex(trimmed, -1)
+	if len(matches) == 1 && matches[0][0] == 0 && matches[0][1] == len(trimmed) {
+		name := strings.TrimSpace(trimmed[matches[0][2]:matches[0][3]])
 		if value, ok := vars[name]; ok {
 			return value, nil
 		}
 		return "", fmt.Errorf("未知占位符 {{%s}}", name)
 	}
-	result := template
-	for name, value := range vars {
-		if strings.Contains(result, "{{") {
-			result = strings.ReplaceAll(result, "{{"+name+"}}", value)
+	var renderErr error
+	result := placeholderPattern.ReplaceAllStringFunc(template, func(match string) string {
+		if renderErr != nil {
+			return match
 		}
-	}
-	if index := strings.Index(result, "{{"); index >= 0 {
-		end := strings.Index(result[index:], "}}")
-		if end > 2 {
-			name := strings.TrimSpace(result[index+2 : index+end])
-			return "", fmt.Errorf("未知占位符 {{%s}}", name)
+		name := strings.TrimSpace(match[2 : len(match)-2])
+		value, ok := vars[name]
+		if !ok {
+			renderErr = fmt.Errorf("未知占位符 {{%s}}", name)
+			return match
 		}
+		return value
+	})
+	if renderErr != nil {
+		return "", renderErr
 	}
 	return result, nil
 }

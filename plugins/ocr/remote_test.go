@@ -48,6 +48,18 @@ func TestRenderStringPlaceholders(t *testing.T) {
 	if _, err := renderString("prefix {{unknown}}", vars); err == nil {
 		t.Fatal("inline unknown placeholder should fail")
 	}
+	if _, err := renderString("{{language}} {{unknown}}", vars); err == nil {
+		t.Fatal("mixed unknown placeholder should fail")
+	}
+	if got, err := renderString("{{language}}:{{apiKey}}", vars); err != nil || got != "zh-Hans:secret" {
+		t.Fatalf("mixed render = %q err=%v", got, err)
+	}
+	if got, err := renderString("key={{apiKey}}", map[string]string{"apiKey": "{{language}}", "language": "zh-Hans"}); err != nil || got != "key={{language}}" {
+		t.Fatalf("replacement was rescanned: %q err=%v", got, err)
+	}
+	if got, err := renderString("prefix {{language", vars); err != nil || got != "prefix {{language" {
+		t.Fatalf("unclosed placeholder = %q err=%v", got, err)
+	}
 }
 
 func TestExtractPathNestedIndexesAndWildcard(t *testing.T) {
@@ -328,9 +340,11 @@ func TestManifestDeclaresOCRContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	var manifest struct {
-		ID           string   `json:"id"`
-		Capabilities []string `json:"capabilities"`
-		APIVersion   string   `json:"apiVersion"`
+		ID           string            `json:"id"`
+		Name         map[string]string `json:"name"`
+		Version      string            `json:"version"`
+		Capabilities []string          `json:"capabilities"`
+		APIVersion   string            `json:"apiVersion"`
 		Config       []struct {
 			Key string `json:"key"`
 		} `json:"config"`
@@ -338,7 +352,7 @@ func TestManifestDeclaresOCRContract(t *testing.T) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if manifest.ID != pluginID || manifest.APIVersion != pluginapi.ProtocolVersion {
+	if manifest.ID != pluginID || manifest.Version != pluginVersion || manifest.Name["en-US"] != pluginName || manifest.APIVersion != pluginapi.ProtocolVersion {
 		t.Fatalf("manifest = %+v", manifest)
 	}
 	found := false
