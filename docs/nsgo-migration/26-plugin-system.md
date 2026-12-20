@@ -164,4 +164,5 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 第五阶段（插件本体）：`plugins/ocr` 独立模块，macOS 原生 OCR 直接调用 Vision（`vision_darwin.m` + cgo，其他平台回退 stub），第三方 OCR 采用声明式 HTTP 适配器（`provider`/`endpoint`/`method`/`bodyFormat`/`headers`/`query`/`bodyTemplate`/`responseTextPath`/`responseErrorPath`/`apiKey`/`timeoutSec`，支持 json/form/multipart 与 `{{imageBase64}}` 等占位符、路径通配提取与错误路径）。
 - [x] 历史记录图片项右键菜单新增「识别图片文字」，调用 `ocr` 能力（`ocr.recognize`）并将识别文字复制到剪贴板，带中英文 i18n 与失败提示。
 - [x] 设置窗口新增「插件」页（列表、状态、权限展示、启用/停用开关、中英文文案）。
+- [x] 复制图片后后台自动 OCR：`internal/app/ocr_index.go` 使用单工作线程异步调用 `ocr` 能力，识别结果写入图片的 `search_text`（不更新 `updated_at`），剪贴板搜索可直接命中图片；队列去重、超时与退出清理已覆盖，需先在设置中启用 OCR 插件。
 - [ ] 设置窗口插件配置表单（按 manifest schema 渲染）与插件命令按钮（如微信输入法配对）待补。

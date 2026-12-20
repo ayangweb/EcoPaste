@@ -11,6 +11,7 @@
 * feat(plugin): 增加插件管理设置页 ([321a99c9](https://github.com/ayangweb/EcoPaste/commit/321a99c970b7d8b7f42de3281a8cae5fca7f47f1))
 * feat(history): 为历史图片项增加 OCR 动作 ([7d4987e5](https://github.com/ayangweb/EcoPaste/commit/7d4987e5d12932e707b146d7c9eae31265269ca5))
 * feat(plugin): 在剪贴板事件中附带图片存储路径 ([4e54e967](https://github.com/ayangweb/EcoPaste/commit/4e54e967b2a832cf407159b8e1bee510d1b5a080))
+* feat(ocr): 后台识别复制图片并写入搜索索引 ([160902ac](https://github.com/ayangweb/EcoPaste/commit/160902ac12b9be9de67c7068d8c0def136f2b99c))
 
 ### 🐛 问题修复
 

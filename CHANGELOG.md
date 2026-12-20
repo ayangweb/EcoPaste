@@ -11,6 +11,7 @@
 * feat(plugin): add plugin management settings page ([321a99c9](https://github.com/ayangweb/EcoPaste/commit/321a99c970b7d8b7f42de3281a8cae5fca7f47f1))
 * feat(history): add OCR action for image items ([7d4987e5](https://github.com/ayangweb/EcoPaste/commit/7d4987e5d12932e707b146d7c9eae31265269ca5))
 * feat(plugin): include stored image path in clipboard events ([4e54e967](https://github.com/ayangweb/EcoPaste/commit/4e54e967b2a832cf407159b8e1bee510d1b5a080))
+* feat(ocr): index copied images in background for search ([160902ac](https://github.com/ayangweb/EcoPaste/commit/160902ac12b9be9de67c7068d8c0def136f2b99c))
 
 ### 🐛 Bug Fixes
 
