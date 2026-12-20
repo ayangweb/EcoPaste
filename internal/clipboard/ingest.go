@@ -231,16 +231,20 @@ func summarize(plain string) *string {
 		trimmed = plain
 	}
 	characters := 0
-	for offset := range trimmed {
+	invalid := false
+	for offset, character := range trimmed {
 		if characters == SummaryMaxChars {
 			prefix := trimmed[:offset]
-			if utf8.ValidString(prefix) {
+			if !invalid || utf8.ValidString(prefix) {
 				trimmed = strings.Clone(prefix)
 			} else {
 				// Keep one replacement rune per malformed byte when truncating.
 				trimmed = string([]rune(prefix))
 			}
 			break
+		}
+		if character == utf8.RuneError {
+			invalid = true
 		}
 		characters++
 	}
