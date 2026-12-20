@@ -206,17 +206,26 @@ func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
 		updates: make(chan struct{}, 1),
 	}
 	var visible *core.Signal[bool]
+	ready := make(chan *core.Signal[bool], 1)
 	model := Model{History: history}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		visible = core.NewSignal(cx, false)
 		model.PanelVisible = visible
+		select {
+		case ready <- visible:
+		default:
+		}
 		return ClipboardPanel(model)(cx)
 	}, nsgotest.Environment(panelTestEnv(core.LifecycleInactive)), nsgotest.Size(420, 612), nsgotest.ManualFrames())
-	app.WaitUntil(2*time.Second, func() bool {
-		history.mu.Lock()
-		defer history.mu.Unlock()
-		return len(history.queries) == 1
-	})
+	visible = <-ready
+	app.Settle()
+	history.mu.Lock()
+	initialQueries := len(history.queries)
+	initialGroups := history.groupCalls
+	history.mu.Unlock()
+	if initialQueries != 0 || initialGroups != 0 {
+		t.Fatalf("hidden panel queried on startup: queries=%d groups=%d", initialQueries, initialGroups)
+	}
 
 	history.updates <- struct{}{}
 	app.WaitUntil(2*time.Second, func() bool { return len(history.updates) == 0 })
@@ -226,8 +235,8 @@ func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
 	history.mu.Lock()
 	hiddenQueries := len(history.queries)
 	history.mu.Unlock()
-	if hiddenQueries != 1 {
-		t.Fatalf("hidden panel ran %d queries, want 1", hiddenQueries)
+	if hiddenQueries != 0 {
+		t.Fatalf("hidden panel ran %d queries, want 0", hiddenQueries)
 	}
 
 	visible.Set(true)
@@ -235,7 +244,7 @@ func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()
 		defer history.mu.Unlock()
-		return len(history.queries) == 2
+		return len(history.queries) == 1
 	})
 }
 

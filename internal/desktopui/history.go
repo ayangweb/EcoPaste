@@ -134,8 +134,10 @@ func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bo
 		listRef:             new(core.Ref),
 	}
 	if model != nil {
-		state.reload()
-		state.reloadGroups()
+		if visible == nil || visible.Get() {
+			state.reload()
+			state.reloadGroups()
+		}
 		updates := model.Updates()
 		if updates != nil {
 			ctx := cx.Context()
