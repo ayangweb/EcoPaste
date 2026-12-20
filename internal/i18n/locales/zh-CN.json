@@ -227,7 +227,10 @@
     "writeDataFile": "无法写入数据文件 %s：%w",
     "invalidHistoryCount": "无法识别记录数量 %q",
     "invalidHistoryStorage": "无法识别历史存储空间上限 %q",
-    "invalidCaptureSize": "采集大小上限必须在 0 MB（不限）到 1 GB 之间"
+    "invalidCaptureSize": "采集大小上限必须在 0 MB（不限）到 1 GB 之间",
+    "ocrUnavailable": "未启用支持文字识别的插件",
+    "ocrNoText": "未识别到文字",
+    "ocrCopy": "无法将识别文字写入剪贴板"
   },
   "file": {
     "folder": "文件夹",
@@ -272,7 +275,8 @@
     "sendEmail": "撰写邮件",
     "unfavorite": "取消收藏",
     "ungrouped": "未分组",
-    "unpin": "取消置顶"
+    "unpin": "取消置顶",
+    "ocr": "识别图片文字"
   },
   "note": {
     "detailPrefix": "备注：",
@@ -324,7 +328,9 @@
     "stack": "提示消息",
     "stackHelp": "悬停展开，移开收起；展开或使用键盘操作时暂停自动关闭。激活可切换展开状态。",
     "success": "成功",
-    "warning": "警告"
+    "warning": "警告",
+    "ocrFailed": "文字识别失败",
+    "ocrCopied": "已识别文字并复制到剪贴板"
   },
   "openDataDir": {
     "failed": "打开数据目录失败"

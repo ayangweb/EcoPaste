@@ -17,6 +17,7 @@ var historyRowEvents = map[string]func(*historyPanel, any){
 	"open":             openRow,
 	"reveal":           revealRow,
 	"saveImage":        saveRowImage,
+	"ocr":              ocrRowImage,
 	"saveNote":         saveRowNote,
 	"moveGroup":        moveRowGroup,
 }
@@ -91,6 +92,18 @@ func saveRowImage(p *historyPanel, data any) {
 	if p.model != nil {
 		p.actions.run(p.actionID(data), false, i18n.NoticeImageSaveFailed, p.model.SaveImage)
 	}
+}
+
+func ocrRowImage(p *historyPanel, data any) {
+	id := p.actionID(data)
+	if id == "" {
+		return
+	}
+	p.runTask("recognize history image", i18n.NoticeOCRFailed, func(ctx context.Context) error {
+		return p.model.OCR(ctx, id)
+	}, func() {
+		p.notices.success(i18n.NoticeOCRCopied)
+	})
 }
 
 func saveRowNote(p *historyPanel, data any) {

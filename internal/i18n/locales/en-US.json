@@ -227,7 +227,10 @@
     "writeDataFile": "Couldn’t write the data file %s: %w",
     "invalidHistoryCount": "Unrecognized history item count %q",
     "invalidHistoryStorage": "Unrecognized history storage limit %q",
-    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB"
+    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB",
+    "ocrUnavailable": "Enable an OCR plugin to recognize text",
+    "ocrNoText": "No text was recognized",
+    "ocrCopy": "Couldn’t copy the recognized text to the clipboard"
   },
   "file": {
     "folder": "Folder",
@@ -272,7 +275,8 @@
     "sendEmail": "Compose Email",
     "unfavorite": "Remove from Favorites",
     "ungrouped": "Ungrouped",
-    "unpin": "Unpin"
+    "unpin": "Unpin",
+    "ocr": "Recognize Text"
   },
   "note": {
     "detailPrefix": "Note: ",
@@ -324,7 +328,9 @@
     "stack": "Notifications",
     "stackHelp": "Hover to expand, move away to collapse. Auto-dismissal pauses while expanded or using the keyboard. Activate to toggle.",
     "success": "Success",
-    "warning": "Warning"
+    "warning": "Warning",
+    "ocrFailed": "Text recognition failed",
+    "ocrCopied": "Recognized text copied to clipboard"
   },
   "openDataDir": {
     "failed": "Couldn’t open data folder"

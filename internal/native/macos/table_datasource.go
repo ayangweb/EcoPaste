@@ -27,6 +27,7 @@ func historyTargetMethods() []objc.MethodDef {
 		{Cmd: sel("menuOpen:"), Fn: menuAction("open")},
 		{Cmd: sel("menuReveal:"), Fn: menuAction("reveal")},
 		{Cmd: sel("menuSaveImage:"), Fn: menuAction("saveImage")},
+		{Cmd: sel("menuOCR:"), Fn: menuAction("ocr")},
 		{Cmd: sel("menuNote:"), Fn: historyTargetMenuNote},
 		{Cmd: sel("menuMoveGroup:"), Fn: historyTargetMoveGroup},
 		{Cmd: sel("menuDelete:"), Fn: historyTargetDelete},
