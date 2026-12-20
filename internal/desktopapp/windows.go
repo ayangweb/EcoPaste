@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/autostart"
+	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -53,28 +54,43 @@ func newPlatformRunner() (*runner, error) {
 		return nil, err
 	}
 	pathBox := newWindowsPathBox(paths)
+	logger, logErr := logging.Open(paths.Logs)
+	if logErr != nil {
+		slog.Error("open log files", "module", "desktopapp.startup", "error", logErr)
+	}
+	closeLogger := func() {
+		if logger != nil {
+			_ = logger.Close()
+		}
+	}
+	applyStartupPendingImport(context.Background(), paths)
 	store, err := settings.Open(filepath.Join(paths.Config, settings.FileName))
 	if err != nil {
+		closeLogger()
 		return nil, err
 	}
 	db, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
 	if err != nil {
+		closeLogger()
 		return nil, err
 	}
 	windowState, err := storage.OpenWindowState(paths.State)
 	if err != nil {
 		db.Close()
+		closeLogger()
 		return nil, err
 	}
 	policy := sourceapp.NewPolicy()
 	initCtx := context.Background()
 	if err := db.SeedSourceAppPermissions(initCtx, sourceapp.Defaults()); err != nil {
 		db.Close()
+		closeLogger()
 		return nil, err
 	}
 	permissions, err := db.ListSourceAppPermissions(initCtx)
 	if err != nil {
 		db.Close()
+		closeLogger()
 		return nil, err
 	}
 	policy.Replace(permissions)
@@ -93,13 +109,10 @@ func newPlatformRunner() (*runner, error) {
 		db: db, store: store, images: images, appIcons: appIcons, fileIcons: fileIconCache, runtime: runtime,
 		changed: runtime.changed, policy: policy, excluded: sourceApps.Excluded,
 	}
-	logger, logErr := logging.Open(paths.Logs)
-	if logErr != nil {
-		slog.Error("open log files", "module", "desktopapp.startup", "error", logErr)
-	}
 	slog.Info("application storage ready", "module", "desktopapp.startup")
 	config := &desktopSettings{
-		store: store,
+		store:     store,
+		onChanged: runtime.signal,
 		dataDir: func() string {
 			if current := pathBox.Load(); current != nil {
 				return current.Root
@@ -218,6 +231,9 @@ func newPlatformRunner() (*runner, error) {
 			id, _ := windows.ForegroundApp()
 			return policy.BlocksWake(id)
 		}
+		desktopShell.panelVisible = func() bool {
+			return current.model.PanelVisible != nil && current.model.PanelVisible.Get()
+		}
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
@@ -278,4 +294,17 @@ func newPlatformRunner() (*runner, error) {
 		}
 	}
 	return current, nil
+}
+
+// applyStartupPendingImport finishes an overwrite import interrupted by a
+// crash or exit before settings and the database are opened.
+func applyStartupPendingImport(ctx context.Context, paths *storage.Paths) {
+	result, applied, err := backup.ApplyPendingImport(ctx, paths)
+	if err != nil {
+		slog.Error("apply pending backup import", "module", "desktopapp.startup", "error", err)
+		return
+	}
+	if applied {
+		slog.Info("applied pending backup import", "module", "desktopapp.startup", "items", result.Items)
+	}
 }

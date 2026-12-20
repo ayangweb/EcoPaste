@@ -127,7 +127,6 @@ func (s *historyState) createGroup(name string) {
 				return
 			}
 			s.reloadGroups()
-			s.reload()
 			s.notices.success(panelNoticeID, i18n.T(i18n.NoticeGroupCreated))
 		})
 	}()
@@ -153,7 +152,6 @@ func (s *historyState) renameGroup(id, name string) {
 				return
 			}
 			s.reloadGroups()
-			s.reload()
 			s.notices.success(panelNoticeID, i18n.T(i18n.NoticeGroupRenamed))
 		})
 	}()
@@ -215,10 +213,6 @@ func (s *historyState) moveToGroup(itemID, groupID string) {
 				slog.Error("move desktop item to group", "module", "desktopui.history", "error", err)
 				s.failNotice(i18n.NoticeGroupMoveFailed, err)
 				return
-			}
-			if s.groupID.Get() != "" && s.groupID.Get() != groupID {
-				s.groupID.Set("")
-				s.selectionFirst.Store(true)
 			}
 			s.reload()
 		})

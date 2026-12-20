@@ -39,6 +39,8 @@ func DetectTextSubKind(text string) (database.SubKind, bool) {
 		return database.SubColor, true
 	case isExistingAbsolutePath(value):
 		return database.SubPath, true
+	case isExistingQuotedPathPlatform(value):
+		return database.SubPath, true
 	default:
 		return "", false
 	}

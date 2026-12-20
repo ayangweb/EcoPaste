@@ -235,6 +235,28 @@ func applyDesktopSetting(t *testing.T, app *nsgotest.App, config *desktopSetting
 	return result
 }
 
+func TestShellHotKeyClosesVisiblePanelWhenWakeBlocked(t *testing.T) {
+	toggles := make(chan struct{}, 2)
+	visible := false
+	var desktopShell *shell
+	app := nsgotest.StartApp(t, func(cx *core.Scope) {
+		i18n.Bind(cx)
+		desktopShell = newShell(cx, settings.Default(), nil, func() { toggles <- struct{}{} })
+		desktopShell.wakeBlocked = func() bool { return true }
+		desktopShell.panelVisible = func() bool { return visible }
+	})
+	app.Settle()
+	app.HotKey("alt+c")
+	select {
+	case <-toggles:
+		t.Fatal("BlockWake should keep a hidden panel closed")
+	default:
+	}
+	visible = true
+	app.HotKey("alt+c")
+	waitToggle(t, toggles)
+}
+
 func newShortcutSettingsApp(t *testing.T, options ...nsgotest.Option) (*nsgotest.App, *settings.Store, *desktopSettings, *shell, chan struct{}) {
 	t.Helper()
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))

@@ -35,6 +35,7 @@ type shell struct {
 	onCheckUpdates   func()
 	onRestart        func()
 	wakeBlocked      func() bool
+	panelVisible     func() bool
 	hotkeyOwner      *core.Scope
 	hotkeysSuspended bool
 }
@@ -251,7 +252,10 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 			registered = append(registered, shellHotKey{id: id, key: key, handle: handle})
 		}
 		add("openClipboard", bindings.OpenClipboard, func() {
-			if s.wakeBlocked != nil && s.wakeBlocked() {
+			// BlockWake only refuses opening a hidden panel; a visible panel
+			// must still close through the same shortcut.
+			visible := s.panelVisible != nil && s.panelVisible()
+			if !visible && s.wakeBlocked != nil && s.wakeBlocked() {
 				return
 			}
 			if s.togglePanel != nil {

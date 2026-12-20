@@ -670,6 +670,45 @@ func TestPanelGroupCapsulesFilterAndMove(t *testing.T) {
 	})
 }
 
+func TestPanelMoveToGroupKeepsActiveGroup(t *testing.T) {
+	history := &fakeHistory{
+		groups: []presentation.GroupOption{
+			{ID: "g-work", Name: "Work"},
+			{ID: "g-home", Name: "Home"},
+		},
+		items: []presentation.HistoryItem{
+			{ID: "work-item", Kind: "text", Title: "Work clip", GroupID: "g-work"},
+		},
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ClipboardPanel(Model{History: history})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
+	app.WaitFor("id:capsule-group-g-work", 2*time.Second)
+	app.Press("id:capsule-group-g-work")
+	app.WaitFor("text:Work clip", 2*time.Second)
+	history.mu.Lock()
+	before := len(history.queries)
+	history.mu.Unlock()
+	app.RightClick("id:history-row-work-item")
+	app.WaitFor("id:row-menu-move-group", 2*time.Second)
+	app.Press("id:row-menu-move-group")
+	app.WaitFor("id:row-move-group-g-home", 2*time.Second)
+	app.Press("id:row-move-group-g-home")
+	app.WaitUntil(2*time.Second, func() bool {
+		history.mu.Lock()
+		defer history.mu.Unlock()
+		return history.movedItemID == "work-item" && history.movedGroupID == "g-home" &&
+			len(history.queries) > before && history.queries[len(history.queries)-1].GroupID == "g-work"
+	})
+	history.mu.Lock()
+	defer history.mu.Unlock()
+	for _, query := range history.queries[before:] {
+		if query.GroupID != "g-work" {
+			t.Fatalf("moving a row changed the active group query: %+v", query)
+		}
+	}
+}
+
 func TestPanelGroupCapsulesOverflowMenu(t *testing.T) {
 	history := &fakeHistory{
 		groups: []presentation.GroupOption{
@@ -932,6 +971,59 @@ func TestPanelRefreshesRowsFromUpdates(t *testing.T) {
 		t.Fatal("refresh dropped the earlier item")
 	}
 	app.WaitFor("text:"+labelCount(2), 2*time.Second)
+}
+
+func TestPanelUpdateAndCollectionSwitchClosePreview(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip"}},
+		preview: presentation.HistoryPreview{
+			Enabled: true,
+			Kind:    "text",
+			Title:   "First clip",
+			Text:    "Preview body",
+		},
+		updates: make(chan struct{}, 1),
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ClipboardPanel(Model{History: history})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
+	app.WaitFor("text:First clip", 2*time.Second)
+	waitPreviewed(t, history, "one")
+	app.Key("space")
+	app.WaitFor("text:Preview body", 2*time.Second)
+
+	history.mu.Lock()
+	history.items = append([]presentation.HistoryItem{{ID: "two", Kind: "text", Title: "Second clip"}}, history.items...)
+	history.mu.Unlock()
+	history.updates <- struct{}{}
+	app.WaitFor("text:Second clip", 2*time.Second)
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
+
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Press("text:First clip")
+	waitPreviewed(t, history, "one")
+	app.Key("space")
+	app.WaitFor("text:Preview body", 2*time.Second)
+	app.Press("id:capsule-favorite")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
+}
+
+func TestSettingsRefreshesValuesWhenReopened(t *testing.T) {
+	env := func(lifecycle core.Lifecycle) core.Environment {
+		return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle}
+	}
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{Theme: "auto", Language: "auto"}}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(Model{Settings: settingsModel, Version: "2.0.0"})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900), nsgotest.Environment(env(core.LifecycleInactive)))
+	if got := settingsModel.loadCalls.Load(); got != 1 {
+		t.Fatalf("initial settings loads = %d, want 1", got)
+	}
+	settingsModel.values.Theme = "dark"
+	app.SetEnvironment(env(core.LifecycleActive))
+	app.WaitUntil(2*time.Second, func() bool { return settingsModel.loadCalls.Load() == 2 })
+	app.Press("id:settings-tab-appearance")
+	app.WaitFor("text:"+i18n.T(i18n.SettingsThemeDark)+" >> nth=0", 2*time.Second)
 }
 
 func TestPanelOpenSettingsCallback(t *testing.T) {

@@ -11,7 +11,8 @@ import (
 )
 
 const (
-	groupCapsuleMaxChars = 10
+	// groupCapsuleLabelMaxWidth matches macOS panelNavCapsuleTextMax.
+	groupCapsuleLabelMaxWidth = 132.0
 	// The group and favorites dots follow macOS systemIndigoColor and
 	// systemPinkColor, which each resolve to a lighter or deeper shade for the
 	// current appearance.
@@ -79,7 +80,7 @@ func fitGroupCapsules(cx *core.Scope, groups []presentation.GroupOption, selecte
 	widths := make([]float64, len(groups))
 	total := 0.0
 	for i, group := range groups {
-		widths[i] = segmentCapsuleWidth(cx, groupCapsuleLabel(group.Name), panelCapsuleLeadingDot)
+		widths[i] = segmentCapsuleWidth(cx, groupCapsuleLabel(cx, group.Name), panelCapsuleLeadingDot)
 		total += widths[i]
 		if i > 0 {
 			total += panelCapsuleGap
@@ -172,7 +173,7 @@ func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOpt
 	selected := func() bool { return state.groupID.Get() == group.ID }
 	button := segmentedButton(cx, segmentButtonSpec{
 		dot:      func() core.Color { return groupDotColor(cx.Dark()) },
-		text:     func() string { return groupCapsuleLabel(group.Name) },
+		text:     func() string { return groupCapsuleLabel(cx, group.Name) },
 		label:    func() string { return group.Name },
 		testID:   "capsule-group-" + group.ID,
 		selected: selected,
@@ -204,19 +205,25 @@ func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOpt
 	}
 }
 
-func groupCapsuleLabel(name string) string {
+func groupCapsuleLabel(cx *core.Scope, name string) string {
 	trimmed := strings.TrimSpace(name)
-	count, cut := 0, 0
-	for offset := range trimmed {
-		if count == groupCapsuleMaxChars {
-			return trimmed[:cut] + "…"
-		}
-		if count == groupCapsuleMaxChars-1 {
-			cut = offset
-		}
-		count++
+	return truncateLabelToWidth(trimmed, groupCapsuleLabelMaxWidth, func(label string) float64 {
+		return float64(cx.MeasureText(label, core.Font{Size: 13, Weight: core.FontWeightNormal}).Width)
+	})
+}
+
+func truncateLabelToWidth(label string, maxWidth float64, measure func(string) float64) string {
+	if label == "" || measure(label) <= maxWidth {
+		return label
 	}
-	return trimmed
+	runes := []rune(label)
+	for n := len(runes) - 1; n > 0; n-- {
+		candidate := string(runes[:n]) + "…"
+		if measure(candidate) <= maxWidth {
+			return candidate
+		}
+	}
+	return "…"
 }
 
 func panelGroupAddButton(cx *core.Scope, state *panelState) core.Node {

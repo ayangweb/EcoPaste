@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -113,9 +114,16 @@ func TestWindowsHistoryDragFilesExistingFilesAndImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantImage := images.OriginPath(stored.FileName)
-	if len(imagePaths) != 1 || imagePaths[0] != wantImage {
-		t.Fatalf("image drag paths = %q, want [%q]", imagePaths, wantImage)
+	if len(imagePaths) != 1 || !strings.HasSuffix(imagePaths[0], ".png") ||
+		!strings.HasPrefix(filepath.Base(imagePaths[0]), i18n.T(i18n.KindImage)+" ") {
+		t.Fatalf("image drag paths = %q, want staged friendly PNG", imagePaths)
+	}
+	if got, err := os.ReadFile(imagePaths[0]); err != nil || !bytes.Equal(got, encoded.Bytes()) {
+		t.Fatalf("staged image = %d bytes, %v", len(got), err)
+	}
+	again, err := history.DragFiles(ctx, imageID)
+	if err != nil || len(again) != 1 || again[0] != imagePaths[0] {
+		t.Fatalf("cached image drag paths = %q, %v; want %q", again, err, imagePaths)
 	}
 
 	if _, err := history.DragFiles(ctx, "missing"); err == nil {

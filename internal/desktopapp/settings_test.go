@@ -21,11 +21,16 @@ func TestDesktopSettingsApplyPersistsAndNotifies(t *testing.T) {
 	}
 	config := &desktopSettings{store: store, dataDir: func() string { return "data-root" }}
 	var theme, language string
+	changes := 0
+	config.onChanged = func() { changes++ }
 	config.onAppearance = func(nextTheme, nextLanguage string) {
 		theme, language = nextTheme, nextLanguage
 	}
 	if err := config.Apply("content.autoFavorite", true); err != nil {
 		t.Fatal(err)
+	}
+	if changes != 1 {
+		t.Fatalf("change notifications = %d, want 1", changes)
 	}
 	if !store.Snapshot().Clipboard.Content.AutoFavorite {
 		t.Fatal("autoFavorite was not written")
@@ -48,6 +53,9 @@ func TestDesktopSettingsApplyPersistsAndNotifies(t *testing.T) {
 	if err := config.Apply("unknown.path", true); err == nil {
 		t.Fatal("unknown path was accepted")
 	}
+	if changes != 2 {
+		t.Fatalf("change notifications after failed apply = %d, want 2", changes)
+	}
 }
 
 func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
@@ -56,6 +64,8 @@ func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
 		t.Fatal(err)
 	}
 	config := &desktopSettings{store: store}
+	changes := 0
+	config.onChanged = func() { changes++ }
 	var notified []settings.Shortcuts
 	config.onShortcuts = func(bindings settings.Shortcuts, changed string) error {
 		if changed == "" {
@@ -99,6 +109,9 @@ func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
 	}
 	if len(notified) != 2 {
 		t.Fatalf("failed shortcut update notified listeners: %+v", notified)
+	}
+	if changes != 2 {
+		t.Fatalf("change notifications = %d, want 2", changes)
 	}
 }
 

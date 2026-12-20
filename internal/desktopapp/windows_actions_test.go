@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -77,6 +78,16 @@ func TestWindowsHistoryOpenResolvesItems(t *testing.T) {
 	if openedPath != path {
 		t.Fatalf("opened path = %q, want %q", openedPath, path)
 	}
+	quotedPathID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindText, SubKind: &pathSub, Content: `"` + path + `"`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := history.Open(ctx, quotedPathID); err != nil {
+		t.Fatal(err)
+	}
+	if openedPath != path {
+		t.Fatalf("opened quoted path = %q, want %q", openedPath, path)
+	}
 	plainID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "plain"})
 	if err != nil {
 		t.Fatal(err)
@@ -122,6 +133,16 @@ func TestWindowsHistoryRevealSelectsExistingPath(t *testing.T) {
 	if revealed != existing {
 		t.Fatalf("revealed path = %q", revealed)
 	}
+	quotedPathID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindText, SubKind: &pathSub, Content: `"` + existing + `"`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := history.Reveal(ctx, quotedPathID); err != nil {
+		t.Fatal(err)
+	}
+	if revealed != existing {
+		t.Fatalf("revealed quoted path = %q", revealed)
+	}
 	plainID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "plain"})
 	if err != nil {
 		t.Fatal(err)
@@ -144,10 +165,12 @@ func TestWindowsHistorySaveImageUsesSaveDialogData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	imageID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindImage, Content: stored.FileName})
+	created := time.Date(2025, 3, 4, 5, 6, 7, 0, time.Local)
+	imageID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindImage, Content: stored.FileName, CreatedAt: created, UpdatedAt: created})
 	if err != nil {
 		t.Fatal(err)
 	}
+	wantName := "EcoPaste-" + created.Local().Format("20060102-150405") + ".png"
 	var gotOptions core.SaveOptions
 	history.saveFile = func(_ context.Context, options core.SaveOptions) (bool, error) {
 		gotOptions = options
@@ -156,8 +179,8 @@ func TestWindowsHistorySaveImageUsesSaveDialogData(t *testing.T) {
 	if err := history.SaveImage(ctx, imageID); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(gotOptions.Name, "EcoPaste-") || !strings.HasSuffix(gotOptions.Name, ".png") {
-		t.Fatalf("save name = %q", gotOptions.Name)
+	if gotOptions.Name != wantName {
+		t.Fatalf("save name = %q, want %q", gotOptions.Name, wantName)
 	}
 	if gotOptions.MIME != "image/png" || !bytes.Equal(gotOptions.Data, pngBytes.Bytes()) {
 		t.Fatalf("save options = MIME %q, %d bytes", gotOptions.MIME, len(gotOptions.Data))

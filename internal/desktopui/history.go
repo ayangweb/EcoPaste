@@ -177,6 +177,7 @@ func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bo
 							}
 							// Clipboard updates cannot change groups; group
 							// actions reload them explicitly after mutating.
+							state.resetPreview()
 							state.reload()
 						})
 					}
@@ -239,6 +240,21 @@ func (s *historyState) historyQuery(offset int) presentation.HistoryQuery {
 		GroupID:      s.groupID.Get(),
 		Limit:        historyPageSize,
 		Offset:       offset,
+	}
+}
+
+// resetPreview clears and closes any open preview after a data change,
+// collection switch or language change, matching macOS clearPreview.
+func (s *historyState) resetPreview() {
+	s.cancelPreviewRequest()
+	s.preview.Set(presentation.HistoryPreview{})
+	s.previewError = nil
+	s.previewErrorID = ""
+	s.previewDirty = false
+	if s.closePreview != nil {
+		s.closePreview()
+	} else if s.previewOpen != nil {
+		s.previewOpen.Set(false)
 	}
 }
 
@@ -413,6 +429,7 @@ func (s *historyState) setCollection(groupID string, favorite bool) {
 	s.groupID.Set(groupID)
 	s.favoriteOnly.Set(favorite)
 	s.selectionFirst.Store(true)
+	s.resetPreview()
 	s.reload()
 }
 

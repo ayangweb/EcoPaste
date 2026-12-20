@@ -292,6 +292,9 @@ func (s *panelState) togglePreview() {
 		s.failNotice(i18n.NoticePreviewFailed, err)
 		return
 	}
+	if s.preview.Get().Kind == "" {
+		s.loadPreview(s.selectedID.Get())
+	}
 	s.hoveredID.Set("")
 	s.previewAnchorOff.Set(false)
 	s.previewOpen.Set(true)
@@ -428,6 +431,15 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 	cx.Effect(func() {
 		i18n.Watch(cx)
 		cx.SetTitle(i18n.T(i18n.PanelHistoryLabel))
+	})
+	language := i18n.Current()
+	cx.Effect(func() {
+		next := i18n.Watch(cx)
+		if next == language {
+			return
+		}
+		language = next
+		state.resetPreview()
 	})
 	focused := false
 	revealed := false

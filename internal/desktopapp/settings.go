@@ -61,6 +61,7 @@ type desktopSettings struct {
 	openLink              func(string) error
 	onAppearance          func(theme, language string)
 	onTrayIcon            func(visible bool)
+	onChanged             func()
 	onAutoStart           func(enabled bool, persist func() error) error
 	onShortcuts           func(bindings settings.Shortcuts, changed string) error
 	onShortcutRecording   func(recording bool)
@@ -217,10 +218,14 @@ func (s *desktopSettings) Apply(path string, value any) error {
 		if !ok {
 			return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), path)
 		}
-		return s.onAutoStart(enabled, func() error {
+		if err := s.onAutoStart(enabled, func() error {
 			_, err := s.store.Update(patch)
 			return err
-		})
+		}); err != nil {
+			return err
+		}
+		s.notifyChanged()
+		return nil
 	}
 	if _, err := s.store.Update(patch); err != nil {
 		return err
@@ -257,7 +262,14 @@ func (s *desktopSettings) Apply(path string, value any) error {
 			return err
 		}
 	}
+	s.notifyChanged()
 	return nil
+}
+
+func (s *desktopSettings) notifyChanged() {
+	if s.onChanged != nil {
+		s.onChanged()
+	}
 }
 
 func normalizeSettingValue(path string, value any) (any, error) {

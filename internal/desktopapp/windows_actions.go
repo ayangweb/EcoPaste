@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -41,7 +41,7 @@ func (h *windowsHistory) Open(ctx context.Context, id string) error {
 			if h.openPath == nil {
 				return i18n.Error(i18n.ErrorOpenFile)
 			}
-			return h.openPath(value)
+			return h.openPath(presentation.PathValue(entry.Content))
 		}
 	}
 	return i18n.Error(i18n.ErrorOpenUnsupported)
@@ -60,7 +60,7 @@ func (h *windowsHistory) Reveal(ctx context.Context, id string) error {
 	case entry.Kind == database.KindFiles:
 		path = firstExistingPath(clipboard.DecodeFiles(entry.Content))
 	case entry.Kind == database.KindText && entry.SubKind != nil && *entry.SubKind == database.SubPath:
-		path = strings.TrimSpace(entry.Content)
+		path = presentation.PathValue(entry.Content)
 	default:
 		return i18n.Error(i18n.ErrorRevealUnsupportedWindows)
 	}
@@ -107,7 +107,7 @@ func (h *windowsHistory) SaveImage(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
 	}
-	defaultName := fmt.Sprintf("EcoPaste-%s.png", time.Now().Local().Format("20060102-150405"))
+	defaultName := fmt.Sprintf("EcoPaste-%s.png", entry.CreatedAt.Local().Format("20060102-150405"))
 	if _, err := h.saveFile(ctx, core.SaveOptions{Name: defaultName, MIME: "image/png", Data: data}); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()

@@ -383,6 +383,16 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 		if state == nil {
 			state = newSettingsState(cx, model)
 		}
+		wasActive := cx.Env().Lifecycle() == core.LifecycleActive
+		cx.Effect(func() {
+			// The settings window stays mounted while hidden; refresh when it
+			// becomes active again so reopened values and running apps are current.
+			isActive := cx.Env().Lifecycle() == core.LifecycleActive
+			if isActive && !wasActive {
+				state.refresh()
+			}
+			wasActive = isActive
+		})
 		cx.Effect(func() {
 			i18n.Watch(cx)
 			cx.SetTitle(i18n.T(i18n.SettingsWindowTitle))

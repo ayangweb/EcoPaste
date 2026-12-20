@@ -14,6 +14,24 @@ import (
 	"unicode/utf8"
 )
 
+func TestValidatedPNGFallback(t *testing.T) {
+	var encoded bytes.Buffer
+	source := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	source.Set(0, 0, color.RGBA{R: 255, A: 255})
+	if err := png.Encode(&encoded, source); err != nil {
+		t.Fatal(err)
+	}
+	if got := validatedPNG(encoded.Bytes()); !bytes.Equal(got, encoded.Bytes()) {
+		t.Fatal("valid PNG-only clipboard data was rejected")
+	}
+	if got := validatedPNG([]byte("not a png")); got != nil {
+		t.Fatalf("invalid PNG format bytes were accepted: %d bytes", len(got))
+	}
+	if got := validatedPNG(nil); got != nil {
+		t.Fatal("empty PNG format bytes were accepted")
+	}
+}
+
 func TestHTMLRoundTrip(t *testing.T) {
 	fragment := `<p lang="zh">你好 <b>世界</b></p>`
 	wrapped := wrapHTML(fragment)

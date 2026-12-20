@@ -105,6 +105,36 @@ func newWindowsBackupTestEnv(t *testing.T) *windowsBackupTestEnv {
 	return env
 }
 
+func TestWindowsPendingBackupImportAppliesOnStartup(t *testing.T) {
+	env := newWindowsBackupTestEnv(t)
+	seedBackupText(t, env, "from backup")
+	target := filepath.Join(t.TempDir(), "backup.ecopastebak")
+	exportBackupFixture(t, env, target, backup.ModePlain, "")
+	env.runtime.stop()
+	if err := env.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := backup.StageImport(t.Context(), target, "", env.paths.State); err != nil {
+		t.Fatalf("stage pending import: %v", err)
+	}
+	if err := os.RemoveAll(env.paths.DB); err != nil {
+		t.Fatal(err)
+	}
+	applyStartupPendingImport(t.Context(), env.paths)
+	if _, err := os.Stat(filepath.Join(env.paths.State, storage.PendingBackupDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("pending import still present: %v", err)
+	}
+	db, err := database.Open(filepath.Join(env.paths.DB, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	counts, err := db.Counts(t.Context())
+	if err != nil || counts.Items != 1 {
+		t.Fatalf("restored history counts = %+v, %v", counts, err)
+	}
+}
+
 func seedBackupText(t *testing.T, env *windowsBackupTestEnv, text string) {
 	t.Helper()
 	env.source.set(clipboard.Payload{Text: text}, clipboard.SourceApp{ID: "other.exe", Name: "Other"})

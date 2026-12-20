@@ -369,7 +369,7 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 		return presentation.HistoryPreview{}, err
 	}
 	if entry == nil {
-		return presentation.HistoryPreview{}, fmt.Errorf("history item %q not found", id)
+		return presentation.HistoryPreview{}, i18n.Error(i18n.HistoryItemMissing)
 	}
 	cfg := h.store.Snapshot().Clipboard
 	redact := entry.IsSensitive && cfg.Sensitive.RedactsSecrets()
@@ -407,14 +407,17 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 		preview.Title = i18n.T(i18n.PreviewTitleText)
 		preview.Meta = previewMeta(entry, "")
 		preview.Text = entry.Content
-		if entry.SubKind != nil && (*entry.SubKind == database.SubHTML || *entry.SubKind == database.SubRTF) {
-			if entry.SearchText != nil {
-				preview.Text = *entry.SearchText
-			}
-			if !redact {
-				preview.RichFormat = string(*entry.SubKind)
-				preview.RichText = entry.Content
-			}
+		richSubKind := entry.SubKind != nil && (*entry.SubKind == database.SubHTML || *entry.SubKind == database.SubRTF)
+		if richSubKind && entry.SearchText != nil {
+			preview.Text = *entry.SearchText
+		}
+		whitespace := presentation.IsWhitespaceOnly(preview.Text)
+		if whitespace && entry.Summary != nil {
+			preview.Title = presentation.VisibleWhitespace(*entry.Summary)
+		}
+		if richSubKind && !redact && !whitespace {
+			preview.RichFormat = string(*entry.SubKind)
+			preview.RichText = entry.Content
 		}
 		if redact {
 			preview.Text = clipboard.MaskSecret(preview.Text)

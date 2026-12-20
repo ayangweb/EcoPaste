@@ -6,9 +6,11 @@
 package windows
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image/png"
 	"slices"
 	"sync"
 	"syscall"
@@ -106,9 +108,9 @@ func ReadPasteboard() (Reading, error) {
 		return Reading{}, err
 	}
 	var (
-		out                              Reading
-		textRaw, htmlRaw, rtfRaw, dibRaw []byte
-		hasText, hasHTML, hasRTF, hasDIB bool
+		out                                      Reading
+		textRaw, htmlRaw, rtfRaw, dibRaw, pngRaw []byte
+		hasText, hasHTML, hasRTF, hasDIB, hasPNG bool
 	)
 	func() {
 		defer closeClipboard.Call()
@@ -123,6 +125,8 @@ func ReadPasteboard() (Reading, error) {
 			dibRaw, hasDIB = raw, true
 		} else if raw, ok := clipboardBytes(cfDIB); ok {
 			dibRaw, hasDIB = raw, true
+		} else if format := pngClipboardFormat(); format != 0 {
+			pngRaw, hasPNG = clipboardBytes(format)
 		}
 		if handle, _, _ := getClipboardData.Call(cfHDrop); handle != 0 {
 			out.Files = readDropFiles(handle)
@@ -140,10 +144,25 @@ func ReadPasteboard() (Reading, error) {
 	if hasDIB {
 		out.PNG, _ = dibToPNG(dibRaw)
 	}
+	if len(out.PNG) == 0 && hasPNG {
+		out.PNG = validatedPNG(pngRaw)
+	}
 	if out.Text == "" && out.HTML == "" && out.RTF == "" && len(out.PNG) == 0 && len(out.Files) == 0 {
 		return Reading{}, nil
 	}
 	return out, nil
+}
+
+// validatedPNG accepts apps that publish only the registered "PNG" format
+// without CF_DIB, while rejecting truncated or unrelated bytes.
+func validatedPNG(data []byte) []byte {
+	if len(data) == 0 {
+		return nil
+	}
+	if _, err := png.DecodeConfig(bytes.NewReader(data)); err != nil {
+		return nil
+	}
+	return data
 }
 
 func clipboardFormat(name string) uintptr {

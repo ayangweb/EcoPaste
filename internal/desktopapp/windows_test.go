@@ -176,3 +176,48 @@ func TestWindowsPreviewImageMetaLeadsWithDimensions(t *testing.T) {
 		t.Fatalf("image preview without dimensions = %q, want type fallback", preview.Meta)
 	}
 }
+
+func TestWindowsPreviewShowsWhitespaceTitleAndLocalizedMissingError(t *testing.T) {
+	dir := t.TempDir()
+	store, err := settings.Open(filepath.Join(dir, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := database.Open(filepath.Join(dir, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	created := time.Now().Add(-time.Hour).UTC()
+	summary := " \t "
+	content := " \n\t "
+	subKind := database.SubHTML
+	searchText := " \n\t "
+	item := &database.Item{
+		Kind:       database.KindText,
+		SubKind:    &subKind,
+		Content:    content,
+		Summary:    &summary,
+		SearchText: &searchText,
+		CreatedAt:  created,
+		UpdatedAt:  created,
+	}
+	if _, _, err := db.Upsert(ctx, item); err != nil {
+		t.Fatal(err)
+	}
+	history := &windowsHistory{db: db, store: store, images: storage.NewImageStore(filepath.Join(dir, "resources"))}
+	preview, err := history.Preview(ctx, item.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := presentation.VisibleWhitespace(summary); preview.Title != want {
+		t.Fatalf("whitespace preview title = %q, want %q", preview.Title, want)
+	}
+	if preview.RichFormat != "" || preview.RichText != "" {
+		t.Fatalf("whitespace preview kept rich fields: %+v", preview)
+	}
+	if _, err := history.Preview(ctx, "missing"); err == nil || err.Error() != i18n.T(i18n.HistoryItemMissing) {
+		t.Fatalf("missing preview error = %v, want %q", err, i18n.T(i18n.HistoryItemMissing))
+	}
+}

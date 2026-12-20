@@ -351,6 +351,9 @@ func (b *windowsBackup) reloadPaths(ctx context.Context, paths *storage.Paths, p
 	}
 	b.paths = paths
 	b.pathBox.Store(paths)
+	if b.runtime != nil {
+		b.runtime.signal()
+	}
 	return nil
 }
 

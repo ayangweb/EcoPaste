@@ -110,6 +110,11 @@ func TestWindowsChangeDataDirMovesLiveState(t *testing.T) {
 	if err := env.backup.ChangeDataDir(ctx, parent); err != nil {
 		t.Fatal(err)
 	}
+	select {
+	case <-env.runtime.changed:
+	default:
+		t.Fatal("moving the data directory did not notify the clipboard panel")
+	}
 	want := filepath.Join(parent, storage.CustomDataDirName, storage.Dev)
 	moved := env.pathBox.Load()
 	if moved == nil || moved.Root != want {
@@ -188,8 +193,14 @@ func TestWindowsRestoreDefaultDataDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(custom.Resources, "extra.txt"), []byte("extra"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	drainRuntimeSignal(env.runtime.changed)
 	if err := env.backup.RestoreDefaultDataDir(ctx); err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case <-env.runtime.changed:
+	default:
+		t.Fatal("restoring the default data directory did not notify the clipboard panel")
 	}
 	restored := env.pathBox.Load()
 	if restored.Root != env.paths.Bootstrap {

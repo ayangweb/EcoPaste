@@ -60,10 +60,25 @@ func (h *windowsHistory) DragFiles(ctx context.Context, id string) ([]string, er
 		paths = existingDragPaths(clipboard.DecodeFiles(entry.Content))
 	case database.KindImage:
 		if h.images != nil {
-			path := h.images.OriginPath(entry.Content)
-			if info, err := os.Stat(path); err == nil && !info.IsDir() {
-				paths = []string{path}
+			origin := h.images.OriginPath(entry.Content)
+			data, err := h.images.Read(entry.Content)
+			if err != nil || len(data) == 0 {
+				if info, statErr := os.Stat(origin); statErr == nil && !info.IsDir() {
+					paths = []string{origin}
+				}
+				break
 			}
+			now := time.Now()
+			name := fmt.Sprintf("%s %s.png", i18n.T(i18n.KindImage), now.Local().Format("2006-01-02 15.04.05"))
+			staged, stageErr := h.stageDragLocked(now, name, data)
+			if stageErr != nil {
+				slog.Warn("stage drag image", "module", "desktopapp.drag", "error", stageErr)
+				if info, statErr := os.Stat(origin); statErr == nil && !info.IsDir() {
+					paths = []string{origin}
+				}
+				break
+			}
+			paths = []string{staged}
 		}
 	case database.KindText:
 		text := entry.Content
@@ -86,17 +101,21 @@ func (h *windowsHistory) DragFiles(ctx context.Context, id string) ([]string, er
 }
 
 func (h *windowsHistory) stageDragTextLocked(data []byte) (string, error) {
+	now := time.Now()
+	name := fmt.Sprintf("%s %s.txt", i18n.T(i18n.KindText), now.Local().Format("2006-01-02 15.04.05"))
+	return h.stageDragLocked(now, name, data)
+}
+
+func (h *windowsHistory) stageDragLocked(now time.Time, name string, data []byte) (string, error) {
 	if h.drag.store == nil {
 		h.drag.store = storage.NewDragStore(storage.DragRoot())
 	}
-	now := time.Now()
 	if h.drag.cleaned.IsZero() || now.Sub(h.drag.cleaned) >= dragStoreCleanSpan {
 		if _, err := h.drag.store.RemoveStale(now, dragFileMaxAge); err != nil {
 			slog.Warn("clean stale drag files", "module", "desktopapp.drag", "error", err)
 		}
 		h.drag.cleaned = now
 	}
-	name := fmt.Sprintf("%s %s.txt", i18n.T(i18n.KindText), now.Local().Format("2006-01-02 15.04.05"))
 	return h.drag.store.Write(name, data)
 }
 
