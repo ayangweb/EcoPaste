@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.1) (Unreleased)
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (Unreleased)
 
 ### ✨ Features
 

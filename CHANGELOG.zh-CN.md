@@ -1,6 +1,6 @@
 # 更新日志
 
-## [2.0.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.1) (未发布)
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD) (未发布)
 
 ### ✨ 新功能
 
