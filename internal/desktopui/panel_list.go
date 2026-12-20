@@ -1,9 +1,11 @@
 package desktopui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -87,6 +89,37 @@ func historyRowSelectionColor(dark bool) core.Color {
 	return core.RGB(historyRowSelectionLightHex)
 }
 
+type historyRowCell struct {
+	index int
+	row   presentation.HistoryRow
+}
+
+// historyRowCellEqual keeps a cell's built content when appending pages or
+// reloading leaves the row bound to its index unchanged.
+func historyRowCellEqual(a, b historyRowCell) bool {
+	return a.index == b.index && historyRowsEqual(a.row, b.row)
+}
+
+func historyRowsEqual(a, b presentation.HistoryRow) bool {
+	return a.ID == b.ID &&
+		a.GroupID == b.GroupID &&
+		a.Kind == b.Kind &&
+		a.SubKind == b.SubKind &&
+		a.Title == b.Title &&
+		a.Preview == b.Preview &&
+		a.Detail == b.Detail &&
+		a.SourceIconPath == b.SourceIconPath &&
+		a.ImagePath == b.ImagePath &&
+		a.ImageWidth == b.ImageWidth &&
+		a.ImageHeight == b.ImageHeight &&
+		slices.Equal(a.Files, b.Files) &&
+		a.Note == b.Note &&
+		a.Favorite == b.Favorite &&
+		a.Pinned == b.Pinned &&
+		a.CanDelete == b.CanDelete &&
+		a.DeleteConfirm == b.DeleteConfirm
+}
+
 func panelList(cx *core.Scope, state *panelState) core.Node {
 	_list := ui.List{
 		Count: func() int { return len(state.rows.Get()) },
@@ -130,13 +163,20 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			return rows[i].Title
 		},
 		Row: func(cx *core.Scope, row core.ListRow) core.Node {
-			return core.Dynamic(func(cx *core.Scope) core.Node {
-				rows := state.rows.Get()
+			current := core.NewMemoFunc(cx, func() historyRowCell {
 				index := row.Index()
+				rows := state.rows.Get()
 				if index < 0 || index >= len(rows) {
+					return historyRowCell{index: -1}
+				}
+				return historyRowCell{index: index, row: rows[index]}
+			}, historyRowCellEqual)
+			return core.Dynamic(func(cx *core.Scope) core.Node {
+				cell := current.Get()
+				if cell.index < 0 {
 					return core.View{}
 				}
-				return historyRowPressable(cx, state, rows[index], index)
+				return historyRowPressable(cx, state, cell.row, cell.index)
 			})
 		},
 		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},
