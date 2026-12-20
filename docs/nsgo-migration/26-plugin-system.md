@@ -167,4 +167,5 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 复制图片后后台自动 OCR：`internal/app/ocr_index.go` 使用单工作线程异步调用 `ocr` 能力，识别结果写入图片的 `search_text`（不更新 `updated_at`），剪贴板搜索可直接命中图片；队列去重、超时与退出清理已覆盖，需先在设置中启用 OCR 插件。
 - [x] 设置窗口插件配置表单：按 manifest 字段类型渲染文本/密码/数字/下拉/开关控件，修改后通过 `UpdateConfig` 持久化并推送 `config.changed`；输入控件支持回车与失焦提交。
 - [x] 历史图片 OCR 回填：启动时或启用/修改 OCR 插件配置后，后台扫描 `search_text` 为空的图片（按新到旧分页）并逐张识别索引。
-- [x] 插件命令按钮：按 manifest commands 渲染输入框与操作按钮（如微信输入法状态/配对/取消配对/发送文本、OCR 状态/识别图片），执行结果通过设置窗口通知展示（`internal/native/macos/settings_plugins.go`、`internal/app/settings_wiring.go`、`internal/ui/settings.go`）。
+- [x] 插件命令按钮：按 manifest commands 渲染输入框与操作按钮（如微信输入法状态/配对/取消配对/发送文本、OCR 状态/识别图片），执行结果通过设置窗口通知展示（`internal/native/macos/settings_plugins.go`、`internal/app/settings_wiring.go`、`internal/ui/settings.go`）
+- [x] 启用插件前弹出权限确认，展示插件名称与权限列表，取消后开关恢复关闭状态。。

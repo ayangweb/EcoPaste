@@ -15,6 +15,7 @@
 * feat(ocr): backfill OCR search index for existing images ([51b9865e](https://github.com/ayangweb/EcoPaste/commit/51b9865ed8ae0f3636714bc06f991e5a627ce42e))
 * feat(plugin): render plugin config form in settings page ([f30a0692](https://github.com/ayangweb/EcoPaste/commit/f30a0692668605c4f2029c169d9ad8a898b274a7))
 * feat(plugin): add plugin command buttons to settings page ([ac4eda34](https://github.com/ayangweb/EcoPaste/commit/ac4eda34fec6ab4bb7ad4ab25defd2353e10a23e))
+* feat(plugin): confirm permissions before enabling plugin ([a3cd342d](https://github.com/ayangweb/EcoPaste/commit/a3cd342d5ba015cfe0dd6f83ad29dc612b130e0d))
 
 ### 🐛 Bug Fixes
 
