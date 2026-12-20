@@ -41,8 +41,13 @@ type SettingsView struct {
 	pluginsDocument     objc.ID
 	pluginsRendered     bool
 	pluginsSignature    string
-	pluginLabels        map[string]settingsPluginLabels
+	pluginSearch        objc.ID
+	pluginFilterControl objc.ID
+	pluginFilter        int
+	pluginQuery         string
+	pluginDetailID      string
 	pluginButtons       []objc.ID
+	pluginIcons         []*nsgo.View
 	commandInputs       []*textInput
 	shortcutRecorders   []*shortcutRecorder
 	infoButtons         []objc.ID
@@ -162,13 +167,12 @@ func newSettings(cx settingsEmitter) *SettingsView {
 	registerSettingsOnce.Do(registerSettingsTargets)
 	registerSettingsLayoutOnce.Do(registerSettingsLayoutTargets)
 	v := &SettingsView{
-		cx:           cx,
-		view:         objc.ID(settingsRootClass).Send(sel("new")),
-		language:     string(i18n.Current()),
-		tabItems:     map[string]objc.ID{},
-		pageHeights:  map[string]float64{},
-		pageViews:    map[string]objc.ID{},
-		pluginLabels: map[string]settingsPluginLabels{},
+		cx:          cx,
+		view:        objc.ID(settingsRootClass).Send(sel("new")),
+		language:    string(i18n.Current()),
+		tabItems:    map[string]objc.ID{},
+		pageHeights: map[string]float64{},
+		pageViews:   map[string]objc.ID{},
 	}
 	v.view.Send(sel("setAutoresizesSubviews:"), false)
 	settingsRoots[v.view] = v
@@ -342,7 +346,6 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 		}
 	}
 	v.lastValues = values
-	v.refreshPluginLabels(values)
 	if v.appRules != nil && prev.SecretHandling != values.SecretHandling {
 		v.appRules.update(v.apps[v.appRules.row].Mode, values.SecretHandling)
 	}
@@ -372,6 +375,7 @@ func boolInt(value bool) int64 {
 // Close implements core.NativeComponent.
 func (v *SettingsView) Close() {
 	v.notices.close(true)
+	v.cleanupPluginControls()
 	settingsTabMu.Lock()
 	delete(settingsOpenViews, v)
 	settingsTabMu.Unlock()

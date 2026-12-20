@@ -245,6 +245,7 @@ func settingsPlugin(info plugin.Info) presentation.SettingsPlugin {
 	pluginInfo := presentation.SettingsPlugin{
 		ID:          info.ID,
 		Name:        info.Name,
+		Author:      info.Author,
 		Description: info.Description,
 		Version:     info.Version,
 		State:       info.State,

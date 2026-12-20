@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"strings"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -45,6 +46,10 @@ func settingsTargetMethods() []objc.MethodDef {
 		{Cmd: sel("shortcutDeletePressed:"), Fn: settingsShortcutDeletePressed},
 		{Cmd: sel("pluginCommandPressed:"), Fn: settingsPluginCommandPressed},
 		{Cmd: sel("pluginActionPressed:"), Fn: settingsPluginActionPressed},
+		{Cmd: sel("pluginDetailPressed:"), Fn: settingsPluginDetailPressed},
+		{Cmd: sel("pluginBackPressed:"), Fn: settingsPluginBackPressed},
+		{Cmd: sel("pluginFilterChanged:"), Fn: settingsPluginFilterChanged},
+		{Cmd: sel("pluginSearchChanged:"), Fn: settingsPluginSearchChanged},
 	}
 }
 
@@ -74,8 +79,10 @@ func settingsPluginActionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	}
 	view := binding.view
 	if binding.action == "uninstall" {
-		item := pluginCatalogByID(view.lastValues.PluginCatalog, binding.id)
-		name := item.Name
+		name := pluginByID(view.lastValues.Plugins, binding.id).Name
+		if name == "" {
+			name = pluginCatalogByID(view.lastValues.PluginCatalog, binding.id).Name
+		}
 		if name == "" {
 			name = binding.id
 		}
@@ -93,6 +100,46 @@ func pluginCatalogByID(items []presentation.SettingsPluginCatalogItem, id string
 		}
 	}
 	return presentation.SettingsPluginCatalogItem{ID: id}
+}
+
+func settingsPluginDetailPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	binding := settingsPluginOpenButtons[sender]
+	if binding == nil || binding.view == nil {
+		return
+	}
+	binding.view.openPluginDetail(binding.id)
+}
+
+func settingsPluginBackPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	if view := settingsViews[sender]; view != nil {
+		view.closePluginDetail()
+	}
+}
+
+func settingsPluginFilterChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	view := settingsViews[sender]
+	if view == nil {
+		return
+	}
+	filter := int(send[int64](sender, sel("selectedSegment")))
+	if filter < settingsPluginFilterAll || filter > settingsPluginFilterAvailable || filter == view.pluginFilter {
+		return
+	}
+	view.pluginFilter = filter
+	view.rerenderPluginsList(view.lastValues)
+}
+
+func settingsPluginSearchChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	view := settingsViews[sender]
+	if view == nil {
+		return
+	}
+	query := strings.TrimSpace(goString(sender.Send(sel("stringValue"))))
+	if query == view.pluginQuery {
+		return
+	}
+	view.pluginQuery = query
+	view.rerenderPluginsList(view.lastValues)
 }
 
 func settingsToggleChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {

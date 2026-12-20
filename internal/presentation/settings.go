@@ -43,6 +43,7 @@ type SettingsValues struct {
 type SettingsPlugin struct {
 	ID          string
 	Name        string
+	Author      string
 	Description string
 	Version     string
 	State       string
