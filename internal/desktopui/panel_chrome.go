@@ -145,7 +145,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 					return core.View{
 						Style: core.Style{Position: core.Absolute, Right: core.Pt(0), Top: core.Pt(1)},
 						Children: []core.Node{panelIconButton(cx, iconButtonSpec{
-							icon:    iconCircleX,
+							icon:    iconX,
 							label:   func() string { return i18n.T(i18n.CommonCancel) },
 							testID:  "history-search-clear",
 							size:    24,
