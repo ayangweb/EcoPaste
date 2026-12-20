@@ -68,6 +68,9 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 		size = 28
 	}
 	colors := ui.ColorsOf(cx)
+	buttonStyle := ui.Themed(cx, func() core.Style {
+		return iconButtonStateStyle(colors.Text())
+	})
 	btn := base.Button{
 		LabelFunc: spec.label,
 		Selected:  spec.selected,
@@ -89,10 +92,8 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 			FlexShrink:     core.NoShrink,
 			Disabled:       &core.Style{Opacity: core.Alpha(0.35)},
 		},
-		StyleFunc: func() core.Style {
-			return iconButtonStateStyle(colors.Text())
-		},
-		Children: []core.Node{panelIconNode(cx, spec, colors)},
+		StyleFunc: buttonStyle,
+		Children:  []core.Node{panelIconNode(cx, spec, colors)},
 	}
 	if spec.tooltip == nil {
 		return btn
@@ -118,6 +119,11 @@ func panelMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 		size = 28
 	}
 	colors := ui.ColorsOf(cx)
+	buttonStyle := ui.Themed(cx, func() core.Style {
+		style := iconButtonStateStyle(colors.Text())
+		style.Expanded = &core.Style{Background: ui.Alpha(colors.Text(), iconButtonHoverAlpha)}
+		return style
+	})
 	return core.View{
 		Style: core.Style{
 			Width:          core.Pt(size),
@@ -128,11 +134,7 @@ func panelMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 			AlignItems:     core.AlignCenter,
 			JustifyContent: core.JustifyCenter,
 		},
-		StyleFunc: func() core.Style {
-			style := iconButtonStateStyle(colors.Text())
-			style.Expanded = &core.Style{Background: ui.Alpha(colors.Text(), iconButtonHoverAlpha)}
-			return style
-		},
+		StyleFunc: buttonStyle,
 		Children: []core.Node{hintedIcon(spec.hintHeld, spec.keyHint, "key-hint-"+spec.testID, func() core.Node {
 			return ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
 				return iconButtonColor(colors, spec)
@@ -208,12 +210,14 @@ func pillTokensFor(spec pillButtonSpec, colors ui.Colors) pillTokens {
 
 func pillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
-	current := func() pillTokens { return pillTokensFor(spec, colors) }
+	tokens := ui.Themed(cx, func() pillTokens { return pillTokensFor(spec, colors) })
 	children := []core.Node{core.Text{
 		ContentFunc: spec.text,
 		MaxLines:    1,
 		Style:       core.Style{FontSize: 12, FontWeight: ui.Medium},
-		StyleFunc:   func() core.Style { return core.Style{Color: current().fg} },
+		StyleFunc: ui.Themed(cx, func() core.Style {
+			return core.Style{Color: tokens().fg}
+		}),
 	}}
 	return base.Button{
 		LabelFunc: spec.text,
@@ -238,15 +242,15 @@ func pillButton(cx *core.Scope, spec pillButtonSpec) core.Node {
 			FlexShrink:     core.NoShrink,
 			Disabled:       &core.Style{Opacity: core.Alpha(0.4)},
 		},
-		StyleFunc: func() core.Style {
-			tokens := current()
+		StyleFunc: ui.Themed(cx, func() core.Style {
+			tokens := tokens()
 			return core.Style{
 				BorderColor: tokens.border,
 				Background:  tokens.rest,
 				Hover:       &core.Style{Background: tokens.hover},
 				Pressed:     &core.Style{Background: tokens.pressed},
 			}
-		},
+		}),
 		Children: children,
 	}
 }
@@ -307,7 +311,17 @@ func capsuleTokensFor(text core.Color, selected, dark bool) capsuleTokens {
 func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 	colors := ui.ColorsOf(cx)
 	selected := func() bool { return spec.selected != nil && spec.selected() }
-	ink := func() core.Color { return capsuleTokensFor(colors.Text(), selected(), cx.Dark()).ink }
+	tokens := ui.Themed(cx, func() capsuleTokens {
+		return capsuleTokensFor(colors.Text(), selected(), cx.Dark())
+	})
+	buttonStyle := ui.Themed(cx, func() core.Style {
+		tokens := tokens()
+		return core.Style{
+			Background: tokens.rest,
+			Hover:      &core.Style{Background: tokens.hover},
+		}
+	})
+	ink := func() core.Color { return tokens().ink }
 	label := spec.text
 	if spec.label != nil {
 		label = spec.label
@@ -331,20 +345,16 @@ func segmentedButton(cx *core.Scope, spec segmentButtonSpec) core.Node {
 			Gap:          6,
 			FlexShrink:   core.NoShrink,
 		},
-		StyleFunc: func() core.Style {
-			tokens := capsuleTokensFor(colors.Text(), selected(), cx.Dark())
-			return core.Style{
-				Background: tokens.rest,
-				Hover:      &core.Style{Background: tokens.hover},
-			}
-		},
+		StyleFunc: buttonStyle,
 		Children: []core.Node{
 			segmentLeading(spec, ink),
 			core.Text{
 				ContentFunc: spec.text,
 				MaxLines:    1,
 				Style:       core.Style{FontSize: 13, FontWeight: ui.Medium},
-				StyleFunc:   func() core.Style { return core.Style{Color: ink()} },
+				StyleFunc: ui.Themed(cx, func() core.Style {
+					return core.Style{Color: ink()}
+				}),
 			},
 		},
 	}

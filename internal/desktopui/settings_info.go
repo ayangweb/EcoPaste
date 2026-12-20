@@ -30,6 +30,11 @@ type settingsHelp struct {
 // focusing it reveals the hint in a HoverCard instead of leaving explanatory
 // text under every section.
 func settingsInfoButton(cx *core.Scope, colors ui.Colors, help settingsHelp) core.Node {
+	buttonStyle := ui.Themed(cx, func() core.Style {
+		style := iconButtonStateStyle(colors.Text())
+		style.FocusVisible = ui.FocusRing(cx, 1)
+		return style
+	})
 	trigger := base.Button{
 		Label:  i18n.T(i18n.SettingsInfoA11y),
 		TestID: help.id,
@@ -43,12 +48,8 @@ func settingsInfoButton(cx *core.Scope, colors ui.Colors, help settingsHelp) cor
 			JustifyContent: core.JustifyCenter,
 			FlexShrink:     core.NoShrink,
 		},
-		StyleFunc: func() core.Style {
-			style := iconButtonStateStyle(colors.Text())
-			style.FocusVisible = ui.FocusRing(cx, 1)
-			return style
-		},
-		Children: []core.Node{ui.Icon(iconHelp, settingsInfoIconSize, colors.Muted)},
+		StyleFunc: buttonStyle,
+		Children:  []core.Node{ui.Icon(iconHelp, settingsInfoIconSize, colors.Muted)},
 	}
 	hintStyle := core.Style{
 		FontSize:   12,
