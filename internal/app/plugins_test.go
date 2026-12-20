@@ -86,6 +86,30 @@ func TestLocalPluginPackageDirPrefersEnvironmentOverride(t *testing.T) {
 	}
 }
 
+func TestLocalPluginPackageDirFindsRepositoryPackagesFromWorkingDir(t *testing.T) {
+	root := t.TempDir()
+	packages := filepath.Join(root, "build", "plugins", "packages")
+	if err := os.MkdirAll(packages, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", "")
+	previous, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(root); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(previous) })
+	resolved, err := filepath.EvalSymlinks(packages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := localPluginPackageDir(); got != packages && got != resolved {
+		t.Fatalf("localPluginPackageDir = %q, want %q", got, packages)
+	}
+}
+
 func writeLocalTestPluginPackage(t *testing.T, dir, id, version, content string) string {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {

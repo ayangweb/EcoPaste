@@ -188,7 +188,7 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - **平台入口**：manifest 的 `entry` 是 `GOOS/GOARCH` 到二进制相对路径的映射；`scripts/build-plugin-target.sh <id> <goos> <goarch> <cgo> <outdir>` 读取映射并输出到 `<outdir>/<entry>`，先在插件目录解析绝对输出目录再 `go build`。
 - **一键构建**：`task plugins` 读取宿主 `go env GOOS/GOARCH`，把每个官方插件暂存到 `build/plugins/.stage/<id>/`，只构建宿主平台入口，再调用 `scripts/package-plugin.sh <id> <version> <stage> <dist> <platform>` 打包到 `build/plugins/packages/`。旧的内置目录 `cmd/ecopaste/resources/plugins/` 不再生成，也不参与打包或发现。
 - **打包校验**：`package-plugin.sh` 复制 `plugin.json`、校验 manifest 的 `id` 与 `version` 一致、校验当前平台对应入口存在且非空；允许 manifest 声明其他平台但不要求本地同时产出。产物为 `plugin-<id>-<version>.zip` 与同名 `.zip.sha256`；zip 根目录是 `plugin.json` 与按平台分目录的入口文件。
-- **开发启动**：`task dev` 会设置 `ECOPASTE_LOCAL_PLUGIN_DIR=<仓库绝对路径>/build/plugins/packages`。未设置时应用会从当前工作目录或可执行文件向上查找 `<祖先>/build/plugins/packages`，适配 `build/dev` 下启动的开发构建。
+- **开发启动**：`task dev` 会设置 `ECOPASTE_LOCAL_PLUGIN_DIR=<仓库绝对路径>/build/plugins/packages`。未设置时应用会从当前工作目录或可执行文件向上查找 `<祖先>/build/plugins/packages`，适配 `cmd/ecopaste/build/dev` 下启动的开发构建。
 
 ### 12.3 本地插件包安装器（`internal/plugin/install.go`）
 

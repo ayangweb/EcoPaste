@@ -254,7 +254,7 @@ func localPluginPackageDir() string {
 		executable = resolved
 	}
 	dir := filepath.Dir(executable)
-	for range 6 {
+	for range 8 {
 		if candidate := existingPluginPackageDir(filepath.Join(dir, "build", "plugins", "packages")); candidate != "" {
 			return candidate
 		}
