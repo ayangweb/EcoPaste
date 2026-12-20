@@ -278,15 +278,36 @@ func (s *historyState) reload() {
 			for index, item := range page.Items {
 				s.rowIndex[item.ID] = index
 			}
+			previousRows := s.rows.Get()
+			nextRows := presentation.HistoryRows(page.Items)
+			// A keyed ui.List keeps the previously visible rows anchored in
+			// place when items are inserted above them. At the very top that
+			// would push the newly arrived row above the viewport, so remember
+			// to return the list to the top once the new rows are applied.
+			restoreTop := !selectFirst && s.listAtTop() && len(previousRows) > 0 &&
+				len(nextRows) > 0 && previousRows[0].ID != nextRows[0].ID
 			s.items.Set(page.Items)
-			s.rows.Set(presentation.HistoryRows(page.Items))
+			s.rows.Set(nextRows)
 			s.total.Set(page.Total)
 			s.syncSelection(prevID, prevIndex, selectFirst)
+			if restoreTop {
+				s.listRef.ScrollTo(core.Point{}, false)
+			}
 			if s.previewDirty && s.selectedID.Get() != "" {
 				s.loadPreview(s.selectedID.Get())
 			}
 		})
 	}()
+}
+
+// listAtTop reports whether the list viewport rests at the very top, showing
+// its top padding before the first row.
+func (s *historyState) listAtTop() bool {
+	if s.listRef == nil {
+		return false
+	}
+	position, ok := s.listRef.ListPosition()
+	return ok && position.Index == 0 && position.Offset <= 0
 }
 
 // loadMore appends the next page when the list nears its end, like the macOS

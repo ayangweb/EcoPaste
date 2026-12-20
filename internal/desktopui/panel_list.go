@@ -93,15 +93,21 @@ func historyRowSelectionColor(dark bool) core.Color {
 	return core.RGB(historyRowSelectionLightHex)
 }
 
+// historyRowCell is the row data bound to one list cell. The row's index is
+// read live from core.ListRow instead of being stored here so that inserting
+// rows above the viewport does not invalidate cells whose content is unchanged.
 type historyRowCell struct {
-	index int
+	valid bool
 	row   presentation.HistoryRow
 }
 
-// historyRowCellEqual keeps a cell's built content when appending pages or
-// reloading leaves the row bound to its index unchanged.
+// historyRowCellEqual keeps a cell's built content across index moves, page
+// appends and reloads that leave the row's own fields unchanged.
 func historyRowCellEqual(a, b historyRowCell) bool {
-	return a.index == b.index && historyRowsEqual(a.row, b.row)
+	if a.valid != b.valid {
+		return false
+	}
+	return !a.valid || historyRowsEqual(a.row, b.row)
 }
 
 func historyRowsEqual(a, b presentation.HistoryRow) bool {
@@ -174,16 +180,16 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 				index := row.Index()
 				rows := state.rows.Get()
 				if index < 0 || index >= len(rows) {
-					return historyRowCell{index: -1}
+					return historyRowCell{}
 				}
-				return historyRowCell{index: index, row: rows[index]}
+				return historyRowCell{valid: true, row: rows[index]}
 			}, historyRowCellEqual)
 			return core.Dynamic(func(cx *core.Scope) core.Node {
 				cell := current.Get()
-				if cell.index < 0 {
+				if !cell.valid {
 					return core.View{}
 				}
-				return historyRowPressable(cx, state, cell.row, cell.index)
+				return historyRowPressable(cx, state, cell.row, row)
 			})
 		},
 		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), MinHeight: core.Pt(0)},

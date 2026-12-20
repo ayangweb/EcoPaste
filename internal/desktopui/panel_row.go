@@ -113,7 +113,7 @@ func historyRowInkStyle(cx *core.Scope, state *panelState, id string, kind histo
 // historyRowPressable owns left clicks and hover tracking so single and double
 // click actions can follow the configured behavior without the list also
 // opening the preview.
-func historyRowPressable(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
+func historyRowPressable(cx *core.Scope, state *panelState, item presentation.HistoryRow, listRow core.ListRow) core.Node {
 	return core.View{
 		Ref:   state.rowRef(item.ID),
 		Style: core.Style{Width: core.Pct(100), Position: core.Relative},
@@ -134,7 +134,7 @@ func historyRowPressable(cx *core.Scope, state *panelState, item presentation.Hi
 		},
 		Children: []core.Node{
 			historyRowSelectionLayer(cx, state, item.ID),
-			historyRowNode(cx, state, item, index),
+			historyRowNode(cx, state, item, listRow),
 		},
 	}
 }
@@ -167,8 +167,8 @@ func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core
 	}
 }
 
-func historyRowNode(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
-	row := historyRow(cx, state, item, index)
+func historyRowNode(cx *core.Scope, state *panelState, item presentation.HistoryRow, listRow core.ListRow) core.Node {
+	row := historyRow(cx, state, item, listRow)
 	if state.model.History == nil || state.model.ReadOnly {
 		return row
 	}
@@ -185,10 +185,10 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 	}
 }
 
-func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
+func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow, listRow core.ListRow) core.Node {
 	dark := cx.Dark()
 	children := []core.Node{
-		historyRowLeading(cx, state, item, index),
+		historyRowLeading(cx, state, item, listRow),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			display := state.display.Get()
 			return core.View{
@@ -210,7 +210,7 @@ func historyRow(cx *core.Scope, state *panelState, item presentation.HistoryRow,
 	}
 }
 
-func historyRowLeading(cx *core.Scope, state *panelState, item presentation.HistoryRow, index int) core.Node {
+func historyRowLeading(cx *core.Scope, state *panelState, item presentation.HistoryRow, listRow core.ListRow) core.Node {
 	colors := ui.ColorsOf(cx)
 	var source core.Node
 	fallback := core.View{
@@ -239,7 +239,7 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 	badgeTestID := "history-key-hint-" + item.ID
 	return core.Show{
 		When: func() bool {
-			return state.keyHintHeld.Get() && keyHintDigitForRow(index-state.keyHintFirst.Get()) != ""
+			return state.keyHintHeld.Get() && keyHintDigitForRow(listRow.Index()-state.keyHintFirst.Get()) != ""
 		},
 		Then: func(cx *core.Scope) core.Node {
 			return core.View{
@@ -248,7 +248,7 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
 				},
 				Children: []core.Node{keyHintBadge(cx, rowKeyHint, func() string {
-					return keyHintDigitForRow(index - state.keyHintFirst.Get())
+					return keyHintDigitForRow(listRow.Index() - state.keyHintFirst.Get())
 				}, badgeTestID)},
 			}
 		},

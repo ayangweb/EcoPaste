@@ -9,7 +9,7 @@ import (
 
 func TestHistoryRowCellEqualTracksEveryField(t *testing.T) {
 	base := historyRowCell{
-		index: 2,
+		valid: true,
 		row: presentation.HistoryRow{
 			ID:             "row",
 			GroupID:        "group",
@@ -33,10 +33,11 @@ func TestHistoryRowCellEqualTracksEveryField(t *testing.T) {
 	if !historyRowCellEqual(base, base) {
 		t.Fatal("identical row cells should compare equal")
 	}
-	changedIndex := base
-	changedIndex.index++
-	if historyRowCellEqual(base, changedIndex) {
-		t.Fatal("index change should rebuild the row")
+	if !historyRowCellEqual(historyRowCell{}, historyRowCell{}) {
+		t.Fatal("identical invalid row cells should compare equal")
+	}
+	if historyRowCellEqual(base, historyRowCell{}) {
+		t.Fatal("valid and invalid row cells should differ")
 	}
 	value := reflect.ValueOf(&base.row).Elem()
 	for i := 0; i < value.NumField(); i++ {
