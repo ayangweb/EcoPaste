@@ -112,6 +112,25 @@ func TestStatusDataReflectsState(t *testing.T) {
 	}
 }
 
+func validManifestEntry(entry any) bool {
+	switch value := entry.(type) {
+	case string:
+		return value != ""
+	case map[string]any:
+		if len(value) == 0 {
+			return false
+		}
+		for platform, target := range value {
+			if platform == "" || target == "" {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+}
+
 func TestManifestDeclaresPluginContract(t *testing.T) {
 	data, err := os.ReadFile("plugin.json")
 	if err != nil {
@@ -121,7 +140,7 @@ func TestManifestDeclaresPluginContract(t *testing.T) {
 		ID          string            `json:"id"`
 		Version     string            `json:"version"`
 		APIVersion  string            `json:"apiVersion"`
-		Entry       string            `json:"entry"`
+		Entry       any               `json:"entry"`
 		Permissions []string          `json:"permissions"`
 		Config      []json.RawMessage `json:"config"`
 		Commands    []struct {
@@ -131,7 +150,7 @@ func TestManifestDeclaresPluginContract(t *testing.T) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatalf("manifest json: %v", err)
 	}
-	if manifest.ID != pluginID || manifest.APIVersion != pluginapi.ProtocolVersion || manifest.Entry == "" {
+	if manifest.ID != pluginID || manifest.APIVersion != pluginapi.ProtocolVersion || !validManifestEntry(manifest.Entry) {
 		t.Fatalf("manifest identity = %+v", manifest)
 	}
 	required := map[string]bool{
