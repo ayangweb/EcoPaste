@@ -43,7 +43,7 @@ func settingsTabs() []settingsTab {
 		{id: "clipboard", icon: kubai.Clipboard},
 		{id: "interaction", icon: kubai.Mouse},
 		{id: "data", icon: kubai.Database},
-		{id: "plugins", icon: kubai.Component},
+		{id: "plugins", icon: kubai.Puzzle},
 		{id: "about", icon: kubai.Info},
 	}
 }
