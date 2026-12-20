@@ -201,7 +201,7 @@ func TestPanelSearchHighlightsRowKeywords(t *testing.T) {
 		t.Fatalf("unmatched background = %#x, want none", unmatched)
 	}
 
-	app.Press("id:history-search-clear")
+	app.Clear("id:history-search")
 	app.WaitUntil(2*time.Second, func() bool {
 		bg, _, ok := highlightAt(app, "text:Hello World", "World")
 		return ok && bg == 0

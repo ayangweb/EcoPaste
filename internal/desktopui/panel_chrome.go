@@ -112,7 +112,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	search := core.View{
 		// 2pt header gap + 8pt margin gives the macOS 10pt gap between the
 		// search field and the first toolbar icon.
-		Style: core.Style{Position: core.Relative, FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(26), Margin: core.Edges{Right: 8}},
+		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(26), Margin: core.Edges{Right: 8}},
 		Children: []core.Node{
 			ui.Input{
 				Value:       func() string { return state.query.Get() },
@@ -124,7 +124,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 				OnSubmit:    func(string) { state.activateSelection() },
 				Style: core.Style{
 					Height:      core.Pt(26),
-					Padding:     core.Edges{Left: 0, Right: 26},
+					Padding:     core.Edges{Left: 0, Right: 0},
 					FontSize:    14,
 					Background:  transparent,
 					BorderColor: transparent,
@@ -136,22 +136,6 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 					return core.Style{
 						Color:            panelLabelInk(p, dark),
 						PlaceholderColor: panelSecondaryInk(p, dark),
-					}
-				},
-			},
-			core.Show{
-				When: func() bool { return state.query.Get() != "" },
-				Then: func(*core.Scope) core.Node {
-					return core.View{
-						Style: core.Style{Position: core.Absolute, Right: core.Pt(0), Top: core.Pt(1)},
-						Children: []core.Node{panelIconButton(cx, iconButtonSpec{
-							icon:    iconX,
-							label:   func() string { return i18n.T(i18n.CommonCancel) },
-							testID:  "history-search-clear",
-							size:    24,
-							tint:    func() core.Color { return panelSecondaryInk(colors.Now(), cx.Dark()) },
-							onPress: func() { state.setQuery("") },
-						})},
 					}
 				},
 			},
