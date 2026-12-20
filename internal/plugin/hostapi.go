@@ -35,6 +35,9 @@ func (inst *instance) hasPermission(permission string) bool {
 // handleHostRequest dispatches a plugin-to-host RPC request. Every host API is
 // gated by the permissions snapshot captured when the plugin started.
 func (m *Manager) handleHostRequest(inst *instance, method string, params json.RawMessage) (any, error) {
+	if !inst.initialized.Load() {
+		return nil, pluginapi.NewError(pluginapi.CodeUnavailable, "host API is unavailable before initialize completes")
+	}
 	switch method {
 	case pluginapi.MethodClipboardWrite:
 		return m.handleClipboardWrite(inst, params)
@@ -145,10 +148,7 @@ func truncateRunes(value string, limit int) string {
 
 func (m *Manager) handleConfigGet(inst *instance) any {
 	m.mu.Lock()
-	values := map[string]any{}
-	if e, ok := m.entries[inst.entry.id]; ok {
-		values = cloneMap(e.configValues)
-	}
+	values := cloneMap(inst.entry.configValues)
 	m.mu.Unlock()
 	return pluginapi.ConfigParams{Config: values}
 }

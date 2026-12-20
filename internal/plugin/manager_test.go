@@ -602,3 +602,22 @@ func TestConcurrentOperationsAreRaceFree(t *testing.T) {
 	}
 	closeManager(t, manager)
 }
+
+func TestDisableWithCanceledContextSettlesToDisabled(t *testing.T) {
+	env := newTestEnv(t)
+	env.install(env.user, "stall", simpleManifest(map[string]any{"permissions": []string{}}), map[string]any{"mode": "stall_shutdown"})
+	manager := env.manager(func(opts *Options) {
+		opts.ShutdownTimeout = 100 * time.Millisecond
+	})
+	requireNoError(t, manager.SetEnabled(context.Background(), "stall", true), "enable")
+	waitState(t, manager, "stall", StateRunning)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := manager.SetEnabled(ctx, "stall", false); !errors.Is(err, context.Canceled) {
+		t.Fatalf("disable error = %v, want context canceled", err)
+	}
+	info := waitState(t, manager, "stall", StateDisabled)
+	if info.Enabled || info.Error != "" {
+		t.Fatalf("disabled info = %+v", info)
+	}
+}

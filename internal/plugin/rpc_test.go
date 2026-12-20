@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -153,5 +154,49 @@ func TestRPCConnHandlesPluginRequestsAndNotifications(t *testing.T) {
 	defer mu.Unlock()
 	if methods[0] != "host.config.get" || methods[1] != "host.unknown" {
 		t.Fatalf("methods = %v", methods)
+	}
+}
+
+type blockingWriter struct {
+	release chan struct{}
+}
+
+func (w *blockingWriter) Write(data []byte) (int, error) {
+	<-w.release
+	return len(data), nil
+}
+
+func TestRPCConnCallRespectsContextWhenSendQueueIsFull(t *testing.T) {
+	hostInR, hostInW := io.Pipe()
+	writer := &blockingWriter{release: make(chan struct{})}
+	conn := newRPCConn(hostInR, writer, nil, nil, nil)
+	defer func() {
+		close(writer.release)
+		_ = hostInW.Close()
+		_ = hostInR.Close()
+		conn.Close()
+		conn.Wait()
+	}()
+	for i := 0; ; i++ {
+		err := conn.tryNotify("test.notification", struct{}{})
+		if errors.Is(err, ErrQueueFull) {
+			break
+		}
+		if err != nil {
+			t.Fatalf("fill queue: %v", err)
+		}
+		if i > 1000 {
+			t.Fatal("send queue never filled")
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err := conn.call(ctx, "test.method", nil, nil)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("call error = %v, want deadline exceeded", err)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("call ignored context for %s", elapsed)
 	}
 }

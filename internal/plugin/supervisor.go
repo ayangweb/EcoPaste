@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
@@ -20,6 +21,7 @@ type instance struct {
 	conn        *rpcConn
 	permissions map[string]bool
 	config      map[string]any
+	initialized atomic.Bool
 
 	done       chan struct{}
 	doneOnce   sync.Once
@@ -185,6 +187,10 @@ func (m *Manager) supervise(e *entry, runCtx context.Context, runDone chan struc
 			if e.inst == inst {
 				e.inst = nil
 			}
+			if !e.enabled {
+				e.state = StateDisabled
+				e.stateErr = ""
+			}
 			m.notifyChangeLocked()
 			m.mu.Unlock()
 			return
@@ -334,6 +340,7 @@ func (m *Manager) spawnInstance(runCtx context.Context, e *entry) (*instance, er
 		inst.cleanup()
 		return nil, fmt.Errorf("plugin negotiated incompatible protocol version %q", initResult.ProtocolVersion)
 	}
+	inst.initialized.Store(true)
 	return inst, nil
 }
 

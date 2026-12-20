@@ -149,7 +149,7 @@ func (c *rpcConn) handlePluginRequest(message rpcMessage) {
 			response.Result = raw
 		}
 	}
-	c.sendMessage(response)
+	_ = c.sendMessage(context.Background(), response)
 }
 
 func (c *rpcConn) handleResponse(message rpcMessage) {
@@ -166,19 +166,28 @@ func (c *rpcConn) handleResponse(message rpcMessage) {
 	}
 }
 
-func (c *rpcConn) sendMessage(message rpcMessage) error {
+func encodeMessage(message rpcMessage) ([]byte, error) {
 	message.JSONRPC = pluginapi.JSONRPCVersion
 	data, err := json.Marshal(message)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(data) > pluginapi.MaxMessageBytes {
-		return fmt.Errorf("message exceeds %d bytes", pluginapi.MaxMessageBytes)
+		return nil, fmt.Errorf("message exceeds %d bytes", pluginapi.MaxMessageBytes)
 	}
-	data = append(data, '\n')
+	return append(data, '\n'), nil
+}
+
+func (c *rpcConn) sendMessage(ctx context.Context, message rpcMessage) error {
+	data, err := encodeMessage(message)
+	if err != nil {
+		return err
+	}
 	select {
 	case c.writeCh <- data:
 		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	case <-c.closeCh:
 		return c.err()
 	}
@@ -201,7 +210,7 @@ func (c *rpcConn) call(ctx context.Context, method string, params any, result an
 	c.pending[id] = ch
 	c.mu.Unlock()
 	idRaw, _ := json.Marshal(id)
-	if err := c.sendMessage(rpcMessage{ID: idRaw, Method: method, Params: rawParams}); err != nil {
+	if err := c.sendMessage(ctx, rpcMessage{ID: idRaw, Method: method, Params: rawParams}); err != nil {
 		c.mu.Lock()
 		delete(c.pending, id)
 		c.mu.Unlock()
@@ -232,22 +241,7 @@ func (c *rpcConn) notify(ctx context.Context, method string, params any) error {
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(rpcMessage{JSONRPC: pluginapi.JSONRPCVersion, Method: method, Params: rawParams})
-	if err != nil {
-		return err
-	}
-	if len(data) > pluginapi.MaxMessageBytes {
-		return fmt.Errorf("message exceeds %d bytes", pluginapi.MaxMessageBytes)
-	}
-	data = append(data, '\n')
-	select {
-	case c.writeCh <- data:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-c.closeCh:
-		return c.err()
-	}
+	return c.sendMessage(ctx, rpcMessage{Method: method, Params: rawParams})
 }
 
 // tryNotify enqueues a notification without blocking. It returns ErrQueueFull
@@ -257,14 +251,10 @@ func (c *rpcConn) tryNotify(method string, params any) error {
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(rpcMessage{JSONRPC: pluginapi.JSONRPCVersion, Method: method, Params: rawParams})
+	data, err := encodeMessage(rpcMessage{Method: method, Params: rawParams})
 	if err != nil {
 		return err
 	}
-	if len(data) > pluginapi.MaxMessageBytes {
-		return fmt.Errorf("message exceeds %d bytes", pluginapi.MaxMessageBytes)
-	}
-	data = append(data, '\n')
 	select {
 	case c.writeCh <- data:
 		return nil
