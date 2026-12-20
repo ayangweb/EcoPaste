@@ -23,6 +23,7 @@
 * fix(clipboard): 保留纯空白剪贴板内容 ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
 * fix(plugin): 修复插件发布构建输出目录解析 ([d02c5486](https://github.com/ayangweb/EcoPaste/commit/d02c5486d9d460e07d84ca41bc694e0dd145ee61))
 * fix(plugin): 开发构建中自动发现本地插件包 ([7fd63bc6](https://github.com/ayangweb/EcoPaste/commit/7fd63bc69408758c6cc6a95bb9abce4fa7231b7a))
+* fix(plugin): 修复插件配置表单渲染崩溃 ([1f1fcd6e](https://github.com/ayangweb/EcoPaste/commit/1f1fcd6e23265541aca61412eb11f416650806da))
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
