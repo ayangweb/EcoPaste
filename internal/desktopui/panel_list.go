@@ -121,6 +121,7 @@ func historyRowsEqual(a, b presentation.HistoryRow) bool {
 }
 
 func panelList(cx *core.Scope, state *panelState) core.Node {
+	rowStyle := historyRowStyle(ui.ColorsOf(cx).Now(), cx.Dark())
 	_list := ui.List{
 		Count: func() int { return len(state.rows.Get()) },
 		Key: func(i int) any {
@@ -184,7 +185,7 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 			Padding: core.Edges{Left: historyListPaddingX, Right: historyListPaddingX, Top: 4, Bottom: 8},
 		},
 		RowStyleFunc: func() core.Style {
-			return historyRowStyle(ui.ColorsOf(cx).Now(), cx.Dark())
+			return rowStyle
 		},
 	}
 	return core.View{
