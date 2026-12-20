@@ -31,5 +31,8 @@ func TestRepositoryPluginManifests(t *testing.T) {
 		if manifest.APIVersion != pluginapi.ProtocolVersion {
 			t.Errorf("%s: apiVersion = %q, want %q", path, manifest.APIVersion, pluginapi.ProtocolVersion)
 		}
+		if _, err := resolveConfig(manifest.Config, nil); err != nil {
+			t.Errorf("%s: default config is invalid: %v", path, err)
+		}
 	}
 }
