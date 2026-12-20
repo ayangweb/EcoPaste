@@ -16,10 +16,15 @@
 * feat(plugin): render plugin config form in settings page ([f30a0692](https://github.com/ayangweb/EcoPaste/commit/f30a0692668605c4f2029c169d9ad8a898b274a7))
 * feat(plugin): add plugin command buttons to settings page ([ac4eda34](https://github.com/ayangweb/EcoPaste/commit/ac4eda34fec6ab4bb7ad4ab25defd2353e10a23e))
 * feat(plugin): confirm permissions before enabling plugin ([a3cd342d](https://github.com/ayangweb/EcoPaste/commit/a3cd342d5ba015cfe0dd6f83ad29dc612b130e0d))
-* feat(plugin): install official plugins from GitHub releases ([b3d8c10b](https://github.com/ayangweb/EcoPaste/commit/b3d8c10b9ee3759801e442816e36068a0275c000))
 
 ### 🐛 Bug Fixes
 
+* fix(plugin): tighten host plugin integration and update flags ([8f061eff](https://github.com/ayangweb/EcoPaste/commit/8f061eff63d25fb0f886ba6601c4504ff06956b5))
+* fix(plugin): harden wechat ime receipt retry and lifecycle ([06d16513](https://github.com/ayangweb/EcoPaste/commit/06d16513e388614410c92f187f3e801c1aae54b5))
+* fix(ocr): harden remote requests and context handling ([0418a377](https://github.com/ayangweb/EcoPaste/commit/0418a3775d536e42c05a607052fe6aa182d77169))
+* fix(plugin): clean persisted plugin data on uninstall ([e4af75b3](https://github.com/ayangweb/EcoPaste/commit/e4af75b38dc248e501623748dd86098dd9d93902))
+* fix(plugin): honor call contexts and gate host API on initialize ([79cc4b40](https://github.com/ayangweb/EcoPaste/commit/79cc4b40418dc1a2b554126bb855b5d67a897459))
+* fix(plugin): harden plugin discovery and archive install ([017d7a73](https://github.com/ayangweb/EcoPaste/commit/017d7a73ea6d9a580b4f4ed979f67856a863f3a5))
 * fix(clipboard): preserve whitespace-only clipboard content ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
 * fix(plugin): resolve release build output directory ([d02c5486](https://github.com/ayangweb/EcoPaste/commit/d02c5486d9d460e07d84ca41bc694e0dd145ee61))
 * fix(plugin): discover local packages from development builds ([7fd63bc6](https://github.com/ayangweb/EcoPaste/commit/7fd63bc69408758c6cc6a95bb9abce4fa7231b7a))

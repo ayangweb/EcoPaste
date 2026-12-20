@@ -67,6 +67,7 @@ internal/app/          # 仅通过 internal/plugin 的接口接入（剪贴板�
 
 - 运行时支持 `bundled` 与 `user`（用户目录，位于数据根的 `plugins/`）两个扫描根；当前应用只注册 `user` 根，插件统一通过本地插件包安装进入用户目录，不再把插件二进制内置进应用资源。
 - 无效 manifest（解析失败、校验失败、缺少当前平台入口、入口文件不存在）仍出现在 `List()` 中，状态为 `invalid`，附错误信息，不能启用。
+- 扫描时跳过以 `.` 开头的隐藏目录。
 - 发现阶段只读文件系统；状态、配置、KV 与日志分别存放在宿主注入的 `ConfigDir`/`StateDir`/`LogDir`，插件目录本身可只读。
 
 ## 4. 生命周期与隔离
@@ -144,12 +145,18 @@ manifest 用 `capabilities` 声明扩展能力，宿主用 `Manager.HasCapabilit
 - 依赖与冲突：自动启用依赖、禁用被依赖方被拒、缺失依赖、版本不匹配、循环依赖、无效依赖、双向冲突与版本范围判断、持久化状态不一致时加载为 `failed`。
 - 配置与存储：默认值/更新推送 `config.changed`、持久化 KV 跨重启保留、非法 key 被拒、`host.config.get`。
 - 隔离：一个插件 panic/崩溃不影响其他插件与宿主调用。
+- 发现与安装：隐藏目录跳过；本地包归档限制 128 MiB、展开后 256 MiB、最多 2000 个条目，拒绝重复路径，SHA-256 流式计算；卸载后清理持久化配置目录与插件数据目录。
+- RPC 与宿主 API：调用取消通过 `context.Context` 传递，初始化完成前插件发起的宿主请求返回 `CodeUnavailable`，插件配置读取使用初始化快照。
+- OCR 插件：识别遵循调用取消；模板占位符单次替换（支持未知占位符报错、未闭合 `{{` 原样保留）；base64 只编码一次；远程请求不跟随重定向；图片文件限流读取；Vision 异常被捕获为错误返回。
+- 微信输入法插件：确认失败时保留已投递标记，只重试确认而不重复写剪贴板；未配对时拒绝 `send` 命令；关闭时等待配对协程结束。
+- 宿主集成：插件目录以 semver 比较本地包与已安装版本，仅在本地版本更高时标记更新；OCR 回填轮询单飞；设置页重建时从字段列表移除插件字段。
 
 测试采用“测试二进制自启动为插件”的方式（`TestMain` 中依据 `ECOPASTE_PLUGIN_DIR` 与 `testplugin.json` 进入插件服务端），无需额外编译测试插件二进制，同时真实覆盖进程启动、管道、崩溃与信号路径。验证命令：
 
 ```bash
 go test -race ./internal/plugin/...
 (cd pkg/pluginapi && go test -race ./...)
+task plugins-test
 go vet ./...
 gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 ```
@@ -171,6 +178,12 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 启用插件前弹出权限确认，展示插件名称与权限列表，取消后开关恢复关闭状态。
 - [x] 插件安装（开发环境本地包）：`task plugins` 生成宿主平台本地插件包，`internal/plugin/install.go` 只做本地扫描/校验/解压/回滚/卸载，应用按开发/生产模式隔离目录与安装入口；设置页插件目录支持安装、同版本重装、更新与卸载，安装后由 `Manager.Refresh` 热重载。
 - [ ] 线上插件分发与 Release 工作流：后续单独规划；当前生产模式只保留官方目录占位与“线上分发未开放”提示，不接入线上资源。
+- [x] 插件系统巡检与维护：拆分 `internal/plugin/manager.go` 职责（发现、生命周期、`supervisor`、`api`）；加固隐藏目录发现、本地包安装校验、RPC 调用取消与初始化门禁、卸载持久化数据清理；加固 OCR 上下文与远程请求、微信输入法收据确认与关闭生命周期；收敛宿主 OCR 能力常量、更新标记与设置页字段清理。
+
+### 已知限制
+
+- OCR 后识别无文本的图片不会写入 `search_text`，后续回填会再次尝试识别；若需避免重复识别，需要为图片索引引入独立的识别状态字段，暂不扩展当前 schema。
+- 插件配置 `text` 类型在设置页按单行文本输入渲染；当前官方插件用于 JSON 片段与短参数，后续有多行编辑需求时再切换为多行文本控件。
 
 ## 12. 插件分发与安装：开发/生产隔离（本地包优先，线上分发预留）
 
@@ -186,20 +199,21 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 ### 12.2 本地构建与打包
 
 - **平台入口**：manifest 的 `entry` 是 `GOOS/GOARCH` 到二进制相对路径的映射；`scripts/build-plugin-target.sh <id> <goos> <goarch> <cgo> <outdir>` 读取映射并输出到 `<outdir>/<entry>`，先在插件目录解析绝对输出目录再 `go build`。
-- **一键构建**：`task plugins` 读取宿主 `go env GOOS/GOARCH`，把每个官方插件暂存到 `build/plugins/.stage/<id>/`，只构建宿主平台入口，再调用 `scripts/package-plugin.sh <id> <version> <stage> <dist> <platform>` 打包到 `build/plugins/packages/`。旧的内置目录 `cmd/ecopaste/resources/plugins/` 不再生成，也不参与打包或发现。
+- **一键构建**：`task plugins` 自动遍历 `plugins/*/plugin.json`，读取宿主 `go env GOOS/GOARCH`，把每个官方插件暂存到 `build/plugins/.stage/<id>/`，只构建宿主平台入口，再调用 `scripts/package-plugin.sh <id> <version> <stage> <dist> <platform>` 打包到 `build/plugins/packages/`。旧的内置目录 `cmd/ecopaste/resources/plugins/` 不再生成，也不参与打包或发现。
+- **插件测试**：`task plugins-test` 自动遍历 `plugins/*/go.mod`，以 `CGO_ENABLED=1` 运行各插件测试，并在存在 OpenSSL 时为微信输入法插件注入 `PKG_CONFIG_PATH`。
 - **打包校验**：`package-plugin.sh` 复制 `plugin.json`、校验 manifest 的 `id` 与 `version` 一致、校验当前平台对应入口存在且非空；允许 manifest 声明其他平台但不要求本地同时产出。产物为 `plugin-<id>-<version>.zip` 与同名 `.zip.sha256`；zip 根目录是 `plugin.json` 与按平台分目录的入口文件。
 - **开发启动**：`task dev` 会设置 `ECOPASTE_LOCAL_PLUGIN_DIR=<仓库绝对路径>/build/plugins/packages`。未设置时应用会从当前工作目录或可执行文件向上查找 `<祖先>/build/plugins/packages`，适配 `cmd/ecopaste/build/dev` 下启动的开发构建。
 
 ### 12.3 本地插件包安装器（`internal/plugin/install.go`）
 
 - `ScanPackages(dir)` 扫描目录内 `*.zip`，只读取根目录 `plugin.json`（有大小上限），跳过损坏、非插件或缺少当前平台入口的包；同一 ID 存在多个兼容版本时按 semver 选最高版本。
-- `InstallArchive(ctx, archivePath)` 要求同目录存在 `.sha256` 并校验 SHA-256；解压限制条目数与展开体积，拒绝绝对路径、`..` 与符号链接；校验 manifest 的 ID、当前平台入口及 `minHostVersion` 兼容性。先在插件根目录临时目录完整解压并赋可执行权限，再原子替换旧安装；失败回滚保留旧版本，支持同版本重装替换二进制。
-- `Uninstall(id)` 删除 `<数据根>/plugins/<id>`。安装/卸载后调用 `Manager.Refresh` 停止运行中进程、重新发现并恢复已启用插件与授权状态；安装本身不自动启用插件，仍需在设置页手动打开开关并确认权限。
-- 安装器只依赖本地文件系统，不包含网络下载逻辑，便于在测试中直接构造 zip 包验证校验和、越界路径与回滚。
+- `InstallArchive(ctx, archivePath)` 要求同目录存在 `.sha256` 并校验 SHA-256（流式读取，归档上限 128 MiB）；解压限制最多 2000 个条目、展开后 256 MiB，拒绝绝对路径、`..`、符号链接与重复路径；校验 manifest 的 ID、当前平台入口及 `minHostVersion` 兼容性。先在插件根目录临时目录完整解压并赋可执行权限，再原子替换旧安装；失败回滚保留旧版本，支持同版本重装替换二进制。
+- `Uninstall(id)` 删除 `<数据根>/plugins/<id>`。安装/卸载后调用 `Manager.Refresh` 停止运行中进程、重新发现并恢复已启用插件与授权状态；卸载已启用插件时先禁用（禁用失败则中止卸载），刷新后通过 `Manager.RemoveData` 清理 `<ConfigDir>/<id>.json` 与 `<StateDir>/<id>/`；安装本身不自动启用插件，仍需在设置页手动打开开关并确认权限。
+- 安装器只依赖本地文件系统，不包含网络下载逻辑，便于在测试中直接构造 zip 包验证校验和、越界路径、重复条目与回滚。
 
 ### 12.4 设置页入口
 
-- 插件页分区展示已安装插件与「插件目录」：开发环境下目录来自本地包扫描；未安装显示「安装」，已安装且本地有包时显示「更新」（本地版本更高）或「重新安装」（同版本），并显示「卸载」（卸载前确认）。
+- 插件页分区展示已安装插件与「插件目录」：开发环境下目录来自本地包扫描；未安装显示「安装」，已安装且本地有包时显示「更新」（仅当本地 semver 版本高于已安装版本）或「重新安装」（同版本或更低版本），并显示「卸载」（卸载前确认）。
 - 若本地包已被删除但插件仍安装，目录保留该插件并只显示「卸载」，避免无法清理。本地包目录为空时展示明确的空状态提示，引导执行 `task plugins`。
 - 安装/更新/重装/卸载通过 `pluginActionPressed:` 走与插件命令一致的异步变更通道，成功与失败均以通知展示；结构变化时重建插件页，配置输入刷新不会丢失焦点。
 - OCR 同样采用安装式而非内置：开发环境通过本地包安装，生产环境后续随线上分发开放。这样应用升级不会被插件二进制或第三方 OCR 配置绑死，不关注 OCR 的用户也不承担体积。

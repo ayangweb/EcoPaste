@@ -16,10 +16,15 @@
 * feat(plugin): 在插件设置页渲染配置表单 ([f30a0692](https://github.com/ayangweb/EcoPaste/commit/f30a0692668605c4f2029c169d9ad8a898b274a7))
 * feat(plugin): 在插件设置页增加插件命令按钮 ([ac4eda34](https://github.com/ayangweb/EcoPaste/commit/ac4eda34fec6ab4bb7ad4ab25defd2353e10a23e))
 * feat(plugin): 启用插件前确认权限 ([a3cd342d](https://github.com/ayangweb/EcoPaste/commit/a3cd342d5ba015cfe0dd6f83ad29dc612b130e0d))
-* feat(plugin): 从 GitHub Release 安装官方插件并支持独立发布 ([b3d8c10b](https://github.com/ayangweb/EcoPaste/commit/b3d8c10b9ee3759801e442816e36068a0275c000))
 
 ### 🐛 问题修复
 
+* fix(plugin): 完善宿主插件集成与更新状态判断 ([8f061eff](https://github.com/ayangweb/EcoPaste/commit/8f061eff63d25fb0f886ba6601c4504ff06956b5))
+* fix(plugin): 加固微信输入法收据确认重试与生命周期处理 ([06d16513](https://github.com/ayangweb/EcoPaste/commit/06d16513e388614410c92f187f3e801c1aae54b5))
+* fix(ocr): 加固 OCR 远程请求与上下文处理 ([0418a377](https://github.com/ayangweb/EcoPaste/commit/0418a3775d536e42c05a607052fe6aa182d77169))
+* fix(plugin): 卸载插件时清理持久化配置与数据 ([e4af75b3](https://github.com/ayangweb/EcoPaste/commit/e4af75b38dc248e501623748dd86098dd9d93902))
+* fix(plugin): 尊重调用上下文并在初始化前拦截宿主请求 ([79cc4b40](https://github.com/ayangweb/EcoPaste/commit/79cc4b40418dc1a2b554126bb855b5d67a897459))
+* fix(plugin): 加固插件发现与本地包安装校验 ([017d7a73](https://github.com/ayangweb/EcoPaste/commit/017d7a73ea6d9a580b4f4ed979f67856a863f3a5))
 * fix(clipboard): 保留纯空白剪贴板内容 ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
 * fix(plugin): 修复插件发布构建输出目录解析 ([d02c5486](https://github.com/ayangweb/EcoPaste/commit/d02c5486d9d460e07d84ca41bc694e0dd145ee61))
 * fix(plugin): 开发构建中自动发现本地插件包 ([7fd63bc6](https://github.com/ayangweb/EcoPaste/commit/7fd63bc69408758c6cc6a95bb9abce4fa7231b7a))
