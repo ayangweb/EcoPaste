@@ -458,6 +458,15 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			panelDialogs(cx, state),
 		},
 	}
+	surfaceStyle := ui.Themed(cx, func() core.Style {
+		return core.Style{
+			Background:  panelCardSurface(colors.Now(), cx.Dark()),
+			BorderColor: colors.Border(),
+			Shadows: []core.BoxShadow{
+				ui.Shadow(0, 12, 32, -8, ui.Alpha(0x000000, 0.34)),
+			},
+		}
+	})
 	surface := core.View{
 		TestID: "panel-surface",
 		Style: core.Style{
@@ -471,17 +480,9 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			MinWidth:     core.Pt(0),
 			MinHeight:    core.Pt(0),
 		},
-		Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn},
-		StyleFunc: func() core.Style {
-			return core.Style{
-				Background:  panelCardSurface(colors.Now(), cx.Dark()),
-				BorderColor: colors.Border(),
-				Shadows: []core.BoxShadow{
-					ui.Shadow(0, 12, 32, -8, ui.Alpha(0x000000, 0.34)),
-				},
-			}
-		},
-		Children: []core.Node{card},
+		Desktop:   core.DesktopViewProps{WindowDrag: core.WindowDragOn},
+		StyleFunc: surfaceStyle,
+		Children:  []core.Node{card},
 	}
 	anchor := core.View{
 		TestID: "group-prompt-anchor",
@@ -528,6 +529,16 @@ func panelCapsuleRoot(cx *core.Scope, state *panelState) core.Node {
 			Easing:   core.BezierEasing(core.EaseOut),
 		}), nil)
 	})
+	railStyle := ui.Themed(cx, func() core.Style {
+		p := colors.Now()
+		return core.Style{
+			Background:  panelCapsuleRailSurface(p, cx.Dark()),
+			BorderColor: p.Border,
+			Shadows: []core.BoxShadow{
+				ui.Shadow(0, 4, 14, -2, ui.Alpha(0x000000, 0.22)),
+			},
+		}
+	})
 	return core.View{
 		TestID: "panel-capsule-rail",
 		Style: core.Style{
@@ -538,16 +549,7 @@ func panelCapsuleRoot(cx *core.Scope, state *panelState) core.Node {
 			BorderWidth:  panelSurfaceBorder,
 			Animated:     fadeStyle,
 		},
-		StyleFunc: func() core.Style {
-			p := colors.Now()
-			return core.Style{
-				Background:  panelCapsuleRailSurface(p, cx.Dark()),
-				BorderColor: p.Border,
-				Shadows: []core.BoxShadow{
-					ui.Shadow(0, 4, 14, -2, ui.Alpha(0x000000, 0.22)),
-				},
-			}
-		},
-		Children: []core.Node{panelCapsules(cx, state)},
+		StyleFunc: railStyle,
+		Children:  []core.Node{panelCapsules(cx, state)},
 	}
 }
