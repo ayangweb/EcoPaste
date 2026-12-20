@@ -13,3 +13,8 @@ coverage.out
 .idea/
 .vscode/
 .winc/
+
+# Local plugin build outputs
+plugins/*/bin/
+plugins/*/ocr
+plugins/*/wechat-ime
