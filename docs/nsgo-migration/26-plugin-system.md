@@ -65,7 +65,7 @@ internal/app/          # 仅通过 internal/plugin 的接口接入（剪贴板�
 
 ### 扫描根与发现规则
 
-- `bundled`（应用内置）与 `user`（用户目录，位于数据根的 `plugins/`）两个扫描根，按 ID 去重，`bundled` 优先。
+- 运行时支持 `bundled` 与 `user`（用户目录，位于数据根的 `plugins/`）两个扫描根；当前应用只注册 `user` 根，插件统一通过本地插件包安装进入用户目录，不再把插件二进制内置进应用资源。
 - 无效 manifest（解析失败、校验失败、缺少当前平台入口、入口文件不存在）仍出现在 `List()` 中，状态为 `invalid`，附错误信息，不能启用。
 - 发现阶段只读文件系统；状态、配置、KV 与日志分别存放在宿主注入的 `ConfigDir`/`StateDir`/`LogDir`，插件目录本身可只读。
 
@@ -158,8 +158,8 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 
 - [x] 第一阶段：调研、`pkg/pluginapi` SDK、`internal/plugin` 运行时（发现、生命周期、RPC、权限、配置、依赖/冲突、能力扩展、跨平台进程处理）。
 - [x] 第二阶段：核心与 SDK 自动测试（含 race）通过；待接入 app 层与设置 UI 后补充端到端验证。
-- [x] 接入 `internal/app`：内置/用户插件目录、剪贴板写入与事件发布（含图片存储路径 `imagePath`）、通知桥接、退出关闭（`internal/app/plugins.go`）；设置窗口新增「插件」页，提供插件列表、状态与权限展示及启用/停用开关（`internal/native/macos/settings_plugins.go`）。
-- [x] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（`plugins/wechat-ime` 独立模块与 cgo 构建，配对/轮询/收发/重试/确认封装在插件内；通过 GitHub Release 独立发布，在设置页安装后启用）。
+- [x] 接入 `internal/app`：用户插件目录、剪贴板写入与事件发布（含图片存储路径 `imagePath`）、通知桥接、退出关闭（`internal/app/plugins.go`）；设置窗口新增「插件」页，提供插件列表、状态与权限展示及启用/停用开关（`internal/native/macos/settings_plugins.go`）。
+- [x] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（`plugins/wechat-ime` 独立模块与 cgo 构建，配对/轮询/收发/重试/确认封装在插件内；通过本地插件包在开发环境安装后启用）。
 - [ ] 第四阶段：Windows 平台完善后再做跨设备同步联调（暂不开始）。
 - [x] 第五阶段（插件本体）：`plugins/ocr` 独立模块，macOS 原生 OCR 直接调用 Vision（`vision_darwin.m` + cgo，其他平台回退 stub），第三方 OCR 采用声明式 HTTP 适配器（`provider`/`endpoint`/`method`/`bodyFormat`/`headers`/`query`/`bodyTemplate`/`responseTextPath`/`responseErrorPath`/`apiKey`/`timeoutSec`，支持 json/form/multipart 与 `{{imageBase64}}` 等占位符、路径通配提取与错误路径）。
 - [x] 历史记录图片项右键菜单新增「识别图片文字」，调用 `ocr` 能力（`ocr.recognize`）并将识别文字复制到剪贴板，带中英文 i18n 与失败提示。
@@ -169,17 +169,37 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 历史图片 OCR 回填：启动时或启用/修改 OCR 插件配置后，后台扫描 `search_text` 为空的图片（按新到旧分页）并逐张识别索引。
 - [x] 插件命令按钮：按 manifest commands 渲染输入框与操作按钮（如微信输入法状态/配对/取消配对/发送文本、OCR 状态/识别图片），执行结果通过设置窗口通知展示（`internal/native/macos/settings_plugins.go`、`internal/app/settings_wiring.go`、`internal/ui/settings.go`）
 - [x] 启用插件前弹出权限确认，展示插件名称与权限列表，取消后开关恢复关闭状态。
-- [x] 插件安装与独立分发：GitHub Releases 安装器、管理器热重载、设置页官方插件目录（安装/检查更新/卸载）、独立插件发布工作流。
+- [x] 插件安装（开发环境本地包）：`task plugins` 生成宿主平台本地插件包，`internal/plugin/install.go` 只做本地扫描/校验/解压/回滚/卸载，应用按开发/生产模式隔离目录与安装入口；设置页插件目录支持安装、同版本重装、更新与卸载，安装后由 `Manager.Refresh` 热重载。
+- [ ] 线上插件分发与 Release 工作流：后续单独规划；当前生产模式只保留官方目录占位与“线上分发未开放”提示，不接入线上资源。
 
-## 12. 插件分发：GitHub 同仓独立发布（Monorepo, Independent Releases）
+## 12. 插件分发与安装：开发/生产隔离（本地包优先，线上分发预留）
 
-调研结论：VS Code Marketplace、Homebrew taps、Obsidian 社区插件与 Raycast 都把插件视为独立制品，由清单/索引指向具体版本产物；在只能依赖 GitHub 链接的约束下，采用 **同一仓库 + `plugins/<id>/v<semver>` tag + 按插件独立的 GitHub Release**。应用本体继续使用 `v*` tag，二者互不触发；没有自定义域名或中心服务。
+当前阶段的目标是先把本地插件从构建、打包、安装、启用到卸载的完整链路跑通，并保证开发环境不依赖任何线上资源。**暂不实现 Release 工作流或完整线上插件分发**；生产模式只保留入口占位和清晰的扩展边界，等后续单独规划设计。
 
-- **发布 tag 与资源命名**：`plugins/<plugin-id>/v<X.Y.Z>`；Release 附件固定为 `plugin-<plugin-id>-<X.Y.Z>.zip` 与 `.zip.sha256`。标签版本必须与 `plugins/<id>/plugin.json` 的 `version` 一致，否则 `plugin-release.yml` 在 prepare 阶段失败。
-- **归档布局**：zip 根目录为 `plugin.json` 与 `bin/<goos>/<goarch>/<binary>`；manifest 的 `entry` 是平台映射（例如 `darwin/arm64`、`windows/amd64`），`build-plugin-target.sh` 按映射选择输出路径，`package-plugin.sh` 验证每个映射入口均存在且非空后才打包。
-- **CI 工作流**（`.github/workflows/plugin-release.yml`）：由 tag push 或手动输入 tag 触发。`build-darwin` 在 `macos-15`（arm64）与 `macos-15-intel`（amd64）原生编译，微信输入法插件安装 OpenSSL；OCR 额外由 `build-other` 在 Ubuntu 上以 `CGO_ENABLED=0` 交叉编译 Linux/Windows（Windows 上调用第三方 OCR 服务，Vision 原生能力仅 macOS）。`publish` 汇总产物、校验、生成校验和，并通过 `gh release create` 创建独立 Release。
-- **安装器**（`internal/plugin/install.go`）：调用 `GET https://api.github.com/repos/ayangweb/EcoPaste/releases?per_page=100`，只接受非 draft/prerelease 且 tag 匹配 `plugins/<id>/v<semver>` 的 Release；按 semver 选取最新版本，要求同名 zip 与 `.sha256` 同时存在。下载后校验 SHA-256；zip 解压限制条目数、总展开大小、拒绝绝对路径、`..`、符号链接与非普通文件；校验 manifest 的 id/version 与 release 一致且当前平台入口存在；先在插件根目录临时目录完整解压校验，再原子替换旧目录，失败回滚保留旧版本。
-- **用户插件目录**：`<数据根>/plugins/<id>/`；安装/更新/卸载只改该目录。应用启动时 `Manager.Load` 发现用户插件（默认停用），安装或卸载后调用 `Manager.Refresh` 停止运行中进程、重新发现并恢复已启用项与授权状态。安装后不会自动开启，仍需在设置页手动启用并确认权限。
-- **设置页入口**：插件页顶部展示已安装插件与官方插件目录（`wechat-ime`、`ocr`），未安装显示「安装」，已安装显示「检查更新」与「卸载」（卸载前弹窗确认）。安装/更新通过 `pluginActionPressed:` 走与插件命令一致的异步变更通道，失败与成功均以通知展示；结构变化时重建插件页，普通配置输入不会因刷新丢失焦点。
-- **OCR 采用安装式而非内置**：插件系统的核心目标之一是应用与插件独立版本、独立发布；把 OCR 也作为官方插件从同一 Release 机制安装，可避免应用升级被插件二进制或第三方配置绑死，也让不关注 OCR 的用户不承担下载体积。安装启用后后台索引器自动处理新复制的图片并回填历史图片；其逻辑仍在 `ocr` 能力契约之后，核心只通过 `HasCapability("ocr")` / `CallCapability` 调用。
-- **本地开发**：`task plugins` 按宿主平台把两个插件构建到 `build/plugins/<id>/`，设置 `ECOPASTE_PLUGINS_DIR=build/plugins` 即可作为开发目录加载；该目录不再默认打包进 `cmd/ecopaste/resources/plugins/`。`ECOPASTE_PLUGINS_DIR` 仅作为开发覆盖，不作为正式分发渠道。
+### 12.1 环境边界
+
+- 环境判断统一基于 `storage.Mode()`（开发版与正式版本身使用不同应用身份和数据目录）。
+- **开发环境（`storage.Dev`）**：插件目录只来自本机 `build/plugins/packages/` 的本地插件包；`ECOPASTE_LOCAL_PLUGIN_DIR` 可覆盖目录。应用按当前 `GOOS/GOARCH` 安装到 `<数据根>/plugins/<id>/`。完全不发起网络请求。
+- **生产环境（`storage.Prod`）**：不读取本地包目录，也不提供本地包回退。插件目录只展示官方插件占位（`wechat-ime`、`ocr`）；点击安装返回明确的“线上插件分发尚未开放”错误；卸载已存在的用户插件仍按用户目录工作。
+- 后续线上分发只需在 `internal/plugin` 增加线上获取实现，并在 `internal/app/plugins.go` 的生产分支接入同一套 `SettingsPluginCatalogItem` → 安装 → `Manager.Refresh` 流程；设置页、权限、配置与启停逻辑不需要改。未确定下载源、签名清单或更新策略前，不提前写死 GitHub API 或 Release 命名。
+
+### 12.2 本地构建与打包
+
+- **平台入口**：manifest 的 `entry` 是 `GOOS/GOARCH` 到二进制相对路径的映射；`scripts/build-plugin-target.sh <id> <goos> <goarch> <cgo> <outdir>` 读取映射并输出到 `<outdir>/<entry>`，先在插件目录解析绝对输出目录再 `go build`。
+- **一键构建**：`task plugins` 读取宿主 `go env GOOS/GOARCH`，把每个官方插件暂存到 `build/plugins/.stage/<id>/`，只构建宿主平台入口，再调用 `scripts/package-plugin.sh <id> <version> <stage> <dist> <platform>` 打包到 `build/plugins/packages/`。旧的内置目录 `cmd/ecopaste/resources/plugins/` 不再生成，也不参与打包或发现。
+- **打包校验**：`package-plugin.sh` 复制 `plugin.json`、校验 manifest 的 `id` 与 `version` 一致、校验当前平台对应入口存在且非空；允许 manifest 声明其他平台但不要求本地同时产出。产物为 `plugin-<id>-<version>.zip` 与同名 `.zip.sha256`；zip 根目录是 `plugin.json` 与按平台分目录的入口文件。
+- **开发启动**：`task dev` 会设置 `ECOPASTE_LOCAL_PLUGIN_DIR=<仓库绝对路径>/build/plugins/packages`。未设置时应用会从当前工作目录或可执行文件向上查找 `<祖先>/build/plugins/packages`，适配 `build/dev` 下启动的开发构建。
+
+### 12.3 本地插件包安装器（`internal/plugin/install.go`）
+
+- `ScanPackages(dir)` 扫描目录内 `*.zip`，只读取根目录 `plugin.json`（有大小上限），跳过损坏、非插件或缺少当前平台入口的包；同一 ID 存在多个兼容版本时按 semver 选最高版本。
+- `InstallArchive(ctx, archivePath)` 要求同目录存在 `.sha256` 并校验 SHA-256；解压限制条目数与展开体积，拒绝绝对路径、`..` 与符号链接；校验 manifest 的 ID、当前平台入口及 `minHostVersion` 兼容性。先在插件根目录临时目录完整解压并赋可执行权限，再原子替换旧安装；失败回滚保留旧版本，支持同版本重装替换二进制。
+- `Uninstall(id)` 删除 `<数据根>/plugins/<id>`。安装/卸载后调用 `Manager.Refresh` 停止运行中进程、重新发现并恢复已启用插件与授权状态；安装本身不自动启用插件，仍需在设置页手动打开开关并确认权限。
+- 安装器只依赖本地文件系统，不包含网络下载逻辑，便于在测试中直接构造 zip 包验证校验和、越界路径与回滚。
+
+### 12.4 设置页入口
+
+- 插件页分区展示已安装插件与「插件目录」：开发环境下目录来自本地包扫描；未安装显示「安装」，已安装且本地有包时显示「更新」（本地版本更高）或「重新安装」（同版本），并显示「卸载」（卸载前确认）。
+- 若本地包已被删除但插件仍安装，目录保留该插件并只显示「卸载」，避免无法清理。本地包目录为空时展示明确的空状态提示，引导执行 `task plugins`。
+- 安装/更新/重装/卸载通过 `pluginActionPressed:` 走与插件命令一致的异步变更通道，成功与失败均以通知展示；结构变化时重建插件页，配置输入刷新不会丢失焦点。
+- OCR 同样采用安装式而非内置：开发环境通过本地包安装，生产环境后续随线上分发开放。这样应用升级不会被插件二进制或第三方 OCR 配置绑死，不关注 OCR 的用户也不承担体积。

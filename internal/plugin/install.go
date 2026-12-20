@@ -7,293 +7,211 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
 )
 
 const (
-	DefaultPluginRepository = "ayangweb/EcoPaste"
-	pluginTagPrefix         = "plugins/"
-	maxPluginArchiveBytes   = 128 << 20
-	maxPluginExtractBytes   = 256 << 20
-	maxPluginArchiveFiles   = 2000
-	maxChecksumBytes        = 4096
+	maxPluginArchiveBytes = 128 << 20
+	maxPluginExtractBytes = 256 << 20
+	maxPluginArchiveFiles = 2000
+	maxChecksumBytes      = 4096
+	maxManifestBytes      = 1 << 20
 )
 
-// InstallerOptions configures a GitHub-release backed plugin installer.
+// InstallerOptions configures a local plugin package installer.
 type InstallerOptions struct {
-	Repository string
-	RootDir    string
-	GOOS       string
-	GOARCH     string
-	Client     *http.Client
-	// APIBase overrides https://api.github.com for tests.
-	APIBase string
+	RootDir string
+	GOOS    string
+	GOARCH  string
 }
 
-// PluginRelease is one published plugin release with downloadable assets.
-type PluginRelease struct {
-	PluginID    string
-	Version     string
-	Tag         string
-	DownloadURL string
-	ChecksumURL string
-	PublishedAt time.Time
+// LocalPackage is a plugin archive built locally for development.
+type LocalPackage struct {
+	PluginID     string
+	Version      string
+	ArchivePath  string
+	ChecksumPath string
+	Manifest     Manifest
 }
 
-// Installer downloads plugin archives from GitHub Releases in this
-// repository and installs them into the user plugin directory.
+// Installer validates and extracts locally built plugin archives into the
+// user plugin directory. It has no network dependencies so development and
+// tests never require an online release pipeline.
 type Installer struct {
-	repository string
-	rootDir    string
-	goos       string
-	goarch     string
-	client     *http.Client
-	apiBase    string
+	rootDir string
+	goos    string
+	goarch  string
 }
 
 // NewInstaller validates options and creates an installer.
 func NewInstaller(opts InstallerOptions) (*Installer, error) {
-	if opts.Repository == "" {
-		opts.Repository = DefaultPluginRepository
-	}
-	if strings.Count(opts.Repository, "/") != 1 {
-		return nil, fmt.Errorf("invalid repository %q", opts.Repository)
-	}
 	if opts.RootDir == "" {
 		return nil, errors.New("plugin install root is required")
 	}
 	if opts.GOOS == "" {
-		opts.GOOS = "darwin"
+		opts.GOOS = runtime.GOOS
 	}
 	if opts.GOARCH == "" {
-		opts.GOARCH = "arm64"
-	}
-	if opts.Client == nil {
-		opts.Client = &http.Client{Timeout: 2 * time.Minute}
-	}
-	if opts.APIBase == "" {
-		opts.APIBase = "https://api.github.com"
+		opts.GOARCH = runtime.GOARCH
 	}
 	root, err := filepath.Abs(opts.RootDir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve plugin root: %w", err)
 	}
-	return &Installer{
-		repository: opts.Repository,
-		rootDir:    root,
-		goos:       opts.GOOS,
-		goarch:     opts.GOARCH,
-		client:     opts.Client,
-		apiBase:    strings.TrimRight(opts.APIBase, "/"),
-	}, nil
+	return &Installer{rootDir: root, goos: opts.GOOS, goarch: opts.GOARCH}, nil
 }
 
 // RootDir returns the absolute plugin installation directory.
 func (i *Installer) RootDir() string { return i.rootDir }
 
-// TagPrefix is the GitHub release tag prefix used by one plugin.
-func TagPrefix(pluginID string) string { return pluginTagPrefix + pluginID + "/v" }
-
-// AssetName is the deterministic release archive asset name.
-func AssetName(pluginID, version string) string {
+// PackageArchiveName is the deterministic local package archive file name.
+func PackageArchiveName(pluginID, version string) string {
 	return "plugin-" + pluginID + "-" + version + ".zip"
 }
 
-type githubRelease struct {
-	TagName     string `json:"tag_name"`
-	Draft       bool   `json:"draft"`
-	Prerelease  bool   `json:"prerelease"`
-	PublishedAt string `json:"published_at"`
-	Assets      []struct {
-		Name               string `json:"name"`
-		BrowserDownloadURL string `json:"browser_download_url"`
-	} `json:"assets"`
-}
-
-// ListReleases returns published plugin releases sorted newest version first.
-func (i *Installer) ListReleases(ctx context.Context, pluginID string) ([]PluginRelease, error) {
-	if !pluginIDPattern.MatchString(pluginID) {
-		return nil, fmt.Errorf("invalid plugin id %q", pluginID)
+// ScanPackages discovers compatible local plugin packages in dir. Invalid or
+// incompatible archives are skipped so one bad build cannot hide the rest.
+func (i *Installer) ScanPackages(dir string) ([]LocalPackage, error) {
+	if strings.TrimSpace(dir) == "" {
+		return nil, nil
 	}
-	endpoint := i.apiBase + "/repos/" + i.repository + "/releases?per_page=100"
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read local plugin packages: %w", err)
 	}
-	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", "EcoPaste-Plugin-Installer")
-	response, err := i.client.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("fetch plugin releases: %w", err)
-	}
-	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, 4<<20))
-	if err != nil {
-		return nil, fmt.Errorf("read plugin releases: %w", err)
-	}
-	if response.StatusCode/100 != 2 {
-		return nil, fmt.Errorf("fetch plugin releases: GitHub returned %s", response.Status)
-	}
-	var raw []githubRelease
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode plugin releases: %w", err)
-	}
-	prefix := TagPrefix(pluginID)
-	releases := make([]PluginRelease, 0, len(raw))
-	for _, item := range raw {
-		if item.Draft || item.Prerelease || !strings.HasPrefix(item.TagName, prefix) {
+	byID := map[string]LocalPackage{}
+	for _, entry := range entries {
+		if entry.IsDir() || strings.HasPrefix(entry.Name(), ".") || !strings.HasSuffix(strings.ToLower(entry.Name()), ".zip") {
 			continue
 		}
-		version := strings.TrimPrefix(item.TagName, prefix)
-		if _, err := ParseVersion(version); err != nil {
+		archivePath := filepath.Join(dir, entry.Name())
+		manifest, err := readPackageManifest(archivePath, i.goos, i.goarch)
+		if err != nil {
 			continue
 		}
-		archive := AssetName(pluginID, version)
-		release := PluginRelease{PluginID: pluginID, Version: version, Tag: item.TagName}
-		for _, asset := range item.Assets {
-			switch asset.Name {
-			case archive:
-				release.DownloadURL = asset.BrowserDownloadURL
-			case archive + ".sha256":
-				release.ChecksumURL = asset.BrowserDownloadURL
-			}
+		pkg := LocalPackage{
+			PluginID:     manifest.ID,
+			Version:      manifest.Version,
+			ArchivePath:  archivePath,
+			ChecksumPath: archivePath + ".sha256",
+			Manifest:     manifest,
 		}
-		if release.DownloadURL == "" || release.ChecksumURL == "" {
+		existing, ok := byID[pkg.PluginID]
+		if !ok {
+			byID[pkg.PluginID] = pkg
 			continue
 		}
-		if parsed, err := time.Parse(time.RFC3339, item.PublishedAt); err == nil {
-			release.PublishedAt = parsed
-		}
-		releases = append(releases, release)
-	}
-	sort.SliceStable(releases, func(a, b int) bool {
-		left, _ := ParseVersion(releases[a].Version)
-		right, _ := ParseVersion(releases[b].Version)
-		return Compare(left, right) > 0
-	})
-	return releases, nil
-}
-
-// LatestRelease returns the newest published release for a plugin.
-func (i *Installer) LatestRelease(ctx context.Context, pluginID string) (PluginRelease, error) {
-	releases, err := i.ListReleases(ctx, pluginID)
-	if err != nil {
-		return PluginRelease{}, err
-	}
-	if len(releases) == 0 {
-		return PluginRelease{}, fmt.Errorf("no published releases found for plugin %s", pluginID)
-	}
-	return releases[0], nil
-}
-
-// Install downloads, verifies and extracts a release into the plugin root.
-// The existing installation, if any, is replaced only after the new archive
-// fully validates, with rollback on replacement failure.
-func (i *Installer) Install(ctx context.Context, release PluginRelease) error {
-	if !pluginIDPattern.MatchString(release.PluginID) {
-		return fmt.Errorf("invalid plugin id %q", release.PluginID)
-	}
-	if _, err := ParseVersion(release.Version); err != nil {
-		return fmt.Errorf("invalid plugin release version: %w", err)
-	}
-	if release.DownloadURL == "" || release.ChecksumURL == "" {
-		return errors.New("plugin release is missing archive or checksum URL")
-	}
-	for _, raw := range []string{release.DownloadURL, release.ChecksumURL} {
-		parsed, err := url.Parse(raw)
-		if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") {
-			return fmt.Errorf("invalid plugin release URL %q", raw)
+		existingVersion, _ := ParseVersion(existing.Version)
+		candidateVersion, _ := ParseVersion(pkg.Version)
+		if Compare(candidateVersion, existingVersion) > 0 {
+			byID[pkg.PluginID] = pkg
 		}
 	}
-	archive, err := i.download(ctx, release.DownloadURL, maxPluginArchiveBytes)
-	if err != nil {
-		return fmt.Errorf("download plugin archive: %w", err)
+	packages := make([]LocalPackage, 0, len(byID))
+	for _, pkg := range byID {
+		packages = append(packages, pkg)
 	}
-	checksumBody, err := i.download(ctx, release.ChecksumURL, maxChecksumBytes)
+	sort.Slice(packages, func(a, b int) bool { return packages[a].PluginID < packages[b].PluginID })
+	return packages, nil
+}
+
+// InstallArchive verifies and extracts a local plugin archive into the user
+// plugin root, replacing any previous installation only after full validation.
+// Reinstalling the same version is supported for local development.
+func (i *Installer) InstallArchive(ctx context.Context, archivePath string) (Manifest, error) {
+	if err := ctx.Err(); err != nil {
+		return Manifest{}, err
+	}
+	archivePath, err := filepath.Abs(archivePath)
 	if err != nil {
-		return fmt.Errorf("download plugin checksum: %w", err)
+		return Manifest{}, fmt.Errorf("resolve plugin archive: %w", err)
+	}
+	archive, err := readLimitedFile(archivePath, maxPluginArchiveBytes)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("read plugin archive: %w", err)
+	}
+	checksumBody, err := readLimitedFile(archivePath+".sha256", maxChecksumBytes)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("read plugin checksum: %w", err)
 	}
 	expected, err := parseChecksum(checksumBody)
 	if err != nil {
-		return err
+		return Manifest{}, err
 	}
 	actual := sha256.Sum256(archive)
 	if subtle.ConstantTimeCompare(actual[:], expected) != 1 {
-		return fmt.Errorf("plugin archive checksum mismatch: got %x", actual)
+		return Manifest{}, fmt.Errorf("plugin archive checksum mismatch: got %x", actual)
 	}
-
 	if err := os.MkdirAll(i.rootDir, 0o755); err != nil {
-		return fmt.Errorf("create plugin root: %w", err)
+		return Manifest{}, fmt.Errorf("create plugin root: %w", err)
 	}
-	staging, err := os.MkdirTemp(i.rootDir, ".staging-"+release.PluginID+"-")
+	staging, err := os.MkdirTemp(i.rootDir, ".staging-")
 	if err != nil {
-		return fmt.Errorf("create plugin staging directory: %w", err)
+		return Manifest{}, fmt.Errorf("create plugin staging directory: %w", err)
 	}
 	defer os.RemoveAll(staging)
 	if err := extractPluginArchive(archive, staging); err != nil {
-		return fmt.Errorf("extract plugin archive: %w", err)
+		return Manifest{}, fmt.Errorf("extract plugin archive: %w", err)
 	}
 	manifestData, err := os.ReadFile(filepath.Join(staging, ManifestFileName))
 	if err != nil {
-		return fmt.Errorf("read plugin manifest: %w", err)
+		return Manifest{}, fmt.Errorf("read plugin manifest: %w", err)
 	}
 	manifest, err := ParseManifest(manifestData)
 	if err != nil {
-		return fmt.Errorf("invalid plugin manifest: %w", err)
-	}
-	if manifest.ID != release.PluginID {
-		return fmt.Errorf("plugin manifest id %q does not match release %q", manifest.ID, release.PluginID)
-	}
-	if manifest.Version != release.Version {
-		return fmt.Errorf("plugin manifest version %q does not match release %q", manifest.Version, release.Version)
+		return Manifest{}, fmt.Errorf("invalid plugin manifest: %w", err)
 	}
 	entryRel, ok := manifest.Entry.Resolve(i.goos, i.goarch)
 	if !ok {
-		return fmt.Errorf("plugin %s %s does not provide an executable for %s/%s", manifest.ID, manifest.Version, i.goos, i.goarch)
+		return Manifest{}, fmt.Errorf("plugin %s %s does not provide an executable for %s/%s", manifest.ID, manifest.Version, i.goos, i.goarch)
 	}
 	entryPath, err := safeJoin(staging, entryRel)
 	if err != nil {
-		return fmt.Errorf("plugin entry: %w", err)
+		return Manifest{}, fmt.Errorf("plugin entry: %w", err)
 	}
 	info, err := os.Stat(entryPath)
 	if err != nil || !info.Mode().IsRegular() {
-		return fmt.Errorf("plugin entry %q is missing or not a regular file", entryRel)
+		return Manifest{}, fmt.Errorf("plugin entry %q is missing or not a regular file", entryRel)
 	}
 	if err := os.Chmod(entryPath, info.Mode().Perm()|0o755); err != nil && i.goos != "windows" {
-		return fmt.Errorf("make plugin entry executable: %w", err)
+		return Manifest{}, fmt.Errorf("make plugin entry executable: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return Manifest{}, err
 	}
 
-	target := filepath.Join(i.rootDir, release.PluginID)
+	target := filepath.Join(i.rootDir, manifest.ID)
 	backup := ""
 	if _, err := os.Stat(target); err == nil {
-		backup = filepath.Join(i.rootDir, ".backup-"+release.PluginID+"-"+fmt.Sprint(time.Now().UnixNano()))
+		backup = filepath.Join(i.rootDir, ".backup-"+manifest.ID+"-"+fmt.Sprint(time.Now().UnixNano()))
 		if err := os.Rename(target, backup); err != nil {
-			return fmt.Errorf("replace existing plugin: %w", err)
+			return Manifest{}, fmt.Errorf("replace existing plugin: %w", err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("inspect existing plugin: %w", err)
+		return Manifest{}, fmt.Errorf("inspect existing plugin: %w", err)
 	}
 	if err := os.Rename(staging, target); err != nil {
 		if backup != "" {
 			_ = os.Rename(backup, target)
 		}
-		return fmt.Errorf("install plugin: %w", err)
+		return Manifest{}, fmt.Errorf("install plugin: %w", err)
 	}
 	if backup != "" {
 		_ = os.RemoveAll(backup)
 	}
-	return nil
+	return *manifest, nil
 }
 
 // Uninstall removes the user-installed plugin directory for pluginID.
@@ -308,26 +226,72 @@ func (i *Installer) Uninstall(pluginID string) error {
 	return nil
 }
 
-func (i *Installer) download(ctx context.Context, rawURL string, limit int64) ([]byte, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+func readPackageManifest(archivePath, goos, goarch string) (Manifest, error) {
+	data, err := os.ReadFile(archivePath)
+	if err != nil {
+		return Manifest{}, err
+	}
+	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return Manifest{}, err
+	}
+	var manifestData []byte
+	foundEntry := false
+	for _, file := range reader.File {
+		name := strings.ReplaceAll(file.Name, "\\", "/")
+		if name == ManifestFileName {
+			if file.UncompressedSize64 > maxManifestBytes {
+				return Manifest{}, errors.New("plugin manifest is too large")
+			}
+			part, err := file.Open()
+			if err != nil {
+				return Manifest{}, err
+			}
+			manifestData, err = io.ReadAll(io.LimitReader(part, maxManifestBytes+1))
+			part.Close()
+			if err != nil {
+				return Manifest{}, err
+			}
+			if len(manifestData) > maxManifestBytes {
+				return Manifest{}, errors.New("plugin manifest is too large")
+			}
+		}
+	}
+	if manifestData == nil {
+		return Manifest{}, fmt.Errorf("plugin package has no %s", ManifestFileName)
+	}
+	manifest, err := ParseManifest(manifestData)
+	if err != nil {
+		return Manifest{}, err
+	}
+	entry, ok := manifest.Entry.Resolve(goos, goarch)
+	if !ok {
+		return Manifest{}, fmt.Errorf("plugin %s has no entry for %s/%s", manifest.ID, goos, goarch)
+	}
+	for _, file := range reader.File {
+		if strings.ReplaceAll(file.Name, "\\", "/") == entry {
+			foundEntry = true
+			break
+		}
+	}
+	if !foundEntry {
+		return Manifest{}, fmt.Errorf("plugin %s package is missing entry %s", manifest.ID, entry)
+	}
+	return *manifest, nil
+}
+
+func readLimitedFile(path string, limit int64) ([]byte, error) {
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("User-Agent", "EcoPaste-Plugin-Installer")
-	response, err := i.client.Do(request)
-	if err != nil {
-		return nil, err
-	}
-	defer response.Body.Close()
-	if response.StatusCode/100 != 2 {
-		return nil, fmt.Errorf("HTTP %s", response.Status)
-	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if err != nil {
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("response exceeds %d bytes", limit)
+		return nil, fmt.Errorf("file exceeds %d bytes", limit)
 	}
 	return data, nil
 }

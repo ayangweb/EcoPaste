@@ -8,8 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,7 +41,8 @@ func testPluginManifest(t *testing.T, id, version string) string {
 	t.Helper()
 	raw, err := json.Marshal(simpleManifest(map[string]any{
 		"id": id, "name": "Demo", "description": "Test plugin", "version": version,
-		"entry": "bin/demo", "apiVersion": "1", "author": "Test", "license": "MIT",
+		"entry":      map[string]string{"darwin/arm64": "bin/darwin/arm64/demo", "darwin/amd64": "bin/darwin/amd64/demo"},
+		"apiVersion": "1", "author": "Test", "license": "MIT",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -51,59 +50,96 @@ func testPluginManifest(t *testing.T, id, version string) string {
 	return string(raw)
 }
 
-func TestInstallerReleaseSelectionAndInstall(t *testing.T) {
+func writeLocalPackage(t *testing.T, dir, id, version, entryContent string) string {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	archive := buildPluginZip(t, map[string]string{
-		ManifestFileName: testPluginManifest(t, "demo", "1.2.3"),
+		ManifestFileName:        testPluginManifest(t, id, version),
+		"bin/darwin/arm64/demo": entryContent,
+		"bin/darwin/amd64/demo": entryContent,
+	})
+	path := filepath.Join(dir, PackageArchiveName(id, version))
+	if err := os.WriteFile(path, archive, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(archive)
+	checksum := hex.EncodeToString(sum[:]) + "  " + filepath.Base(path) + "\n"
+	if err := os.WriteFile(path+".sha256", []byte(checksum), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestScanPackagesSelectsLatestCompatiblePackage(t *testing.T) {
+	packagesDir := filepath.Join(t.TempDir(), "packages")
+	writeLocalPackage(t, packagesDir, "demo", "1.0.0", "old")
+	writeLocalPackage(t, packagesDir, "demo", "1.2.3", "new")
+	writeLocalPackage(t, packagesDir, "other", "0.1.0", "other")
+	if err := os.WriteFile(filepath.Join(packagesDir, "broken.zip"), []byte("not a zip"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	installer, err := NewInstaller(InstallerOptions{RootDir: filepath.Join(t.TempDir(), "plugins"), GOOS: "darwin", GOARCH: "arm64"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	packages, err := installer.ScanPackages(packagesDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packages) != 2 || packages[0].PluginID != "demo" || packages[0].Version != "1.2.3" || packages[1].PluginID != "other" {
+		t.Fatalf("packages = %+v", packages)
+	}
+	// An incompatible platform package is ignored instead of breaking the catalog.
+	amd64OnlyDir := filepath.Join(t.TempDir(), "amd64")
+	_ = os.MkdirAll(amd64OnlyDir, 0o755)
+	archive := buildPluginZip(t, map[string]string{
+		ManifestFileName: `{"id":"amd64-only","name":"AMD","version":"1.0.0","apiVersion":"1","entry":{"darwin/amd64":"bin/demo"}}`,
 		"bin/demo":       "binary",
 	})
-	sum := sha256.Sum256(archive)
-	checksum := hex.EncodeToString(sum[:]) + "  plugin-demo-1.2.3.zip\n"
-	var server *httptest.Server
-	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/repos/ayangweb/EcoPaste/releases":
-			_ = json.NewEncoder(w).Encode([]map[string]any{
-				{"tag_name": "plugins/demo/v1.0.0", "assets": []map[string]string{{"name": AssetName("demo", "1.0.0"), "browser_download_url": server.URL + "/old.zip"}, {"name": AssetName("demo", "1.0.0") + ".sha256", "browser_download_url": server.URL + "/old.sha"}}},
-				{"tag_name": "plugins/demo/v1.2.3", "published_at": "2026-01-02T03:04:05Z", "assets": []map[string]string{{"name": AssetName("demo", "1.2.3"), "browser_download_url": server.URL + "/demo.zip"}, {"name": AssetName("demo", "1.2.3") + ".sha256", "browser_download_url": server.URL + "/demo.sha"}}},
-				{"tag_name": "plugins/demo/v9.0.0-beta.1", "prerelease": true, "assets": []map[string]string{{"name": AssetName("demo", "9.0.0-beta.1"), "browser_download_url": server.URL + "/pre.zip"}}},
-				{"tag_name": "v8.0.0", "assets": []map[string]string{{"name": AssetName("demo", "8.0.0"), "browser_download_url": server.URL + "/app.zip"}}},
-			})
-		case "/demo.zip":
-			_, _ = w.Write(archive)
-		case "/demo.sha":
-			_, _ = w.Write([]byte(checksum))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
+	_ = os.WriteFile(filepath.Join(amd64OnlyDir, "plugin-amd64-only-1.0.0.zip"), archive, 0o644)
+	packages, err = installer.ScanPackages(amd64OnlyDir)
+	if err != nil || len(packages) != 0 {
+		t.Fatalf("incompatible packages = %+v, err=%v", packages, err)
+	}
+}
 
+func TestInstallerInstallAndReinstallLocalPackage(t *testing.T) {
+	packagesDir := filepath.Join(t.TempDir(), "packages")
+	archivePath := writeLocalPackage(t, packagesDir, "demo", "1.0.0", "binary-v1")
 	root := filepath.Join(t.TempDir(), "plugins")
-	installer, err := NewInstaller(InstallerOptions{Repository: "ayangweb/EcoPaste", RootDir: root, GOOS: "darwin", GOARCH: "arm64", APIBase: server.URL})
+	installer, err := NewInstaller(InstallerOptions{RootDir: root, GOOS: "darwin", GOARCH: "arm64"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	release, err := installer.LatestRelease(context.Background(), "demo")
+	manifest, err := installer.InstallArchive(context.Background(), archivePath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if release.Version != "1.2.3" || release.Tag != "plugins/demo/v1.2.3" {
-		t.Fatalf("latest release = %+v", release)
+	if manifest.ID != "demo" || manifest.Version != "1.0.0" {
+		t.Fatalf("installed manifest = %+v", manifest)
 	}
-	if err := installer.Install(context.Background(), release); err != nil {
-		t.Fatal(err)
-	}
-	manifestData, err := os.ReadFile(filepath.Join(root, "demo", ManifestFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if parsed, err := ParseManifest(manifestData); err != nil || parsed.Version != "1.2.3" {
-		t.Fatalf("installed manifest = %+v, %v", parsed, err)
-	}
-	info, err := os.Stat(filepath.Join(root, "demo", "bin", "demo"))
+	entry := filepath.Join(root, "demo", "bin", "darwin", "arm64", "demo")
+	info, err := os.Stat(entry)
 	if err != nil || info.Mode().Perm()&0o111 == 0 {
 		t.Fatalf("installed entry = %v, %v", info, err)
 	}
+	data, _ := os.ReadFile(entry)
+	if string(data) != "binary-v1" {
+		t.Fatalf("entry content = %q", data)
+	}
+
+	// Rebuilding the same version is the normal local development flow.
+	rebuilt := writeLocalPackage(t, packagesDir, "demo", "1.0.0", "binary-v2")
+	if _, err := installer.InstallArchive(context.Background(), rebuilt); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(entry)
+	if string(data) != "binary-v2" {
+		t.Fatalf("reinstalled entry content = %q", data)
+	}
+
 	if err := installer.Uninstall("demo"); err != nil {
 		t.Fatal(err)
 	}
@@ -113,49 +149,41 @@ func TestInstallerReleaseSelectionAndInstall(t *testing.T) {
 }
 
 func TestInstallerRejectsChecksumMismatchAndUnsafeArchive(t *testing.T) {
-	archive := buildPluginZip(t, map[string]string{
-		ManifestFileName: testPluginManifest(t, "demo", "1.0.0"),
-		"bin/demo":       "binary",
-	})
-	var served string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/repos/ayangweb/EcoPaste/releases":
-			_ = json.NewEncoder(w).Encode([]map[string]any{{"tag_name": "plugins/demo/v1.0.0", "assets": []map[string]string{{"name": AssetName("demo", "1.0.0"), "browser_download_url": "http://" + r.Host + "/demo.zip"}, {"name": AssetName("demo", "1.0.0") + ".sha256", "browser_download_url": "http://" + r.Host + "/demo.sha"}}}})
-		case "/demo.zip":
-			_, _ = w.Write(archive)
-		case "/demo.sha":
-			_, _ = w.Write([]byte(served))
-		}
-	}))
-	defer server.Close()
+	packagesDir := filepath.Join(t.TempDir(), "packages")
+	archivePath := writeLocalPackage(t, packagesDir, "demo", "1.0.0", "baseline")
 	root := filepath.Join(t.TempDir(), "plugins")
-	installer, err := NewInstaller(InstallerOptions{RootDir: root, APIBase: server.URL + "/"})
+	installer, err := NewInstaller(InstallerOptions{RootDir: root, GOOS: "darwin", GOARCH: "arm64"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Install a valid baseline first so rejection checks can prove rollback.
-	sum := sha256.Sum256(archive)
-	served = hex.EncodeToString(sum[:])
-	release, err := installer.LatestRelease(context.Background(), "demo")
-	if err != nil {
+	if _, err := installer.InstallArchive(context.Background(), archivePath); err != nil {
 		t.Fatal(err)
 	}
-	if err := installer.Install(context.Background(), release); err != nil {
+
+	if err := os.WriteFile(archivePath+".sha256", []byte(strings.Repeat("0", 64)+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	served = strings.Repeat("0", 64)
-	if err := installer.Install(context.Background(), release); err == nil || !strings.Contains(err.Error(), "checksum") {
+	if _, err := installer.InstallArchive(context.Background(), archivePath); err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("checksum mismatch error = %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "demo", ManifestFileName)); err != nil {
-		t.Fatalf("existing install was not preserved: %v", err)
+	if data, err := os.ReadFile(filepath.Join(root, "demo", "bin", "darwin", "arm64", "demo")); err != nil || string(data) != "baseline" {
+		t.Fatalf("existing install was not preserved: %q, %v", data, err)
 	}
-	bad := buildPluginZip(t, map[string]string{ManifestFileName: testPluginManifest(t, "demo", "1.0.0"), "../escape": "x"})
-	sum = sha256.Sum256(bad)
-	served = hex.EncodeToString(sum[:])
-	archive = bad
-	if err := installer.Install(context.Background(), release); err == nil || !strings.Contains(err.Error(), "unsafe") {
+
+	bad := buildPluginZip(t, map[string]string{
+		ManifestFileName:        testPluginManifest(t, "demo", "1.0.0"),
+		"bin/darwin/arm64/demo": "escape",
+		"../escape":             "x",
+	})
+	badPath := filepath.Join(packagesDir, PackageArchiveName("demo", "1.0.0"))
+	if err := os.WriteFile(badPath, bad, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(bad)
+	if err := os.WriteFile(badPath+".sha256", []byte(hex.EncodeToString(sum[:])+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := installer.InstallArchive(context.Background(), badPath); err == nil || !strings.Contains(err.Error(), "unsafe") {
 		t.Fatalf("unsafe archive error = %v", err)
 	}
 }

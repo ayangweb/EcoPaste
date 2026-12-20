@@ -1,16 +1,26 @@
 package app
 
 import (
+	"archive/zip"
 	"bytes"
+	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/plugin"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 )
 
@@ -68,10 +78,165 @@ func TestClipboardPayloadFromPluginTextAndImages(t *testing.T) {
 	}
 }
 
-func TestBundledPluginsRootPrefersEnvironmentOverride(t *testing.T) {
+func TestLocalPluginPackageDirPrefersEnvironmentOverride(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("ECOPASTE_PLUGINS_DIR", dir)
-	if got := bundledPluginsRoot(); got != dir {
-		t.Fatalf("bundledPluginsRoot = %q, want %q", got, dir)
+	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", dir)
+	if got := localPluginPackageDir(); got != dir {
+		t.Fatalf("localPluginPackageDir = %q, want %q", got, dir)
+	}
+}
+
+func writeLocalTestPluginPackage(t *testing.T, dir, id, version, content string) string {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	entry := "bin/" + runtime.GOOS + "/" + runtime.GOARCH + "/demo"
+	manifest, err := json.Marshal(map[string]any{
+		"id": id, "name": map[string]string{"zh-CN": "本地测试插件", "en-US": "Local Test Plugin"},
+		"description": map[string]string{"zh-CN": "本地插件包", "en-US": "Local package"},
+		"version":     version, "apiVersion": "1", "minHostVersion": ">=2.0.0",
+		"entry": map[string]string{runtime.GOOS + "/" + runtime.GOARCH: entry},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buffer bytes.Buffer
+	writer := zip.NewWriter(&buffer)
+	for name, data := range map[string]string{"plugin.json": string(manifest), entry: content} {
+		header := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		if name != "plugin.json" {
+			header.SetMode(0o755)
+		}
+		part, err := writer.CreateHeader(header)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write([]byte(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	archivePath := filepath.Join(dir, plugin.PackageArchiveName(id, version))
+	if err := os.WriteFile(archivePath, buffer.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(buffer.Bytes())
+	if err := os.WriteFile(archivePath+".sha256", []byte(hex.EncodeToString(sum[:])+"  "+filepath.Base(archivePath)+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return archivePath
+}
+
+func testPluginRuntime(t *testing.T) (*clipboardRuntime, *plugin.Manager, *storage.Paths) {
+	t.Helper()
+	root := t.TempDir()
+	paths := &storage.Paths{
+		Root:   root,
+		Config: filepath.Join(root, "config"),
+		State:  filepath.Join(root, "state"),
+		Logs:   filepath.Join(root, "logs"),
+	}
+	for _, dir := range []string{paths.Config, paths.State, paths.Logs, filepath.Join(root, "plugins")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rt := &clipboardRuntime{paths: paths}
+	manager := plugin.NewManager(plugin.Options{
+		Roots:       []plugin.Root{{Dir: filepath.Join(root, "plugins"), Source: plugin.SourceUser}},
+		ConfigDir:   filepath.Join(paths.Config, "plugins"),
+		StateDir:    filepath.Join(paths.State, "plugins"),
+		LogDir:      filepath.Join(paths.Logs, "plugins"),
+		HostVersion: "2.0.0",
+		Host:        &pluginHost{runtime: rt},
+		Locale:      func() string { return "zh-CN" },
+	})
+	if err := manager.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	rt.setPluginManager(manager)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = manager.Close(ctx)
+	})
+	return rt, manager, paths
+}
+
+func TestLocalPluginCatalogAndInstallFlow(t *testing.T) {
+	packages := filepath.Join(t.TempDir(), "packages")
+	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "binary-one")
+	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", packages)
+	rt, manager, paths := testPluginRuntime(t)
+
+	catalog := rt.pluginCatalog()
+	if len(catalog) != 1 || catalog[0].ID != "demo" || catalog[0].Installed || catalog[0].AvailableVersion != "1.0.0" {
+		t.Fatalf("initial local catalog = %+v", catalog)
+	}
+	result, err := rt.installOfficialPlugin(context.Background(), "demo")
+	if err != nil || !strings.Contains(result, "1.0.0") {
+		t.Fatalf("install result = %q, err=%v", result, err)
+	}
+	info, ok := manager.Get("demo")
+	if !ok || info.Version != "1.0.0" || info.State != plugin.StateDisabled {
+		t.Fatalf("installed plugin = %+v, ok=%v", info, ok)
+	}
+	entryPath := filepath.Join(paths.Root, "plugins", "demo", "bin", runtime.GOOS, runtime.GOARCH, "demo")
+	if data, err := os.ReadFile(entryPath); err != nil || string(data) != "binary-one" {
+		t.Fatalf("installed entry = %q, err=%v", data, err)
+	}
+	catalog = rt.pluginCatalog()
+	if len(catalog) != 1 || !catalog[0].Installed || catalog[0].InstalledVersion != "1.0.0" {
+		t.Fatalf("installed catalog = %+v", catalog)
+	}
+
+	// Rebuilding the same version locally must reinstall the new binary.
+	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "binary-two")
+	if result, err := rt.installOfficialPlugin(context.Background(), "demo"); err != nil || !strings.Contains(result, "1.0.0") {
+		t.Fatalf("reinstall result = %q, err=%v", result, err)
+	}
+	if data, err := os.ReadFile(entryPath); err != nil || string(data) != "binary-two" {
+		t.Fatalf("reinstalled entry = %q, err=%v", data, err)
+	}
+
+	// Installed plugins stay uninstallable even if the package file disappears.
+	if err := os.Remove(filepath.Join(packages, plugin.PackageArchiveName("demo", "1.0.0"))); err != nil {
+		t.Fatal(err)
+	}
+	catalog = rt.pluginCatalog()
+	if len(catalog) != 1 || !catalog[0].Installed || catalog[0].AvailableVersion != "" {
+		t.Fatalf("catalog after removing package = %+v", catalog)
+	}
+	if _, err := rt.uninstallOfficialPlugin(context.Background(), "demo"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := manager.Get("demo"); ok {
+		t.Fatal("plugin still present after uninstall")
+	}
+}
+
+func TestProductionCatalogNeverUsesLocalPackages(t *testing.T) {
+	packages := filepath.Join(t.TempDir(), "packages")
+	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "binary")
+	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", packages)
+	previous := pluginStorageMode
+	pluginStorageMode = func() string { return storage.Prod }
+	t.Cleanup(func() { pluginStorageMode = previous })
+	rt := &clipboardRuntime{paths: &storage.Paths{Root: t.TempDir()}}
+
+	catalog := rt.pluginCatalog()
+	if len(catalog) != 2 {
+		t.Fatalf("production catalog = %+v", catalog)
+	}
+	for _, item := range catalog {
+		if item.ID == "demo" || item.AvailableVersion != "" {
+			t.Fatalf("production catalog leaked local package: %+v", item)
+		}
+	}
+	if _, err := rt.installOfficialPlugin(context.Background(), "ocr"); err == nil || !strings.Contains(err.Error(), "线上") {
+		t.Fatalf("production install error = %v", err)
 	}
 }

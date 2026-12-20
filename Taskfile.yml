@@ -19,7 +19,7 @@ tasks:
   dev:
     desc: 启动开发模式（macOS，开发身份，Alt+C 打开剪贴板面板）
     cmds:
-      - nsgo dev -id {{.DEV_ID}} cmd/ecopaste
+      - ECOPASTE_LOCAL_PLUGIN_DIR="$(pwd)/build/plugins/packages" nsgo dev -id {{.DEV_ID}} cmd/ecopaste
 
   build-dev:
     desc: 构建独立身份的本地开发应用，产物在 build/dev/（macOS）
@@ -64,18 +64,26 @@ tasks:
       - go test -race ./...
 
   plugins:
-    desc: 按宿主平台构建两个插件到 build/plugins/<id> 供开发加载（设置 ECOPASTE_PLUGINS_DIR=build/plugins）
+    desc: 构建宿主平台插件包到 build/plugins/packages（开发环境本地安装用，不依赖网络）
     cmds:
       - |
         set -euo pipefail
         host_os="$(go env GOOS)"
         host_arch="$(go env GOARCH)"
+        platform="$host_os/$host_arch"
+        packages_dir="build/plugins/packages"
+        stage_root="build/plugins/.stage"
+        rm -rf "$packages_dir" "$stage_root"
+        mkdir -p "$packages_dir" "$stage_root"
         for id in wechat-ime ocr; do
-          rm -rf "build/plugins/$id"
-          mkdir -p "build/plugins/$id"
-          cp "plugins/$id/plugin.json" "build/plugins/$id/plugin.json"
-          scripts/build-plugin-target.sh "$id" "$host_os" "$host_arch" 1 "build/plugins/$id"
+          version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "plugins/$id/plugin.json")"
+          stage="$stage_root/$id"
+          mkdir -p "$stage"
+          scripts/build-plugin-target.sh "$id" "$host_os" "$host_arch" 1 "$stage"
+          scripts/package-plugin.sh "$id" "$version" "$stage" "$packages_dir" "$platform"
         done
+        rm -rf "$stage_root"
+        ls -lh "$packages_dir"
 
   plugins-test:
     desc: 运行内置插件测试（需要 cgo；微信输入法插件需要 OpenSSL）

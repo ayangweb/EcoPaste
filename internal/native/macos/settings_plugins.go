@@ -80,7 +80,7 @@ func pluginsStructureSignature(values presentation.SettingsValues) string {
 		}
 	}
 	for _, item := range values.PluginCatalog {
-		fmt.Fprintf(&b, "G|%s|%s|%s|%v|%s|", item.ID, item.Name, item.Description, item.Installed, item.InstalledVersion)
+		fmt.Fprintf(&b, "G|%s|%s|%s|%v|%s|%s|", item.ID, item.Name, item.Description, item.Installed, item.InstalledVersion, item.AvailableVersion)
 	}
 	return b.String()
 }
@@ -125,6 +125,16 @@ func (v *SettingsView) applyPlugins(values presentation.SettingsValues) {
 	}
 	v.addDynamicSectionLabel(document, top, i18n.T(i18n.SettingsPluginsCatalog))
 	top += 24
+	if len(values.PluginCatalog) == 0 {
+		addSettingsListCard(document, CGRect{
+			Origin: CGPoint{X: settingsContentX, Y: top},
+			Size:   CGSize{Width: settingsContentWidth, Height: settingsRowHeight},
+		})
+		emptyCatalog := newPluginLabel(i18n.T(i18n.SettingsPluginsCatalogEmptyLocal), settingsContentX+settingsRowInset, top+(settingsRowHeight-18)/2,
+			settingsContentWidth-2*settingsRowInset, 18, systemFont(13), objc.ID(classNSColor).Send(sel("secondaryLabelColor")), 1)
+		document.Send(sel("addSubview:"), emptyCatalog)
+		top += settingsRowHeight + settingsGroupGap
+	}
 	for _, item := range values.PluginCatalog {
 		top = v.addPluginCatalogCard(document, top, item)
 	}
@@ -203,8 +213,10 @@ func (v *SettingsView) addPluginCatalogCard(document objc.ID, top float64, item 
 		title += " · v" + item.InstalledVersion
 	}
 	reserved := 100.0
-	if item.Installed {
+	if item.Installed && item.AvailableVersion != "" {
 		reserved = 156.0
+	} else if item.Installed {
+		reserved = 90.0
 	}
 	textWidth := settingsContentWidth - 2*settingsRowInset - reserved
 	titleLabel := newPluginLabel(title, settingsContentX+settingsRowInset, cardTop+10, textWidth, 18, systemFont(13), 0, 1)
@@ -220,8 +232,14 @@ func (v *SettingsView) addPluginCatalogCard(document objc.ID, top float64, item 
 	buttonY := cardTop + (cardHeight-settingsButtonHeight)/2
 	if item.Installed {
 		uninstall := v.addPluginActionButton(document, right, buttonY, i18n.T(i18n.SettingsPluginsUninstall), item.ID, "uninstall")
-		uninstallFrame := send[CGRect](uninstall, sel("frame"))
-		v.addPluginActionButton(document, uninstallFrame.Origin.X-8, buttonY, i18n.T(i18n.SettingsPluginsUpdate), item.ID, "install")
+		if item.AvailableVersion != "" {
+			uninstallFrame := send[CGRect](uninstall, sel("frame"))
+			label := i18n.T(i18n.SettingsPluginsReinstall)
+			if item.AvailableVersion != item.InstalledVersion {
+				label = i18n.T(i18n.SettingsPluginsUpdate)
+			}
+			v.addPluginActionButton(document, uninstallFrame.Origin.X-8, buttonY, label, item.ID, "install")
+		}
 	} else {
 		v.addPluginActionButton(document, right, buttonY, i18n.T(i18n.SettingsPluginsInstall), item.ID, "install")
 	}

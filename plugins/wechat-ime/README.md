@@ -2,27 +2,28 @@
 
 通过 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk)（Go 模块 `github.com/mkdir700/wx-ime-sdk/go`，固定到提交 `48f55c99a8fa`）在 EcoPaste 中收发微信输入法的跨设备剪贴板内容。
 
-## 构建
+## 构建与本地安装
 
 需要 cgo、C 编译器、pkg-config 和带 secp128r1 的 OpenSSL：
 
 ```sh
-# macOS（宿主机开发构建到 build/plugins/wechat-ime）
+# macOS 依赖
 brew install openssl@4 pkg-config
-scripts/build-plugin-target.sh wechat-ime darwin arm64 1 build/plugins/wechat-ime
-cp plugin.json build/plugins/wechat-ime/plugin.json
+
+# 在仓库根目录构建宿主平台本地插件包（输出到 build/plugins/packages/）
+task plugins
 ```
 
-或在仓库根目录执行 `task plugins` 同时构建两个插件。开发调试时设置 `ECOPASTE_PLUGINS_DIR=build/plugins` 作为插件发现目录；正式使用时在 EcoPaste「设置 → 插件」中点击「安装」，应用会从 GitHub Release `plugins/wechat-ime/vX.Y.Z` 下载、校验并安装到用户插件目录。
+`task plugins` 会按宿主 `GOOS/GOARCH` 构建到 `build/plugins/.stage/wechat-ime/`，并打包为 `build/plugins/packages/plugin-wechat-ime-<version>.zip` 与 `.sha256`。随后在开发版 EcoPaste「设置 → 插件」的插件目录中点击「安装」，手动启用并确认权限即可使用。开发环境只读取本地插件包，不依赖线上资源；正式版的线上插件分发尚未开放。
 
-## 发布
+如需只构建宿主平台入口到指定目录：
 
 ```sh
-git tag plugins/wechat-ime/v0.1.0
-git push origin plugins/wechat-ime/v0.1.0
+scripts/build-plugin-target.sh wechat-ime darwin arm64 1 build/plugins/wechat-ime
+scripts/package-plugin.sh wechat-ime 0.1.0 build/plugins/wechat-ime build/plugins/packages darwin/arm64
 ```
 
-推送后 `.github/workflows/plugin-release.yml` 会构建 macOS arm64/amd64 产物，生成 `plugin-wechat-ime-<version>.zip` 与 `.sha256`，并创建独立于应用本体的 GitHub Release。版本号必须与 `plugin.json` 的 `version` 一致。
+当前阶段不包含 Release 发布流程。
 
 ## 行为
 

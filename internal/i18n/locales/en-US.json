@@ -337,7 +337,10 @@
     "pluginInstallDone": "Installed %s v%s. Enable it and confirm permissions in the plugin list.",
     "pluginUpdateDone": "%s updated to v%s",
     "pluginUpToDate": "Already up to date (v%s)",
-    "pluginUninstalled": "Uninstalled %s"
+    "pluginUninstalled": "Uninstalled %s",
+    "pluginReinstalled": "Reinstalled %s v%s",
+    "pluginLocalPackageMissing": "No local plugin package found. Run task plugins in the repository root first.",
+    "pluginOnlineUnavailable": "Online plugin distribution is not available yet. This build only supports local development packages."
   },
   "openDataDir": {
     "failed": "Couldn’t open data folder"
@@ -670,7 +673,9 @@
       "update": "Check for updates",
       "uninstall": "Uninstall",
       "uninstallConfirmTitle": "Uninstall plugin",
-      "uninstallConfirmAction": "Uninstall"
+      "uninstallConfirmAction": "Uninstall",
+      "reinstall": "Reinstall",
+      "catalogEmptyLocal": "No local plugin packages found. Run task plugins in the repository root first."
     }
   },
   "subKind": {

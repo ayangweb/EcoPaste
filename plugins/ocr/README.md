@@ -1,12 +1,12 @@
 # 图片文字识别（OCR）插件
 
-实现 `ocr` 能力（`ocr.recognize`，参数 `{imagePath, languages?}`，返回 `{text, blocks?, provider?}`）。OCR 与微信输入法插件一样是**安装式官方插件**：在 EcoPaste「设置 → 插件 → 官方插件」中安装并启用后，复制图片会在后台自动识别并写入搜索索引（历史图片会自动回填）；安装后仍需手动启用并确认权限。
+实现 `ocr` 能力（`ocr.recognize`，参数 `{imagePath, languages?}`，返回 `{text, blocks?, provider?}`）。OCR 与微信输入法插件一样是**安装式官方插件**：在 EcoPaste「设置 → 插件」中安装并启用后，复制图片会在后台自动识别并写入搜索索引（历史图片会自动回填）；安装后仍需手动启用并确认权限。
 
-## 构建与发布
+## 构建与本地安装
 
-- 本地开发：`task plugins` 会按宿主平台构建到 `build/plugins/ocr/`，设置 `ECOPASTE_PLUGINS_DIR=build/plugins` 即可加载。
-- 正式分发：推送 `plugins/ocr/v<X.Y.Z>` tag 触发 `.github/workflows/plugin-release.yml`，产出 `plugin-ocr-<version>.zip` 与 `.sha256` 到独立 GitHub Release。zip 包含 `plugin.json`、macOS arm64/amd64（Vision 原生）、Linux amd64/arm64 与 Windows amd64/arm64（非 macOS 使用第三方 HTTP 服务）。
-- `plugin.json` 的 `entry` 是平台到二进制路径的映射，打包脚本会验证所有声明平台均已产出。
+- 在仓库根目录执行 `task plugins`：按宿主 `GOOS/GOARCH` 构建到 `build/plugins/.stage/ocr/`，并打包为 `build/plugins/packages/plugin-ocr-<version>.zip` 与 `.sha256`。打包脚本校验 manifest 的 id/version 与当前平台入口存在且非空，不要求本地同时产出其他平台。
+- 开发版 EcoPaste 只读取本地插件包目录，在「设置 → 插件」插件目录点击「安装」即可；生产模式线上分发尚未开放。
+- `plugin.json` 的 `entry` 是平台到二进制路径的映射；完整发布时可携带 macOS arm64/amd64（Vision 原生）、Linux amd64/arm64 与 Windows amd64/arm64（非 macOS 使用第三方 HTTP 服务）入口。当前阶段不包含 Release 发布流程。
 
 ## 两种识别方式
 

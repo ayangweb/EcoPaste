@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
@@ -31,28 +30,97 @@ import (
 
 const maxPluginImageBytes = 16 << 20
 
-// officialPlugins lists the plugins installable from GitHub Releases in the
-// EcoPaste repository. Plugin binaries are distributed separately from the
-// app and are never linked into the core.
+// officialPlugins lists the official plugins shown in production. Online
+// distribution is intentionally not wired yet; production builds only expose
+// this catalog placeholder until the download source is designed separately.
 var officialPlugins = []string{"wechat-ime", "ocr"}
 
-func isOfficialPlugin(id string) bool { return slices.Contains(officialPlugins, id) }
+const localPluginPackagesEnv = "ECOPASTE_LOCAL_PLUGIN_DIR"
+
+// pluginStorageMode is a seam for tests to verify development and production
+// plugin sources never mix.
+var pluginStorageMode = storage.Mode
 
 func (r *clipboardRuntime) pluginInstaller() (*plugin.Installer, error) {
 	if r == nil || r.paths == nil {
 		return nil, clipboardServiceDown()
 	}
 	return plugin.NewInstaller(plugin.InstallerOptions{
-		Repository: plugin.DefaultPluginRepository,
-		RootDir:    filepath.Join(r.paths.Root, "plugins"),
-		GOOS:       runtime.GOOS,
-		GOARCH:     runtime.GOARCH,
+		RootDir: filepath.Join(r.paths.Root, "plugins"),
+		GOOS:    runtime.GOOS,
+		GOARCH:  runtime.GOARCH,
 	})
 }
 
+// pluginCatalog returns installable plugins for the current distribution mode.
+// Development builds only read locally built packages; production builds never
+// fall back to local files and will use the future online source instead.
 func (r *clipboardRuntime) pluginCatalog() []presentation.SettingsPluginCatalogItem {
-	items := make([]presentation.SettingsPluginCatalogItem, 0, len(officialPlugins))
+	if pluginStorageMode() != storage.Dev {
+		return officialPluginCatalog(r.pluginManager())
+	}
+	return r.localPluginCatalog()
+}
+
+func (r *clipboardRuntime) localPluginCatalog() []presentation.SettingsPluginCatalogItem {
+	installer, err := r.pluginInstaller()
+	if err != nil {
+		return nil
+	}
+	dir := localPluginPackageDir()
+	packages, err := installer.ScanPackages(dir)
+	if err != nil {
+		slog.Warn("scan local plugin packages", "module", "app.plugins", "dir", dir, "error", err)
+		return nil
+	}
 	manager := r.pluginManager()
+	locale := string(i18n.Current())
+	items := make([]presentation.SettingsPluginCatalogItem, 0, len(packages))
+	seen := map[string]bool{}
+	for _, pkg := range packages {
+		seen[pkg.PluginID] = true
+		item := presentation.SettingsPluginCatalogItem{
+			ID:               pkg.PluginID,
+			Name:             pkg.Manifest.Name.Resolve(locale),
+			Description:      pkg.Manifest.Description.Resolve(locale),
+			AvailableVersion: pkg.Version,
+		}
+		if item.Name == "" {
+			item.Name = pkg.PluginID
+		}
+		if manager != nil {
+			if info, ok := manager.Get(pkg.PluginID); ok {
+				item.Installed = true
+				item.InstalledVersion = info.Version
+			}
+		}
+		items = append(items, item)
+	}
+	// Keep installed user plugins visible for uninstall even if their local
+	// package was removed after installation.
+	if manager != nil {
+		for _, info := range manager.List() {
+			if seen[info.ID] || info.Source != plugin.SourceUser {
+				continue
+			}
+			name := info.Name
+			if name == "" {
+				name = info.ID
+			}
+			items = append(items, presentation.SettingsPluginCatalogItem{
+				ID:               info.ID,
+				Name:             name,
+				Description:      info.Description,
+				Installed:        true,
+				InstalledVersion: info.Version,
+			})
+		}
+	}
+	return items
+}
+
+func officialPluginCatalog(manager *plugin.Manager) []presentation.SettingsPluginCatalogItem {
+	items := make([]presentation.SettingsPluginCatalogItem, 0, len(officialPlugins))
 	for _, id := range officialPlugins {
 		item := presentation.SettingsPluginCatalogItem{ID: id}
 		switch id {
@@ -75,32 +143,44 @@ func (r *clipboardRuntime) pluginCatalog() []presentation.SettingsPluginCatalogI
 }
 
 func (r *clipboardRuntime) installOfficialPlugin(ctx context.Context, id string) (string, error) {
-	if !isOfficialPlugin(id) {
-		return "", fmt.Errorf("plugin %s is not an official plugin", id)
+	if pluginStorageMode() != storage.Dev {
+		return "", i18n.Error(i18n.PluginOnlineUnavailable)
 	}
 	installer, err := r.pluginInstaller()
 	if err != nil {
 		return "", err
 	}
-	release, err := installer.LatestRelease(ctx, id)
+	dir := localPluginPackageDir()
+	packages, err := installer.ScanPackages(dir)
 	if err != nil {
 		return "", err
 	}
-	manager := r.pluginManager()
-	updating := false
-	if manager != nil {
-		if info, ok := manager.Get(id); ok {
-			installingVersion, err := plugin.ParseVersion(info.Version)
-			if err == nil {
-				latest, latestErr := plugin.ParseVersion(release.Version)
-				if latestErr == nil && plugin.Compare(installingVersion, latest) >= 0 {
-					return i18n.Tf(i18n.PluginUpToDate, info.Version), nil
-				}
-			}
-			updating = true
+	var selected *plugin.LocalPackage
+	for index := range packages {
+		if packages[index].PluginID == id {
+			selected = &packages[index]
+			break
 		}
 	}
-	if err := installer.Install(ctx, release); err != nil {
+	if selected == nil {
+		return "", i18n.Error(i18n.PluginInstallLocalMissing)
+	}
+	manager := r.pluginManager()
+	updating := false
+	reinstalling := false
+	if manager != nil {
+		if info, ok := manager.Get(id); ok {
+			reinstalling = true
+			if installedVersion, err := plugin.ParseVersion(info.Version); err == nil {
+				if packageVersion, err := plugin.ParseVersion(selected.Version); err == nil && plugin.Compare(packageVersion, installedVersion) > 0 {
+					updating = true
+					reinstalling = false
+				}
+			}
+		}
+	}
+	manifest, err := installer.InstallArchive(ctx, selected.ArchivePath)
+	if err != nil {
 		return "", err
 	}
 	if manager != nil {
@@ -111,17 +191,21 @@ func (r *clipboardRuntime) installOfficialPlugin(ctx context.Context, id string)
 	if r.ocr != nil {
 		r.triggerOCRBackfillWhenReady()
 	}
-	name := r.officialPluginName(id)
-	if updating {
-		return i18n.Tf(i18n.PluginUpdateDone, name, release.Version), nil
+	name := manifest.Name.Resolve(string(i18n.Current()))
+	if name == "" {
+		name = manifest.ID
 	}
-	return i18n.Tf(i18n.PluginInstallDone, name, release.Version), nil
+	switch {
+	case updating:
+		return i18n.Tf(i18n.PluginUpdateDone, name, manifest.Version), nil
+	case reinstalling:
+		return i18n.Tf(i18n.PluginReinstalled, name, manifest.Version), nil
+	default:
+		return i18n.Tf(i18n.PluginInstallDone, name, manifest.Version), nil
+	}
 }
 
 func (r *clipboardRuntime) uninstallOfficialPlugin(ctx context.Context, id string) (string, error) {
-	if !isOfficialPlugin(id) {
-		return "", fmt.Errorf("plugin %s is not an official plugin", id)
-	}
 	installer, err := r.pluginInstaller()
 	if err != nil {
 		return "", err
@@ -132,6 +216,12 @@ func (r *clipboardRuntime) uninstallOfficialPlugin(ctx context.Context, id strin
 			_ = manager.SetEnabled(ctx, id, false)
 		}
 	}
+	name := id
+	if manager != nil {
+		if info, ok := manager.Get(id); ok && info.Name != "" {
+			name = info.Name
+		}
+	}
 	if err := installer.Uninstall(id); err != nil {
 		return "", err
 	}
@@ -140,17 +230,49 @@ func (r *clipboardRuntime) uninstallOfficialPlugin(ctx context.Context, id strin
 			return "", err
 		}
 	}
-	return i18n.Tf(i18n.PluginUninstalled, r.officialPluginName(id)), nil
+	return i18n.Tf(i18n.PluginUninstalled, name), nil
 }
 
-func (r *clipboardRuntime) officialPluginName(id string) string {
-	switch id {
-	case "wechat-ime":
-		return i18n.T(i18n.PluginCatalogWechatIMEName)
-	case "ocr":
-		return i18n.T(i18n.PluginCatalogOCRName)
+// localPluginPackageDir resolves the directory holding locally built plugin
+// packages. ECOPASTE_LOCAL_PLUGIN_DIR overrides the repository default
+// build/plugins/packages, which is discovered from the working directory or
+// from development app builds under build/.
+func localPluginPackageDir() string {
+	if dir := strings.TrimSpace(os.Getenv(localPluginPackagesEnv)); dir != "" {
+		return dir
 	}
-	return id
+	if cwd, err := os.Getwd(); err == nil {
+		if dir := existingPluginPackageDir(filepath.Join(cwd, "build", "plugins", "packages")); dir != "" {
+			return dir
+		}
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(executable); err == nil {
+		executable = resolved
+	}
+	dir := filepath.Dir(executable)
+	for range 6 {
+		if candidate := existingPluginPackageDir(filepath.Join(dir, "build", "plugins", "packages")); candidate != "" {
+			return candidate
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return ""
+}
+
+func existingPluginPackageDir(dir string) string {
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return ""
+	}
+	return dir
 }
 
 // pluginHost bridges plugin RPC calls to EcoPaste's clipboard service and
@@ -347,15 +469,11 @@ func startPlugins(paths *storage.Paths, runtime *clipboardRuntime) *plugin.Manag
 	if paths == nil {
 		return nil
 	}
-	roots := make([]plugin.Root, 0, 2)
-	if bundled := bundledPluginsRoot(); bundled != "" {
-		roots = append(roots, plugin.Root{Dir: bundled, Source: plugin.SourceBundled})
-	}
 	userDir := filepath.Join(paths.Root, "plugins")
 	if err := os.MkdirAll(userDir, 0o755); err != nil {
 		slog.Warn("create user plugin directory", "module", "app.plugins", "error", err)
 	}
-	roots = append(roots, plugin.Root{Dir: userDir, Source: plugin.SourceUser})
+	roots := []plugin.Root{{Dir: userDir, Source: plugin.SourceUser}}
 	manager := plugin.NewManager(plugin.Options{
 		Roots:       roots,
 		ConfigDir:   filepath.Join(paths.Config, "plugins"),
@@ -377,26 +495,6 @@ func startPlugins(paths *storage.Paths, runtime *clipboardRuntime) *plugin.Manag
 		runtime.triggerOCRBackfillWhenReady()
 	}
 	return manager
-}
-
-// bundledPluginsRoot locates plugins shipped with the app. ECOPASTE_PLUGINS_DIR
-// overrides the location for development builds.
-func bundledPluginsRoot() string {
-	if dir := strings.TrimSpace(os.Getenv("ECOPASTE_PLUGINS_DIR")); dir != "" {
-		return dir
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	if resolved, err := filepath.EvalSymlinks(executable); err == nil {
-		executable = resolved
-	}
-	dir := filepath.Join(filepath.Dir(executable), "..", "Resources", "plugins")
-	if info, err := os.Stat(dir); err == nil && info.IsDir() {
-		return dir
-	}
-	return ""
 }
 
 func closePlugins(manager *plugin.Manager) {

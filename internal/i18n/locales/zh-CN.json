@@ -337,7 +337,10 @@
     "pluginInstallDone": "已安装 %s v%s，请在插件列表中开启并确认权限",
     "pluginUpdateDone": "%s 已更新到 v%s",
     "pluginUpToDate": "已是最新版本 v%s",
-    "pluginUninstalled": "已卸载 %s"
+    "pluginUninstalled": "已卸载 %s",
+    "pluginReinstalled": "已重新安装 %s v%s",
+    "pluginLocalPackageMissing": "未找到本地插件包，请先在项目根目录运行 task plugins",
+    "pluginOnlineUnavailable": "线上插件分发尚未开放，当前版本仅支持本地开发插件包"
   },
   "openDataDir": {
     "failed": "打开数据目录失败"
@@ -670,7 +673,9 @@
       "update": "检查更新",
       "uninstall": "卸载",
       "uninstallConfirmTitle": "卸载插件",
-      "uninstallConfirmAction": "卸载"
+      "uninstallConfirmAction": "卸载",
+      "reinstall": "重新安装",
+      "catalogEmptyLocal": "未发现本地插件包，请先在项目根目录运行 task plugins 构建"
     }
   },
   "subKind": {
