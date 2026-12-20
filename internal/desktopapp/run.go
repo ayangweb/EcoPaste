@@ -265,12 +265,16 @@ func Run() error {
 // sync so framework-provided text such as key labels follows EcoPaste's own
 // language setting. Auto clears the override and follows the system locale.
 func applyAppLanguage(app *core.Scope, requested string) i18n.Language {
-	app.SetLocale("")
-	resolved := i18n.ResolveLanguage(requested, app.Env().Locale())
-	i18n.Publish(resolved)
-	if requested != "" && requested != string(i18n.LanguageAuto) {
+	var resolved i18n.Language
+	switch i18n.Language(requested) {
+	case i18n.LanguageZhCN, i18n.LanguageEnUS:
+		resolved = i18n.Language(requested)
 		app.SetLocale(string(resolved))
+	default:
+		app.SetLocale("")
+		resolved = i18n.ResolveLanguage(requested, app.Env().Locale())
 	}
+	i18n.Publish(resolved)
 	return resolved
 }
 

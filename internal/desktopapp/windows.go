@@ -188,11 +188,23 @@ func newPlatformRunner() (*runner, error) {
 			return saveFileWithContext(ctx, app, options)
 		}
 		var desktopShell *shell
+		// run.go already applied the startup appearance before this callback
+		// exists; tracking the applied values avoids resetting NSGo's locale or
+		// rebuilding native menus when only one side of the appearance changes.
+		appliedTheme, appliedLanguage := current.theme, current.language
 		config.onAppearance = func(theme, language string) {
 			app.Post(func() {
-				applyTheme(app, theme)
+				if theme != appliedTheme {
+					appliedTheme = theme
+					applyTheme(app, theme)
+				}
+				if language == appliedLanguage {
+					return
+				}
+				appliedLanguage = language
+				previous := i18n.Current()
 				resolved := applyAppLanguage(app, language)
-				if desktopShell != nil {
+				if desktopShell != nil && resolved != previous {
 					desktopShell.applyApplicationMenu(string(resolved))
 					desktopShell.applyDockMenu(string(resolved))
 				}
