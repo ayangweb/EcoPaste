@@ -1,0 +1,220 @@
+{
+  "id": "ocr",
+  "name": {
+    "zh-CN": "图片文字识别",
+    "en-US": "Image OCR"
+  },
+  "description": {
+    "zh-CN": "识别图片中的文字：macOS 上优先使用系统 Vision OCR，也可配置任意第三方 OCR HTTP 服务。",
+    "en-US": "Extract text from images with the system Vision OCR on macOS or any configurable third-party HTTP OCR service."
+  },
+  "version": "0.1.0",
+  "apiVersion": "1",
+  "minHostVersion": ">=2.0.0",
+  "entry": "ocr",
+  "author": "EcoPaste",
+  "license": "Apache-2.0",
+  "permissions": ["network"],
+  "capabilities": ["ocr"],
+  "config": [
+    {
+      "key": "provider",
+      "type": "select",
+      "title": {
+        "zh-CN": "识别方式",
+        "en-US": "Provider"
+      },
+      "description": {
+        "zh-CN": "auto 在 macOS 上使用系统原生 OCR，其他平台使用第三方服务。",
+        "en-US": "auto uses native OCR on macOS and the third-party service elsewhere."
+      },
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": { "zh-CN": "自动", "en-US": "Auto" } },
+        { "value": "native", "label": { "zh-CN": "系统原生", "en-US": "System native" } },
+        { "value": "remote", "label": { "zh-CN": "第三方服务", "en-US": "Third-party service" } }
+      ]
+    },
+    {
+      "key": "languages",
+      "type": "string",
+      "title": {
+        "zh-CN": "识别语言",
+        "en-US": "Languages"
+      },
+      "description": {
+        "zh-CN": "逗号分隔的语言代码，例如 zh-Hans,en-US。",
+        "en-US": "Comma-separated language codes, for example zh-Hans,en-US."
+      },
+      "default": "zh-Hans,en-US"
+    },
+    {
+      "key": "endpoint",
+      "type": "string",
+      "title": {
+        "zh-CN": "第三方服务地址",
+        "en-US": "Service endpoint"
+      },
+      "description": {
+        "zh-CN": "完整请求地址，可包含 {{apiKey}} 等占位符。",
+        "en-US": "Full request URL; supports placeholders such as {{apiKey}}."
+      },
+      "placeholder": "https://example.com/ocr"
+    },
+    {
+      "key": "method",
+      "type": "select",
+      "title": {
+        "zh-CN": "请求方法",
+        "en-US": "HTTP method"
+      },
+      "default": "POST",
+      "options": [
+        { "value": "POST", "label": "POST" },
+        { "value": "PUT", "label": "PUT" }
+      ]
+    },
+    {
+      "key": "bodyFormat",
+      "type": "select",
+      "title": {
+        "zh-CN": "请求体格式",
+        "en-US": "Body format"
+      },
+      "description": {
+        "zh-CN": "json、form（application/x-www-form-urlencoded）或 multipart。",
+        "en-US": "json, form (application/x-www-form-urlencoded) or multipart."
+      },
+      "default": "json",
+      "options": [
+        { "value": "json", "label": "JSON" },
+        { "value": "form", "label": "Form" },
+        { "value": "multipart", "label": "Multipart" }
+      ]
+    },
+    {
+      "key": "headers",
+      "type": "text",
+      "title": {
+        "zh-CN": "请求头（JSON）",
+        "en-US": "Headers (JSON)"
+      },
+      "description": {
+        "zh-CN": "JSON 对象，例如 {\"Authorization\":\"Bearer {{apiKey}}\"}。",
+        "en-US": "JSON object such as {\"Authorization\":\"Bearer {{apiKey}}\"}."
+      },
+      "default": ""
+    },
+    {
+      "key": "query",
+      "type": "text",
+      "title": {
+        "zh-CN": "查询参数（JSON）",
+        "en-US": "Query parameters (JSON)"
+      },
+      "description": {
+        "zh-CN": "JSON 对象，会追加到请求地址的查询参数中。",
+        "en-US": "JSON object appended to the request URL query."
+      },
+      "default": ""
+    },
+    {
+      "key": "bodyTemplate",
+      "type": "text",
+      "title": {
+        "zh-CN": "请求体模板（JSON）",
+        "en-US": "Body template (JSON)"
+      },
+      "description": {
+        "zh-CN": "JSON 对象模板，字符串值支持 {{imageBase64}}、{{imageDataURL}}、{{imageMIME}}、{{imagePath}}、{{languages}}、{{language}}、{{apiKey}}；json 格式留空时使用默认模板。",
+        "en-US": "JSON object template whose string values support {{imageBase64}}, {{imageDataURL}}, {{imageMIME}}, {{imagePath}}, {{languages}}, {{language}} and {{apiKey}}; when empty in json mode a default template is used."
+      },
+      "default": ""
+    },
+    {
+      "key": "responseTextPath",
+      "type": "string",
+      "title": {
+        "zh-CN": "响应文本路径",
+        "en-US": "Response text path"
+      },
+      "description": {
+        "zh-CN": "从 JSON 响应提取文本的点分路径，支持数组下标与 * 通配，例如 responses.0.fullTextAnnotation.text。",
+        "en-US": "Dot path into the JSON response, e.g. responses.0.fullTextAnnotation.text; supports numeric indexes and * wildcards."
+      },
+      "placeholder": "text"
+    },
+    {
+      "key": "responseErrorPath",
+      "type": "string",
+      "title": {
+        "zh-CN": "响应错误路径",
+        "en-US": "Response error path"
+      },
+      "description": {
+        "zh-CN": "可选：从 JSON 响应提取错误信息的路径，提取到非空内容时视为失败。",
+        "en-US": "Optional dot path; a non-empty value at this path is treated as an error."
+      },
+      "default": ""
+    },
+    {
+      "key": "apiKey",
+      "type": "password",
+      "title": {
+        "zh-CN": "API Key",
+        "en-US": "API key"
+      },
+      "description": {
+        "zh-CN": "通过 {{apiKey}} 占位符注入到地址、请求头、查询参数或请求体。",
+        "en-US": "Injected via the {{apiKey}} placeholder into URL, headers, query or body."
+      },
+      "default": ""
+    },
+    {
+      "key": "timeoutSec",
+      "type": "number",
+      "title": {
+        "zh-CN": "请求超时（秒）",
+        "en-US": "Request timeout (seconds)"
+      },
+      "default": 20,
+      "min": 5,
+      "max": 120
+    }
+  ],
+  "commands": [
+    {
+      "id": "recognize",
+      "title": {
+        "zh-CN": "识别图片",
+        "en-US": "Recognize image"
+      },
+      "description": {
+        "zh-CN": "对指定图片执行一次 OCR。",
+        "en-US": "Run OCR on an image file."
+      },
+      "inputs": [
+        {
+          "key": "imagePath",
+          "type": "string",
+          "title": {
+            "zh-CN": "图片路径",
+            "en-US": "Image path"
+          },
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "title": {
+        "zh-CN": "OCR 状态",
+        "en-US": "OCR status"
+      },
+      "description": {
+        "zh-CN": "查看当前识别方式与原生 OCR 可用性。",
+        "en-US": "Inspect the active provider and native OCR availability."
+      }
+    }
+  ]
+}
