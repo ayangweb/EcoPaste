@@ -571,7 +571,6 @@ func (v *SettingsView) addPluginCommandInputRow(document objc.ID, cardTop float6
 	}
 	field.setStringValue(pluginFieldString(input.Value))
 	field.setAccessibilityLabel(input.Title)
-	field.control.Send(sel("setTag:"), int64(len(v.fields)+1))
 	document.Send(sel("addSubview:"), field.control)
 	field.control.Send(sel("release"))
 	v.commandInputs = append(v.commandInputs, field)

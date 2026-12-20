@@ -152,8 +152,11 @@ func (v *SettingsView) addLabelText(content objc.ID, y, width float64, text func
 
 func (v *SettingsView) addField(content, control objc.ID, field *settingsField) {
 	field.tab = v.currentTab
-	tag := int64(len(v.fields) + 1)
-	control.Send(sel("setTag:"), tag)
+	// textInput controls subclass NSView, whose tag property is read-only;
+	// only switch and popup actions look their field up by tag.
+	if field.kind != "text" {
+		control.Send(sel("setTag:"), int64(len(v.fields)+1))
+	}
 	v.fields = append(v.fields, field)
 	content.Send(sel("addSubview:"), control)
 	settingsViews[control] = v
