@@ -285,21 +285,34 @@ type sharedFileOutcome struct {
 	err    error
 }
 
-func openSharedFile(app *core.Scope, path string) (opened bool, err error, timedOut bool) {
-	done := make(chan sharedFileOutcome, 1)
+// waitOnScope runs request on the app thread and waits for its callback to
+// deliver one value, giving up after timeout when the platform never answers.
+func waitOnScope[T any](app *core.Scope, timeout time.Duration, request func(done func(T))) (T, bool) {
+	var zero T
+	done := make(chan T, 1)
 	app.Post(func() {
-		app.OpenFile(core.SharedFile{Path: path}, func(opened bool, err error) {
-			done <- sharedFileOutcome{opened: opened, err: err}
-		})
+		request(func(value T) { done <- value })
 	})
-	timer := time.NewTimer(sharedFileTimeout)
+	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	select {
-	case outcome := <-done:
-		return outcome.opened, outcome.err, false
+	case value := <-done:
+		return value, true
 	case <-timer.C:
+		return zero, false
+	}
+}
+
+func openSharedFile(app *core.Scope, path string) (opened bool, err error, timedOut bool) {
+	outcome, ok := waitOnScope(app, sharedFileTimeout, func(done func(sharedFileOutcome)) {
+		app.OpenFile(core.SharedFile{Path: path}, func(opened bool, err error) {
+			done(sharedFileOutcome{opened: opened, err: err})
+		})
+	})
+	if !ok {
 		return false, nil, true
 	}
+	return outcome.opened, outcome.err, false
 }
 
 func openFolderWithFailure(app *core.Scope, path string, failure i18n.Key) error {
@@ -325,21 +338,13 @@ func revealFileWithFailure(app *core.Scope, path string, failure i18n.Key) error
 	if path == "" {
 		return i18n.Error(failure)
 	}
-	done := make(chan error, 1)
-	app.Post(func() {
-		app.RevealFile(path, func(err error) { done <- err })
+	revealErr, completed := waitOnScope(app, sharedFileTimeout, func(done func(error)) {
+		app.RevealFile(path, done)
 	})
-	timer := time.NewTimer(sharedFileTimeout)
-	defer timer.Stop()
-	select {
-	case err := <-done:
-		if err != nil {
-			return i18n.Error(failure)
-		}
-		return nil
-	case <-timer.C:
+	if !completed || revealErr != nil {
 		return i18n.Error(failure)
 	}
+	return nil
 }
 
 func saveFileWithContext(ctx context.Context, app *core.Scope, options core.SaveOptions) (bool, error) {
@@ -364,23 +369,13 @@ func saveFileWithContext(ctx context.Context, app *core.Scope, options core.Save
 // openExternalURL asks NSGo to open a web link in the system browser and waits
 // for its answer so the settings footer can report a failure.
 func openExternalURL(app *core.Scope, target string) error {
-	done := make(chan bool, 1)
-	app.Post(func() {
-		app.OpenURL(target, func(opened bool) {
-			done <- opened
-		})
+	opened, completed := waitOnScope(app, sharedFileTimeout, func(done func(bool)) {
+		app.OpenURL(target, done)
 	})
-	timer := time.NewTimer(sharedFileTimeout)
-	defer timer.Stop()
-	select {
-	case opened := <-done:
-		if !opened {
-			return i18n.Error(i18n.ErrorOpenLink)
-		}
-		return nil
-	case <-timer.C:
+	if !completed || !opened {
 		return i18n.Error(i18n.ErrorOpenLink)
 	}
+	return nil
 }
 
 // handleOpenFiles asks the settings window to import the first backup archive
