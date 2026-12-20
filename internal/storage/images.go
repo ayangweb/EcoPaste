@@ -317,7 +317,6 @@ func PNGDimensions(data []byte) (width, height int) {
 }
 
 func imageDigest(data []byte) string {
-	hasher := blake3.New()
-	_, _ = hasher.Write(data)
-	return hex.EncodeToString(hasher.Sum(nil))
+	digest := blake3.Sum256(data)
+	return hex.EncodeToString(digest[:])
 }
