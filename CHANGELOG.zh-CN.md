@@ -24,6 +24,7 @@
 * fix(plugin): 修复插件发布构建输出目录解析 ([d02c5486](https://github.com/ayangweb/EcoPaste/commit/d02c5486d9d460e07d84ca41bc694e0dd145ee61))
 * fix(plugin): 开发构建中自动发现本地插件包 ([7fd63bc6](https://github.com/ayangweb/EcoPaste/commit/7fd63bc69408758c6cc6a95bb9abce4fa7231b7a))
 * fix(plugin): 修复插件配置表单渲染崩溃 ([1f1fcd6e](https://github.com/ayangweb/EcoPaste/commit/1f1fcd6e23265541aca61412eb11f416650806da))
+* fix(plugin): 插件设置页改用拼图图标 ([c80d82e9](https://github.com/ayangweb/EcoPaste/commit/c80d82e933f00f7c25fbdc2a39be945860827bf8))
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 

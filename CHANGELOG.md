@@ -24,6 +24,7 @@
 * fix(plugin): resolve release build output directory ([d02c5486](https://github.com/ayangweb/EcoPaste/commit/d02c5486d9d460e07d84ca41bc694e0dd145ee61))
 * fix(plugin): discover local packages from development builds ([7fd63bc6](https://github.com/ayangweb/EcoPaste/commit/7fd63bc69408758c6cc6a95bb9abce4fa7231b7a))
 * fix(plugin): prevent crash when rendering plugin config form ([1f1fcd6e](https://github.com/ayangweb/EcoPaste/commit/1f1fcd6e23265541aca61412eb11f416650806da))
+* fix(plugin): use puzzle icon for plugin settings tab ([c80d82e9](https://github.com/ayangweb/EcoPaste/commit/c80d82e933f00f7c25fbdc2a39be945860827bf8))
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
