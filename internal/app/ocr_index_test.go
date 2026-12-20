@@ -26,6 +26,7 @@ func TestOCRIndexerEnqueueDeduplicatesAndStops(t *testing.T) {
 	indexer.Enqueue("")
 	indexer.Enqueue("item-1")
 	indexer.Enqueue("item-1")
+	indexer.TriggerBackfill()
 	indexer.mu.Lock()
 	_, pending := indexer.pending["item-1"]
 	indexer.mu.Unlock()

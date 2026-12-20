@@ -183,3 +183,46 @@ func TestSetImageSearchTextIsSearchableAndKeepsUpdatedAt(t *testing.T) {
 		t.Fatalf("text item search text was changed to %v", textItem.SearchText)
 	}
 }
+
+func TestUnindexedImagesPagesNewestFirst(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	var ids []string
+	for _, name := range []string{"a.png", "b.png", "c.png"} {
+		id, _, err := db.Upsert(ctx, testItem(KindImage, name, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	// Index the middle image; it must drop out of the backfill scan.
+	text := "already indexed"
+	if err := db.SetImageSearchText(ctx, ids[1], &text); err != nil {
+		t.Fatal(err)
+	}
+	// Text items are never part of the image backfill.
+	if _, _, err := db.Upsert(ctx, testItem(KindText, "plain text", "plain text")); err != nil {
+		t.Fatal(err)
+	}
+	first, err := db.UnindexedImages(ctx, 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != 1 || first[0].ID != ids[2] {
+		t.Fatalf("first page = %+v, want newest unindexed %s", first, ids[2])
+	}
+	second, err := db.UnindexedImages(ctx, first[0].RowID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second) != 1 || second[0].ID != ids[0] {
+		t.Fatalf("second page = %+v, want oldest unindexed %s", second, ids[0])
+	}
+	rest, err := db.UnindexedImages(ctx, second[0].RowID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rest) != 0 {
+		t.Fatalf("final page = %+v, want empty", rest)
+	}
+}

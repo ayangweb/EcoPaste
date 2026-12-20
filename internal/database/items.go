@@ -346,6 +346,46 @@ func (d *DB) SetNote(ctx context.Context, id string, note *string) error {
 	return nil
 }
 
+// UnindexedImage identifies an image history row that has no searchable OCR
+// text yet.
+type UnindexedImage struct {
+	RowID int64
+	ID    string
+}
+
+// UnindexedImages returns a page of image items without search text, newest
+// first. Pass the last returned RowID as beforeRowID to fetch the next page;
+// zero starts from the newest row.
+func (d *DB) UnindexedImages(ctx context.Context, beforeRowID int64, limit int) ([]UnindexedImage, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if beforeRowID <= 0 {
+		beforeRowID = 1<<62 - 1
+	}
+	rows, err := d.conn().QueryContext(ctx, `
+		SELECT rowid, id FROM clipboard_items
+		WHERE rowid < ? AND kind = 'image'
+			AND (search_text IS NULL OR TRIM(search_text) = '')
+		ORDER BY rowid DESC LIMIT ?`, beforeRowID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("query unindexed images: %w", err)
+	}
+	defer rows.Close()
+	var images []UnindexedImage
+	for rows.Next() {
+		var image UnindexedImage
+		if err := rows.Scan(&image.RowID, &image.ID); err != nil {
+			return nil, fmt.Errorf("scan unindexed image: %w", err)
+		}
+		images = append(images, image)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read unindexed images: %w", err)
+	}
+	return images, nil
+}
+
 // SetImageSearchText updates the searchable OCR text of an image item without
 // touching updated_at. The FTS triggers keep the search index in sync.
 func (d *DB) SetImageSearchText(ctx context.Context, id string, text *string) error {

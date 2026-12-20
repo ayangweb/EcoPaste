@@ -249,6 +249,7 @@ func startPlugins(paths *storage.Paths, runtime *clipboardRuntime) *plugin.Manag
 	}
 	if runtime != nil {
 		runtime.setPluginManager(manager)
+		runtime.triggerOCRBackfillWhenReady()
 	}
 	return manager
 }

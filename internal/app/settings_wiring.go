@@ -123,7 +123,13 @@ func (w *settingsWiring) newModel() *settingsModel {
 			if plugins == nil {
 				return clipboardServiceDown()
 			}
-			return plugins.SetEnabled(ctx, id, enabled)
+			if err := plugins.SetEnabled(ctx, id, enabled); err != nil {
+				return err
+			}
+			if enabled {
+				rt.triggerOCRBackfillWhenReady()
+			}
+			return nil
 		})
 	}
 	return model

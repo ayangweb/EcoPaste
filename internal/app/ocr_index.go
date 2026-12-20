@@ -12,6 +12,7 @@ import (
 
 const (
 	ocrQueueSize         = 64
+	ocrBackfillBatch     = 50
 	ocrRecognizeTimeout  = 45 * time.Second
 	maxOCRSearchTextRune = 16000
 )
@@ -22,9 +23,10 @@ const (
 // inside the already-running OCR plugin process rather than spawning new
 // processes for each image.
 type ocrIndexer struct {
-	runtime *clipboardRuntime
-	queue   chan string
-	done    chan struct{}
+	runtime  *clipboardRuntime
+	queue    chan string
+	backfill chan struct{}
+	done     chan struct{}
 
 	mu      sync.Mutex
 	pending map[string]struct{}
@@ -32,10 +34,11 @@ type ocrIndexer struct {
 
 func startOCRIndexer(ctx context.Context, runtime *clipboardRuntime) *ocrIndexer {
 	indexer := &ocrIndexer{
-		runtime: runtime,
-		queue:   make(chan string, ocrQueueSize),
-		done:    make(chan struct{}),
-		pending: map[string]struct{}{},
+		runtime:  runtime,
+		queue:    make(chan string, ocrQueueSize),
+		backfill: make(chan struct{}, 1),
+		done:     make(chan struct{}),
+		pending:  map[string]struct{}{},
 	}
 	go indexer.run(ctx)
 	return indexer
@@ -65,17 +68,79 @@ func (i *ocrIndexer) Enqueue(id string) {
 	}
 }
 
+// TriggerBackfill asks the worker to scan existing image history rows that
+// do not have OCR search text yet. Repeated triggers while a scan is pending
+// collapse into one pass.
+func (i *ocrIndexer) TriggerBackfill() {
+	if i == nil {
+		return
+	}
+	select {
+	case i.backfill <- struct{}{}:
+	default:
+	}
+}
+
+func (i *ocrIndexer) consume(id string) {
+	i.mu.Lock()
+	delete(i.pending, id)
+	i.mu.Unlock()
+}
+
 func (i *ocrIndexer) run(ctx context.Context) {
 	defer close(i.done)
+	var page []database.UnindexedImage
+	active := false
+	cursor := int64(0)
 	for {
+		// Live captures take priority over history backfill so new copies are
+		// indexed without waiting behind the whole backlog.
 		select {
 		case <-ctx.Done():
 			return
 		case id := <-i.queue:
-			i.mu.Lock()
-			delete(i.pending, id)
-			i.mu.Unlock()
+			i.consume(id)
 			i.process(ctx, id)
+			continue
+		case <-i.backfill:
+			active, page, cursor = true, nil, 0
+			continue
+		default:
+		}
+		if active {
+			if i.runtime == nil || i.runtime.db == nil {
+				active = false
+				continue
+			}
+			if len(page) == 0 {
+				next, err := i.runtime.db.UnindexedImages(ctx, cursor, ocrBackfillBatch)
+				if err != nil {
+					if ctx.Err() == nil {
+						slog.Warn("query unindexed history images", "module", "app.ocr", "error", err)
+					}
+					active = false
+					continue
+				}
+				if len(next) == 0 {
+					active = false
+					continue
+				}
+				page = next
+			}
+			image := page[0]
+			page = page[1:]
+			cursor = image.RowID
+			i.process(ctx, image.ID)
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case id := <-i.queue:
+			i.consume(id)
+			i.process(ctx, id)
+		case <-i.backfill:
+			active, page, cursor = true, nil, 0
 		}
 	}
 }
@@ -143,4 +208,44 @@ func normalizeOCRSearchText(text string) string {
 		text = strings.TrimSpace(string(runes[:maxOCRSearchTextRune]))
 	}
 	return text
+}
+
+// triggerOCRBackfillWhenReady starts a one-shot backfill once an OCR-capable
+// plugin is running. Enabling a plugin starts its process asynchronously, so
+// poll briefly for the capability instead of dropping the request.
+func (r *clipboardRuntime) triggerOCRBackfillWhenReady() {
+	if r == nil || r.ocr == nil {
+		return
+	}
+	ready := func() bool {
+		plugins := r.pluginManager()
+		return plugins != nil && plugins.HasCapability("ocr")
+	}
+	if ready() {
+		r.ocr.TriggerBackfill()
+		return
+	}
+	ctx := r.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	go func() {
+		ticker := time.NewTicker(200 * time.Millisecond)
+		defer ticker.Stop()
+		deadline := time.NewTimer(15 * time.Second)
+		defer deadline.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-deadline.C:
+				return
+			case <-ticker.C:
+				if ready() {
+					r.ocr.TriggerBackfill()
+					return
+				}
+			}
+		}
+	}()
 }
