@@ -7,7 +7,7 @@
 2.0.0 首次打开已安装 1.x 的数据目录时，面板显示「加载历史记录失败 / 无法打开剪贴板数据库」，历史为空。根因不是剪贴板内容无法读取，而是两代数据库的版本标记不同：
 
 - 1.x 使用 `sqlx` 管理 schema，迁移记录在 `_sqlx_migrations`，`PRAGMA user_version` 始终为 `0`；
-- 2.0.0 的 `database.Open` 只接受空库（`user_version=0` 且无表）或 `user_version=2`；
+- 2.0.0 的 `database.Open` 只接受空库（`user_version=0` 且无表）或 `user_version=2`（2.0.1 起支持把已发布的 v2 库原地迁移到 v3）；
 - 旧库同时满足 `user_version=0` 且已有表，`ensureSchema` 因此返回 `database schema has no version`；
 - `startClipboard` 失败，历史模型为空，`history_panel.load` 命中 `p.model == nil`，弹出上述红色提示。
 

@@ -19,6 +19,7 @@
 
 ### 🐛 问题修复
 
+* fix(ocr): 跳过空识别结果图片的重复 OCR ([2922cdf2](https://github.com/ayangweb/EcoPaste/commit/2922cdf20b8f4a9c3de5a3c31f09be84b3e54848))
 * fix(plugin): 完善宿主插件集成与更新状态判断 ([8f061eff](https://github.com/ayangweb/EcoPaste/commit/8f061eff63d25fb0f886ba6601c4504ff06956b5))
 * fix(plugin): 加固微信输入法收据确认重试与生命周期处理 ([06d16513](https://github.com/ayangweb/EcoPaste/commit/06d16513e388614410c92f187f3e801c1aae54b5))
 * fix(ocr): 加固 OCR 远程请求与上下文处理 ([0418a377](https://github.com/ayangweb/EcoPaste/commit/0418a3775d536e42c05a607052fe6aa182d77169))
