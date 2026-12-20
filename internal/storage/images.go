@@ -64,13 +64,13 @@ func (s *ImageStore) StorePNG(pngBytes []byte) (StoredImage, error) {
 	digest := imageDigest(pngBytes)
 	name := digest + ".png"
 	path := s.OriginPath(name)
+	width, height := PNGDimensions(pngBytes)
 	if err := writeIfMissing(path, pngBytes); err != nil {
 		return StoredImage{}, fmt.Errorf("store image: %w", err)
 	}
-	if err := s.writeThumbnail(name, pngBytes); err != nil {
+	if err := s.writeThumbnail(name, pngBytes, width, height); err != nil {
 		return StoredImage{}, err
 	}
-	width, height := PNGDimensions(pngBytes)
 	return StoredImage{
 		FileName: name,
 		Digest:   digest,
@@ -256,14 +256,14 @@ func shardName(fileName string) string {
 	return fileName
 }
 
-func (s *ImageStore) writeThumbnail(fileName string, data []byte) error {
+func (s *ImageStore) writeThumbnail(fileName string, data []byte, width, height int) error {
 	path := s.ThumbPath(fileName)
 	if _, err := os.Stat(path); err == nil {
 		return nil
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("read thumbnail: %w", err)
 	}
-	thumb, err := thumbnailPNG(data)
+	thumb, err := thumbnailPNG(data, width, height)
 	if err != nil {
 		return err
 	}
@@ -285,13 +285,18 @@ func writeIfMissing(path string, data []byte) error {
 	return atomicfile.WriteFile(path, data, 0o644)
 }
 
-func thumbnailPNG(data []byte) ([]byte, error) {
+func thumbnailPNG(data []byte, width, height int) ([]byte, error) {
+	// Small images reuse the original bytes; checking the header first avoids
+	// a full pixel decode just to learn their dimensions.
+	if width > 0 && height > 0 && width <= ThumbnailMaxEdge && height <= ThumbnailMaxEdge {
+		return data, nil
+	}
 	source, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("decode image for thumbnail: %w", err)
 	}
 	bounds := source.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
+	width, height = bounds.Dx(), bounds.Dy()
 	if width <= ThumbnailMaxEdge && height <= ThumbnailMaxEdge {
 		return data, nil
 	}

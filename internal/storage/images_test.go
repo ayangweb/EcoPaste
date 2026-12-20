@@ -132,10 +132,10 @@ func TestCachedThumbnailSkipsImageDecoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.writeThumbnail(stored.FileName, nil); err != nil {
+	if err := store.writeThumbnail(stored.FileName, nil, 0, 0); err != nil {
 		t.Fatalf("cached thumbnail tried to decode the source again: %v", err)
 	}
-	if err := store.writeThumbnail("missing.png", nil); err == nil {
+	if err := store.writeThumbnail("missing.png", nil, 0, 0); err == nil {
 		t.Fatal("uncached invalid source bypassed image validation")
 	}
 }
