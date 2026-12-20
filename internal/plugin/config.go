@@ -347,6 +347,26 @@ func (s *configStore) saveState(document stateDocument) error {
 	return nil
 }
 
+func (s *configStore) removeConfig(id string) error {
+	if s.configDir == "" {
+		return nil
+	}
+	if err := os.Remove(s.configPath(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove config: %w", err)
+	}
+	return nil
+}
+
+func (s *configStore) removeData(id string) error {
+	if s.stateDir == "" {
+		return nil
+	}
+	if err := os.RemoveAll(filepath.Join(s.stateDir, id)); err != nil {
+		return fmt.Errorf("remove plugin data: %w", err)
+	}
+	return nil
+}
+
 // storagePath returns the host-managed key-value store file for a plugin.
 func (s *configStore) storagePath(id string) string {
 	return filepath.Join(s.stateDir, id, "storage.json")

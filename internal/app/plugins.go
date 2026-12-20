@@ -211,15 +211,17 @@ func (r *clipboardRuntime) uninstallOfficialPlugin(ctx context.Context, id strin
 		return "", err
 	}
 	manager := r.pluginManager()
-	if manager != nil {
-		if _, ok := manager.Get(id); ok {
-			_ = manager.SetEnabled(ctx, id, false)
-		}
-	}
 	name := id
 	if manager != nil {
-		if info, ok := manager.Get(id); ok && info.Name != "" {
-			name = info.Name
+		if info, ok := manager.Get(id); ok {
+			if info.Name != "" {
+				name = info.Name
+			}
+			if info.Enabled {
+				if err := manager.SetEnabled(ctx, id, false); err != nil {
+					return "", err
+				}
+			}
 		}
 	}
 	if err := installer.Uninstall(id); err != nil {
@@ -228,6 +230,9 @@ func (r *clipboardRuntime) uninstallOfficialPlugin(ctx context.Context, id strin
 	if manager != nil {
 		if err := manager.Refresh(ctx); err != nil {
 			return "", err
+		}
+		if err := manager.RemoveData(id); err != nil {
+			slog.Warn("remove plugin data after uninstall", "module", "app.plugins", "id", id, "error", err)
 		}
 	}
 	return i18n.Tf(i18n.PluginUninstalled, name), nil

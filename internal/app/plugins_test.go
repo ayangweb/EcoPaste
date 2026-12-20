@@ -234,11 +234,32 @@ func TestLocalPluginCatalogAndInstallFlow(t *testing.T) {
 	if len(catalog) != 1 || !catalog[0].Installed || catalog[0].AvailableVersion != "" {
 		t.Fatalf("catalog after removing package = %+v", catalog)
 	}
+	pluginConfigDir := filepath.Join(paths.Config, "plugins")
+	if err := os.MkdirAll(pluginConfigDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	configFile := filepath.Join(pluginConfigDir, "demo.json")
+	if err := os.WriteFile(configFile, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pluginDataDir := filepath.Join(paths.State, "plugins", "demo")
+	if err := os.MkdirAll(pluginDataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pluginDataDir, "storage.json"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := rt.uninstallOfficialPlugin(context.Background(), "demo"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := manager.Get("demo"); ok {
 		t.Fatal("plugin still present after uninstall")
+	}
+	if _, err := os.Stat(configFile); !os.IsNotExist(err) {
+		t.Fatalf("plugin config still exists after uninstall: %v", err)
+	}
+	if _, err := os.Stat(pluginDataDir); !os.IsNotExist(err) {
+		t.Fatalf("plugin data still exists after uninstall: %v", err)
 	}
 }
 
@@ -262,5 +283,50 @@ func TestProductionCatalogNeverUsesLocalPackages(t *testing.T) {
 	}
 	if _, err := rt.installOfficialPlugin(context.Background(), "ocr"); err == nil || !strings.Contains(err.Error(), "线上") {
 		t.Fatalf("production install error = %v", err)
+	}
+}
+
+func TestUninstallPropagatesDisableFailure(t *testing.T) {
+	packages := filepath.Join(t.TempDir(), "packages")
+	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "not-an-executable")
+	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", packages)
+	rt, manager, paths := testPluginRuntime(t)
+	ctx := context.Background()
+	if _, err := rt.installOfficialPlugin(ctx, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	entryRel := "bin/" + runtime.GOOS + "/" + runtime.GOARCH + "/plugin"
+	otherDir := filepath.Join(paths.Root, "plugins", "other")
+	entryPath := filepath.Join(otherDir, filepath.FromSlash(entryRel))
+	if err := os.MkdirAll(filepath.Dir(entryPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := json.Marshal(map[string]any{
+		"id": "other", "name": "Other", "version": "1.0.0", "apiVersion": "1", "minHostVersion": ">=2.0.0",
+		"entry": map[string]string{runtime.GOOS + "/" + runtime.GOARCH: entryRel}, "dependencies": map[string]string{"demo": "^1.0.0"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(otherDir, "plugin.json"), manifest, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(entryPath, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.SetEnabled(ctx, "demo", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.SetEnabled(ctx, "other", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.uninstallOfficialPlugin(ctx, "demo"); err == nil || !strings.Contains(err.Error(), "required by other") {
+		t.Fatalf("uninstall with dependent enabled error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.Root, "plugins", "demo")); err != nil {
+		t.Fatalf("plugin directory removed despite disable failure: %v", err)
 	}
 }

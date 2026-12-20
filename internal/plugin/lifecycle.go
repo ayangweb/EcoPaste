@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -277,6 +278,49 @@ func (m *Manager) disable(ctx context.Context, id string) error {
 	e.runDone = nil
 	m.notifyChangeLocked()
 	m.mu.Unlock()
+	return nil
+}
+
+// RemoveData deletes persisted configuration, private data and saved
+// permissions for a disabled or already removed plugin.
+func (m *Manager) RemoveData(id string) error {
+	if !pluginIDPattern.MatchString(id) {
+		return fmt.Errorf("invalid plugin id %q", id)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return ErrClosed
+	}
+	if e, ok := m.entries[id]; ok {
+		if e.enabled || supervisorActiveLocked(e) {
+			return fmt.Errorf("plugin %s must be disabled before removing its data", id)
+		}
+		e.granted = map[string]bool{}
+		e.kv = map[string]json.RawMessage{}
+		e.storedConfig = map[string]any{}
+		if e.manifest != nil {
+			if values, err := resolveConfig(e.manifest.Config, map[string]any{}); err != nil {
+				e.configErr = err
+				e.configValues = map[string]any{}
+			} else {
+				e.configErr = nil
+				e.configValues = values
+			}
+		} else {
+			e.configValues = map[string]any{}
+		}
+	}
+	if err := m.store.removeConfig(id); err != nil {
+		return err
+	}
+	if err := m.store.removeData(id); err != nil {
+		return err
+	}
+	if err := m.persistStateLocked(); err != nil {
+		return err
+	}
+	m.notifyChangeLocked()
 	return nil
 }
 
