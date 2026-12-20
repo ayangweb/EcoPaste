@@ -31,6 +31,7 @@ func TestDetectTextSubKind(t *testing.T) {
 		{"RGB(1, 2, 3)", database.SubColor, true},
 		{"linear-gradient(90deg, #fff, #000)", database.SubColor, true},
 		{"HTTP://EXAMPLE.COM", database.SubURL, true},
+		{"httpſ://example.com", database.SubURL, true},
 		{file, database.SubPath, true},
 		{"example.com", "", false},
 		{"hello world", "", false},

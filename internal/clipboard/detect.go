@@ -31,9 +31,9 @@ func DetectTextSubKind(text string) (database.SubKind, bool) {
 		return "", false
 	}
 	switch {
-	case startsWithASCIIFold(value, "hfw") && urlPattern.MatchString(value):
+	case hasURLPrefix(value) && !strings.ContainsAny(value, " \t\n\f\r") && urlPattern.MatchString(value):
 		return database.SubURL, true
-	case strings.IndexByte(value, '@') >= 0 && emailPattern.MatchString(value):
+	case strings.IndexByte(value, '@') >= 0 && !strings.ContainsAny(value, " \t\n\f\r") && emailPattern.MatchString(value):
 		return database.SubEmail, true
 	case isColor(value):
 		return database.SubColor, true
@@ -42,6 +42,16 @@ func DetectTextSubKind(text string) (database.SubKind, bool) {
 	default:
 		return "", false
 	}
+}
+
+// hasURLPrefix checks the literal schemes accepted by urlPattern before
+// invoking the regexp on long clipboard text.
+func hasURLPrefix(value string) bool {
+	return foldPrefixAt(value, "http://") ||
+		foldPrefixAt(value, "https://") ||
+		foldPrefixAt(value, "ftp://") ||
+		foldPrefixAt(value, "file://") ||
+		foldPrefixAt(value, "www.")
 }
 
 func startsWithASCIIFold(value, letters string) bool {

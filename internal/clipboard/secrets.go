@@ -23,6 +23,25 @@ var (
 	jwtPattern = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`)
 	// Labeled secrets in config, JSON and env files.
 	labeledSecretPattern = regexp.MustCompile(`(?i)\b(?:api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer)\b['"]?\s*[:=]\s*['"]?[A-Za-z0-9][A-Za-z0-9._~+/=-]{23,}['"]?`)
+
+	vendorTokenPrefixes = newFoldPrefixGroups(
+		"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_",
+		"sk-",
+		"xoxb-", "xoxa-", "xoxp-", "xoxr-", "xoxs-",
+		"api_token_", "api-token_", "apitoken_",
+		"access_token_", "access-token_", "accesstoken_",
+		"refresh_token_", "refresh-token_", "refreshtoken_",
+		"secret_token_", "secret-token_", "secrettoken_",
+	)
+	labeledSecretPrefixes = newFoldPrefixGroups(
+		"api_key", "apikey", "api-key",
+		"secret_key", "secretkey", "secret-key",
+		"client_secret", "clientsecret", "client-secret",
+		"access_token", "accesstoken", "access-token",
+		"refresh_token", "refreshtoken", "refresh-token",
+		"auth_token", "authtoken", "auth-token",
+		"bearer",
+	)
 )
 
 // ContainsSecret reports whether text holds a high-confidence credential.
@@ -34,11 +53,77 @@ func ContainsSecret(text string) bool {
 		return false
 	}
 	// Required literals let ordinary prose skip unrelated regex scans.
-	return privateKeyPattern.MatchString(value) ||
-		strings.ContainsAny(value, "_-") && vendorTokenPattern.MatchString(value) ||
+	return strings.Contains(value, "-----BEGIN ") && strings.Contains(value, "PRIVATE KEY-----") && privateKeyPattern.MatchString(value) ||
+		strings.ContainsAny(value, "_-") && containsFoldPrefix(value, vendorTokenPrefixes) && vendorTokenPattern.MatchString(value) ||
 		(strings.Contains(value, "AKIA") || strings.Contains(value, "ASIA")) && awsAccessKeyPattern.MatchString(value) ||
 		strings.Contains(value, "eyJ") && jwtPattern.MatchString(value) ||
-		strings.ContainsAny(value, ":=") && labeledSecretPattern.MatchString(value)
+		strings.ContainsAny(value, ":=") && containsLabeledSecretCandidate(value) && labeledSecretPattern.MatchString(value)
+}
+
+// containsLabeledSecretCandidate checks the literal label and value shape
+// labeledSecretPattern requires before running the full regexp over a large
+// clipboard text. It returns true for every possible regexp match.
+func containsLabeledSecretCandidate(value string) bool {
+	for offset := 0; offset < len(value); {
+		r, size := utf8.DecodeRuneInString(value[offset:])
+		first := foldedASCIIFirst(r)
+		for _, prefix := range labeledSecretPrefixes[first] {
+			end, ok := foldPrefixEnd(value[offset:], prefix)
+			if ok && hasLabeledSecretValue(value, offset+end) {
+				return true
+			}
+		}
+		offset += size
+	}
+	return false
+}
+
+func hasLabeledSecretValue(value string, offset int) bool {
+	if offset < len(value) && (value[offset] == '\'' || value[offset] == '"') {
+		offset++
+	}
+	for offset < len(value) && isRegexSpace(value[offset]) {
+		offset++
+	}
+	if offset >= len(value) || (value[offset] != ':' && value[offset] != '=') {
+		return false
+	}
+	offset++
+	for offset < len(value) && isRegexSpace(value[offset]) {
+		offset++
+	}
+	if offset < len(value) && (value[offset] == '\'' || value[offset] == '"') {
+		offset++
+	}
+	if offset >= len(value) || !isTokenStart(value[offset]) {
+		return false
+	}
+	count := 0
+	for offset < len(value) && isLabeledSecretTokenByte(value[offset]) {
+		count++
+		offset++
+	}
+	return count >= 24
+}
+
+func isRegexSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r'
+}
+
+func isTokenStart(c byte) bool {
+	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9'
+}
+
+func isLabeledSecretTokenByte(c byte) bool {
+	if isTokenStart(c) {
+		return true
+	}
+	switch c {
+	case '.', '_', '~', '+', '/', '=', '-':
+		return true
+	default:
+		return false
+	}
 }
 
 // MaskSecret hides the middle of each line while keeping enough edge
