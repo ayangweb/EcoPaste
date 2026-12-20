@@ -83,18 +83,14 @@ func (s *windowsSourceApps) List(ctx context.Context) ([]presentation.SettingsAp
 			entries[running.ID] = s.entry(running.ID, running.Name, byID[running.ID], sourceapp.ModeAllowed)
 		}
 	}
-	out := make([]presentation.SettingsApp, 0, len(entries))
-	for _, entry := range entries {
-		out = append(out, entry)
-	}
 	type keyedApp struct {
 		app     presentation.SettingsApp
 		nameKey string
 		idKey   string
 	}
-	keyed := make([]keyedApp, len(out))
-	for i, app := range out {
-		keyed[i] = keyedApp{app: app, nameKey: strings.ToLower(app.Name), idKey: strings.ToLower(app.ID)}
+	keyed := make([]keyedApp, 0, len(entries))
+	for _, entry := range entries {
+		keyed = append(keyed, keyedApp{app: entry, nameKey: strings.ToLower(entry.Name), idKey: strings.ToLower(entry.ID)})
 	}
 	slices.SortFunc(keyed, func(a, b keyedApp) int {
 		if order := strings.Compare(a.nameKey, b.nameKey); order != 0 {
@@ -102,6 +98,7 @@ func (s *windowsSourceApps) List(ctx context.Context) ([]presentation.SettingsAp
 		}
 		return strings.Compare(a.idKey, b.idKey)
 	})
+	out := make([]presentation.SettingsApp, len(keyed))
 	for i := range keyed {
 		out[i] = keyed[i].app
 	}

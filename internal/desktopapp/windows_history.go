@@ -50,12 +50,9 @@ func (h *windowsHistory) OpenBehavior() presentation.HistoryOpenBehavior {
 }
 
 func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error {
-	entry, err := h.db.FindByID(ctx, id)
+	entry, err := h.findEntry(ctx, id)
 	if err != nil {
 		return err
-	}
-	if entry == nil {
-		return i18n.Error(i18n.HistoryItemMissing)
 	}
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
@@ -96,12 +93,9 @@ func (h *windowsHistory) Paste(ctx context.Context, id string) error {
 	if h.onPaste == nil {
 		return i18n.Error(i18n.ShellUnavailable)
 	}
-	entry, err := h.db.FindByID(ctx, id)
+	entry, err := h.findEntry(ctx, id)
 	if err != nil {
 		return err
-	}
-	if entry == nil {
-		return i18n.Error(i18n.HistoryItemMissing)
 	}
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
@@ -132,12 +126,9 @@ func (h *windowsHistory) pasteTargetApp() string {
 // SaveNote persists a trimmed note, truncates it to the shared 256-rune
 // limit and applies auto-favorite when a non-empty note is saved.
 func (h *windowsHistory) SaveNote(ctx context.Context, id, value string) error {
-	entry, err := h.db.FindByID(ctx, id)
+	_, err := h.findEntry(ctx, id)
 	if err != nil {
 		return err
-	}
-	if entry == nil {
-		return i18n.Error(i18n.HistoryItemMissing)
 	}
 	value = strings.TrimSpace(value)
 	var note *string
