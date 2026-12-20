@@ -133,6 +133,11 @@ func historyRowPressable(cx *core.Scope, state *panelState, item presentation.Hi
 // is inset by the cell's padding so it covers exactly the card, and lies under
 // the row content while the cell keeps its focus outline.
 func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core.Node {
+	selectedStyle := core.Style{
+		Background: historyRowSelectionColor(cx.Dark()),
+		Opacity:    core.Alpha(1),
+	}
+	hiddenStyle := core.Style{Opacity: core.Alpha(0)}
 	return core.View{
 		TestID: "history-row-selection-" + id,
 		Style: core.Style{
@@ -147,9 +152,9 @@ func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core
 		},
 		StyleFunc: func() core.Style {
 			if state.selectedID.Get() == id {
-				return core.Style{Background: historyRowSelectionColor(cx.Dark()), Opacity: core.Alpha(1)}
+				return selectedStyle
 			}
-			return core.Style{Opacity: core.Alpha(0)}
+			return hiddenStyle
 		},
 	}
 }
