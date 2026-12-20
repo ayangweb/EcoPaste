@@ -159,8 +159,8 @@ State what you actually verified, and what you did not, in the pull request.
 
 `CHANGELOG.md` is the English source and `CHANGELOG.zh-CN.md` is the Chinese mirror. They must match version by version, section by section and entry by entry.
 
-- Entries come from real commits: the English entry uses the commit subject, the Chinese entry translates it, and both keep the short hash and full link.
-- Only `feat`, `fix`, `perf` and `revert` are recorded. `docs`, `chore`, `test` and internal refactors stay out.
+- Changelogs are user-facing and record only important features, new capabilities and major improvements that matter to end users. Ordinary bug fixes, internal refactors, UI tweaks, code optimizations and temporary issues stay out; only fixes with significant user impact (crash, data loss, security or compatibility) are merged into one user-facing entry. See `AGENTS.md` §9 for the full guidelines.
+- Entries must come from real commits or PRs: the English entry summarizes the change in user-facing terms (the commit subject may be rewritten), the Chinese entry translates it, and both keep the short hash and full link. Merge multiple commits of the same feature or fix into one entry.
 - Section order is fixed: `✨ Features`, `🐛 Bug Fixes`, `⚡️ Performance`, `⏪ Reverts`, `⚠️ Upgrade Notice`. Chinese uses the existing mapped titles (`✨ 新功能`, `🐛 问题修复`, `⚡️ 性能优化`, `⏪ 回退`, `⚠️ 升级说明`).
 - Keep the release status as `Unreleased` / `未发布` until the release is tagged, then replace it with the date in both files.
 - Run `task changelog` after editing either file.
