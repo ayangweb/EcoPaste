@@ -226,3 +226,59 @@ func TestPanelSearchHighlightsFileNames(t *testing.T) {
 		return ok && bg == core.RGB(highlightBackgroundLight)
 	})
 }
+
+func TestHighlightASCIISpansMatchRunePath(t *testing.T) {
+	tests := []struct {
+		text   string
+		tokens []string
+	}{
+		{text: "Hello World", tokens: []string{"WORLD"}},
+		{text: "ababa", tokens: []string{"aba"}},
+		{text: "abc", tokens: []string{"ab", "bc"}},
+		{text: "EcoPaste clipboard manager", tokens: []string{"eco", "paste", "manager"}},
+		{text: "no match here", tokens: []string{"zzz"}},
+	}
+	for _, tc := range tests {
+		matcher := newHighlightMatcher(tc.tokens)
+		if matcher == nil || !matcher.asciiOnly {
+			t.Fatalf("matcher for %q should use the ASCII fast path", tc.tokens)
+		}
+		got := matcher.spans(tc.text, false)
+		fallback := *matcher
+		fallback.asciiOnly = false
+		want := fallback.spans(tc.text, false)
+		if len(got) != len(want) {
+			t.Fatalf("spans(%q) = %d spans, rune path = %d", tc.text, len(got), len(want))
+		}
+		for i := range got {
+			if got[i].Content != want[i].Content ||
+				got[i].Style.Background != want[i].Style.Background ||
+				got[i].Style.Color != want[i].Style.Color ||
+				got[i].Style.CornerRadius != want[i].Style.CornerRadius {
+				t.Fatalf("span[%d] = %#v, rune path = %#v", i, got[i], want[i])
+			}
+		}
+	}
+}
+
+func BenchmarkHighlightSpans(b *testing.B) {
+	cases := []struct {
+		name   string
+		text   string
+		tokens []string
+	}{
+		{name: "ascii-single", text: "EcoPaste clipboard manager keeps copied text searchable", tokens: []string{"paste"}},
+		{name: "ascii-multiple", text: "EcoPaste clipboard manager keeps copied text searchable", tokens: []string{"eco", "manager", "text"}},
+		{name: "unicode", text: "复制的文本内容可以通过搜索关键词高亮显示", tokens: []string{"搜索"}},
+	}
+	for _, tc := range cases {
+		matcher := newHighlightMatcher(tc.tokens)
+		b.Run(tc.name, func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				if matcher.spans(tc.text, false) == nil {
+					b.Fatal("expected matching spans")
+				}
+			}
+		})
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -42,6 +43,7 @@ func highlightTokens(query string) []string {
 
 type highlightToken struct {
 	runes  []rune
+	ascii  []byte
 	prefix []int
 }
 
@@ -49,15 +51,16 @@ type highlightToken struct {
 // row rendering reuses normalized runes and KMP tables instead of rebuilding
 // them for each title, preview and file name.
 type highlightMatcher struct {
-	tokens []highlightToken
-	keys   []string
+	tokens    []highlightToken
+	keys      []string
+	asciiOnly bool
 }
 
 func newHighlightMatcher(tokens []string) *highlightMatcher {
 	if len(tokens) == 0 {
 		return nil
 	}
-	matcher := &highlightMatcher{}
+	matcher := &highlightMatcher{asciiOnly: true}
 	for _, token := range tokens {
 		runes := []rune(token)
 		if len(runes) == 0 {
@@ -66,10 +69,22 @@ func newHighlightMatcher(tokens []string) *highlightMatcher {
 		for i, character := range runes {
 			runes[i] = unicode.ToLower(character)
 		}
-		matcher.tokens = append(matcher.tokens, highlightToken{
+		entry := highlightToken{
 			runes:  runes,
 			prefix: highlightPrefix(runes),
-		})
+		}
+		if matcher.asciiOnly {
+			entry.ascii = make([]byte, len(runes))
+			for i, character := range runes {
+				if character >= utf8.RuneSelf {
+					matcher.asciiOnly = false
+					entry.ascii = nil
+					break
+				}
+				entry.ascii[i] = byte(character)
+			}
+		}
+		matcher.tokens = append(matcher.tokens, entry)
 		matcher.keys = append(matcher.keys, string(runes))
 	}
 	if len(matcher.tokens) == 0 {
@@ -211,20 +226,15 @@ func (m *highlightMatcher) spans(text string, dark bool) []core.Span {
 	if m == nil || text == "" {
 		return nil
 	}
+	if m.asciiOnly && isASCIIString(text) {
+		return m.asciiSpans(text, dark)
+	}
 	runes := []rune(text)
 	ranges := m.rangesInRunes(runes)
 	if len(ranges) == 0 {
 		return nil
 	}
-	background := core.RGB(highlightBackgroundLight)
-	if dark {
-		background = core.RGB(highlightBackgroundDark)
-	}
-	style := core.Style{
-		Background:   background,
-		Color:        core.RGB(highlightForeground),
-		CornerRadius: highlightCornerRadius,
-	}
+	style := highlightSpanStyle(dark)
 	spans := make([]core.Span, 0, len(ranges)*2+1)
 	start := 0
 	for _, r := range ranges {
@@ -238,6 +248,135 @@ func (m *highlightMatcher) spans(text string, dark bool) []core.Span {
 		spans = append(spans, core.Span{Content: string(runes[start:])})
 	}
 	return spans
+}
+
+func highlightSpanStyle(dark bool) core.Style {
+	background := core.RGB(highlightBackgroundLight)
+	if dark {
+		background = core.RGB(highlightBackgroundDark)
+	}
+	return core.Style{
+		Background:   background,
+		Color:        core.RGB(highlightForeground),
+		CornerRadius: highlightCornerRadius,
+	}
+}
+
+func isASCIIString(text string) bool {
+	for i := 0; i < len(text); i++ {
+		if text[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+func asciiLowerByte(value byte) byte {
+	if value >= 'A' && value <= 'Z' {
+		return value + ('a' - 'A')
+	}
+	return value
+}
+
+// asciiSpans runs the same KMP matcher directly on bytes. ASCII-only text and
+// tokens lower-case one byte at a time, so spans slice the original string
+// without allocating rune copies.
+func (m *highlightMatcher) asciiSpans(text string, dark bool) []core.Span {
+	var ranges [][2]int
+	if len(m.tokens) == 1 {
+		token := m.tokens[0]
+		if len(token.ascii) > len(text) {
+			return nil
+		}
+		ranges = singleTokenByteRanges(text, token.ascii, token.prefix)
+	} else {
+		matched := make([]bool, len(text))
+		for _, token := range m.tokens {
+			if len(token.ascii) > len(text) {
+				continue
+			}
+			markHighlightByteMatches(text, token.ascii, token.prefix, matched)
+		}
+		for start := 0; start < len(matched); {
+			if !matched[start] {
+				start++
+				continue
+			}
+			end := start + 1
+			for end < len(matched) && matched[end] {
+				end++
+			}
+			ranges = append(ranges, [2]int{start, end})
+			start = end
+		}
+	}
+	if len(ranges) == 0 {
+		return nil
+	}
+	style := highlightSpanStyle(dark)
+	spans := make([]core.Span, 0, len(ranges)*2+1)
+	start := 0
+	for _, r := range ranges {
+		if r[0] > start {
+			spans = append(spans, core.Span{Content: text[start:r[0]]})
+		}
+		spans = append(spans, core.Span{Content: text[r[0]:r[1]], Style: style})
+		start = r[1]
+	}
+	if start < len(text) {
+		spans = append(spans, core.Span{Content: text[start:]})
+	}
+	return spans
+}
+
+func singleTokenByteRanges(text string, needle []byte, prefix []int) [][2]int {
+	var ranges [][2]int
+	length := 0
+	for i := 0; i < len(text); i++ {
+		character := asciiLowerByte(text[i])
+		for length > 0 && character != needle[length] {
+			length = prefix[length-1]
+		}
+		if character == needle[length] {
+			length++
+		}
+		if length != len(needle) {
+			continue
+		}
+		end := i + 1
+		start := end - length
+		if count := len(ranges); count > 0 && start <= ranges[count-1][1] {
+			if end > ranges[count-1][1] {
+				ranges[count-1][1] = end
+			}
+		} else {
+			ranges = append(ranges, [2]int{start, end})
+		}
+		length = prefix[length-1]
+	}
+	return ranges
+}
+
+func markHighlightByteMatches(text string, needle []byte, prefix []int, matched []bool) {
+	length, markedEnd := 0, 0
+	for i := 0; i < len(text); i++ {
+		character := asciiLowerByte(text[i])
+		for length > 0 && character != needle[length] {
+			length = prefix[length-1]
+		}
+		if character == needle[length] {
+			length++
+		}
+		if length != len(needle) {
+			continue
+		}
+		end := i + 1
+		for start := max(end-length, markedEnd); start < end; start++ {
+			matched[start] = true
+		}
+		markedEnd = end
+		length = prefix[length-1]
+	}
 }
 
 // highlightedSpans paints matches for standalone callers that have raw query
