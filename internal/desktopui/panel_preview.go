@@ -92,6 +92,17 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 		// card itself stays borderless and the chrome sits under the content.
 		cardChildren = append([]core.Node{previewChrome(cx, state, placement)}, children...)
 	}
+	cardStyle := ui.Themed(cx, func() core.Style {
+		style := core.Style{
+			CornerRadius: previewCardRadius,
+			BorderCurve:  core.BorderCurveContinuous,
+			Color:        ui.ColorsOf(cx).Text(),
+		}
+		if anchorOff {
+			style.Opacity = core.Alpha(0)
+		}
+		return ui.FinOf(cx).Menu().Over(style)
+	})
 	card := core.View{
 		TestID: "history-preview-card",
 		Style: core.Style{
@@ -105,18 +116,8 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 			MinHeight:    core.Pt(previewCardMinHeight),
 			MaxHeight:    core.Pt(core.Points(previewPopoverMaxHeight(cx))),
 		},
-		StyleFunc: func() core.Style {
-			style := core.Style{
-				CornerRadius: previewCardRadius,
-				BorderCurve:  core.BorderCurveContinuous,
-				Color:        ui.ColorsOf(cx).Text(),
-			}
-			if anchorOff {
-				style.Opacity = core.Alpha(0)
-			}
-			return ui.FinOf(cx).Menu().Over(style)
-		},
-		Children: cardChildren,
+		StyleFunc: cardStyle,
+		Children:  cardChildren,
 	}
 	return core.Overlay{
 		AnchorFunc:     func() *core.Ref { return state.rowRef(state.selectedID.Get()) },
