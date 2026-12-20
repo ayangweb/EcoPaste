@@ -107,10 +107,13 @@ func iconHandlePNG(hIcon uintptr, pixels int) []byte {
 		0,
 		0,
 	)
-	if hBitmap == 0 || bits == nil {
+	if hBitmap == 0 {
 		return nil
 	}
 	defer deleteObject.Call(hBitmap)
+	if bits == nil {
+		return nil
+	}
 
 	previous, _, _ := selectObjectProc.Call(hdc, hBitmap)
 	if previous == 0 {

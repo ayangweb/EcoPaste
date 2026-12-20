@@ -81,6 +81,12 @@ func dibToPNG(data []byte) ([]byte, error) {
 		return nil, errors.New("dib: pixel data truncated")
 	}
 
+	red := newChannelExtractor(redMask)
+	green := newChannelExtractor(greenMask)
+	blue := newChannelExtractor(blueMask)
+	alpha := newChannelExtractor(alphaMask)
+	hasAlpha := alphaMask != 0
+
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	allAlphaZero := bitCount == 32
 	for y := 0; y < height; y++ {
@@ -112,11 +118,6 @@ func dibToPNG(data []byte) ([]byte, error) {
 				}
 			}
 		default:
-			red := newChannelExtractor(redMask)
-			green := newChannelExtractor(greenMask)
-			blue := newChannelExtractor(blueMask)
-			alpha := newChannelExtractor(alphaMask)
-			hasAlpha := alphaMask != 0
 			for x := 0; x < width; x++ {
 				off := x * 4
 				value := binary.LittleEndian.Uint32(row[off : off+4])
