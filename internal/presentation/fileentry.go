@@ -82,10 +82,15 @@ func FileEntryLabel(entry FileEntry) string {
 // FileEntryDetail is the type label plus the size for existing files.
 func FileEntryDetail(entry FileEntry) string {
 	label := FileEntryLabel(entry)
-	if entry.Exists && !entry.IsDir {
-		return label + " · " + FormatBytes(entry.Size)
+	if !entry.Exists || entry.IsDir {
+		return label
 	}
-	return label
+	var detail strings.Builder
+	detail.Grow(len(label) + 16)
+	detail.WriteString(label)
+	detail.WriteString(" · ")
+	detail.WriteString(FormatBytes(entry.Size))
+	return detail.String()
 }
 
 // FileSummary is the compact metadata shown below a file row.
@@ -114,29 +119,36 @@ func FileSummary(entries []FileEntry, total int) string {
 // FilePreviewText lays out file metadata in the native text preview. It
 // keeps every path visible while marking missing files explicitly.
 func FilePreviewText(entries []FileEntry, total int) string {
-	var lines []string
+	var preview strings.Builder
+	estimated := 0
 	for _, entry := range entries {
-		lines = append(lines, entry.Name+" · "+FileEntryDetail(entry), entry.Path, "")
+		estimated += len(entry.Name) + len(entry.Path) + 34
 	}
 	if total > len(entries) {
-		lines = append(lines, i18n.Tf(i18n.FilePreviewTruncated, len(entries), total))
+		estimated += 64
 	}
-	return strings.TrimRight(strings.Join(lines, "\n"), "\n")
+	preview.Grow(estimated)
+	for _, entry := range entries {
+		preview.WriteString(entry.Name)
+		preview.WriteString(" · ")
+		preview.WriteString(FileEntryDetail(entry))
+		preview.WriteString("\n")
+		preview.WriteString(entry.Path)
+		preview.WriteString("\n\n")
+	}
+	if total > len(entries) {
+		preview.WriteString(i18n.Tf(i18n.FilePreviewTruncated, len(entries), total))
+	}
+	return strings.TrimRight(preview.String(), "\n")
 }
 
 // IsImageFile reports whether path has a previewable image extension.
 func IsImageFile(path string) bool {
-	ext := filepath.Ext(path)
-	switch len(ext) {
-	case 4:
-		return strings.EqualFold(ext, ".jpg") || strings.EqualFold(ext, ".png") ||
-			strings.EqualFold(ext, ".gif") || strings.EqualFold(ext, ".bmp") ||
-			strings.EqualFold(ext, ".ico") || strings.EqualFold(ext, ".svg") ||
-			strings.EqualFold(ext, ".tif")
-	case 5:
-		return strings.EqualFold(ext, ".jpeg") || strings.EqualFold(ext, ".webp") ||
-			strings.EqualFold(ext, ".avif") || strings.EqualFold(ext, ".tiff") ||
-			strings.EqualFold(ext, ".heic") || strings.EqualFold(ext, ".apng")
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".jpg", ".png", ".gif", ".bmp", ".ico", ".svg", ".tif",
+		".jpeg", ".webp", ".avif", ".tiff", ".heic", ".apng":
+		return true
+	default:
+		return false
 	}
-	return false
 }

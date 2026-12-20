@@ -1,6 +1,7 @@
 package presentation
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,31 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 )
+
+func BenchmarkIsImageFile(b *testing.B) {
+	paths := []string{"/tmp/photo.PNG", "/tmp/notes.txt", "/tmp/archive.tar.gz", "/tmp/clip.webp"}
+	for i := 0; i < b.N; i++ {
+		for _, path := range paths {
+			_ = IsImageFile(path)
+		}
+	}
+}
+
+func BenchmarkFilePreviewText(b *testing.B) {
+	entries := make([]FileEntry, 8)
+	for i := range entries {
+		entries[i] = FileEntry{
+			Path:   filepath.Join("/tmp", "folder", fmt.Sprintf("file-%d.png", i)),
+			Name:   fmt.Sprintf("file-%d.png", i),
+			Exists: true, IsImage: true, Size: 123456,
+		}
+	}
+	for i := 0; i < b.N; i++ {
+		if FilePreviewText(entries, 12) == "" {
+			b.Fatal("expected preview text")
+		}
+	}
+}
 
 func TestDescribeFileEntriesAndSummaries(t *testing.T) {
 	root := t.TempDir()
