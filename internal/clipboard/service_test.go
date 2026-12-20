@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -339,11 +338,16 @@ func TestCaptureCachesIconsOnlyForAcceptedFileRepresentation(t *testing.T) {
 			}
 			ctx := context.Background()
 			paths := []string{filepath.Join(t.TempDir(), "note.txt")}
+			if test.files {
+				if err := os.WriteFile(paths[0], []byte("note"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
 			calls := 0
-			svc.CacheFileIcons = func(gotCtx context.Context, got []string) {
+			svc.CacheFileIcons = func(gotCtx context.Context, got []FileReference) {
 				calls++
-				if gotCtx != ctx || !slices.Equal(got, paths) {
-					t.Errorf("cache received context=%v, paths=%q", gotCtx, got)
+				if gotCtx != ctx || len(got) != len(paths) || got[0] != (FileReference{Path: paths[0], Exists: true}) {
+					t.Errorf("cache received context=%v, files=%+v", gotCtx, got)
 				}
 				page, err := db.Page(ctx, database.Query{})
 				if err != nil || len(page.Items) != 1 || page.Items[0].Kind != database.KindFiles {
@@ -379,7 +383,7 @@ func TestCaptureDoesNotCacheIconsWhenPersistenceFails(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	svc.CacheFileIcons = func(context.Context, []string) {
+	svc.CacheFileIcons = func(context.Context, []FileReference) {
 		t.Error("icon cache ran for failed capture")
 	}
 	if _, captured, err := svc.Capture(context.Background(), Payload{Files: []string{"/tmp/note.txt"}}, SourceApp{}); err == nil || captured {
