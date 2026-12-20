@@ -254,11 +254,25 @@ func newPlatformRunner() (*runner, error) {
 			})
 		}
 		history.onPaste = func(ctx context.Context) error {
-			return hideAndPaste(ctx, app, func() {
-				if current.hidePanel != nil {
-					current.hidePanel()
-				}
-			}, current.showPanel, func() {
+			return pasteIntoForeground(ctx, app, func() func(bool) {
+				return preparePanelPaste(
+					current.model.Pinned.Get(),
+					func() {
+						if current.hidePanel != nil {
+							current.hidePanel()
+						}
+					},
+					func() {
+						if current.showPanel != nil {
+							current.showPanel()
+						}
+					},
+					focusHost.releaseForPaste,
+					func() {
+						focusHost.resumeAfterPaste(app, panel, current.model.PanelActive)
+					},
+				)
+			}, func() {
 				runtime.triggerSound(sound.Paste)
 			})
 		}

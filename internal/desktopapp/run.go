@@ -148,7 +148,7 @@ func Run() error {
 		current.hidePanel = hidePanel
 		showSettings := func() {
 			app.Post(func() {
-				if handles.main != nil && handles.main.Visible() {
+				if handles.main != nil && handles.main.Visible() && !current.model.Pinned.Get() {
 					hidePanel()
 				}
 				window := app.MainWindow()

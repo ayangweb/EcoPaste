@@ -186,6 +186,25 @@ func EngagePanelFocus() bool {
 	return true
 }
 
+// SuspendForPaste temporarily drops keyboard ownership so an injected Ctrl+V
+// reaches the foreground app instead of being captured by the panel hook. When
+// text input had activated the panel for real, the previous app also gets the
+// foreground and caret back. The panel stays visible; EngagePanelFocus resumes
+// it after the paste, mirroring macOS resignKey/makeKey on a pinned panel.
+func (p *PanelFocus) SuspendForPaste() {
+	if p == nil || p.ended.Load() {
+		return
+	}
+	wasRealActive := p.realActive.Load()
+	if wasRealActive {
+		p.restoreTarget.Store(true)
+	}
+	p.loseFocus()
+	if wasRealActive {
+		p.RestoreForeground()
+	}
+}
+
 // Stop ends input interception. It is safe to call more than once.
 func (p *PanelFocus) Stop() {
 	if p == nil || !p.ended.CompareAndSwap(false, true) {

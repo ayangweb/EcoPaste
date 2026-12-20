@@ -285,3 +285,47 @@ func (h *windowsPanelFocusHost) afterHide() {
 		nativewindows.ActivateWindow(fallbackTarget)
 	}
 }
+
+// releaseForPaste steps the pinned panel out of the keystroke's way without
+// hiding it: simulated keyboard ownership is suspended (and a real-activated
+// panel returns the foreground) so Ctrl+V lands in the previous app. It
+// reports whether resumeAfterPaste should re-engage the panel.
+func (h *windowsPanelFocusHost) releaseForPaste() bool {
+	h.mu.Lock()
+	focus := h.active
+	fallback := h.fallback
+	fallbackTarget := h.fallbackTarget
+	h.mu.Unlock()
+	if focus != nil {
+		focus.SuspendForPaste()
+		return true
+	}
+	if fallback && fallbackTarget != 0 {
+		return nativewindows.ActivateWindow(fallbackTarget)
+	}
+	return false
+}
+
+// resumeAfterPaste gives a pinned panel its non-activating keyboard ownership
+// back once the paste has been injected, matching macOS makeKey after SendPaste.
+func (h *windowsPanelFocusHost) resumeAfterPaste(app *core.Scope, panel *desktop.Window, active *core.Signal[bool]) {
+	h.mu.Lock()
+	focus := h.active
+	fallback := h.fallback
+	h.mu.Unlock()
+	if focus != nil {
+		nativewindows.EngagePanelFocus()
+		return
+	}
+	if !fallback || panel == nil || !panel.Visible() {
+		return
+	}
+	hwnd := panelNativeHandle(panel)
+	if hwnd == 0 || !nativewindows.ActivateWindow(hwnd) {
+		return
+	}
+	panel.Focus()
+	if app != nil && active != nil {
+		app.Post(func() { active.Set(true) })
+	}
+}
