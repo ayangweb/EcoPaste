@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -150,7 +151,7 @@ func TestManifestDeclaresPluginContract(t *testing.T) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatalf("manifest json: %v", err)
 	}
-	if manifest.ID != pluginID || manifest.APIVersion != pluginapi.ProtocolVersion || !validManifestEntry(manifest.Entry) {
+	if manifest.ID != pluginID || manifest.Version != pluginVersion || manifest.APIVersion != pluginapi.ProtocolVersion || !validManifestEntry(manifest.Entry) {
 		t.Fatalf("manifest identity = %+v", manifest)
 	}
 	required := map[string]bool{
@@ -174,5 +175,94 @@ func TestManifestDeclaresPluginContract(t *testing.T) {
 	}
 	if len(manifest.Config) == 0 {
 		t.Error("manifest declares no config fields")
+	}
+}
+
+type fakeAckClient struct {
+	err   error
+	calls int
+	last  wxime.ReceivedID
+}
+
+func (f *fakeAckClient) Acknowledge(_ context.Context, id wxime.ReceivedID) error {
+	f.calls++
+	f.last = id
+	return f.err
+}
+
+func TestPendingAcknowledgementRetriesWithoutDeliveringAgain(t *testing.T) {
+	p := newWeChatPlugin()
+	p.received = 3
+	receipt := &wxime.ReceivedClipboard{ID: wxime.ReceivedID{Group: 1, Version: 2}}
+	pending := &pendingDelivery{item: receipt, delivered: true}
+	client := &fakeAckClient{err: errors.New("service unavailable")}
+
+	remaining, ok := p.processPending(context.Background(), client, pending, time.Millisecond)
+	if !ok || remaining != pending || client.calls != 1 {
+		t.Fatalf("retry state = (%v, %v), calls = %d", remaining, ok, client.calls)
+	}
+	if !pending.delivered {
+		t.Fatal("delivered flag cleared on ack failure")
+	}
+	p.mu.Lock()
+	gotErr := p.lastError
+	received := p.received
+	p.mu.Unlock()
+	if !strings.Contains(gotErr, "确认同步消息失败") || received != 3 {
+		t.Fatalf("after ack failure: error=%q received=%d", gotErr, received)
+	}
+
+	client.err = nil
+	remaining, ok = p.processPending(context.Background(), client, remaining, time.Millisecond)
+	if !ok || remaining != nil || client.calls != 2 || client.last != receipt.ID {
+		t.Fatalf("after ack retry: remaining=%v ok=%v calls=%d last=%+v", remaining, ok, client.calls, client.last)
+	}
+	p.mu.Lock()
+	gotErr = p.lastError
+	received = p.received
+	p.mu.Unlock()
+	if gotErr != "" || received != 3 {
+		t.Fatalf("after ack success: error=%q received=%d", gotErr, received)
+	}
+}
+
+func TestSendCommandRequiresPairing(t *testing.T) {
+	p := newWeChatPlugin()
+	_, err := p.command(context.Background(), "send", map[string]any{"text": "hello"})
+	if err == nil || !strings.Contains(err.Error(), "配对") {
+		t.Fatalf("send error = %v", err)
+	}
+	select {
+	case event := <-p.sendCh:
+		t.Fatalf("queued unpaired send: %+v", event)
+	default:
+	}
+}
+
+func TestShutdownWaitsForPairWorker(t *testing.T) {
+	p := newWeChatPlugin()
+	p.ctx, p.cancel = context.WithCancel(context.Background())
+	p.runWG.Add(1)
+	go func() {
+		<-p.ctx.Done()
+		p.runWG.Done()
+	}()
+	p.pairDone = make(chan struct{})
+
+	done := make(chan error, 1)
+	go func() { done <- p.shutdown(context.Background()) }()
+	select {
+	case err := <-done:
+		t.Fatalf("shutdown returned before pair worker finished: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(p.pairDone)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("shutdown error: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("shutdown did not finish after pair worker closed")
 	}
 }

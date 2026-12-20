@@ -42,6 +42,7 @@ type wechatPlugin struct {
 	pairing      string // idle | starting | waiting | failed | paired
 	pairingError string
 	pairCancel   context.CancelFunc
+	pairDone     chan struct{}
 	devices      []wxime.Device
 	local        *wxime.LocalDevice
 
@@ -97,6 +98,7 @@ func (p *wechatPlugin) initialize(_ context.Context, params pluginapi.Initialize
 func (p *wechatPlugin) shutdown(ctx context.Context) error {
 	p.mu.Lock()
 	cancel := p.cancel
+	pairDone := p.pairDone
 	p.mu.Unlock()
 	if cancel != nil {
 		cancel()
@@ -109,6 +111,12 @@ func (p *wechatPlugin) shutdown(ctx context.Context) error {
 	select {
 	case <-done:
 	case <-ctx.Done():
+	}
+	if pairDone != nil {
+		select {
+		case <-pairDone:
+		case <-ctx.Done():
+		}
 	}
 	p.closeClient()
 	return nil
@@ -282,6 +290,9 @@ func (p *wechatPlugin) command(ctx context.Context, name string, input map[strin
 		text, _ := input["text"].(string)
 		if strings.TrimSpace(text) == "" {
 			return pluginapi.CommandResult{}, pluginapi.NewError(pluginapi.CodeInvalidParams, "text is required")
+		}
+		if !p.isPaired() {
+			return pluginapi.CommandResult{}, pluginapi.NewError(pluginapi.CodeConflict, "设备尚未完成配对，无法发送")
 		}
 		if err := p.enqueueText(text); err != nil {
 			return pluginapi.CommandResult{}, pluginapi.NewError(pluginapi.CodeConflict, err.Error())

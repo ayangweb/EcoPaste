@@ -29,10 +29,11 @@ scripts/package-plugin.sh wechat-ime 0.1.0 build/plugins/wechat-ime build/plugin
 
 - 插件身份（私钥、设备 Uin）保存在宿主注入的插件数据目录下的 `wetype/`，设备名仅在首次创建身份时生效。
 - 配对通过 `pair` 命令提交 6 位配对码，后台等待对方确认；`status` 查看配对状态与设备，`cancel-pairing` 取消等待。
-- 已配对后：宿主剪贴板出现新的文本（以及带 `imagePath` 的图片事件）时通过 SDK 发送；插件轮询到远端内容后通过宿主 `host.clipboard.write` 写入 EcoPaste 历史与系统剪贴板，成功后再 `Acknowledge`，失败时保留待确认收据并按轮询间隔重试。
+- 已配对后：宿主剪贴板出现新的文本（以及带 `imagePath` 的图片事件）时通过 SDK 发送；`send` 命令在未配对时返回冲突错误，不会入队。
+- 插件轮询到远端内容后通过宿主 `host.clipboard.write` 写入 EcoPaste 历史与系统剪贴板，成功后再 `Acknowledge`；`Acknowledge` 失败时保留已投递标记并按轮询间隔只重试确认，不会重复写剪贴板。
 - 忽略来源为 `plugin:wechat-ime` 的剪贴板事件，避免自己写入的内容再次发回形成循环；`ErrOutcomeUnknown` 明确不自动重试，避免重复发送。
 - 所有 SDK 调用、配对和重试均在插件进程内完成；配置项与权限声明见 `plugin.json`。
 
 ## 验证边界
 
-已覆盖：配置解析、错误映射、事件过滤与合并、配对参数校验、状态输出、manifest 契约、cgo 编译与 `go test`、`go vet`。未覆盖：与真实微信输入法账号的配对/收发及跨设备同步（依赖待完善的 Windows 端代码，留到第四阶段联调）。
+已覆盖：配置解析、错误映射、事件过滤与合并、配对参数校验、状态输出、收据确认重试、未配对发送拒绝、关闭时等待配对协程、manifest 契约、cgo 编译与 `go test`、`go vet`。未覆盖：与真实微信输入法账号的配对/收发及跨设备同步（依赖待完善的 Windows 端代码，留到第四阶段联调）。

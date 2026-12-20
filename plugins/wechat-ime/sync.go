@@ -18,12 +18,21 @@ const (
 	reconnectInterval = 5 * time.Second
 )
 
+type pendingDelivery struct {
+	item      *wxime.ReceivedClipboard
+	delivered bool
+}
+
+type receiptAcknowledger interface {
+	Acknowledge(ctx context.Context, id wxime.ReceivedID) error
+}
+
 // run is the plugin's only sync coordinator. It opens the SDK client lazily,
 // tracks pairing state, polls for remote clipboard values and forwards local
 // clipboard events. All network work stays inside this plugin process.
 func (p *wechatPlugin) run(ctx context.Context) {
 	defer p.runWG.Done()
-	var pending *wxime.ReceivedClipboard
+	var pending *pendingDelivery
 	for {
 		if ctx.Err() != nil {
 			return
@@ -77,17 +86,14 @@ func (p *wechatPlugin) run(ctx context.Context) {
 		}
 
 		if pending != nil {
-			if err := p.deliver(ctx, pending); err != nil {
-				p.setError("写入本机剪贴板失败：" + friendlyError(err))
-				if !p.wait(ctx, cfg.PollInterval) {
-					return
-				}
+			var ok bool
+			pending, ok = p.processPending(ctx, client, pending, cfg.PollInterval)
+			if !ok {
+				return
+			}
+			if pending != nil {
 				continue
 			}
-			if err := p.acknowledge(ctx, client, pending.ID); err != nil {
-				p.setError("确认同步消息失败：" + friendlyError(err))
-			}
-			pending = nil
 		}
 
 		pollCtx, cancelPoll := context.WithTimeout(ctx, 20*time.Second)
@@ -108,24 +114,15 @@ func (p *wechatPlugin) run(ctx context.Context) {
 			continue
 		}
 		if received != nil {
-			if err := p.deliver(ctx, received); err != nil {
-				// Keep the durable receipt pending and retry the local commit
-				// on the next tick. Only acknowledge after the host accepted it.
-				pending = received
-				p.setError("写入本机剪贴板失败：" + friendlyError(err))
-				if !p.wait(ctx, cfg.PollInterval) {
-					return
-				}
+			pending = &pendingDelivery{item: received}
+			var ok bool
+			pending, ok = p.processPending(ctx, client, pending, cfg.PollInterval)
+			if !ok {
+				return
+			}
+			if pending != nil {
 				continue
 			}
-			if err := p.acknowledge(ctx, client, received.ID); err != nil {
-				p.setError("确认同步消息失败：" + friendlyError(err))
-			}
-			p.mu.Lock()
-			p.received++
-			p.lastReceivedAt = time.Now().Format(time.RFC3339)
-			p.mu.Unlock()
-			p.clearError()
 		}
 
 		select {
@@ -140,6 +137,30 @@ func (p *wechatPlugin) run(ctx context.Context) {
 			return
 		}
 	}
+}
+
+// processPending commits a remote receipt to the host at most once and keeps
+// it pending until the server acknowledges it. A failed Acknowledge retries
+// only the acknowledgement on the next tick so clipboard writes are not
+// duplicated.
+func (p *wechatPlugin) processPending(ctx context.Context, client receiptAcknowledger, pending *pendingDelivery, pollInterval time.Duration) (*pendingDelivery, bool) {
+	if !pending.delivered {
+		if err := p.deliver(ctx, pending.item); err != nil {
+			p.setError("写入本机剪贴板失败：" + friendlyError(err))
+			return pending, p.wait(ctx, pollInterval)
+		}
+		pending.delivered = true
+		p.mu.Lock()
+		p.received++
+		p.lastReceivedAt = time.Now().Format(time.RFC3339)
+		p.mu.Unlock()
+	}
+	if err := p.acknowledge(ctx, client, pending.item.ID); err != nil {
+		p.setError("确认同步消息失败：" + friendlyError(err))
+		return pending, p.wait(ctx, pollInterval)
+	}
+	p.clearError()
+	return nil, true
 }
 
 func (p *wechatPlugin) isPaired() bool {
@@ -180,7 +201,7 @@ func (p *wechatPlugin) deliver(ctx context.Context, received *wxime.ReceivedClip
 	return nil
 }
 
-func (p *wechatPlugin) acknowledge(ctx context.Context, client *wxime.Client, id wxime.ReceivedID) error {
+func (p *wechatPlugin) acknowledge(ctx context.Context, client receiptAcknowledger, id wxime.ReceivedID) error {
 	ackCtx, cancel := context.WithTimeout(ctx, clipboardTimeout)
 	defer cancel()
 	return client.Acknowledge(ackCtx, id)

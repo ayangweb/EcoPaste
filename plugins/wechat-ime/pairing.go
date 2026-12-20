@@ -31,22 +31,26 @@ func (p *wechatPlugin) commandPair(rawCode string) (pluginapi.CommandResult, err
 		return pluginapi.CommandResult{}, pluginapi.NewError(pluginapi.CodeUnavailable, "插件尚未初始化")
 	}
 	pairCtx, cancel := context.WithCancel(p.ctx)
+	pairDone := make(chan struct{})
 	p.pairCancel = cancel
+	p.pairDone = pairDone
 	p.pairing = "starting"
 	p.pairingError = ""
 	deviceName := p.cfg.DeviceName
 	p.mu.Unlock()
 
-	go p.pairWorker(pairCtx, cancel, deviceName, code)
+	go p.pairWorker(pairCtx, cancel, pairDone, deviceName, code)
 	return pluginapi.CommandResult{Message: "pairing started", Data: map[string]any{"status": "pairing"}}, nil
 }
 
-func (p *wechatPlugin) pairWorker(ctx context.Context, cancel context.CancelFunc, deviceName string, code wxime.PairingCode) {
+func (p *wechatPlugin) pairWorker(ctx context.Context, cancel context.CancelFunc, done chan struct{}, deviceName string, code wxime.PairingCode) {
 	defer cancel()
 	defer func() {
 		p.mu.Lock()
 		p.pairCancel = nil
+		p.pairDone = nil
 		p.mu.Unlock()
+		close(done)
 	}()
 	client, err := p.ensureClient(ctx, deviceName)
 	if err != nil {
