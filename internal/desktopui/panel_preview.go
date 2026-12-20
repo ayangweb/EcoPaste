@@ -387,16 +387,12 @@ func previewRichText(value presentation.HistoryPreview, dark bool, colors ui.Col
 	if !strings.EqualFold(format, "html") && !strings.EqualFold(format, "rtf") {
 		return core.Text{}, false
 	}
-	spans := richPreviewSpans(format, value.RichText, dark, colors.Text(), colors.Accent())
+	spans, body := richPreviewSpansAndText(format, value.RichText, dark, colors.Text(), colors.Accent())
 	if len(spans) == 0 {
 		return core.Text{}, false
 	}
-	var body strings.Builder
-	for _, span := range spans {
-		body.WriteString(span.Content)
-	}
 	return core.Text{
-		Content:    body.String(),
+		Content:    body,
 		Spans:      spans,
 		Selectable: core.SelectableOn,
 		Style: core.Style{

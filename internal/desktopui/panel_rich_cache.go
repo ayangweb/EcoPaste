@@ -25,12 +25,14 @@ type richPreviewSpanKey struct {
 type richPreviewSpanEntry struct {
 	key   richPreviewSpanKey
 	spans []core.Span
+	text  string
 }
 
 // richPreviewSpanCache keeps the last few parsed clipboard representations so
 // toggling the preview, moving its popover or switching appearance does not
-// reparse the same HTML or RTF document. Entries are bounded by count and total
-// source bytes so large copied documents are parsed without being retained.
+// reparse the same HTML or RTF document or rebuild its plain body text. Entries
+// are bounded by count and total source bytes so large copied documents are
+// parsed without being retained.
 type richPreviewSpanCache struct {
 	mu          sync.Mutex
 	entries     []richPreviewSpanEntry
@@ -39,7 +41,7 @@ type richPreviewSpanCache struct {
 
 var richPreviewSpansCache richPreviewSpanCache
 
-func (c *richPreviewSpanCache) get(key richPreviewSpanKey) ([]core.Span, bool) {
+func (c *richPreviewSpanCache) get(key richPreviewSpanKey) ([]core.Span, string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for index := range c.entries {
@@ -49,12 +51,12 @@ func (c *richPreviewSpanCache) get(key richPreviewSpanKey) ([]core.Span, bool) {
 		entry := c.entries[index]
 		copy(c.entries[1:index+1], c.entries[:index])
 		c.entries[0] = entry
-		return entry.spans, true
+		return entry.spans, entry.text, true
 	}
-	return nil, false
+	return nil, "", false
 }
 
-func (c *richPreviewSpanCache) put(key richPreviewSpanKey, spans []core.Span) {
+func (c *richPreviewSpanCache) put(key richPreviewSpanKey, spans []core.Span, text string) {
 	size := len(key.source)
 	if size == 0 || size > richPreviewSpanCacheSourceBytes/2 {
 		return
@@ -68,6 +70,7 @@ func (c *richPreviewSpanCache) put(key richPreviewSpanKey, spans []core.Span) {
 		c.sourceBytes += size - len(c.entries[index].key.source)
 		c.entries[index].key = key
 		c.entries[index].spans = spans
+		c.entries[index].text = text
 		entry := c.entries[index]
 		copy(c.entries[1:index+1], c.entries[:index])
 		c.entries[0] = entry
@@ -81,6 +84,6 @@ func (c *richPreviewSpanCache) put(key richPreviewSpanKey, spans []core.Span) {
 	}
 	c.entries = append(c.entries, richPreviewSpanEntry{})
 	copy(c.entries[1:], c.entries[:len(c.entries)-1])
-	c.entries[0] = richPreviewSpanEntry{key: key, spans: spans}
+	c.entries[0] = richPreviewSpanEntry{key: key, spans: spans, text: text}
 	c.sourceBytes += size
 }

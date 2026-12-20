@@ -223,13 +223,18 @@ type richSpanStyle struct {
 // near-black or near-white neutral ink that would vanish in the current
 // appearance, and background highlights keep readable contrast.
 func richPreviewSpans(format, source string, dark bool, ink, accent core.Color) []core.Span {
+	spans, _ := richPreviewSpansAndText(format, source, dark, ink, accent)
+	return spans
+}
+
+func richPreviewSpansAndText(format, source string, dark bool, ink, accent core.Color) ([]core.Span, string) {
 	normalized := strings.ToLower(strings.TrimSpace(format))
 	if normalized != "html" && normalized != "rtf" {
-		return nil
+		return nil, ""
 	}
 	key := richPreviewSpanKey{format: normalized, source: source, dark: dark, ink: ink, accent: accent}
-	if spans, ok := richPreviewSpansCache.get(key); ok {
-		return spans
+	if spans, text, ok := richPreviewSpansCache.get(key); ok {
+		return spans, text
 	}
 	var runs []richTextRun
 	if normalized == "html" {
@@ -238,8 +243,13 @@ func richPreviewSpans(format, source string, dark bool, ink, accent core.Color) 
 		runs = parseRTFPreviewRuns(source)
 	}
 	spans := resolveRichPreviewSpans(runs, dark, ink, accent)
-	richPreviewSpansCache.put(key, spans)
-	return spans
+	var text strings.Builder
+	for _, span := range spans {
+		text.WriteString(span.Content)
+	}
+	body := text.String()
+	richPreviewSpansCache.put(key, spans, body)
+	return spans, body
 }
 
 func resolveRichPreviewSpans(runs []richTextRun, dark bool, ink, accent core.Color) []core.Span {

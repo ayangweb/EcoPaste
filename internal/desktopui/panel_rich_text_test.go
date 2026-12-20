@@ -164,10 +164,13 @@ func TestRichPreviewMarkHighlightAdaptsToAppearance(t *testing.T) {
 func TestRichPreviewSpansCachesResolvedRenderings(t *testing.T) {
 	ink, accent := core.RGB(testRichInk), core.RGB(0x007aff)
 	source := `<p>cached <b>rich</b> preview</p>`
-	first := richPreviewSpans("HTML", source, false, ink, accent)
-	second := richPreviewSpans("html", source, false, ink, accent)
+	first, firstText := richPreviewSpansAndText("HTML", source, false, ink, accent)
+	second, secondText := richPreviewSpansAndText("html", source, false, ink, accent)
 	if len(first) == 0 || len(second) == 0 || &first[0] != &second[0] {
 		t.Fatalf("repeated renderings did not reuse cached spans: %v vs %v", len(first), len(second))
+	}
+	if firstText != "cached rich preview" || secondText != firstText {
+		t.Fatalf("cached preview text = %q / %q", firstText, secondText)
 	}
 	dark := richPreviewSpans("html", source, true, core.RGB(0xf5f5f7), accent)
 	if len(dark) == 0 || &dark[0] == &first[0] {
