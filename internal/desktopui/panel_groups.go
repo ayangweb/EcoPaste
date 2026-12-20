@@ -222,6 +222,18 @@ func groupCapsuleLabel(name string) string {
 func panelGroupAddButton(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
 	label := func() string { return i18n.T(i18n.PanelNewGroup) }
+	buttonStyle := ui.Themed(cx, func() core.Style {
+		rest := core.Color(0)
+		if state.groupPromptOpen.Get() {
+			rest = ui.Alpha(colors.Text(), 0.08)
+		}
+		return core.Style{
+			Background: rest,
+			Hover:      &core.Style{Background: ui.Alpha(colors.Text(), 0.08)},
+			Pressed:    &core.Style{Background: ui.Alpha(colors.Text(), 0.14)},
+			Expanded:   &core.Style{Background: ui.Alpha(colors.Text(), 0.08)},
+		}
+	})
 	plus := core.View{
 		TestID:        "group-add",
 		Role:          core.RoleButton,
@@ -245,18 +257,7 @@ func panelGroupAddButton(cx *core.Scope, state *panelState) core.Node {
 			JustifyContent: core.JustifyCenter,
 			Disabled:       &core.Style{Opacity: core.Alpha(0.35)},
 		},
-		StyleFunc: func() core.Style {
-			rest := core.Color(0)
-			if state.groupPromptOpen.Get() {
-				rest = ui.Alpha(colors.Text(), 0.08)
-			}
-			return core.Style{
-				Background: rest,
-				Hover:      &core.Style{Background: ui.Alpha(colors.Text(), 0.08)},
-				Pressed:    &core.Style{Background: ui.Alpha(colors.Text(), 0.14)},
-				Expanded:   &core.Style{Background: ui.Alpha(colors.Text(), 0.08)},
-			}
-		},
+		StyleFunc: buttonStyle,
 		Children: []core.Node{hintedIcon(state.keyHintHeld, keyHintNewGroup, "key-hint-group-add", func() core.Node {
 			return ui.Icon(iconPlus, panelNavIconSize, colors.Muted)
 		})},
@@ -272,6 +273,17 @@ func panelGroupPrompt(cx *core.Scope, state *panelState) core.Node {
 	return core.Show{
 		When: state.groupPromptOpen.Get,
 		Then: func(cx *core.Scope) core.Node {
+			promptStyle := ui.Themed(cx, func() core.Style {
+				return ui.FinOf(cx).Menu().Over(core.Style{
+					CornerRadius: 12,
+					BorderWidth:  1,
+					Color:        ui.ColorsOf(cx).Text(),
+				}).Merge(core.Style{
+					Padding: core.All(12),
+					Gap:     8,
+					Width:   core.Pt(260),
+				})
+			})
 			return core.Overlay{
 				Anchor:    &state.groupPromptAnchor,
 				Placement: core.PlaceBottom,
@@ -285,17 +297,7 @@ func panelGroupPrompt(cx *core.Scope, state *panelState) core.Node {
 				OnCancel: func() {
 					state.setGroupPromptOpen(false)
 				},
-				StyleFunc: func() core.Style {
-					return ui.FinOf(cx).Menu().Over(core.Style{
-						CornerRadius: 12,
-						BorderWidth:  1,
-						Color:        colors.Text(),
-					}).Merge(core.Style{
-						Padding: core.All(12),
-						Gap:     8,
-						Width:   core.Pt(260),
-					})
-				},
+				StyleFunc: promptStyle,
 				Children: []core.Node{
 					core.Text{
 						ContentFunc: func() string {
