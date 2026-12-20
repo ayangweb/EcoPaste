@@ -62,9 +62,11 @@ func (s *Service) Capture(ctx context.Context, payload Payload, source SourceApp
 
 // CaptureDetailed also reports whether the snapshot reused an existing row.
 func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source SourceApp) (id string, changed, deduplicated bool, err error) {
-	cfg := settings.Default().Clipboard
+	var cfg settings.Clipboard
 	if s.Settings != nil {
 		cfg = s.Settings()
+	} else {
+		cfg = settings.Default().Clipboard
 	}
 	item, err := s.buildItem(payload, source, cfg)
 	if err != nil {
@@ -83,7 +85,7 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 		return "", false, false, err
 	}
 	if item.Kind == database.KindFiles && s.CacheFileIcons != nil {
-		s.CacheFileIcons(ctx, DecodeFiles(item.Content))
+		s.CacheFileIcons(ctx, payload.Files)
 	}
 	return id, true, deduplicated, nil
 }
