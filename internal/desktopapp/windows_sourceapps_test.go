@@ -17,6 +17,12 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
+func setPasteTarget(history *windowsHistory, id string) {
+	history.pasteMu.Lock()
+	history.pasteTarget = id
+	history.pasteMu.Unlock()
+}
+
 func TestWindowsSourceAppsListAndSetMode(t *testing.T) {
 	dir := t.TempDir()
 	db, err := database.Open(filepath.Join(dir, "clipboard.db"))
@@ -182,7 +188,7 @@ func TestWindowsClipboardSourceAppRulesAffectCaptureAndPaste(t *testing.T) {
 		t.Fatalf("formatted item = %+v, want plain search text", formatted)
 	}
 	policy.Apply(sourceapp.Permission{AppID: targetID, Mode: sourceapp.ModePastePlain, Origin: sourceapp.OriginUser})
-	history.setPasteTarget(targetID)
+	setPasteTarget(history, targetID)
 	if err := history.Paste(ctx, formattedID); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +198,7 @@ func TestWindowsClipboardSourceAppRulesAffectCaptureAndPaste(t *testing.T) {
 	if plainWrite.Text != "formatted" || plainWrite.HTML != "" {
 		t.Fatalf("plain paste payload = %+v, want text only", plainWrite)
 	}
-	history.setPasteTarget(`C:\Apps\Plain.exe`)
+	setPasteTarget(history, `C:\Apps\Plain.exe`)
 	if err := history.Paste(ctx, formattedID); err != nil {
 		t.Fatal(err)
 	}

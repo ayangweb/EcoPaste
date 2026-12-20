@@ -171,6 +171,17 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	}
 }
 
+// updateShortcuts re-registers the global shortcuts after the settings change.
+// HotKeys are owned by a child scope because NSGo has no single unregister
+// call; disposing it removes the old set.
+func (s *shell) updateShortcuts(bindings settings.Shortcuts) {
+	s.shortcuts = bindings
+	if s.hotkeysSuspended {
+		return
+	}
+	s.registerHotKeys(bindings, "", false, nil)
+}
+
 func TestShellRebindsAndSuspendsHotKeys(t *testing.T) {
 	toggles := make(chan struct{}, 8)
 	var desktopShell *shell

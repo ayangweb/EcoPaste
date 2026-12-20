@@ -343,17 +343,6 @@ func (s *shell) applyShortcuts(bindings settings.Shortcuts, changed string) erro
 	}
 }
 
-// updateShortcuts re-registers the global shortcuts after the settings change
-// and keeps the tray menu labels in sync. HotKeys are owned by a child scope
-// because NSGo has no single unregister call; disposing it removes the old set.
-func (s *shell) updateShortcuts(bindings settings.Shortcuts) {
-	s.shortcuts = bindings
-	if s.hotkeysSuspended {
-		return
-	}
-	s.registerHotKeys(bindings, "", false, nil)
-}
-
 // setShortcutsSuspended releases the global shortcuts while a shortcut is
 // being recorded so the recorder receives keys that would otherwise trigger
 // an action. It restores the current bindings when recording ends.

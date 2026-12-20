@@ -140,7 +140,7 @@ func TestPreviewPopoverContentMatchesMacOS(t *testing.T) {
 	app.WaitFor("text:Preview title", 2*time.Second)
 	app.Press("text:Preview title")
 	app.Key("space")
-	card := app.WaitFor("id:history-preview-card", 2*time.Second)
+	app.WaitFor("id:history-preview-card", 2*time.Second)
 	for _, id := range []string{
 		"history-paste", "history-copy", "history-copy-plain", "history-note",
 		"history-favorite", "history-pin", "history-delete", "history-preview-close",
@@ -150,7 +150,7 @@ func TestPreviewPopoverContentMatchesMacOS(t *testing.T) {
 		}
 	}
 	title := app.WaitFor("id:history-preview-card >> text:Preview title", 2*time.Second)
-	card = app.WaitFor("id:history-preview-card", 2*time.Second)
+	card := app.WaitFor("id:history-preview-card", 2*time.Second)
 	if want := card.Bounds().Origin.X + previewCardBorder + previewCardPadding; title.Bounds().Origin.X != want {
 		t.Fatalf("preview title x = %v, want card padding edge %v", title.Bounds().Origin.X, want)
 	}

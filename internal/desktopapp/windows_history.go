@@ -123,12 +123,6 @@ func (h *windowsHistory) rememberPasteTarget() {
 	h.pasteMu.Unlock()
 }
 
-func (h *windowsHistory) setPasteTarget(id string) {
-	h.pasteMu.Lock()
-	h.pasteTarget = id
-	h.pasteMu.Unlock()
-}
-
 func (h *windowsHistory) pasteTargetApp() string {
 	h.pasteMu.Lock()
 	defer h.pasteMu.Unlock()
