@@ -260,20 +260,33 @@ xdotool getwindowfocus getwindowname    # 读当前焦点窗口标题
 - 已实测：`Settings` 窗口 508×649 位于 `(706,231)`；6 个 tab 坐标约为 General `(789,309)` / Appearance `(857,309)` / Clipboard `(929,309)` / Interaction `(991,309)` / Data `(1058,309)` / About `(1125,309)`；关闭按钮 `(1179,257)`。窗口位置随启动变化时以 `wmctrl -lG` 为准重新计算。
 - 全局快捷键类测试：先起一个可见接收窗口当"前一应用"，如 `(mousepad >/dev/null 2>&1 &) ; sleep 2; wmctrl -a "Untitled 1 - Mousepad"`，记下 `xprop -root _NET_ACTIVE_WINDOW`，再 `xdotool key alt+c`，断言面板/设置窗口行为与焦点是否按预期变化。
 
-**④ 剪贴板读写与清理**：
+**④ 剪贴板与粘贴注入验收**（与 `task verify` 的自动测试互补）：
 
 ```bash
 export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
-# 写入文本选区（后台 xclip 会 fork 常驻持有选区）
-printf 'ecopaste-clip-probe' | xclip -selection clipboard -i >/dev/null 2>&1
-# 读回（timeout 防止 X 无响应时死等）
-timeout 2 xclip -selection clipboard -o; echo
-# 结束务必清理 xclip，否则残留进程会占住选区，还可能让 SSH 管道不返回
-pkill -x xclip
+# 写入文本并保持选区常驻（不要加 -loops 1：xclip 服务一次请求后退出会让 GDK 后续读不到内容）
+ssh ecopaste-linux 'export DISPLAY=:0; setsid sh -c "printf capture-text-2 | xclip -selection clipboard -i" </dev/null >/dev/null 2>&1 & sleep 0.2; exit 0'
+# 等 1–2 秒后查库（客户机没有 sqlite3，用 python3 标准库）
+ssh ecopaste-linux 'python3 - <<"PY"
+import sqlite3,os
+p=os.path.expanduser("~/.local/share/com.ayangweb.eco-paste/dev/db/clipboard.db")
+c=sqlite3.connect(p)
+print(c.execute("select kind,substr(content,1,30),use_count from clipboard_items order by created_at").fetchall())
+PY'
+# 图片：用已生成的 PNG 持有选区；面板应出现缩略图，库里 kind=image 且宽高正确
+ssh ecopaste-linux 'export DISPLAY=:0; pkill -x xclip || true; sleep 0.3; setsid xclip -selection clipboard -t image/png -i /tmp/clip-test.png </dev/null >/dev/null 2>&1 & sleep 0.5; exit 0'
+# 文件：Thunar 复制两个文件（实测被捕获为 kind=files、content 为换行分隔的本地路径）
+ssh ecopaste-linux 'export DISPLAY=:0; mkdir -p /tmp/files-test; echo aaa > /tmp/files-test/a.txt; echo bbb > /tmp/files-test/b.txt; (setsid thunar /tmp/files-test >/tmp/thunar.log 2>&1 </dev/null &); sleep 2; tw=$(wmctrl -l | grep files-test | awk "{print \$1}" | head -1); xdotool windowactivate --sync $tw; sleep 0.5; xdotool key ctrl+a; sleep 0.3; xdotool key ctrl+c; sleep 2'
+# 面板复制：先 wmctrl -lG 查面板位置（1920×1080 时宽度 420，右上；行坐标随滚动/内容变化），点击行后 Ctrl+C
+pw=$(ssh ecopaste-linux 'DISPLAY=:0 xdotool search --name "Clipboard history" | head -1'); ssh ecopaste-linux "DISPLAY=:0 xdotool windowactivate --sync $pw; sleep 0.3; xdotool mousemove 1500 730 click 1; sleep 0.3; xdotool key ctrl+c; sleep 1"
+# 读回：默认 CopyThenHideWindow 为 true，复制后面板会隐藏，需重新启动查看；图片用 -target image/png
+ssh ecopaste-linux 'export DISPLAY=:0; timeout 4 xclip -selection clipboard -o -target image/png > /tmp/copied.png; ls -l /tmp/copied.png'
+# 粘贴注入：先起 Mousepad 目标窗口，再显示面板选中文本按 Return；面板隐藏后焦点应回到 Mousepad，Ctrl+S 保存后核对文件
+ssh ecopaste-linux 'export DISPLAY=:0; (setsid mousepad /tmp/paste-target.txt >/tmp/mousepad.log 2>&1 </dev/null &); sleep 2; cd ~/EcoPaste; (ECOPASTE_SHOW_ON_LAUNCH=1 setsid ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null &); sleep 3; pw=$(xdotool search --name "Clipboard history" | head -1); xdotool windowactivate --sync $pw; sleep 0.3; xdotool mousemove 1500 730 click 1; sleep 0.3; xdotool key Return; sleep 2; xprop -root _NET_ACTIVE_WINDOW; xdotool key ctrl+s; sleep 0.5; cat /tmp/paste-target.txt'
 ```
 
-- 图片剪贴板测试思路（待剪贴板功能落地后验证）：`xclip -selection clipboard -t image/png -i shot.png`。
-- 注意：`xclip -i` 会 fork 后台进程并继承 SSH 会话的文件描述符，**放在复合命令尾部时 ssh 可能不退出**；给它加 `>/dev/null 2>&1` 并在同一条命令末尾 `pkill -x xclip` 可避免挂住。
+- 结束务必清理 `xclip`、`mousepad`、`thunar` 等测试进程，否则残留选区/窗口会影响后续截图与焦点断言。
+- 面板行坐标不固定：面板宽度 420，靠右显示；先 `scrot` 确认或按 `wmctrl -lG` 的位置换算，点击 `x` 要在面板左边界右侧（之前误点面板外导致复制了旧选区）。
 
 **⑤ 托盘（StatusNotifier）验证**：
 
@@ -314,8 +327,9 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | --- | --- | --- |
 | 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 工具已就绪，属性断言待接入真实面板后补 |
 | 全局快捷键 | `wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言 | 壳子阶段未注册热键；接入后验证 |
-| 剪贴板监听/写回 | `xclip` 写入文本/图片 → 面板历史刷新截图 / 数据库行数校验 | 外壳命令已验证；业务校验待接入 |
-| 粘贴注入 | mousepad 中输入文本并全选复制对照；或 `xclip -o` 校验工具复制结果 | 待实现阶段验证 |
+| 剪贴板监听/写回 | `xclip` 写入文本/图片或 Thunar 复制文件 → Python 查 `clipboard.db` + 面板截图；面板 `Ctrl+C` 后 `xclip -o` / `-target image/png` 或 Thunar 粘贴核对 | 已接入并验收（2026-12-21） |
+| 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21，X11/XTEST） |
+| 拖拽导出 | `DragFiles` 在 Linux 暂返回空（不弹失败提示）；后续接入文件暂存后再验收 | 待实现 |
 | 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 面板截图 | watcher 已确认存在；待接入托盘 |
 | 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 待实现 |
 | 备份/导入文件关联 | `nsgo build` 生成 desktop `MimeType` + shared-mime-info XML；启动时传 `.ecopastebak` 路径验证 `OnOpenFiles` | 构建配置已落地；运行验收待实现 |
@@ -336,6 +350,9 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | apt 下载极慢（几百 KB/s） | 已在 USTC HTTP 源；仍是 apt 多连接/镜像侧限速时：`apt-get install --print-uris -qq <pkgs> > /tmp/apt-uris.txt`，用 `curl` 或 Python `urllib` 8 并发按 `urllib.parse.unquote(filename)` 下载到 `/var/cache/apt/archives/`，再跑 `apt-get install -y` 直接吃缓存（实测 24.8 MB 缺包 1.7s 下完、整体安装由 10+ 分钟缩到数十秒）。不要切 HTTPS 源：apt 的 https method 在 NAT 环境实测明显更慢 |
 | `task build-dev` 报 `file_types ... needs mime` | 见 §6.4：给 `cmd/ecopaste/nsgo.yaml` 的未知扩展名加 `mime:` |
 | 启动报 GTK CSS 警告 | 无害；来自 Greybird 主题，壳子渲染正常。若要静默可改主题（记录后统一处理） |
+| 打开含图片条目的历史面板即 SIGABRT，日志出现 glycin `thread_guard.rs` `Value accessed from different thread than where it was created` | Ubuntu 26.04 glycin 2.1.5 与 NSGo 0.7.0 的线程约束冲突；Linux 启动入口已在未显式设置环境变量时写入 `NSGO_GLYCIN=0` 走 Go 解码器（图片行/复制已验收）；排查时可显式 `NSGO_GLYCIN=0` 启动确认 |
+| `xclip -i` 后历史面板没捕获或捕获为空 | 不要用 `xclip -loops 1`（只服务一次请求就退出，GDK 后续读不到）；用 `setsid sh -c "printf ... \| xclip -selection clipboard -i" </dev/null >/dev/null 2>&1 &` 常驻持有选区 |
+| 复制图片后库里 `use_count` 异常增加 | 旧实现在自写入抑制里比较 PNG 原始字节，GDK 读回会重新编码；已改为比较解码后的 RGBA 像素摘要，`linux_clipboard_test.go` 覆盖 |
 | 需要重启客户机 | 本环境不通过工具执行关机/重启；必要时在客户机内 `sudo reboot` 并说明目的；优先用快照回滚。VM 开关仅用 `vmrun`（不要动 Windows 主机电源） |
 
 ### 6.8 安全与维护边界
@@ -357,6 +374,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 快照：`clean-env`（VMware 挂起态快照，含磁盘增量 `-000001.vmdk` 与 8 GB `.vmem`）；回滚即可回到壳子验收通过的初始环境。
 - **2026-12-21（调试方式固化）**：复核并实测客户机调试链路：`loginctl` 会话类型 `x11`；`nsgo doctor` 显示 Go 1.27.5、GTK4/Pango/Cairo 正常、`linux_x64` run ✓；StatusNotifier 宿主 `org.kde.StatusNotifierWatcher`（ayatana-indicator）在线；AT-SPI 可枚举桌面应用；`xclip`/`xdotool`/`wmctrl`/`scrot`/`xprop`/`mousepad`/`x11vnc` 可用；验证 mousepad 聚焦与 `_NET_ACTIVE_WINDOW` 变化、xclip 写读与常驻进程清理。将 60 秒接手清单、环境事实、代码同步、构建检查、GUI 操作/截图/剪贴板/托盘/AT-SPI 标准配方、后续验收工具箱映射与故障排查整理为第 6 节，供后续任何新会话直接复用。
 - **2026-12-21（数据与设置接入）**：Linux 接入真实数据根 `$XDG_DATA_HOME/com.ayangweb.eco-paste`（未设置时 `~/.local/share/com.ayangweb.eco-paste`，与 1.x Tauri appDataDir 对齐，`dev`/`prod` 环境子目录沿用共享 `storage` 契约）；`newPlatformRunner` 按 Windows 相同顺序执行待应用备份导入、1.x 静默导入、设置、SQLite、窗口状态、图片/应用图标存储初始化。Linux 历史模型接入共享数据库的行列表/预览/分组/备注/收藏/置顶/删除/清空与打开文件/链接/保存图片；复制、纯文本复制、拖拽、粘贴仍返回不可用（待剪贴板与输入注入），备份/改数据目录/诊断/更新尚未接入。设置页已可写并落盘（实测 `trayIcon`、`autoStart`；`SetLaunchAtLogin` 生成 `~/.config/autostart/com.ayangweb.eco-paste.dev.desktop`），Appearance 主题/语言切换接入 `onAppearance`，提示音使用共享 `desktopSounds`（原名 `windowsSounds`，已去平台化）。面板可用 `ECOPASTE_SHOW_ON_LAUNCH=1` 验证（Linux 上此时隐藏 Settings 窗口避免抢焦点），实测显示数据库中的文本、链接、文件行与备注，空库显示空状态；`task verify` 在客户机全过（含新增 `internal/storage` XDG 路径测试与 `linux_history_test.go` 的列表/预览/分组/备注/收藏/置顶/删除/清空用例）。
+- **2026-12-21（剪贴板采集、写回与粘贴注入）**：新增 `internal/native/linux/` 叶子层（xgb v1.3.1，BSD-3，纯 Go 无 CGO）：`clipboard.go` 用 XFixes 监听 CLIPBOARD 选区变化计数，`focus.go` 按 `_NET_CLIENT_LIST_STACKING` 找回上一普通窗口并 `SetInputFocus`，`keystroke.go` 通过 XTEST 查键位映射后注入 Ctrl+V；新增 `internal/desktopapp/linux_clipboard.go`：每 100ms 对比选区计数，经 `app.Post` 在 NSGo 主循环按 files → image → text 异步读取（`desktop.FrontmostApp` 取来源应用），复用 `clipboard.Service` 去重/策略/清理，自写入用 pending payload 指纹抑制（文本/路径精确比较，图片比较解码 RGBA 像素摘要）；写回走 NSGo GDK `WriteClipboardFiles`/`SetClipboardImage`/`SetClipboard`。Windows 的粘贴辅助抽到共享 `paste.go`（`pasteIntoForeground`/`preparePanelPaste`/`hideAndPaste`），Windows/Linux 仅 `sendPaste` 不同；`linux_history.go` 的 `Copy`/`CopyText`/`Paste`/`Clear` 接入运行时，`DragFiles` 暂返回空避免点击弹失败提示。启动时默认 `NSGO_GLYCIN=0` 规避 Ubuntu 26.04 glycin 2.1.5 解码图片行的 thread-guard SIGABRT。客户机实测：xclip 文本、PNG 图片、Thunar 文件复制均实时入库并在面板显示（4 条：文件/图片缩略图/文本）；面板 Ctrl+C 写回文本/PNG/文件（Thunar 粘贴成功）且不重复入库；面板 Return 隐藏后聚焦 Mousepad 并成功 Ctrl+V 粘贴；`task check`、`task build-dev`、`task verify` 全过；Windows `go test ./internal/desktopapp ./internal/storage` 通过。已知限制：X11 only（Wayland 未验证）、HTML/RTF 暂回退纯文本、来源应用图标与文件行系统图标未接、拖拽暂不支持。
 
 ## 8. 风险与维护
 
