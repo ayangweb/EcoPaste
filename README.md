@@ -45,7 +45,7 @@ EcoPaste lives in the menu bar on macOS and the system tray on Windows, and reme
 
 ## Install
 
-EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel) and 64-bit Windows 10/11. Linux is not supported yet.
+EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel) and 64-bit Windows 10/11 (x64). Linux is not supported yet.
 
 **macOS**
 
@@ -69,6 +69,8 @@ irm https://github.com/ayangweb/EcoPaste/releases/latest/download/install.ps1 | 
 ```
 
 Windows does not require Accessibility permission.
+
+The Windows installer is not code-signed yet. If Microsoft Defender SmartScreen warns when you open it, choose **More info → Run anyway**.
 
 Upgrading from EcoPaste 1.x on macOS or Windows? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
 

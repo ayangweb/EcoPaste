@@ -18,14 +18,30 @@ import (
 const (
 	windowsFileIconCacheLimit = 512
 	windowsDirectoryIconKey   = "<dir>"
-	// windowsFileIconFailure distinguishes an extraction failure from a path
-	// that was missing on disk and must not poison the type-keyed cache.
+	windowsFileIconPathPrefix = "path:"
+	// windowsFileIconFailure marks an unresolved icon. It is stored only for
+	// per-file keys so one bad file cannot poison every file of its type.
 	windowsFileIconFailure = "\x00"
 )
 
-// windowsFileIconCache maps a file type to one cached shell icon. Failed
-// lookups stay in memory so scrolling does not ask the shell for the same
-// path again.
+// windowsPerFileIconExtensions lists types whose icon comes from the file
+// itself instead of its extension. Caching these by extension would show the
+// first executable or shortcut's icon for every later file of that type.
+var windowsPerFileIconExtensions = map[string]struct{}{
+	".appref-ms": {},
+	".cpl":       {},
+	".cur":       {},
+	".exe":       {},
+	".ico":       {},
+	".lnk":       {},
+	".msc":       {},
+	".scr":       {},
+	".url":       {},
+}
+
+// windowsFileIconCache maps a file type, or a single path for types with
+// per-file icons, to one cached shell icon. Failed per-file lookups stay in
+// memory so scrolling does not ask the shell for the same path again.
 type windowsFileIconCache struct {
 	db    *database.DB
 	store *storage.FileIconStore
@@ -109,7 +125,9 @@ func (c *windowsFileIconCache) path(ctx context.Context, path string, isDir, kno
 			return c.iconPath(*name)
 		}
 	}
-	c.files.Put(key, windowsFileIconFailure)
+	if strings.HasPrefix(key, windowsFileIconPathPrefix) {
+		c.files.Put(key, windowsFileIconFailure)
+	}
 	return ""
 }
 
@@ -130,11 +148,11 @@ func windowsFileIconCacheKey(path string, isDir bool) string {
 	if isDir {
 		return windowsDirectoryIconKey
 	}
-	ext := filepath.Ext(path)
-	if ext == "" {
-		return filepath.Base(path)
+	ext := strings.ToLower(filepath.Ext(path))
+	if _, perFile := windowsPerFileIconExtensions[ext]; perFile || ext == "" {
+		return windowsFileIconPathPrefix + strings.ToLower(filepath.Clean(path))
 	}
-	return strings.ToLower(ext)
+	return ext
 }
 
 func storeWindowsFileIconPNG(store *storage.FileIconStore, data []byte, maxEdge int) *string {

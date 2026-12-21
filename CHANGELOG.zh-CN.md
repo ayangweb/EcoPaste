@@ -10,6 +10,11 @@
 
 * fix(clipboard): 保留纯空白剪贴板内容 ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
 
+### ⚠️ 升级说明
+
+* EcoPaste 2.0.1 在继续支持 macOS 13 Ventura 或更高版本的同时，新增对 64 位 Windows 10/11 的支持。Windows 仅提供 x64 构建；Windows on ARM 会安装 x64 版本。
+* Windows 安装包尚未进行代码签名。打开安装包时如果出现 Microsoft Defender SmartScreen 提示，请选择**更多信息 → 仍要运行**。
+
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
 EcoPaste 2.0.0 是一次彻底重写：应用现在是使用 Go、NSGo 与 AppKit 开发的原生 macOS 程序。采集、搜索、预览与粘贴的主流程保持不变，变化集中在界面呈现、渲染方式与系统集成。

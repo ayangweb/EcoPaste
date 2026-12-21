@@ -45,7 +45,7 @@ EcoPaste 常驻 macOS 菜单栏和 Windows 系统托盘，记住你复制过的�
 
 ## 安装
 
-EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯片）以及 64 位 Windows 10/11，暂不支持 Linux。
+EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯片）以及 64 位 Windows 10/11（x64），暂不支持 Linux。
 
 **macOS**
 
@@ -69,6 +69,8 @@ irm https://github.com/ayangweb/EcoPaste/releases/latest/download/install.ps1 | 
 ```
 
 Windows 无需辅助功能权限。
+
+Windows 安装包尚未进行代码签名。打开安装包时如果出现 Microsoft Defender SmartScreen 提示，请选择**更多信息 → 仍要运行**。
 
 从 macOS 或 Windows 版 EcoPaste 1.x 升级？首次启动会自动导入历史记录（含分组）、设置和应用排除规则。旧版 `.ecopastebak` 备份和窗口状态不会导入。
 

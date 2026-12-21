@@ -126,6 +126,16 @@ jobs:
           test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
           nsgo build -target windows_x64 cmd/ecopaste
 
+      - name: Point Windows ARM64 install script at the x64 build
+        shell: bash
+        run: |
+          # NSGo's generated script requests a windows-arm64 asset, but this
+          # project only builds windows_x64. Run the x64 build under emulation.
+          script="cmd/ecopaste/build/releases/install.ps1"
+          sed -i "s/'ARM64' { 'arm64' }/'ARM64' { 'x64' }/" "$script"
+          grep -q "'ARM64' { 'x64' }" "$script"
+          ! grep -q "'ARM64' { 'arm64' }" "$script"
+
       - name: Verify Windows installer, update manifest and appcast
         shell: bash
         run: |

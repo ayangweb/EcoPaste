@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"unsafe"
 )
 
 // AppInfo is one running desktop application discovered from its top-level
@@ -28,7 +27,6 @@ var (
 	runningAppsMu      sync.Mutex
 	runningAppsWindows []AppInfo
 	runningAppsSeen    map[string]struct{}
-	runningAppsPids    map[uint32]struct{}
 )
 
 // RunningApps lists applications that currently own a visible, titled
@@ -37,11 +35,9 @@ func RunningApps() []AppInfo {
 	runningAppsMu.Lock()
 	runningAppsWindows = runningAppsWindows[:0]
 	runningAppsSeen = make(map[string]struct{})
-	runningAppsPids = make(map[uint32]struct{})
 	enumWindows.Call(enumWindowsCallback, 0)
 	out := append([]AppInfo(nil), runningAppsWindows...)
 	runningAppsSeen = nil
-	runningAppsPids = nil
 	runningAppsMu.Unlock()
 
 	type keyedApp struct {
@@ -76,16 +72,7 @@ func collectRunningAppWindow(hwnd, _ uintptr) uintptr {
 	if length, _, _ := getWindowTextLengthW.Call(hwnd); length == 0 {
 		return 1
 	}
-	var pid uint32
-	getWindowThreadProcessID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
-	if pid == 0 {
-		return 1
-	}
-	if _, seen := runningAppsPids[pid]; seen {
-		return 1
-	}
-	runningAppsPids[pid] = struct{}{}
-	path := processImagePath(pid)
+	path := windowProcessPath(hwnd)
 	if path == "" {
 		return 1
 	}

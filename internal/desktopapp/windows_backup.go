@@ -75,6 +75,9 @@ func (b *windowsBackup) ChangeDataDir(ctx context.Context, parent string) error 
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	previous := b.store.Snapshot().Clipboard.Sounds
+	wasPaused := b.runtime.watcher.Paused()
+	b.runtime.watcher.SetPaused(true)
+	defer b.runtime.watcher.SetPaused(wasPaused)
 	b.runtime.dataMu.Lock()
 	defer b.runtime.dataMu.Unlock()
 	_, err := storage.ChangeRoot(ctx, storage.Mode(), b.paths, parent, b.db.Snapshot,
@@ -93,6 +96,9 @@ func (b *windowsBackup) RestoreDefaultDataDir(ctx context.Context) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	previous := b.store.Snapshot().Clipboard.Sounds
+	wasPaused := b.runtime.watcher.Paused()
+	b.runtime.watcher.SetPaused(true)
+	defer b.runtime.watcher.SetPaused(wasPaused)
 	b.runtime.dataMu.Lock()
 	defer b.runtime.dataMu.Unlock()
 	_, err := storage.RestoreDefaultRoot(ctx, storage.Mode(), b.paths, b.db.Snapshot,
@@ -274,6 +280,12 @@ func (b *windowsBackup) overwrite(ctx context.Context, path, password string) (o
 	defer b.runtime.dataMu.Unlock()
 
 	if err := b.db.Close(); err != nil {
+		// Nothing was applied yet; discard the staged import so a later launch
+		// does not silently replace the user's data after this failure.
+		pending := filepath.Join(b.paths.State, storage.PendingBackupDir)
+		if cleanupErr := os.RemoveAll(pending); cleanupErr != nil {
+			return out, fmt.Errorf("close clipboard database: %w (discard staged backup import: %v)", err, cleanupErr)
+		}
 		return out, fmt.Errorf("close clipboard database: %w", err)
 	}
 	imported, applied, applyErr := backup.ApplyPendingImport(ctx, b.paths)

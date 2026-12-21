@@ -3,27 +3,34 @@
 package windows
 
 import (
+	"runtime"
 	"strings"
 	"syscall"
 	"unsafe"
 )
 
 var (
+	ole32 = syscall.NewLazyDLL("ole32.dll")
+
+	coInitializeEx = ole32.NewProc("CoInitializeEx")
+	coUninitialize = ole32.NewProc("CoUninitialize")
+
 	shGetFileInfoW = shell32.NewProc("SHGetFileInfoW")
 	shGetImageList = shell32.NewProc("SHGetImageList")
 )
 
 const (
-	fileIconPixels       = 256
-	fileIconLegacyPixels = 32
-	shgfiIcon            = 0x000000100
-	shgfiLargeIcon       = 0x000000000
-	shgfiSysIconIndex    = 0x000004000
-	shilJumbo            = 0x4
-	ildTransparent       = 0x1
-	maxPathChars         = 260
-	imageListRelease     = 2
-	imageListGetIcon     = 10
+	fileIconPixels        = 256
+	fileIconLegacyPixels  = 32
+	coinitApartmentThread = 0x2
+	shgfiIcon             = 0x000000100
+	shgfiLargeIcon        = 0x000000000
+	shgfiSysIconIndex     = 0x000004000
+	shilJumbo             = 0x4
+	ildTransparent        = 0x1
+	maxPathChars          = 260
+	imageListRelease      = 2
+	imageListGetIcon      = 10
 )
 
 // iidIImageList is IID_IImageList {46EB5926-582E-4017-9FDF-E8998DAA0950}.
@@ -44,6 +51,21 @@ type shFileInfo struct {
 	szTypeName    [80]uint16
 }
 
+// lockIconThread pins the goroutine to one OS thread and initializes COM for
+// the shell image list. SHGetFileInfoW, SHGetImageList and the returned COM
+// interface must share one initialized apartment thread.
+func lockIconThread() func() {
+	runtime.LockOSThread()
+	hr, _, _ := coInitializeEx.Call(0, coinitApartmentThread)
+	if int32(hr) >= 0 {
+		return func() {
+			coUninitialize.Call()
+			runtime.UnlockOSThread()
+		}
+	}
+	return runtime.UnlockOSThread
+}
+
 // FileIconPNG returns the shell's jumbo icon for a live file or folder as a
 // 256x256 straight-alpha PNG so high-DPI previews do not upscale a 32px large
 // icon. It falls back to the classic 32x32 large icon when the jumbo image
@@ -53,6 +75,8 @@ func FileIconPNG(path string) []byte {
 	if path == "" {
 		return nil
 	}
+	release := lockIconThread()
+	defer release()
 	pathPtr, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		return nil

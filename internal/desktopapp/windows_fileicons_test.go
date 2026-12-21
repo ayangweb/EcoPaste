@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -106,6 +107,119 @@ func TestWindowsFileIconCacheMissingFileDoesNotPoisonType(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("icon load calls = %d, want 1", calls)
 	}
+}
+
+func TestWindowsFileIconCacheSharesDocumentTypeAndSeparatesPerFileIcons(t *testing.T) {
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	icons := storage.NewFileIconStore(filepath.Join(root, "resources"))
+	cache := newWindowsFileIconCache(db, icons)
+	ctx := context.Background()
+	pngs := map[string][]byte{}
+	calls := 0
+	cache.load = func(path string) []byte {
+		calls++
+		return pngs[filepath.Base(path)]
+	}
+	for i, name := range []string{"a.txt", "b.txt", "first.exe", "second.exe"} {
+		path := filepath.Join(root, name)
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		pixel := color.NRGBA{R: uint8((i + 1) * 40), G: 0x80, B: 0x40, A: 0xff}
+		pngs[name] = testFileIconPNGColor(t, pixel)
+	}
+	textIcon := cache.Path(ctx, filepath.Join(root, "a.txt"), false)
+	if textIcon == "" {
+		t.Fatal("first text file returned no icon")
+	}
+	if got := cache.Path(ctx, filepath.Join(root, "b.txt"), false); got != textIcon {
+		t.Fatalf("second text file icon = %q, want shared type icon %q", got, textIcon)
+	}
+	if calls != 1 {
+		t.Fatalf("icon load calls after two text files = %d, want 1", calls)
+	}
+	firstIcon := cache.Path(ctx, filepath.Join(root, "first.exe"), false)
+	secondIcon := cache.Path(ctx, filepath.Join(root, "second.exe"), false)
+	if firstIcon == "" || secondIcon == "" {
+		t.Fatalf("executable icons = %q, %q; want both present", firstIcon, secondIcon)
+	}
+	if firstIcon == secondIcon {
+		t.Fatalf("two executables share icon %q; per-file icons must be cached by path", firstIcon)
+	}
+	if calls != 3 {
+		t.Fatalf("icon load calls after two executables = %d, want 3", calls)
+	}
+	if key := windowsFileIconCacheKey(filepath.Join(root, "FIRST.EXE"), false); key != "path:"+strings.ToLower(filepath.Join(root, "FIRST.EXE")) {
+		t.Fatalf("executable cache key = %q, want a lower-cased path key", key)
+	}
+	if key := windowsFileIconCacheKey(filepath.Join(root, "a.txt"), false); key != ".txt" {
+		t.Fatalf("text cache key = %q, want .txt", key)
+	}
+}
+
+func TestWindowsFileIconCacheExtractionFailureOnlyCachesPerFileKey(t *testing.T) {
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	icons := storage.NewFileIconStore(filepath.Join(root, "resources"))
+	cache := newWindowsFileIconCache(db, icons)
+	ctx := context.Background()
+	broken := filepath.Join(root, "broken.png")
+	live := filepath.Join(root, "live.png")
+	brokenExe := filepath.Join(root, "broken.exe")
+	liveExe := filepath.Join(root, "live.exe")
+	for _, path := range []string{broken, live, brokenExe, liveExe} {
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := 0
+	cache.load = func(path string) []byte {
+		calls++
+		if strings.HasPrefix(filepath.Base(path), "broken") {
+			return nil
+		}
+		return testFileIconPNG(t)
+	}
+	if got := cache.Path(ctx, broken, false); got != "" {
+		t.Fatalf("failed extraction returned icon %q", got)
+	}
+	if got := cache.Path(ctx, live, false); got == "" {
+		t.Fatal("failed extraction of one file poisoned the shared type key")
+	}
+	if got := cache.Path(ctx, brokenExe, false); got != "" {
+		t.Fatalf("failed executable extraction returned icon %q", got)
+	}
+	if got := cache.Path(ctx, brokenExe, false); got != "" {
+		t.Fatalf("cached executable failure returned icon %q", got)
+	}
+	afterFailureRetry := calls
+	if got := cache.Path(ctx, liveExe, false); got == "" {
+		t.Fatal("another executable of the same type lost its icon")
+	}
+	if calls != afterFailureRetry+1 {
+		t.Fatalf("live executable load calls = %d, want %d", calls, afterFailureRetry+1)
+	}
+}
+
+func testFileIconPNGColor(t *testing.T, c color.NRGBA) []byte {
+	t.Helper()
+	edge := storage.FileIconMaxEdge
+	img := image.NewNRGBA(image.Rect(0, 0, edge, edge))
+	img.Set(1, 1, c)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }
 
 func TestWindowsHistoryUsesCachedFileIcons(t *testing.T) {
