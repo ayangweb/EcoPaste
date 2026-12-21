@@ -243,7 +243,10 @@ task check        # nsgo check -target linux_x64 cmd/ecopaste，约 25s
 task build-dev    # nsgo build -id com.ayangweb.eco-paste.dev -output build/dev -target linux_x64 -installers=false cmd/ecopaste
 task verify       # changelog + fmt + vet + test，约 52s，全部测试通过
 go build ./cmd/ecopaste   # 仅编译入口的备用方式；不要 go build ./...（会撞上 macOS/Windows 专属包）
+nsgo build -target linux_x64 cmd/ecopaste   # 正式包：cmd/ecopaste/build/releases（task build 同义，不含 release notes）
 ```
+
+- 正式构建产物（`nsgo build -target linux_x64 cmd/ecopaste`）：`ecopaste-2.0.0-linux-x64.deb`（约 9.1 MB）、`.pkg.tar.gz`（约 9.1 MB）、`.AppImage`（约 11 MB）、`.AppImage.zsync`、各自 `.sha256`、`appcast-linux_x64.xml`、`nsgo-update.yaml`、`install.sh`/`install.ps1`；没有 `NSGO_UPDATES_KEY` 时会打印 `warn nsgo-update.yaml is unsigned`，此时 `nsgo publish preflight updates -target linux_x64 cmd/ecopaste` 报缺少 Ed25519 签名属预期（CI 的 release job 注入 secret 后校验）。
 
 - 开发产物是目录 bundle：`~/EcoPaste/cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/`，可执行文件为同目录下的 `EcoPaste`（17 MB 左右），附带 `com.ayangweb.eco-paste.dev.desktop`、PNG 图标与 `THIRD_PARTY_NOTICES.txt`。
 - **Linux 打包/文件关联坑**：`nsgo.yaml` 的 `file_types` 中，Linux 不认识的扩展名必须显式写 `mime:`，否则 `nsgo build -target linux_x64` 在 `linuxFileTypes()` 直接失败（已为 `.ecopastebak` 写上 `application/x-com.ayangweb.eco-paste.backup`，提交 `15c152fa`）。改 `nsgo.yaml` 或新增文件关联后必须先跑一次 `task build-dev`。
@@ -367,6 +370,18 @@ busctl --user call "$N" /StatusNotifierItem org.kde.StatusNotifierItem Activate 
 - 恢复默认：点 Use Default，确认窗 `Restore the default data folder?` 点 Move `(823,580)`；预期 toast `Default data folder restored /tmp/eco-backup-home/dev`，数据迁回默认根且新采集条目保留，原默认目录内容（若有）保留为 `<env>-backup-<时间戳>`，自定义根目录被移除，Use Default 再次禁用。
 - 注意 Settings Data 页的 toast 也可能被后面的弹窗遮挡；每步以 `wmctrl -lG` + `scrot` + 直接读 SQLite / `storage.json` 为准。
 
+**⑥-5 打包、安装与发布清单验收（2026-12-22 已执行）**：
+
+- 构建：`cd ~/EcoPaste && nsgo build -target linux_x64 cmd/ecopaste`，产物在 `cmd/ecopaste/build/releases/`。元数据速查：
+  - `dpkg-deb -I ecopaste-2.0.0-linux-x64.deb` 应为 `Package: ecopaste`、`Version: 2.0.0`、`Depends: libgtk-4-1, libx11-6, libxfixes3, libxtst6`；`dpkg-deb --fsys-tarfile ... | tar -xO ./usr/share/applications/com.ayangweb.eco-paste.desktop` 核对 `Exec="/opt/ecopaste/EcoPaste" %F`、`MimeType=application/x-com.ayangweb.eco-paste.backup;`、`Categories=Utility;`、`StartupWMClass=com.ayangweb.eco-paste`；metainfo 含 `<project_license>Apache-2.0</project_license>`、`<summary>Clipboard manager</summary>`。
+  - `tar -xOzf ecopaste-2.0.0-linux-x64.pkg.tar.gz .PKGINFO` 应有 `arch = x86_64`、`depend = gtk4/libx11/libxfixes/libxtst`；`.INSTALL` 的 `post_install/post_upgrade/post_remove` 调 `update-mime-database` 与 `update-desktop-database`。
+- `.deb` 安装/启动：`sudo apt-get install -y ~/EcoPaste/cmd/ecopaste/build/releases/ecopaste-2.0.0-linux-x64.deb`；用 `ECOPASTE_HOME=/tmp/eco-pkg-home` 隔离 prod 数据根，带 §6.2 的 GUI 环境变量后台启动 `/usr/bin/ecopaste`（安装后的进程名是小写 `ecopaste`，`pkill -x ecopaste`）。验收：顶栏出现 SNI 图标；`xdotool key alt+c` 打开面板；`(printf "hello-installed-456" | xclip -selection clipboard -i >/dev/null 2>&1 &)` 后 1.2s 查 `/tmp/eco-pkg-home/prod/db/clipboard.db` 出现该文本（注意不要把 `</dev/null` 加在 xclip 上，会覆盖管道 stdin 导致写入空文本）。截图归档 `linux-package-deb.png`、`linux-package-tray.png`、`linux-package-panel.png`。
+- 文件关联：`gio mime application/x-com.ayangweb.eco-paste.backup` 应列出默认 `com.ayangweb.eco-paste.desktop`；`printf "not a backup" >/tmp/fake.ecopastebak; gio open /tmp/fake.ecopastebak` 后应弹出 Settings 的 Data 页并提示 “Couldn't import backup / The selected file isn't a valid backup”（证明 `%F` + `OnOpenFiles` 单实例转发生效）；截图归档 `linux-package-file-assoc.png`。
+- AppImage：先 `pkill -x ecopaste`，设置独立 `ECOPASTE_HOME=/tmp/eco-appimage-home` 直接运行 `./ecopaste-2.0.0-linux-x64.AppImage`（VM 已有 `libfuse2t64`）；进程名显示为 `./ecopaste-2.0.0-linux-x64.AppImage`，同样验证托盘、`xclip` 采集（`/tmp/eco-appimage-home/prod/db/clipboard.db`）与 `Alt+C` 面板；截图归档 `linux-package-appimage.png`。
+- `install.sh` 本地闭环：卸载 `.deb` 后在 `releases/` 启动 `python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/eco-http.log 2>&1 </dev/null & spid=$!`，执行 `ECOPASTE_DOWNLOAD_URL=http://127.0.0.1:8765 sh install.sh`，应打印 `Downloading .../ecopaste-2.0.0-linux-x64.deb` 并校验 `.sha256` 后 `apt-get install`，最后输出 `Installed EcoPaste 2.0.0`、`which ecopaste` 为 `/usr/bin/ecopaste`；结束 `kill $spid`。注意不要用 `pkill -f http.server`（会命中当前 SSH bash 命令行）。
+- 发布说明：`scripts/release-notes.sh --tag v2.0.0 --mode github --assets-dir cmd/ecopaste/build/releases --output /tmp/eco-notes-linux.md` 应输出 `| Linux | ...AppImage...<br>...DEB...<br>...Arch... |`；也可用合成的 v2.1.0 假资产 + `--allow-unreleased` 验证中英文行。workflow 用 `python3 -c 'import yaml; ...'` 若装有 PyYAML 可解析 jobs 为 `macos/windows/linux(/publish)`。
+- 收尾：`pkill -x ecopaste`、`pkill -x xclip`、`sudo apt-get remove -y ecopaste`，清理 `/tmp/eco-pkg-*`、`/tmp/eco-appimage-*`、`/tmp/eco-open-*`、`/tmp/fake.ecopastebak` 等测试文件；如需保留截图按 §6.5 ② 拉到 `D:\VMs\EcoPaste-Linux-X11\screenshots\`。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -403,9 +418,9 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 应用菜单栏/菜单动作 | `ECOPASTE_SHOW_SETTINGS=1` 启动 → 点击菜单栏 → 依次核对 Open Clipboard/Settings/Restart/Quit | 已验收（2026-12-21；主窗口 scope + `MenuBarShown`，Open Clipboard 先隐藏 Settings） |
 | 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 设置页开关与 desktop 文件生成已验收；重登后自动拉起待补 |
 | 备份/数据目录 | 隔离 `ECOPASTE_HOME` 下 Settings → Data：导出明文/加密备份、导入合并/覆盖（含错误密码）、更改目录与恢复默认；每步核对 SQLite 条数、`storage.json` 与目录树 | 已接入并验收（2026-12-21，提交 `60759d80`；明文/加密导出、合并、覆盖、错误密码、切根与恢复默认全部通过） |
-| 备份/导入文件关联 | `nsgo build` 生成 desktop `MimeType` + shared-mime-info XML；启动时传 `.ecopastebak` 路径验证 `OnOpenFiles` | 构建配置已落地；运行验收待实现 |
+| 备份/导入文件关联 | `nsgo build` 生成 desktop `MimeType` + shared-mime-info XML；安装后用 `gio mime`/`gio open` 验证 `.ecopastebak` 经 `%F` + `OnOpenFiles` 打开 Data 页 | 已验收（2026-12-22，`.deb` 安装后非法备份提示 “Couldn't import backup”，截图 `linux-package-file-assoc.png`） |
 | 诊断与更新检查 | Settings → About → Copy 后用 `xclip -o` 核对 JSON 字段与脱敏；Check for Updates… 后用 `wmctrl -l`/截图核对 NSGo 原生对话框 | 已接入并验收（2026-12-21，Linux 系统信息、无路径/内容泄漏、历史不新增、原生 Up to date 对话框） |
-| 打包 | 后续 `nsgo build -target linux_x64`（去掉 `-installers=false`）产出 Linux 安装包，再用 `dpkg-deb -I`/`file` 校验 | 待打包阶段 |
+| 打包与发布 | `nsgo build -target linux_x64` 产出 deb/Arch/AppImage+zsync 与 appcast/update manifest；`dpkg-deb -I/-c`、`tar -xOzf .PKGINFO`、`apt install`、AppImage 运行、`ECOPASTE_DOWNLOAD_URL` 本地 HTTP 跑 `install.sh`；`scripts/release-notes.sh` 验证 Linux 下载行；workflow YAML 解析 | 已接入并验收（2026-12-22：`.deb` 安装/运行/采集/文件关联、AppImage 运行/采集/面板、`install.sh` 本地安装、Arch 包元数据与安装脚本、发布说明 Linux 行；CI 远端 job 与带密钥签名升级待发布环境验证） |
 
 ### 6.7 常见故障与排查
 
@@ -473,7 +488,15 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 新增 `linux_backup_test.go`（Linux build tag）：覆盖明文/加密导出与取消、Inspect、合并（历史/主题/来源应用权限/autostart 与 runtime 回调/通知）、覆盖（资源替换、pending 清空、错误密码与非法文件回滚、数据库仍可用）、无效设置报告 `SettingsError` 且不运行回调、切根与恢复默认（路径盒、SQLite 重开、设置/窗口状态/资源保留、manifest、备份目录、暂停状态恢复）、无 runtime 时不可用；在客户机通过，Windows `task verify` 全过。
   - 客户机真机验收（`ECOPASTE_HOME=/tmp/eco-backup-home`，避免污染日常 dev 数据）：导出明文/加密备份（5 条，6733/6848 字节）；`xclip` 新增条目后合并旧备份（6 条保持，0 新增/5 重复跳过）；错误密码合并失败且库仍 6 条；正确密码覆盖确认后库回到 5 条（新条目移除）；Change Data Folder 到 `/tmp/eco-move-parent` 生成 `EcoPasteData/dev`、manifest 指向新根、旧根仅留 manifest、后续 `xclip` 采集入库新库（6 条）；Use Default 迁回 `/tmp/eco-backup-home/dev`、原默认目录备份为 `dev-backup-20261222-054208`、自定义根清空且新采集条目保留；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-backup-*.png`；配方见 §6.5 ⑥-4。限制：打包尚未接入；备份文件关联（`.ecopastebak` 打开）仍待运行验收。
 
+- **2026-12-22（Linux 打包、安装与发布链路）**：
+  - `cmd/ecopaste/nsgo.yaml` 新增 `linux:` 配置：`maintainer: ayangweb`、`categories: [Utility]`、`summary: Clipboard manager`、`license: Apache-2.0`、`packages: [deb, arch, appimage]`，`depends.deb: [libx11-6, libxfixes3, libxtst6]`、`depends.arch: [libx11, libxfixes, libxtst]`（GTK4 由 NSGo 自动依赖）。`nsgo build -target linux_x64 cmd/ecopaste` 产出 `.deb`、Arch `.pkg.tar.gz`、`.AppImage` + `.AppImage.zsync` 及各 `.sha256`、`appcast-linux_x64.xml`、`nsgo-update.yaml` 与 `install.sh`/`install.ps1`；`dpkg-deb -I` 核对 `Depends`，desktop `MimeType`/`Categories=Utility`/`StartupWMClass=com.ayangweb.eco-paste`，shared-mime-info，AppStream metainfo（Apache-2.0），Arch `.PKGINFO`/`.INSTALL` 均正确；本地无 `NSGO_UPDATES_KEY` 时生成 unsigned manifest/appcast，preflight 按预期拒绝。
+  - `.github/workflows/check.yml` 新增 `linux` job（`ubuntu-24.04`，`CGO_ENABLED=0`，`task verify`/`task check`/`task build-dev`）；`.github/workflows/release.yml` 新增 `linux` job（生成 appcast notes → `nsgo build -target linux_x64 -release-notes build/appcast-notes.md cmd/ecopaste` → 校验 `.deb`/`.pkg.tar.gz`/`.AppImage`/`.zsync`/`.sha256`/`install.sh`/`nsgo-update.yaml`/`appcast-linux_x64.xml` 的 `sparkle:edSignature` → `nsgo publish preflight updates -target linux_x64` → 上传 `release-linux`）；`publish` job 依赖 `[macos, windows, linux]`，合并 `linux-update.yaml`、校验新增 Linux 资产、`nsgo publish preflight updates` 目标加 `linux_x64`、发布 glob 加入 `.deb`/`.pkg.tar.gz`/`.AppImage`/`.AppImage.zsync`；`scripts/release-notes.sh` 下载表新增 `Linux` 行（按实际文件输出 AppImage、DEB、Arch 徽标，支持 x64/ARM64 扩展）。
+  - 客户机真机验收（2026-12-22，隔离数据根）：`sudo apt-get install -y ./ecopaste-2.0.0-linux-x64.deb` 后 `/usr/bin/ecopaste` 驻留托盘并显示 SNI；`Alt+C` 打开面板；`xclip` 写入 `hello-installed-456` 入 `prod` 库；`gio mime` 默认关联 `com.ayangweb.eco-paste.desktop`，`gio open /tmp/fake.ecopastebak` 打开 Settings Data 页并提示 “Couldn't import backup / The selected file isn't a valid backup”；`libfuse2t64` 环境下直接运行 AppImage 驻留托盘，`xclip` 写入 `appimage-copy-789` 入库、`Alt+C` 打开面板；本地 `python3 -m http.server` + `ECOPASTE_DOWNLOAD_URL` 跑 `install.sh` 完成 `.sha256` 校验与 apt 安装并输出 `Installed EcoPaste 2.0.0`；`scripts/release-notes.sh --tag v2.0.0 --mode github --assets-dir cmd/ecopaste/build/releases` 与合成 v2.1.0 资产均输出 Linux 下载行；两个 workflow YAML 解析通过；`task verify`/`task check`/`task build-dev` 全过；截图归档 `linux-package-{deb,tray,panel,appimage,file-assoc}.png`，配方写入 §6.5 ⑥-5。
+  - 已知限制：Linux 仅构建 x64；AppImage 需要 FUSE（无 FUSE 用 `--appimage-extract-and-run`）；真实签名安装包与更新升级流程依赖 `NSGO_UPDATES_KEY`，本地未验收；GitHub Actions Linux job 待远端实际运行；Windows 侧共享代码仅自动 `task verify` 覆盖，未做真实 Windows GUI 回归。
+
 ## 8. 风险与维护
+
+- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；`release.yml` 的 Linux job 使用 `ubuntu-24.04` runner，需确认 runner 镜像自带 `dpkg-deb`、`tar`、`fuse`/`libfuse2t64`（构建本身不运行 AppImage，不需要 FUSE）。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。
 
 - Host VBS（WHP）模式下 VM 无嵌套虚拟化、性能略降；不关闭 VBS。
 - 快照控制：已完成 `clean-env`；后续大改前追加 `pre-*` 快照，保留 2–3 个即可（当前快照含 8 GB 内存映像，注意 D: 盘余量）。
