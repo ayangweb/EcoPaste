@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/autostart"
-	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -177,7 +176,7 @@ func newPlatformRunner() (*runner, error) {
 	current.beforePanelHide = focusHost.beforeHide
 	current.afterPanelHide = focusHost.afterHide
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
-		sounds := newWindowsSounds(app, store, pathBox.Load().Resources)
+		sounds := newDesktopSounds(app, store, pathBox.Load().Resources)
 		config.sounds = sounds
 		runtime.setSounds(sounds)
 		loginItem := autostart.New(app)
@@ -296,17 +295,4 @@ func newPlatformRunner() (*runner, error) {
 		}
 	}
 	return current, nil
-}
-
-// applyStartupPendingImport finishes an overwrite import interrupted by a
-// crash or exit before settings and the database are opened.
-func applyStartupPendingImport(ctx context.Context, paths *storage.Paths) {
-	result, applied, err := backup.ApplyPendingImport(ctx, paths)
-	if err != nil {
-		slog.Error("apply pending backup import", "module", "desktopapp.startup", "error", err)
-		return
-	}
-	if applied {
-		slog.Info("applied pending backup import", "module", "desktopapp.startup", "items", result.Items)
-	}
 }

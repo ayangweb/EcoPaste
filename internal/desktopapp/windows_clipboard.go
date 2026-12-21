@@ -74,7 +74,7 @@ type windowsClipboardRuntime struct {
 	watcher *clipboard.Watcher
 	store   *settings.Store
 	changed chan struct{}
-	sounds  atomic.Pointer[windowsSounds]
+	sounds  atomic.Pointer[desktopSounds]
 	dataMu  sync.Mutex
 
 	appIcons  *storage.AppIconStore
@@ -192,7 +192,7 @@ func (r *windowsClipboardRuntime) signal() {
 	}
 }
 
-func (r *windowsClipboardRuntime) setSounds(sounds *windowsSounds) {
+func (r *windowsClipboardRuntime) setSounds(sounds *desktopSounds) {
 	if r != nil {
 		r.sounds.Store(sounds)
 	}

@@ -38,7 +38,7 @@ type windowsBackup struct {
 	iconCache     *windowsAppIconCache
 	fileIcons     *storage.FileIconStore
 	fileIconCache *windowsFileIconCache
-	sounds        *windowsSounds
+	sounds        *desktopSounds
 	windowState   *storage.WindowState
 	logger        *logging.Logger
 	syncAutostart func(context.Context) error

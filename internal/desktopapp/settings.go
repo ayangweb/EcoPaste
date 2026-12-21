@@ -65,7 +65,7 @@ type desktopSettings struct {
 	onAutoStart           func(enabled bool, persist func() error) error
 	onShortcuts           func(bindings settings.Shortcuts, changed string) error
 	onShortcutRecording   func(recording bool)
-	sounds                *windowsSounds
+	sounds                *desktopSounds
 	backup                settingsBackup
 	settingsScope         *core.Scope
 	resizeSettings        func(*core.Scope, float64)
