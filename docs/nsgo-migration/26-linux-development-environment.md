@@ -344,6 +344,12 @@ busctl --user call "$N" /StatusNotifierItem org.kde.StatusNotifierItem Activate 
 - 全局快捷键：先 `Alt+X` 打开 Settings；General 页点击 Open Clipboard 快捷键 → 进入 `Press shortcut` 录制态 → 按 `Alt+X` 应提示 “This shortcut is already used by another action”（录制期间热键已暂停，不会被 XGrabKey 截走）→ 录制新键保存后恢复原快捷键并重新注册；`Alt+C` 立即触发面板时 Settings 保持在后面且面板保持焦点（与菜单入口不同）。
 - 面板属性断言：`P=$(wmctrl -l | awk '/Clipboard history/{print $1}')`，`xprop -id "$P" _NET_WM_STATE` 应包含 `SKIP_PAGER, SKIP_TASKBAR, ABOVE, FOCUSED`；XFCE 顶栏任务列表不应出现 `Clipboard history` 页签。
 
+**⑥-2 拖拽导出台账**：
+
+- 先准备目标目录与 Thunar 窗口并移到左侧：`mkdir -p /tmp/eco-drag-dest; (thunar /tmp/eco-drag-dest >/dev/null 2>&1 &); sleep 2; wmctrl -ir $(wmctrl -l | awk '/eco-drag-dest/{print $1; exit}') -e 0,40,120,760,520`。
+- 记录应先 `xdotool mousemove 1200 180` 再 `Alt+C`（面板按 `FollowCursor` 出现在该点，`wmctrl -lG` 会显示 `Clipboard history` 窗口原点，行中心相对面板顶部约 `+133/+185/+243`）；不要沿用上一次的面板坐标。
+- 从行中心 `mousedown 1` 后分 4–6 步移动（每步 0.15s）到 Thunar 内容区，最后 `mouseup 1`；`xdotool` 瞬时释放可能低于 GTK 拖拽阈值或目标未进入拖放态。验收：目标目录出现 `Image <时间>.png`、`Text <时间>.txt` 或原文件，PNG 与 `resources/clipboard-images/origin` 字节一致，文本内容与条目一致，拖放被接受后 `Clipboard history` 窗口消失；拖到无接收区域（如桌面空白）释放时面板应保持可见。测试样例：`printf "drag-text-eco-123" | xclip -selection clipboard`、PNG 用 `xclip -selection clipboard -t image/png -i /tmp/drag-source.png`、文件在 Thunar `/tmp/eco-drag-src` 中 `Ctrl+A`→`Ctrl+C`（注意用 xclip 伪造 `text/uri-list` 不会被 NSGo 识别为文件，需真实文件管理器复制以发布 `GdkFileList`）。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -375,7 +381,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 全局快捷键 | `wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复 | 已验收（X11 XGrabKey，`Alt+C`/`Alt+X`，录制暂停/恢复） |
 | 剪贴板监听/写回 | `xclip` 写入文本/图片或 Thunar 复制文件 → Python 查 `clipboard.db` + 面板截图；面板 `Ctrl+C` 后 `xclip -o` / `-target image/png` 或 Thunar 粘贴核对 | 已接入并验收（2026-12-21） |
 | 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21，X11/XTEST） |
-| 拖拽导出 | `DragFiles` 在 Linux 暂返回空（不弹失败提示）；后续接入文件暂存后再验收 | 待实现 |
+| 拖拽导出 | Linux `DragFiles` 经共享 `drag.go` 暂存文本/图片并透传文件；`Alt+C` 打开面板后按坐标拖到 Thunar，核对目标目录文件内容与面板是否隐藏/取消保持 | 已接入并验收（2026-12-21，文本/图片/文件，取消拖拽保持打开） |
 | 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 截图；左键慢按打开应用菜单/Home 定位首项；D-Bus `Activate` 触发主激活 | 已验收（2026-12-21；Xfce Indicator Plugin，图标需 hicolor 分尺寸） |
 | 应用菜单栏/菜单动作 | `ECOPASTE_SHOW_SETTINGS=1` 启动 → 点击菜单栏 → 依次核对 Open Clipboard/Settings/Restart/Quit | 已验收（2026-12-21；主窗口 scope + `MenuBarShown`，Open Clipboard 先隐藏 Settings） |
 | 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 设置页开关与 desktop 文件生成已验收；重登后自动拉起待补 |
@@ -434,6 +440,10 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 面板窗口：`internal/native/linux/ewmh.go` 新增 `SkipTaskbar`，经 EWMH `_NET_WM_STATE` 添加 `SKIP_TASKBAR/SKIP_PAGER`（NSGo `SetSkipTaskbar` 不覆盖 managed panel，且窗口 withdraw 后状态丢失，故在首次 `scope.Effect` 与每次 `onPanelShown/onPanelReshown` 后重施）；`panel_linux.go` 的 `preparePanelShow` 调用 `desktop.SetWindowLevel(mainScope, WindowLevelFloating)` 保持置顶；实测面板 `_NET_WM_STATE` 为 `SKIP_PAGER, SKIP_TASKBAR, ABOVE, FOCUSED`，Xfce 任务栏无页签。
   - 焦点时序修复：应用菜单/托盘菜单/托盘主激活（D-Bus Activate）打开面板前由 `prepareOpenClipboardFromMenu` 隐藏仍可见的 Settings，避开 Xfwm4 在非 X 输入事件触发时将焦点交回 Settings 导致 NSGo `OnFocusLost` 立即隐藏面板的问题；`Alt+C` 直接触发仍保留 Settings 在后。验证：菜单 Open Clipboard 后面板保持前台且 Settings 隐藏、托盘菜单 Open Clipboard 同样成功、D-Bus Activate 在 Settings 可见时隐藏 Settings 并显示面板、`Alt+C` 立即显示面板、Restart 重启进程（PID 变化且 Settings 重开）、Quit 干净退出。
   - 客户机 `task build-dev`、`task check`、`task verify` 与 Windows 侧 `task verify` 均通过（`shell_test.go` 的托盘图标断言按平台 `shellTrayIcon()` 长度校验，Linux 期望 nil）。已知限制：X11 only；Xfce Indicator Plugin 右键为插件自身菜单、左键打开应用菜单且 GtkMenu 可能初始滚动（按 Home 可见首项）；应用菜单在 Linux 常显占用 Settings 内容区顶部；备份/改数据目录/诊断/更新/拖拽/打包仍未接入。
+- **2026-12-21（拖拽导出：Linux `DragFiles` 与共享暂存）**：
+  - 将 Windows `windows_drag.go` 的暂存/缓存/存在性校验逻辑抽到共享 `internal/desktopapp/drag.go`（`dragState.resolve`：文件条目保留仍存在的文件、图片条目暂存 `Image <时间>.png`、文本条目暂存 `Text <时间>.txt` 且富文本取 `SearchText` 回退），`windows_drag.go` 与新增 `linux_drag.go` 仅做转发；`linuxHistory` 增加 `drag dragState`。
+  - 新增 `linux_drag_test.go` 覆盖文本/富文本回退/文件过滤/图片暂存与缓存/缺失条目；客户机 `task verify`、`task check`、`task build-dev` 与 Windows `task verify` 均通过。
+  - Xfce X11 / Thunar 真机验收：在面板中把图片、文本与 Thunar 复制的文件行分别拖入 `/tmp/eco-drag-dest`，分别得到字节一致的 PNG（126 字节，与 `resources/clipboard-images/origin` SHA-256 一致）、内容为 `drag-text-eco-123` 的 `Text <时间>.txt` 与原文件 `report.txt`（内容 `file drag payload`）；每次拖放被接受后面板隐藏；另将文件行拖到无接收目标的桌面空白释放，面板保持打开；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-drag-dest.png`。NSGo GTK `GtkDragSource` 通过 `text/uri-list` + GdkFileList 发布拖拽数据，无需额外权限配置；拖拽验收配方见 §6.5 ⑥-2。
 
 ## 8. 风险与维护
 
