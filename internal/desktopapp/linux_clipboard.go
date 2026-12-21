@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"image"
 	"image/draw"
@@ -38,13 +39,20 @@ const (
 	linuxClipboardReadTimeout  = 3 * time.Second
 )
 
-// linuxClipboardRuntime captures X11 clipboard changes through XFixes and
-// reads or writes the pasteboard through NSGo's GDK clipboard API. NSGo owns
-// the GTK main loop, so reads are posted to it while the watcher goroutine
-// waits for the callback; writes run directly on the UI thread.
+// linuxClipboardRuntime captures Linux clipboard changes. On native X11 it
+// follows CLIPBOARD through XFixes and reads or writes the pasteboard through
+// NSGo's GDK clipboard API. On Wayland it follows selection offers through
+// wlr-data-control or ext-data-control and reads every representation straight
+// from the compositor, because GDK cannot see another application's selection
+// while EcoPaste is unfocused; rich text writeback and paste injection stay
+// unavailable there. NSGo owns the GTK main loop, so X11 reads are posted to it
+// while the watcher goroutine waits for the callback; writes run directly on
+// the UI thread.
 type linuxClipboardRuntime struct {
 	app           *core.Scope
+	display       linuxDisplayKind
 	selection     *linux.SelectionWatcher
+	wayland       *linux.WaylandClipboard
 	store         *settings.Store
 	service       *clipboard.Service
 	db            *database.DB
@@ -82,14 +90,16 @@ func newLinuxClipboardRuntime(
 	fileIcons *storage.FileIconStore,
 	store *settings.Store,
 	policy *sourceapp.Policy,
+	display linuxDisplayKind,
 	selection *linux.SelectionWatcher,
+	wayland *linux.WaylandClipboard,
 	iconCache *linuxAppIconCache,
 	fileIconCache *linuxFileIconCache,
 	notify func(),
 ) *linuxClipboardRuntime {
 	childCtx, cancel := context.WithCancel(ctx)
 	runtime := &linuxClipboardRuntime{
-		app: app, selection: selection, store: store, db: db, images: images, appIcons: appIcons,
+		app: app, display: display, selection: selection, wayland: wayland, store: store, db: db, images: images, appIcons: appIcons,
 		iconCache: iconCache, fileIcons: fileIcons, fileIconCache: fileIconCache,
 		policy: policy, notify: notify, ctx: childCtx, cancel: cancel,
 		done: make(chan struct{}), cacheDone: make(chan struct{}), cacheNow: time.Now,
@@ -155,18 +165,32 @@ func (r *linuxClipboardRuntime) triggerSound(event sound.Event) {
 	}
 }
 
+func (r *linuxClipboardRuntime) changeCount() int {
+	if r.wayland != nil {
+		return r.wayland.ChangeCount()
+	}
+	if r.selection != nil {
+		return r.selection.ChangeCount()
+	}
+	return 0
+}
+
 func (r *linuxClipboardRuntime) run() {
 	defer close(r.done)
+	if r.selection == nil && r.wayland == nil {
+		<-r.ctx.Done()
+		return
+	}
 	ticker := time.NewTicker(linuxClipboardPollInterval)
 	defer ticker.Stop()
-	last := r.selection.ChangeCount()
+	last := r.changeCount()
 	for {
 		select {
 		case <-r.ctx.Done():
 			return
 		case <-ticker.C:
 		}
-		count := r.selection.ChangeCount()
+		count := r.changeCount()
 		if count == last {
 			continue
 		}
@@ -179,12 +203,18 @@ func (r *linuxClipboardRuntime) run() {
 			if r.ctx.Err() != nil {
 				return
 			}
+			if errors.Is(err, linux.ErrWaylandSelectionChanged) {
+				last = count
+				continue
+			}
 			slog.Error("read Linux clipboard", "module", "desktopapp.clipboard", "error", err)
 			last = count
 			continue
 		}
-		if after := r.selection.ChangeCount(); after != count {
-			continue
+		if r.selection != nil {
+			if after := r.selection.ChangeCount(); after != count {
+				continue
+			}
 		}
 		last = count
 		if payloadEmpty(payload) || r.consumeSelf(payload) {
@@ -195,6 +225,9 @@ func (r *linuxClipboardRuntime) run() {
 }
 
 func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.SourceApp, error) {
+	if r.wayland != nil {
+		return r.readWaylandSnapshot()
+	}
 	type outcome struct {
 		payload clipboard.Payload
 		front   desktop.FrontmostAppInfo
@@ -233,7 +266,7 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 			return clipboard.Payload{}, clipboard.SourceApp{}, result.err
 		}
 		payload := result.payload
-		if len(payload.Files) == 0 && len(payload.PNG) == 0 && payload.Text != "" {
+		if r.display.nativeX11() && len(payload.Files) == 0 && len(payload.PNG) == 0 && payload.Text != "" {
 			rich, err := linux.ReadRichClipboard(linux.RichClipboardTimeout)
 			if err == nil {
 				payload.HTML, payload.RTF = rich.HTML, rich.RTF
@@ -247,7 +280,7 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 	case <-r.ctx.Done():
 		return clipboard.Payload{}, clipboard.SourceApp{}, r.ctx.Err()
 	case <-timer.C:
-		return clipboard.Payload{}, clipboard.SourceApp{}, fmt.Errorf("timed out reading the X11 clipboard")
+		return clipboard.Payload{}, clipboard.SourceApp{}, fmt.Errorf("timed out reading the Linux clipboard")
 	}
 }
 
@@ -305,7 +338,12 @@ func (r *linuxClipboardRuntime) stop() {
 	}
 	r.stopOnce.Do(func() {
 		r.cancel()
-		r.selection.Close()
+		if r.selection != nil {
+			r.selection.Close()
+		}
+		if r.wayland != nil {
+			r.wayland.Close()
+		}
 		r.richMu.Lock()
 		rich := r.rich
 		r.rich = nil
@@ -346,6 +384,15 @@ func (w linuxClipboardWriter) Write(payload clipboard.WritePayload) (int, bool, 
 		r.markSelf(clipboard.Payload{PNG: payload.PNG})
 		r.app.SetClipboardImage(payload.PNG)
 	case payload.HTML != "" || payload.RTF != "":
+		if !r.display.nativeX11() {
+			if payload.Text == "" {
+				return 0, false, fmt.Errorf("rich text clipboard requires X11 and no plain text was available")
+			}
+			slog.Info("rich text writeback is unavailable on Wayland; copying plain text instead", "module", "desktopapp.clipboard")
+			r.markSelf(clipboard.Payload{Text: payload.Text})
+			r.app.SetClipboard(payload.Text)
+			return 0, true, nil
+		}
 		if err := r.writeRich(payload); err != nil {
 			if payload.Text == "" {
 				return 0, false, err

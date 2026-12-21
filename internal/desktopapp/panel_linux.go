@@ -25,7 +25,7 @@ func preparePanelShow(handles *panelHandles) {
 	if handles == nil {
 		return
 	}
-	if handles.mainScope != nil {
+	if handles.mainScope != nil && desktop.Capabilities(handles.mainScope).Level {
 		desktop.SetWindowLevel(handles.mainScope, desktop.WindowLevelFloating)
 	}
 }

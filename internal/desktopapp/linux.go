@@ -146,15 +146,44 @@ func newPlatformRunner() (*runner, error) {
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
 		sounds := newDesktopSounds(app, store, pathBox.Load().Resources)
 		config.sounds = sounds
-		selection, selectionErr := linux.NewSelectionWatcher(context.Background())
-		if selectionErr != nil {
-			slog.Error("start X11 clipboard watcher", "module", "desktopapp.clipboard", "error", selectionErr)
+		display := detectLinuxDisplay(app.Env().DisplayServer(), os.Getenv)
+		slog.Info("Linux display backend", "module", "desktopapp.startup", "display", string(display))
+		var selection *linux.SelectionWatcher
+		var waylandClipboard *linux.WaylandClipboard
+		startClipboard := !display.nativeX11()
+		if display.nativeX11() {
+			watcher, selectionErr := linux.NewSelectionWatcher(context.Background())
+			if selectionErr != nil {
+				slog.Error("start X11 clipboard watcher", "module", "desktopapp.clipboard", "error", selectionErr)
+			} else {
+				selection = watcher
+				startClipboard = true
+			}
 		} else {
-			runtime = newLinuxClipboardRuntime(context.Background(), app, db, images, appIcons, fileIcons, store, policy, selection, appIconCache, fileIconCache, history.signal)
+			watcher, watcherErr := linux.NewWaylandClipboard(context.Background())
+			if watcherErr != nil {
+				slog.Error("start Wayland clipboard watcher", "module", "desktopapp.clipboard", "error", watcherErr)
+			} else {
+				waylandClipboard = watcher
+			}
+		}
+		if startClipboard {
+			runtime = newLinuxClipboardRuntime(context.Background(), app, db, images, appIcons, fileIcons, store, policy, display, selection, waylandClipboard, appIconCache, fileIconCache, history.signal)
 			runtime.setSounds(sounds)
 			history.runtime = runtime
 		}
 		history.onPaste = func(ctx context.Context) error {
+			if !display.nativeX11() {
+				// Wayland has no desktop-wide key injection; the item is already
+				// on the clipboard, so close like a copy and let the user paste.
+				if runtime != nil {
+					runtime.triggerSound(sound.Copy)
+				}
+				if history.onHide != nil {
+					history.onHide()
+				}
+				return nil
+			}
 			return pasteIntoForeground(ctx, app, func() func(bool) {
 				return preparePanelPaste(
 					current.model.Pinned.Get(),
@@ -263,8 +292,8 @@ func newPlatformRunner() (*runner, error) {
 	// reports the XID after the first map, and the window manager drops the
 	// EWMH state when the panel is withdrawn, so reapply it after every show.
 	var panelWindow xproto.Window
-	skipPanelTaskbar := func(window xproto.Window) {
-		if window == 0 {
+	skipPanelTaskbar := func(app *core.Scope, window xproto.Window) {
+		if window == 0 || !linuxNativeX11(app) {
 			return
 		}
 		go func() {
@@ -291,25 +320,25 @@ func newPlatformRunner() (*runner, error) {
 					return
 				}
 				panelWindow = xproto.Window(handle.Handle)
-				skipPanelTaskbar(panelWindow)
+				skipPanelTaskbar(scope, panelWindow)
 			})
 		}
 	}
-	reapplyPanelTaskbar := func() {
+	reapplyPanelTaskbar := func(app *core.Scope) {
 		if panelWindow == 0 {
 			return
 		}
 		window := panelWindow
 		go func() {
 			time.Sleep(150 * time.Millisecond)
-			skipPanelTaskbar(window)
+			skipPanelTaskbar(app, window)
 		}()
 	}
-	current.onPanelShown = func(*core.Scope, *desktop.Window, *core.Signal[bool]) {
-		reapplyPanelTaskbar()
+	current.onPanelShown = func(app *core.Scope, _ *desktop.Window, _ *core.Signal[bool]) {
+		reapplyPanelTaskbar(app)
 	}
-	current.onPanelReshown = func(*core.Scope, *desktop.Window, *core.Signal[bool]) {
-		reapplyPanelTaskbar()
+	current.onPanelReshown = func(app *core.Scope, _ *desktop.Window, _ *core.Signal[bool]) {
+		reapplyPanelTaskbar(app)
 	}
 	return current, nil
 }
