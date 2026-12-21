@@ -356,6 +356,17 @@ busctl --user call "$N" /StatusNotifierItem org.kde.StatusNotifierItem Activate 
 - 点击 `Copy` 后 `timeout 5 xclip -selection clipboard -o` 应读回 JSON，核对 `system.os=Linux`、`version`（`/etc/os-release` PRETTY_NAME）、`build`（内核 osrelease）、`arch`、`storage.environment/location` 与历史统计，且不包含 `/home/eco` 数据路径或任何剪贴板内容；再查 `clipboard_items` 条数不应增加（诊断走 `CopyText` 自写入抑制）。注意 `secretHandling` 字段名本身含 `secret`，做泄漏 grep 时用实际内容标记。
 - 点击 `Check for Updates…` 后 `wmctrl -l` 应出现一个新的 NSGo 对话框窗口（约 347×78，标题为空），截图应显示 “You're up to date / EcoPaste 2.0.0 is the newest version available.”（或按当前 `nsgo.yaml` 发布清单返回的更新提示）；点击 OK 关闭，日志无崩溃。
 
+**⑥-4 备份与数据目录验收**：
+
+- 隔离数据根：备份/迁移会改写 bootstrap manifest 与目录，优先用独立 `ECOPASTE_HOME` 验收：`rm -rf /tmp/eco-backup-home /tmp/eco-backup-out /tmp/eco-move-parent; mkdir -p /tmp/eco-backup-home /tmp/eco-backup-out; cp -a ~/.local/share/com.ayangweb.eco-paste/dev /tmp/eco-backup-home/dev`，启动时设置 `ECOPASTE_HOME=/tmp/eco-backup-home ECOPASTE_SHOW_SETTINGS=1`（脚本/命令创建/查询库时同样带上该变量或直接用 `/tmp/eco-backup-home/dev/db/clipboard.db`）。
+- Settings 原点 `(706,231)` 时 Data tab 为 `(1058,333)`；Data 页按钮约 Open `(925,623)`、Change… `(1009,623)`、Use Default `(1105,623)`、Export… `(1125,713)`、Import… `(1125,752)`。坐标随窗口位置先 `scrot` 确认。
+- 导出：Export… 打开 NSGo 原生警告窗（按钮约 y=575：Encrypted `(784,575)` / Unencrypted `(963,575)` / Cancel `(1122,575)`）；选 Unencrypted 后再确认 Export Anyway `(836,575)`；加密则在 Settings 内联密码框输入并 Enter。GTK 保存对话框出现后 `ctrl+a` 输入绝对路径并 Enter（实测 `/tmp/eco-backup-out/linux-plain.ecopastebak` 6733 字节、`linux-encrypted.ecopastebak` 6848 字节），成功 toast 显示路径与 `5 items · 6.6 KB`。
+- 合并：先 `printf "after-export-secret-123" | xclip -selection clipboard`（后台重定向输出避免持有 SSH 管道）让库变 6 条，再 Import… → 文件选择器 `Ctrl+L` 输入备份路径 Enter → Import Backup 原生窗选 Merge `(790,580)`；预期 toast `Backup merged` 显示 `Added 0 items, skipped 5 duplicates`，库保持 6 条且新条目仍在。加密备份错误密码时选择 Merge 后应提示 `Couldn't merge backup. The backup password is incorrect, or the file is damaged.` 且库条数不变。
+- 覆盖：Import 加密备份、输入 `s3cret` 后选 Replace `(962,580)` → 确认窗 `Replace current data with this backup?` 点左键 Replace `(830,565)`；预期 toast `Backup imported / 5 items imported.`，库回到 5 条且导出后新增的条目消失。
+- 更改数据目录：先建空父目录 `mkdir -p /tmp/eco-move-parent`；点 Change… 打开 GTK 文件夹选择器，`Ctrl+L` 输入 `/tmp/eco-move-parent` 后 Enter 会直接进入确认窗 `Change the data folder?`，点 Move `(830,574)`；预期 toast `Data folder changed /tmp/eco-move-parent/EcoPasteData/dev`，Use Default 变为可用，`storage.json` 的 `dataDir` 指向新根，旧根只留 bootstrap `storage.json`，新根 `db/clipboard.db` 条数一致；随后 `xclip` 新文本仍入库到新库，证明数据库已热重开。
+- 恢复默认：点 Use Default，确认窗 `Restore the default data folder?` 点 Move `(823,580)`；预期 toast `Default data folder restored /tmp/eco-backup-home/dev`，数据迁回默认根且新采集条目保留，原默认目录内容（若有）保留为 `<env>-backup-<时间戳>`，自定义根目录被移除，Use Default 再次禁用。
+- 注意 Settings Data 页的 toast 也可能被后面的弹窗遮挡；每步以 `wmctrl -lG` + `scrot` + 直接读 SQLite / `storage.json` 为准。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -391,6 +402,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 截图；左键慢按打开应用菜单/Home 定位首项；D-Bus `Activate` 触发主激活 | 已验收（2026-12-21；Xfce Indicator Plugin，图标需 hicolor 分尺寸） |
 | 应用菜单栏/菜单动作 | `ECOPASTE_SHOW_SETTINGS=1` 启动 → 点击菜单栏 → 依次核对 Open Clipboard/Settings/Restart/Quit | 已验收（2026-12-21；主窗口 scope + `MenuBarShown`，Open Clipboard 先隐藏 Settings） |
 | 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 设置页开关与 desktop 文件生成已验收；重登后自动拉起待补 |
+| 备份/数据目录 | 隔离 `ECOPASTE_HOME` 下 Settings → Data：导出明文/加密备份、导入合并/覆盖（含错误密码）、更改目录与恢复默认；每步核对 SQLite 条数、`storage.json` 与目录树 | 已接入并验收（2026-12-21，提交 `60759d80`；明文/加密导出、合并、覆盖、错误密码、切根与恢复默认全部通过） |
 | 备份/导入文件关联 | `nsgo build` 生成 desktop `MimeType` + shared-mime-info XML；启动时传 `.ecopastebak` 路径验证 `OnOpenFiles` | 构建配置已落地；运行验收待实现 |
 | 诊断与更新检查 | Settings → About → Copy 后用 `xclip -o` 核对 JSON 字段与脱敏；Check for Updates… 后用 `wmctrl -l`/截图核对 NSGo 原生对话框 | 已接入并验收（2026-12-21，Linux 系统信息、无路径/内容泄漏、历史不新增、原生 Up to date 对话框） |
 | 打包 | 后续 `nsgo build -target linux_x64`（去掉 `-installers=false`）产出 Linux 安装包，再用 `dpkg-deb -I`/`file` 校验 | 待打包阶段 |
@@ -455,6 +467,11 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 将 Windows 的诊断报告类型/构建逻辑抽到共享 `internal/desktopapp/diagnostics.go`（`buildDiagnostics` 不含路径与剪贴板内容，`windowsDiagnosticReport` 保留为别名兼容现有 Windows 测试）；新增 `linux_diagnostics.go` 读取 `/etc/os-release` 的 `PRETTY_NAME` 与 `/proc/sys/kernel/osrelease` 作为 Linux 系统版本/内核版本，`linux_update.go` 与 Windows 一样调用 `updater.Check(app)`；`linux.go` 接入 `config.copyDiagnostics`（`history.CopyText` 写入报告并抑制自捕获）、`config.checkUpdates` 与 `desktopShell.onCheckUpdates`。
   - 新增 `linux_diagnostics_test.go` 覆盖报告结构、`system.os=Linux`、自定义/默认数据根、缺失 store/db、以及报告不含临时根路径和历史内容；客户机与 Windows `task verify`、客户机 `task check`、`task build-dev` 均通过。
   - Xfce 真机验收：About 页点击 Copy 后 `xclip -selection clipboard -o` 读回 JSON（`system.os=Linux`、`version=Ubuntu 26.04.1 LTS`、`build=7.0.0-48-generic`、`arch=x86_64`、`storage.environment=dev`、`location=default`、`history.total=5`），不含 `/home/eco` 路径或条目内容，且复制后数据库条数保持 5；点击 Check for Updates… 弹出 NSGo 原生更新窗口 “You're up to date / EcoPaste 2.0.0 is the newest version available.”，点击 OK 正常关闭；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-diagnostics-update.png`；验收配方见 §6.5 ⑥-3。已知限制：更新检查在开发构建下走 NSGo 发布清单（返回当前版本为最新），真实发布包/签名升级验收留到打包阶段；macOS 旧版默认开发构建走 development 分支提示，Linux 当前使用共享 `updater.Check` 直接读取发布清单。
+- **2026-12-21（备份导出/合并/覆盖与数据目录迁移：共享 `backupService`）**：
+  - 将 Windows `windows_backup.go` 的导出/合并/覆盖/切根与 rebase 逻辑抽到共享 `internal/desktopapp/backup_service.go`（`backupService` 持有 `paths` getter/setter、`db/store/policy/images/appIcons/sounds/windowState/logger` 与平台钩子：暂停采集、数据锁、通知、缓存清理、额外 rebase、autostart/runtime 回调；`reloadPaths` 在 store rebase 前捕获旧 sounds 再 rebase 声音）；新增共享 `pathbox.go` 原子路径盒（`windowsPathBox` 改为别名，保持原测试/字段兼容）；`windows_backup.go` 瘦身为字段保留 + `service()` 适配薄封装，原有 Windows 备份/数据目录测试全部通过。
+  - 新增 `linux_backup.go`：`linuxBackup` 用 Linux runtime `Paused/SetPaused`、`dataMu` 和 `history.signal` 实现平台钩子，其余直接复用共享服务；`linux.go` 把 `currentPaths` 局部变量替换为 `pathBox`（设置 `dataDir`/`canRestoreDataDir`/诊断/打开目录/日志/声音均动态读取新根），并在 `onApp` 装配 `config.backup`、`config.changeDataDir`、`config.restoreDefaultDataDir`（`applyRuntime` 同步应用外观、托盘、快捷键恢复设置）。
+  - 新增 `linux_backup_test.go`（Linux build tag）：覆盖明文/加密导出与取消、Inspect、合并（历史/主题/来源应用权限/autostart 与 runtime 回调/通知）、覆盖（资源替换、pending 清空、错误密码与非法文件回滚、数据库仍可用）、无效设置报告 `SettingsError` 且不运行回调、切根与恢复默认（路径盒、SQLite 重开、设置/窗口状态/资源保留、manifest、备份目录、暂停状态恢复）、无 runtime 时不可用；在客户机通过，Windows `task verify` 全过。
+  - 客户机真机验收（`ECOPASTE_HOME=/tmp/eco-backup-home`，避免污染日常 dev 数据）：导出明文/加密备份（5 条，6733/6848 字节）；`xclip` 新增条目后合并旧备份（6 条保持，0 新增/5 重复跳过）；错误密码合并失败且库仍 6 条；正确密码覆盖确认后库回到 5 条（新条目移除）；Change Data Folder 到 `/tmp/eco-move-parent` 生成 `EcoPasteData/dev`、manifest 指向新根、旧根仅留 manifest、后续 `xclip` 采集入库新库（6 条）；Use Default 迁回 `/tmp/eco-backup-home/dev`、原默认目录备份为 `dev-backup-20261222-054208`、自定义根清空且新采集条目保留；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-backup-*.png`；配方见 §6.5 ⑥-4。限制：打包尚未接入；备份文件关联（`.ecopastebak` 打开）仍待运行验收。
 
 ## 8. 风险与维护
 
