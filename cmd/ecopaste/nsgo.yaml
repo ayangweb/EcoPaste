@@ -46,6 +46,10 @@ file_types:
     id: com.ayangweb.eco-paste.backup
     role: editor
     conforms: [public.data]
+    # Linux has no system MIME type for .ecopastebak; naming NSGo's generated
+    # application/x-<id> type lets the desktop entry and shared-mime-info XML
+    # claim the extension instead of failing the build.
+    mime: [application/x-com.ayangweb.eco-paste.backup]
 
 licenses:
   allow:
