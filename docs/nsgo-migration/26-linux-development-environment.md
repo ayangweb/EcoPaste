@@ -531,6 +531,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 接入：`linux_clipboard.go` 的 `readSnapshot` 在 GDK 结果无文件/图片且文本非空时补读富文本；`Write` 对 `HTML`/`RTF` 走 `writeRich`（创建新 writer 后再关闭旧 writer，失败且存在纯文本时回退 GDK 纯文本并记 Warn），成功后 `markSelf(Text)` 抑制自捕获；`stop` 关闭 writer。
   - 测试与自动检查：新增 `richclipboard_test.go` 覆盖 `normalizeRichText`、候选 target 选择与需 `ECOPASTE_X11_TESTS=1` 的 X11 往返集成测试；客户机 `go test ./internal/native/linux ./internal/desktopapp`、X11 往返测试、`task verify`、`task check`、`task build-dev`（23.0 MB）与 Windows `task verify` 全过。
   - 真机验收（2026-12-22，`ECOPASTE_HOME=/tmp/eco-rich-home`）：临时 xgb 多 target owner 复制 HTML/RTF 与纯文本，SQLite 2 条 `sub_kind` 为 `html`/`rtf`、内容原样；面板显示 HTML/RTF 徽标，Space 预览正常；HTML 行 `Ctrl+C` 后 `TARGETS` 含 `text/html` + 纯文本 targets，`xclip -o -t text/html` 原样读回；RTF 行 `Return` 粘贴 Mousepad 得到纯文本 `RichRTF two`，`TARGETS` 含 `text/rtf` 且原样读回；两次写回后条数保持 2；截图归档 `linux-rich-clipboard.png`；配方见 §6.5 ⑥-7。
+  - CI：推送 `85314cf0`/`dfba83f8` 后 `check.yml` 在 PR #1521 的 GitHub Actions 运行 [`50830917769`](https://github.com/ayangweb/EcoPaste/actions/runs/50830917769) 通过（macOS/Windows/Linux 三端均成功）。
   - 已知限制：X11 only（Wayland 未验证）；仅支持单次一种富文本（读取 HTML 优先于 RTF），原样存取不作 CF_HTML 解析；读取 16 MiB 上限/600ms 超时；拖拽文本仍回退纯文本。
 
 ## 8. 风险与维护
