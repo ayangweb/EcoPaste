@@ -118,13 +118,17 @@ jobs:
       - name: NSGo check
         run: task check
 
+      - name: Generate appcast notes
+        shell: bash
+        run: scripts/release-notes.sh --tag "$TAG" --mode appcast
+
       - name: Build release
         shell: bash
         env:
           NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
         run: |
           test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
-          nsgo build -target windows_x64,windows_arm64 cmd/ecopaste
+          nsgo build -target windows_x64,windows_arm64 -release-notes build/appcast-notes.md cmd/ecopaste
 
       - name: Verify Windows installer, update manifest and appcast
         shell: bash
