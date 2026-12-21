@@ -66,6 +66,8 @@ type linuxClipboardRuntime struct {
 	paused    atomic.Bool
 	dataMu    sync.Mutex
 	soundsMu  sync.RWMutex
+	richMu    sync.Mutex
+	rich      *linux.RichClipboard
 	selfMu    sync.Mutex
 	pending   string
 	cacheNow  func() time.Time
@@ -230,9 +232,18 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 		if result.err != nil {
 			return clipboard.Payload{}, clipboard.SourceApp{}, result.err
 		}
+		payload := result.payload
+		if len(payload.Files) == 0 && len(payload.PNG) == 0 && payload.Text != "" {
+			rich, err := linux.ReadRichClipboard(linux.RichClipboardTimeout)
+			if err == nil {
+				payload.HTML, payload.RTF = rich.HTML, rich.RTF
+			} else if r.ctx.Err() == nil {
+				slog.Debug("read Linux rich clipboard", "module", "desktopapp.clipboard", "error", err)
+			}
+		}
 		iconFile := r.iconCache.File(result.front.ID, result.front.Name, result.front.PID)
 		source := clipboard.SourceApp{ID: result.front.ID, Name: result.front.Name, IconFile: iconFile}
-		return result.payload, source, nil
+		return payload, source, nil
 	case <-r.ctx.Done():
 		return clipboard.Payload{}, clipboard.SourceApp{}, r.ctx.Err()
 	case <-timer.C:
@@ -295,6 +306,13 @@ func (r *linuxClipboardRuntime) stop() {
 	r.stopOnce.Do(func() {
 		r.cancel()
 		r.selection.Close()
+		r.richMu.Lock()
+		rich := r.rich
+		r.rich = nil
+		r.richMu.Unlock()
+		if rich != nil {
+			rich.Close()
+		}
 		for _, done := range []<-chan struct{}{r.done, r.cleanup, r.cacheDone} {
 			if done == nil {
 				continue
@@ -327,6 +345,17 @@ func (w linuxClipboardWriter) Write(payload clipboard.WritePayload) (int, bool, 
 	case len(payload.PNG) > 0:
 		r.markSelf(clipboard.Payload{PNG: payload.PNG})
 		r.app.SetClipboardImage(payload.PNG)
+	case payload.HTML != "" || payload.RTF != "":
+		if err := r.writeRich(payload); err != nil {
+			if payload.Text == "" {
+				return 0, false, err
+			}
+			slog.Warn("write Linux rich clipboard; copying plain text instead", "module", "desktopapp.clipboard", "error", err)
+			r.markSelf(clipboard.Payload{Text: payload.Text})
+			r.app.SetClipboard(payload.Text)
+			return 0, true, nil
+		}
+		r.markSelf(clipboard.Payload{Text: payload.Text})
 	case payload.Text != "":
 		r.markSelf(clipboard.Payload{Text: payload.Text})
 		r.app.SetClipboard(payload.Text)
@@ -334,6 +363,21 @@ func (w linuxClipboardWriter) Write(payload clipboard.WritePayload) (int, bool, 
 		return 0, false, fmt.Errorf("nothing to put on the clipboard")
 	}
 	return 0, true, nil
+}
+
+func (r *linuxClipboardRuntime) writeRich(payload clipboard.WritePayload) error {
+	rich, err := linux.WriteRichClipboard(payload.HTML, payload.RTF, payload.Text)
+	if err != nil {
+		return err
+	}
+	r.richMu.Lock()
+	previous := r.rich
+	r.rich = rich
+	r.richMu.Unlock()
+	if previous != nil {
+		previous.Close()
+	}
+	return nil
 }
 
 func (r *linuxClipboardRuntime) markSelf(payload clipboard.Payload) {
