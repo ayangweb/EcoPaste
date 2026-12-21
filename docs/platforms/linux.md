@@ -1,7 +1,7 @@
 # Linux 平台开发规则
 
-> 状态：**已启动 UI 壳子**（2026-12-16）。Linux 现阶段只完成与 Windows 共用的 NSGo 官方 UI 壳子和基础运行能力，暂不实现实际核心功能；未完成后续功能与真机验收前不得宣称正式支持。
-> 全局规则见根目录 [`AGENTS.md`](../../AGENTS.md)；平台接入流程见 [`README.md`](./README.md)；迁移顺序与架构研究见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)。
+> 状态：**已启动 UI 壳子**（2026-12-16），自 2026-12-21 起全部 Linux 工作在独立分支 `feat/linux-support` 的同一个 PR 内完成。Linux 现阶段只完成与 Windows 共用的 NSGo 官方 UI 壳子和基础运行能力，暂不实现实际核心功能；未完成后续功能与真机验收前不得宣称正式支持。
+> 全局规则见根目录 [`AGENTS.md`](../../AGENTS.md)；平台接入流程见 [`README.md`](./README.md)；迁移顺序与架构研究见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)；开发与验收环境见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
 
 ## 1. 技术选型与范围
 
@@ -39,7 +39,7 @@
 
 - 任务入口：`task help`；只编译入口可用 `go build ./cmd/ecopaste`（Linux 下 `go build ./...` 会包含 macOS/Windows 专属包并失败）；NSGo 检查：`task check`（等价 `nsgo check -target linux_x64 cmd/ecopaste`）；开发构建：`task build-dev`（`-target linux_x64 -installers=false`）。
 - 自动检查：`task verify`（`vet`/`test` 经 `scripts/pkglist` 仅检查当前平台可构建的包）；共享 UI 测试在 Windows 本机以 headless / `nsgotest` 覆盖，Linux 目标以 `nsgo check` 验证可构建。
-- 手工验收（壳子阶段）：Linux 桌面环境（GTK4 可用）下启动应用、窗口显示同一套导航/历史/设置壳子、占位空状态与禁用写操作正确、退出进程无残留。实际 Linux 桌面运行验收需在具备 GTK4 的环境完成，未执行前明确记录为未验证。
+- 手工验收（壳子阶段）：Linux 桌面环境（GTK4 可用）下启动应用、窗口显示同一套导航/历史/设置壳子、占位空状态与禁用写操作正确、退出进程无残留。实际 Linux 桌面运行验收需在具备 GTK4 的环境完成，未执行前明确记录为未验证。当前验收环境为 Windows 主机上的 VMware Workstation 虚拟机 Xubuntu 26.04.1 LTS（Xfce 4.20 / X11 / GTK 4.22），接入方式与操作步骤见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
 - 不得以交叉编译通过代替 Linux 桌面手工验收。
 
 ## 7. 官方参考

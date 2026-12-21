@@ -10,7 +10,7 @@
 EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
 - 当前支持平台：**macOS（Apple Silicon 与 Intel）** 与 **Windows（x64 与 ARM64）**，平台规则分别见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 与 [`docs/platforms/windows.md`](./docs/platforms/windows.md)。
-- Linux 只保留与 Windows 共用的 NSGo UI 壳子，不实现核心功能；启动 Linux 适配时按 [`docs/platforms/README.md`](./docs/platforms/README.md) 更新状态与规则。
+- Linux 正在独立分支 `feat/linux-support` 的跟踪 PR 内适配：当前为与 Windows 共用 NSGo UI 的壳子阶段，逐步接入核心功能；平台规则见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)，开发与验收环境见 [`docs/nsgo-migration/26-linux-development-environment.md`](./docs/nsgo-migration/26-linux-development-environment.md)。
 - 仓库不保留旧栈源码；参考旧实现查 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为只作参考，不构成兼容要求；2.0.0 仅对已发布 1.x 做一次性导入（见 §5）。
 - 按垂直切片推进，一次只做一个模块或一项独立功能，不做一次性大重写。
@@ -133,7 +133,7 @@ internal/native/<platform>/  # 平台原生桥接，叶子层
 ### 3.1 平台规则索引
 
 - 平台专属规则统一放在 [`docs/platforms/`](./docs/platforms/)；索引、平台状态与新增流程见 [`docs/platforms/README.md`](./docs/platforms/README.md)。
-- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）与 Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)）。Linux 规则文件只记录当前 UI 壳子的边界与待决策。
+- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）与 Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)）；Linux 正在适配中（[`docs/platforms/linux.md`](./docs/platforms/linux.md)）。
 - 修改平台代码、UI、原生 API、构建、打包或验收前，必须完整阅读对应平台规则。
 
 ### 3.2 原生优先（全局原则）

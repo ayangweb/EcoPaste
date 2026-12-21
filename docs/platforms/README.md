@@ -15,9 +15,9 @@
 | --- | --- | --- |
 | macOS | 现有构建与验收基线，支持 Apple Silicon 与 Intel；跨平台适配不得改变其行为 | [macos.md](./macos.md) |
 | Windows | 已实现并接入发布（支持 x64 与 ARM64）；剩余真机验收项按 windows.md 跟踪 | [windows.md](./windows.md) |
-| Linux | 已启动 UI 壳子，暂不实现实际核心功能 | [linux.md](./linux.md) |
+| Linux | UI 壳子阶段；全部 Linux 工作在独立分支 `feat/linux-support` 的跟踪 PR 内完成，逐步接入核心功能 | [linux.md](./linux.md) |
 
-跨平台适配范围、共用 UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)。
+跨平台适配范围、共用 UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)；Linux 开发与验收环境见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
 
 ## 新增平台
 
