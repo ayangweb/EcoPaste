@@ -26,6 +26,7 @@ type linuxHistory struct {
 	appIcons *storage.AppIconStore
 	runtime  *linuxClipboardRuntime
 	changed  chan struct{}
+	drag     dragState
 
 	onHide     func()
 	onPaste    func(context.Context) error
@@ -146,12 +147,6 @@ func (h *linuxHistory) CopyText(_ context.Context, text string) error {
 	}
 	_, _, err := h.runtime.service.Writer.Write(clipboard.WritePayload{Text: text})
 	return err
-}
-
-// DragFiles stays unavailable until Linux drag-out staging lands; returning no
-// paths keeps a plain row press from showing a drag failure notice.
-func (h *linuxHistory) DragFiles(context.Context, string) ([]string, error) {
-	return nil, nil
 }
 
 func (h *linuxHistory) Paste(ctx context.Context, id string) error {
