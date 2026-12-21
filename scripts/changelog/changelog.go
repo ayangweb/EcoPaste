@@ -10,12 +10,11 @@ import (
 )
 
 var (
-	releaseHeading = regexp.MustCompile(`^## \[([^\]]+)\]\(([^)]+)\) \(([^)]+)\)$`)
+	releaseHeading = regexp.MustCompile(`^## \[([^\]]+)\]\(([^)]+)\)(?: \(([^)]+)\))?$`)
 	sectionHeading = regexp.MustCompile(`^### (.+)$`)
 	listItem       = regexp.MustCompile(`^(?:[-*+] |\d+\. )`)
 	markdownLink   = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
-	enStatus       = regexp.MustCompile(`^(?:Unreleased|\d{4}-\d{2}-\d{2})$`)
-	zhStatus       = regexp.MustCompile(`^(?:未发布|\d{4}-\d{2}-\d{2})$`)
+	releaseStatus  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 )
 
 var headingTranslations = map[string]string{
@@ -25,8 +24,6 @@ var headingTranslations = map[string]string{
 	"⏪ Reverts":         "⏪ 回退",
 	"⚠️ Upgrade Notice": "⚠️ 升级说明",
 }
-
-var statusTranslations = map[string]string{"Unreleased": "未发布"}
 
 type changelogRelease struct {
 	version string
@@ -254,26 +251,29 @@ func compareUnits(label string, source, target []string) []string {
 }
 
 func validateStatus(source, target changelogRelease) []string {
+	if source.version == "Unreleased" || target.version == "Unreleased" {
+		if source.status != "" || target.status != "" {
+			return []string{"Unreleased heading must not include a status"}
+		}
+		return nil
+	}
+	if source.status == "" || target.status == "" {
+		return []string{"release status is missing"}
+	}
 	var issues []string
-	if !enStatus.MatchString(source.status) {
+	if !releaseStatus.MatchString(source.status) {
 		issues = append(issues, fmt.Sprintf(
-			"release status must be Unreleased or YYYY-MM-DD, found %s", pyQuote(source.status),
+			"release status must be YYYY-MM-DD, found %s", pyQuote(source.status),
 		))
 	}
-	if !zhStatus.MatchString(target.status) {
+	if !releaseStatus.MatchString(target.status) {
 		issues = append(issues, fmt.Sprintf(
-			"Chinese release status must be 未发布 or YYYY-MM-DD, found %s", pyQuote(target.status),
+			"Chinese release status must be YYYY-MM-DD, found %s", pyQuote(target.status),
 		))
 	}
-
-	expected, ok := statusTranslations[source.status]
-	if !ok {
-		expected = source.status
-	}
-	if target.status != expected {
+	if target.status != source.status {
 		issues = append(issues, fmt.Sprintf(
-			"release status differs (%s != %s, expected %s)",
-			source.status, target.status, expected,
+			"release status differs (%s != %s)", source.status, target.status,
 		))
 	}
 	return issues
