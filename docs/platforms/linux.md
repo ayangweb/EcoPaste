@@ -33,13 +33,15 @@
 ## 5. 数据、身份与发布
 
 - 壳子阶段不打开数据库、不写设置、不创建正式数据目录；不读取 macOS 或 Windows 数据。
+- Linux 文件关联构建要求：`cmd/ecopaste/nsgo.yaml` 的 `file_types` 为 `.ecopastebak` 显式声明 `mime: [application/x-com.ayangweb.eco-paste.backup]`，NSGo 据此生成 shared-mime-info 定义与 desktop 条目 `MimeType`（提交 `15c152fa`）；缺少该 MIME 时 `nsgo build -target linux_x64` 会因未知扩展名直接失败。
 - 后续接入真实功能时再确定 Linux 应用标识、数据根、打包格式（deb/rpm/AppImage/Flatpak 等）与文件关联；未确定前不宣称发布可用。
 
 ## 6. 构建、测试与验收
 
 - 任务入口：`task help`；只编译入口可用 `go build ./cmd/ecopaste`（Linux 下 `go build ./...` 会包含 macOS/Windows 专属包并失败）；NSGo 检查：`task check`（等价 `nsgo check -target linux_x64 cmd/ecopaste`）；开发构建：`task build-dev`（`-target linux_x64 -installers=false`）。
 - 自动检查：`task verify`（`vet`/`test` 经 `scripts/pkglist` 仅检查当前平台可构建的包）；共享 UI 测试在 Windows 本机以 headless / `nsgotest` 覆盖，Linux 目标以 `nsgo check` 验证可构建。
-- 手工验收（壳子阶段）：Linux 桌面环境（GTK4 可用）下启动应用、窗口显示同一套导航/历史/设置壳子、占位空状态与禁用写操作正确、退出进程无残留。实际 Linux 桌面运行验收需在具备 GTK4 的环境完成，未执行前明确记录为未验证。当前验收环境为 Windows 主机上的 VMware Workstation 虚拟机 Xubuntu 26.04.1 LTS（Xfce 4.20 / X11 / GTK 4.22），接入方式与操作步骤见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
+- 手工验收（壳子阶段）：已于 2026-12-21 在 Windows 主机上的 VMware Workstation 虚拟机 Xubuntu 26.04.1 LTS（Xfce 4.20 / X11 / GTK 4.22.4，1920×1080）完成首次验收：`Settings` 窗口 508×649 居中显示，General/Appearance/Clipboard/Data 六个 tab 可点击切换，布局与共享壳一致，显示只读占位提示、写操作与数据页按钮禁用，`SIGTERM` 后进程干净退出。接入方式、日常命令与验收记录见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
+- 已知壳子阶段限制：关闭 Settings 窗口后进程仍驻留（共享 `run.go` 使用 `desktop.ShutdownOnExplicit`，Linux 尚未接入托盘/菜单入口）；在接入托盘或改为最后窗口关闭即退出前，手工验收以 `pkill -TERM` 结束进程，不视为最终退出行为。
 - 不得以交叉编译通过代替 Linux 桌面手工验收。
 
 ## 7. 官方参考

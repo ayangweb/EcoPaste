@@ -80,54 +80,76 @@ NSGo v0.7.0 `docs/architecture/linux-compositors.md` 的矩阵摘要：
 | --- | --- |
 | 主机 | Windows 11 家庭版 26200，Ryzen 9 8945HX（16C/32T），31.3 GB 内存，D: 盘 408 GB 可用 |
 | 主机前置 | 已安装 VMware Workstation 26.5.0（`D:\Software\VMware`）；已启用 `HypervisorPlatform` 并重启 |
-| 虚拟机 | `D:\VMs\EcoPaste-Linux-X11`：8 vCPU / 8 GB 内存 / 80 GB 磁盘（拆分、不预分配）/ NAT（主机 2222 → 客户机 22）/ 1920×1080 / 3D 加速开启 |
-| ISO | `D:\VMs\_iso\xubuntu-26.04.1-desktop-amd64.iso`（SHA256 `0cd5160f72ae6b7a26be7a29248b60cbd579b9e6aa8fbd274e95264da0ade43d`） |
-| 客户机用户 | `eco`，LightDM 自动登录进入 Xfce X11 会话，关闭锁屏与熄屏 |
+| 虚拟机 | `D:\VMs\EcoPaste-Linux-X11`：8 vCPU / 8 GB 内存 / 80 GB 增长型磁盘（由 10 GB cloudimg 转换并扩容）/ NAT（静态 IP `192.168.229.50/24`，网关 `192.168.229.2`）/ 1920×1080 / 3D 加速开启 / EFI 固件 |
+| 系统来源 | Ubuntu 26.04.1 LTS server cloud image VMDK（SHA256 `58357adcb7a98b2ecab476f4e48acc005ec56fbbfe47391d1a7d0c0b4c538a08`）+ cloud-init NoCloud seed ISO（`seed.iso`，卷标 `cidata`，创建 `eco` 用户与 SSH 公钥）；`apt` 安装 `xubuntu-core lightdm xubuntu-default-settings` 得到 Xfce 4.20 / X11 会话。桌面 ISO `xubuntu-26.04.1-desktop-amd64.iso`（SHA256 `0cd5160f72ae6b7a26be7a29248b60cbd579b9e6aa8fbd274e95264da0ade43d`）未包含 preseed/autoinstall，仅保留作备用 |
+| 客户机用户 | `eco`（密码 `ecopaste`，sudo 免密），SSH 公钥 `~/.ssh/ecopaste_linux`（Windows 侧 `~/.ssh/config` 别名 `ecopaste-linux`），LightDM 自动登录进入 `xfce`（X11）会话，关闭锁屏与熄屏 |
 
 ### 5.2 客户机配置要点
 
 ```bash
+# apt 镜像：archive.ubuntu.com 在本地较慢，改用 USTC HTTP 镜像
+sudo sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.ustc.edu.cn/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources
+sudo sed -i 's|http://security.ubuntu.com/ubuntu|http://mirrors.ustc.edu.cn/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources
+
+# 桌面 + 工具链运行库（xubuntu-core 会带入 xubuntu-desktop-minimal 与 Xfce 4.20）
 sudo apt update
-sudo apt install -y open-vm-tools open-vm-tools-desktop openssh-server \
+sudo apt install -y xubuntu-core lightdm xubuntu-default-settings dbus-user-session \
+  open-vm-tools open-vm-tools-desktop openssh-server \
   xdotool wmctrl xclip scrot imagemagick x11-utils x11-xserver-utils \
-  x11vnc python3-pyatspi at-spi2-core dbus-x11 mousepad
-sudo apt install -y libgtk-4-1 libgtk-4-bin libsoup-3.0-0 libpulse0 \
+  x11vnc python3-pyatspi at-spi2-core dbus-x11 mousepad rsync \
+  libgtk-4-1 libgtk-4-bin libsoup-3.0-0 libpulse0 \
   libxtst6 libxss1 libxi6 libx11-6 librsvg2-common adwaita-icon-theme \
   fonts-noto-cjk fonts-noto-color-emoji build-essential git curl ca-certificates
 
-# Go 1.27.5
-curl -LO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
+# 无人值守：移除锁屏器、开启自动登录（/etc/lightdm/lightdm.conf.d/60-ecopaste-autologin.conf）
+sudo apt purge -y xfce4-screensaver light-locker
+getent group autologin >/dev/null || sudo groupadd autologin
+sudo usermod -aG autologin eco
+
+# 静态网络（关闭 cloud-init 网络重写，替换 /etc/netplan/50-cloud-init.yaml 为 ens160 静态地址）
+# 1920×1080 由 ~/.config/autostart/ecopaste-display.desktop 在会话启动时执行：
+#   xrandr --output default --mode 1920x1080
+# 电源管理关闭 DPMS/自动熄屏（xfconf-query -c xfce4-power-manager ...）
+
+# Go 1.27.5（官方 tarball，SHA256 174b28ea...f88fff91）
+curl -fLO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
 sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.27.5.linux-amd64.tar.gz
-echo 'export PATH=/usr/local/go/bin:$HOME/go/bin:$PATH' >> ~/.bashrc
+echo 'export PATH=$PATH:/usr/local/go/bin:$HOME/go/bin' >> ~/.bashrc
 
 # Task v3.55.0 与 nsgo CLI v0.7.0（与 AGENTS.md / go.mod 同步）
 go install github.com/go-task/task/v3/cmd/task@v3.55.0
-go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
-task --version && nsgo version && nsgo doctor
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+sudo ln -sf ~/go/bin/task /usr/local/bin/task
+sudo ln -sf ~/go/bin/nsgo /usr/local/bin/nsgo
+task --version && nsgo version
 ```
 
 ### 5.3 代码同步
 
-- 客户机建立本地裸仓库 `~/EcoPaste.git` 并克隆到 `~/EcoPaste`（ext4 本地盘，不在共享目录编译）。
-- Windows 仓库添加仅指向虚拟机的 remote `linux-vm`（`ssh://eco@127.0.0.1:2222/home/eco/EcoPaste.git`），把 Linux 分支推送过去验证。
-- 未提交的 WIP 用 `tar --exclude=.git -cf - . | ssh ...` 临时同步，不产生额外提交。
-- 共享文件夹只用于交换截图/安装包。
+- 客户机直接从 GitHub 克隆 `feat/linux-support` 到 `~/EcoPaste`（ext4 本地盘，不在共享目录编译）；日常 `git pull --ff-only` 同步已推送提交。
+- 未提交的 WIP 用 `tar --exclude=.git -cf - . | ssh ecopaste-linux 'tar -xf - -C ~/EcoPaste'`（或 `scp` 单文件）临时同步，不产生额外提交。
+- 截图与取证文件经 `scp ecopaste-linux:/tmp/<file>` 拉到 Windows 后直接读图；不配置共享文件夹。
+- Windows 侧 `~/.ssh/config` 定义 `Host ecopaste-linux`（`HostName 192.168.229.50`、`User eco`、`IdentityFile ~/.ssh/ecopaste_linux`），后续命令统一使用该别名。
 
 ### 5.4 AI 日常闭环
 
 ```powershell
-# 1) 确保 VM 运行
+# 1) 确保 VM 运行（开机自启客户机桌面；无需打开 VMware 窗口）
 & "D:\Software\VMware\vmrun.exe" start "D:\VMs\EcoPaste-Linux-X11\EcoPaste-Linux-X11.vmx" nogui
 
-# 2) 同步 + 检查 + Linux 构建
-ssh -p 2222 eco@127.0.0.1 "cd ~/EcoPaste && git pull --ff-only && task verify && task build-dev"
+# 2) 同步 + 检查 + Linux 构建（客户机非交互 SSH 已通过 /usr/local/bin 找到 task/nsgo/go）
+ssh ecopaste-linux "cd ~/EcoPaste && git pull --ff-only && task check && task build-dev && task verify"
 
 # 3) 启动 GUI + 截图取证（截图拉回后直接读图）
-ssh -p 2222 eco@127.0.0.1 "cd ~/EcoPaste && DISPLAY=:0 nohup ./build/linux_x64/ecopaste >/tmp/eco.log 2>&1 & sleep 3; DISPLAY=:0 import -window root /tmp/eco-shell.png"
-scp -P 2222 eco@127.0.0.1:/tmp/eco-shell.png .\tmp-eco-shell.png
+ssh ecopaste-linux "cd ~/EcoPaste && DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus nohup ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 & sleep 4; DISPLAY=:0 scrot -o /tmp/eco-shell.png"
+scp ecopaste-linux:/tmp/eco-shell.png "$env:TEMP\eco-shell.png"
+
+# 4) 键鼠交互与断言（示例：切到 Clipboard tab，再关闭/回收进程）
+ssh ecopaste-linux "DISPLAY=:0 xdotool mousemove 929 309 click 1; sleep 1; DISPLAY=:0 wmctrl -lG; DISPLAY=:0 scrot -o /tmp/eco-clipboard.png"
+ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo exited-clean"
 ```
 
-验收要点：启动/退出无残留；窗口与导航（`wmctrl -lG` + 截图 + `xdotool` 点击核对 6 个设置 tab）；占位空状态与禁用写操作；后续功能阶段补充面板属性断言（`xprop`）、全局快捷键（焦点在 `mousepad` 上 `xdotool key`）、托盘（`busctl --user` + 截图）、剪贴板（`xclip`）、粘贴注入、数据目录/单实例/自启动等。
+验收时截图与断言要点：启动/退出无残留；窗口与导航（`wmctrl -lG` + 截图 + `xdotool` 点击核对 6 个设置 tab）；占位空状态与禁用写操作；后续功能阶段补充面板属性断言（`xprop`）、全局快捷键（焦点在 `mousepad` 上 `xdotool key`）、托盘（`busctl --user` + 截图）、剪贴板（`xclip`）、粘贴注入、数据目录/单实例/自启动等。
 
 ### 5.5 验收矩阵
 
@@ -142,11 +164,20 @@ scp -P 2222 eco@127.0.0.1:/tmp/eco-shell.png .\tmp-eco-shell.png
 ## 6. 实施记录
 
 - **2026-12-21**：确认 Windows 支持已合并（`bc42e062 feat(windows): add Windows platform support (#1497)`）；从最新 `master` 创建 `feat/linux-support` 并建立 Linux 专属跟踪 PR；启用 `HypervisorPlatform` 并重启生效；VMware Workstation 26.5.0 已安装于 `D:\Software\VMware`；开始下载并校验 Xubuntu 26.04.1 ISO。后续环境搭建与验收结果在本节续记。
+- **2026-12-21（环境落地）**：检查确认 Xubuntu 桌面 ISO 不含 autoinstall/preseed，改用 **Ubuntu 26.04.1 server cloud image VMDK + cloud-init NoCloud seed ISO** 无界面安装：cloudimg 由 streamOptimized 转换为 monolithicSparse 并用 `vmware-vdiskmanager -x 80GB` 扩容到 80 GB，首次启动由 cloud-init 完成 `growpart`/`resize_rootfs`（根分区 77 GB 可用）、创建 `eco` 用户与 SSH 公钥、设置主机名 `ecopaste-linux`。NAT 网段 `192.168.229.0/24`，客户机配置静态地址 `192.168.229.50`。`apt` 使用 USTC HTTP 镜像安装 `xubuntu-core` 与测试工具，GTK 4.22.4、Xfce 4.20.4、LightDM 1.32 就绪；移除 `xfce4-screensaver`，配置 LightDM 自动登录 `xfce` 会话，显示固定 1920×1080，关闭 DPMS/熄屏。工具链 Go 1.27.5（官方校验和一致）、Task 3.55.0、nsgo CLI v0.7.0 安装在客户机，`~/EcoPaste` 克隆 `feat/linux-support`；Windows `~/.ssh/config` 增加 `ecopaste-linux` 别名。
+- **2026-12-21（壳子构建与首次 Linux 桌面验收）**：
+  - 首次 `task build-dev` 暴露真实 Linux 构建阻塞：`file_types "EcoPaste Backup": Linux needs mime for the unknown extension "ecopastebak" of an imported type`。按 NSGo v0.7.0 `cmd/nsgo/linuxfiletypes.go` 规则在 `cmd/ecopaste/nsgo.yaml` 显式声明 `mime: [application/x-com.ayangweb.eco-paste.backup]`（`15c152fa`），Linux 目标生成自有 MIME 定义与 desktop `MimeType`，`task build-dev` 通过。
+  - 客户机自动检查通过：`task check`（`nsgo check -target linux_x64`）、`task verify`（changelog/fmt/vet/test，约 52s，全部通过）、`task build-dev`（产物 `cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste`，17 MB）。
+  - 真机式桌面验收通过：在 Xfce X11 会话（1920×1080）启动应用，`wmctrl -lG` 出现 `Settings` 窗口（508×649，居中）；`xdotool` 点击 General/Appearance/Clipboard/Data tab 后截图核对布局与共享壳一致，显示只读占位提示 “Preview mode. Editing is not available in this build.”、开关与下拉可用（不落库）、数据页按钮禁用；`pkill -TERM` 后进程干净退出；NSGo 开发身份数据目录 `~/.local/share/com.ayangweb.eco-paste.dev` 自动创建。
+  - 已知现象（不阻塞壳子验收）：① 关闭 Settings 窗口后进程仍存活（`run.go` 对 Windows/Linux 统一 `ShutdownOnExplicit`，Linux 尚无托盘入口），验收用 `SIGTERM` 退出，接入托盘/菜单后补齐显式退出；② 启动日志有 Greybird 主题的 GTK CSS 解析告警与 VMware `MESA-EGL DRI3` 提示，界面渲染正常，后续统一主题时清理；③ `seed.iso`（`cidata`）仍作为光驱挂载，桌面显示 cidata 图标，下次关机后可从 `.vmx` 移除 `sata0:1`。
+  - 快照：`clean-env`（VMware 挂起态快照，含磁盘增量 `-000001.vmdk` 与 8 GB `.vmem`）；回滚即可回到壳子验收通过的初始环境。
 
 ## 7. 风险与维护
 
 - Host VBS（WHP）模式下 VM 无嵌套虚拟化、性能略降；不关闭 VBS。
-- 快照控制：安装完成打 `clean-os`，配置完成打 `clean-env`，每台 VM 保留 2–3 个快照。
+- 快照控制：已完成 `clean-env`；后续大改前追加 `pre-*` 快照，保留 2–3 个即可（当前快照含 8 GB 内存映像，注意 D: 盘余量）。
+- seed ISO 仅在首次启动作为 cloud-init NoCloud 种子使用；确认系统稳定后可在关机状态下从 `.vmx` 移除 `sata0:1`（按当前记录尚未移除），不要删除 `/var/lib/cloud` 历史目录以免 cloud-init 误判首次启动。
+- 客户机内 `apt` 走 USTC 镜像（HTTP），遇到镜像异常可切回官方源；`curl` 单连接比 apt 多连接快，装大包时可先 `--print-uris` 后并行预下载到 `/var/cache/apt/archives`。
 - 客户机为 LTS（至 2029-04），定期 `apt upgrade`；升级前打 `pre-upgrade` 快照。
 - Wayland 下窗口定位/前台应用不可用属于支持矩阵问题，在实现阶段明确降级。
 - 虚拟机剪贴板/分辨率与真机存在差异，发布前做物理机抽查。
