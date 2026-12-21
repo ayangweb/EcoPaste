@@ -21,6 +21,8 @@ var (
 		`^(.*?)(?: - by @([A-Za-z0-9-]+))?` +
 			`(?: in (https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/pull/(\d+)))?` +
 			` \(\[([0-9a-f]{5,40})\]\((https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/commit/([0-9a-f]{40}))\)\)$`)
+	attributionAttempt = regexp.MustCompile(
+		`(?:\s-\sby\s@|\sin\shttps://github\.com/|\]\(https://github\.com/|https://github\.com/[^)\s]+/(?:pull|commit)/)`)
 )
 
 var changeSections = map[string]bool{
@@ -326,8 +328,9 @@ func validateRelease(source, target changelogRelease) []string {
 		issues = append(issues, compareUnits(label, sourceSection.content, targetSection.content)...)
 		issues = append(issues, validateEntryPrefixes(label, sourceSection.content, targetSection.content)...)
 		if changeSections[sourceSection.title] {
-			issues = append(issues, validateChangeEntries(label, sourceSection.content)...)
-			issues = append(issues, validateChangeEntries(label+" (zh-CN)", targetSection.content)...)
+			requireAttribution := source.version != "Unreleased"
+			issues = append(issues, validateChangeEntries(label, sourceSection.content, requireAttribution)...)
+			issues = append(issues, validateChangeEntries(label+" (zh-CN)", targetSection.content, requireAttribution)...)
 		}
 	}
 	return issues
@@ -346,23 +349,29 @@ func validateEntryPrefixes(label string, contents ...[]string) []string {
 	return nil
 }
 
-func validateChangeEntries(label string, content []string) []string {
+func validateChangeEntries(label string, content []string, requireAttribution bool) []string {
 	var issues []string
 	for _, line := range content {
 		if !listItem.MatchString(line) {
 			continue
 		}
 		body := listItem.ReplaceAllString(line, "")
-		if issue := validateChangeEntry(body); issue != "" {
+		if issue := validateChangeEntry(body, requireAttribution); issue != "" {
 			issues = append(issues, fmt.Sprintf("%s: %s", label, issue))
 		}
 	}
 	return issues
 }
 
-func validateChangeEntry(body string) string {
+func validateChangeEntry(body string, requireAttribution bool) string {
 	match := entryAttribution.FindStringSubmatch(body)
 	if match == nil {
+		if !requireAttribution && !attributionAttempt.MatchString(body) {
+			if strings.TrimSpace(body) == "" {
+				return "change entry description is missing"
+			}
+			return ""
+		}
 		return "change entries must end with ` - by @username in https://github.com/<owner>/<repo>/pull/PR ([short](https://github.com/<owner>/<repo>/commit/<full>))`"
 	}
 	if strings.TrimSpace(match[1]) == "" {

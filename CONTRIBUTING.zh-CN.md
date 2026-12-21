@@ -172,7 +172,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像。两者必须逐版本、逐章节、逐条目对应。
 
 - Changelog 面向最终用户，只记录对用户有实际意义的重要功能、新增能力和重大改进；普通 Bug 修复、内部重构、UI 微调、代码优化和临时性问题不写入，仅崩溃、数据丢失、安全或兼容性等显著影响的修复合并为一条面向用户的说明。完整规范见 `AGENTS.md` §9。
-- 条目必须来自真实提交或 PR：英文用面向用户的简洁表述概括该变更（可改写提交标题），中文做对应翻译，两边使用相同的贡献者、PR 与 Commit 链接，格式为 `描述 - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([短哈希](https://github.com/ayangweb/EcoPaste/commit/<完整哈希>))`（GitHub 会自动识别 @用户名与裸 PR URL）。贡献者与 PR 必须根据 Git 和 GitHub 信息核实，可用 `scripts/changelog-attribution.sh <commit>` 输出署名片段，无法确定时省略对应片段而不是猜测；同一功能或同一问题的多个提交合并为一条。
+- 条目必须来自真实提交或 PR：英文用面向用户的简洁表述概括该变更（可改写提交标题），中文做对应翻译，两边最终使用相同的贡献者、PR 与 Commit 链接，格式为 `描述 - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([短哈希](https://github.com/ayangweb/EcoPaste/commit/<完整哈希>))`（GitHub 会自动识别 @用户名与裸 PR URL）。贡献者与 PR 必须根据 Git 和 GitHub 信息核实，可用 `scripts/changelog-attribution.sh <commit>` 输出署名片段。PR 未合并时，`[Unreleased]` 条目在信息尚无法核实时可以先不写署名（已能核实时也可以直接补上），不得猜测或伪造链接；发布新版本前，必须从已合并的 PR 与 Commit 记录中为所有条目补齐并核对署名，不能因为 PR 阶段没写，发布时也不写。填写署名时，无法确定对应信息就省略 PR 或贡献者片段而不是猜测，但必须保留有效的 Commit 链接；同一功能或同一问题的多个提交合并为一条。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 - 打完标签前，待发布内容统一放在 `[Unreleased]` 标题下；发布时在两边同时改为 `## [<version>](<release-url>) (YYYY-MM-DD)`。
 - 改完任一文件后运行 `task changelog`。
@@ -182,7 +182,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 当前自动发布流水线构建并发布 macOS DMG 与 Windows x64/ARM64 安装包。
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
-2. 更新两份 Changelog，核对每条变更的贡献者、PR 与 Commit 链接后，把 `Unreleased` 标题改为发布版本号与发布日期。
+2. 更新两份 Changelog，补齐 PR 阶段暂缺的署名并核对每条变更的贡献者、PR 与 Commit 链接后，把 `Unreleased` 标题改为发布版本号与发布日期。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
