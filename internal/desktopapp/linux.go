@@ -94,6 +94,13 @@ func newPlatformRunner() (*runner, error) {
 		canRestoreDataDir: func() bool {
 			return filepath.Clean(currentPaths.Root) != filepath.Clean(currentPaths.Bootstrap)
 		},
+		copyDiagnostics: func() error {
+			report := linuxDiagnostics(currentPaths, store, db, time.Now())
+			if report == "" {
+				return i18n.Error(i18n.SettingsCopyFailed)
+			}
+			return history.CopyText(context.Background(), report)
+		},
 	}
 	snapshot := store.Snapshot()
 	current := &runner{
@@ -172,6 +179,7 @@ func newPlatformRunner() (*runner, error) {
 		config.openLogs = func() error {
 			return openFolderWithFailure(app, currentPaths.Logs, i18n.OpenLogsFailed)
 		}
+		config.checkUpdates = func() { checkLinuxUpdates(app) }
 		config.openLink = func(target string) error { return openExternalURL(app, target) }
 		// run.go already applied the startup appearance before this callback
 		// exists; tracking the applied values avoids resetting NSGo's locale when
@@ -211,6 +219,7 @@ func newPlatformRunner() (*runner, error) {
 		}
 		config.onShortcuts = desktopShell.applyShortcuts
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
+		desktopShell.onCheckUpdates = func() { checkLinuxUpdates(app) }
 		desktopShell.applyApplicationMenu(string(i18n.Current()))
 		desktopShell.applyDockMenu(string(i18n.Current()))
 		history.openURL = func(target string) error { return openExternalURL(app, target) }
