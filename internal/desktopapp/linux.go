@@ -14,13 +14,22 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/legacyimport"
 	"github.com/ayangweb/EcoPaste/internal/logging"
+	"github.com/ayangweb/EcoPaste/internal/native/linux"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sound"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
 
 func newPlatformRunner() (*runner, error) {
+	// Ubuntu 26.04's glycin 2.1.5 aborts with a GLib thread-guard panic when
+	// NSGo decodes image rows through it; NSGo's Go decoders handle PNG, JPEG,
+	// GIF and WebP and the official NSGO_GLYCIN=0 switch selects them.
+	if os.Getenv("NSGO_GLYCIN") == "" {
+		_ = os.Setenv("NSGO_GLYCIN", "0")
+	}
 	paths, err := storage.Default()
 	if err != nil {
 		return nil, err
@@ -52,10 +61,25 @@ func newPlatformRunner() (*runner, error) {
 		closeLogger()
 		return nil, err
 	}
+	policy := sourceapp.NewPolicy()
+	initCtx := context.Background()
+	if err := db.SeedSourceAppPermissions(initCtx, sourceapp.Defaults()); err != nil {
+		db.Close()
+		closeLogger()
+		return nil, err
+	}
+	permissions, err := db.ListSourceAppPermissions(initCtx)
+	if err != nil {
+		db.Close()
+		closeLogger()
+		return nil, err
+	}
+	policy.Replace(permissions)
 	images := storage.NewImageStore(paths.Resources)
 	appIcons := storage.NewAppIconStore(paths.Resources)
 	history := newLinuxHistory(db, store, images, appIcons)
 	currentPaths := paths
+	var runtime *linuxClipboardRuntime
 	slog.Info("application storage ready", "module", "desktopapp.startup")
 	config := &desktopSettings{
 		store:     store,
@@ -85,6 +109,9 @@ func newPlatformRunner() (*runner, error) {
 			return string(store.Snapshot().Clipboard.Window.Position)
 		}),
 		closeFunc: func() error {
+			if runtime != nil {
+				runtime.stop()
+			}
 			err := db.Close()
 			if logger != nil {
 				if closeErr := logger.Close(); err == nil {
@@ -97,6 +124,37 @@ func newPlatformRunner() (*runner, error) {
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
 		sounds := newDesktopSounds(app, store, currentPaths.Resources)
 		config.sounds = sounds
+		selection, selectionErr := linux.NewSelectionWatcher(context.Background())
+		if selectionErr != nil {
+			slog.Error("start X11 clipboard watcher", "module", "desktopapp.clipboard", "error", selectionErr)
+		} else {
+			runtime = newLinuxClipboardRuntime(context.Background(), app, db, images, appIcons, store, policy, selection, history.signal)
+			runtime.setSounds(sounds)
+			history.runtime = runtime
+		}
+		history.onPaste = func(ctx context.Context) error {
+			return pasteIntoForeground(ctx, app, func() func(bool) {
+				return preparePanelPaste(
+					current.model.Pinned.Get(),
+					func() {
+						if current.hidePanel != nil {
+							current.hidePanel()
+						}
+					},
+					func() {
+						if current.showPanel != nil {
+							current.showPanel()
+						}
+					},
+					nil,
+					nil,
+				)
+			}, func() {
+				if runtime != nil {
+					runtime.triggerSound(sound.Paste)
+				}
+			})
+		}
 		loginItem := autostart.New(app)
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting

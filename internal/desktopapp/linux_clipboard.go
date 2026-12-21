@@ -1,0 +1,369 @@
+//go:build linux
+
+package desktopapp
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
+	"image"
+	"image/draw"
+	"image/png"
+	"log/slog"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/cachecleanup"
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
+	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/native/linux"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sound"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
+	"github.com/ayangweb/EcoPaste/internal/storage"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
+)
+
+const (
+	historyCleanupInterval     = 15 * time.Minute
+	linuxClipboardPollInterval = 100 * time.Millisecond
+	linuxClipboardReadTimeout  = 3 * time.Second
+)
+
+// linuxClipboardRuntime captures X11 clipboard changes through XFixes and
+// reads or writes the pasteboard through NSGo's GDK clipboard API. NSGo owns
+// the GTK main loop, so reads are posted to it while the watcher goroutine
+// waits for the callback; writes run directly on the UI thread.
+type linuxClipboardRuntime struct {
+	app       *core.Scope
+	selection *linux.SelectionWatcher
+	store     *settings.Store
+	service   *clipboard.Service
+	db        *database.DB
+	images    *storage.ImageStore
+	appIcons  *storage.AppIconStore
+	policy    *sourceapp.Policy
+	notify    func()
+	sounds    *desktopSounds
+
+	ctx       context.Context
+	cancel    context.CancelFunc
+	done      chan struct{}
+	cleanup   <-chan struct{}
+	cacheDone chan struct{}
+	stopOnce  sync.Once
+	dataMu    sync.Mutex
+	soundsMu  sync.RWMutex
+	selfMu    sync.Mutex
+	pending   string
+	cacheNow  func() time.Time
+}
+
+func newLinuxClipboardRuntime(
+	ctx context.Context,
+	app *core.Scope,
+	db *database.DB,
+	images *storage.ImageStore,
+	appIcons *storage.AppIconStore,
+	store *settings.Store,
+	policy *sourceapp.Policy,
+	selection *linux.SelectionWatcher,
+	notify func(),
+) *linuxClipboardRuntime {
+	childCtx, cancel := context.WithCancel(ctx)
+	runtime := &linuxClipboardRuntime{
+		app: app, selection: selection, store: store, db: db, images: images, appIcons: appIcons,
+		policy: policy, notify: notify, ctx: childCtx, cancel: cancel,
+		done: make(chan struct{}), cacheDone: make(chan struct{}), cacheNow: time.Now,
+	}
+	service := &clipboard.Service{
+		DB:         db,
+		Images:     images,
+		Settings:   func() settings.Clipboard { return store.Snapshot().Clipboard },
+		SourceApps: policy,
+		Writer:     linuxClipboardWriter{runtime: runtime},
+	}
+	runtime.service = service
+	runtime.cleanup = clipboard.StartCleanupLoop(childCtx, service, store, historyCleanupInterval, time.Now, notify, func(run func()) {
+		runtime.dataMu.Lock()
+		defer runtime.dataMu.Unlock()
+		run()
+	})
+	go runtime.run()
+	go runtime.runCacheCleanup()
+	return runtime
+}
+
+func (r *linuxClipboardRuntime) setSounds(sounds *desktopSounds) {
+	if r == nil {
+		return
+	}
+	r.soundsMu.Lock()
+	r.sounds = sounds
+	r.soundsMu.Unlock()
+}
+
+func (r *linuxClipboardRuntime) triggerSound(event sound.Event) {
+	if r == nil {
+		return
+	}
+	r.soundsMu.RLock()
+	sounds := r.sounds
+	r.soundsMu.RUnlock()
+	if sounds != nil {
+		sounds.trigger(event)
+	}
+}
+
+func (r *linuxClipboardRuntime) run() {
+	defer close(r.done)
+	ticker := time.NewTicker(linuxClipboardPollInterval)
+	defer ticker.Stop()
+	last := r.selection.ChangeCount()
+	for {
+		select {
+		case <-r.ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		count := r.selection.ChangeCount()
+		if count == last {
+			continue
+		}
+		payload, source, err := r.readSnapshot()
+		if err != nil {
+			if r.ctx.Err() != nil {
+				return
+			}
+			slog.Error("read Linux clipboard", "module", "desktopapp.clipboard", "error", err)
+			last = count
+			continue
+		}
+		if after := r.selection.ChangeCount(); after != count {
+			continue
+		}
+		last = count
+		if payloadEmpty(payload) || r.consumeSelf(payload) {
+			continue
+		}
+		r.capture(payload, source)
+	}
+}
+
+func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.SourceApp, error) {
+	type outcome struct {
+		payload clipboard.Payload
+		source  clipboard.SourceApp
+		err     error
+	}
+	results := make(chan outcome, 1)
+	r.app.Post(func() {
+		front := desktop.FrontmostApp(r.app)
+		source := clipboard.SourceApp{ID: front.ID, Name: front.Name}
+		respond := func(payload clipboard.Payload, err error) {
+			results <- outcome{payload: payload, source: source, err: err}
+		}
+		r.app.ReadClipboardFiles(func(uris []string) {
+			if paths := localPathsFromURIs(uris); len(paths) > 0 {
+				respond(clipboard.Payload{Files: paths}, nil)
+				return
+			}
+			r.app.ReadClipboardImage(func(img core.ClipboardImage, ok bool, err error) {
+				if err != nil {
+					slog.Warn("read clipboard image", "module", "desktopapp.clipboard", "error", err)
+				}
+				if ok && len(img.PNG) > 0 {
+					respond(clipboard.Payload{PNG: img.PNG}, nil)
+					return
+				}
+				r.app.ReadClipboard(func(text string) {
+					respond(clipboard.Payload{Text: text}, nil)
+				})
+			})
+		})
+	})
+	timer := time.NewTimer(linuxClipboardReadTimeout)
+	defer timer.Stop()
+	select {
+	case result := <-results:
+		return result.payload, result.source, result.err
+	case <-r.ctx.Done():
+		return clipboard.Payload{}, clipboard.SourceApp{}, r.ctx.Err()
+	case <-timer.C:
+		return clipboard.Payload{}, clipboard.SourceApp{}, fmt.Errorf("timed out reading the X11 clipboard")
+	}
+}
+
+func (r *linuxClipboardRuntime) capture(payload clipboard.Payload, source clipboard.SourceApp) {
+	r.dataMu.Lock()
+	_, captured, deduplicated, err := r.service.CaptureDetailed(r.ctx, payload, source)
+	r.dataMu.Unlock()
+	if err != nil {
+		if r.ctx.Err() == nil {
+			slog.Error("capture clipboard item", "module", "desktopapp.clipboard", "error", err)
+		}
+		return
+	}
+	if !captured {
+		return
+	}
+	r.triggerSound(sound.Copy)
+	sortOrder := r.store.Snapshot().Clipboard.Content.Sort
+	if !deduplicated || sortOrder == settings.SortUpdatedAt || sortOrder == settings.SortUseCount {
+		if r.notify != nil {
+			r.notify()
+		}
+	}
+}
+
+func (r *linuxClipboardRuntime) runCacheCleanup() {
+	defer close(r.cacheDone)
+	run := func() {
+		if r.ctx.Err() != nil {
+			return
+		}
+		r.dataMu.Lock()
+		_, _, err := cachecleanup.Clean(r.ctx, r.db, r.images, r.appIcons, nil, r.cacheNow().Add(-cachecleanup.GracePeriod))
+		r.dataMu.Unlock()
+		if err != nil && r.ctx.Err() == nil {
+			slog.Error("clean clipboard cache", "module", "desktopapp.cache_cleanup", "error", err)
+		}
+	}
+	run()
+	ticker := time.NewTicker(cachecleanup.Interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-r.ctx.Done():
+			return
+		case <-ticker.C:
+			run()
+		}
+	}
+}
+
+func (r *linuxClipboardRuntime) stop() {
+	if r == nil {
+		return
+	}
+	r.stopOnce.Do(func() {
+		r.cancel()
+		r.selection.Close()
+		for _, done := range []<-chan struct{}{r.done, r.cleanup, r.cacheDone} {
+			if done == nil {
+				continue
+			}
+			timer := time.NewTimer(500 * time.Millisecond)
+			select {
+			case <-done:
+			case <-timer.C:
+			}
+			timer.Stop()
+		}
+	})
+}
+
+type linuxClipboardWriter struct {
+	runtime *linuxClipboardRuntime
+}
+
+// Write queues the pasteboard replacement on the GTK main loop. It runs on
+// the UI thread where the history panel invokes copy and paste actions.
+func (w linuxClipboardWriter) Write(payload clipboard.WritePayload) (int, bool, error) {
+	r := w.runtime
+	if r == nil || r.app == nil {
+		return 0, false, fmt.Errorf("clipboard runtime is not ready")
+	}
+	switch {
+	case len(payload.Files) > 0:
+		r.markSelf(clipboard.Payload{Files: payload.Files})
+		r.app.WriteClipboardFiles(payload.Files)
+	case len(payload.PNG) > 0:
+		r.markSelf(clipboard.Payload{PNG: payload.PNG})
+		r.app.SetClipboardImage(payload.PNG)
+	case payload.Text != "":
+		r.markSelf(clipboard.Payload{Text: payload.Text})
+		r.app.SetClipboard(payload.Text)
+	default:
+		return 0, false, fmt.Errorf("nothing to put on the clipboard")
+	}
+	return 0, true, nil
+}
+
+func (r *linuxClipboardRuntime) markSelf(payload clipboard.Payload) {
+	r.selfMu.Lock()
+	r.pending = payloadFingerprint(payload)
+	r.selfMu.Unlock()
+}
+
+func (r *linuxClipboardRuntime) consumeSelf(payload clipboard.Payload) bool {
+	fingerprint := payloadFingerprint(payload)
+	r.selfMu.Lock()
+	pending := r.pending
+	r.pending = ""
+	r.selfMu.Unlock()
+	return pending != "" && pending == fingerprint
+}
+
+func payloadEmpty(payload clipboard.Payload) bool {
+	return payload.Text == "" && len(payload.PNG) == 0 && len(payload.Files) == 0
+}
+
+func payloadFingerprint(payload clipboard.Payload) string {
+	var builder strings.Builder
+	switch {
+	case len(payload.Files) > 0:
+		builder.WriteString("files\x00")
+		builder.WriteString(strings.Join(payload.Files, "\x00"))
+	case len(payload.PNG) > 0:
+		// GDK re-encodes images it reads back, so compare decoded pixels
+		// instead of encoded PNG bytes to keep self-writes from reappearing.
+		builder.WriteString("png\x00")
+		builder.WriteString(pngPixelDigest(payload.PNG))
+	default:
+		builder.WriteString("text\x00")
+		builder.WriteString(payload.Text)
+	}
+	return builder.String()
+}
+
+func pngPixelDigest(data []byte) string {
+	decoded, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		sum := sha256.Sum256(data)
+		return "raw:" + hex.EncodeToString(sum[:])
+	}
+	bounds := decoded.Bounds()
+	pixels := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	draw.Draw(pixels, pixels.Bounds(), decoded, bounds.Min, draw.Src)
+	hash := sha256.New()
+	var dimensions [8]byte
+	binary.LittleEndian.PutUint32(dimensions[0:4], uint32(bounds.Dx()))
+	binary.LittleEndian.PutUint32(dimensions[4:8], uint32(bounds.Dy()))
+	hash.Write(dimensions[:])
+	hash.Write(pixels.Pix)
+	return hex.EncodeToString(hash.Sum(nil))
+}
+
+func localPathsFromURIs(uris []string) []string {
+	paths := make([]string, 0, len(uris))
+	for _, raw := range uris {
+		parsed, err := url.Parse(raw)
+		if err != nil || parsed.Scheme != "file" || (parsed.Host != "" && parsed.Host != "localhost") {
+			continue
+		}
+		path, err := url.PathUnescape(parsed.Path)
+		if err != nil || path == "" {
+			continue
+		}
+		paths = append(paths, filepath.Clean(path))
+	}
+	return paths
+}

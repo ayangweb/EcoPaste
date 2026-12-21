@@ -7,6 +7,7 @@ require (
 	github.com/ayangweb/nsgo-iconify/icons/tabler v0.1.0
 	github.com/ebitengine/purego v0.11.3
 	github.com/google/uuid v1.6.0
+	github.com/jezek/xgb v1.3.1
 	github.com/nsgo-dev/nsgo v0.7.0
 	github.com/nsgo-dev/nsgo-icons-kubai v0.1.0
 	github.com/zeebo/blake3 v0.3.0

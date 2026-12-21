@@ -12,23 +12,23 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// linuxHistory backs the shared history panel with the real database and
-// settings while Linux clipboard capture and paste injection are still being
-// built. Rows can be browsed, previewed, grouped, noted, favorited, pinned,
-// deleted and cleared; actions that need a pasteboard or keystroke runtime
-// report the clipboard service as unavailable until those land.
+// linuxHistory backs the shared history panel with the real database,
+// settings, X11 clipboard capture/write and XTEST paste injection.
 type linuxHistory struct {
 	db       *database.DB
 	store    *settings.Store
 	images   *storage.ImageStore
 	appIcons *storage.AppIconStore
+	runtime  *linuxClipboardRuntime
 	changed  chan struct{}
 
 	onHide     func()
+	onPaste    func(context.Context) error
 	openURL    func(string) error
 	openPath   func(string) error
 	revealPath func(string) error
@@ -120,20 +120,55 @@ func (h *linuxHistory) Preview(ctx context.Context, id string) (presentation.His
 	return historyPreview(entry, h.store.Snapshot().Clipboard, h.images, nil, storage.ImagePixelSize), nil
 }
 
-func (h *linuxHistory) Copy(context.Context, string, bool) error {
-	return i18n.Error(i18n.ClipboardServiceDown)
+func (h *linuxHistory) Copy(ctx context.Context, id string, plain bool) error {
+	entry, err := h.findEntry(ctx, id)
+	if err != nil {
+		return err
+	}
+	if h.runtime == nil || h.runtime.service == nil {
+		return i18n.Error(i18n.ClipboardServiceDown)
+	}
+	if err := h.runtime.service.WriteItem(ctx, entry, plain); err != nil {
+		return err
+	}
+	h.runtime.triggerSound(sound.Copy)
+	if h.store.Snapshot().Clipboard.Content.CopyThenHideWindow && h.onHide != nil {
+		h.onHide()
+	}
+	return nil
 }
 
-func (h *linuxHistory) CopyText(context.Context, string) error {
-	return i18n.Error(i18n.ClipboardServiceDown)
+// CopyText writes plain text to the pasteboard as a self-write so the watcher
+// does not record the copied diagnostics or preview fragment as history.
+func (h *linuxHistory) CopyText(_ context.Context, text string) error {
+	if h.runtime == nil || h.runtime.service == nil || h.runtime.service.Writer == nil {
+		return i18n.Error(i18n.ClipboardServiceDown)
+	}
+	_, _, err := h.runtime.service.Writer.Write(clipboard.WritePayload{Text: text})
+	return err
 }
 
+// DragFiles stays unavailable until Linux drag-out staging lands; returning no
+// paths keeps a plain row press from showing a drag failure notice.
 func (h *linuxHistory) DragFiles(context.Context, string) ([]string, error) {
-	return nil, i18n.Error(i18n.ShellUnavailable)
+	return nil, nil
 }
 
-func (h *linuxHistory) Paste(context.Context, string) error {
-	return i18n.Error(i18n.ShellUnavailable)
+func (h *linuxHistory) Paste(ctx context.Context, id string) error {
+	if h.onPaste == nil {
+		return i18n.Error(i18n.ShellUnavailable)
+	}
+	entry, err := h.findEntry(ctx, id)
+	if err != nil {
+		return err
+	}
+	if h.runtime == nil || h.runtime.service == nil {
+		return i18n.Error(i18n.ClipboardServiceDown)
+	}
+	if err := h.runtime.service.WriteItem(ctx, entry, false); err != nil {
+		return err
+	}
+	return h.onPaste(ctx)
 }
 
 func (h *linuxHistory) Open(ctx context.Context, id string) error {
@@ -271,6 +306,13 @@ func (h *linuxHistory) Delete(ctx context.Context, id string) error {
 }
 
 func (h *linuxHistory) Clear(ctx context.Context, all bool) error {
+	if h.runtime != nil && h.runtime.service != nil {
+		if _, err := h.runtime.service.Clear(ctx, all, all); err != nil {
+			return err
+		}
+		h.signal()
+		return nil
+	}
 	result, err := h.db.ClearHistory(ctx, all, all)
 	if err != nil {
 		return err
