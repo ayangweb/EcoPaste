@@ -510,6 +510,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 接入：`linux.go` 构造共享 resolver 与两个缓存，传入 `newLinuxHistory`（List/Preview 的 `historyRow`/`historyPreview` 传入 `fileIcon`）、`newLinuxClipboardRuntime`（GTK 线程只取 `desktop.FrontmostApp` 的 ID/Name/PID，读取 payload 后在 watcher goroutine 解析图标并填入 `SourceApp.IconFile`；cache cleanup 传入 `FileIconStore`）与 `linuxBackup`（`clearCaches` 清空两个内存缓存、`rebaseExtra` 迁移 `FileIconStore`）；Windows 侧代码未改。
   - 测试：新增 `linux_icons_test.go` 覆盖索引尺寸与 `@2` 选择、SVG 跳过、desktop id/StartupWMClass/Exec/绝对 Icon 匹配与通用图标回退、MIME 图标名表、应用/文件缓存去重与磁盘缺失、历史列表/预览图标接入；客户机 `go test ./internal/desktopapp`、`task verify`、`task check`、`task build-dev` 通过。
   - 真机验收（2026-12-22，`ECOPASTE_HOME=/tmp/eco-icon-home`）：Mousepad 复制文本后来源 `org.xfce.mousepad` 的应用图标写入 `app-icons/`（5393 字节）；Thunar 复制 `doc.txt` 后来源 `org.xfce.Thunar` 应用图标（`app-icons/`）与 `.txt` 文件图标（`file_type_icons` + `file-icons/`，2220 字节）均落盘；`Alt+C` 面板显示 Mousepad 图标和文本文件图标，截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-icons-panel.png`；配方见 §6.5 ⑥-6。
+  - CI：推送 `e8edca51`/`b78dbba7` 后 `check.yml` 在 PR #1521 的 GitHub Actions 运行 [`50826360837`](https://github.com/ayangweb/EcoPaste/actions/runs/50826360837) 通过（macOS/Windows/Linux 三端均成功）。
   - 已知限制：仅索引 PNG（SVG-only 图标回退通用 PNG 或留空）；desktop 匹配为启发式，Flatpak/Snap 等 wrapper 若 desktop 无 `StartupWMClass` 且 `Exec` 基名不匹配时可能只显示通用图标；不跟踪图标主题热更新（图标索引在进程内惰性构建一次，数据根迁移只清空应用/文件缓存并 rebase store，不重建系统图标索引）。
 
 ## 8. 风险与维护
