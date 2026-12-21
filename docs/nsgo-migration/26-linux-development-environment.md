@@ -2,6 +2,7 @@
 
 > 状态：**Linux 适配已启动**（2026-12-21）。Windows 平台支持已通过 [#1497](https://github.com/ayangweb/EcoPaste/pull/1497) 合入 `master`；Linux 的全部工作（环境、核心功能、打包发布与验收）在独立分支 `feat/linux-support` 的同一个 PR 内完成，关联 issue [#1397](https://github.com/ayangweb/EcoPaste/issues/1397)。
 > 配套规则：[`docs/platforms/linux.md`](../platforms/linux.md)；跨平台适配记录：[`25-cross-platform-adaptation.md`](./25-cross-platform-adaptation.md)。
+> **新会话接手**：先读第 6 节「AI 调试与验收操作手册」，按 §6.1 的 60 秒清单恢复环境上下文即可继续，无需重新调研或摸索。
 
 ## 1. 结论摘要
 
@@ -161,7 +162,183 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
 | KDE Plasma（Wayland/X11） | 托盘与 layer-shell 面板 | 支持矩阵扩展时 |
 | 真实物理机 | 发布前抽查 | 发布候选阶段 |
 
-## 6. 实施记录
+## 6. AI 调试与验收操作手册（新会话接手必读）
+
+> 本节把 2026-12-21 环境落地与壳子验收中实际用过的调试方式固化下来。换新会话时先读本节 §6.1 与 §6.2，即可在不重新摸索环境的前提下继续 Linux 开发与验收。所有命令均已在当前 VM 实测；未验证的仅明确标注“待实现阶段验证”。
+
+### 6.1 新会话 60 秒接手清单
+
+1. **看仓库与分支**：`git -C D:\Projects\EcoPaste status -sb && git -C D:\Projects\EcoPaste log --oneline -3`，确认在 `feat/linux-support`（PR #1521），工作区若有未提交改动先读完再动。
+2. **看 VM 状态**：`& "D:\Software\VMware\vmrun.exe" list`；不在列表则启动：
+   `& "D:\Software\VMware\vmrun.exe" start "D:\VMs\EcoPaste-Linux-X11\EcoPaste-Linux-X11.vmx" nogui`。
+   环境被改坏需要回到基线时：先用 `vmrun stop "<vmx>" soft`（或 VMware 窗口关闭客户机）停止 VM，再 `vmrun revertToSnapshot "<vmx>" clean-env`，最后重新 `start ... nogui`（**回滚会丢弃 `clean-env` 之后的全部客户机改动**；revert 命令未在本机实测，执行前先 `vmrun listSnapshots "<vmx>"` 确认快照仍存在）。
+3. **验证 SSH 与桌面会话**（一条命令）：
+   `ssh ecopaste-linux 'hostname; DISPLAY=:0 xdpyinfo | grep dimensions; loginctl list-sessions --no-legend'`
+   期望：`ecopaste-linux`、`1920x1080`、`eco seat0 ...`。连不上见 §6.7。
+4. **确认客户机状态与最新代码**：
+   `ssh ecopaste-linux 'cd ~/EcoPaste && git fetch origin -q && git log --oneline -1 origin/feat/linux-support && git status -sb && task check'`。
+5. **需要人工看界面时**（可选）：在 Windows 打开 VMware Workstation 控制台；或客户机内脱离终端启动 VNC：`ssh ecopaste-linux 'setsid x11vnc -display :0 -localhost -forever >/tmp/x11vnc.log 2>&1 </dev/null &'`，再在 Windows 另开终端 `ssh -L 5900:127.0.0.1:5900 -N ecopaste-linux`，本地 VNC 客户端连 `127.0.0.1:5900`。
+6. **收尾**：提交一律在 Windows 侧完成后 `git push origin feat/linux-support`，再在客户机 `git pull --ff-only`；不把未提交 WIP 留在客户机跨会话。
+
+### 6.2 环境事实速查
+
+| 项 | 值 / 做法 |
+| --- | --- |
+| 主机 VM 控制 | `D:\Software\VMware\vmrun.exe`（实测：`start ... nogui`、`snapshot`、`listSnapshots`、`list`、`getGuestIPAddress`；停止/回滚类命令未实测，操作前先确认快照存在）；VM 当前 headless 运行，无需打开 VMware 窗口 |
+| SSH 别名 | Windows `~/.ssh/config`：`Host ecopaste-linux` → `HostName 192.168.229.50` / `User eco` / `IdentityFile ~/.ssh/ecopaste_linux`（无口令） |
+| 客户机账号 | `eco`（uid/gid `1000`），`sudo` 免密；本机控制台密码 `ecopaste` |
+| 网络 | VMware NAT `192.168.229.0/24`，主机 `192.168.229.1`，网关 `192.168.229.2`，客户机静态 `.50`；apt 源为 USTC HTTP 镜像（`/etc/apt/sources.list.d/ubuntu.sources`） |
+| GUI 会话 | LightDM 自动登录 `xfce`（X11），显示 `:0`，1920×1080；窗口管理器 Xfwm4；Xfce 4.20.4；GTK 4.22.4；电源管理 DPMS/熄屏已关、`xfce4-screensaver`/`light-locker` 已卸载 |
+| GUI 环境变量 | 所有 `xdotool`/`wmctrl`/`xclip`/`scrot`/`xprop`/AT-SPI/运行中的 GUI 程序都必须带：`export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`（缺 DBUS 会导致托盘、AT-SPI、弹窗行为异常） |
+| 工具链位置 | `go` → `/usr/local/go/bin/go`（且有 `/usr/local/bin/go` 软链）；`task`、`nsgo` 在 `~/go/bin` 并软链到 `/usr/local/bin/`（**非交互 SSH 的 PATH 不包含 `~/go/bin`，依赖软链**） |
+| `nsgo doctor` 基线 | Go 1.27.5 ✓；GTK 4 / Pango / Cairo ✓；`linux_x64` build ✓ run ✓（目标矩阵唯一可 run 的 Linux 项） |
+| 托盘宿主 | 当前会话已有 `org.kde.StatusNotifierWatcher`（由 `ayatana-indicator` 在 `xfce4-panel` 会话中提供），接入托盘后可直接验证 SNI 图标 |
+| AT-SPI | `python3-pyatspi` 可用，能枚举 `xfce4-panel`/`xfwm4`/`Thunar` 等应用树（需 DBUS 环境变量）；后续做控件级断言 |
+| 截图/取证 | 客户机截图放 `/tmp`，`scp ecopaste-linux:/tmp/x.png "$env:TEMP\x.png"` 拉到 Windows 后用读图工具查看；本机已归档 3 张壳子截图于 `D:\VMs\EcoPaste-Linux-X11\screenshots\` |
+| 配置来源 | Windows 侧 `D:\VMs\EcoPaste-Linux-X11\seed\{user-data,meta-data}` + `seed.iso`（cloud-init NoCloud，仅首次启动用）；客户机配置改动要同步进本节/文档，避免只存在于 VM 磁盘里 |
+
+### 6.3 代码同步与提交流程（不丢改动）
+
+- **主路径（推荐）**：在 Windows 超级仓库修改 → `git commit` → `git push origin feat/linux-support` → 客户机 `cd ~/EcoPaste && git pull --ff-only`（若客户机有实验改动先 `git checkout -- . && git clean -fd`，`cmd/ecopaste/build/` 在 `.gitignore` 中会保留）。提交信息用 Conventional Commits，Linux 相关工作只进 `feat/linux-support`，同属 PR #1521。
+- **未提交 WIP 临时同步**（仅验证用，不产生提交）：
+  - 单文件：`scp D:\Projects\EcoPaste\path\to\file.go ecopaste-linux:/home/eco/EcoPaste/path/to/file.go`（已验证用于 `cmd/ecopaste/nsgo.yaml`）。
+  - 多文件：先 `git -C D:\Projects\EcoPaste diff --binary > "$env:TEMP\wip.patch"`，`scp` 到客户机后 `git -C ~/EcoPaste apply --whitespace=nowarn /tmp/wip.patch`；验证完 `git checkout -- .` 还原客户机，再以 origin 为准。
+- **不要在客户机 `git push` 到 GitHub**（客户机没有 GitHub 凭据）；推送、PR 编辑统一在 Windows 侧用 `git` / `gh`。
+- 每次推送后同步更新 PR #1521 的 `## 计划与进度` 与 `## 验证`（`gh pr edit 1521 --body-file ...`），并把新的环境/验收事实追加到 §7 实施记录。
+
+### 6.4 构建与自动检查
+
+```bash
+# 均以 eco 用户 ~/EcoPaste 为工作目录
+task check        # nsgo check -target linux_x64 cmd/ecopaste，约 25s
+task build-dev    # nsgo build -id com.ayangweb.eco-paste.dev -output build/dev -target linux_x64 -installers=false cmd/ecopaste
+task verify       # changelog + fmt + vet + test，约 52s，全部测试通过
+go build ./cmd/ecopaste   # 仅编译入口的备用方式；不要 go build ./...（会撞上 macOS/Windows 专属包）
+```
+
+- 开发产物是目录 bundle：`~/EcoPaste/cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/`，可执行文件为同目录下的 `EcoPaste`（17 MB 左右），附带 `com.ayangweb.eco-paste.dev.desktop`、PNG 图标与 `THIRD_PARTY_NOTICES.txt`。
+- **Linux 打包/文件关联坑**：`nsgo.yaml` 的 `file_types` 中，Linux 不认识的扩展名必须显式写 `mime:`，否则 `nsgo build -target linux_x64` 在 `linuxFileTypes()` 直接失败（已为 `.ecopastebak` 写上 `application/x-com.ayangweb.eco-paste.backup`，提交 `15c152fa`）。改 `nsgo.yaml` 或新增文件关联后必须先跑一次 `task build-dev`。
+- 首次 `go` 调用会下载模块缓存；`task verify` 里的 `internal/desktopui` 测试约 12s 为大头，51–53s 属正常波动。
+- 若 `nsgo`/`task` 在非交互 SSH 中提示找不到命令，说明软链丢失：`sudo ln -sf ~/go/bin/nsgo /usr/local/bin/nsgo; sudo ln -sf ~/go/bin/task /usr/local/bin/task`。
+
+### 6.5 GUI 启动、交互、截图、取证标准配方
+
+**① 启动并确认窗口**（后台启动、SSH 立即返回）：
+
+```bash
+ssh ecopaste-linux 'cd ~/EcoPaste && export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus && nohup ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null & sleep 4; pgrep -a EcoPaste; wmctrl -lG'
+```
+
+- 日志：`ssh ecopaste-linux 'tail -40 /tmp/eco.log'`。**已知无害噪音**：`Gtk-WARNING ... Theme parser error: gtk.css ...`（Greybird 主题 CSS 与 GTK 4.22 的兼容告警）、`MESA-EGL: warning: DRI3 error`（VMware SVGA）。排查真实错误用 `grep -v -E "Theme parser error|MESA-EGL" /tmp/eco.log`。
+- 窗口断言：`wmctrl -lG`（含窗口 id、位置、大小、标题）；`xprop -root _NET_ACTIVE_WINDOW`（当前激活窗口 id）；`xdotool search --onlyvisible --name EcoPaste`。
+
+**② 截图并回传读图**：
+
+```powershell
+ssh ecopaste-linux 'export DISPLAY=:0; scrot -o /tmp/shot.png'
+scp ecopaste-linux:/tmp/shot.png "$env:TEMP\shot.png"
+# 然后用读图工具打开 $env:TEMP\shot.png 核对布局/文案/开关状态
+```
+
+**③ 模拟键鼠**（截图坐标基于 1920×1080 全屏）：
+
+```bash
+export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+xdotool mousemove 857 309 click 1       # 例：点击 Settings 的 Appearance tab
+xdotool key --clearmodifiers alt+c      # 键盘/组合键；先确保目标窗口已激活
+wmctrl -ia <window-id>                  # 按 id 激活/聚焦窗口
+xdotool getwindowfocus getwindowname    # 读当前焦点窗口标题
+```
+
+- 已实测：`Settings` 窗口 508×649 位于 `(706,231)`；6 个 tab 坐标约为 General `(789,309)` / Appearance `(857,309)` / Clipboard `(929,309)` / Interaction `(991,309)` / Data `(1058,309)` / About `(1125,309)`；关闭按钮 `(1179,257)`。窗口位置随启动变化时以 `wmctrl -lG` 为准重新计算。
+- 全局快捷键类测试：先起一个可见接收窗口当"前一应用"，如 `(mousepad >/dev/null 2>&1 &) ; sleep 2; wmctrl -a "Untitled 1 - Mousepad"`，记下 `xprop -root _NET_ACTIVE_WINDOW`，再 `xdotool key alt+c`，断言面板/设置窗口行为与焦点是否按预期变化。
+
+**④ 剪贴板读写与清理**：
+
+```bash
+export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+# 写入文本选区（后台 xclip 会 fork 常驻持有选区）
+printf 'ecopaste-clip-probe' | xclip -selection clipboard -i >/dev/null 2>&1
+# 读回（timeout 防止 X 无响应时死等）
+timeout 2 xclip -selection clipboard -o; echo
+# 结束务必清理 xclip，否则残留进程会占住选区，还可能让 SSH 管道不返回
+pkill -x xclip
+```
+
+- 图片剪贴板测试思路（待剪贴板功能落地后验证）：`xclip -selection clipboard -t image/png -i shot.png`。
+- 注意：`xclip -i` 会 fork 后台进程并继承 SSH 会话的文件描述符，**放在复合命令尾部时 ssh 可能不退出**；给它加 `>/dev/null 2>&1` 并在同一条命令末尾 `pkill -x xclip` 可避免挂住。
+
+**⑤ 托盘（StatusNotifier）验证**：
+
+```bash
+export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+busctl --user list --no-legend | grep -i -E 'StatusNotifier|Ayatana'
+# 当前输出包含 org.kde.StatusNotifierWatcher（ayatana-indicator 提供），托盘宿主已就绪
+```
+
+- 接入托盘后：核对应用注册的 SNI bus name（`busctl --user list`）、`org.kde.StatusNotifierItem` 属性与图标，并用 `scrot` 截图核对面板托盘区域图标。
+
+**⑥ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
+
+```bash
+export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+python3 - <<'PY'
+import pyatspi
+d = pyatspi.Registry.getDesktop(0)
+print([a.name for a in d])
+PY
+```
+
+- 已实测能枚举应用；具体控件定位在后续 UI 验收时按需补充，优先用截图 + 坐标点击（简单稳定），AT-SPI 作为文本框/按钮可访问性断言的补充。
+
+**⑦ 收尾与清理**：
+
+```bash
+pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo exited-clean
+pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
+```
+
+- 用 `-x` 精确进程名，**不要用 `pkill -f`**：远程 bash 命令行本身包含匹配文本时会把当前 SSH shell 一起杀掉（实测踩过）。
+- 壳子阶段关闭 `Settings` 窗口后进程仍驻留（`ShutdownOnExplicit`）；验收退出以 `SIGTERM` 后无残留为通过，接入托盘后再补"托盘菜单退出/关闭最后窗口退出"。
+
+### 6.6 后续阶段的验收工具箱映射
+
+| 待验收能力 | 已就绪的验证手段 | 状态 |
+| --- | --- | --- |
+| 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 工具已就绪，属性断言待接入真实面板后补 |
+| 全局快捷键 | `wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言 | 壳子阶段未注册热键；接入后验证 |
+| 剪贴板监听/写回 | `xclip` 写入文本/图片 → 面板历史刷新截图 / 数据库行数校验 | 外壳命令已验证；业务校验待接入 |
+| 粘贴注入 | mousepad 中输入文本并全选复制对照；或 `xclip -o` 校验工具复制结果 | 待实现阶段验证 |
+| 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 面板截图 | watcher 已确认存在；待接入托盘 |
+| 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 待实现 |
+| 备份/导入文件关联 | `nsgo build` 生成 desktop `MimeType` + shared-mime-info XML；启动时传 `.ecopastebak` 路径验证 `OnOpenFiles` | 构建配置已落地；运行验收待实现 |
+| 打包 | 后续 `nsgo build -target linux_x64`（去掉 `-installers=false`）产出 Linux 安装包，再用 `dpkg-deb -I`/`file` 校验 | 待打包阶段 |
+
+### 6.7 常见故障与排查
+
+| 现象 | 原因 / 处理 |
+| --- | --- |
+| `ssh ecopaste-linux` 超时 | `vmrun list` 看 VM 是否运行；运行中则 `vmrun getGuestIPAddress "<vmx>"`；确认 Windows `Get-NetIPAddress -InterfaceAlias "VMware Network Adapter VMnet8"` 为 `192.168.229.1`；刚启动/回滚后等 20–60s 给 LightDM/sshd 起来 |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | 快照回滚/重装后 host key 改变：`ssh-keygen -R 192.168.229.50` 再连 |
+| SSH 提示 `Permission denied` | 确认 Windows `~/.ssh/ecopaste_linux` 存在且 `~/.ssh/config` 的 `IdentityFile` 指向它；客户机公钥在 `/home/eco/.ssh/authorized_keys` |
+| 客户机 IP 不是 `.50` | 检查 `/etc/netplan/50-cloud-init.yaml` 与 `/etc/cloud/cloud.cfg.d/99-disable-network-config.cfg`；`sudo netplan apply`；必要时用 VMware 窗口/控制台登录修复（密码 `ecopaste`） |
+| 分辨率不是 1920×1080 | `DISPLAY=:0 xrandr --output default --mode 1920x1080`；自启文件在 `~/.config/autostart/ecopaste-display.desktop`（`xrandr` 输出名固定为 `default`） |
+| 屏幕被锁/熄屏 | 已卸载 `xfce4-screensaver`/`light-locker` 并关闭 DPMS；从旧快照回滚后核对 `xfconf-query -c xfce4-power-manager -l -v` |
+| SSH 命令卡住不返回 | 多为后台进程持有 SSH 管道：`xclip`、`x11vnc`、未重定向的 GUI 程序。启动时统一 `nohup ... >/tmp/x.log 2>&1 </dev/null &`；xclip 用完 `pkill -x xclip`；`x11vnc` 用 `setsid x11vnc ... >/tmp/x11vnc.log 2>&1 </dev/null &` |
+| `pkill -f` 后 SSH 断掉/命令被杀 | `-f` 匹配整条命令行会命中远程 bash 自身，改用 `pkill -x <comm>` 或 `pgrep -a` 先看 PID 再 `kill` |
+| apt 下载极慢（几百 KB/s） | 已在 USTC HTTP 源；仍是 apt 多连接/镜像侧限速时：`apt-get install --print-uris -qq <pkgs> > /tmp/apt-uris.txt`，用 `curl` 或 Python `urllib` 8 并发按 `urllib.parse.unquote(filename)` 下载到 `/var/cache/apt/archives/`，再跑 `apt-get install -y` 直接吃缓存（实测 24.8 MB 缺包 1.7s 下完、整体安装由 10+ 分钟缩到数十秒）。不要切 HTTPS 源：apt 的 https method 在 NAT 环境实测明显更慢 |
+| `task build-dev` 报 `file_types ... needs mime` | 见 §6.4：给 `cmd/ecopaste/nsgo.yaml` 的未知扩展名加 `mime:` |
+| 启动报 GTK CSS 警告 | 无害；来自 Greybird 主题，壳子渲染正常。若要静默可改主题（记录后统一处理） |
+| 需要重启客户机 | 本环境不通过工具执行关机/重启；必要时在客户机内 `sudo reboot` 并说明目的；优先用快照回滚。VM 开关仅用 `vmrun`（不要动 Windows 主机电源） |
+
+### 6.8 安全与维护边界
+
+- 客户机密码 `ecopaste` 与 SSH 私钥仅用于本地测试 VM，不进入仓库或日志；不要把 GitHub token/凭据放进客户机。
+- 全局规则、平台规则与提交规范仍以 `AGENTS.md` 与 `docs/platforms/linux.md` 为准；改动客户机环境（如换镜像源、升级桌面组件）后必须回写 §5/§6/§7。
+- `clean-env` 快照是唯一基线：进行大范围系统升级或更换桌面环境前先打 `pre-*` 快照，升级验证通过后再更新基线快照；D: 盘需预留足够空间（当前快照含 8 GB 内存文件）。
+- 已知待清理项：`seed.iso` 仍挂在 `sata0:1`（桌面有 `cidata` 图标），下次关机状态下从 `.vmx` 删除 `sata0:1.*` 三行即可；不要删除客户机 `/var/lib/cloud`。
+
+## 7. 实施记录
 
 - **2026-12-21**：确认 Windows 支持已合并（`bc42e062 feat(windows): add Windows platform support (#1497)`）；从最新 `master` 创建 `feat/linux-support` 并建立 Linux 专属跟踪 PR；启用 `HypervisorPlatform` 并重启生效；VMware Workstation 26.5.0 已安装于 `D:\Software\VMware`；开始下载并校验 Xubuntu 26.04.1 ISO。后续环境搭建与验收结果在本节续记。
 - **2026-12-21（环境落地）**：检查确认 Xubuntu 桌面 ISO 不含 autoinstall/preseed，改用 **Ubuntu 26.04.1 server cloud image VMDK + cloud-init NoCloud seed ISO** 无界面安装：cloudimg 由 streamOptimized 转换为 monolithicSparse 并用 `vmware-vdiskmanager -x 80GB` 扩容到 80 GB，首次启动由 cloud-init 完成 `growpart`/`resize_rootfs`（根分区 77 GB 可用）、创建 `eco` 用户与 SSH 公钥、设置主机名 `ecopaste-linux`。NAT 网段 `192.168.229.0/24`，客户机配置静态地址 `192.168.229.50`。`apt` 使用 USTC HTTP 镜像安装 `xubuntu-core` 与测试工具，GTK 4.22.4、Xfce 4.20.4、LightDM 1.32 就绪；移除 `xfce4-screensaver`，配置 LightDM 自动登录 `xfce` 会话，显示固定 1920×1080，关闭 DPMS/熄屏。工具链 Go 1.27.5（官方校验和一致）、Task 3.55.0、nsgo CLI v0.7.0 安装在客户机，`~/EcoPaste` 克隆 `feat/linux-support`；Windows `~/.ssh/config` 增加 `ecopaste-linux` 别名。
@@ -171,8 +348,9 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
   - 真机式桌面验收通过：在 Xfce X11 会话（1920×1080）启动应用，`wmctrl -lG` 出现 `Settings` 窗口（508×649，居中）；`xdotool` 点击 General/Appearance/Clipboard/Data tab 后截图核对布局与共享壳一致，显示只读占位提示 “Preview mode. Editing is not available in this build.”、开关与下拉可用（不落库）、数据页按钮禁用；`pkill -TERM` 后进程干净退出；NSGo 开发身份数据目录 `~/.local/share/com.ayangweb.eco-paste.dev` 自动创建。
   - 已知现象（不阻塞壳子验收）：① 关闭 Settings 窗口后进程仍存活（`run.go` 对 Windows/Linux 统一 `ShutdownOnExplicit`，Linux 尚无托盘入口），验收用 `SIGTERM` 退出，接入托盘/菜单后补齐显式退出；② 启动日志有 Greybird 主题的 GTK CSS 解析告警与 VMware `MESA-EGL DRI3` 提示，界面渲染正常，后续统一主题时清理；③ `seed.iso`（`cidata`）仍作为光驱挂载，桌面显示 cidata 图标，下次关机后可从 `.vmx` 移除 `sata0:1`。
   - 快照：`clean-env`（VMware 挂起态快照，含磁盘增量 `-000001.vmdk` 与 8 GB `.vmem`）；回滚即可回到壳子验收通过的初始环境。
+- **2026-12-21（调试方式固化）**：复核并实测客户机调试链路：`loginctl` 会话类型 `x11`；`nsgo doctor` 显示 Go 1.27.5、GTK4/Pango/Cairo 正常、`linux_x64` run ✓；StatusNotifier 宿主 `org.kde.StatusNotifierWatcher`（ayatana-indicator）在线；AT-SPI 可枚举桌面应用；`xclip`/`xdotool`/`wmctrl`/`scrot`/`xprop`/`mousepad`/`x11vnc` 可用；验证 mousepad 聚焦与 `_NET_ACTIVE_WINDOW` 变化、xclip 写读与常驻进程清理。将 60 秒接手清单、环境事实、代码同步、构建检查、GUI 操作/截图/剪贴板/托盘/AT-SPI 标准配方、后续验收工具箱映射与故障排查整理为第 6 节，供后续任何新会话直接复用。
 
-## 7. 风险与维护
+## 8. 风险与维护
 
 - Host VBS（WHP）模式下 VM 无嵌套虚拟化、性能略降；不关闭 VBS。
 - 快照控制：已完成 `clean-env`；后续大改前追加 `pre-*` 快照，保留 2–3 个即可（当前快照含 8 GB 内存映像，注意 D: 盘余量）。
@@ -182,7 +360,7 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
 - Wayland 下窗口定位/前台应用不可用属于支持矩阵问题，在实现阶段明确降级。
 - 虚拟机剪贴板/分辨率与真机存在差异，发布前做物理机抽查。
 
-## 8. 参考来源
+## 9. 参考来源
 
 - NSGo v0.7.0：`docs/public/en/getting-started.md`（运行时要求）、`docs/architecture/linux-compositors.md`（合成器能力矩阵）— <https://github.com/nsgo-dev/nsgo/tree/v0.7.0>
 - Ubuntu 24.04 `libgtk-4-1` 4.14.2 — <https://packages.ubuntu.com/noble/amd64/libgtk-4-1>

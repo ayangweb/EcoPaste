@@ -41,6 +41,7 @@
 - 任务入口：`task help`；只编译入口可用 `go build ./cmd/ecopaste`（Linux 下 `go build ./...` 会包含 macOS/Windows 专属包并失败）；NSGo 检查：`task check`（等价 `nsgo check -target linux_x64 cmd/ecopaste`）；开发构建：`task build-dev`（`-target linux_x64 -installers=false`）。
 - 自动检查：`task verify`（`vet`/`test` 经 `scripts/pkglist` 仅检查当前平台可构建的包）；共享 UI 测试在 Windows 本机以 headless / `nsgotest` 覆盖，Linux 目标以 `nsgo check` 验证可构建。
 - 手工验收（壳子阶段）：已于 2026-12-21 在 Windows 主机上的 VMware Workstation 虚拟机 Xubuntu 26.04.1 LTS（Xfce 4.20 / X11 / GTK 4.22.4，1920×1080）完成首次验收：`Settings` 窗口 508×649 居中显示，General/Appearance/Clipboard/Data 六个 tab 可点击切换，布局与共享壳一致，显示只读占位提示、写操作与数据页按钮禁用，`SIGTERM` 后进程干净退出。接入方式、日常命令与验收记录见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
+- AI 调试与验收配方（新会话 60 秒接手清单、SSH 别名与环境变量、代码同步、构建产物路径、启动/截图/`xdotool`/`xclip`/托盘/AT-SPI 标准命令、故障排查）统一维护在 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md) 第 6 节；每次在客户机做验收前按该节执行并回写结果，不要依赖会话记忆。
 - 已知壳子阶段限制：关闭 Settings 窗口后进程仍驻留（共享 `run.go` 使用 `desktop.ShutdownOnExplicit`，Linux 尚未接入托盘/菜单入口）；在接入托盘或改为最后窗口关闭即退出前，手工验收以 `pkill -TERM` 结束进程，不视为最终退出行为。
 - 不得以交叉编译通过代替 Linux 桌面手工验收。
 
