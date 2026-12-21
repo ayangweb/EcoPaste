@@ -390,6 +390,14 @@ busctl --user call "$N" /StatusNotifierItem org.kde.StatusNotifierItem Activate 
 - 视觉确认：`Alt+C` 打开面板，截图应看到文本行为 Mousepad 图标、文件行为文本文件图标；归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-icons-panel.png`。收尾 `pkill -x EcoPaste`、`pkill -x mousepad`、`pkill -x thunar` 并清理 `/tmp/eco-icon-*`。
 - 单测：`go test ./internal/desktopapp`（Linux）覆盖图标索引尺寸选择（含 `@2`）、desktop entry 的 id/StartupWMClass/Exec/绝对路径 Icon 匹配、文件 MIME/图标名回退、应用与文件缓存去重、历史列表/预览的图标接入。
 
+**⑥-7 HTML/RTF 富文本剪贴板验收（2026-12-22 已执行）**：
+
+- 多 target 外部 owner：不要用 `xclip -selection clipboard -t text/html -i` 模拟，它只提供 `text/html` 单个 target 且前台常驻，GDK 读不到纯文本会导致捕获跳过。用临时 xgb 小程序创建 1×1 窗口持有 `CLIPBOARD`，响应 `TARGETS` 并同时提供 `UTF8_STRING`/`text/plain;charset=utf-8` 与 `text/html` 或 `text/rtf`（源码/二进制不入库，验收后删除）；切换内容前先结束上一 owner。
+- 隔离启动与捕获：`ECOPASTE_HOME=/tmp/eco-rich-home ECOPASTE_SHOW_ON_LAUNCH=1` 后台启动开发构建。先由 owner 写入 HTML `<p><b>RichCapture</b> one</p>` + 纯文本 `RichCapture one`，再写入 RTF `{\rtf1\ansi{\b RichRTF} two}` + 纯文本 `RichRTF two`，每次约 1.5s 后查 `/tmp/eco-rich-home/dev/db/clipboard.db`：应有 2 条 `kind='text'`，`sub_kind` 分别为 `html`/`rtf`，`content` 原样、`search_text` 为纯文本；`Alt+C` 面板两行显示 HTML/RTF 徽标，`Space` 预览显示 “Text Preview”。截图归档 `linux-rich-clipboard.png`。
+- HTML 写回（`Ctrl+C`）：先确认外部 owner 已退出（`pgrep -a richowner` 为空，否则 `xclip` 会读到外部旧选区）；聚焦 Mousepad 后 `xdotool key --clearmodifiers alt+c` 呼出面板，点击 HTML 行中心（面板在右下时约 `(1250,700)`）让列表获得输入焦点，再 `xdotool key --clearmodifiers ctrl+c`；`timeout 2 xclip -selection clipboard -o -t TARGETS` 应含 `text/html`/`UTF8_STRING`/`text/plain;charset=utf-8`/`STRING`/`text/plain`，`-t text/html` 读回原始 HTML、纯文本 `-o` 读回 `RichCapture one`；库条数仍为 2。
+- RTF 写回与纯文本回退粘贴：同一面板点击 RTF 行（面板在右下时约 `(1250,632)`）后 `Return`；Mousepad 应自动获焦并粘贴纯文本 `RichRTF two`，`Ctrl+S` 保存后 `cat` 目标文件核对；剪贴板 `TARGETS` 应含 `text/rtf`，`-t text/rtf` 读回原始 RTF、纯文本读回 `RichRTF two`；库条数仍为 2。`xclip -o -t TARGETS` 一律加 `timeout`；用 `wmctrl -a "Clipboard history"` 激活后直接发键可能未进入列表键盘焦点，优先用 Mousepad 中 `Alt+C` 打开并点击目标行。
+- 单测：客户机 `go test ./internal/native/linux ./internal/desktopapp`、`task verify`、`task check`、`task build-dev`；GUI 往返集成测试需显式开启：`DISPLAY=:0 XAUTHORITY=/home/eco/.Xauthority ECOPASTE_X11_TESTS=1 go test -count=1 -v -run "TestRichClipboardRoundTrip|TestNormalizeRichText|TestSelectRichTarget" ./internal/native/linux`（会覆盖 CLIPBOARD）。收尾用精确 PID 或 `pkill -x EcoPaste` / `pkill -x mousepad`，清理 `/tmp/eco-rich-home`、临时 owner 源码/二进制与截图。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -420,6 +428,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 已验收（面板 420×560、`SKIP_PAGER/SKIP_TASKBAR/ABOVE/FOCUSED`、Xfce 任务栏无页签） |
 | 全局快捷键 | `wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复 | 已验收（X11 XGrabKey，`Alt+C`/`Alt+X`，录制暂停/恢复） |
 | 剪贴板监听/写回 | `xclip` 写入文本/图片或 Thunar 复制文件 → Python 查 `clipboard.db` + 面板截图；面板 `Ctrl+C` 后 `xclip -o` / `-target image/png` 或 Thunar 粘贴核对 | 已接入并验收（2026-12-21） |
+| 富文本剪贴板（HTML/RTF） | 临时多 target X11 owner 同时写纯文本 + `text/html` 或 `text/rtf` → 查 DB `sub_kind`/`content`、面板徽标与 Space 预览；`Alt+C` 打开后点击行，`Ctrl+C` 验证 `TARGETS`/`text/html`，`Return` 粘贴 Mousepad 验证纯文本回退与 `TARGETS`/`text/rtf` | 已接入并验收（2026-12-22，X11 多 target，HTML/RTF 捕获与写回、纯文本回退、自捕获抑制均通过，截图 `linux-rich-clipboard.png`） |
 | 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21，X11/XTEST） |
 | 拖拽导出 | Linux `DragFiles` 经共享 `drag.go` 暂存文本/图片并透传文件；`Alt+C` 打开面板后按坐标拖到 Thunar，核对目标目录文件内容与面板是否隐藏/取消保持 | 已接入并验收（2026-12-21，文本/图片/文件，取消拖拽保持打开） |
 | 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 截图；左键慢按打开应用菜单/Home 定位首项；D-Bus `Activate` 触发主激活 | 已验收（2026-12-21；Xfce Indicator Plugin，图标需 hicolor 分尺寸） |
@@ -449,6 +458,9 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 启动报 GTK CSS 警告 | 无害；来自 Greybird 主题，壳子渲染正常。若要静默可改主题（记录后统一处理） |
 | 打开含图片条目的历史面板即 SIGABRT，日志出现 glycin `thread_guard.rs` `Value accessed from different thread than where it was created` | Ubuntu 26.04 glycin 2.1.5 与 NSGo 0.7.0 的线程约束冲突；Linux 启动入口已在未显式设置环境变量时写入 `NSGO_GLYCIN=0` 走 Go 解码器（图片行/复制已验收）；排查时可显式 `NSGO_GLYCIN=0` 启动确认 |
 | `xclip -i` 后历史面板没捕获或捕获为空 | 不要用 `xclip -loops 1`（只服务一次请求就退出，GDK 后续读不到）；用 `setsid sh -c "printf ... \| xclip -selection clipboard -i" </dev/null >/dev/null 2>&1 &` 常驻持有选区 |
+| 用 `xclip -t text/html -i` 模拟富文本没被捕获 | `xclip` 只提供 `text/html` 单个 target 且前台常驻，GDK 普通文本为空导致捕获跳过；用同时提供纯文本与富文本 target 的外部 owner（见 §6.5 ⑥-7）或真实应用 |
+| 富文本写回后 `xclip` 仍读到旧内容 | 测试用外部 owner 未退出仍持有 `CLIPBOARD`，或面板未真正获得键盘焦点；先结束 owner，再用 Mousepad 中 `Alt+C` 呼出面板并点击行（蓝色高亮）后验证 |
+| 面板已是 active 但 `xdotool ctrl+c`/`Return` 无反应 | `wmctrl -a` 只改窗口管理器 active 窗口，键盘焦点可能未进入列表；用 `Alt+C` 从目标应用呼出或 `xdotool mousemove ... click 1` 点击目标行后再发键 |
 | 复制图片后库里 `use_count` 异常增加 | 旧实现在自写入抑制里比较 PNG 原始字节，GDK 读回会重新编码；已改为比较解码后的 RGBA 像素摘要，`linux_clipboard_test.go` 覆盖 |
 | 需要重启客户机 | 本环境不通过工具执行关机/重启；必要时在客户机内 `sudo reboot` 并说明目的；优先用快照回滚。VM 开关仅用 `vmrun`（不要动 Windows 主机电源） |
 | 顶栏托盘显示错误蓝底白块/红叉缺图标 | SNI 只发布 IconName，需安装 `~/.local/share/icons/hicolor/{22,24,32,48,64}x*/apps/com.ayangweb.eco-paste.dev.png`（见 §5.2），并在顶栏启用 `plugin-19=indicator`；只装 256px 图标会缩放错误 |
@@ -513,9 +525,17 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - CI：推送 `e8edca51`/`b78dbba7` 后 `check.yml` 在 PR #1521 的 GitHub Actions 运行 [`50826360837`](https://github.com/ayangweb/EcoPaste/actions/runs/50826360837) 通过（macOS/Windows/Linux 三端均成功）。
   - 已知限制：仅索引 PNG（SVG-only 图标回退通用 PNG 或留空）；desktop 匹配为启发式，Flatpak/Snap 等 wrapper 若 desktop 无 `StartupWMClass` 且 `Exec` 基名不匹配时可能只显示通用图标；不跟踪图标主题热更新（图标索引在进程内惰性构建一次，数据根迁移只清空应用/文件缓存并 rebase store，不重建系统图标索引）。
 
+- **2026-12-22（HTML/RTF 富文本剪贴板：X11 多 target 读写与纯文本回退）**：
+  - 背景：NSGo v0.7.0 `internal/platform/linux` 只启用 `ClipboardFiles`，未设置 `ClipboardItems`，`core.ReadClipboardItems/WriteClipboardItems` 受门控，GDK 路径只能读写纯文本/图片/文件；新增纯 Go `xgb` 的 `internal/native/linux/richclipboard.go`（无 CGO、无新依赖）。
+  - 实现：`RichClipboard` 在独立 X 连接创建 1×1 InputOutput 窗口并 `SetSelectionOwner` 持有 `CLIPBOARD`，`serve` 每 2ms 轮询事件响应 `SelectionRequest`，按内容提供 `TARGETS`、`text/html`、`text/rtf`、`UTF8_STRING`、`text/plain;charset=utf-8`、`STRING`、`text/plain`，`Close` 释放窗口/连接并等待 goroutine 退出；`ReadRichClipboard` 查询 owner 与 `TARGETS`，按候选顺序优先 `text/html`/`text/html;charset=utf-8`，否则 `text/rtf`/`application/rtf`，单次上限 16 MiB、超时 600ms，去 BOM/尾部 NUL，无目标/失败返回空；`WriteRichClipboard` 返回新 writer。
+  - 接入：`linux_clipboard.go` 的 `readSnapshot` 在 GDK 结果无文件/图片且文本非空时补读富文本；`Write` 对 `HTML`/`RTF` 走 `writeRich`（创建新 writer 后再关闭旧 writer，失败且存在纯文本时回退 GDK 纯文本并记 Warn），成功后 `markSelf(Text)` 抑制自捕获；`stop` 关闭 writer。
+  - 测试与自动检查：新增 `richclipboard_test.go` 覆盖 `normalizeRichText`、候选 target 选择与需 `ECOPASTE_X11_TESTS=1` 的 X11 往返集成测试；客户机 `go test ./internal/native/linux ./internal/desktopapp`、X11 往返测试、`task verify`、`task check`、`task build-dev`（23.0 MB）与 Windows `task verify` 全过。
+  - 真机验收（2026-12-22，`ECOPASTE_HOME=/tmp/eco-rich-home`）：临时 xgb 多 target owner 复制 HTML/RTF 与纯文本，SQLite 2 条 `sub_kind` 为 `html`/`rtf`、内容原样；面板显示 HTML/RTF 徽标，Space 预览正常；HTML 行 `Ctrl+C` 后 `TARGETS` 含 `text/html` + 纯文本 targets，`xclip -o -t text/html` 原样读回；RTF 行 `Return` 粘贴 Mousepad 得到纯文本 `RichRTF two`，`TARGETS` 含 `text/rtf` 且原样读回；两次写回后条数保持 2；截图归档 `linux-rich-clipboard.png`；配方见 §6.5 ⑥-7。
+  - 已知限制：X11 only（Wayland 未验证）；仅支持单次一种富文本（读取 HTML 优先于 RTF），原样存取不作 CF_HTML 解析；读取 16 MiB 上限/600ms 超时；拖拽文本仍回退纯文本。
+
 ## 8. 风险与维护
 
-- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。
+- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。富文本仅支持 X11 `CLIPBOARD` 多 target、单次 16 MiB/600ms 且不作 CF_HTML 解析，Wayland 剪贴板需随支持矩阵另行实现。
 - Host VBS（WHP）模式下 VM 无嵌套虚拟化、性能略降；不关闭 VBS。
 - 快照控制：已完成 `clean-env`；后续大改前追加 `pre-*` 快照，保留 2–3 个即可（当前快照含 8 GB 内存映像，注意 D: 盘余量）。
 - seed ISO 仅在首次启动作为 cloud-init NoCloud 种子使用；确认系统稳定后可在关机状态下从 `.vmx` 移除 `sata0:1`（按当前记录尚未移除），不要删除 `/var/lib/cloud` 历史目录以免 cloud-init 误判首次启动。

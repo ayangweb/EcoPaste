@@ -280,7 +280,7 @@
 | N-09 | Windows 管理员启动 | `admin.rs` | 保留参考 | UAC |
 | N-10 | Windows 菜单窗 | `menu/context_window.rs`、`pages/ContextMenu` | 保留参考 | 避免菜单抢焦点 |
 | N-11 | Windows 构建/发布 | `.github/workflows/*` Windows job | 保留参考 | 平台适配阶段重写 |
-| N-12 | Linux 支持 | `feat/linux-support`（PR #1521）：Go + NSGo GTK4 原生 UI，`internal/desktopapp/linux*.go`、`internal/native/linux`、共享 `internal/desktopui` | 进行中：X11 剪贴板/粘贴/托盘/快捷键/菜单/拖拽/诊断更新/备份数据根/打包发布/来源应用与文件图标已接入并真机验收；Wayland、富文本待补 | 完成剩余缺口与真机验收后在 PR #1521 内合并；见 `docs/platforms/linux.md` |
+| N-12 | Linux 支持 | `feat/linux-support`（PR #1521）：Go + NSGo GTK4 原生 UI，`internal/desktopapp/linux*.go`、`internal/native/linux`、共享 `internal/desktopui` | 进行中：X11 剪贴板/粘贴/托盘/快捷键/菜单/拖拽/诊断更新/备份数据根/打包发布/来源应用与文件图标/X11 HTML/RTF 富文本已接入并真机验收；Wayland 待补 | 完成剩余缺口与真机验收后在 PR #1521 内合并；见 `docs/platforms/linux.md` |
 
 ## 11. 性能与资源生命周期复核（2026-11-21）
 
