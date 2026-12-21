@@ -142,13 +142,33 @@ func TestClipboardSelectAppliesCaptureAndHistoryLimits(t *testing.T) {
 		}
 	}
 	var app *nsgotest.App
+	refreshed := make(chan struct{}, 1)
 	model := Model{Settings: settingsModel, Version: "2.0.0"}
-	model.Post = func(fn func()) { app.Post(fn) }
+	model.Post = func(fn func()) {
+		app.Post(func() {
+			fn()
+			select {
+			case refreshed <- struct{}{}:
+			default:
+			}
+		})
+	}
 	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return SettingsWindow(model)(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
 
 	app.Press("id:settings-tab-clipboard")
+	// Switching to the clipboard tab reloads settings off the UI goroutine and
+	// replaces the page values; wait for that to land before opening a select,
+	// otherwise the rebuild can close an already-open picker.
+	app.WaitUntil(2*time.Second, func() bool {
+		select {
+		case <-refreshed:
+			return true
+		default:
+			return false
+		}
+	})
 	app.Press("id:settings-capture-maxTextMb")
 	app.WaitFor("id:settings-capture-maxTextMb-6", 2*time.Second)
 	app.Press("id:settings-capture-maxTextMb-6")

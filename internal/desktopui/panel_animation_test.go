@@ -286,6 +286,9 @@ func startTwoWindowPanel(t *testing.T, env core.Environment, history *fakeHistor
 	if fadeOut == nil {
 		t.Fatal("ClipboardPanelWindows returned no fadeOut")
 	}
+	// Fade-in waits for the first history page; wait for the row so the fade
+	// has started before tests advance the clock.
+	app.WaitUntil(2*time.Second, func() bool { return len(app.Query("id:history-row-one")) == 1 })
 	return app, fadeOut
 }
 
