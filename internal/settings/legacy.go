@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 )
 
 // LegacyMigration reports what MigrateLegacyFile changed.
@@ -63,7 +63,7 @@ func MigrateLegacyFile(path string) (LegacyMigration, error) {
 	if err != nil {
 		return result, fmt.Errorf("encode migrated settings: %w", err)
 	}
-	if err := renameio.WriteFile(path, encoded, 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, encoded, 0o644); err != nil {
 		return result, fmt.Errorf("write migrated settings: %w", err)
 	}
 	result.Migrated = true

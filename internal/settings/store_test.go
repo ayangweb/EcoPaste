@@ -56,6 +56,28 @@ func TestUpdateAcceptsAutoLanguage(t *testing.T) {
 	}
 }
 
+func TestUpdateUnchangedSkipsNotification(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes, stop := store.Changes()
+	defer stop()
+	previous := store.Snapshot()
+	next, err := store.Update(map[string]any{"appearance": map[string]any{"language": "auto"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next != previous || store.Snapshot() != previous {
+		t.Fatalf("settings changed on a no-op patch: %+v", next)
+	}
+	select {
+	case <-changes:
+		t.Fatal("no-op update notified subscribers")
+	case <-time.After(20 * time.Millisecond):
+	}
+}
+
 func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FileName)
 	if err := os.WriteFile(path, []byte(`{"general":{"autoStart":true}}`), 0o644); err != nil {

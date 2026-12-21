@@ -1,9 +1,8 @@
 package app
 
 import (
+	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -160,49 +159,16 @@ var settingsPaths = map[string][]string{
 }
 
 func encodeRetention(r settings.Retention) string {
-	if r.Unit == settings.RetentionForever || r.Value == 0 {
-		return "forever"
-	}
-	unit := "d"
-	switch r.Unit {
-	case settings.RetentionHours:
-		unit = "h"
-	case settings.RetentionWeeks:
-		unit = "w"
-	case settings.RetentionMonths:
-		unit = "mo"
-	}
-	return strconv.FormatUint(uint64(r.Value), 10) + unit
+	return settings.FormatRetention(r)
 }
 
 func decodeRetention(text string) (settings.Retention, error) {
-	if text == "forever" {
-		return settings.Retention{Unit: settings.RetentionForever}, nil
-	}
-	if strings.HasSuffix(text, "mo") {
-		value, err := strconv.ParseUint(strings.TrimSuffix(text, "mo"), 10, 32)
-		if err != nil {
-			return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetention), text)
-		}
-		return settings.Retention{Value: uint32(value), Unit: settings.RetentionMonths}, nil
-	}
-	if len(text) < 2 {
-		return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetention), text)
-	}
-	value, err := strconv.ParseUint(text[:len(text)-1], 10, 32)
+	retention, err := settings.ParseRetention(text)
 	if err != nil {
+		if errors.Is(err, settings.ErrInvalidRetentionUnit) {
+			return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetentionUnit), text)
+		}
 		return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetention), text)
 	}
-	var unit settings.RetentionUnit
-	switch text[len(text)-1:] {
-	case "h":
-		unit = settings.RetentionHours
-	case "d":
-		unit = settings.RetentionDays
-	case "w":
-		unit = settings.RetentionWeeks
-	default:
-		return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetentionUnit), text)
-	}
-	return settings.Retention{Value: uint32(value), Unit: unit}, nil
+	return retention, nil
 }

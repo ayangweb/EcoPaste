@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/zeebo/blake3"
 	"golang.org/x/image/draw"
@@ -64,13 +64,13 @@ func (s *ImageStore) StorePNG(pngBytes []byte) (StoredImage, error) {
 	digest := imageDigest(pngBytes)
 	name := digest + ".png"
 	path := s.OriginPath(name)
+	width, height := PNGDimensions(pngBytes)
 	if err := writeIfMissing(path, pngBytes); err != nil {
 		return StoredImage{}, fmt.Errorf("store image: %w", err)
 	}
-	if err := s.writeThumbnail(name, pngBytes); err != nil {
+	if err := s.writeThumbnail(name, pngBytes, width, height); err != nil {
 		return StoredImage{}, err
 	}
-	width, height := PNGDimensions(pngBytes)
 	return StoredImage{
 		FileName: name,
 		Digest:   digest,
@@ -98,8 +98,10 @@ func (s *ImageStore) ThumbPath(fileName string) string {
 // Remove deletes an image's original and thumbnail, ignoring missing
 // files.
 func (s *ImageStore) Remove(fileName string) error {
+	root := s.rootDir()
+	shard := shardName(fileName)
 	for _, dir := range []string{"origin", "thumbnails"} {
-		if err := os.Remove(filepath.Join(s.rootDir(), dir, shardName(fileName), fileName)); err != nil && !os.IsNotExist(err) {
+		if err := os.Remove(filepath.Join(root, dir, shard, fileName)); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("remove image: %w", err)
 		}
 	}
@@ -109,9 +111,11 @@ func (s *ImageStore) Remove(fileName string) error {
 // FileSize returns the combined size of an image's original and thumbnail
 // files. Missing files count as zero.
 func (s *ImageStore) FileSize(fileName string) (int64, error) {
+	root := s.rootDir()
+	shard := shardName(fileName)
 	var total int64
-	for _, path := range []string{s.OriginPath(fileName), s.ThumbPath(fileName)} {
-		info, err := os.Stat(path)
+	for _, dir := range []string{"origin", "thumbnails"} {
+		info, err := os.Stat(filepath.Join(root, dir, shard, fileName))
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -126,13 +130,14 @@ func (s *ImageStore) FileSize(fileName string) (int64, error) {
 // Usage returns the total size of the clipboard image files, originals and
 // thumbnails, under the store.
 func (s *ImageStore) Usage(ctx context.Context) (int64, error) {
+	root := s.rootDir()
 	var total int64
 	for _, dir := range []string{"origin", "thumbnails"} {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		root := filepath.Join(s.rootDir(), dir)
-		shards, err := os.ReadDir(root)
+		dirRoot := filepath.Join(root, dir)
+		shards, err := os.ReadDir(dirRoot)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -143,7 +148,7 @@ func (s *ImageStore) Usage(ctx context.Context) (int64, error) {
 			if !shard.IsDir() {
 				continue
 			}
-			entries, err := os.ReadDir(filepath.Join(root, shard.Name()))
+			entries, err := os.ReadDir(filepath.Join(dirRoot, shard.Name()))
 			if err != nil {
 				return 0, fmt.Errorf("list image shard: %w", err)
 			}
@@ -180,6 +185,7 @@ func (s *ImageStore) RemoveUnreferencedBefore(ctx context.Context, referenced ma
 }
 
 func (s *ImageStore) removeUnreferenced(ctx context.Context, referenced map[string]struct{}, cutoff time.Time) (int, int64, error) {
+	root := s.rootDir()
 	var (
 		files int
 		bytes int64
@@ -188,8 +194,8 @@ func (s *ImageStore) removeUnreferenced(ctx context.Context, referenced map[stri
 		if err := ctx.Err(); err != nil {
 			return files, bytes, err
 		}
-		root := filepath.Join(s.rootDir(), dir)
-		entries, err := os.ReadDir(root)
+		dirRoot := filepath.Join(root, dir)
+		entries, err := os.ReadDir(dirRoot)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
@@ -203,7 +209,7 @@ func (s *ImageStore) removeUnreferenced(ctx context.Context, referenced map[stri
 			if err := ctx.Err(); err != nil {
 				return files, bytes, err
 			}
-			shardPath := filepath.Join(root, shard.Name())
+			shardPath := filepath.Join(dirRoot, shard.Name())
 			names, err := os.ReadDir(shardPath)
 			if err != nil {
 				return files, bytes, fmt.Errorf("list image shard: %w", err)
@@ -250,18 +256,18 @@ func shardName(fileName string) string {
 	return fileName
 }
 
-func (s *ImageStore) writeThumbnail(fileName string, data []byte) error {
+func (s *ImageStore) writeThumbnail(fileName string, data []byte, width, height int) error {
 	path := s.ThumbPath(fileName)
 	if _, err := os.Stat(path); err == nil {
 		return nil
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("read thumbnail: %w", err)
 	}
-	thumb, err := thumbnailPNG(data)
+	thumb, err := thumbnailPNG(data, width, height)
 	if err != nil {
 		return err
 	}
-	if err := writeIfMissing(path, thumb); err != nil {
+	if err := writeNewFile(path, thumb); err != nil {
 		return fmt.Errorf("store thumbnail: %w", err)
 	}
 	return nil
@@ -273,19 +279,28 @@ func writeIfMissing(path string, data []byte) error {
 	} else if !os.IsNotExist(err) {
 		return err
 	}
+	return writeNewFile(path, data)
+}
+
+func writeNewFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return renameio.WriteFile(path, data, 0o644)
+	return atomicfile.WriteFileNew(path, data, 0o644)
 }
 
-func thumbnailPNG(data []byte) ([]byte, error) {
+func thumbnailPNG(data []byte, width, height int) ([]byte, error) {
+	// Small images reuse the original bytes; checking the header first avoids
+	// a full pixel decode just to learn their dimensions.
+	if width > 0 && height > 0 && width <= ThumbnailMaxEdge && height <= ThumbnailMaxEdge {
+		return data, nil
+	}
 	source, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("decode image for thumbnail: %w", err)
 	}
 	bounds := source.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
+	width, height = bounds.Dx(), bounds.Dy()
 	if width <= ThumbnailMaxEdge && height <= ThumbnailMaxEdge {
 		return data, nil
 	}
@@ -311,7 +326,6 @@ func PNGDimensions(data []byte) (width, height int) {
 }
 
 func imageDigest(data []byte) string {
-	hasher := blake3.New()
-	_, _ = hasher.Write(data)
-	return hex.EncodeToString(hasher.Sum(nil))
+	digest := blake3.Sum256(data)
+	return hex.EncodeToString(digest[:])
 }

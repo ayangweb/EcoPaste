@@ -2,6 +2,20 @@ package shortcut
 
 import "testing"
 
+func TestNSGoKeyNormalizesStoredNames(t *testing.T) {
+	for input, want := range map[string]string{
+		"Alt+C":                 "alt+c",
+		" control + shift + k ": "control+shift+k",
+		"Alt+ArrowUp":           "alt+up",
+		"Esc":                   "escape",
+		"":                      "",
+	} {
+		if got := NSGoKey(input); got != want {
+			t.Errorf("NSGoKey(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestRecordingShowsModifiersBeforeKey(t *testing.T) {
 	var recording Recording
 	recording.UpdateModifiers([]string{"command"})

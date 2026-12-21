@@ -11,9 +11,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
-	"github.com/google/renameio/v2"
 	"github.com/zeebo/blake3"
 )
 
@@ -116,27 +116,11 @@ func SaveSound(ctx context.Context, resources string, data []byte) (string, erro
 	if err := os.MkdirAll(filepath.Join(resources, SoundDirectory), 0o700); err != nil {
 		return "", fmt.Errorf("create sounds directory: %w", err)
 	}
-	root, err := os.OpenRoot(resources)
-	if err != nil {
-		return "", fmt.Errorf("open resources: %w", err)
-	}
-	defer root.Close()
-	hash := soundDigest(data)
-	file, err := renameio.NewPendingFile(filepath.Join(SoundDirectory, hash), renameio.WithRoot(root), renameio.WithPermissions(0o600))
-	if err != nil {
-		return "", fmt.Errorf("create temporary sound: %w", err)
-	}
-	defer file.Cleanup()
-	if _, err := file.Write(data); err != nil {
-		return "", fmt.Errorf("write sound: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	if err := file.CloseAtomicallyReplace(); err != nil {
+	digest := soundDigest(data)
+	if err := atomicfile.WriteFile(filepath.Join(resources, SoundDirectory, digest), data, 0o600); err != nil {
 		return "", fmt.Errorf("store sound: %w", err)
 	}
-	return hash, nil
+	return digest, nil
 }
 
 // RemoveSound is idempotent when a file has already gone missing.

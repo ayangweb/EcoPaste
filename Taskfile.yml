@@ -4,6 +4,8 @@ vars:
   DEV_ID: com.ayangweb.eco-paste.dev
   DEV_OUTPUT: build/dev
   PACKAGE_OUTPUT: cmd/ecopaste/build
+  CHECK_TARGETS: '{{if eq OS "windows"}}windows_arm64,windows_x64,linux_x64{{else if eq OS "linux"}}linux_x64{{else}}macos_arm64,macos_x64{{end}}'
+  BUILD_TARGETS: '{{if eq OS "windows"}}windows_arm64,windows_x64{{else if eq OS "linux"}}linux_x64{{else}}macos_arm64,macos_x64{{end}}'
 
 tasks:
   default:
@@ -17,19 +19,19 @@ tasks:
       - task --list
 
   dev:
-    desc: 启动开发模式（macOS，开发身份，Alt+C 打开剪贴板面板）
+    desc: 启动开发模式（开发身份，Alt+C 打开剪贴板面板）
     cmds:
       - nsgo dev -id {{.DEV_ID}} cmd/ecopaste
 
   build-dev:
-    desc: 构建独立身份的本地开发应用，产物在 build/dev/（macOS）
+    desc: 构建独立身份的本地开发应用，产物在 build/dev/
     cmds:
-      - nsgo build -id {{.DEV_ID}} -output {{.DEV_OUTPUT}} cmd/ecopaste
+      - 'nsgo build -id {{.DEV_ID}} -output {{.DEV_OUTPUT}} -target {{.BUILD_TARGETS}}{{if ne OS "darwin"}} -installers=false{{end}} cmd/ecopaste'
 
   build:
-    desc: 构建使用正式身份的 macOS 应用，产物在 build/（macOS）
+    desc: 构建使用正式身份的本地应用，产物在 build/
     cmds:
-      - nsgo build cmd/ecopaste
+      - nsgo build -target {{.BUILD_TARGETS}} cmd/ecopaste
 
   size:
     desc: 统计双架构应用与 DMG 体积，可指定 PACKAGE_OUTPUT（macOS）
@@ -37,9 +39,9 @@ tasks:
       - python3 scripts/measure-package-size.py "{{.PACKAGE_OUTPUT}}"
 
   check:
-    desc: NSGo 检查：视图、桥接、打包配置改动后运行（macOS）
+    desc: NSGo 检查：视图、桥接、打包配置改动后运行
     cmds:
-      - nsgo check -target macos_arm64,macos_x64 cmd/ecopaste
+      - nsgo check -target {{.CHECK_TARGETS}} cmd/ecopaste
 
   fmt:
     desc: 格式化检查
@@ -50,18 +52,27 @@ tasks:
 
   vet:
     desc: 静态分析
+    vars:
+      PACKAGES:
+        sh: go run ./scripts/pkglist
     cmds:
-      - go vet ./...
+      - go vet {{.PACKAGES | splitList "\n" | join " "}}
 
   test:
     desc: 运行 Go 单元测试
+    vars:
+      PACKAGES:
+        sh: go run ./scripts/pkglist
     cmds:
-      - go test ./...
+      - go test {{.PACKAGES | splitList "\n" | join " "}}
 
   race:
     desc: 并发、剪贴板监听、数据库 worker 改动后运行
+    vars:
+      PACKAGES:
+        sh: go run ./scripts/pkglist
     cmds:
-      - go test -race ./...
+      - go test -race {{.PACKAGES | splitList "\n" | join " "}}
 
   changelog:
     desc: 校验中英文 Changelog 结构与链接一致

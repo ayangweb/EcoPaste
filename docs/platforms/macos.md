@@ -2,7 +2,7 @@
 
 > 适用范围：所有 macOS 相关代码、UI、系统集成、打包与验收。
 > 全局架构、代码、Git、依赖、数据安全与协作规范见根目录 [`AGENTS.md`](../../AGENTS.md)；本文件只补充 macOS 专属约束，不重复全局规则。
-> 当前状态：**唯一在研与验收平台**，支持 Apple Silicon 与 Intel。Windows/Linux 尚未启动。
+> 当前状态：**现有构建与验收基线**，支持 Apple Silicon 与 Intel；Windows 平台见 [`windows.md`](./windows.md)，跨平台改动不得改变 macOS 现有功能和行为。
 
 ## 1. 技术选型
 

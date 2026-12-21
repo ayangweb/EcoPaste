@@ -26,11 +26,11 @@ func newAutostartFixture(t *testing.T) *autostartFixture {
 	f.app = core.NewRoot(core.RootOptions{Post: func(fn func()) { f.posts <- fn }})
 	t.Cleanup(f.app.Dispose)
 	f.service = newAutostart(f.app)
-	f.service.query = func(_ *core.Scope, done func(bool)) {
+	f.service.Query = func(_ *core.Scope, done func(bool)) {
 		f.calls = append(f.calls, "query")
 		done(f.enabled)
 	}
-	f.service.set = func(_ *core.Scope, enabled bool) {
+	f.service.Set = func(_ *core.Scope, enabled bool) {
 		if enabled {
 			f.calls = append(f.calls, "enable")
 		} else {
@@ -92,7 +92,7 @@ func TestAutostartVerifiesSystemStateBeforeSaving(t *testing.T) {
 			f.enabled = test.current
 			if err := f.wait(t, autostartWorker(func() error {
 				return f.service.applySetting(test.desired, func() error {
-					f.service.app.Post(func() { f.calls = append(f.calls, "save") })
+					f.service.App.Post(func() { f.calls = append(f.calls, "save") })
 					return nil
 				})
 			})); err != nil {
@@ -109,7 +109,7 @@ func TestAutostartRejectsUnchangedStateWithoutSaving(t *testing.T) {
 	for _, desired := range []bool{false, true} {
 		f := newAutostartFixture(t)
 		f.enabled = !desired
-		f.service.set = func(*core.Scope, bool) {}
+		f.service.Set = func(*core.Scope, bool) {}
 		saved := false
 		err := f.wait(t, autostartWorker(func() error {
 			return f.service.applySetting(desired, func() error { saved = true; return nil })
@@ -147,15 +147,15 @@ func TestAutostartSerializesPersistenceAndReadsLatestStoredValue(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("first request did not start persistence")
 	}
-	if len(f.service.gate) != 1 {
+	if len(f.service.Gate) != 1 {
 		t.Fatal("request released the gate before its settings write finished")
 	}
 	queried := make(chan struct{}, 1)
-	f.service.query = func(_ *core.Scope, done func(bool)) {
+	f.service.Query = func(_ *core.Scope, done func(bool)) {
 		queried <- struct{}{}
 		done(f.enabled)
 	}
-	second := autostartWorker(func() error { return f.service.syncStored(f.service.ctx, store) })
+	second := autostartWorker(func() error { return f.service.syncStored(f.service.Ctx, store) })
 	f.drain()
 	select {
 	case <-queried:
@@ -178,10 +178,10 @@ func TestAutostartSerializesPersistenceAndReadsLatestStoredValue(t *testing.T) {
 
 func TestAutostartTimeoutAndLateReplyDoNotChangeSystemOrSettings(t *testing.T) {
 	f := newAutostartFixture(t)
-	f.service.timeout = 20 * time.Millisecond
+	f.service.Timeout = 20 * time.Millisecond
 	var reply func(bool)
 	var requestOwner *core.Scope
-	f.service.query = func(owner *core.Scope, done func(bool)) {
+	f.service.Query = func(owner *core.Scope, done func(bool)) {
 		requestOwner, reply = owner, done
 	}
 	saved := false
@@ -198,7 +198,7 @@ func TestAutostartTimeoutAndLateReplyDoNotChangeSystemOrSettings(t *testing.T) {
 	if len(f.calls) != 0 || saved {
 		t.Fatalf("late reply changed system/settings: calls = %v, saved = %t", f.calls, saved)
 	}
-	f.service.query = func(_ *core.Scope, done func(bool)) { done(f.enabled) }
+	f.service.Query = func(_ *core.Scope, done func(bool)) { done(f.enabled) }
 	if err := f.wait(t, autostartWorker(func() error { return f.service.applySetting(true, nil) })); err != nil {
 		t.Fatalf("timed out request retained the gate: %v", err)
 	}
@@ -206,18 +206,18 @@ func TestAutostartTimeoutAndLateReplyDoNotChangeSystemOrSettings(t *testing.T) {
 
 func TestAutostartDuplicateRepliesAndCanceledWaiter(t *testing.T) {
 	f := newAutostartFixture(t)
-	f.service.query = func(_ *core.Scope, done func(bool)) {
+	f.service.Query = func(_ *core.Scope, done func(bool)) {
 		done(f.enabled)
 		done(f.enabled)
 	}
 	if err := f.wait(t, autostartWorker(func() error { return f.service.applySetting(true, nil) })); err != nil {
 		t.Fatal(err)
 	}
-	f.service.gate <- struct{}{}
+	f.service.Gate <- struct{}{}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := f.wait(t, autostartWorker(func() error { return f.service.apply(ctx, func() bool { return false }, nil) }))
-	<-f.service.gate
+	err := f.wait(t, autostartWorker(func() error { return f.service.Apply(ctx, func() bool { return false }, nil) }))
+	<-f.service.Gate
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled waiter = %v", err)
 	}
@@ -233,11 +233,11 @@ func TestAutostartUsesAppLifetimeAndStopsOnShutdown(t *testing.T) {
 		caller.Run(func() { f.service = newAutostart(f.app) })
 		caller.Dispose()
 	})
-	if err := f.service.ctx.Err(); err != nil {
+	if err := f.service.Ctx.Err(); err != nil {
 		t.Fatalf("service inherited its caller's temporary owner: %v", err)
 	}
 	queried := make(chan struct{})
-	f.service.query = func(*core.Scope, func(bool)) { close(queried) }
+	f.service.Query = func(*core.Scope, func(bool)) { close(queried) }
 	done := autostartWorker(func() error { return f.service.applySetting(true, nil) })
 	select {
 	case post := <-f.posts:
@@ -262,7 +262,7 @@ func TestAutostartStartupDoesNotWaitOnGraph(t *testing.T) {
 		t.Fatal(err)
 	}
 	var requestOwner *core.Scope
-	f.service.query = func(owner *core.Scope, done func(bool)) {
+	f.service.Query = func(owner *core.Scope, done func(bool)) {
 		requestOwner = owner
 		done(f.enabled)
 	}

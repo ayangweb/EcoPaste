@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://socialify.git.ci/ayangweb/EcoPaste/image?font=Inter&forks=1&issues=1&language=1&logo=https%3A%2F%2Fgithub.com%2Fayangweb%2FEcoPaste%2Fblob%2Fmaster%2Fcmd%2Fecopaste%2Fassets%2FIcon.png%3Fraw%3Dtrue&name=1&owner=1&pulls=1&stargazers=1&theme=Auto" alt="EcoPaste" />
+  <img src="https://socialify.git.ci/ayangweb/EcoPaste/image?font=Inter&forks=1&issues=1&language=1&logo=https%3A%2F%2Fgithub.com%2Fayangweb%2FEcoPaste%2Fblob%2Fmaster%2Fcmd%2Fecopaste%2Fassets%2Ficon-mac.png%3Fraw%3Dtrue&name=1&owner=1&pulls=1&stargazers=1&theme=Auto" alt="EcoPaste" />
 </div>
 
 <div align="center">
@@ -9,9 +9,10 @@
 
   <div>
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="macOS" src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" /></a>
+    <!-- Simple Icons no longer ships the Windows logo, so the white SVG is embedded as a custom logo. -->
+    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg==" /></a>
     <!--
-    Enable these badges when Windows and Linux are supported:
-    <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" /></a>
+    Enable this badge when Linux is supported:
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" /></a>
     -->
   </div>
@@ -25,21 +26,17 @@
 
 ## About
 
-EcoPaste lives in the menu bar and remembers what you copy — text, images, files and folders. Press `⌥C`, search, preview with Space, and paste back with Return. Everything stays on your Mac in local storage: no account, no sync and no telemetry.
+EcoPaste lives in the menu bar on macOS and the system tray on Windows, and remembers what you copy — text, images, files and folders. Press `Alt+C` (`⌥C` on macOS), search, preview with Space, and paste back with Return. Everything stays on your computer in local storage: no account, no sync and no telemetry.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-en-US-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-en-US-light.png" />
-    <img src="./docs/assets/readme/panel-en-US-light.png" width="320" alt="EcoPaste clipboard panel" />
-  </picture>
-</p>
+| macOS | Windows |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-en-US-light.png" /><img src="./docs/assets/readme/panel-en-US-light.png" width="320" alt="EcoPaste clipboard panel on macOS" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-en-US-light.png" /><img src="./docs/assets/readme/panel-windows-en-US-light.png" width="320" alt="EcoPaste clipboard panel on Windows" /></picture> |
 
 ## Features
 
-- **Capture** — plain and rich text, images, files and folders from any app; duplicate copies collapse into one entry, and capture can be paused from the menu bar.
+- **Capture** — plain and rich text, images, files and folders from any app; duplicate copies collapse into one entry, and capture can be paused from the menu bar (macOS) or tray menu (Windows).
 - **Find** — full-text search for Chinese words and short queries, built-in categories, custom groups, favorites, pins and notes.
-- **Reuse** — Return pastes into the frontmost app, `⌘1`–`⌘0` paste one of the first ten entries, and you can copy entries, copy them as plain text, drag text, images or files out to other apps, reveal them in Finder, or save images to disk.
+- **Reuse** — Return pastes into the frontmost app, `⌘1`–`⌘0` on macOS or `Ctrl+1`–`Ctrl+0` on Windows paste one of the first ten entries, and you can copy entries, copy them as plain text, drag text, images or files out to other apps, reveal them in Finder (macOS) or File Explorer (Windows), or save images to disk.
 - **Preview** — Space opens a native preview popover for rich text, images and files while arrow keys keep navigating.
 - **Privacy** — private keys, tokens and passwords can be skipped or masked; per-app rules can block capture, copy as plain text, paste as plain text, skip sensitive content, or disable the panel shortcut; macOS password managers are blocked by default.
 - **Cleanup** — old entries are removed by age, count or storage limit, always protecting favorites and pinned entries.
@@ -48,7 +45,9 @@ EcoPaste lives in the menu bar and remembers what you copy — text, images, fil
 
 ## Install
 
-EcoPaste requires macOS 13 Ventura or later, on Apple Silicon or Intel Macs.
+EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel) and Windows 10/11 (x64 and ARM64). Linux is not supported yet.
+
+**macOS**
 
 1. Download the DMG for your architecture from [Releases](https://github.com/ayangweb/EcoPaste/releases).
 2. Drag EcoPaste into `Applications` and launch it — it runs in the menu bar.
@@ -58,43 +57,60 @@ Accessibility permission is required to paste into other apps. Full Disk Access 
 
 Release builds are ad-hoc signed and not notarized. If macOS blocks the first launch, allow it in **System Settings → Privacy & Security → Open Anyway**.
 
-Upgrading from 1.x? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
+**Windows**
+
+1. Download the Windows setup installer for your architecture (x64 or ARM64) from [Releases](https://github.com/ayangweb/EcoPaste/releases).
+2. Run the installer and launch EcoPaste — it runs in the system tray.
+
+Or install from PowerShell:
+
+```powershell
+irm https://github.com/ayangweb/EcoPaste/releases/latest/download/install.ps1 | iex
+```
+
+Windows does not require Accessibility permission.
+
+The Windows installer is not code-signed yet. If Microsoft Defender SmartScreen warns when you open it, choose **More info → Run anyway**.
+
+Upgrading from EcoPaste 1.x on macOS or Windows? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
 
 ## Default shortcuts
 
-| Shortcut | Action |
-| --- | --- |
-| `⌥C` (Alt+C) | Open or hide the clipboard panel |
-| `⌥X` (Alt+X) | Open settings |
-| `↑` / `↓`, Page Up/Down, Home/End | Move through history |
-| Return / `⌘V` | Paste the selected entry |
-| `⌘1`–`⌘0` | Paste one of the first ten visible entries |
-| Space | Preview the selected entry |
-| `⌘C` / `⌥⌘C` | Copy / copy as plain text |
-| `⌘O` | Open link or mail address, or reveal in Finder |
-| `⌘D` / `⌘T` | Favorite / pin |
-| `⌘M` | Edit note |
-| `⌘N` | Create a group |
-| `⌘P` | Pin the panel |
-| `⌘F` | Focus search |
-| `⌘K` | Shortcut reference |
-| `⌫` | Delete the selected entry |
-| Esc | Close the panel or preview |
+| Action | macOS | Windows |
+| --- | --- | --- |
+| Open or hide the clipboard panel | `⌥C` | `Alt+C` |
+| Open settings | `⌥X` | `Alt+X` |
+| Move through history | `↑` / `↓`, Page Up/Down, Home/End | `↑` / `↓`, Page Up/Down, Home/End |
+| Paste the selected entry | Return / `⌘V` | Enter / `Ctrl+V` |
+| Paste one of the first ten visible entries | `⌘1`–`⌘0` | `Ctrl+1`–`Ctrl+0` |
+| Preview the selected entry | Space | Space |
+| Copy / copy as plain text | `⌘C` / `⌥⌘C` | `Ctrl+C` / `Ctrl+Alt+C` |
+| Open link or mail address, or reveal in Finder / File Explorer | `⌘O` | `Ctrl+O` |
+| Favorite / pin | `⌘D` / `⌘T` | `Ctrl+D` / `Ctrl+T` |
+| Edit note | `⌘M` | `Ctrl+M` |
+| Create a group | `⌘N` | `Ctrl+N` |
+| Pin the panel | `⌘P` | `Ctrl+P` |
+| Focus search | `⌘F` | `Ctrl+F` |
+| Shortcut reference | `⌘K` | `Ctrl+K` |
+| Delete the selected entry | `⌫` | `Delete` |
+| Close the panel or preview | Esc | Esc |
 
 Both global shortcuts can be re-recorded in Settings.
 
 ## Data on disk
 
+The data folder uses the same layout on both platforms:
+
 ```text
-~/Library/Application Support/com.ayangweb.eco-paste/
-└── prod/                  # Data folder
-    ├── db/                # SQLite database
-    ├── resources/         # Image, app icon and file icon cache
-    ├── config/
-    │   └── settings.json  # Preferences
-    ├── state/             # Panel and window state
-    └── logs/              # Logs
+db/                # SQLite database
+resources/         # Image, app icon and file icon cache
+config/
+└── settings.json  # Preferences
+state/             # Panel and window state
+logs/              # Logs
 ```
+
+On macOS it lives under `~/Library/Application Support/com.ayangweb.eco-paste/`; on Windows it lives under `%LocalAppData%\com.ayangweb.eco-paste\`. Release builds use `prod/` and development builds use `dev/` on both platforms.
 
 You can move the data folder in Settings → Data.
 

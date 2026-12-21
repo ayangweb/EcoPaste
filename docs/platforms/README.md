@@ -13,11 +13,11 @@
 
 | 平台 | 状态 | 规则 |
 | --- | --- | --- |
-| macOS | 在研，当前唯一构建与验收平台 | [macos.md](./macos.md) |
-| Windows | 未启动，仅记录边界与待决策 | [windows.md](./windows.md) |
-| Linux | 未启动，仅记录边界与待决策 | [linux.md](./linux.md) |
+| macOS | 现有构建与验收基线，支持 Apple Silicon 与 Intel；跨平台适配不得改变其行为 | [macos.md](./macos.md) |
+| Windows | 已实现并接入发布（支持 x64 与 ARM64）；剩余真机验收项按 windows.md 跟踪 | [windows.md](./windows.md) |
+| Linux | 已启动 UI 壳子，暂不实现实际核心功能 | [linux.md](./linux.md) |
 
-未启动平台的规则文件不构成实施授权；新增代码、依赖、构建目标或发布承诺前，必须先由用户明确启动对应平台。
+跨平台适配范围、共用 UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)。
 
 ## 新增平台
 
@@ -34,4 +34,4 @@
    - 数据根、应用标识与发布身份；
    - 构建、测试与手工验收；
    - 官方参考文档。
-6. 平台接入完成并通过 parity 验收前，不得在 README、Changelog 或发布说明中宣称该平台已支持。
+6. 平台接入完成并通过 parity 验收前，不得在 README 或正式发布说明中宣称该平台已正式支持；开发分支 `Unreleased` / `未发布` 的 Changelog 可按「支持 xx 平台」主题保留简洁汇总，但仅作为未发布开发记录，合并发布前须完成 parity 验收。

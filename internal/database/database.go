@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -78,6 +80,12 @@ func OpenSnapshot(ctx context.Context, path string) (*DB, error) {
 }
 
 func databaseURI(path string) string {
+	path = filepath.ToSlash(path)
+	// Windows drive paths need a leading slash to form a file:///C:/... URI;
+	// without it SQLite reads "C:" as the URI authority.
+	if runtime.GOOS == "windows" && !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
 	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
