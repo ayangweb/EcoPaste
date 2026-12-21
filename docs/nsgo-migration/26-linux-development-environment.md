@@ -382,6 +382,14 @@ busctl --user call "$N" /StatusNotifierItem org.kde.StatusNotifierItem Activate 
 - 发布说明：`scripts/release-notes.sh --tag v2.0.0 --mode github --assets-dir cmd/ecopaste/build/releases --output /tmp/eco-notes-linux.md` 应输出 `| Linux | ...AppImage...<br>...DEB...<br>...Arch... |`；也可用合成的 v2.1.0 假资产 + `--allow-unreleased` 验证中英文行。workflow 用 `python3 -c 'import yaml; ...'` 若装有 PyYAML 可解析 jobs 为 `macos/windows/linux(/publish)`。
 - 收尾：`pkill -x ecopaste`、`pkill -x xclip`、`sudo apt-get remove -y ecopaste`，清理 `/tmp/eco-pkg-*`、`/tmp/eco-appimage-*`、`/tmp/eco-open-*`、`/tmp/fake.ecopastebak` 等测试文件；如需保留截图按 §6.5 ② 拉到 `D:\VMs\EcoPaste-Linux-X11\screenshots\`。
 
+**⑥-6 来源应用图标与文件图标验收（2026-12-22 已执行）**：
+
+- 隔离启动：`pkill -x EcoPaste; rm -rf /tmp/eco-icon-home /tmp/eco-icon-src; mkdir -p /tmp/eco-icon-src; printf "icon-source-mousepad-111" >/tmp/eco-icon-note.txt; printf "file-icon-document" >/tmp/eco-icon-src/doc.txt`，以 `ECOPASTE_HOME=/tmp/eco-icon-home ECOPASTE_SHOW_ON_LAUNCH=1` 后台启动开发构建（带 §6.2 的 GUI 环境变量）。
+- 来源应用：启动 `mousepad /tmp/eco-icon-note.txt`，`xdotool search --onlyvisible --class mousepad windowactivate --sync` 后 `ctrl+a`、`ctrl+c`；约 2s 后用 python3 sqlite3 查 `/tmp/eco-icon-home/dev/db/clipboard.db`：`clipboard_items.source_app_id='org.xfce.mousepad'`，`clipboard_apps.icon_file` 为非空 `.png`，`/tmp/eco-icon-home/dev/resources/app-icons/` 下出现约 5.4 KB 的 PNG。
+- 文件图标：启动 `thunar /tmp/eco-icon-src`，激活窗口后点击 `doc.txt` 图标（默认居中窗口约 `(947,520)`）再 `ctrl+c`；查库应有 `kind='files'`、`source_app_id='org.xfce.Thunar'`、Thunar 的 `clipboard_apps.icon_file` 非空、`file_type_icons` 有 `.txt` 记录且 `resources/file-icons/` 出现约 2.2 KB PNG；删除源文件后重新打开面板图标仍由缓存显示。
+- 视觉确认：`Alt+C` 打开面板，截图应看到文本行为 Mousepad 图标、文件行为文本文件图标；归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-icons-panel.png`。收尾 `pkill -x EcoPaste`、`pkill -x mousepad`、`pkill -x thunar` 并清理 `/tmp/eco-icon-*`。
+- 单测：`go test ./internal/desktopapp`（Linux）覆盖图标索引尺寸选择（含 `@2`）、desktop entry 的 id/StartupWMClass/Exec/绝对路径 Icon 匹配、文件 MIME/图标名回退、应用与文件缓存去重、历史列表/预览的图标接入。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -419,6 +427,8 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 设置页开关与 desktop 文件生成已验收；重登后自动拉起待补 |
 | 备份/数据目录 | 隔离 `ECOPASTE_HOME` 下 Settings → Data：导出明文/加密备份、导入合并/覆盖（含错误密码）、更改目录与恢复默认；每步核对 SQLite 条数、`storage.json` 与目录树 | 已接入并验收（2026-12-21，提交 `60759d80`；明文/加密导出、合并、覆盖、错误密码、切根与恢复默认全部通过） |
 | 备份/导入文件关联 | `nsgo build` 生成 desktop `MimeType` + shared-mime-info XML；安装后用 `gio mime`/`gio open` 验证 `.ecopastebak` 经 `%F` + `OnOpenFiles` 打开 Data 页 | 已验收（2026-12-22，`.deb` 安装后非法备份提示 “Couldn't import backup”，截图 `linux-package-file-assoc.png`） |
+| 来源应用图标 | Mousepad/Thunar 复制后查 `clipboard_apps.icon_file` 与 `resources/app-icons/*.png`，`Alt+C` 面板截图核对 | 已验收（2026-12-22，`org.xfce.mousepad`、`org.xfce.Thunar` 均解析并缓存 PNG，截图 `linux-icons-panel.png`） |
+| 文件/目录图标 | 复制 `.txt` 等文件后查 `file_type_icons` 与 `resources/file-icons/*.png`；目录键 `<dir>`；未知类型回退通用图标 | 已验收（2026-12-22，`.txt` 捕获时缓存并由面板显示，删除源文件后仍可用） |
 | 诊断与更新检查 | Settings → About → Copy 后用 `xclip -o` 核对 JSON 字段与脱敏；Check for Updates… 后用 `wmctrl -l`/截图核对 NSGo 原生对话框 | 已接入并验收（2026-12-21，Linux 系统信息、无路径/内容泄漏、历史不新增、原生 Up to date 对话框） |
 | 打包与发布 | `nsgo build -target linux_x64` 产出 deb/Arch/AppImage+zsync 与 appcast/update manifest；`dpkg-deb -I/-c`、`tar -xOzf .PKGINFO`、`apt install`、AppImage 运行、`ECOPASTE_DOWNLOAD_URL` 本地 HTTP 跑 `install.sh`；`scripts/release-notes.sh` 验证 Linux 下载行；workflow YAML 解析 | 已接入并验收（2026-12-22：`.deb` 安装/运行/采集/文件关联、AppImage 运行/采集/面板、`install.sh` 本地安装、Arch 包元数据与安装脚本、发布说明 Linux 行；CI 远端 job 与带密钥签名升级待发布环境验证） |
 
@@ -494,9 +504,17 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 客户机真机验收（2026-12-22，隔离数据根）：`sudo apt-get install -y ./ecopaste-2.0.0-linux-x64.deb` 后 `/usr/bin/ecopaste` 驻留托盘并显示 SNI；`Alt+C` 打开面板；`xclip` 写入 `hello-installed-456` 入 `prod` 库；`gio mime` 默认关联 `com.ayangweb.eco-paste.desktop`，`gio open /tmp/fake.ecopastebak` 打开 Settings Data 页并提示 “Couldn't import backup / The selected file isn't a valid backup”；`libfuse2t64` 环境下直接运行 AppImage 驻留托盘，`xclip` 写入 `appimage-copy-789` 入库、`Alt+C` 打开面板；本地 `python3 -m http.server` + `ECOPASTE_DOWNLOAD_URL` 跑 `install.sh` 完成 `.sha256` 校验与 apt 安装并输出 `Installed EcoPaste 2.0.0`；`scripts/release-notes.sh --tag v2.0.0 --mode github --assets-dir cmd/ecopaste/build/releases` 与合成 v2.1.0 资产均输出 Linux 下载行；两个 workflow YAML 解析通过；`task verify`/`task check`/`task build-dev` 全过；截图归档 `linux-package-{deb,tray,panel,appimage,file-assoc}.png`，配方写入 §6.5 ⑥-5。
   - 已知限制：Linux 仅构建 x64；AppImage 需要 FUSE（无 FUSE 用 `--appimage-extract-and-run`）；真实签名安装包与更新升级流程依赖 `NSGO_UPDATES_KEY`，本地未验收；最新 `check.yml` 的 `linux` job 已在 PR #1521 的 GitHub Actions 运行 [`50823733273`](https://github.com/ayangweb/EcoPaste/actions/runs/50823733273) 通过（macOS/Windows/Linux 三端均成功），`release.yml` 的 Linux 发布 job 尚未触发；Windows 侧共享代码仅自动 `task verify` 覆盖，未做真实 Windows GUI 回归。
 
+- **2026-12-22（来源应用图标与文件/目录图标：XDG desktop entry 与图标主题）**：
+  - 新增 `internal/desktopapp/linux_icons.go`：`linuxDesktopIndex` 扫描 XDG `applications` 的 `.desktop`（用户目录优先、跳过 `Hidden=true`/非 Application/后续 Action section），按 desktop id、`StartupWMClass`、`Exec`/`TryExec` 基名与 `/proc/<pid>/exe` 匹配来源应用，`Icon` 支持绝对路径或图标名；`linuxIconIndex` 惰性索引 XDG `icons`/`pixmaps` 的 PNG，按目录尺寸与 `@2/@3/@4` 计算边长，优先选不超过 128 的最大图、仅超大图时选最小图，跳过 SVG-only 与损坏 PNG；文件图标按 `linuxFileMimeType`（常见扩展名内置映射 + `mime.TypeByExtension`）生成 freedesktop MIME 图标名并回退 `application-x-generic`/`folder`。
+  - 新增 `linux_icon_caches.go`：`linuxAppIconCache` 按来源 id/name 缓存并写入 `AppIconStore`（128 px）；`linuxFileIconCache` 按目录/扩展名（无扩展名按路径）映射 `FileIconStore` + `file_type_icons`，捕获时 `Service.CacheFileIcons` 预缓存，源文件删除后仍从缓存显示；PNG 非规范时经 `storage.DownscalePNG` 缩放。
+  - 接入：`linux.go` 构造共享 resolver 与两个缓存，传入 `newLinuxHistory`（List/Preview 的 `historyRow`/`historyPreview` 传入 `fileIcon`）、`newLinuxClipboardRuntime`（GTK 线程只取 `desktop.FrontmostApp` 的 ID/Name/PID，读取 payload 后在 watcher goroutine 解析图标并填入 `SourceApp.IconFile`；cache cleanup 传入 `FileIconStore`）与 `linuxBackup`（`clearCaches` 清空两个内存缓存、`rebaseExtra` 迁移 `FileIconStore`）；Windows 侧代码未改。
+  - 测试：新增 `linux_icons_test.go` 覆盖索引尺寸与 `@2` 选择、SVG 跳过、desktop id/StartupWMClass/Exec/绝对 Icon 匹配与通用图标回退、MIME 图标名表、应用/文件缓存去重与磁盘缺失、历史列表/预览图标接入；客户机 `go test ./internal/desktopapp`、`task verify`、`task check`、`task build-dev` 通过。
+  - 真机验收（2026-12-22，`ECOPASTE_HOME=/tmp/eco-icon-home`）：Mousepad 复制文本后来源 `org.xfce.mousepad` 的应用图标写入 `app-icons/`（5393 字节）；Thunar 复制 `doc.txt` 后来源 `org.xfce.Thunar` 应用图标（`app-icons/`）与 `.txt` 文件图标（`file_type_icons` + `file-icons/`，2220 字节）均落盘；`Alt+C` 面板显示 Mousepad 图标和文本文件图标，截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-icons-panel.png`；配方见 §6.5 ⑥-6。
+  - 已知限制：仅索引 PNG（SVG-only 图标回退通用 PNG 或留空）；desktop 匹配为启发式，Flatpak/Snap 等 wrapper 若 desktop 无 `StartupWMClass` 且 `Exec` 基名不匹配时可能只显示通用图标；不跟踪图标主题热更新（图标索引在进程内惰性构建一次，数据根迁移只清空应用/文件缓存并 rebase store，不重建系统图标索引）。
+
 ## 8. 风险与维护
 
-- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。
+- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。
 - Host VBS（WHP）模式下 VM 无嵌套虚拟化、性能略降；不关闭 VBS。
 - 快照控制：已完成 `clean-env`；后续大改前追加 `pre-*` 快照，保留 2–3 个即可（当前快照含 8 GB 内存映像，注意 D: 盘余量）。
 - seed ISO 仅在首次启动作为 cloud-init NoCloud 种子使用；确认系统稳定后可在关机状态下从 `.vmx` 移除 `sata0:1`（按当前记录尚未移除），不要删除 `/var/lib/cloud` 历史目录以免 cloud-init 误判首次启动。
