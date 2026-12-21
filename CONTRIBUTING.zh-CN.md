@@ -171,10 +171,10 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像。两者必须逐版本、逐章节、逐条目对应。
 
-- Changelog 面向最终用户，不是开发流水账。只记录具备独立用户价值的重要功能与平台支持更新；问题修复、UI 调整与内部细节优化不单独成条。
-- 常规条目来自真实提交或 PR：英文以简洁的用户视角描述结果，中文做对应翻译，两边都保留短哈希与完整链接；平台级汇总条目可以概括多个提交并链接到跟踪 PR，不要求逐条对应单个提交。
-- 只记录达到用户价值门槛的 `feat`、`fix`、`perf`、`revert`；`docs`、`chore`、`test`、纯内部重构与分支内逐项迭代不进入 Changelog。
-- `feat/cross-platform-adaptation` 分支合并前以「支持 Windows 平台」为统一更新主题，只保留一条简洁的汇总条目；日常修复、UI 对齐与细节优化记录在提交信息、PR 描述与 `docs/nsgo-migration/25-cross-platform-adaptation.md`。合并 `master` 带入的其他独立 PR 条目必须原样保留。
+- Changelog 面向最终用户，不是开发流水账。只记录具备独立用户价值的重要功能、重大改进与平台支持更新；普通问题修复、内部重构、UI 微调与开发过程中的临时性问题不单独成条。
+- 新条目必须来自真实提交或 PR：英文以简洁的用户视角描述结果，中文做对应翻译，两边都保留短哈希与完整链接；PR 尚未合并时使用 PR 分支中的实际提交哈希，Changelog 自身的提交不单独写入。
+- 只记录符合 `AGENTS.md` §9.1 用户价值门槛的重要功能、新增能力与重大改进；`docs`、`chore`、`test`、内部重构与普通 Bug 修复不进入 Changelog。
+- 以上规范统一适用于所有分支，仅维护在 `master` 的 `AGENTS.md` 中，不在平台规则或分支文档中另行放宽或改写。逐项开发记录写在提交信息、PR 描述与 `docs/nsgo-migration/25-cross-platform-adaptation.md`。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 - 打完标签前版本状态保持 `Unreleased` / `未发布`；发布时在两边同时改成实际日期。
 - 改完任一文件后运行 `task changelog`。

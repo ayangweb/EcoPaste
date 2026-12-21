@@ -171,10 +171,10 @@ State what you actually verified, and what you did not, in the pull request.
 
 `CHANGELOG.md` is the English source and `CHANGELOG.zh-CN.md` is the Chinese mirror. They must match version by version, section by section and entry by entry.
 
-- The changelog is written for end users, not as a development log. Record only important features with independent user value and platform-support updates; bug fixes, UI adjustments and internal detail work do not get separate entries.
-- Regular entries come from real commits or PRs: describe the user-visible outcome in English, translate it for Chinese, and keep the short hash and full link. A platform-level summary may summarize multiple commits and link to its tracking PR instead of a single commit.
-- Only `feat`, `fix`, `perf` and `revert` changes that meet the user-value threshold are recorded. `docs`, `chore`, `test`, internal refactors and per-fix iteration stay out.
-- On the `feat/cross-platform-adaptation` branch before merge, the release theme is "Windows platform support": keep one concise summary entry; daily fixes, UI alignment and detail work belong in commit messages, the PR description and `docs/nsgo-migration/25-cross-platform-adaptation.md`. Preserve entries contributed by other standalone PRs merged from `master`.
+- The changelog is written for end users, not as a development log. Record only important features with independent user value, major improvements and platform-support updates; ordinary bug fixes, internal refactors, UI tweaks and temporary development issues do not get separate entries.
+- New entries must come from real commits or PRs: describe the user-visible outcome in English, translate it for Chinese, and keep the short hash and full link. Use the PR branch's actual commit hash before merge; Changelog-only commits are not listed.
+- Record only changes that meet the user-value bar defined in `AGENTS.md` §9.1: important features, new capabilities and major improvements. `docs`, `chore`, `test`, internal refactors and ordinary bug fixes stay out.
+- These rules apply uniformly to every branch and are maintained only in `AGENTS.md` on `master`; do not override them in platform rules or branch docs. Detailed development notes belong in commit messages, the PR description and `docs/nsgo-migration/25-cross-platform-adaptation.md`.
 - Section order is fixed: `✨ Features`, `🐛 Bug Fixes`, `⚡️ Performance`, `⏪ Reverts`, `⚠️ Upgrade Notice`. Chinese uses the existing mapped titles (`✨ 新功能`, `🐛 问题修复`, `⚡️ 性能优化`, `⏪ 回退`, `⚠️ 升级说明`).
 - Keep the release status as `Unreleased` / `未发布` until the release is tagged, then replace it with the date in both files.
 - Run `task changelog` after editing either file.
