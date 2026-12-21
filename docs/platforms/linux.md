@@ -1,21 +1,21 @@
 # Linux 平台开发规则
 
-> 状态：**开发中**（2026-12-21 起在独立分支 `feat/linux-support` 的 PR #1521 内推进）。已完成共享 NSGo UI 壳子与真机桌面验收，接入真实数据根、设置读写、SQLite 历史读取与分组/备注/收藏/置顶/删除/清空，以及 X11 剪贴板监听/写回（文本、图片、文件）与 XTEST 粘贴注入；全局快捷键、托盘、菜单/退出入口、拖拽、备份/改数据目录、更新、Wayland 与打包尚未接入，未完成后续功能与真机验收前不得宣称正式支持。
+> 状态：**开发中**（2026-12-21 起在独立分支 `feat/linux-support` 的 PR #1521 内推进）。已完成共享 NSGo UI 壳子与真机桌面验收，接入真实数据根、设置读写、SQLite 历史读取与分组/备注/收藏/置顶/删除/清空，X11 剪贴板监听/写回（文本、图片、文件）与 XTEST 粘贴注入，以及系统集成切片（全局快捷键、快捷键录制暂停/恢复、StatusNotifier 托盘、应用菜单/托盘重启与退出、面板置顶与跳过任务栏、默认托盘启动）；拖拽、备份/改数据目录、更新、Wayland 与打包尚未接入，未完成后续功能与真机验收前不得宣称正式支持。
 > 全局规则见根目录 [`AGENTS.md`](../../AGENTS.md)；平台接入流程见 [`README.md`](./README.md)；迁移顺序与架构研究见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)；开发与验收环境见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
 
 ## 1. 技术选型与范围
 
 - 使用 **Go + NSGo**：UI 使用 NSGo 官方 `ui` 组件（GTK4/Pango/Cairo 后端），与 Windows 共用 `internal/desktopui` 代码，不单独维护 Linux 视图。
 - 不使用 WebView、React、GTK 自绘或另起跨平台 UI 框架；不为 Linux 复制 AppKit/macOS 视图。
-- 当前已接入真实数据、设置与剪贴板：`internal/desktopapp/linux.go` 按 Windows 相同顺序打开数据根、设置、SQLite 与窗口状态；`linux_history.go` 提供共享面板的行列表/预览/分组/备注/收藏/置顶/删除/清空、打开文件/链接/保存图片及复制/粘贴；`linux_clipboard.go` 通过 XFixes 监听 CLIPBOARD 变化，经 NSGo GDK 读取文本/图片/文件 URI 并写回，去重与自写入抑制复用共享 `clipboard.Service`。全局快捷键注册、拖拽暂不实现（`DragFiles` 返回空，不弹失败提示）；托盘、备份、改数据目录、诊断与更新尚未接入。
-- 默认启动显示 Settings（当前无托盘入口）；`ECOPASTE_SHOW_ON_LAUNCH=1` 时隐藏 Settings 主窗口并打开历史面板，供开发验收使用。
+- 当前已接入真实数据、设置、剪贴板与系统集成：`internal/desktopapp/linux.go` 按 Windows 相同顺序打开数据根、设置、SQLite 与窗口状态；`linux_history.go` 提供共享面板的行列表/预览/分组/备注/收藏/置顶/删除/清空、打开文件/链接/保存图片及复制/粘贴；`linux_clipboard.go` 通过 XFixes 监听 CLIPBOARD 变化，经 NSGo GDK 读取文本/图片/文件 URI 并写回，去重与自写入抑制复用共享 `clipboard.Service`，并支持托盘暂停/恢复采集；全局快捷键（XGrabKey，录制时暂停注册并在保存后恢复）、StatusNotifier 托盘（图标、菜单、暂停/恢复、设置、Restart、Quit）与应用菜单栏（主窗口 scope、Linux 常显 `MenuBarShown`）均复用共享 `internal/desktopapp/shell.go` 与 `internal/menu`；剪贴板面板通过 EWMH 跳过任务栏/分页器并保持置顶。拖拽暂不实现（`DragFiles` 返回空，不弹失败提示）；备份、改数据目录、诊断、更新与打包尚未接入。
+- 默认启动驻留托盘（`startHidden`）；Settings 与剪贴板面板通过托盘、全局快捷键（默认 `Alt+X` / `Alt+C`）、应用菜单或 `ECOPASTE_SHOW_SETTINGS=1` / `ECOPASTE_SHOW_ON_LAUNCH=1` 开发环境变量打开。
 - 保持 `CGO_ENABLED=0`；NSGo Linux 后端通过 purego 动态加载 GTK4，运行环境需要系统安装 GTK4 与其依赖（以 NSGo 官方文档为准）。
 
 ## 2. 目录与桥接边界
 
 - 共享 NSGo UI：`internal/desktopui`（与 Windows 同一套代码），不导入平台专属包。
 - 跨平台装配层：`internal/desktopapp`，Linux 注入真实数据/设置/历史模型与 `linuxClipboardRuntime`。
-- 原生叶子层：`internal/native/linux/` 仅承载 X11 专属能力——`clipboard.go`（xgb XFixes 监听）、`focus.go`（从 `_NET_CLIENT_LIST_STACKING` 找回前一应用窗口并 `SetInputFocus`）、`keystroke.go`（XTEST 注入 Ctrl+V）；不读数据库、不写设置、不依赖 UI。粘贴/面板流程复用共享 `paste.go`（与 Windows 共用 `pasteIntoForeground`、`preparePanelPaste`、`hideAndPaste`），平台差异只在 `sendPaste` 变量指向各自 `paste_*.go`。
+- 原生叶子层：`internal/native/linux/` 仅承载 X11 专属能力——`clipboard.go`（xgb XFixes 监听）、`focus.go`（从 `_NET_CLIENT_LIST_STACKING` 找回前一应用窗口并 `SetInputFocus`）、`keystroke.go`（XTEST 注入 Ctrl+V）、`ewmh.go`（`SkipTaskbar` 发送 `_NET_WM_STATE_SKIP_TASKBAR/SKIP_PAGER`）；不读数据库、不写设置、不依赖 UI。粘贴/面板流程复用共享 `paste.go`（与 Windows 共用 `pasteIntoForeground`、`preparePanelPaste`、`hideAndPaste`），平台差异只在 `sendPaste` 变量指向各自 `paste_*.go`。
 - 复用 `internal/presentation`、`internal/i18n`、`internal/storage`、`internal/settings`、`internal/database`、`internal/backup`、`internal/legacyimport` 等共享契约；行/预览展示由 `history_view.go` 在 Windows 与 Linux 间共享，平台差异仅通过回调注入（文件图标、图片尺寸、打开/另存文件）。
 
 ## 3. UI 与交互规范
@@ -24,7 +24,8 @@
 - 未接入的能力明确返回“不可用”或静默跳过（拖拽当前返回空路径，不伪造系统能力）；HTML/RTF 富文本暂按纯文本写回（NSGo 0.7.0 Linux 未启用 clipboardItems），后续富文本切片再补。
 - 展示图标沿用 `nsgo-icons-kubai`；不引入第三方图标库。Linux 文件行暂不显示系统文件图标（回调留空，后续接图标主题时再补）。
 - 剪贴板写回通过 pending payload 指纹抑制自捕获：文本文本需完全一致，图片比较解码后的 RGBA 像素摘要（GDK 读回会重新编码 PNG），文件比较路径列表；GDK 读取与写回都在 NSGo 主循环/UI 线程执行，避开通用的 `clipboard.Guard`。
-- 设置页已可写：General（开机启动经 `autostart.New(app)` 写 XDG autostart 条目；显示托盘图标暂只落盘）、Appearance（主题/语言经 `onAppearance` 应用）、Clipboard/Interaction（落盘）、提示音使用共享 `desktopSounds`；备份/数据目录/诊断/更新按钮尚未接入。快捷键录制可落盘但暂不注册全局热键。
+- 设置页已可写：General（开机启动经 `autostart.New(app)` 写 XDG autostart 条目；显示托盘图标接入 SNI 图标创建/移除）、Appearance（主题/语言经 `onAppearance` 应用）、Clipboard/Interaction（落盘）、提示音使用共享 `desktopSounds`；全局快捷键经 NSGo `desktop.RegisterHotKey` 注册，录制期间暂停注册并在保存/取消后恢复；备份/数据目录/诊断/更新按钮尚未接入。
+- 托盘与菜单：Linux 上 `shellTrayIcon` 返回 nil，让 NSGo 把 app ID 作为 StatusNotifierItem `IconName`，图标由已安装的 hicolor `com.ayangweb.eco-paste[.dev]` 提供（Xfce 的 ayatana-indicator-application 忽略 IconPixmap）；托盘菜单含 Open Clipboard、Pause/Resume Recording、Settings、Check Updates、Version、Restart、Quit。应用菜单必须挂在主窗口 scope（`run.go` 的 `onMainScope` 回调），Linux 使用 `MenuBarShown` 常显菜单栏（NSGo v0.7.0 的 AutoHide 点击会被 surface press 先隐藏）。在 Linux 上从菜单/托盘菜单/启动器/托盘主激活打开面板前，先隐藏 Settings（`prepareOpenClipboardFromMenu`），避免 Xfwm4 在非输入事件触发的显示请求中把焦点还给 Settings 导致面板被 NSGo 当作失焦立即隐藏；快捷键直接触发的显示不受影响，Settings 保持在面板后。
 
 ## 4. 系统能力与平台限制（后续阶段评估）
 
@@ -32,7 +33,8 @@
 - 桌面环境（GNOME、KDE 等）对托盘、菜单和快捷键的支持存在差异；当前只验收 Xfce，其他环境后续建矩阵。
 - Xfce 在历史面板隐藏后会把焦点还给桌面而不是上一应用；`SendPaste` 先调用 `FocusPreviousApp`（按 `_NET_CLIENT_LIST_STACKING` 逆序找非本进程、`_NET_WM_WINDOW_TYPE_NORMAL/DIALOG/UTILITY` 且未隐藏/跳过任务栏的窗口）并 `SetInputFocus`，等待 80ms 后再注入 Ctrl+V。
 - Ubuntu 26.04 的 glycin 2.1.5 在 NSGo 0.7.0 解码图片行时触发 GLib thread-guard panic（`Value accessed from different thread than where it was created` → SIGABRT）；`newPlatformRunner` 在用户未显式设置 `NSGO_GLYCIN` 时默认写入 `NSGO_GLYCIN=0`，改用 NSGo 官方 Go 解码回退（PNG/JPEG/GIF/WebP 正常，图片行与复制均已验收）。
-- 当前阶段已调用 `SetLaunchAtLogin`（autostart）、主题/语言应用、GDK 剪贴板读写、XFixes 监听与 XTEST 输入注入；尚未调用 `desktop.RegisterHotKey` 与托盘。
+- 当前阶段已调用 `SetLaunchAtLogin`（autostart）、主题/语言应用、GDK 剪贴板读写、XFixes 监听、XTEST 输入注入、`RegisterHotKey`、StatusNotifierItem 托盘、`SetWindowLevel`（面板置顶）、EWMH 跳过任务栏与 `SetMenuBar`/`SetApplicationMenu`。
+- NSGo v0.7.0 Linux 交互约束：应用菜单与菜单栏挂 app scope 不显示，必须挂在主窗口 scope；`MenuBarAutoHide` 下 Alt 唤出的 GTK 菜单栏被鼠标点击时先被 NSGo surface press 逻辑隐藏，因此 Linux 采用 `MenuBarShown`；Xfwm4 对非 X 输入事件触发的面板显示会把焦点交回仍活动的 Settings，导致 NSGo 触发 `OnFocusLost` 隐藏面板，因此菜单/托盘入口打开面板前先隐藏 Settings（见 §3）。Xfce 的 Indicator Plugin 用左键打开应用托盘菜单、右键打开插件自身菜单，托盘图标需安装分尺寸 hicolor 图标（见 26 号文档 §5.2/§6.5）。
 
 ## 5. 数据、身份与发布
 
@@ -44,9 +46,9 @@
 
 - 任务入口：`task help`；只编译入口可用 `go build ./cmd/ecopaste`（Linux 下 `go build ./...` 会包含 macOS/Windows 专属包并失败）；NSGo 检查：`task check`（等价 `nsgo check -target linux_x64 cmd/ecopaste`）；开发构建：`task build-dev`（`-target linux_x64 -installers=false`）。
 - 自动检查：`task verify`（`vet`/`test` 经 `scripts/pkglist` 仅检查当前平台可构建的包）；共享 UI 测试在 Windows 本机以 headless / `nsgotest` 覆盖，Linux 目标同时以 `nsgo check` 和客户机 `task verify` 验证（含新增 `internal/storage` XDG 路径与 `internal/desktopapp/linux_history_test.go`）。
-- 手工验收：2026-12-21 在 Windows 主机上的 VMware Workstation 虚拟机 Xubuntu 26.04.1 LTS（Xfce 4.20 / X11 / GTK 4.22.4，1920×1080）完成壳子首次验收（Settings 508×649 居中、6 tab 切换、只读占位、`SIGTERM` 干净退出）；同日完成真实数据与设置验收：启动创建 `~/.local/share/com.ayangweb.eco-paste/dev`（`settings.json`、`db/clipboard.db`、`logs`、`resources`、`state`、`storage.json`），Settings 显示真实可编辑状态且 `trayIcon`/`autoStart` 开关落盘，开启开机启动生成 `~/.config/autostart/com.ayangweb.eco-paste.dev.desktop`（关闭后移除），Appearance tab 正常切换；用 `ECOPASTE_SHOW_ON_LAUNCH=1` 启动面板显示数据库预置的文本/链接/文件行（共 3 条，含备注与收藏态）并显示 `Items: 3`。同日完成剪贴板切片验收：`xclip` 文本、PNG 图片、Thunar 复制文件均被 XFixes 实时捕获进 SQLite（图片存 origin/thumbnail，文件存两个路径，记录来源应用 `org.xfce.mousepad`/`org.xfce.Thunar`），面板实时刷新并渲染 4 条（文件/图片缩略图/文本）；面板 `Ctrl+C` 可将文本、PNG（xclip 读回 208 字节与原图一致）、文件（Thunar 粘贴到 `/tmp/files-dest` 出现 `a.txt`/`b.txt`）写回剪贴板且不重复入库；面板选中文本 `Return` 先隐藏面板、`FocusPreviousApp` 聚焦 Mousepad、XTEST 注入 Ctrl+V 并成功粘贴；`task verify`/`task check`/`task build-dev` 全过。接入方式、日常命令与验收记录见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md) 第 6、7 节。
+- 手工验收：2026-12-21 在 Windows 主机上的 VMware Workstation 虚拟机 Xubuntu 26.04.1 LTS（Xfce 4.20 / X11 / GTK 4.22.4，1920×1080）完成壳子首次验收（Settings 508×649 居中、6 tab 切换、只读占位、`SIGTERM` 干净退出）；同日完成真实数据与设置验收：启动创建 `~/.local/share/com.ayangweb.eco-paste/dev`（`settings.json`、`db/clipboard.db`、`logs`、`resources`、`state`、`storage.json`），Settings 显示真实可编辑状态且 `trayIcon`/`autoStart` 开关落盘，开启开机启动生成 `~/.config/autostart/com.ayangweb.eco-paste.dev.desktop`（关闭后移除），Appearance tab 正常切换；用 `ECOPASTE_SHOW_ON_LAUNCH=1` 启动面板显示数据库预置的文本/链接/文件行（共 3 条，含备注与收藏态）并显示 `Items: 3`。同日完成剪贴板切片验收：`xclip` 文本、PNG 图片、Thunar 复制文件均被 XFixes 实时捕获进 SQLite（图片存 origin/thumbnail，文件存两个路径，记录来源应用 `org.xfce.mousepad`/`org.xfce.Thunar`），面板实时刷新并渲染 4 条（文件/图片缩略图/文本）；面板 `Ctrl+C` 可将文本、PNG（xclip 读回 208 字节与原图一致）、文件（Thunar 粘贴到 `/tmp/files-dest` 出现 `a.txt`/`b.txt`）写回剪贴板且不重复入库；面板选中文本 `Return` 先隐藏面板、`FocusPreviousApp` 聚焦 Mousepad、XTEST 注入 Ctrl+V 并成功粘贴；`task verify`/`task check`/`task build-dev` 全过。同日完成系统集成切片验收：安装 `xfce4-indicator-plugin`/`ayatana-indicator-application`、顶栏加 `plugin-19=indicator` 并在 `~/.local/share/icons/hicolor/{22,24,32,48,64}x{22,24,32,48,64}/apps/` 安装 `com.ayangweb.eco-paste.dev.png` 后，默认启动驻留托盘且顶栏显示 p 图标；托盘菜单 Open Clipboard、Pause/Resume Recording、Settings、Restart、Quit 与 Show Tray Icon 开关生效；`Alt+C` / `Alt+X` 全局快捷键生效，快捷键录制期间热键暂停、重复快捷键校验正常、保存后恢复；面板 `_NET_WM_STATE` 含 `SKIP_TASKBAR/SKIP_PAGER/ABOVE/FOCUSED` 且 Xfce 任务栏无任务项；Settings 应用菜单栏常显、可点击展开 Open Clipboard/Settings/Restart/Quit，菜单 Open Clipboard 隐藏 Settings 后面板保持焦点、Restart 重启进程（PID 变化且 Settings 重开）、Quit 干净退出；`task build-dev` 与 Windows 侧 `go test ./internal/desktopapp ./internal/desktopui` 通过。接入方式、日常命令与验收记录见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md) 第 6、7 节。
 - AI 调试与验收配方（新会话 60 秒接手清单、SSH 别名与环境变量、代码同步、构建产物路径、启动/截图/`xdotool`/`xclip`/托盘/AT-SPI 标准命令、故障排查）统一维护在 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md) 第 6 节；每次在客户机做验收前按该节执行并回写结果，不要依赖会话记忆。
-- 已知限制：关闭 Settings 窗口后进程仍驻留（共享 `run.go` 使用 `desktop.ShutdownOnExplicit`，Linux 尚未接入托盘/菜单入口）；拖拽、全局快捷键注册、托盘、备份/改数据目录、诊断、更新、Wayland 与打包未接入；手工验收以 `pkill -TERM` 结束进程，不视为最终退出行为。
+- 已知限制：X11 only（Wayland 未验证）；HTML/RTF 富文本暂按纯文本写回；来源应用图标与文件行系统图标未接；拖拽暂未支持；拖拽导出、备份/改数据目录、诊断、更新与打包未接入；Xfce 托盘图标依赖安装的 hicolor 分尺寸图标与 `xfce4-indicator-plugin`，左键打开应用菜单、右键是 Indicator Plugin 自身菜单；应用菜单在 Linux 上常显并占用 Settings 内容区顶部（`MenuBarShown`），且从菜单/托盘入口打开剪贴板面板时会先隐藏 Settings 窗口（Xfwm4 焦点时序限制）；Linux 默认启动驻留托盘，在不提供 StatusNotifierWatcher 的桌面会没有可见窗口。
 - 不得以交叉编译通过代替 Linux 桌面手工验收。
 
 ## 7. 官方参考

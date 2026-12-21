@@ -4,8 +4,8 @@ package desktopapp
 
 import _ "embed"
 
-// shellTrayIconPNG is EcoPaste's tray mark shared by the Windows and Linux
-// builds. NSGo draws it in the notification area or StatusNotifierItem host.
+// shellTrayIconPNG is EcoPaste's tray mark for the Windows notification area.
+// Linux publishes its installed icon name instead; see shellTrayIcon.
 //
 //go:embed assets/tray.png
 var shellTrayIconPNG []byte

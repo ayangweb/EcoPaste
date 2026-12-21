@@ -21,4 +21,11 @@ func fillClipboardPanel(app *core.Scope, model desktopui.Model, handles *panelHa
 	})
 }
 
-func preparePanelShow(handles *panelHandles) {}
+func preparePanelShow(handles *panelHandles) {
+	if handles == nil {
+		return
+	}
+	if handles.mainScope != nil {
+		desktop.SetWindowLevel(handles.mainScope, desktop.WindowLevelFloating)
+	}
+}

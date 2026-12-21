@@ -55,7 +55,7 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	if len(trays) != 1 {
 		t.Fatalf("trays = %d, want 1", len(trays))
 	}
-	if len(trays[0].Icon) == 0 || trays[0].Tooltip != "EcoPaste" {
+	if len(trays[0].Icon) != len(shellTrayIcon()) || trays[0].Tooltip != "EcoPaste" {
 		t.Fatalf("tray = %+v", trays[0])
 	}
 

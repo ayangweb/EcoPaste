@@ -20,7 +20,7 @@
 
 ### 2.1 当前状态
 
-- Linux 侧使用 Go + NSGo，UI 与 Windows 共用 `internal/desktopui`（NSGo 官方 `ui` 组件，GTK4/Pango/Cairo 后端），不维护 Linux 专属视图；`internal/desktopapp/linux.go` 目前只注入只读占位模型，不接数据库、剪贴板、全局快捷键、托盘。
+- Linux 侧使用 Go + NSGo，UI 与 Windows 共用 `internal/desktopui`（NSGo 官方 `ui` 组件，GTK4/Pango/Cairo 后端），不维护 Linux 专属视图；`internal/desktopapp/linux.go` 已接入真实数据/设置/历史/剪贴板与系统集成装配（托盘、全局快捷键、应用菜单、面板置顶/跳过任务栏、默认托盘启动），细节与当前缺口见 [`docs/platforms/linux.md`](../platforms/linux.md) 与本文第 7 节。
 - `CGO_ENABLED=0`，GTK4 由 NSGo 通过 `purego` 动态加载；Linux 运行环境必须是真实 GTK4 桌面。
 - 工具链：Go 1.27.5、Task v3.55.0、`nsgo` CLI v0.7.0；Windows 上 `task check` 已覆盖 `nsgo check -target windows_x64,linux_x64`，`task verify` 只覆盖当前平台可构建的包。
 - 手工验收要求（`docs/platforms/linux.md`）：在具备 GTK4 的 Linux 桌面环境启动应用、核对共享壳子、占位空状态与禁用写操作、退出无残留；**不得以交叉编译通过代替 Linux 桌面手工验收**。
@@ -100,6 +100,7 @@ sudo apt install -y xubuntu-core lightdm xubuntu-default-settings dbus-user-sess
   x11vnc python3-pyatspi at-spi2-core dbus-x11 mousepad rsync \
   libgtk-4-1 libgtk-4-bin libsoup-3.0-0 libpulse0 \
   libxtst6 libxss1 libxi6 libx11-6 librsvg2-common adwaita-icon-theme \
+  xfce4-indicator-plugin ayatana-indicator-application \
   fonts-noto-cjk fonts-noto-color-emoji build-essential git curl ca-certificates
 
 # 无人值守：移除锁屏器、开启自动登录（/etc/lightdm/lightdm.conf.d/60-ecopaste-autologin.conf）
@@ -111,6 +112,34 @@ sudo usermod -aG autologin eco
 # 1920×1080 由 ~/.config/autostart/ecopaste-display.desktop 在会话启动时执行：
 #   xrandr --output default --mode 1920x1080
 # 电源管理关闭 DPMS/自动熄屏（xfconf-query -c xfce4-power-manager ...）
+
+# Xfce 托盘宿主（StatusNotifierItem）：xubuntu-core 默认 systray 无法承载 ayatana 应用图标，
+# 必须安装 Indicator Plugin 并放到顶栏；左键打开应用托盘菜单，右键是插件自身菜单。
+# 图形方式：面板首选项 → 添加新项目 → Indicator Plugin；或停掉面板后编辑配置文件再重载：
+#   ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+#   1) panel-1 的 plugin-ids 数组追加 <value type="int" value="19"/>（放在最后，顶栏右侧）
+#   2) plugins 下追加：
+#      <property name="plugin-19" type="string" value="indicator">
+#        <property name="base-directory" type="string" value="/home/eco"/>
+#        <property name="known-indicators" type="array">
+#          <value type="string" value="libayatana-application.so"/>
+#        </property>
+#      </property>
+#   改完执行：xfce4-panel -r
+
+# 托盘图标：Linux 发布 app ID 作为 SNI IconName， ayatana-indicator-application 忽略 IconPixmap；
+# 开发包（-installers=false）不会把图标装进 hicolor，需要从构建产物缩放出各尺寸图标：
+# （先完成一次 task build-dev，产物目录包含 com.ayangweb.eco-paste.dev.png）
+python3 - <<'PY'
+from pathlib import Path
+from gi.repository import GdkPixbuf
+source = str(Path.home() / "EcoPaste/cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/com.ayangweb.eco-paste.dev.png")
+for size in (22, 24, 32, 48, 64):
+    target = Path.home() / f".local/share/icons/hicolor/{size}x{size}/apps/com.ayangweb.eco-paste.dev.png"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    GdkPixbuf.Pixbuf.new_from_file_at_scale(source, size, size, True).savev(str(target), "png", [], [])
+PY
+# 说明：只放 256x256 时 Xfce 顶栏会渲染成错误蓝底白块；必须装 22/24/32/48/64 分尺寸图标。
 
 # Go 1.27.5（官方 tarball，SHA256 174b28ea...f88fff91）
 curl -fLO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
@@ -192,9 +221,9 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
 | GUI 环境变量 | 所有 `xdotool`/`wmctrl`/`xclip`/`scrot`/`xprop`/AT-SPI/运行中的 GUI 程序都必须带：`export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`（缺 DBUS 会导致托盘、AT-SPI、弹窗行为异常） |
 | 工具链位置 | `go` → `/usr/local/go/bin/go`（且有 `/usr/local/bin/go` 软链）；`task`、`nsgo` 在 `~/go/bin` 并软链到 `/usr/local/bin/`（**非交互 SSH 的 PATH 不包含 `~/go/bin`，依赖软链**） |
 | `nsgo doctor` 基线 | Go 1.27.5 ✓；GTK 4 / Pango / Cairo ✓；`linux_x64` build ✓ run ✓（目标矩阵唯一可 run 的 Linux 项） |
-| 托盘宿主 | 当前会话已有 `org.kde.StatusNotifierWatcher`（由 `ayatana-indicator` 在 `xfce4-panel` 会话中提供），接入托盘后可直接验证 SNI 图标 |
+| 托盘宿主 | 顶栏 `plugin-19=indicator`（`xfce4-indicator-plugin` + `ayatana-indicator-application`）；`org.kde.StatusNotifierWatcher` 在线；应用 SNI 图标依赖 `~/.local/share/icons/hicolor/{22,24,32,48,64}x*/apps/com.ayangweb.eco-paste.dev.png`（由构建产物 PNG 缩放安装） |
 | AT-SPI | `python3-pyatspi` 可用，能枚举 `xfce4-panel`/`xfwm4`/`Thunar` 等应用树（需 DBUS 环境变量）；后续做控件级断言 |
-| 截图/取证 | 客户机截图放 `/tmp`，`scp ecopaste-linux:/tmp/x.png "$env:TEMP\x.png"` 拉到 Windows 后用读图工具查看；本机已归档 3 张壳子截图于 `D:\VMs\EcoPaste-Linux-X11\screenshots\` |
+| 截图/取证 | 客户机截图放 `/tmp`，`scp ecopaste-linux:/tmp/x.png "$env:TEMP\x.png"` 拉到 Windows 后用读图工具查看；本机已归档壳子/剪贴板与系统集成截图于 `D:\VMs\EcoPaste-Linux-X11\screenshots\` |
 | 配置来源 | Windows 侧 `D:\VMs\EcoPaste-Linux-X11\seed\{user-data,meta-data}` + `seed.iso`（cloud-init NoCloud，仅首次启动用）；客户机配置改动要同步进本节/文档，避免只存在于 VM 磁盘里 |
 
 ### 6.3 代码同步与提交流程（不丢改动）
@@ -226,10 +255,13 @@ go build ./cmd/ecopaste   # 仅编译入口的备用方式；不要 go build ./.
 **① 启动并确认窗口**（后台启动、SSH 立即返回）：
 
 ```bash
-# 默认：显示 Settings（当前 Linux 无托盘入口时的主入口）
-ssh ecopaste-linux 'cd ~/EcoPaste && (DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus setsid ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null &); sleep 4; pgrep -a -x EcoPaste; wmctrl -lG'
+# 默认：启动后驻留托盘（无窗口）；核对进程与 SNI 图标
+ssh ecopaste-linux 'cd ~/EcoPaste && (DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus setsid ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null &); sleep 4; pgrep -a -x EcoPaste; wmctrl -lG; busctl --user list --no-legend | grep StatusNotifierItem'
 
-# 只看历史面板：ECOPASTE_SHOW_ON_LAUNCH=1 会在 Linux 上隐藏 Settings 主窗口并打开面板，避免抢焦点
+# 显示 Settings 主窗口：ECOPASTE_SHOW_SETTINGS=1（测试菜单栏/设置页/快捷键录制用）
+ssh ecopaste-linux 'cd ~/EcoPaste && (DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus ECOPASTE_SHOW_SETTINGS=1 setsid ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null &); sleep 3; wmctrl -lG'
+
+# 只打开历史面板：ECOPASTE_SHOW_ON_LAUNCH=1（隐藏 Settings，直接显示剪贴板面板）
 ssh ecopaste-linux 'cd ~/EcoPaste && (DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus ECOPASTE_SHOW_ON_LAUNCH=1 setsid ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null &); exit 0'
 ```
 
@@ -288,17 +320,31 @@ ssh ecopaste-linux 'export DISPLAY=:0; (setsid mousepad /tmp/paste-target.txt >/
 - 结束务必清理 `xclip`、`mousepad`、`thunar` 等测试进程，否则残留选区/窗口会影响后续截图与焦点断言。
 - 面板行坐标不固定：面板宽度 420，靠右显示；先 `scrot` 确认或按 `wmctrl -lG` 的位置换算，点击 `x` 要在面板左边界右侧（之前误点面板外导致复制了旧选区）。
 
-**⑤ 托盘（StatusNotifier）验证**：
+**⑤ 托盘（StatusNotifier）与菜单验证**：
 
 ```bash
-export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 busctl --user list --no-legend | grep -i -E 'StatusNotifier|Ayatana'
-# 当前输出包含 org.kde.StatusNotifierWatcher（ayatana-indicator 提供），托盘宿主已就绪
+# 当前输出包含 org.kde.StatusNotifierItem-<pid>-1（EcoPaste）与 org.kde.StatusNotifierWatcher
+# 顶栏托盘图标中心约为 (1878,13)（1920×1080 全屏）；fast click 有时不被 Indicator Plugin 识别，用慢按：
+xdotool mousemove 1878 13; sleep 0.2; xdotool mousedown 1; sleep 0.15; xdotool mouseup 1
+# 左键打开 EcoPaste 托盘菜单（可能因 GtkMenu 自动滚动只显示下半部，按 Home 回到第一项即可看到 Open Clipboard/Pause Recording）
+# 右键 (click 3) 打开的是 Xfce Indicator Plugin 自身菜单（Properties/About/Move/Remove/Panel），不是应用菜单，属插件行为。
+# 不想点菜单时可直接用 D-Bus 触发主激活（等价 SNI Activate；Settings 可见时会先隐藏 Settings 再把面板置前台）：
+N=$(busctl --user list --no-legend | awk '/StatusNotifierItem-/{print $1; exit}')
+busctl --user call "$N" /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0
 ```
 
-- 接入托盘后：核对应用注册的 SNI bus name（`busctl --user list`）、`org.kde.StatusNotifierItem` 属性与图标，并用 `scrot` 截图核对面板托盘区域图标。
+- 菜单动作核对：Open Clipboard → Settings 隐藏、`Clipboard history` 面板显示且 `_NET_ACTIVE_WINDOW` 为面板、`xprop -id <panel> _NET_WM_STATE` 含 `SKIP_PAGER, SKIP_TASKBAR, ABOVE, FOCUSED`；Pause/Resume Recording → 再开菜单标签在两者间切换，暂停期间 `xclip` 新内容不入库，恢复后继续采集；Settings… → 打开 Settings；Restart → 进程 PID 变化且窗口重开；Quit → 进程退出。
 
-**⑥ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
+**⑥ 应用菜单栏与系统集成验收**：
+
+- 启动 `ECOPASTE_SHOW_SETTINGS=1` 后 Settings 窗口原点约 `(706,231)`（508×649），Linux `MenuBarShown` 下标题栏下方常显 `EcoPaste Edit Window` 菜单栏；点击 `(740,292)` 展开下拉：Open Clipboard 约 `(770,322)`、Settings 约 `(770,345)`、Restart 约 `(750,380)`、Quit 约 `(750,405)`（坐标随窗口位置/本地化略变，先 `scrot` 核对）。
+- 根因备忘：应用菜单必须挂在主窗口 scope（`run.go` 的 `onMainScope` 回调经 `shell.setMenuScope` 传给 `desktop.SetMenuBar/SetApplicationMenu`）；挂 app scope 在 Linux 不显示。菜单 Open Clipboard/Settings/Restart/Quit 均已验收；从菜单 Open Clipboard 打开面板前会隐藏 Settings，避免 Xfwm4 把焦点交回 Settings 让 NSGo 触发 `OnFocusLost` 隐藏面板。
+- 全局快捷键：先 `Alt+X` 打开 Settings；General 页点击 Open Clipboard 快捷键 → 进入 `Press shortcut` 录制态 → 按 `Alt+X` 应提示 “This shortcut is already used by another action”（录制期间热键已暂停，不会被 XGrabKey 截走）→ 录制新键保存后恢复原快捷键并重新注册；`Alt+C` 立即触发面板时 Settings 保持在后面且面板保持焦点（与菜单入口不同）。
+- 面板属性断言：`P=$(wmctrl -l | awk '/Clipboard history/{print $1}')`，`xprop -id "$P" _NET_WM_STATE` 应包含 `SKIP_PAGER, SKIP_TASKBAR, ABOVE, FOCUSED`；XFCE 顶栏任务列表不应出现 `Clipboard history` 页签。
+
+**⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
 export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
@@ -311,7 +357,7 @@ PY
 
 - 已实测能枚举应用；具体控件定位在后续 UI 验收时按需补充，优先用截图 + 坐标点击（简单稳定），AT-SPI 作为文本框/按钮可访问性断言的补充。
 
-**⑦ 收尾与清理**：
+**⑧ 收尾与清理**：
 
 ```bash
 pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo exited-clean
@@ -319,19 +365,20 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 ```
 
 - 用 `-x` 精确进程名，**不要用 `pkill -f`**：远程 bash 命令行本身包含匹配文本时会把当前 SSH shell 一起杀掉（实测踩过）。
-- 壳子阶段关闭 `Settings` 窗口后进程仍驻留（`ShutdownOnExplicit`）；验收退出以 `SIGTERM` 后无残留为通过，接入托盘后再补"托盘菜单退出/关闭最后窗口退出"。
+- 退出以托盘菜单 Quit 或应用菜单 Quit 后 `pgrep -a -x EcoPaste` 无残留为准（已验收）；`SIGTERM` 也可干净退出。
 
 ### 6.6 后续阶段的验收工具箱映射
 
 | 待验收能力 | 已就绪的验证手段 | 状态 |
 | --- | --- | --- |
-| 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 工具已就绪，属性断言待接入真实面板后补 |
-| 全局快捷键 | `wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言 | 壳子阶段未注册热键；接入后验证 |
+| 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 已验收（面板 420×560、`SKIP_PAGER/SKIP_TASKBAR/ABOVE/FOCUSED`、Xfce 任务栏无页签） |
+| 全局快捷键 | `wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复 | 已验收（X11 XGrabKey，`Alt+C`/`Alt+X`，录制暂停/恢复） |
 | 剪贴板监听/写回 | `xclip` 写入文本/图片或 Thunar 复制文件 → Python 查 `clipboard.db` + 面板截图；面板 `Ctrl+C` 后 `xclip -o` / `-target image/png` 或 Thunar 粘贴核对 | 已接入并验收（2026-12-21） |
 | 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21，X11/XTEST） |
 | 拖拽导出 | `DragFiles` 在 Linux 暂返回空（不弹失败提示）；后续接入文件暂存后再验收 | 待实现 |
-| 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 面板截图 | watcher 已确认存在；待接入托盘 |
-| 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 待实现 |
+| 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 截图；左键慢按打开应用菜单/Home 定位首项；D-Bus `Activate` 触发主激活 | 已验收（2026-12-21；Xfce Indicator Plugin，图标需 hicolor 分尺寸） |
+| 应用菜单栏/菜单动作 | `ECOPASTE_SHOW_SETTINGS=1` 启动 → 点击菜单栏 → 依次核对 Open Clipboard/Settings/Restart/Quit | 已验收（2026-12-21；主窗口 scope + `MenuBarShown`，Open Clipboard 先隐藏 Settings） |
+| 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 设置页开关与 desktop 文件生成已验收；重登后自动拉起待补 |
 | 备份/导入文件关联 | `nsgo build` 生成 desktop `MimeType` + shared-mime-info XML；启动时传 `.ecopastebak` 路径验证 `OnOpenFiles` | 构建配置已落地；运行验收待实现 |
 | 打包 | 后续 `nsgo build -target linux_x64`（去掉 `-installers=false`）产出 Linux 安装包，再用 `dpkg-deb -I`/`file` 校验 | 待打包阶段 |
 
@@ -354,6 +401,11 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | `xclip -i` 后历史面板没捕获或捕获为空 | 不要用 `xclip -loops 1`（只服务一次请求就退出，GDK 后续读不到）；用 `setsid sh -c "printf ... \| xclip -selection clipboard -i" </dev/null >/dev/null 2>&1 &` 常驻持有选区 |
 | 复制图片后库里 `use_count` 异常增加 | 旧实现在自写入抑制里比较 PNG 原始字节，GDK 读回会重新编码；已改为比较解码后的 RGBA 像素摘要，`linux_clipboard_test.go` 覆盖 |
 | 需要重启客户机 | 本环境不通过工具执行关机/重启；必要时在客户机内 `sudo reboot` 并说明目的；优先用快照回滚。VM 开关仅用 `vmrun`（不要动 Windows 主机电源） |
+| 顶栏托盘显示错误蓝底白块/红叉缺图标 | SNI 只发布 IconName，需安装 `~/.local/share/icons/hicolor/{22,24,32,48,64}x*/apps/com.ayangweb.eco-paste.dev.png`（见 §5.2），并在顶栏启用 `plugin-19=indicator`；只装 256px 图标会缩放错误 |
+| 托盘左键快速 `xdotool click 1` 没反应 | Indicator Plugin 对瞬时点击不敏感：用 `mousemove` 后 `mousedown 1; sleep 0.15; mouseup 1`；右键是插件自身菜单，应用菜单用左键；菜单初始可能滚动隐藏顶部项，按 `Home` 回到 Open Clipboard |
+| Settings 没有应用菜单栏 | 应用菜单/菜单栏必须挂在主窗口 scope（`run.go` 的 `onMainScope` → `shell.setMenuScope`）；Linux 使用 `MenuBarShown`，`MenuBarAutoHide` 下鼠标点击会被 NSGo surface press 先隐藏 |
+| 从应用菜单/托盘菜单/托盘主激活打开面板时闪现即消失 | Xfwm4 在非输入事件触发的显示请求中把焦点交回仍活动的 Settings，NSGo 判定 `OnFocusLost` 立即隐藏面板；Linux 的 `prepareOpenClipboardFromMenu` 会先隐藏 Settings 再显示面板，验证时确认 Settings 已隐藏、面板 `_NET_ACTIVE_WINDOW` 与 `FOCUSED` 正确 |
+| 托盘菜单打开只显示 Settings…/Restart/Quit，看不到 Open Clipboard/Pause | GtkMenu 在当前指针位置自动滚动；按 `Home`（或滚轮向上）即可显示首项 Open Clipboard 与 Pause Recording |
 
 ### 6.8 安全与维护边界
 
@@ -375,6 +427,13 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 - **2026-12-21（调试方式固化）**：复核并实测客户机调试链路：`loginctl` 会话类型 `x11`；`nsgo doctor` 显示 Go 1.27.5、GTK4/Pango/Cairo 正常、`linux_x64` run ✓；StatusNotifier 宿主 `org.kde.StatusNotifierWatcher`（ayatana-indicator）在线；AT-SPI 可枚举桌面应用；`xclip`/`xdotool`/`wmctrl`/`scrot`/`xprop`/`mousepad`/`x11vnc` 可用；验证 mousepad 聚焦与 `_NET_ACTIVE_WINDOW` 变化、xclip 写读与常驻进程清理。将 60 秒接手清单、环境事实、代码同步、构建检查、GUI 操作/截图/剪贴板/托盘/AT-SPI 标准配方、后续验收工具箱映射与故障排查整理为第 6 节，供后续任何新会话直接复用。
 - **2026-12-21（数据与设置接入）**：Linux 接入真实数据根 `$XDG_DATA_HOME/com.ayangweb.eco-paste`（未设置时 `~/.local/share/com.ayangweb.eco-paste`，与 1.x Tauri appDataDir 对齐，`dev`/`prod` 环境子目录沿用共享 `storage` 契约）；`newPlatformRunner` 按 Windows 相同顺序执行待应用备份导入、1.x 静默导入、设置、SQLite、窗口状态、图片/应用图标存储初始化。Linux 历史模型接入共享数据库的行列表/预览/分组/备注/收藏/置顶/删除/清空与打开文件/链接/保存图片；复制、纯文本复制、拖拽、粘贴仍返回不可用（待剪贴板与输入注入），备份/改数据目录/诊断/更新尚未接入。设置页已可写并落盘（实测 `trayIcon`、`autoStart`；`SetLaunchAtLogin` 生成 `~/.config/autostart/com.ayangweb.eco-paste.dev.desktop`），Appearance 主题/语言切换接入 `onAppearance`，提示音使用共享 `desktopSounds`（原名 `windowsSounds`，已去平台化）。面板可用 `ECOPASTE_SHOW_ON_LAUNCH=1` 验证（Linux 上此时隐藏 Settings 窗口避免抢焦点），实测显示数据库中的文本、链接、文件行与备注，空库显示空状态；`task verify` 在客户机全过（含新增 `internal/storage` XDG 路径测试与 `linux_history_test.go` 的列表/预览/分组/备注/收藏/置顶/删除/清空用例）。
 - **2026-12-21（剪贴板采集、写回与粘贴注入）**：新增 `internal/native/linux/` 叶子层（xgb v1.3.1，BSD-3，纯 Go 无 CGO）：`clipboard.go` 用 XFixes 监听 CLIPBOARD 选区变化计数，`focus.go` 按 `_NET_CLIENT_LIST_STACKING` 找回上一普通窗口并 `SetInputFocus`，`keystroke.go` 通过 XTEST 查键位映射后注入 Ctrl+V；新增 `internal/desktopapp/linux_clipboard.go`：每 100ms 对比选区计数，经 `app.Post` 在 NSGo 主循环按 files → image → text 异步读取（`desktop.FrontmostApp` 取来源应用），复用 `clipboard.Service` 去重/策略/清理，自写入用 pending payload 指纹抑制（文本/路径精确比较，图片比较解码 RGBA 像素摘要）；写回走 NSGo GDK `WriteClipboardFiles`/`SetClipboardImage`/`SetClipboard`。Windows 的粘贴辅助抽到共享 `paste.go`（`pasteIntoForeground`/`preparePanelPaste`/`hideAndPaste`），Windows/Linux 仅 `sendPaste` 不同；`linux_history.go` 的 `Copy`/`CopyText`/`Paste`/`Clear` 接入运行时，`DragFiles` 暂返回空避免点击弹失败提示。启动时默认 `NSGO_GLYCIN=0` 规避 Ubuntu 26.04 glycin 2.1.5 解码图片行的 thread-guard SIGABRT。客户机实测：xclip 文本、PNG 图片、Thunar 文件复制均实时入库并在面板显示（4 条：文件/图片缩略图/文本）；面板 Ctrl+C 写回文本/PNG/文件（Thunar 粘贴成功）且不重复入库；面板 Return 隐藏后聚焦 Mousepad 并成功 Ctrl+V 粘贴；`task check`、`task build-dev`、`task verify` 全过；Windows `go test ./internal/desktopapp ./internal/storage` 通过。已知限制：X11 only（Wayland 未验证）、HTML/RTF 暂回退纯文本、来源应用图标与文件行系统图标未接、拖拽暂不支持。
+- **2026-12-21（系统集成：托盘、全局快捷键、菜单、面板置顶/跳过任务栏、默认托盘启动）**：
+  - Linux 接入共享 `shell`（`newShell`、`registerHotKeys`、`setTray`、`applyApplicationMenu`、`applyDockMenu`）；`linux.go` 改为 `startHidden: true` 默认驻留托盘；`linuxClipboardRuntime` 增加 `Paused`/`SetPaused`（暂停时更新计数基线，恢复后只采集新变化，托盘菜单 Pause/Resume 生效）；快捷键录制经 `onShortcutRecording` 暂停/恢复 XGrabKey，录制重复校验与保存恢复已验收。
+  - 托盘图标：`trayicon_linux.go` 的 `shellTrayIcon` 返回 nil，由 NSGo 发布 app ID 为 SNI `IconName`；客户机安装 `xfce4-indicator-plugin` + `ayatana-indicator-application`、顶栏添加 `plugin-19=indicator`，并将构建产物图标缩放安装到 `~/.local/share/icons/hicolor/{22,24,32,48,64}x*/apps/com.ayangweb.eco-paste.dev.png`，顶栏正确显示 p 图标；托盘菜单项 Open Clipboard、Pause/Resume Recording、Settings、Check Updates、Version、Restart、Quit 及 Show Tray Icon 开关均已验收。
+  - 应用菜单栏：`run.go` 新增 `onMainScope` 钩子包装 `nsgo.SetMainView` 的主窗口 scope 回调，`shell.go` 记录 `menuScope` 并把 `desktop.SetMenuBar/SetApplicationMenu` 挂到主窗口 scope（挂 app scope 在 Linux 不显示）；Linux `shellMenuBarMode()` 返回 `desktop.MenuBarShown`（NSGo v0.7.0 AutoHide 下鼠标点击会被 surface press 先隐藏）；菜单栏常显、可展开，Restart/Quit/OpenClipboard 已验收，Settings 项沿用同一 navigate 回调。
+  - 面板窗口：`internal/native/linux/ewmh.go` 新增 `SkipTaskbar`，经 EWMH `_NET_WM_STATE` 添加 `SKIP_TASKBAR/SKIP_PAGER`（NSGo `SetSkipTaskbar` 不覆盖 managed panel，且窗口 withdraw 后状态丢失，故在首次 `scope.Effect` 与每次 `onPanelShown/onPanelReshown` 后重施）；`panel_linux.go` 的 `preparePanelShow` 调用 `desktop.SetWindowLevel(mainScope, WindowLevelFloating)` 保持置顶；实测面板 `_NET_WM_STATE` 为 `SKIP_PAGER, SKIP_TASKBAR, ABOVE, FOCUSED`，Xfce 任务栏无页签。
+  - 焦点时序修复：应用菜单/托盘菜单/托盘主激活（D-Bus Activate）打开面板前由 `prepareOpenClipboardFromMenu` 隐藏仍可见的 Settings，避开 Xfwm4 在非 X 输入事件触发时将焦点交回 Settings 导致 NSGo `OnFocusLost` 立即隐藏面板的问题；`Alt+C` 直接触发仍保留 Settings 在后。验证：菜单 Open Clipboard 后面板保持前台且 Settings 隐藏、托盘菜单 Open Clipboard 同样成功、D-Bus Activate 在 Settings 可见时隐藏 Settings 并显示面板、`Alt+C` 立即显示面板、Restart 重启进程（PID 变化且 Settings 重开）、Quit 干净退出。
+  - 客户机 `task build-dev`、`task check`、`task verify` 与 Windows 侧 `task verify` 均通过（`shell_test.go` 的托盘图标断言按平台 `shellTrayIcon()` 长度校验，Linux 期望 nil）。已知限制：X11 only；Xfce Indicator Plugin 右键为插件自身菜单、左键打开应用菜单且 GtkMenu 可能初始滚动（按 Home 可见首项）；应用菜单在 Linux 常显占用 Settings 内容区顶部；备份/改数据目录/诊断/更新/拖拽/打包仍未接入。
 
 ## 8. 风险与维护
 

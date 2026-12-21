@@ -50,7 +50,10 @@ type runner struct {
 	beforeShowPanel func()
 	beforeView      func(app *core.Scope)
 	onApp           func(app *core.Scope, navigate func(page string), togglePanel func())
-	onPanel         func(app *core.Scope, panel *desktop.Window)
+	// onMainScope runs with the main window's scope before its view builds;
+	// Linux attaches the application menu to that window.
+	onMainScope func(scope *core.Scope)
+	onPanel     func(app *core.Scope, panel *desktop.Window)
 	// Non-activating panel hooks are only wired by Windows; Linux keeps the
 	// ordinary panel Show+Focus flow.
 	panelNoActivate   bool
@@ -270,7 +273,15 @@ func Run() error {
 			})
 		}
 
-		nsgo.SetMainView(app, desktopui.SettingsWindow(current.model))
+		view := desktopui.SettingsWindow(current.model)
+		if current.onMainScope != nil {
+			inner := view
+			view = func(scope *core.Scope) core.Node {
+				current.onMainScope(scope)
+				return inner(scope)
+			}
+		}
+		nsgo.SetMainView(app, view)
 		if window := app.MainWindow(); window != nil {
 			window.OnClosing(app, func(closing *desktop.WindowClosing) {
 				closing.Cancel()

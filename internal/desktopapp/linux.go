@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/autostart"
 	"github.com/ayangweb/EcoPaste/internal/database"
@@ -19,6 +20,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
+	"github.com/jezek/xgb/xproto"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
@@ -80,6 +82,8 @@ func newPlatformRunner() (*runner, error) {
 	history := newLinuxHistory(db, store, images, appIcons)
 	currentPaths := paths
 	var runtime *linuxClipboardRuntime
+	var desktopShell *shell
+	var mainScope *core.Scope
 	slog.Info("application storage ready", "module", "desktopapp.startup")
 	config := &desktopSettings{
 		store:     store,
@@ -101,10 +105,9 @@ func newPlatformRunner() (*runner, error) {
 		},
 		theme:    string(snapshot.Appearance.Theme),
 		language: string(snapshot.Appearance.Language),
-		// Linux opens Settings directly until the tray and global shortcuts
-		// exist; panel launch is a development entry that must not race the
-		// Settings window for focus.
-		startHidden: os.Getenv("ECOPASTE_SHOW_ON_LAUNCH") == "1",
+		// Like Windows, the app starts in the tray; the panel and settings open
+		// from the tray menu, global shortcuts or the development env switches.
+		startHidden: true,
 		placer: newPanelPlacer(windowState, func() string {
 			return string(store.Snapshot().Clipboard.Window.Position)
 		}),
@@ -120,6 +123,13 @@ func newPlatformRunner() (*runner, error) {
 			}
 			return err
 		},
+	}
+	current.onMainScope = func(scope *core.Scope) {
+		mainScope = scope
+		if desktopShell != nil {
+			desktopShell.setMenuScope(scope)
+			desktopShell.applyApplicationMenu(string(i18n.Current()))
+		}
 	}
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
 		sounds := newDesktopSounds(app, store, currentPaths.Resources)
@@ -177,9 +187,32 @@ func newPlatformRunner() (*runner, error) {
 					return
 				}
 				appliedLanguage = language
-				applyAppLanguage(app, language)
+				previous := i18n.Current()
+				resolved := applyAppLanguage(app, language)
+				if desktopShell != nil && resolved != previous {
+					desktopShell.applyApplicationMenu(string(resolved))
+					desktopShell.applyDockMenu(string(resolved))
+				}
 			})
 		}
+		desktopShell = newShell(app, snapshot, navigate, togglePanel)
+		if mainScope != nil {
+			desktopShell.setMenuScope(mainScope)
+		}
+		if runtime != nil {
+			desktopShell.paused = runtime.Paused
+			desktopShell.onTogglePause = func() { runtime.SetPaused(!runtime.Paused()) }
+		}
+		desktopShell.panelVisible = func() bool {
+			return current.model.PanelVisible != nil && current.model.PanelVisible.Get()
+		}
+		config.onTrayIcon = func(visible bool) {
+			app.Post(func() { desktopShell.setTray(visible) })
+		}
+		config.onShortcuts = desktopShell.applyShortcuts
+		config.onShortcutRecording = desktopShell.setShortcutsSuspended
+		desktopShell.applyApplicationMenu(string(i18n.Current()))
+		desktopShell.applyDockMenu(string(i18n.Current()))
 		history.openURL = func(target string) error { return openExternalURL(app, target) }
 		history.openPath = func(path string) error {
 			return openFileWithFailure(app, path, i18n.ErrorOpenFile)
@@ -191,6 +224,21 @@ func newPlatformRunner() (*runner, error) {
 			return saveFileWithContext(ctx, app, options)
 		}
 	}
+	// The panel is a managed window so it can take the keyboard for search and
+	// navigation; hide it from the taskbar and pager each time it maps. NSGo
+	// reports the XID after the first map, and the window manager drops the
+	// EWMH state when the panel is withdrawn, so reapply it after every show.
+	var panelWindow xproto.Window
+	skipPanelTaskbar := func(window xproto.Window) {
+		if window == 0 {
+			return
+		}
+		go func() {
+			if err := linux.SkipTaskbar(window); err != nil {
+				slog.Warn("skip clipboard panel in taskbar", "module", "desktopapp.panel", "error", err)
+			}
+		}()
+	}
 	current.onPanel = func(app *core.Scope, panel *desktop.Window) {
 		history.onHide = func() {
 			app.Post(func() {
@@ -199,6 +247,35 @@ func newPlatformRunner() (*runner, error) {
 				}
 			})
 		}
+		if panel == nil {
+			return
+		}
+		if scope := panel.Scope(); scope != nil {
+			scope.Effect(func() {
+				handle, ok := desktop.NativeWindow(scope)
+				if !ok || handle.Kind != desktop.NativeHandleX11 || handle.Handle == 0 {
+					return
+				}
+				panelWindow = xproto.Window(handle.Handle)
+				skipPanelTaskbar(panelWindow)
+			})
+		}
+	}
+	reapplyPanelTaskbar := func() {
+		if panelWindow == 0 {
+			return
+		}
+		window := panelWindow
+		go func() {
+			time.Sleep(150 * time.Millisecond)
+			skipPanelTaskbar(window)
+		}()
+	}
+	current.onPanelShown = func(*core.Scope, *desktop.Window, *core.Signal[bool]) {
+		reapplyPanelTaskbar()
+	}
+	current.onPanelReshown = func(*core.Scope, *desktop.Window, *core.Signal[bool]) {
+		reapplyPanelTaskbar()
 	}
 	return current, nil
 }

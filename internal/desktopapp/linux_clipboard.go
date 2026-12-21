@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/cachecleanup"
@@ -59,6 +60,7 @@ type linuxClipboardRuntime struct {
 	cleanup   <-chan struct{}
 	cacheDone chan struct{}
 	stopOnce  sync.Once
+	paused    atomic.Bool
 	dataMu    sync.Mutex
 	soundsMu  sync.RWMutex
 	selfMu    sync.Mutex
@@ -110,6 +112,25 @@ func (r *linuxClipboardRuntime) setSounds(sounds *desktopSounds) {
 	r.soundsMu.Unlock()
 }
 
+// Paused reports whether clipboard capture is suspended from the tray menu.
+func (r *linuxClipboardRuntime) Paused() bool {
+	return r != nil && r.paused.Load()
+}
+
+// SetPaused suspends or resumes capture. Changes made while paused are skipped
+// rather than captured later, matching the Windows watcher contract.
+func (r *linuxClipboardRuntime) SetPaused(paused bool) {
+	if r == nil {
+		return
+	}
+	r.paused.Store(paused)
+	if paused {
+		r.selfMu.Lock()
+		r.pending = ""
+		r.selfMu.Unlock()
+	}
+}
+
 func (r *linuxClipboardRuntime) triggerSound(event sound.Event) {
 	if r == nil {
 		return
@@ -135,6 +156,10 @@ func (r *linuxClipboardRuntime) run() {
 		}
 		count := r.selection.ChangeCount()
 		if count == last {
+			continue
+		}
+		if r.paused.Load() {
+			last = count
 			continue
 		}
 		payload, source, err := r.readSnapshot()

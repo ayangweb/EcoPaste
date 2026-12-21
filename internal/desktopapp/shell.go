@@ -21,9 +21,7 @@ const hotKeyRegistrationTimeout = 5 * time.Second
 
 // shell owns the window-level desktop integration shared by Windows and
 // Linux: the tray icon, global shortcuts and routing into the clipboard panel
-// and the settings window. Windows installs it at startup; Linux compiles the
-// same code to keep it portable but does not register platform services in
-// the shell phase.
+// and the settings window.
 type shell struct {
 	app              *core.Scope
 	shortcuts        settings.Shortcuts
@@ -36,6 +34,7 @@ type shell struct {
 	onRestart        func()
 	wakeBlocked      func() bool
 	panelVisible     func() bool
+	menuScope        *core.Scope
 	hotkeyOwner      *core.Scope
 	hotkeysSuspended bool
 }
@@ -58,18 +57,10 @@ func (s *shell) setTray(visible bool) {
 			return
 		}
 		s.tray = desktop.NewTray(s.app, desktop.TrayOptions{
-			Icon:    shellTrayIconPNG,
+			Icon:    shellTrayIcon(),
 			Tooltip: "EcoPaste",
-			OnClick: func() {
-				if s.togglePanel != nil {
-					s.togglePanel()
-					return
-				}
-				if s.navigate != nil {
-					s.navigate(desktopui.PageHistory)
-				}
-			},
-			Menu: s.trayMenu,
+			OnClick: s.togglePanelFromTray,
+			Menu:    s.trayMenu,
 		})
 		return
 	}
@@ -79,19 +70,27 @@ func (s *shell) setTray(visible bool) {
 	}
 }
 
-// applyApplicationMenu installs the localized window menu bar. The bar stays
-// hidden until Alt is pressed so the settings window keeps the macOS layout.
+// setMenuScope points the application menu at the main window's scope. NSGo
+// routes the Linux and Windows menu bar through the window that owns it; an
+// app-scope menu never reaches that window.
+func (s *shell) setMenuScope(scope *core.Scope) {
+	if s != nil {
+		s.menuScope = scope
+	}
+}
+
+// applyApplicationMenu installs the localized window menu bar.
 func (s *shell) applyApplicationMenu(language string) {
 	if s == nil || s.app == nil {
 		return
 	}
-	desktop.SetMenuBar(s.app, desktop.MenuBarAutoHide)
-	desktop.SetApplicationMenu(s.app, menu.DesktopApplication(language, menu.DesktopActions{
-		OpenClipboard: func() {
-			if s.navigate != nil {
-				s.navigate(desktopui.PageHistory)
-			}
-		},
+	target := s.app
+	if s.menuScope != nil {
+		target = s.menuScope
+	}
+	desktop.SetMenuBar(target, shellMenuBarMode())
+	desktop.SetApplicationMenu(target, menu.DesktopApplication(language, menu.DesktopActions{
+		OpenClipboard: s.openClipboardFromMenu,
 		Settings: func() {
 			if s.navigate != nil {
 				s.navigate(desktopui.PageSettings)
@@ -109,20 +108,42 @@ func (s *shell) applyApplicationMenu(language string) {
 	}))
 }
 
-// applyDockMenu installs Windows taskbar Jump List quick actions. They mirror
-// the primary tray actions so the panel and settings are one click away.
+// openClipboardFromMenu opens the panel from a menu or launcher entry. The
+// platform hook lets Linux drop focus from settings first so the panel keeps
+// the keyboard when it opens without a live input timestamp.
+func (s *shell) openClipboardFromMenu() {
+	prepareOpenClipboardFromMenu(s.app)
+	if s.navigate != nil {
+		s.navigate(desktopui.PageHistory)
+	}
+}
+
+// togglePanelFromTray handles a tray icon's primary activation, which hosts
+// such as Plasma and GNOME deliver over D-Bus rather than as an X input event.
+func (s *shell) togglePanelFromTray() {
+	if s.panelVisible == nil || !s.panelVisible() {
+		prepareOpenClipboardFromMenu(s.app)
+	}
+	if s.togglePanel != nil {
+		s.togglePanel()
+		return
+	}
+	if s.navigate != nil {
+		s.navigate(desktopui.PageHistory)
+	}
+}
+
+// applyDockMenu installs the quick actions the Windows taskbar Jump List and
+// Linux launcher entries show. They mirror the primary tray actions so the
+// panel and settings are one click away.
 func (s *shell) applyDockMenu(language string) {
 	if s == nil || s.app == nil {
 		return
 	}
 	desktop.SetDockMenu(s.app, []desktop.MenuItem{
 		{
-			Label: i18n.T(i18n.TrayOpenClipboard),
-			OnSelect: func() {
-				if s.navigate != nil {
-					s.navigate(desktopui.PageHistory)
-				}
-			},
+			Label:    i18n.T(i18n.TrayOpenClipboard),
+			OnSelect: s.openClipboardFromMenu,
 		},
 		{
 			Label: i18n.T(i18n.TraySettings),
@@ -140,11 +161,7 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 		{
 			Label:    i18n.T(i18n.TrayOpenClipboard),
 			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenClipboard),
-			OnSelect: func() {
-				if s.navigate != nil {
-					s.navigate(desktopui.PageHistory)
-				}
-			},
+			OnSelect: s.openClipboardFromMenu,
 		},
 	}
 	if s.onTogglePause != nil {
