@@ -6,13 +6,13 @@ Thanks for taking the time to improve EcoPaste. It is a native clipboard manager
 
 ## Scope
 
-- **macOS and Windows**: macOS 13 Ventura or later (Apple Silicon and Intel) and 64-bit Windows 10/11. Linux currently provides only the shared NSGo UI shell, without real features. Keep changes within these platform boundaries.
+- **macOS and Windows**: macOS 13 Ventura or later (Apple Silicon and Intel) and Windows 10/11 (x64 and ARM64). Linux currently provides only the shared NSGo UI shell, without real features. Keep changes within these platform boundaries.
 - **Native UI only**: AppKit controls on macOS; NSGo's official `ui`/`desktop` components for the shared Windows/Linux UI. Do not introduce WebViews, React, CSS-based UI, or third-party cross-platform widget layers, and do not copy AppKit views into the shared UI.
 - **One complete unit per change**: ship a complete, testable capability instead of a partially wired feature.
 
 ## Prerequisites
 
-- macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), or 64-bit Windows 10/11.
+- macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), or Windows 10/11 (x64 or ARM64).
 - Go matching `go.mod` — currently **1.27.5 or newer**.
 - NSGo CLI pinned to the same version as `go.mod` — currently **v0.7.0**.
 - Task (go-task) — currently **v3.55.0**.
@@ -181,14 +181,14 @@ State what you actually verified, and what you did not, in the pull request.
 
 ## Release process (maintainers)
 
-The automated release workflow builds and publishes macOS DMGs and the Windows x64 setup installer.
+The automated release workflow builds and publishes macOS DMGs and Windows x64 and ARM64 setup installers.
 
 1. Set `version` and `build_number` together in `cmd/ecopaste/nsgo.yaml`.
 2. Update both Changelogs: move the version status from `Unreleased` / `未发布` to the release date.
 3. Run `task verify`.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
-   - builds Apple Silicon and Intel DMGs plus the Windows x64 setup installer,
+   - builds Apple Silicon and Intel DMGs plus the Windows x64 and ARM64 setup installers,
    - merges and signs `nsgo-update.yaml` and the legacy appcasts with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
    - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built.
 5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
@@ -208,6 +208,6 @@ The automated release workflow builds and publishes macOS DMGs and the Windows x
 
 ## License and third-party assets
 
-Contributions are accepted under the [Apache License 2.0](./LICENSE). New dependencies must be license-compatible, support the supported targets (macOS Apple Silicon/Intel and Windows x64) without requiring CGO, and be pinned to an exact version. Evaluate maintenance activity, security record and bundled size before adding one, and record the reason in the pull request.
+Contributions are accepted under the [Apache License 2.0](./LICENSE). New dependencies must be license-compatible, support the supported targets (macOS Apple Silicon/Intel and Windows x64/ARM64) without requiring CGO, and be pinned to an exact version. Evaluate maintenance activity, security record and bundled size before adding one, and record the reason in the pull request.
 
 Display icons may come from `nsgo-icons-kubai`; functional clipboard icons come from `nsgo-iconify`. CC-BY icon sets require updating `NOTICE`, and any new attribution must be packaged into `THIRD_PARTY_NOTICES.txt` in the built app.

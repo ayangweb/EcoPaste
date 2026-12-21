@@ -45,4 +45,4 @@
 ## 7. 官方参考
 
 - NSGo：<https://github.com/nsgo-dev/nsgo>（固定版本见 `go.mod` 与 [`07-nsgo-upgrade-log.md`](../nsgo-migration/07-nsgo-upgrade-log.md)）
-- NSGo Linux 要求与源码：`docs/public/en/linux.md`（以模块内文档为准）、`internal/platform/linux`（v0.6.0）
+- NSGo Linux 要求与源码：`docs/public/en/linux.md`（以模块内文档为准）、`internal/platform/linux`（v0.7.0）

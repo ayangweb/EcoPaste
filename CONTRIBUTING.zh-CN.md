@@ -6,13 +6,13 @@
 
 ## 范围
 
-- **支持 macOS 与 Windows**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）以及 64 位 Windows 10/11。Linux 目前只有与 Windows 共用的 NSGo UI 壳子，尚未实现实际功能。改动不要超出这些平台边界。
+- **支持 macOS 与 Windows**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）以及 Windows 10/11（x64 与 ARM64）。Linux 目前只有与 Windows 共用的 NSGo UI 壳子，尚未实现实际功能。改动不要超出这些平台边界。
 - **只做原生 UI**：macOS 使用 AppKit 控件；Windows/Linux 共用 UI 使用 NSGo 官方 `ui`/`desktop` 组件。不要引入 WebView、React、CSS UI 或第三方跨平台控件层，也不要把 AppKit 视图复制进共享 UI。
 - **一次只做一件事**：每次改动交付一个完整、可验证的功能，不要留下只接一半的实现。
 
 ## 环境准备
 
-- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 64 位 Windows 10/11。
+- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64）。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
 - 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.7.0**。
 - Task（go-task），当前为 **v3.55.0**。
@@ -181,14 +181,14 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## 发布流程（维护者）
 
-当前自动发布流水线构建并发布 macOS DMG 与 Windows x64 安装包。
+当前自动发布流水线构建并发布 macOS DMG 与 Windows x64/ARM64 安装包。
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
 2. 更新两份 Changelog，把版本状态从 `Unreleased` / `未发布` 改为发布日期。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
-   - 构建 Apple Silicon 与 Intel 两个架构的 DMG，以及 Windows x64 安装包；
+   - 构建 Apple Silicon 与 Intel 两个架构的 DMG，以及 Windows x64 与 ARM64 安装包；
    - 合并并用 `NSGO_UPDATES_KEY` 签名 `nsgo-update.yaml` 与旧版 appcast，由两份 Changelog 生成发布说明并运行更新预检；
    - 创建 GitHub Release，下载区只列出实际构建的平台与架构。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
@@ -208,6 +208,6 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## 许可证与第三方资源
 
-贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持受支持目标（macOS Apple Silicon/Intel 与 Windows x64）且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
+贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持受支持目标（macOS Apple Silicon/Intel 与 Windows x64/ARM64）且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
 
 展示图标可使用 `nsgo-icons-kubai`，剪贴板功能图标使用 `nsgo-iconify`。CC-BY 图标集必须同步更新 `NOTICE`，新增署名需打包进应用内的 `THIRD_PARTY_NOTICES.txt`。
