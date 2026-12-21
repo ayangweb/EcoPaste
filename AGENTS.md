@@ -283,12 +283,13 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 - **面向用户，而非记录开发过程**：只记录对最终用户有实际意义的重要功能、新增能力和重大改进；条目从用户视角描述可感知的变化与价值，不照搬内部实现术语，不罗列开发过程。
 - **过滤无意义的修复记录**：普通 Bug 修复、内部重构、UI 微调、代码优化及开发过程中产生的临时性问题，原则上不单独写入 Changelog。仅当修复对用户有显著影响（如崩溃、数据丢失、安全或兼容性问题）时，才合并为面向用户影响的说明，不按提交逐条罗列。
 - **保持更新日志简洁**：只保留有必要让用户了解的更新内容，避免过度细分和堆砌修复条目；同一功能或同一问题的多个提交合并为一条说明。
-- **统一所有分支的规范**：以上标准适用于项目的所有开发分支，不因平台或分支类型不同而改变；规则统一维护在 `master` 的 `AGENTS.md`，各开发分支通过新建或同步自 `master` 继承，不在分支内单独修改。平台规则不得放宽本节要求。
+- **统一所有分支的规范**：以上标准以及 §9.3 的条目格式与署名要求适用于项目的所有开发分支，不因平台或分支类型不同而改变；无论在哪个分支执行版本发布或更新 Changelog，都必须遵循本套规范。规则统一维护在 `master` 的 `AGENTS.md`，各开发分支通过新建或同步自 `master` 继承，不在分支内单独修改。平台规则不得放宽本节要求。
 
 ### 9.2 文件与版本状态
 
 - `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者必须逐版本、逐章节、逐条目对应。
 - **PR 按需同步更新 Changelog**：只有 PR 包含符合 §9.1 的用户可见重要变更时，才必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `[Unreleased]` 标题下的对应章节补充条目并通过 `task changelog`；不得等合并后再补或拆到单独的文档 PR。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写条目。
+- **每次发布都必须同步检查并更新 Changelog**：每次发布新版本时，都必须先同步检查并更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，逐条补齐并核对贡献者、PR 与 Commit 信息，再把 `[Unreleased]` 标题改为版本号与发布日期；不得跳过检查，也不得带着信息不完整或未核对的条目发布。
 - 待发布内容统一放在 `## [Unreleased](<compare-url>)` 标题下（例如 `compare/v2.0.0...HEAD`），中英文标题与链接保持一致，标题不附加状态；下一版本号确定前不得写死版本号。
 - 已发布版本标题统一为 `## [<version>](<release-url>) (YYYY-MM-DD)`，中英文日期保持一致；发布时直接把 `Unreleased` 标题改写为版本号与发布日期，不改动条目内容。
 - 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
@@ -296,7 +297,17 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 
 ### 9.3 条目来源与顺序
 
-- 新条目必须来自实际存在的 Git 提交或 PR，不得凭空编造：英文使用面向用户的简洁表述概括该变更（可改写提交标题以突出用户可感知的结果，不照搬内部实现术语），中文做对应翻译，并保留短哈希及指向对应提交的完整链接；PR 尚未合并时使用 PR 分支中的实际提交哈希，Changelog 自身的提交不单独写入。
+- 新条目必须来自实际存在的 Git 提交或 PR，不得凭空编造：英文使用面向用户的简洁表述概括该变更（可改写提交标题以突出用户可感知的结果，不照搬内部实现术语），中文做对应翻译；PR 尚未合并时使用 PR 分支中的实际提交哈希，Changelog 自身的提交不单独写入。
+- 条目不使用 Conventional Commits 前缀（如 `feat(clipboard):`、`fix(clipboard):`、`docs:`）：前缀只属于提交信息，更新日志直接从用户可感知的变更写起，不得照搬提交标题。
+- 每条变更条目（`✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts` 下的列表项）都必须附带贡献者、PR 与 Commit 信息，统一写作：
+
+  ```text
+  描述 - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([短哈希](https://github.com/ayangweb/EcoPaste/commit/<完整哈希>))
+  ```
+
+  其中 `@username` 直接写 GitHub 用户名（GitHub 会自动识别并链接到个人主页），PR 直接写完整 URL（GitHub 会自动识别为链接），这两处不要额外用 Markdown 包裹；短哈希是完整哈希的前缀（至少 5 位）并链接到完整 Commit；中英文条目的贡献者、PR 与 Commit 署名必须完全一致。
+- 贡献者、PR 与 Commit 必须经过核实，不得根据提交内容猜测：贡献者以 Git 提交作者在 GitHub 上的账号为准（例如 `gh api repos/ayangweb/EcoPaste/commits/<sha>` 返回的 `.author.login`，必要时参考 PR 作者）；PR 以 GitHub 的提交关联为准（例如 `gh api repos/ayangweb/EcoPaste/commits/<sha>/pulls`）；PR 编号与 Commit 哈希必须实际存在。可用 `scripts/changelog-attribution.sh <commit>` 按 GitHub 元数据输出署名片段。
+- 无法确定关联 PR 时省略 ` in https://github.com/ayangweb/EcoPaste/pull/PR` 片段，只保留 ` - by @username` 与 Commit 链接；无法确认 GitHub 账号时省略 ` - by ...` 片段，不得生成猜测或错误的 GitHub 链接；Commit 链接始终保留。`⚠️ Upgrade Notice` 下的说明性条目不属于变更条目，不套用该署名格式。
 - 条目按 §9.1 筛选：只记录对用户有实际意义的重要功能、新增能力和重大改进；`docs`、`chore`、`test`、内部重构与普通 Bug 修复不进入 Changelog。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文标题按既有映射翻译。
 - 不得新增、删除、改写或总结 Release Notes 中的条目；Release Notes 必须与对应 Changelog 版本完全一致。
@@ -308,7 +319,7 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 task changelog
 ```
 
-校验覆盖版本顺序、标题格式与发布状态（`Unreleased` 标题不得附加状态，已发布版本必须带 `YYYY-MM-DD` 日期）、章节数量与顺序、条目数量与类型、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。
+校验覆盖版本顺序、标题格式与发布状态（`Unreleased` 标题不得附加状态，已发布版本必须带 `YYYY-MM-DD` 日期）、章节数量与顺序、条目数量与类型、条目不得使用 Conventional Commits 前缀、变更条目的署名格式（贡献者 GitHub 用户名、PR URL、Commit 短哈希与完整链接的一致性）、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。
 
 ### 9.5 Release Notes 生成
 

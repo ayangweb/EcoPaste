@@ -160,7 +160,7 @@ State what you actually verified, and what you did not, in the pull request.
 `CHANGELOG.md` is the English source and `CHANGELOG.zh-CN.md` is the Chinese mirror. They must match version by version, section by section and entry by entry.
 
 - Changelogs are user-facing and record only important features, new capabilities and major improvements that matter to end users. Ordinary bug fixes, internal refactors, UI tweaks, code optimizations and temporary issues stay out; only fixes with significant user impact (crash, data loss, security or compatibility) are merged into one user-facing entry. See `AGENTS.md` §9 for the full guidelines.
-- Entries must come from real commits or PRs: the English entry summarizes the change in user-facing terms (the commit subject may be rewritten), the Chinese entry translates it, and both keep the short hash and full link. Merge multiple commits of the same feature or fix into one entry.
+- Entries must come from real commits or PRs: the English entry summarizes the change in user-facing terms (the commit subject may be rewritten), the Chinese entry translates it, and both use the same contributor, PR and commit links in the format `Description - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([short](https://github.com/ayangweb/EcoPaste/commit/<full>))`, where GitHub auto-links the @mention and the bare PR URL. Verify contributors and PRs from Git and GitHub data; `scripts/changelog-attribution.sh <commit>` prints the suffix from GitHub metadata. Omit the PR or contributor part instead of guessing. Merge multiple commits of the same feature or fix into one entry.
 - Section order is fixed: `✨ Features`, `🐛 Bug Fixes`, `⚡️ Performance`, `⏪ Reverts`, `⚠️ Upgrade Notice`. Chinese uses the existing mapped titles (`✨ 新功能`, `🐛 问题修复`, `⚡️ 性能优化`, `⏪ 回退`, `⚠️ 升级说明`).
 - Keep pending changes under the `[Unreleased]` heading until the release is tagged; when releasing, rename it to `## [<version>](<release-url>) (YYYY-MM-DD)` in both files.
 - Run `task changelog` after editing either file.
@@ -168,7 +168,7 @@ State what you actually verified, and what you did not, in the pull request.
 ## Release process (maintainers)
 
 1. Set `version` and `build_number` together in `cmd/ecopaste/nsgo.yaml`.
-2. Update both Changelogs: rename the `Unreleased` heading to the release version and date.
+2. Update both Changelogs: verify every entry's contributor, PR and commit links, then rename the `Unreleased` heading to the release version and date.
 3. Run `task verify`.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
@@ -187,7 +187,7 @@ State what you actually verified, and what you did not, in the pull request.
 - [ ] New or changed strings exist in both `zh-CN.json` and `en-US.json`.
 - [ ] New settings fields are wired end to end: model, default, validation, UI control, category and tests.
 - [ ] The affected paths were exercised manually on a real Mac, and untested paths are called out.
-- [ ] User-visible changes update both Changelogs, with the sync script passing.
+- [ ] User-visible changes update both Changelogs with verified contributor, PR and commit links, and the sync script passes.
 - [ ] No clipboard contents, secrets, build artifacts, logs or local data appear in the diff.
 
 ## License and third-party assets

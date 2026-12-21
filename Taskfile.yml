@@ -64,9 +64,14 @@ tasks:
       - go test -race ./...
 
   changelog:
-    desc: 校验中英文 Changelog 结构与链接一致
+    desc: 校验中英文 Changelog 结构、署名与链接一致
     cmds:
       - go run ./scripts/changelog
+
+  changelog-attribution:
+    desc: 输出提交对应的 Changelog 署名片段（需要已登录的 gh）
+    cmds:
+      - scripts/changelog-attribution.sh {{.CLI_ARGS}}
 
   verify:
     desc: 本地提交前完整检查（changelog + fmt + vet + test）

@@ -160,7 +160,7 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像。两者必须逐版本、逐章节、逐条目对应。
 
 - Changelog 面向最终用户，只记录对用户有实际意义的重要功能、新增能力和重大改进；普通 Bug 修复、内部重构、UI 微调、代码优化和临时性问题不写入，仅崩溃、数据丢失、安全或兼容性等显著影响的修复合并为一条面向用户的说明。完整规范见 `AGENTS.md` §9。
-- 条目必须来自真实提交或 PR：英文用面向用户的简洁表述概括该变更（可改写提交标题），中文做对应翻译，两边都保留短哈希与完整链接；同一功能或同一问题的多个提交合并为一条。
+- 条目必须来自真实提交或 PR：英文用面向用户的简洁表述概括该变更（可改写提交标题），中文做对应翻译，两边使用相同的贡献者、PR 与 Commit 链接，格式为 `描述 - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([短哈希](https://github.com/ayangweb/EcoPaste/commit/<完整哈希>))`（GitHub 会自动识别 @用户名与裸 PR URL）。贡献者与 PR 必须根据 Git 和 GitHub 信息核实，可用 `scripts/changelog-attribution.sh <commit>` 输出署名片段，无法确定时省略对应片段而不是猜测；同一功能或同一问题的多个提交合并为一条。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 - 打完标签前，待发布内容统一放在 `[Unreleased]` 标题下；发布时在两边同时改为 `## [<version>](<release-url>) (YYYY-MM-DD)`。
 - 改完任一文件后运行 `task changelog`。
@@ -168,7 +168,7 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 ## 发布流程（维护者）
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
-2. 更新两份 Changelog，把 `Unreleased` 标题改为发布版本号与发布日期。
+2. 更新两份 Changelog，核对每条变更的贡献者、PR 与 Commit 链接后，把 `Unreleased` 标题改为发布版本号与发布日期。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
@@ -187,7 +187,7 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 - [ ] 新增或修改的文案同时存在于 `zh-CN.json` 与 `en-US.json`。
 - [ ] 新增设置字段已端到端接通：模型、默认值、校验、UI 控件、分类与测试。
 - [ ] 受影响的路径已在真机手动验证，未覆盖的路径已明确说明。
-- [ ] 用户可见改动同步更新两份 Changelog，且同步脚本通过。
+- [ ] 用户可见改动同步更新两份 Changelog，已核实贡献者、PR 与 Commit 链接，且同步脚本通过。
 - [ ] diff 中没有剪贴板正文、密钥、构建产物、日志或本地数据。
 
 ## 许可证与第三方资源
