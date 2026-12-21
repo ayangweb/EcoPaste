@@ -65,7 +65,7 @@ Release builds are ad-hoc signed and not notarized. If macOS blocks the first la
 
 Windows builds are in final release preparation: core features are implemented, but no Windows installer is published in Releases yet. Until it is, build a development copy from source with `task build-dev` — see [CONTRIBUTING.md](./CONTRIBUTING.md). Windows does not require Accessibility permission.
 
-Upgrading from EcoPaste 1.x on macOS? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
+Upgrading from EcoPaste 1.x on macOS or Windows? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
 
 ## Default shortcuts
 
@@ -103,7 +103,7 @@ state/             # Panel and window state
 logs/              # Logs
 ```
 
-On macOS it lives under `~/Library/Application Support/com.ayangweb.eco-paste/` (`prod/` for release builds, `dev/` for development builds); on Windows it lives under `%AppData%\com.ayangweb.eco-paste\` (`dev/` in current builds).
+On macOS it lives under `~/Library/Application Support/com.ayangweb.eco-paste/`; on Windows it lives under `%LocalAppData%\com.ayangweb.eco-paste\`. Release builds use `prod/` and development builds use `dev/` on both platforms.
 
 You can move the data folder in Settings → Data.
 

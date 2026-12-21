@@ -150,14 +150,10 @@ download_table() {
   [[ -n "$assets_dir" ]] || fail "--assets-dir is required for --mode github"
   [[ -d "$assets_dir" ]] || fail "assets directory does not exist: $assets_dir"
 
-  local found=false
+  local mac_badges=""
+  local windows_badges=""
   local asset base rest arch arch_label badge
 
-  printf '%s\n\n' "$title"
-  printf '| %s | %s |\n' "$header_os" "$header_download"
-  printf '| --- | --- |\n'
-
-  local badges=""
   for asset in "$assets_dir"/*.dmg; do
     [[ -f "$asset" ]] || continue
     base="$(basename "$asset")"
@@ -175,13 +171,43 @@ download_table() {
     esac
 
     badge="https://img.shields.io/badge/DMG-${arch_label// /%20}-000000?logo=apple&logoColor=white"
-    badges="${badges}${badges:+<br>}[![DMG ${arch_label}](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
-    found=true
+    mac_badges="${mac_badges}${mac_badges:+<br>}[![DMG ${arch_label}](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
   done
 
-  [[ "$found" == true ]] || fail "no ${slug}-${version}-*.dmg installer found in $assets_dir"
-  local homebrew_badge="[![Homebrew](https://img.shields.io/badge/Homebrew-Install-FBB040?logo=homebrew&logoColor=white)](https://github.com/ayangweb/Homebrew-EcoPaste)"
-  printf '| macOS 13+ | %s<br>%s |\n' "$badges" "$homebrew_badge"
+  for asset in "$assets_dir"/*-setup.exe; do
+    [[ -f "$asset" ]] || continue
+    base="$(basename "$asset")"
+    [[ "$base" == "${slug}-${version}-windows-"* ]] || continue
+
+    rest="${base#${slug}-${version}-windows-}"
+    rest="${rest%-setup.exe}"
+    arch="$rest"
+    [[ -n "$arch" ]] || continue
+
+    case "$arch" in
+      x64 | amd64) arch_label="x64" ;;
+      arm64) arch_label="ARM64" ;;
+      *) arch_label="$arch" ;;
+    esac
+
+    badge="https://img.shields.io/badge/Setup-${arch_label}-0078D6"
+    windows_badges="${windows_badges}${windows_badges:+<br>}[![Windows ${arch_label} Setup](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
+  done
+
+  [[ -n "$mac_badges" || -n "$windows_badges" ]] || fail \
+    "no ${slug}-${version}-* installer found in $assets_dir"
+
+  printf '%s\n\n' "$title"
+  printf '| %s | %s |\n' "$header_os" "$header_download"
+  printf '| --- | --- |\n'
+
+  if [[ -n "$mac_badges" ]]; then
+    local homebrew_badge="[![Homebrew](https://img.shields.io/badge/Homebrew-Install-FBB040?logo=homebrew&logoColor=white)](https://github.com/ayangweb/Homebrew-EcoPaste)"
+    printf '| macOS 13+ | %s<br>%s |\n' "$mac_badges" "$homebrew_badge"
+  fi
+  if [[ -n "$windows_badges" ]]; then
+    printf '| Windows 10/11 | %s |\n' "$windows_badges"
+  fi
 }
 
 if [[ -z "$output" ]]; then

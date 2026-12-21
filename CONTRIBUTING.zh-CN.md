@@ -181,16 +181,16 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## 发布流程（维护者）
 
-当前自动发布流水线只构建并发布 macOS DMG；Windows 打包与发布仍在接入中（见 [`docs/platforms/windows.md`](./docs/platforms/windows.md)）。
+当前自动发布流水线构建并发布 macOS DMG 与 Windows x64 安装包。
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
 2. 更新两份 Changelog，把版本状态从 `Unreleased` / `未发布` 改为发布日期。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
-   - 构建 Apple Silicon 与 Intel 两个架构的 DMG；
-   - 用 `NSGO_UPDATES_KEY` 签名 `nsgo-update.yaml` 与旧版 Sparkle appcast，由两份 Changelog 生成发布说明并运行更新预检；
-   - 创建 GitHub Release，下载区只列出实际构建的架构。
+   - 构建 Apple Silicon 与 Intel 两个架构的 DMG，以及 Windows x64 安装包；
+   - 合并并用 `NSGO_UPDATES_KEY` 签名 `nsgo-update.yaml` 与旧版 appcast，由两份 Changelog 生成发布说明并运行更新预检；
+   - 创建 GitHub Release，下载区只列出实际构建的平台与架构。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
 
 `NSGO_UPDATES_KEY` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。

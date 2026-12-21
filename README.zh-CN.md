@@ -65,7 +65,7 @@ EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯�
 
 Windows 版本正在完成发布准备：核心功能已实现，但 Releases 中尚未提供 Windows 安装包。在此之前可参考 [CONTRIBUTING.zh-CN.md](./CONTRIBUTING.zh-CN.md) 使用 `task build-dev` 从源码构建开发版。Windows 无需辅助功能权限。
 
-从 macOS 版 EcoPaste 1.x 升级？首次启动会自动导入历史记录（含分组）、设置和应用排除规则。旧版 `.ecopastebak` 备份和窗口状态不会导入。
+从 macOS 或 Windows 版 EcoPaste 1.x 升级？首次启动会自动导入历史记录（含分组）、设置和应用排除规则。旧版 `.ecopastebak` 备份和窗口状态不会导入。
 
 ## 默认快捷键
 
@@ -103,7 +103,7 @@ state/             # 面板与窗口状态
 logs/              # 日志
 ```
 
-macOS 位于 `~/Library/Application Support/com.ayangweb.eco-paste/`（正式版使用 `prod/`，开发版使用 `dev/`）；Windows 位于 `%AppData%\com.ayangweb.eco-paste\`（当前构建使用 `dev/`）。
+macOS 位于 `~/Library/Application Support/com.ayangweb.eco-paste/`；Windows 位于 `%LocalAppData%\com.ayangweb.eco-paste\`。两个平台的正式版都使用 `prod/`，开发版都使用 `dev/`。
 
 可在「设置 → 数据」中移动数据目录。
 

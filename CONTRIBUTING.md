@@ -181,16 +181,16 @@ State what you actually verified, and what you did not, in the pull request.
 
 ## Release process (maintainers)
 
-The automated release workflow currently builds and publishes macOS DMGs only; Windows packaging and publishing are still being wired up (see [`docs/platforms/windows.md`](./docs/platforms/windows.md)).
+The automated release workflow builds and publishes macOS DMGs and the Windows x64 setup installer.
 
 1. Set `version` and `build_number` together in `cmd/ecopaste/nsgo.yaml`.
 2. Update both Changelogs: move the version status from `Unreleased` / `未发布` to the release date.
 3. Run `task verify`.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
-   - builds Apple Silicon and Intel DMGs,
-   - signs `nsgo-update.yaml` and the legacy Sparkle appcasts with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
-   - publishes the GitHub Release with a bilingual download table for the architectures actually built.
+   - builds Apple Silicon and Intel DMGs plus the Windows x64 setup installer,
+   - merges and signs `nsgo-update.yaml` and the legacy appcasts with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
+   - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built.
 5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
 
 `NSGO_UPDATES_KEY` exists only as a GitHub Actions secret. Never print it, commit it or paste it into an issue.
