@@ -158,8 +158,80 @@ jobs:
           path: cmd/ecopaste/build/releases
           if-no-files-found: error
 
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Linux runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libx11-6 libxfixes3 libxtst6
+
+      - name: Install Task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
+
+      - name: Install NSGo
+        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+
+      - name: Verify
+        run: task verify
+
+      - name: NSGo check
+        run: task check
+
+      - name: Generate appcast notes
+        run: scripts/release-notes.sh --tag "$TAG" --mode appcast
+
+      - name: Build release
+        env:
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+        run: |
+          test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
+          nsgo build -target linux_x64 -release-notes build/appcast-notes.md cmd/ecopaste
+
+      - name: Verify Linux packages, update manifest and appcast
+        run: |
+          version="${TAG#v}"
+          releases="cmd/ecopaste/build/releases"
+          for asset in \
+            "ecopaste-${version}-linux-x64.deb" \
+            "ecopaste-${version}-linux-x64.deb.sha256" \
+            "ecopaste-${version}-linux-x64.pkg.tar.gz" \
+            "ecopaste-${version}-linux-x64.pkg.tar.gz.sha256" \
+            "ecopaste-${version}-linux-x64.AppImage" \
+            "ecopaste-${version}-linux-x64.AppImage.sha256" \
+            "ecopaste-${version}-linux-x64.AppImage.zsync" \
+            "ecopaste-${version}-linux-x64.AppImage.zsync.sha256" \
+            "install.sh"; do
+            test -f "$releases/$asset" || { echo "Missing Linux release asset: $asset"; exit 1; }
+          done
+          test -f "$releases/nsgo-update.yaml" || { echo "Missing nsgo-update.yaml"; exit 1; }
+          appcast="$releases/appcast-linux_x64.xml"
+          test -f "$appcast" || { echo "Missing appcast for linux_x64"; exit 1; }
+          grep -q "sparkle:edSignature" "$appcast"
+          nsgo publish preflight updates -target linux_x64 cmd/ecopaste
+          ls -lh "$releases"
+
+      - name: Upload Linux release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: cmd/ecopaste/build/releases
+          if-no-files-found: error
+
   publish:
-    needs: [macos, windows]
+    needs: [macos, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -187,6 +259,12 @@ jobs:
           name: release-windows
           path: artifacts/windows
 
+      - name: Download Linux release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-linux
+          path: artifacts/linux
+
       - name: Validate and assemble release outputs
         run: |
           version="${TAG#v}"
@@ -204,8 +282,10 @@ jobs:
           mkdir -p "$releases"
           cp -a artifacts/macos/. "$releases/"
           cp -a artifacts/windows/. "$releases/"
+          cp -a artifacts/linux/. "$releases/"
           cp artifacts/macos/nsgo-update.yaml "$releases/macos-update.yaml"
           cp artifacts/windows/nsgo-update.yaml "$releases/windows-update.yaml"
+          cp artifacts/linux/nsgo-update.yaml "$releases/linux-update.yaml"
           rm -f "$releases/nsgo-update.yaml"
 
           for file in \
@@ -215,12 +295,21 @@ jobs:
             "ecopaste-${version}-windows-x64-setup.exe.sha256" \
             "ecopaste-${version}-windows-arm64-setup.exe" \
             "ecopaste-${version}-windows-arm64-setup.exe.sha256" \
+            "ecopaste-${version}-linux-x64.deb" \
+            "ecopaste-${version}-linux-x64.deb.sha256" \
+            "ecopaste-${version}-linux-x64.pkg.tar.gz" \
+            "ecopaste-${version}-linux-x64.pkg.tar.gz.sha256" \
+            "ecopaste-${version}-linux-x64.AppImage" \
+            "ecopaste-${version}-linux-x64.AppImage.sha256" \
+            "ecopaste-${version}-linux-x64.AppImage.zsync" \
+            "ecopaste-${version}-linux-x64.AppImage.zsync.sha256" \
             "install.sh" \
             "install.ps1" \
             "appcast-macos_arm64.xml" \
             "appcast-macos_x64.xml" \
             "appcast-windows_x64.xml" \
-            "appcast-windows_arm64.xml"; do
+            "appcast-windows_arm64.xml" \
+            "appcast-linux_x64.xml"; do
             test -f "$releases/$file" || { echo "Missing release asset: $file"; exit 1; }
           done
 
@@ -240,9 +329,10 @@ jobs:
             -build-number "$build_number" \
             -release-notes build/appcast-notes.md \
             "$releases/macos-update.yaml" \
-            "$releases/windows-update.yaml"
-          rm -f "$releases/macos-update.yaml" "$releases/windows-update.yaml"
-          nsgo publish preflight updates -target macos_arm64,macos_x64,windows_x64,windows_arm64 cmd/ecopaste
+            "$releases/windows-update.yaml" \
+            "$releases/linux-update.yaml"
+          rm -f "$releases/macos-update.yaml" "$releases/windows-update.yaml" "$releases/linux-update.yaml"
+          nsgo publish preflight updates -target macos_arm64,macos_x64,windows_x64,windows_arm64,linux_x64 cmd/ecopaste
           ls -lh "$releases"
 
       - name: Generate release notes
@@ -256,7 +346,8 @@ jobs:
           while IFS= read -r file; do
             assets+=("$file")
           done < <(find cmd/ecopaste/build/releases -maxdepth 1 -type f \
-            \( -name '*.dmg' -o -name '*.exe' -o -name '*.sha256' -o -name 'appcast-*.xml' \
+            \( -name '*.dmg' -o -name '*.exe' -o -name '*.deb' -o -name '*.pkg.tar.gz' \
+               -o -name '*.AppImage' -o -name '*.AppImage.zsync' -o -name '*.sha256' -o -name 'appcast-*.xml' \
                -o -name 'nsgo-update.yaml' -o -name 'nsgo-update-notes-*.md' \
                -o -name 'install.sh' -o -name 'install.ps1' \) -print)
           assets+=("cmd/ecopaste/build/releases/homebrew/ecopaste.rb")

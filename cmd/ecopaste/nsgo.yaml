@@ -29,6 +29,18 @@ updates:
   # Keep them until those clients have moved to the built-in updater.
   legacy_appcasts: true
 
+linux:
+  maintainer: ayangweb
+  categories: [Utility]
+  summary: Clipboard manager
+  license: Apache-2.0
+  packages: [deb, arch, appimage]
+  depends:
+    # Native X11 clipboard watcher, paste injection and window management load
+    # these through purego; GTK 4 is added by NSGo itself.
+    deb: [libx11-6, libxfixes3, libxtst6]
+    arch: [libx11, libxfixes, libxtst]
+
 apple:
   info:
     # Keep AppKit and bundled localization resources from being pinned to

@@ -68,3 +68,35 @@ jobs:
 
       - name: Build development app
         run: task build-dev
+
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Linux runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libx11-6 libxfixes3 libxtst6
+
+      - name: Install Task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
+
+      - name: Install NSGo
+        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+
+      - name: Verify
+        run: task verify
+
+      - name: NSGo check
+        run: task check
+
+      - name: Build development app
+        run: task build-dev

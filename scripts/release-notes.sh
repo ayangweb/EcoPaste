@@ -160,6 +160,7 @@ download_table() {
 
   local mac_badges=""
   local windows_badges=""
+  local linux_badges=""
   local asset base rest arch arch_label badge
 
   for asset in "$assets_dir"/*.dmg; do
@@ -196,7 +197,23 @@ download_table() {
     windows_badges="${windows_badges}${windows_badges:+<br>}[![Windows ${arch_label} Setup](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
   done
 
-  [[ -n "$mac_badges" || -n "$windows_badges" ]] || fail \
+  local linux_arch
+  for linux_arch in x64 arm64; do
+    case "$linux_arch" in
+      x64) arch_label="x64" ;;
+      arm64) arch_label="ARM64" ;;
+    esac
+    for entry in \
+      "AppImage:${slug}-${version}-linux-${linux_arch}.AppImage:AppImage-${arch_label}-E95420" \
+      "DEB:${slug}-${version}-linux-${linux_arch}.deb:DEB-${arch_label}-A81D33?logo=debian&logoColor=white" \
+      "Arch:${slug}-${version}-linux-${linux_arch}.pkg.tar.gz:Arch-${arch_label}-1793D1?logo=archlinux&logoColor=white"; do
+      IFS=: read -r kind base badge <<<"$entry"
+      [[ -f "$assets_dir/$base" ]] || continue
+      linux_badges="${linux_badges}${linux_badges:+<br>}[![Linux ${arch_label} ${kind}](https://img.shields.io/badge/${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
+    done
+  done
+
+  [[ -n "$mac_badges" || -n "$windows_badges" || -n "$linux_badges" ]] || fail \
     "no ${slug}-${version}-* installer found in $assets_dir"
 
   printf '%s\n\n' "$title"
@@ -209,6 +226,9 @@ download_table() {
   fi
   if [[ -n "$windows_badges" ]]; then
     printf '| Windows 10/11 | %s |\n' "$windows_badges"
+  fi
+  if [[ -n "$linux_badges" ]]; then
+    printf '| Linux | %s |\n' "$linux_badges"
   fi
 }
 
