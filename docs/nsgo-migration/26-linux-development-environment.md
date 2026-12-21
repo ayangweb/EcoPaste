@@ -350,6 +350,12 @@ busctl --user call "$N" /StatusNotifierItem org.kde.StatusNotifierItem Activate 
 - 记录应先 `xdotool mousemove 1200 180` 再 `Alt+C`（面板按 `FollowCursor` 出现在该点，`wmctrl -lG` 会显示 `Clipboard history` 窗口原点，行中心相对面板顶部约 `+133/+185/+243`）；不要沿用上一次的面板坐标。
 - 从行中心 `mousedown 1` 后分 4–6 步移动（每步 0.15s）到 Thunar 内容区，最后 `mouseup 1`；`xdotool` 瞬时释放可能低于 GTK 拖拽阈值或目标未进入拖放态。验收：目标目录出现 `Image <时间>.png`、`Text <时间>.txt` 或原文件，PNG 与 `resources/clipboard-images/origin` 字节一致，文本内容与条目一致，拖放被接受后 `Clipboard history` 窗口消失；拖到无接收区域（如桌面空白）释放时面板应保持可见。测试样例：`printf "drag-text-eco-123" | xclip -selection clipboard`、PNG 用 `xclip -selection clipboard -t image/png -i /tmp/drag-source.png`、文件在 Thunar `/tmp/eco-drag-src` 中 `Ctrl+A`→`Ctrl+C`（注意用 xclip 伪造 `text/uri-list` 不会被 NSGo 识别为文件，需真实文件管理器复制以发布 `GdkFileList`）。
 
+**⑥-3 诊断与更新检查验收**：
+
+- 启动 `ECOPASTE_SHOW_SETTINGS=1`，`wmctrl -lG` 确认 Settings 窗口原点（实测 `(706,231)` 508×649），点击 About tab（约 `(1125,333)`）；About 页 Diagnostics 行右侧 `Copy` 约 `(1139,758)`，Version 行右侧 `Check for Updates…` 约 `(1100,606)`。
+- 点击 `Copy` 后 `timeout 5 xclip -selection clipboard -o` 应读回 JSON，核对 `system.os=Linux`、`version`（`/etc/os-release` PRETTY_NAME）、`build`（内核 osrelease）、`arch`、`storage.environment/location` 与历史统计，且不包含 `/home/eco` 数据路径或任何剪贴板内容；再查 `clipboard_items` 条数不应增加（诊断走 `CopyText` 自写入抑制）。注意 `secretHandling` 字段名本身含 `secret`，做泄漏 grep 时用实际内容标记。
+- 点击 `Check for Updates…` 后 `wmctrl -l` 应出现一个新的 NSGo 对话框窗口（约 347×78，标题为空），截图应显示 “You're up to date / EcoPaste 2.0.0 is the newest version available.”（或按当前 `nsgo.yaml` 发布清单返回的更新提示）；点击 OK 关闭，日志无崩溃。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -386,6 +392,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 应用菜单栏/菜单动作 | `ECOPASTE_SHOW_SETTINGS=1` 启动 → 点击菜单栏 → 依次核对 Open Clipboard/Settings/Restart/Quit | 已验收（2026-12-21；主窗口 scope + `MenuBarShown`，Open Clipboard 先隐藏 Settings） |
 | 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 设置页开关与 desktop 文件生成已验收；重登后自动拉起待补 |
 | 备份/导入文件关联 | `nsgo build` 生成 desktop `MimeType` + shared-mime-info XML；启动时传 `.ecopastebak` 路径验证 `OnOpenFiles` | 构建配置已落地；运行验收待实现 |
+| 诊断与更新检查 | Settings → About → Copy 后用 `xclip -o` 核对 JSON 字段与脱敏；Check for Updates… 后用 `wmctrl -l`/截图核对 NSGo 原生对话框 | 已接入并验收（2026-12-21，Linux 系统信息、无路径/内容泄漏、历史不新增、原生 Up to date 对话框） |
 | 打包 | 后续 `nsgo build -target linux_x64`（去掉 `-installers=false`）产出 Linux 安装包，再用 `dpkg-deb -I`/`file` 校验 | 待打包阶段 |
 
 ### 6.7 常见故障与排查
@@ -444,6 +451,10 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 将 Windows `windows_drag.go` 的暂存/缓存/存在性校验逻辑抽到共享 `internal/desktopapp/drag.go`（`dragState.resolve`：文件条目保留仍存在的文件、图片条目暂存 `Image <时间>.png`、文本条目暂存 `Text <时间>.txt` 且富文本取 `SearchText` 回退），`windows_drag.go` 与新增 `linux_drag.go` 仅做转发；`linuxHistory` 增加 `drag dragState`。
   - 新增 `linux_drag_test.go` 覆盖文本/富文本回退/文件过滤/图片暂存与缓存/缺失条目；客户机 `task verify`、`task check`、`task build-dev` 与 Windows `task verify` 均通过。
   - Xfce X11 / Thunar 真机验收：在面板中把图片、文本与 Thunar 复制的文件行分别拖入 `/tmp/eco-drag-dest`，分别得到字节一致的 PNG（126 字节，与 `resources/clipboard-images/origin` SHA-256 一致）、内容为 `drag-text-eco-123` 的 `Text <时间>.txt` 与原文件 `report.txt`（内容 `file drag payload`）；每次拖放被接受后面板隐藏；另将文件行拖到无接收目标的桌面空白释放，面板保持打开；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-drag-dest.png`。NSGo GTK `GtkDragSource` 通过 `text/uri-list` + GdkFileList 发布拖拽数据，无需额外权限配置；拖拽验收配方见 §6.5 ⑥-2。
+- **2026-12-21（诊断信息与更新检查：共享报告结构与 NSGo updater）**：
+  - 将 Windows 的诊断报告类型/构建逻辑抽到共享 `internal/desktopapp/diagnostics.go`（`buildDiagnostics` 不含路径与剪贴板内容，`windowsDiagnosticReport` 保留为别名兼容现有 Windows 测试）；新增 `linux_diagnostics.go` 读取 `/etc/os-release` 的 `PRETTY_NAME` 与 `/proc/sys/kernel/osrelease` 作为 Linux 系统版本/内核版本，`linux_update.go` 与 Windows 一样调用 `updater.Check(app)`；`linux.go` 接入 `config.copyDiagnostics`（`history.CopyText` 写入报告并抑制自捕获）、`config.checkUpdates` 与 `desktopShell.onCheckUpdates`。
+  - 新增 `linux_diagnostics_test.go` 覆盖报告结构、`system.os=Linux`、自定义/默认数据根、缺失 store/db、以及报告不含临时根路径和历史内容；客户机与 Windows `task verify`、客户机 `task check`、`task build-dev` 均通过。
+  - Xfce 真机验收：About 页点击 Copy 后 `xclip -selection clipboard -o` 读回 JSON（`system.os=Linux`、`version=Ubuntu 26.04.1 LTS`、`build=7.0.0-48-generic`、`arch=x86_64`、`storage.environment=dev`、`location=default`、`history.total=5`），不含 `/home/eco` 路径或条目内容，且复制后数据库条数保持 5；点击 Check for Updates… 弹出 NSGo 原生更新窗口 “You're up to date / EcoPaste 2.0.0 is the newest version available.”，点击 OK 正常关闭；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-diagnostics-update.png`；验收配方见 §6.5 ⑥-3。已知限制：更新检查在开发构建下走 NSGo 发布清单（返回当前版本为最新），真实发布包/签名升级验收留到打包阶段；macOS 旧版默认开发构建走 development 分支提示，Linux 当前使用共享 `updater.Check` 直接读取发布清单。
 
 ## 8. 风险与维护
 
