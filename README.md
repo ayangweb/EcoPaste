@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://socialify.git.ci/ayangweb/EcoPaste/image?font=Inter&forks=1&issues=1&language=1&logo=https%3A%2F%2Fgithub.com%2Fayangweb%2FEcoPaste%2Fblob%2Fmaster%2Fcmd%2Fecopaste%2Fassets%2Ficon-mac.png%3Fraw%3Dtrue&name=1&owner=1&pulls=1&stargazers=1&theme=Auto" alt="EcoPaste" />
+  <img src="https://socialify.git.ci/ayangweb/EcoPaste/image?font=Inter&forks=1&issues=1&language=1&logo=https%3A%2F%2Fgithub.com%2Fayangweb%2FEcoPaste%2Fblob%2Fmaster%2Fcmd%2Fecopaste%2Fassets%2Ficon-mac.png%3Fraw%3Dtrue&name=1&owner=1&pattern=I+Like+Food&pulls=1&stargazers=1&theme=Auto" alt="EcoPaste" />
 </div>
 
 <div align="center">
