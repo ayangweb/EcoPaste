@@ -128,7 +128,9 @@ jobs:
           NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
         run: |
           test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
-          nsgo build -target windows_x64,windows_arm64 -release-notes build/appcast-notes.md cmd/ecopaste
+          # NSGo v0.7.0 mixes up Windows resource overlays when it builds several
+          # Windows targets at once, so build one target at a time.
+          nsgo build -jobs 1 -target windows_x64,windows_arm64 -release-notes build/appcast-notes.md cmd/ecopaste
 
       - name: Verify Windows installer, update manifest and appcast
         shell: bash
