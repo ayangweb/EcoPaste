@@ -226,8 +226,15 @@ go build ./cmd/ecopaste   # 仅编译入口的备用方式；不要 go build ./.
 **① 启动并确认窗口**（后台启动、SSH 立即返回）：
 
 ```bash
-ssh ecopaste-linux 'cd ~/EcoPaste && export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus && nohup ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null & sleep 4; pgrep -a EcoPaste; wmctrl -lG'
+# 默认：显示 Settings（当前 Linux 无托盘入口时的主入口）
+ssh ecopaste-linux 'cd ~/EcoPaste && (DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus setsid ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null &); sleep 4; pgrep -a -x EcoPaste; wmctrl -lG'
+
+# 只看历史面板：ECOPASTE_SHOW_ON_LAUNCH=1 会在 Linux 上隐藏 Settings 主窗口并打开面板，避免抢焦点
+ssh ecopaste-linux 'cd ~/EcoPaste && (DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus ECOPASTE_SHOW_ON_LAUNCH=1 setsid ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco.log 2>&1 </dev/null &); exit 0'
 ```
+
+- 启动目录（真实 dev 数据根）：`~/.local/share/com.ayangweb.eco-paste/dev/{config/settings.json,db/clipboard.db,logs,resources,state,storage.json}`；可用 `ECOPASTE_HOME` 指向临时目录做隔离验收。
+- 启动后自检：`find ~/.local/share/com.ayangweb.eco-paste/dev -maxdepth 2`，`~/.local/share/com.ayangweb.eco-paste/dev/logs` 中出现 0 字节的 `ecopaste-crash-*.log` 是日志模块预建文件，不代表崩溃。
 
 - 日志：`ssh ecopaste-linux 'tail -40 /tmp/eco.log'`。**已知无害噪音**：`Gtk-WARNING ... Theme parser error: gtk.css ...`（Greybird 主题 CSS 与 GTK 4.22 的兼容告警）、`MESA-EGL: warning: DRI3 error`（VMware SVGA）。排查真实错误用 `grep -v -E "Theme parser error|MESA-EGL" /tmp/eco.log`。
 - 窗口断言：`wmctrl -lG`（含窗口 id、位置、大小、标题）；`xprop -root _NET_ACTIVE_WINDOW`（当前激活窗口 id）；`xdotool search --onlyvisible --name EcoPaste`。
@@ -349,6 +356,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 已知现象（不阻塞壳子验收）：① 关闭 Settings 窗口后进程仍存活（`run.go` 对 Windows/Linux 统一 `ShutdownOnExplicit`，Linux 尚无托盘入口），验收用 `SIGTERM` 退出，接入托盘/菜单后补齐显式退出；② 启动日志有 Greybird 主题的 GTK CSS 解析告警与 VMware `MESA-EGL DRI3` 提示，界面渲染正常，后续统一主题时清理；③ `seed.iso`（`cidata`）仍作为光驱挂载，桌面显示 cidata 图标，下次关机后可从 `.vmx` 移除 `sata0:1`。
   - 快照：`clean-env`（VMware 挂起态快照，含磁盘增量 `-000001.vmdk` 与 8 GB `.vmem`）；回滚即可回到壳子验收通过的初始环境。
 - **2026-12-21（调试方式固化）**：复核并实测客户机调试链路：`loginctl` 会话类型 `x11`；`nsgo doctor` 显示 Go 1.27.5、GTK4/Pango/Cairo 正常、`linux_x64` run ✓；StatusNotifier 宿主 `org.kde.StatusNotifierWatcher`（ayatana-indicator）在线；AT-SPI 可枚举桌面应用；`xclip`/`xdotool`/`wmctrl`/`scrot`/`xprop`/`mousepad`/`x11vnc` 可用；验证 mousepad 聚焦与 `_NET_ACTIVE_WINDOW` 变化、xclip 写读与常驻进程清理。将 60 秒接手清单、环境事实、代码同步、构建检查、GUI 操作/截图/剪贴板/托盘/AT-SPI 标准配方、后续验收工具箱映射与故障排查整理为第 6 节，供后续任何新会话直接复用。
+- **2026-12-21（数据与设置接入）**：Linux 接入真实数据根 `$XDG_DATA_HOME/com.ayangweb.eco-paste`（未设置时 `~/.local/share/com.ayangweb.eco-paste`，与 1.x Tauri appDataDir 对齐，`dev`/`prod` 环境子目录沿用共享 `storage` 契约）；`newPlatformRunner` 按 Windows 相同顺序执行待应用备份导入、1.x 静默导入、设置、SQLite、窗口状态、图片/应用图标存储初始化。Linux 历史模型接入共享数据库的行列表/预览/分组/备注/收藏/置顶/删除/清空与打开文件/链接/保存图片；复制、纯文本复制、拖拽、粘贴仍返回不可用（待剪贴板与输入注入），备份/改数据目录/诊断/更新尚未接入。设置页已可写并落盘（实测 `trayIcon`、`autoStart`；`SetLaunchAtLogin` 生成 `~/.config/autostart/com.ayangweb.eco-paste.dev.desktop`），Appearance 主题/语言切换接入 `onAppearance`，提示音使用共享 `desktopSounds`（原名 `windowsSounds`，已去平台化）。面板可用 `ECOPASTE_SHOW_ON_LAUNCH=1` 验证（Linux 上此时隐藏 Settings 窗口避免抢焦点），实测显示数据库中的文本、链接、文件行与备注，空库显示空状态；`task verify` 在客户机全过（含新增 `internal/storage` XDG 路径测试与 `linux_history_test.go` 的列表/预览/分组/备注/收藏/置顶/删除/清空用例）。
 
 ## 8. 风险与维护
 

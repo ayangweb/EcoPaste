@@ -1,48 +1,49 @@
 # Linux 平台开发规则
 
-> 状态：**已启动 UI 壳子**（2026-12-16），自 2026-12-21 起全部 Linux 工作在独立分支 `feat/linux-support` 的同一个 PR 内完成。Linux 现阶段只完成与 Windows 共用的 NSGo 官方 UI 壳子和基础运行能力，暂不实现实际核心功能；未完成后续功能与真机验收前不得宣称正式支持。
+> 状态：**开发中**（2026-12-21 起在独立分支 `feat/linux-support` 的 PR #1521 内推进）。已完成共享 NSGo UI 壳子与真机桌面验收，并接入真实数据根、设置读写、SQLite 历史读取与分组/备注/收藏/置顶/删除/清空；剪贴板监听与写回、粘贴注入、全局快捷键、托盘、备份/改数据目录、更新与打包尚未接入，未完成后续功能与真机验收前不得宣称正式支持。
 > 全局规则见根目录 [`AGENTS.md`](../../AGENTS.md)；平台接入流程见 [`README.md`](./README.md)；迁移顺序与架构研究见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)；开发与验收环境见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
 
 ## 1. 技术选型与范围
 
 - 使用 **Go + NSGo**：UI 使用 NSGo 官方 `ui` 组件（GTK4/Pango/Cairo 后端），与 Windows 共用 `internal/desktopui` 代码，不单独维护 Linux 视图。
 - 不使用 WebView、React、GTK 自绘或另起跨平台 UI 框架；不为 Linux 复制 AppKit/macOS 视图。
-- 当前只实现 UI 壳子与基础窗口运行：`internal/desktopapp/linux.go` 注入只读占位模型，展示与 Windows 相同的导航、历史（空状态）与设置（禁用写操作）布局；不接数据库、不监听剪贴板、不注册全局快捷键、不实现托盘/备份/更新等实际功能。
+- 当前已接入真实数据与设置：`internal/desktopapp/linux.go` 按 Windows 相同顺序打开数据根、设置、SQLite 与窗口状态，`linux_history.go` 提供共享面板的行列表/预览/分组/备注/收藏/置顶/删除/清空及打开文件/链接/保存图片；复制、纯文本复制、拖拽、粘贴暂返回不可用，待剪贴板监听与输入注入接入；不监听剪贴板、不注册全局快捷键、不实现托盘/备份/改数据目录/更新/诊断。
+- 默认启动显示 Settings（当前无托盘入口）；`ECOPASTE_SHOW_ON_LAUNCH=1` 时隐藏 Settings 主窗口并打开历史面板，供开发验收使用。
 - 保持 `CGO_ENABLED=0`；NSGo Linux 后端通过 purego 动态加载 GTK4，运行环境需要系统安装 GTK4 与其依赖（以 NSGo 官方文档为准）。
 
 ## 2. 目录与桥接边界
 
 - 共享 NSGo UI：`internal/desktopui`（与 Windows 同一套代码），不导入平台专属包。
-- 跨平台装配层：`internal/desktopapp`，Linux 注入占位模型；后续接入真实功能时再增加 `internal/native/linux/` 叶子层。
+- 跨平台装配层：`internal/desktopapp`，Linux 注入真实数据/设置/历史模型；当前未新增 `internal/native/linux/`，仅在出现 Linux 专属原生能力消费者时再建立叶子层。
 - 不新增 `internal/native/linux/` 空实现或提前抽象；出现实际消费者时再定义窄接口。
-- 复用 `internal/presentation`、`internal/i18n` 等纯共享契约；Linux 壳子阶段不触碰 `internal/settings`、`internal/storage`、`internal/clipboard` 的真实数据路径。
+- 复用 `internal/presentation`、`internal/i18n`、`internal/storage`、`internal/settings`、`internal/database`、`internal/backup`、`internal/legacyimport` 等共享契约；行/预览展示由 `history_view.go` 在 Windows 与 Linux 间共享，平台差异仅通过回调注入（文件图标、图片尺寸、打开/另存文件）。
 
 ## 3. UI 与交互规范
 
-- 与 Windows 共用 NSGo 官方 `ui` 组件、布局、主题语义与交互状态；壳子中的文案使用 `internal/i18n` 现有目录，不新增 Linux 专属文案分叉。
-- 占位状态要明确（空历史、禁用设置写操作/权限入口），不伪造历史条目或系统能力。
-- 展示图标沿用 `nsgo-icons-kubai`；不引入第三方图标库。
-- 壳子阶段不实现 Linux 快捷键录制、托盘、弹窗文件选择等平台交互；只保留窗口显示与基础导航。
+- 与 Windows 共用 NSGo 官方 `ui` 组件、布局、主题语义与交互状态；文案使用 `internal/i18n` 现有目录，不新增 Linux 专属文案分叉。
+- 未接入的能力明确返回“不可用”（复制/拖拽/粘贴当前走 `ClipboardServiceDown` / `ShellUnavailable`），不伪造历史条目或系统能力。
+- 展示图标沿用 `nsgo-icons-kubai`；不引入第三方图标库。Linux 文件行暂不显示系统文件图标（回调留空，后续接图标主题时再补）。
+- 设置页已可写：General（开机启动经 `autostart.New(app)` 写 XDG autostart 条目；显示托盘图标暂只落盘）、Appearance（主题/语言经 `onAppearance` 应用）、Clipboard/Interaction（落盘）、提示音使用共享 `desktopSounds`；备份/数据目录/诊断/更新按钮尚未接入。快捷键录制可落盘但暂不注册全局热键。
 
 ## 4. 系统能力与平台限制（后续阶段评估）
 
-- X11 与 Wayland 在全局快捷键、窗口定位、剪贴板、托盘和输入注入上的行为不同；未来接入核心功能时不得假设单一实现同时覆盖两者。
-- 桌面环境（GNOME、KDE 等）对托盘、菜单和快捷键的支持存在差异；未来必须明确支持矩阵。
-- 当前壳子阶段不调用 `desktop.RegisterHotKey`、剪贴板、`SetLaunchAtLogin` 等平台服务；即使 NSGo 支持，也不在 Linux 占位模型中启用。
+- X11 当前为已验收基线（Xfce 4.20 / X11 / GTK 4.22.4，1920×1080）；X11 与 Wayland 在全局快捷键、窗口定位、剪贴板、托盘和输入注入上的行为不同，后续接入核心功能时不得假设单一实现覆盖两者，需分别验收。
+- 桌面环境（GNOME、KDE 等）对托盘、菜单和快捷键的支持存在差异；当前只验收 Xfce，其他环境后续建矩阵。
+- 当前阶段已调用 `SetLaunchAtLogin`（autostart）与主题/语言应用；尚未调用 `desktop.RegisterHotKey`、剪贴板监听/写回、托盘和输入注入。
 
 ## 5. 数据、身份与发布
 
-- 壳子阶段不打开数据库、不写设置、不创建正式数据目录；不读取 macOS 或 Windows 数据。
+- 数据根使用 `$XDG_DATA_HOME/com.ayangweb.eco-paste`（未设置时为 `~/.local/share/com.ayangweb.eco-paste`），与 1.x Tauri appDataDir 对齐；共享 `storage` 契约在其下按 `dev`/`prod` 环境隔离，不读取 macOS 或 Windows 数据。1.x 静默导入与 Windows 复用同一启动流程。
 - Linux 文件关联构建要求：`cmd/ecopaste/nsgo.yaml` 的 `file_types` 为 `.ecopastebak` 显式声明 `mime: [application/x-com.ayangweb.eco-paste.backup]`，NSGo 据此生成 shared-mime-info 定义与 desktop 条目 `MimeType`（提交 `15c152fa`）；缺少该 MIME 时 `nsgo build -target linux_x64` 会因未知扩展名直接失败。
-- 后续接入真实功能时再确定 Linux 应用标识、数据根、打包格式（deb/rpm/AppImage/Flatpak 等）与文件关联；未确定前不宣称发布可用。
+- 打包格式（deb/rpm/AppImage/Flatpak 等）与发布链路尚未确定；未完成前不宣称发布可用。
 
 ## 6. 构建、测试与验收
 
 - 任务入口：`task help`；只编译入口可用 `go build ./cmd/ecopaste`（Linux 下 `go build ./...` 会包含 macOS/Windows 专属包并失败）；NSGo 检查：`task check`（等价 `nsgo check -target linux_x64 cmd/ecopaste`）；开发构建：`task build-dev`（`-target linux_x64 -installers=false`）。
-- 自动检查：`task verify`（`vet`/`test` 经 `scripts/pkglist` 仅检查当前平台可构建的包）；共享 UI 测试在 Windows 本机以 headless / `nsgotest` 覆盖，Linux 目标以 `nsgo check` 验证可构建。
-- 手工验收（壳子阶段）：已于 2026-12-21 在 Windows 主机上的 VMware Workstation 虚拟机 Xubuntu 26.04.1 LTS（Xfce 4.20 / X11 / GTK 4.22.4，1920×1080）完成首次验收：`Settings` 窗口 508×649 居中显示，General/Appearance/Clipboard/Data 六个 tab 可点击切换，布局与共享壳一致，显示只读占位提示、写操作与数据页按钮禁用，`SIGTERM` 后进程干净退出。接入方式、日常命令与验收记录见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
+- 自动检查：`task verify`（`vet`/`test` 经 `scripts/pkglist` 仅检查当前平台可构建的包）；共享 UI 测试在 Windows 本机以 headless / `nsgotest` 覆盖，Linux 目标同时以 `nsgo check` 和客户机 `task verify` 验证（含新增 `internal/storage` XDG 路径与 `internal/desktopapp/linux_history_test.go`）。
+- 手工验收：2026-12-21 在 Windows 主机上的 VMware Workstation 虚拟机 Xubuntu 26.04.1 LTS（Xfce 4.20 / X11 / GTK 4.22.4，1920×1080）完成壳子首次验收（Settings 508×649 居中、6 tab 切换、只读占位、`SIGTERM` 干净退出）；同日完成真实数据与设置验收：启动创建 `~/.local/share/com.ayangweb.eco-paste/dev`（`settings.json`、`db/clipboard.db`、`logs`、`resources`、`state`、`storage.json`），Settings 显示真实可编辑状态且 `trayIcon`/`autoStart` 开关落盘，开启开机启动生成 `~/.config/autostart/com.ayangweb.eco-paste.dev.desktop`（关闭后移除），Appearance tab 正常切换；用 `ECOPASTE_SHOW_ON_LAUNCH=1` 启动面板显示数据库预置的文本/链接/文件行（共 3 条，含备注与收藏态）并显示 `Items: 3`。接入方式、日常命令与验收记录见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
 - AI 调试与验收配方（新会话 60 秒接手清单、SSH 别名与环境变量、代码同步、构建产物路径、启动/截图/`xdotool`/`xclip`/托盘/AT-SPI 标准命令、故障排查）统一维护在 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md) 第 6 节；每次在客户机做验收前按该节执行并回写结果，不要依赖会话记忆。
-- 已知壳子阶段限制：关闭 Settings 窗口后进程仍驻留（共享 `run.go` 使用 `desktop.ShutdownOnExplicit`，Linux 尚未接入托盘/菜单入口）；在接入托盘或改为最后窗口关闭即退出前，手工验收以 `pkill -TERM` 结束进程，不视为最终退出行为。
+- 已知限制：关闭 Settings 窗口后进程仍驻留（共享 `run.go` 使用 `desktop.ShutdownOnExplicit`，Linux 尚未接入托盘/菜单入口）；复制/拖拽/粘贴、剪贴板监听/写回、全局快捷键注册、托盘、备份/改数据目录、诊断、更新与打包未接入；手工验收以 `pkill -TERM` 结束进程，不视为最终退出行为。
 - 不得以交叉编译通过代替 Linux 桌面手工验收。
 
 ## 7. 官方参考
