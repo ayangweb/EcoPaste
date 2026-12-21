@@ -34,7 +34,7 @@ task build-dev   # build the development app under build/dev/
 
 Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` installation is required and the same commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` (for example package size reporting) still need macOS tooling and the NSGo CLI. If `task` is not found after `go install`, add the Go bin directory (`go env GOPATH` + `/bin`) to `PATH`; Homebrew (`brew install go-task`) and winget (`winget install Task.Task`) are alternatives.
 
-A development run uses app ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev` on macOS or `%AppData%\com.ayangweb.eco-paste\dev` on Windows. On macOS it refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
+A development run uses app ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev` on macOS or `%LocalAppData%\com.ayangweb.eco-paste\dev` on Windows. On macOS it refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
 
 `task build` builds the release identity. Keep it for release verification; daily work belongs on `task dev` or `task build-dev`.
 

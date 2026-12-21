@@ -34,7 +34,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 项目任务定义在 `Taskfile.yml`，由 Task（go-task）执行，不需要安装 `make`，macOS、Linux 与 Windows 使用同一组 `task <任务名>` 命令；`task --list` 中标注 macOS 的任务（例如安装包体积统计）仍需要 macOS 工具链与 NSGo CLI。如果 `go install` 后找不到 `task`，把 Go 的 bin 目录（`go env GOPATH` 下的 `bin`）加入 `PATH`；也可以使用 Homebrew（`brew install go-task`）或 winget（`winget install Task.Task`）。
 
-开发运行使用应用 ID `com.ayangweb.eco-paste.dev`，macOS 数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`，Windows 数据只写入 `%AppData%\com.ayangweb.eco-paste\dev`。macOS 开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
+开发运行使用应用 ID `com.ayangweb.eco-paste.dev`，macOS 数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`，Windows 数据只写入 `%LocalAppData%\com.ayangweb.eco-paste\dev`。macOS 开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
 
 `task build` 构建正式身份，仅用于发布验收；日常开发请使用 `task dev` 或 `task build-dev`。
 

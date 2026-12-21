@@ -33,9 +33,11 @@ func startPanelWithEnv(t *testing.T, env core.Environment, opts ...nsgotest.Opti
 		nsgotest.Environment(env),
 		nsgotest.Size(420, 612),
 	}, opts...)
-	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
 	}, all...)
+	app.WaitUntil(2*time.Second, func() bool { return len(app.Query("id:history-row-one")) == 1 })
+	return app
 }
 
 func TestPanelFadeInAnimatesRootOpacity(t *testing.T) {
@@ -133,6 +135,13 @@ func TestPinnedPanelRefocusKeepsRevealedOpacity(t *testing.T) {
 	visible.Set(true)
 	active.Set(true)
 	app.Settle()
+	deadline := time.Now().Add(2 * time.Second)
+	for len(app.Query("id:history-row-content-one")) != 1 {
+		if time.Now().After(deadline) {
+			t.Fatal("history row did not render after reveal")
+		}
+		app.Advance(16 * time.Millisecond)
+	}
 	app.Advance(panelFadeDuration)
 	if got := app.Animated(root).Opacity; got != 1 {
 		t.Fatalf("settled opacity = %v, want 1", got)
@@ -224,6 +233,7 @@ func TestPanelResetFadeParksPanelTransparentUntilNextActivation(t *testing.T) {
 			},
 		}
 	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(panelCardWidth, panelCardHeight+panelCapsuleHeight), nsgotest.ManualFrames())
+	app.WaitUntil(2*time.Second, func() bool { return len(app.Query("id:history-row-one")) == 1 })
 	if prepareShow == nil {
 		t.Fatal("ClipboardPanelWindows returned no prepareShow")
 	}
