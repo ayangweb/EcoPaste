@@ -8,7 +8,7 @@
 
 ### 🐛 Bug Fixes
 
-* fix(clipboard): preserve whitespace-only clipboard content ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
+* Preserve whitespace-only clipboard content ([e13f4629](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
 
 ### ⚠️ Upgrade Notice
 
