@@ -288,9 +288,9 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 ### 9.2 文件与版本状态
 
 - `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者必须逐版本、逐章节、逐条目对应。
-- **PR 按需同步更新 Changelog**：只有 PR 包含符合 §9.1 的用户可见重要变更时，才必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `Unreleased` / `未发布` 下的对应章节补充条目并通过 `task changelog`；不得等合并后再补或拆到单独的文档 PR。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写条目。
-- 版本标题统一为 `## [<version>](<url>) (<status>)`：英文状态使用 `Unreleased` 或 `YYYY-MM-DD`，中文使用 `未发布` 或同一日期。
-- 2.0.0 在正式打 tag 前必须保持 `Unreleased` / `未发布`；发布时只把该版本状态改成实际日期，不改动条目内容。
+- **PR 按需同步更新 Changelog**：只有 PR 包含符合 §9.1 的用户可见重要变更时，才必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `[Unreleased]` 标题下的对应章节补充条目并通过 `task changelog`；不得等合并后再补或拆到单独的文档 PR。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写条目。
+- 待发布内容统一放在 `## [Unreleased](<compare-url>)` 标题下（例如 `compare/v2.0.0...HEAD`），中英文标题与链接保持一致，标题不附加状态；下一版本号确定前不得写死版本号。
+- 已发布版本标题统一为 `## [<version>](<release-url>) (YYYY-MM-DD)`，中英文日期保持一致；发布时直接把 `Unreleased` 标题改写为版本号与发布日期，不改动条目内容。
 - 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
 - 不再维护 `docs/releases/*.md`；发布说明与平台更新说明统一从两个 Changelog 生成。
 
@@ -308,7 +308,7 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 task changelog
 ```
 
-校验覆盖版本顺序、发布状态、章节数量与顺序、条目数量与类型、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。
+校验覆盖版本顺序、标题格式与发布状态（`Unreleased` 标题不得附加状态，已发布版本必须带 `YYYY-MM-DD` 日期）、章节数量与顺序、条目数量与类型、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。
 
 ### 9.5 Release Notes 生成
 
@@ -317,7 +317,7 @@ task changelog
 - 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，macOS 行固定标注 `macOS 13+`；每行只列实际构建出的安装包，同一 OS 的多个架构在同一行用 `<br>` 并列，并追加链接到 Homebrew tap（`https://github.com/ayangweb/Homebrew-EcoPaste`）的安装徽标；不虚构未构建的架构。
 - 安装包 badge 必须链接到 `https://github.com/<repo>/releases/download/v<version>/<asset>`；不得虚构不存在的安装包、架构或下载链接。
 - 平台更新清单（如 macOS appcast）使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为平台构建的更新说明输入；具体接入见平台规则。
-- 发布工作流在打 tag 后调用脚本；脚本会拒绝仍标记为 `Unreleased` / `未发布` 的版本，必须先更新 Changelog 状态。
+- 发布工作流在打 tag 后调用脚本；脚本会拒绝仍处于 `[Unreleased]` 状态的版本，必须先把标题改为发布版本号与日期；本地可用 `--allow-unreleased` 生成预览。
 
 ## 10. 通用协作
 
