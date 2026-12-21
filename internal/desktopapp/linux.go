@@ -80,7 +80,7 @@ func newPlatformRunner() (*runner, error) {
 	images := storage.NewImageStore(paths.Resources)
 	appIcons := storage.NewAppIconStore(paths.Resources)
 	history := newLinuxHistory(db, store, images, appIcons)
-	currentPaths := paths
+	pathBox := newDataPathBox(paths)
 	var runtime *linuxClipboardRuntime
 	var desktopShell *shell
 	var mainScope *core.Scope
@@ -89,13 +89,14 @@ func newPlatformRunner() (*runner, error) {
 		store:     store,
 		onChanged: history.signal,
 		dataDir: func() string {
-			return currentPaths.Root
+			return pathBox.Load().Root
 		},
 		canRestoreDataDir: func() bool {
-			return filepath.Clean(currentPaths.Root) != filepath.Clean(currentPaths.Bootstrap)
+			active := pathBox.Load()
+			return filepath.Clean(active.Root) != filepath.Clean(active.Bootstrap)
 		},
 		copyDiagnostics: func() error {
-			report := linuxDiagnostics(currentPaths, store, db, time.Now())
+			report := linuxDiagnostics(pathBox.Load(), store, db, time.Now())
 			if report == "" {
 				return i18n.Error(i18n.SettingsCopyFailed)
 			}
@@ -139,7 +140,7 @@ func newPlatformRunner() (*runner, error) {
 		}
 	}
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
-		sounds := newDesktopSounds(app, store, currentPaths.Resources)
+		sounds := newDesktopSounds(app, store, pathBox.Load().Resources)
 		config.sounds = sounds
 		selection, selectionErr := linux.NewSelectionWatcher(context.Background())
 		if selectionErr != nil {
@@ -175,9 +176,9 @@ func newPlatformRunner() (*runner, error) {
 		loginItem := autostart.New(app)
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
-		config.openDataDir = func() error { return openFolder(app, currentPaths.Root) }
+		config.openDataDir = func() error { return openFolder(app, pathBox.Load().Root) }
 		config.openLogs = func() error {
-			return openFolderWithFailure(app, currentPaths.Logs, i18n.OpenLogsFailed)
+			return openFolderWithFailure(app, pathBox.Load().Logs, i18n.OpenLogsFailed)
 		}
 		config.checkUpdates = func() { checkLinuxUpdates(app) }
 		config.openLink = func(target string) error { return openExternalURL(app, target) }
@@ -232,6 +233,25 @@ func newPlatformRunner() (*runner, error) {
 		history.saveFile = func(ctx context.Context, options core.SaveOptions) (bool, error) {
 			return saveFileWithContext(ctx, app, options)
 		}
+		backup := &linuxBackup{
+			app: app, pathBox: pathBox, store: store, db: db, runtime: runtime,
+			policy: policy, images: images, appIcons: appIcons,
+			sounds: sounds, windowState: windowState, logger: logger,
+			notify: history.signal,
+			syncAutostart: func(ctx context.Context) error {
+				return loginItem.SyncStored(ctx, store)
+			},
+			applyRuntime: func(next settings.Settings) {
+				config.onAppearance(string(next.Appearance.Theme), string(next.Appearance.Language))
+				config.onTrayIcon(next.General.TrayIcon)
+				if err := config.onShortcuts(next.Shortcuts, ""); err != nil {
+					slog.Error("apply restored shortcuts", "module", "desktopapp.backup", "error", err)
+				}
+			},
+		}
+		config.backup = backup
+		config.changeDataDir = backup.ChangeDataDir
+		config.restoreDefaultDataDir = backup.RestoreDefaultDataDir
 	}
 	// The panel is a managed window so it can take the keyboard for search and
 	// navigation; hide it from the taskbar and pager each time it maps. NSGo
