@@ -44,6 +44,89 @@ func legacyReferencePNGToDIB(t *testing.T, data []byte) []byte {
 	return append(header, pixels...)
 }
 
+func TestDIBAlphaBitfieldsHeaderMasks(t *testing.T) {
+	// 1x1 32bpp BI_ALPHABITFIELDS with a 40-byte header stores four masks
+	// between the header and the pixel bytes.
+	data := make([]byte, 56+4)
+	put := func(off int, v uint32) { binary.LittleEndian.PutUint32(data[off:off+4], v) }
+	put(0, dibHeaderSize)
+	put(4, 1)
+	put(8, 1)
+	binary.LittleEndian.PutUint16(data[12:14], 1)
+	binary.LittleEndian.PutUint16(data[14:16], 32)
+	put(16, biAlphaBits)
+	put(40, 0x000000ff)
+	put(44, 0x0000ff00)
+	put(48, 0x00ff0000)
+	put(52, 0xff000000)
+	data[56], data[57], data[58], data[59] = 0x10, 0x20, 0x30, 0x80
+	encoded, err := dibToPNG(data)
+	if err != nil {
+		t.Fatalf("dibToPNG: %v", err)
+	}
+	img, err := png.Decode(bytes.NewReader(encoded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := color.NRGBAModel.Convert(img.At(0, 0)).(color.NRGBA)
+	if want := (color.NRGBA{R: 0x10, G: 0x20, B: 0x30, A: 0x80}); got != want {
+		t.Fatalf("pixel = %+v, want %+v", got, want)
+	}
+}
+
+func TestDIBPalettedAnd16BitFormats(t *testing.T) {
+	header := func(width, height int, bitCount uint16) []byte {
+		data := make([]byte, dibHeaderSize)
+		binary.LittleEndian.PutUint32(data[0:4], dibHeaderSize)
+		binary.LittleEndian.PutUint32(data[4:8], uint32(int32(width)))
+		binary.LittleEndian.PutUint32(data[8:12], uint32(int32(height)))
+		binary.LittleEndian.PutUint16(data[12:14], 1)
+		binary.LittleEndian.PutUint16(data[14:16], bitCount)
+		binary.LittleEndian.PutUint32(data[16:20], biRGB)
+		return data
+	}
+	check := func(t *testing.T, data []byte, want []color.NRGBA) {
+		t.Helper()
+		encoded, err := dibToPNG(data)
+		if err != nil {
+			t.Fatalf("dibToPNG: %v", err)
+		}
+		img, err := png.Decode(bytes.NewReader(encoded))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, expected := range want {
+			got := color.NRGBAModel.Convert(img.At(i, 0)).(color.NRGBA)
+			if got != expected {
+				t.Fatalf("pixel %d = %+v, want %+v", i, got, expected)
+			}
+		}
+	}
+	t.Run("8-bit palette", func(t *testing.T) {
+		// Top-down 2x1 BI_RGB with an explicit two-entry palette; the row is
+		// padded to a 4-byte boundary.
+		data := header(2, -1, 8)
+		binary.LittleEndian.PutUint32(data[32:36], 2)
+		palette := []byte{0, 0, 255, 0, 0, 255, 0, 0}
+		data = append(data, palette...)
+		data = append(data, 0, 1, 0, 0)
+		check(t, data, []color.NRGBA{{R: 255, A: 255}, {G: 255, A: 255}})
+	})
+	t.Run("4-bit palette", func(t *testing.T) {
+		// Top-down 2x1 BI_RGB with nibbles packed high first.
+		data := header(2, -1, 4)
+		binary.LittleEndian.PutUint32(data[32:36], 2)
+		data = append(data, 0, 0, 255, 0, 0, 255, 0, 0)
+		data = append(data, 0x01, 0, 0, 0)
+		check(t, data, []color.NRGBA{{R: 255, A: 255}, {G: 255, A: 255}})
+	})
+	t.Run("16-bit RGB555", func(t *testing.T) {
+		data := header(1, 1, 16)
+		data = append(data, 0x00, 0x7c, 0, 0) // red in bits 10-14, padded to 4 bytes
+		check(t, data, []color.NRGBA{{R: 255, A: 255}})
+	})
+}
+
 func TestPNGToDIBMatchesPerPixelConversion(t *testing.T) {
 	images := map[string]image.Image{}
 	nrgba := image.NewNRGBA(image.Rect(0, 0, 9, 6))

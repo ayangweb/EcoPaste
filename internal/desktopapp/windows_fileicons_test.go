@@ -77,6 +77,37 @@ func TestWindowsFileIconCachePersistsAndSurvivesSourceRemoval(t *testing.T) {
 	}
 }
 
+func TestWindowsFileIconCacheMissingFileDoesNotPoisonType(t *testing.T) {
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	icons := storage.NewFileIconStore(filepath.Join(root, "resources"))
+	cache := newWindowsFileIconCache(db, icons)
+	calls := 0
+	cache.load = func(string) []byte {
+		calls++
+		return testFileIconPNG(t)
+	}
+	ctx := context.Background()
+	missing := filepath.Join(root, "deleted.png")
+	if got := cache.Path(ctx, missing, false); got != "" {
+		t.Fatalf("missing file returned icon path %q", got)
+	}
+	live := filepath.Join(root, "live.png")
+	if err := os.WriteFile(live, []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Path(ctx, live, false); got == "" {
+		t.Fatal("existing file with the same type lost its icon after a missing file")
+	}
+	if calls != 1 {
+		t.Fatalf("icon load calls = %d, want 1", calls)
+	}
+}
+
 func TestWindowsHistoryUsesCachedFileIcons(t *testing.T) {
 	dir := t.TempDir()
 	store, err := settings.Open(filepath.Join(dir, settings.FileName))

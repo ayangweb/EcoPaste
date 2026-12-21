@@ -41,8 +41,9 @@ func dibToPNG(data []byte) ([]byte, error) {
 		return nil, errors.New("dib: invalid dimensions")
 	}
 	switch {
-	case compression == biRGB && (bitCount == 24 || bitCount == 32):
-	case (compression == biBitfields || compression == biAlphaBits) && bitCount == 32:
+	case compression == biRGB && (bitCount == 1 || bitCount == 4 || bitCount == 8 || bitCount == 16 || bitCount == 24 || bitCount == 32):
+	case compression == biBitfields && (bitCount == 16 || bitCount == 32):
+	case compression == biAlphaBits && bitCount == 32:
 	default:
 		return nil, errors.New("dib: unsupported pixel format")
 	}
@@ -58,26 +59,43 @@ func dibToPNG(data []byte) ([]byte, error) {
 		return binary.LittleEndian.Uint32(data[masksStart+offset : masksStart+offset+4])
 	}
 	var redMask, greenMask, blueMask, alphaMask uint32
+	masksEnd := masksStart
 	if compression == biBitfields || compression == biAlphaBits {
 		redMask, greenMask, blueMask = mask(0), mask(4), mask(8)
-		if headerSize >= 56 {
+		maskBytes := 12
+		if compression == biAlphaBits {
+			// BI_ALPHABITFIELDS with a 40-byte header stores four masks after
+			// the header; V4/V5 headers carry the alpha mask in the header.
+			alphaMask = mask(12)
+			maskBytes = 16
+		} else if headerSize >= 56 {
 			alphaMask = mask(12)
 		}
+		masksEnd = masksStart + maskBytes
+	}
+	if bitCount == 16 && compression == biRGB {
+		redMask, greenMask, blueMask = 0x7c00, 0x03e0, 0x001f
 	}
 
-	pixelOffset := headerSize
-	if compression == biBitfields && headerSize == dibHeaderSize {
-		pixelOffset += 12
-	}
-	if bitCount <= 8 {
+	pixelOffset := max(headerSize, masksEnd)
+	var palette [][3]byte
+	if compression == biRGB && bitCount <= 8 {
 		paletteEntries := int(binary.LittleEndian.Uint32(data[32:36]))
-		if paletteEntries == 0 {
+		if paletteEntries == 0 || paletteEntries > 1<<bitCount {
 			paletteEntries = 1 << bitCount
+		}
+		if paletteEntries > (len(data)-pixelOffset)/4 {
+			return nil, errors.New("dib: palette truncated")
+		}
+		palette = make([][3]byte, paletteEntries)
+		for i := range palette {
+			off := pixelOffset + i*4
+			palette[i] = [3]byte{data[off+2], data[off+1], data[off]}
 		}
 		pixelOffset += paletteEntries * 4
 	}
 	stride := ((width*bitCount + 31) / 32) * 4
-	if pixelOffset+stride*height > len(data) {
+	if pixelOffset > len(data) || height > (len(data)-pixelOffset)/stride {
 		return nil, errors.New("dib: pixel data truncated")
 	}
 
@@ -88,7 +106,9 @@ func dibToPNG(data []byte) ([]byte, error) {
 	hasAlpha := alphaMask != 0
 
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	allAlphaZero := bitCount == 32
+	// A 32-bit BI_RGB DIB commonly leaves the reserved high byte zero; treat
+	// that as opaque. Explicit bitfields/V4+ alpha masks carry real alpha.
+	allAlphaZero := bitCount == 32 && compression == biRGB
 	for y := 0; y < height; y++ {
 		srcY := y
 		if !topDown {
@@ -105,7 +125,7 @@ func dibToPNG(data []byte) ([]byte, error) {
 				dst[dstOff+2] = row[src]
 				dst[dstOff+3] = 255
 			}
-		case compression == biRGB:
+		case bitCount == 32 && compression == biRGB:
 			for x := 0; x < width; x++ {
 				off := x * 4
 				b, g, r, a := row[off], row[off+1], row[off+2], row[off+3]
@@ -117,7 +137,7 @@ func dibToPNG(data []byte) ([]byte, error) {
 					allAlphaZero = false
 				}
 			}
-		default:
+		case bitCount == 32:
 			for x := 0; x < width; x++ {
 				off := x * 4
 				value := binary.LittleEndian.Uint32(row[off : off+4])
@@ -128,6 +148,33 @@ func dibToPNG(data []byte) ([]byte, error) {
 					dst[off+3] = alpha.extract(value)
 				} else {
 					dst[off+3] = 255
+				}
+			}
+		case bitCount == 16:
+			for x := 0; x < width; x++ {
+				off := x * 4
+				value := uint32(binary.LittleEndian.Uint16(row[x*2 : x*2+2]))
+				dst[off] = red.extract(value)
+				dst[off+1] = green.extract(value)
+				dst[off+2] = blue.extract(value)
+				if hasAlpha {
+					dst[off+3] = alpha.extract(value)
+				} else {
+					dst[off+3] = 255
+				}
+			}
+		default:
+			indexMask := (1 << bitCount) - 1
+			for x := 0; x < width; x++ {
+				off := x * 4
+				bitIndex := x * bitCount
+				shift := uint(8 - bitCount - (bitIndex & 7))
+				index := int(row[bitIndex>>3]>>shift) & indexMask
+				dst[off], dst[off+1], dst[off+2], dst[off+3] = 0, 0, 0, 255
+				if index < len(palette) {
+					dst[off] = palette[index][0]
+					dst[off+1] = palette[index][1]
+					dst[off+2] = palette[index][2]
 				}
 			}
 		}

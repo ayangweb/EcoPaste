@@ -18,6 +18,9 @@ import (
 const (
 	windowsFileIconCacheLimit = 512
 	windowsDirectoryIconKey   = "<dir>"
+	// windowsFileIconFailure distinguishes an extraction failure from a path
+	// that was missing on disk and must not poison the type-keyed cache.
+	windowsFileIconFailure = "\x00"
 )
 
 // windowsFileIconCache maps a file type to one cached shell icon. Failed
@@ -78,7 +81,7 @@ func (c *windowsFileIconCache) path(ctx context.Context, path string, isDir, kno
 	}
 	key := windowsFileIconCacheKey(path, isDir)
 	if name, ok := c.files.Get(key); ok {
-		if name == "" {
+		if name == windowsFileIconFailure {
 			return ""
 		}
 		if path := c.store.ExistingPath(name); path != "" {
@@ -97,15 +100,16 @@ func (c *windowsFileIconCache) path(ctx context.Context, path string, isDir, kno
 		_, err := os.Stat(path)
 		exists = err == nil
 	}
-	if exists {
-		if name := storeWindowsFileIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {
-			if err := c.db.UpsertFileIcon(ctx, key, *name); err == nil {
-				c.files.Put(key, *name)
-				return c.iconPath(*name)
-			}
+	if !exists {
+		return ""
+	}
+	if name := storeWindowsFileIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {
+		if err := c.db.UpsertFileIcon(ctx, key, *name); err == nil {
+			c.files.Put(key, *name)
+			return c.iconPath(*name)
 		}
 	}
-	c.files.Put(key, "")
+	c.files.Put(key, windowsFileIconFailure)
 	return ""
 }
 

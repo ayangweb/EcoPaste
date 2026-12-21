@@ -44,6 +44,8 @@ var (
 
 	dragQueryFileW = shell32.NewProc("DragQueryFileW")
 
+	multiByteToWideChar = kernel32.NewProc("MultiByteToWideChar")
+
 	htmlClipboardFormat = sync.OnceValue(func() uintptr { return clipboardFormat("HTML Format") })
 	rtfClipboardFormat  = sync.OnceValue(func() uintptr { return clipboardFormat("Rich Text Format") })
 	pngClipboardFormat  = sync.OnceValue(func() uintptr { return clipboardFormat("PNG") })
@@ -108,13 +110,16 @@ func ReadPasteboard() (Reading, error) {
 		return Reading{}, err
 	}
 	var (
-		out                                      Reading
-		textRaw, htmlRaw, rtfRaw, dibRaw, pngRaw []byte
-		hasText, hasHTML, hasRTF, hasDIB, hasPNG bool
+		out                                               Reading
+		textRaw, ansiRaw, htmlRaw, rtfRaw, dibRaw, pngRaw []byte
+		hasText, hasANSI, hasHTML, hasRTF, hasDIB, hasPNG bool
 	)
 	func() {
 		defer closeClipboard.Call()
 		textRaw, hasText = clipboardBytes(cfUnicodeText)
+		if !hasText {
+			ansiRaw, hasANSI = clipboardBytes(cfText)
+		}
 		if format := htmlClipboardFormat(); format != 0 {
 			htmlRaw, hasHTML = clipboardBytes(format)
 		}
@@ -125,7 +130,8 @@ func ReadPasteboard() (Reading, error) {
 			dibRaw, hasDIB = raw, true
 		} else if raw, ok := clipboardBytes(cfDIB); ok {
 			dibRaw, hasDIB = raw, true
-		} else if format := pngClipboardFormat(); format != 0 {
+		}
+		if format := pngClipboardFormat(); format != 0 {
 			pngRaw, hasPNG = clipboardBytes(format)
 		}
 		if handle, _, _ := getClipboardData.Call(cfHDrop); handle != 0 {
@@ -134,6 +140,8 @@ func ReadPasteboard() (Reading, error) {
 	}()
 	if hasText {
 		out.Text = decodeUTF16Z(textRaw)
+	} else if hasANSI {
+		out.Text = decodeANSI(ansiRaw)
 	}
 	if hasHTML {
 		out.HTML = extractHTMLFragment(htmlRaw)
@@ -141,11 +149,11 @@ func ReadPasteboard() (Reading, error) {
 	if hasRTF {
 		out.RTF = string(trimNUL(rtfRaw))
 	}
-	if hasDIB {
-		out.PNG, _ = dibToPNG(dibRaw)
-	}
-	if len(out.PNG) == 0 && hasPNG {
+	if hasPNG {
 		out.PNG = validatedPNG(pngRaw)
+	}
+	if len(out.PNG) == 0 && hasDIB {
+		out.PNG, _ = dibToPNG(dibRaw)
 	}
 	if out.Text == "" && out.HTML == "" && out.RTF == "" && len(out.PNG) == 0 && len(out.Files) == 0 {
 		return Reading{}, nil
@@ -154,15 +162,36 @@ func ReadPasteboard() (Reading, error) {
 }
 
 // validatedPNG accepts apps that publish only the registered "PNG" format
-// without CF_DIB, while rejecting truncated or unrelated bytes.
+// without CF_DIB, while rejecting truncated or unrelated bytes. Apps that
+// publish both formats get the exact PNG bytes instead of a DIB re-encode.
 func validatedPNG(data []byte) []byte {
 	if len(data) == 0 {
 		return nil
 	}
-	if _, err := png.DecodeConfig(bytes.NewReader(data)); err != nil {
+	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
 		return nil
 	}
 	return data
+}
+
+// decodeANSI reads legacy CF_TEXT data using the system ANSI code page.
+func decodeANSI(data []byte) string {
+	if end := bytes.IndexByte(data, 0); end >= 0 {
+		data = data[:end]
+	}
+	if len(data) == 0 {
+		return ""
+	}
+	size, _, _ := multiByteToWideChar.Call(0, 0, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)), 0, 0)
+	if size == 0 {
+		return ""
+	}
+	buffer := make([]uint16, int(size))
+	written, _, _ := multiByteToWideChar.Call(0, 0, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)), uintptr(unsafe.Pointer(&buffer[0])), size)
+	if written == 0 {
+		return ""
+	}
+	return string(utf16.Decode(buffer[:written]))
 }
 
 func clipboardFormat(name string) uintptr {

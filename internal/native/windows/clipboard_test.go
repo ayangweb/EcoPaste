@@ -30,6 +30,19 @@ func TestValidatedPNGFallback(t *testing.T) {
 	if got := validatedPNG(nil); got != nil {
 		t.Fatal("empty PNG format bytes were accepted")
 	}
+	truncated := encoded.Bytes()[:encoded.Len()-4]
+	if got := validatedPNG(truncated); got != nil {
+		t.Fatalf("truncated PNG format bytes were accepted: %d bytes", len(got))
+	}
+}
+
+func TestDecodeANSIText(t *testing.T) {
+	if got := decodeANSI([]byte("legacy\x00ignored")); got != "legacy" {
+		t.Fatalf("decodeANSI = %q, want legacy", got)
+	}
+	if got := decodeANSI(nil); got != "" {
+		t.Fatalf("decodeANSI(nil) = %q", got)
+	}
 }
 
 func TestHTMLRoundTrip(t *testing.T) {
