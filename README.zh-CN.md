@@ -45,7 +45,7 @@ EcoPaste 常驻 macOS 菜单栏和 Windows 系统托盘，记住你复制过的�
 
 ## 安装
 
-EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯片）以及 64 位 Windows 10/11（x64），暂不支持 Linux。
+EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯片）以及 Windows 10/11（x64 与 ARM64），暂不支持 Linux。
 
 **macOS**
 
@@ -59,7 +59,7 @@ EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯�
 
 **Windows**
 
-1. 从 [Releases](https://github.com/ayangweb/EcoPaste/releases) 下载 Windows x64 安装包。
+1. 从 [Releases](https://github.com/ayangweb/EcoPaste/releases) 下载对应架构（x64 或 ARM64）的 Windows 安装包。
 2. 运行安装程序并启动 EcoPaste，它会常驻系统托盘。
 
 也可以在 PowerShell 中直接安装：

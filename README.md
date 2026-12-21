@@ -45,7 +45,7 @@ EcoPaste lives in the menu bar on macOS and the system tray on Windows, and reme
 
 ## Install
 
-EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel) and 64-bit Windows 10/11 (x64). Linux is not supported yet.
+EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel) and Windows 10/11 (x64 and ARM64). Linux is not supported yet.
 
 **macOS**
 
@@ -59,7 +59,7 @@ Release builds are ad-hoc signed and not notarized. If macOS blocks the first la
 
 **Windows**
 
-1. Download the Windows x64 setup installer from [Releases](https://github.com/ayangweb/EcoPaste/releases).
+1. Download the Windows setup installer for your architecture (x64 or ARM64) from [Releases](https://github.com/ayangweb/EcoPaste/releases).
 2. Run the installer and launch EcoPaste — it runs in the system tray.
 
 Or install from PowerShell:

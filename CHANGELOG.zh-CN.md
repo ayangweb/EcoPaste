@@ -12,7 +12,7 @@
 
 ### ⚠️ 升级说明
 
-* EcoPaste 2.0.1 在继续支持 macOS 13 Ventura 或更高版本的同时，新增对 64 位 Windows 10/11 的支持。Windows 仅提供 x64 构建；Windows on ARM 会安装 x64 版本。
+* EcoPaste 2.0.1 在继续支持 macOS 13 Ventura 或更高版本的同时，新增对 Windows 10/11 的支持，分别提供 x64 与 ARM64 构建。
 * Windows 安装包尚未进行代码签名。打开安装包时如果出现 Microsoft Defender SmartScreen 提示，请选择**更多信息 → 仍要运行**。
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)

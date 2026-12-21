@@ -4,8 +4,8 @@ vars:
   DEV_ID: com.ayangweb.eco-paste.dev
   DEV_OUTPUT: build/dev
   PACKAGE_OUTPUT: cmd/ecopaste/build
-  CHECK_TARGETS: '{{if eq OS "windows"}}windows_x64,linux_x64{{else if eq OS "linux"}}linux_x64{{else}}macos_arm64,macos_x64{{end}}'
-  BUILD_TARGETS: '{{if eq OS "windows"}}windows_x64{{else if eq OS "linux"}}linux_x64{{else}}macos_arm64,macos_x64{{end}}'
+  CHECK_TARGETS: '{{if eq OS "windows"}}windows_arm64,windows_x64,linux_x64{{else if eq OS "linux"}}linux_x64{{else}}macos_arm64,macos_x64{{end}}'
+  BUILD_TARGETS: '{{if eq OS "windows"}}windows_arm64,windows_x64{{else if eq OS "linux"}}linux_x64{{else}}macos_arm64,macos_x64{{end}}'
 
 tasks:
   default:

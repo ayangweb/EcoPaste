@@ -174,22 +174,16 @@ download_table() {
     mac_badges="${mac_badges}${mac_badges:+<br>}[![DMG ${arch_label}](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
   done
 
-  for asset in "$assets_dir"/*-setup.exe; do
+  # Keep the common x64 build before the ARM64 build in the table.
+  local windows_arch
+  for windows_arch in x64 amd64 arm64; do
+    base="${slug}-${version}-windows-${windows_arch}-setup.exe"
+    asset="$assets_dir/$base"
     [[ -f "$asset" ]] || continue
-    base="$(basename "$asset")"
-    [[ "$base" == "${slug}-${version}-windows-"* ]] || continue
-
-    rest="${base#${slug}-${version}-windows-}"
-    rest="${rest%-setup.exe}"
-    arch="$rest"
-    [[ -n "$arch" ]] || continue
-
-    case "$arch" in
+    case "$windows_arch" in
       x64 | amd64) arch_label="x64" ;;
       arm64) arch_label="ARM64" ;;
-      *) arch_label="$arch" ;;
     esac
-
     badge="https://img.shields.io/badge/Setup-${arch_label}-0078D6"
     windows_badges="${windows_badges}${windows_badges:+<br>}[![Windows ${arch_label} Setup](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
   done
