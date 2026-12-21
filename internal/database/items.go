@@ -346,6 +346,78 @@ func (d *DB) SetNote(ctx context.Context, id string, note *string) error {
 	return nil
 }
 
+// UnindexedImage identifies an image history row whose OCR pass has not
+// completed successfully yet.
+type UnindexedImage struct {
+	RowID int64
+	ID    string
+}
+
+// UnindexedImages returns a page of image items that still need OCR, newest
+// first. Images whose OCR completed without text have ocr_indexed = 1 and are
+// excluded, while failed attempts keep ocr_indexed = 0 for a later retry.
+// Pass the last returned RowID as beforeRowID to fetch the next page; zero
+// starts from the newest row.
+func (d *DB) UnindexedImages(ctx context.Context, beforeRowID int64, limit int) ([]UnindexedImage, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if beforeRowID <= 0 {
+		beforeRowID = 1<<62 - 1
+	}
+	rows, err := d.conn().QueryContext(ctx, `
+		SELECT rowid, id FROM clipboard_items
+		WHERE rowid < ? AND kind = 'image'
+			AND ocr_indexed = 0
+			AND (search_text IS NULL OR TRIM(search_text) = '')
+		ORDER BY rowid DESC LIMIT ?`, beforeRowID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("query unindexed images: %w", err)
+	}
+	defer rows.Close()
+	var images []UnindexedImage
+	for rows.Next() {
+		var image UnindexedImage
+		if err := rows.Scan(&image.RowID, &image.ID); err != nil {
+			return nil, fmt.Errorf("scan unindexed image: %w", err)
+		}
+		images = append(images, image)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read unindexed images: %w", err)
+	}
+	return images, nil
+}
+
+// ImageOCRIndexed reports whether an image item's OCR pass has completed
+// successfully, including passes that recognized no text.
+func (d *DB) ImageOCRIndexed(ctx context.Context, id string) (bool, error) {
+	var indexed bool
+	err := d.conn().QueryRowContext(ctx,
+		"SELECT ocr_indexed <> 0 FROM clipboard_items WHERE id = ? AND kind = 'image'", id).Scan(&indexed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read image OCR state: %w", err)
+	}
+	return indexed, nil
+}
+
+// SetImageSearchText records a completed OCR pass for an image item without
+// touching updated_at. text may be nil when OCR succeeded with no recognized
+// text; ocr_indexed is still set so backfill does not repeat the work. Failed
+// OCR attempts must not call this method. The FTS triggers keep the search
+// index in sync.
+func (d *DB) SetImageSearchText(ctx context.Context, id string, text *string) error {
+	_, err := d.conn().ExecContext(ctx,
+		"UPDATE clipboard_items SET search_text = ?, ocr_indexed = 1 WHERE id = ? AND kind = 'image'", text, id)
+	if err != nil {
+		return fmt.Errorf("update image search text: %w", err)
+	}
+	return nil
+}
+
 // MarkFavorite sets the favorite flag without touching updated_at.
 func (d *DB) MarkFavorite(ctx context.Context, id string) error {
 	if _, err := d.conn().ExecContext(ctx,

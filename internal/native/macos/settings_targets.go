@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"strings"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -43,6 +44,11 @@ func settingsTargetMethods() []objc.MethodDef {
 		{Cmd: sel("openSourcePressed:"), Fn: settingsOpenSourcePressed},
 		{Cmd: sel("openIssuesPressed:"), Fn: settingsOpenIssuesPressed},
 		{Cmd: sel("shortcutDeletePressed:"), Fn: settingsShortcutDeletePressed},
+		{Cmd: sel("pluginCommandPressed:"), Fn: settingsPluginCommandPressed},
+		{Cmd: sel("pluginActionPressed:"), Fn: settingsPluginActionPressed},
+		{Cmd: sel("pluginDetailPressed:"), Fn: settingsPluginDetailPressed},
+		{Cmd: sel("pluginBackPressed:"), Fn: settingsPluginBackPressed},
+		{Cmd: sel("pluginSearchChanged:"), Fn: settingsPluginSearchChanged},
 	}
 }
 
@@ -50,6 +56,76 @@ func settingsShortcutDeletePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if recorder := shortcutDeleteButtons[sender]; recorder != nil {
 		recorder.clear()
 	}
+}
+
+func settingsPluginCommandPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	view := settingsViews[sender]
+	binding := settingsPluginCommands[sender]
+	if view == nil || binding == nil {
+		return
+	}
+	input := make(map[string]any, len(binding.inputs))
+	for key, get := range binding.inputs {
+		input[key] = get()
+	}
+	view.cx.Emit("change", presentation.SettingsChange{Path: binding.path, Value: input})
+}
+
+func settingsPluginActionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	binding := settingsPluginActions[sender]
+	if binding == nil || binding.view == nil {
+		return
+	}
+	view := binding.view
+	if binding.action == "uninstall" {
+		name := pluginByID(view.lastValues.Plugins, binding.id).Name
+		if name == "" {
+			name = pluginCatalogByID(view.lastValues.PluginCatalog, binding.id).Name
+		}
+		if name == "" {
+			name = binding.id
+		}
+		if !Confirm(i18n.T(i18n.SettingsPluginsUninstallConfirmTitle), name, i18n.T(i18n.SettingsPluginsUninstallConfirmAction)) {
+			return
+		}
+	}
+	view.cx.Emit("change", presentation.SettingsChange{Path: binding.path, Value: nil})
+}
+
+func pluginCatalogByID(items []presentation.SettingsPluginCatalogItem, id string) presentation.SettingsPluginCatalogItem {
+	for _, item := range items {
+		if item.ID == id {
+			return item
+		}
+	}
+	return presentation.SettingsPluginCatalogItem{ID: id}
+}
+
+func settingsPluginDetailPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	binding := settingsPluginOpenButtons[sender]
+	if binding == nil || binding.view == nil {
+		return
+	}
+	binding.view.openPluginDetail(binding.id)
+}
+
+func settingsPluginBackPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	if view := settingsViews[sender]; view != nil {
+		view.closePluginDetail()
+	}
+}
+
+func settingsPluginSearchChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	view := settingsViews[sender]
+	if view == nil {
+		return
+	}
+	query := strings.TrimSpace(goString(sender.Send(sel("stringValue"))))
+	if query == view.pluginQuery {
+		return
+	}
+	view.pluginQuery = query
+	view.rerenderPluginsList(view.lastValues)
 }
 
 func settingsToggleChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
@@ -62,6 +138,20 @@ func settingsToggleChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		return
 	}
 	on := send[int64](sender, sel("state")) == 1
+	if on {
+		if id, ok := presentation.ParsePluginEnabledPath(field.path); ok {
+			plugin := pluginByID(v.lastValues.Plugins, id)
+			name := plugin.Name
+			if name == "" {
+				name = id
+			}
+			body := name + "\n\n" + pluginPermissionsText(plugin)
+			if !Confirm(i18n.T(i18n.SettingsPluginsConfirmTitle), body, i18n.T(i18n.SettingsPluginsConfirmAction)) {
+				sender.Send(sel("setState:"), int64(0))
+				return
+			}
+		}
+	}
 	v.cx.Emit("change", presentation.SettingsChange{Path: field.path, Value: on})
 }
 

@@ -25,10 +25,14 @@ type DB struct {
 	sql *sql.DB
 }
 
-// schemaVersion is the 2.0.0 baseline. A released 1.x database is imported
-// into a fresh 2.0.0 database at startup; Open itself only accepts an empty
-// database or the current schema.
-const schemaVersion = 2
+// schemaVersion is the current clipboard schema. A released 1.x database is
+// imported into a fresh schema at startup; a 2.0.0 database is upgraded in
+// place by ensureSchema.
+const schemaVersion = 3
+
+// oldestSupportedSchemaVersion is the first released 2.x schema that can be
+// opened or migrated in place.
+const oldestSupportedSchemaVersion = 2
 
 // Open opens the clipboard database, initializing a new database when empty.
 func Open(path string) (*DB, error) {
@@ -70,7 +74,7 @@ func OpenSnapshot(ctx context.Context, path string) (*DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("read database snapshot schema version: %w", err)
 	}
-	if version != schemaVersion {
+	if version < oldestSupportedSchemaVersion || version > schemaVersion {
 		db.Close()
 		return nil, fmt.Errorf("unsupported database schema version: %d", version)
 	}
@@ -143,7 +147,7 @@ func (d *DB) ensureSchema(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return fmt.Errorf("read database schema version: %w", err)
 	}
-	if version != 0 && version != schemaVersion {
+	if version != 0 && (version < oldestSupportedSchemaVersion || version > schemaVersion) {
 		return fmt.Errorf("unsupported database schema version: %d", version)
 	}
 	if version == 0 {
@@ -160,9 +164,39 @@ func (d *DB) ensureSchema(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
 			return fmt.Errorf("set database schema version: %w", err)
 		}
+	} else if version < schemaVersion {
+		if err := migrateSchema(ctx, tx, version); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
+			return fmt.Errorf("set database schema version: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit database schema: %w", err)
+	}
+	return nil
+}
+
+// migrateSchema upgrades a released database in place. Older 2.x versions are
+// migrated step by step so each schema change stays explicit and testable.
+func migrateSchema(ctx context.Context, tx *sql.Tx, version int) error {
+	for version < schemaVersion {
+		switch version {
+		case 2:
+			if _, err := tx.ExecContext(ctx,
+				"ALTER TABLE clipboard_items ADD COLUMN ocr_indexed INTEGER NOT NULL DEFAULT 0"); err != nil {
+				return fmt.Errorf("add clipboard_items.ocr_indexed: %w", err)
+			}
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE clipboard_items SET ocr_indexed = 1
+				WHERE kind = 'image' AND search_text IS NOT NULL AND TRIM(search_text) <> ''`); err != nil {
+				return fmt.Errorf("mark indexed images: %w", err)
+			}
+			version = 3
+		default:
+			return fmt.Errorf("no database migration from schema version %d", version)
+		}
 	}
 	return nil
 }

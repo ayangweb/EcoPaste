@@ -38,7 +38,7 @@
 | ID | 优先级 | 功能 | 现有实现 | NSGo/AppKit 目标 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
 | D-01 | P0 | SQLite 主库 | `db/init.rs`、`db/path.rs` | `modernc.org/sqlite`；空库初始化，时间统一写为定长 UTC | 已通过 | `go test ./internal/database` 覆盖新库创建与仓储操作 |
-| D-02 | P0 | Schema 版本 | 历史 SQLx 仅供参考 | `Open` 只接受空库或 `user_version=2`；已发布 1.x 在启动时导入全新 v2 库，不原地改 schema | 已通过 | 空库初始化、仓储与备份导入测试；`TestImportLegacyDatabase`、`TestIsLegacyDatabaseRejectsCurrentSchema` 覆盖 1.x schema 检测、导入与当前库拒绝；无其他旧版本 schema 分支 |
+| D-02 | P0 | Schema 版本 | 历史 SQLx 仅供参考 | `Open` 接受空库或已发布 2.x schema（`user_version=2` 原地迁移到 `3`，`3` 直接打开）；已发布 1.x 在启动时导入全新 v3 库，不原地改旧库 | 已通过 | 空库初始化、仓储、迁移与备份导入测试；`TestImportLegacyDatabase`、`TestIsLegacyDatabaseRejectsCurrentSchema` 覆盖 1.x schema 检测、导入与当前库拒绝；`TestOpenMigratesV2SchemaAndMarksIndexedImages` 覆盖 2.0.0 v2 库迁移 |
 | D-03 | P0 | 全文搜索 | FTS5 trigram | FTS 表与触发器；仅索引值变化时重建该行 | 已通过 | `TestSearchUsesFTSAndLikeFallback`、`TestMetadataUpdatesDoNotRewriteSearchIndex`、`TestSearchIndexTracksIndexedValuesAndRowID`；覆盖 FTS 完整性 |
 | D-04 | P0 | 短词搜索 | `LIKE` 兜底 | 1–2 字符走 `LIKE` | 已通过 | 中文单字、英文双字测试 |
 | D-05 | P0 | 历史筛选 | `db/items.rs` | kind/subkind/group/favorite/pinned/keyword | 已通过 | 仓储层 `Query` 已覆盖 kind、文本子类型（链接/邮箱/颜色/路径）与 `Favorite`；顶部集合胶囊（全部/收藏/分组）和内容类型筛选是两个独立维度，`收藏 + 图片`、`分组 + 图片` 会叠加查询；`TestPageFiltersTextSubKinds` 覆盖子类型，`TestPageCombinesCollectionAndContentCategory` 覆盖集合与类型组合 |
@@ -253,7 +253,7 @@
 
 | ID | 优先级 | 契约 | 现有定义 | 迁移要求 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
-| X-01 | P0 | SQLite | `internal/database/schema.sql` | `user_version=2`；初始 schema 一次性包含全部表、索引与触发器，无运行时补表/替换触发器 | 已通过 | 仓储、备份快照和恢复测试 |
+| X-01 | P0 | SQLite | `internal/database/schema.sql` | `user_version=3`；新库一次性创建全部表、索引与触发器；已发布 2.0.0 v2 库启动时原地迁移新增 `ocr_indexed` 并回填已有 OCR 文本 | 已通过 | 仓储、备份快照和恢复测试；`TestOpenMigratesV2SchemaAndMarksIndexedImages` 与 `TestOpenSnapshotAcceptsReleasedSchemaVersions` 覆盖 v2 迁移与快照兼容 |
 | X-02 | P0 | `updated_at` 语义 | 最近一次复用时间 | 备注/收藏/置顶/分组不刷新 | 已通过 | `TestMetadataUpdatesKeepUpdatedAt` |
 | X-03 | P0 | `content_hash` | `blake3("<kind>:<content>")` | 字节级一致 | 已通过 | `TestHashMatchesPublishedFormat` |
 | X-04 | P0 | 图片文件名 | `<blake3>.png` 分片 | 路径与命名一致 | 已通过 | `TestImageStoreUsesPublishedBLAKE3NameAndShard`：BLAKE3 空输入向量、文件名 `<digest>.png`、`origin/<digest[:2]>/` 路径符合当前布局 |

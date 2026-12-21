@@ -38,6 +38,17 @@ type SettingsView struct {
 	apps                []presentation.SettingsApp
 	appsRowViews        []settingsAppRowView
 	appRules            *settingsAppRulePopover
+	pluginsDocument     objc.ID
+	pluginsRendered     bool
+	pluginsSignature    string
+	pluginSearch        objc.ID
+	pluginFilterControl objc.ID
+	pluginFilter        int
+	pluginQuery         string
+	pluginDetailID      string
+	pluginButtons       []objc.ID
+	pluginIcons         []*nsgo.View
+	commandInputs       []*textInput
 	shortcutRecorders   []*shortcutRecorder
 	infoButtons         []objc.ID
 	buttons             []objc.ID
@@ -63,6 +74,7 @@ type settingsField struct {
 	title   i18n.Key
 	get     func(presentation.SettingsValues) any
 	sound   *soundPicker
+	input   *textInput
 }
 
 const (
@@ -80,6 +92,7 @@ var settingsTabs = map[string]i18n.Key{
 	"clipboard":   i18n.SettingsTabClipboard,
 	"interaction": i18n.SettingsTabInteraction,
 	"data":        i18n.SettingsTabData,
+	"plugins":     i18n.SettingsTabPlugins,
 	"about":       i18n.SettingsTabAbout,
 }
 
@@ -179,6 +192,7 @@ func newSettings(cx settingsEmitter) *SettingsView {
 	v.buildClipboardPage()
 	v.buildInteractionPage()
 	v.buildDataPage()
+	v.buildPluginsPage()
 	v.buildAboutPage()
 	settingsTabMu.Lock()
 	settingsOpenViews[v] = struct{}{}
@@ -302,6 +316,7 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 		v.restore.Send(sel("setEnabled:"), values.CanRestoreDataDir)
 	}
 	v.applyApps(values)
+	v.applyPlugins(values)
 	v.applyShortcuts(values)
 	for _, field := range v.fields {
 		switch field.kind {
@@ -318,6 +333,15 @@ func (v *SettingsView) apply(values presentation.SettingsValues) {
 			value, _ := field.get(values).(string)
 			if selectPopup(field, value) {
 				v.layoutPopup(field)
+			}
+		case "text":
+			if field.input == nil {
+				continue
+			}
+			value := pluginFieldString(field.get(values))
+			if send[objc.ID](field.input.field, sel("currentEditor")) == 0 &&
+				field.input.stringValue() != value {
+				field.input.setStringValue(value)
 			}
 		}
 	}
@@ -351,6 +375,7 @@ func boolInt(value bool) int64 {
 // Close implements core.NativeComponent.
 func (v *SettingsView) Close() {
 	v.notices.close(true)
+	v.cleanupPluginControls()
 	settingsTabMu.Lock()
 	delete(settingsOpenViews, v)
 	settingsTabMu.Unlock()
@@ -370,9 +395,32 @@ func (v *SettingsView) Close() {
 			delete(settingsViews, control)
 		}
 	}
+	for control, binding := range settingsPluginCommands {
+		if binding.view == v {
+			delete(settingsPluginCommands, control)
+		}
+	}
+	for control, binding := range settingsPluginActions {
+		if binding.view == v {
+			delete(settingsPluginActions, control)
+		}
+	}
+	for _, input := range v.commandInputs {
+		if input != nil {
+			input.dispose()
+		}
+	}
+	v.commandInputs = nil
 	for _, field := range v.fields {
+		if field.kind == "removed" {
+			continue
+		}
 		if field.kind == "popup" {
 			discardSettingsPopup(field.control)
+		}
+		if field.input != nil {
+			field.input.dispose()
+			field.input = nil
 		}
 	}
 	v.discardSourceAppRows()

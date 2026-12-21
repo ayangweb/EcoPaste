@@ -24,6 +24,7 @@ type HistoryModel interface {
 	Open(context.Context, string) error
 	Reveal(context.Context, string) error
 	SaveImage(context.Context, string) error
+	OCR(context.Context, string) error
 	Drag(context.Context, string) (presentation.DragPayload, error)
 	SaveNote(context.Context, string, string) error
 	Preview(context.Context, string) (presentation.HistoryPreview, error)

@@ -19,7 +19,7 @@ tasks:
   dev:
     desc: 启动开发模式（macOS，开发身份，Alt+C 打开剪贴板面板）
     cmds:
-      - nsgo dev -id {{.DEV_ID}} cmd/ecopaste
+      - ECOPASTE_LOCAL_PLUGIN_DIR="$(pwd)/build/plugins/packages" nsgo dev -id {{.DEV_ID}} cmd/ecopaste
 
   build-dev:
     desc: 构建独立身份的本地开发应用，产物在 build/dev/（macOS）
@@ -62,6 +62,44 @@ tasks:
     desc: 并发、剪贴板监听、数据库 worker 改动后运行
     cmds:
       - go test -race ./...
+
+  plugins:
+    desc: 构建宿主平台插件包到 build/plugins/packages（开发环境本地安装用，不依赖网络）
+    cmds:
+      - |
+        set -euo pipefail
+        host_os="$(go env GOOS)"
+        host_arch="$(go env GOARCH)"
+        platform="$host_os/$host_arch"
+        packages_dir="build/plugins/packages"
+        stage_root="build/plugins/.stage"
+        rm -rf "$packages_dir" "$stage_root"
+        mkdir -p "$packages_dir" "$stage_root"
+        for manifest in plugins/*/plugin.json; do
+          id="$(basename "$(dirname "$manifest")")"
+          version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$manifest")"
+          stage="$stage_root/$id"
+          mkdir -p "$stage"
+          scripts/build-plugin-target.sh "$id" "$host_os" "$host_arch" 1 "$stage"
+          scripts/package-plugin.sh "$id" "$version" "$stage" "$packages_dir" "$platform"
+        done
+        rm -rf "$stage_root"
+        ls -lh "$packages_dir"
+
+  plugins-test:
+    desc: 运行内置插件测试（需要 cgo；微信输入法插件需要 OpenSSL）
+    cmds:
+      - |
+        set -euo pipefail
+        openssl_prefix="$(brew --prefix openssl@4 2>/dev/null || brew --prefix openssl 2>/dev/null || true)"
+        if [ -n "$openssl_prefix" ]; then
+          export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-$openssl_prefix/lib/pkgconfig}"
+        fi
+        for mod in plugins/*/go.mod; do
+          dir="$(dirname "$mod")"
+          echo "==> test $dir"
+          (cd "$dir" && CGO_ENABLED=1 go test ./...)
+        done
 
   changelog:
     desc: 校验中英文 Changelog 结构与链接一致

@@ -21,6 +21,16 @@ type settingsModel struct {
 	setAppearance        func(string) error
 	setLanguage          func(string) error
 	applySound           func(soundEvent, string, any) error
+	plugins              func() []presentation.SettingsPlugin
+	pluginCatalog        func() []presentation.SettingsPluginCatalogItem
+	pluginChanges        func() <-chan struct{}
+	setPluginEnabled     func(string, bool) error
+	updatePluginConfig   func(string, string, any) error
+	runPluginCommand     func(string, string, map[string]any) (string, error)
+	installPlugin        func(string) (string, error)
+	uninstallPlugin      func(string) (string, error)
+	pluginResultMu       sync.Mutex
+	pluginResults        map[string]string
 	sourceAppsChanged    <-chan struct{}
 	listSourceApps       func() ([]sourceApp, error)
 	setSourceAppMode     func(id, name string, mode sourceapp.Mode) error
@@ -75,6 +85,8 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		Apps:                   m.loadSourceApps(),
 		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
 		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
+		Plugins:                m.loadPlugins(),
+		PluginCatalog:          m.loadPluginCatalog(),
 	}
 }
 
@@ -130,6 +142,28 @@ func (m *settingsModel) SuspendShortcuts(suspend bool) {
 	if m.onShortcutsSuspended != nil {
 		m.onShortcutsSuspended(suspend)
 	}
+}
+
+func (m *settingsModel) loadPlugins() []presentation.SettingsPlugin {
+	if m.plugins == nil {
+		return nil
+	}
+	return m.plugins()
+}
+
+func (m *settingsModel) loadPluginCatalog() []presentation.SettingsPluginCatalogItem {
+	if m.pluginCatalog == nil {
+		return nil
+	}
+	return m.pluginCatalog()
+}
+
+// PluginChanges reports plugin state changes for an open settings window.
+func (m *settingsModel) PluginChanges() <-chan struct{} {
+	if m.pluginChanges == nil {
+		return nil
+	}
+	return m.pluginChanges()
 }
 
 func (m *settingsModel) currentDataDir() string {
@@ -205,4 +239,20 @@ func decodeRetention(text string) (settings.Retention, error) {
 		return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetentionUnit), text)
 	}
 	return settings.Retention{Value: uint32(value), Unit: unit}, nil
+}
+
+func (m *settingsModel) storePluginCommandResult(path, result string) {
+	m.pluginResultMu.Lock()
+	if m.pluginResults == nil {
+		m.pluginResults = map[string]string{}
+	}
+	m.pluginResults[path] = result
+	m.pluginResultMu.Unlock()
+}
+
+// PluginCommandResult returns the last successful command output for path.
+func (m *settingsModel) PluginCommandResult(path string) string {
+	m.pluginResultMu.Lock()
+	defer m.pluginResultMu.Unlock()
+	return m.pluginResults[path]
 }

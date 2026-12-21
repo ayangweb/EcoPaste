@@ -25,8 +25,9 @@ type textInput struct {
 	field   objc.ID
 	chrome  *inputChrome
 
-	onReturn func()
-	onCancel func()
+	onReturn     func()
+	onCancel     func()
+	onEndEditing func()
 }
 
 var (
@@ -41,6 +42,16 @@ var (
 // newTextInput builds a single-line input of the given height. The height
 // should follow settingsControlHeight so it matches the other form controls.
 func newTextInput(height float64) *textInput {
+	return newTextInputClass(height, objc.ID(classNSTextField))
+}
+
+// newSecureTextInput is newTextInput backed by NSSecureTextField for secrets
+// such as plugin API keys.
+func newSecureTextInput(height float64) *textInput {
+	return newTextInputClass(height, objc.ID(class("NSSecureTextField")))
+}
+
+func newTextInputClass(height float64, fieldClass objc.ID) *textInput {
 	registerTextInputOnce.Do(registerTextInputTargets)
 
 	control := objc.ID(textInputClass).Send(sel("alloc")).
@@ -48,7 +59,7 @@ func newTextInput(height float64) *textInput {
 	control.Send(sel("setAccessibilityElement:"), true)
 	control.Send(sel("setAccessibilityRole:"), nsString("AXTextField"))
 
-	field := objc.ID(classNSTextField).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{})
+	field := fieldClass.Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{})
 	field.Send(sel("setEditable:"), true)
 	field.Send(sel("setSelectable:"), true)
 	field.Send(sel("setBezeled:"), false)
@@ -110,6 +121,8 @@ func (t *textInput) setReturnHandler(fn func()) { t.onReturn = fn }
 
 func (t *textInput) setCancelHandler(fn func()) { t.onCancel = fn }
 
+func (t *textInput) setEndEditingHandler(fn func()) { t.onEndEditing = fn }
+
 // focus moves key focus to the input and marks its border focused.
 func (t *textInput) focus() {
 	window := send[objc.ID](t.control, sel("window"))
@@ -155,10 +168,17 @@ func (t *textInput) resetFocus() {
 }
 
 func (t *textInput) close() {
+	control := t.control
+	t.dispose()
+	control.Send(sel("release"))
+}
+
+// dispose drops host-side bookkeeping for an input whose view is released by
+// its superview (for example fields added through settings addField).
+func (t *textInput) dispose() {
 	delete(textInputs, t.control)
 	delete(textInputFields, t.field)
 	t.chrome.close()
-	t.control.Send(sel("release"))
 	t.control = 0
 	t.field = 0
 }
@@ -222,6 +242,12 @@ func registerTextInputTargets() {
 					return true
 				}
 				return false
+			}},
+			{Cmd: sel("controlTextDidEndEditing:"), Fn: func(_ objc.ID, _ objc.SEL, notification objc.ID) {
+				control := send[objc.ID](notification, sel("object"))
+				if t := textInputFields[control]; t != nil && t.onEndEditing != nil {
+					t.onEndEditing()
+				}
 			}},
 		})
 	if err != nil {

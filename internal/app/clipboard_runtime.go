@@ -12,6 +12,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
+	"github.com/ayangweb/EcoPaste/internal/plugin"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -37,10 +38,29 @@ type clipboardRuntime struct {
 	watcher       *clipboard.Watcher
 	sounds        *soundPlayer
 	changed       chan struct{}
+	pluginsMu     sync.RWMutex
+	plugins       *plugin.Manager
+	ocr           *ocrIndexer
 
 	dataMu sync.Mutex
 
 	backupOverwritePending atomic.Bool
+	ocrReadyPending        atomic.Bool
+}
+
+func (r *clipboardRuntime) setPluginManager(manager *plugin.Manager) {
+	r.pluginsMu.Lock()
+	r.plugins = manager
+	r.pluginsMu.Unlock()
+}
+
+func (r *clipboardRuntime) pluginManager() *plugin.Manager {
+	if r == nil {
+		return nil
+	}
+	r.pluginsMu.RLock()
+	defer r.pluginsMu.RUnlock()
+	return r.plugins
 }
 
 func (r *clipboardRuntime) Signal() {
@@ -51,7 +71,7 @@ func (r *clipboardRuntime) Signal() {
 }
 
 func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
-	_, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
+	id, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
 	if err != nil {
 		slog.Error("capture clipboard item", "module", "app.clipboard", "error", err)
 		return
@@ -60,6 +80,10 @@ func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payloa
 		return
 	}
 	r.sounds.trigger(copySound)
+	r.publishClipboardEvent(payload, "", id)
+	if len(payload.PNG) > 0 {
+		r.ocr.Enqueue(id)
+	}
 	slog.Debug("captured clipboard item", "module", "app.clipboard")
 	if shouldRefreshHistory(r.store.Snapshot().Clipboard.Content.Sort, deduplicated) {
 		r.Signal()
@@ -148,6 +172,7 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 		Guard:   service.Guard,
 		Capture: runtime.capture,
 	}
+	runtime.ocr = startOCRIndexer(ctx, runtime)
 	done := make(chan struct{})
 	go func() {
 		runtime.watcher.Run(ctx)
@@ -157,6 +182,10 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	cacheCleanupDone := startCacheCleanup(ctx, runtime)
 	app.OnQuit(func(context.Context) {
 		cancel()
+		select {
+		case <-runtime.ocr.done:
+		case <-time.After(time.Second):
+		}
 		select {
 		case <-done:
 		case <-time.After(150 * time.Millisecond):

@@ -3,6 +3,7 @@ module github.com/ayangweb/EcoPaste
 go 1.27.5
 
 require (
+	github.com/ayangweb/EcoPaste/pkg/pluginapi v0.0.0
 	github.com/ayangweb/nsgo-iconify/icons/lets-icons v0.1.0
 	github.com/ayangweb/nsgo-iconify/icons/tabler v0.1.0
 	github.com/ebitengine/purego v0.11.3
@@ -37,3 +38,5 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.2 // indirect
 )
+
+replace github.com/ayangweb/EcoPaste/pkg/pluginapi => ./pkg/pluginapi

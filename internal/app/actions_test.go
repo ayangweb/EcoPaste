@@ -248,3 +248,50 @@ func TestSaveNoteLimitsLength(t *testing.T) {
 		t.Errorf("note length = %d", len([]rune(*found.Note)))
 	}
 }
+
+func TestOCRRejectsNonImageAndMissingPlugin(t *testing.T) {
+	model, db := actionModel(t)
+	ctx := context.Background()
+	textItem := &database.Item{Kind: database.KindText, Content: "hello"}
+	id, _, err := db.Upsert(ctx, textItem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.OCR(ctx, id); err == nil || !strings.Contains(err.Error(), "image") && err.Error() == "" {
+		t.Fatalf("OCR on text item = %v; want an error", err)
+	}
+	stored, err := model.runtime.images.StorePNG(testPNG(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	imageItem := &database.Item{Kind: database.KindImage, Content: stored.FileName}
+	id, _, err = db.Upsert(ctx, imageItem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.OCR(ctx, id); err == nil {
+		t.Fatal("OCR without a plugin succeeded")
+	}
+}
+
+func TestWriteOCRImageStagesPrivateFileAndCleansUp(t *testing.T) {
+	path, cleanup, err := writeOCRImage([]byte("png-bytes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v, want 0600", info.Mode().Perm())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != "png-bytes" {
+		t.Fatalf("staged data = %q, %v", data, err)
+	}
+	cleanup()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("staged file still exists after cleanup: %v", err)
+	}
+}

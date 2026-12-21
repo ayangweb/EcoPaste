@@ -43,6 +43,7 @@ func settingsTabs() []settingsTab {
 		{id: "clipboard", icon: kubai.Clipboard},
 		{id: "interaction", icon: kubai.Mouse},
 		{id: "data", icon: kubai.Database},
+		{id: "plugins", icon: kubai.Puzzle},
 		{id: "about", icon: kubai.Info},
 	}
 }
@@ -85,25 +86,18 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 				active = nil
 			}
 		})
-		if notifier, ok := model.(interface{ SourceAppsChanges() <-chan struct{} }); ok {
-			if changes := notifier.SourceAppsChanges(); changes != nil {
-				cx.Effect(func() {
-					go func() {
-						for {
-							select {
-							case <-ctx.Done():
-								return
-							case _, open := <-changes:
-								if !open {
-									return
-								}
-								cx.Post(refresh)
-							}
-						}
-					}()
-				})
+		watchSettingsChanges(cx, refresh, func() <-chan struct{} {
+			if notifier, ok := model.(interface{ SourceAppsChanges() <-chan struct{} }); ok {
+				return notifier.SourceAppsChanges()
 			}
-		}
+			return nil
+		})
+		watchSettingsChanges(cx, refresh, func() <-chan struct{} {
+			if notifier, ok := model.(interface{ PluginChanges() <-chan struct{} }); ok {
+				return notifier.PluginChanges()
+			}
+			return nil
+		})
 		notices := newWindowNotices(cx, nativeRef)
 		selected := core.NewSignal(cx, macos.InitialSettingsTab())
 		apply := func(change presentation.SettingsChange) {
@@ -136,6 +130,14 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 					return
 				}
 				err := model.Apply(change.Path, change.Value)
+				_, _, pluginCommand := presentation.ParsePluginCommandPath(change.Path)
+				_, _, pluginAction := presentation.ParsePluginActionPath(change.Path)
+				commandResult := ""
+				if err == nil && (pluginCommand || pluginAction) {
+					if provider, ok := model.(interface{ PluginCommandResult(string) string }); ok {
+						commandResult = provider.PluginCommandResult(change.Path)
+					}
+				}
 				if done != nil {
 					close(done)
 				}
@@ -163,6 +165,13 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 							nativeRef.Command("shortcutRejected", change.Path)
 						}
 						return
+					}
+					if pluginCommand || pluginAction {
+						notices.show(macos.Notice{
+							Kind:    macos.NoticeSuccess,
+							Title:   i18n.T(i18n.NoticePluginCommandDone),
+							Message: commandResult,
+						})
 					}
 					if shortcutChange {
 						nativeRef.Command("shortcutAccepted", change)
@@ -217,6 +226,29 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 	}
 }
 
+func watchSettingsChanges(cx *core.Scope, refresh func(), changes func() <-chan struct{}) {
+	channel := changes()
+	if channel == nil {
+		return
+	}
+	ctx := cx.Context()
+	cx.Effect(func() {
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case _, open := <-channel:
+					if !open {
+						return
+					}
+					cx.Post(refresh)
+				}
+			}
+		}()
+	})
+}
+
 func isShortcutPath(path string) bool {
 	return path == "shortcuts.openClipboard" || path == "shortcuts.openPreference"
 }
@@ -240,6 +272,12 @@ func copyDiagnostics(model SettingsModel, notices *windowNotices, post func(func
 }
 
 func settingsFailureTitle(path string) i18n.Key {
+	if _, _, ok := presentation.ParsePluginCommandPath(path); ok {
+		return i18n.NoticePluginCommandFailed
+	}
+	if _, _, ok := presentation.ParsePluginActionPath(path); ok {
+		return i18n.NoticePluginActionFailed
+	}
 	switch path {
 	case presentation.CopySoundPath + ".import", presentation.PasteSoundPath + ".import":
 		return i18n.NoticeSoundImportFailed

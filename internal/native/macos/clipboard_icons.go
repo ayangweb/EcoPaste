@@ -36,6 +36,7 @@ const (
 	clipboardIconMail         clipboardIcon = "mail"
 	clipboardIconPhoto        clipboardIcon = "photo"
 	clipboardIconPhotoDown    clipboardIcon = "photo-down"
+	clipboardIconTextRec      clipboardIcon = "text-recognition"
 	clipboardIconFiles        clipboardIcon = "files"
 	clipboardIconPalette      clipboardIcon = "palette"
 	clipboardIconNote         clipboardIcon = "note"
@@ -71,6 +72,7 @@ var clipboardIconSources = map[clipboardIcon]func() *core.SVG{
 	clipboardIconMail:         tabler.Mail,
 	clipboardIconPhoto:        tabler.Photo,
 	clipboardIconPhotoDown:    tabler.PhotoDown,
+	clipboardIconTextRec:      tabler.TextRecognition,
 	clipboardIconFiles:        tabler.Files,
 	clipboardIconPalette:      tabler.Palette,
 	clipboardIconNote:         tabler.Note,

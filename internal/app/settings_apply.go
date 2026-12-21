@@ -134,6 +134,51 @@ func (m *settingsModel) applyCaptureLimit(field string, value any) error {
 }
 
 func (m *settingsModel) Apply(path string, value any) error {
+	if id, command, ok := presentation.ParsePluginCommandPath(path); ok {
+		input, _ := value.(map[string]any)
+		if m.runPluginCommand == nil {
+			return clipboardServiceDown()
+		}
+		result, err := m.runPluginCommand(id, command, input)
+		if err != nil {
+			return err
+		}
+		m.storePluginCommandResult(path, result)
+		return nil
+	}
+	if id, action, ok := presentation.ParsePluginActionPath(path); ok {
+		var result string
+		var err error
+		switch action {
+		case "install":
+			if m.installPlugin == nil {
+				return clipboardServiceDown()
+			}
+			result, err = m.installPlugin(id)
+		case "uninstall":
+			if m.uninstallPlugin == nil {
+				return clipboardServiceDown()
+			}
+			result, err = m.uninstallPlugin(id)
+		default:
+			return fmt.Errorf("unknown plugin action %q", action)
+		}
+		if err != nil {
+			return err
+		}
+		m.storePluginCommandResult(path, result)
+		return nil
+	}
+	if id, key, ok := presentation.ParsePluginConfigPath(path); ok {
+		return m.applyPluginConfig(id, key, value)
+	}
+	if id, ok := presentation.ParsePluginEnabledPath(path); ok {
+		enabled, _ := value.(bool)
+		if m.setPluginEnabled == nil {
+			return clipboardServiceDown()
+		}
+		return m.setPluginEnabled(id, enabled)
+	}
 	if event, command, ok := presentation.SoundCommand(path); ok {
 		if m.applySound == nil {
 			return clipboardServiceDown()
@@ -182,4 +227,11 @@ func (m *settingsModel) saveSetting(path string, value any, patch map[string]any
 	}
 	m.notifyChanged()
 	return nil
+}
+
+func (m *settingsModel) applyPluginConfig(id, key string, value any) error {
+	if m.updatePluginConfig == nil {
+		return clipboardServiceDown()
+	}
+	return m.updatePluginConfig(id, key, value)
 }

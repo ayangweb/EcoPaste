@@ -83,6 +83,8 @@ func (application *Application) Run(app *core.Scope) {
 				model.openSettings = wiring.openTab
 				model.permissions = permissions
 			}
+			plugins := startPlugins(paths, runtime)
+			app.OnQuit(func(context.Context) { closePlugins(plugins) })
 		}
 	}
 	applyApplicationMenu()
