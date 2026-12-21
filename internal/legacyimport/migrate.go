@@ -1,4 +1,7 @@
-package app
+// Package legacyimport performs the one-time import of released 1.x data
+// into the current data root. It is shared by every desktop platform and
+// can be deleted once the 1.x upgrade window has closed.
+package legacyimport
 
 import (
 	"context"
@@ -38,12 +41,12 @@ type legacyMigrationMarker struct {
 	Error      string    `json:"error,omitempty"`
 }
 
-// prepareLegacyStorage imports the data of an installed 1.x build into the
-// current data root. It is deliberately silent: a successful migration
-// leaves the history and preferences in place, while a failed migration
-// preserves the old database under state/legacy-backup and lets the app
-// start with an empty 2.0 database instead of blocking startup.
-func prepareLegacyStorage(ctx context.Context, paths *storage.Paths) {
+// Prepare imports the data of an installed 1.x build into the current data
+// root. It is deliberately silent: a successful migration leaves the history
+// and preferences in place, while a failed migration preserves the old
+// database under state/legacy-backup and lets the app start with an empty
+// 2.0 database instead of blocking startup.
+func Prepare(ctx context.Context, paths *storage.Paths) {
 	if paths == nil {
 		return
 	}

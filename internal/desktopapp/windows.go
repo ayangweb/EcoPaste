@@ -14,6 +14,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/legacyimport"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/windows"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -64,6 +65,7 @@ func newPlatformRunner() (*runner, error) {
 		}
 	}
 	applyStartupPendingImport(context.Background(), paths)
+	legacyimport.Prepare(context.Background(), paths)
 	store, err := settings.Open(filepath.Join(paths.Config, settings.FileName))
 	if err != nil {
 		closeLogger()

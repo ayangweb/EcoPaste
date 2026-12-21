@@ -13,6 +13,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -63,6 +64,9 @@ type runner struct {
 
 // Run starts the desktop application and blocks until it exits.
 func Run() error {
+	if err := storage.ValidateDevelopmentIdentity(core.App()); err != nil {
+		return err
+	}
 	current, err := newPlatformRunner()
 	if err != nil {
 		return err

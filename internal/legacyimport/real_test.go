@@ -1,4 +1,4 @@
-package app
+package legacyimport
 
 import (
 	"context"
@@ -33,7 +33,7 @@ func TestPrepareInstalledLegacyData(t *testing.T) {
 		t.Fatalf("create logs: %v", err)
 	}
 
-	prepareLegacyStorage(context.Background(), paths)
+	Prepare(context.Background(), paths)
 
 	db, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
 	if err != nil {

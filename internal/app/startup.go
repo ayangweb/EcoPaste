@@ -8,6 +8,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/legacyimport"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -47,7 +48,7 @@ func loadStorage(app *core.Scope) (*storage.Paths, *settings.Store, *storage.Win
 	} else if applied {
 		slog.Info("imported backup", "module", "app.startup", "items", result.Items)
 	}
-	prepareLegacyStorage(context.Background(), paths)
+	legacyimport.Prepare(context.Background(), paths)
 	slog.Info("application storage ready", "module", "app.startup")
 
 	var windowState *storage.WindowState

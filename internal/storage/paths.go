@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -63,11 +64,15 @@ type identity struct {
 // Mode reports the data environment of this build: dev builds keep their
 // data apart from a release install.
 func Mode() string {
-	bundled := false
-	if exe, err := os.Executable(); err == nil {
-		bundled = strings.Contains(exe, ".app/Contents/MacOS/")
+	info := core.App()
+	bundled := !info.Development
+	if runtime.GOOS == "darwin" {
+		bundled = false
+		if exe, err := os.Executable(); err == nil {
+			bundled = strings.Contains(filepath.ToSlash(exe), ".app/Contents/MacOS/")
+		}
 	}
-	return resolveMode(core.App().ID, isDevBuild, os.Getenv("ECOPASTE_MODE"), bundled)
+	return resolveMode(info.ID, isDevBuild, os.Getenv("ECOPASTE_MODE"), bundled)
 }
 
 func resolveMode(bundleID string, devBuild bool, override string, bundled bool) string {
@@ -93,11 +98,7 @@ func DefaultBase() (string, error) {
 	if base := os.Getenv("ECOPASTE_HOME"); base != "" {
 		return filepath.Abs(base)
 	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("resolve application support: %w", err)
-	}
-	return filepath.Join(dir, "com.ayangweb.eco-paste"), nil
+	return platformBaseDir()
 }
 
 // Default resolves the paths of the current build.

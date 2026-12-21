@@ -1,4 +1,4 @@
-package app
+package legacyimport
 
 import (
 	"context"
@@ -82,7 +82,7 @@ func TestPrepareLegacyStorageMigratesSettingsAndDatabase(t *testing.T) {
 		t.Fatalf("write legacy settings: %v", err)
 	}
 
-	prepareLegacyStorage(ctx, paths)
+	Prepare(ctx, paths)
 
 	store, err := settings.Open(settingsPath)
 	if err != nil {
@@ -175,7 +175,7 @@ func TestPrepareLegacyStorageMigratesSettingsAndDatabase(t *testing.T) {
 	}
 
 	// A second launch must not create another migration or backup.
-	prepareLegacyStorage(ctx, paths)
+	Prepare(ctx, paths)
 	entries, err = os.ReadDir(backupDir)
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("legacy backups after second launch = %v, err = %v", entries, err)
@@ -198,7 +198,7 @@ func TestPrepareLegacyStorageRecoversExclusionsFromSettingsBackup(t *testing.T) 
 		t.Fatalf("migrate settings before database: %v", err)
 	}
 
-	prepareLegacyStorage(ctx, paths)
+	Prepare(ctx, paths)
 
 	db, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
 	if err != nil {
