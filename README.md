@@ -28,13 +28,9 @@
 
 EcoPaste lives in the menu bar on macOS and the system tray on Windows, and remembers what you copy — text, images, files and folders. Press `Alt+C` (`⌥C` on macOS), search, preview with Space, and paste back with Return. Everything stays on your computer in local storage: no account, no sync and no telemetry.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-en-US-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-en-US-light.png" />
-    <img src="./docs/assets/readme/panel-en-US-light.png" width="320" alt="EcoPaste clipboard panel" />
-  </picture>
-</p>
+| macOS | Windows |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-en-US-light.png" /><img src="./docs/assets/readme/panel-en-US-light.png" width="320" alt="EcoPaste clipboard panel on macOS" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-en-US-light.png" /><img src="./docs/assets/readme/panel-windows-en-US-light.png" width="320" alt="EcoPaste clipboard panel on Windows" /></picture> |
 
 ## Features
 
@@ -63,7 +59,16 @@ Release builds are ad-hoc signed and not notarized. If macOS blocks the first la
 
 **Windows**
 
-Windows builds are in final release preparation: core features are implemented, but no Windows installer is published in Releases yet. Until it is, build a development copy from source with `task build-dev` — see [CONTRIBUTING.md](./CONTRIBUTING.md). Windows does not require Accessibility permission.
+1. Download the Windows x64 setup installer from [Releases](https://github.com/ayangweb/EcoPaste/releases).
+2. Run the installer and launch EcoPaste — it runs in the system tray.
+
+Or install from PowerShell:
+
+```powershell
+irm https://github.com/ayangweb/EcoPaste/releases/latest/download/install.ps1 | iex
+```
+
+Windows does not require Accessibility permission.
 
 Upgrading from EcoPaste 1.x on macOS or Windows? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
 

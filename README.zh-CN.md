@@ -28,13 +28,9 @@
 
 EcoPaste 常驻 macOS 菜单栏和 Windows 系统托盘，记住你复制过的内容——文本、图片、文件和文件夹。按 `Alt+C`（macOS 上为 `⌥C`）唤起面板，搜索、用空格预览，回车即可粘贴回目标应用。所有数据都保存在你的电脑本地：没有账号、没有云同步，也没有遥测。
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-zh-CN-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-zh-CN-light.png" />
-    <img src="./docs/assets/readme/panel-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板" />
-  </picture>
-</p>
+| macOS | Windows |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-zh-CN-light.png" /><img src="./docs/assets/readme/panel-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（macOS）" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-zh-CN-light.png" /><img src="./docs/assets/readme/panel-windows-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（Windows）" /></picture> |
 
 ## 功能
 
@@ -63,7 +59,16 @@ EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯�
 
 **Windows**
 
-Windows 版本正在完成发布准备：核心功能已实现，但 Releases 中尚未提供 Windows 安装包。在此之前可参考 [CONTRIBUTING.zh-CN.md](./CONTRIBUTING.zh-CN.md) 使用 `task build-dev` 从源码构建开发版。Windows 无需辅助功能权限。
+1. 从 [Releases](https://github.com/ayangweb/EcoPaste/releases) 下载 Windows x64 安装包。
+2. 运行安装程序并启动 EcoPaste，它会常驻系统托盘。
+
+也可以在 PowerShell 中直接安装：
+
+```powershell
+irm https://github.com/ayangweb/EcoPaste/releases/latest/download/install.ps1 | iex
+```
+
+Windows 无需辅助功能权限。
 
 从 macOS 或 Windows 版 EcoPaste 1.x 升级？首次启动会自动导入历史记录（含分组）、设置和应用排除规则。旧版 `.ecopastebak` 备份和窗口状态不会导入。
 
