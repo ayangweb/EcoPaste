@@ -43,16 +43,19 @@ const (
 // the GTK main loop, so reads are posted to it while the watcher goroutine
 // waits for the callback; writes run directly on the UI thread.
 type linuxClipboardRuntime struct {
-	app       *core.Scope
-	selection *linux.SelectionWatcher
-	store     *settings.Store
-	service   *clipboard.Service
-	db        *database.DB
-	images    *storage.ImageStore
-	appIcons  *storage.AppIconStore
-	policy    *sourceapp.Policy
-	notify    func()
-	sounds    *desktopSounds
+	app           *core.Scope
+	selection     *linux.SelectionWatcher
+	store         *settings.Store
+	service       *clipboard.Service
+	db            *database.DB
+	images        *storage.ImageStore
+	appIcons      *storage.AppIconStore
+	iconCache     *linuxAppIconCache
+	fileIcons     *storage.FileIconStore
+	fileIconCache *linuxFileIconCache
+	policy        *sourceapp.Policy
+	notify        func()
+	sounds        *desktopSounds
 
 	ctx       context.Context
 	cancel    context.CancelFunc
@@ -74,14 +77,18 @@ func newLinuxClipboardRuntime(
 	db *database.DB,
 	images *storage.ImageStore,
 	appIcons *storage.AppIconStore,
+	fileIcons *storage.FileIconStore,
 	store *settings.Store,
 	policy *sourceapp.Policy,
 	selection *linux.SelectionWatcher,
+	iconCache *linuxAppIconCache,
+	fileIconCache *linuxFileIconCache,
 	notify func(),
 ) *linuxClipboardRuntime {
 	childCtx, cancel := context.WithCancel(ctx)
 	runtime := &linuxClipboardRuntime{
 		app: app, selection: selection, store: store, db: db, images: images, appIcons: appIcons,
+		iconCache: iconCache, fileIcons: fileIcons, fileIconCache: fileIconCache,
 		policy: policy, notify: notify, ctx: childCtx, cancel: cancel,
 		done: make(chan struct{}), cacheDone: make(chan struct{}), cacheNow: time.Now,
 	}
@@ -91,6 +98,9 @@ func newLinuxClipboardRuntime(
 		Settings:   func() settings.Clipboard { return store.Snapshot().Clipboard },
 		SourceApps: policy,
 		Writer:     linuxClipboardWriter{runtime: runtime},
+	}
+	if fileIconCache != nil {
+		service.CacheFileIcons = fileIconCache.Files
 	}
 	runtime.service = service
 	runtime.cleanup = clipboard.StartCleanupLoop(childCtx, service, store, historyCleanupInterval, time.Now, notify, func(run func()) {
@@ -185,15 +195,14 @@ func (r *linuxClipboardRuntime) run() {
 func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.SourceApp, error) {
 	type outcome struct {
 		payload clipboard.Payload
-		source  clipboard.SourceApp
+		front   desktop.FrontmostAppInfo
 		err     error
 	}
 	results := make(chan outcome, 1)
 	r.app.Post(func() {
 		front := desktop.FrontmostApp(r.app)
-		source := clipboard.SourceApp{ID: front.ID, Name: front.Name}
 		respond := func(payload clipboard.Payload, err error) {
-			results <- outcome{payload: payload, source: source, err: err}
+			results <- outcome{payload: payload, front: front, err: err}
 		}
 		r.app.ReadClipboardFiles(func(uris []string) {
 			if paths := localPathsFromURIs(uris); len(paths) > 0 {
@@ -218,7 +227,12 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 	defer timer.Stop()
 	select {
 	case result := <-results:
-		return result.payload, result.source, result.err
+		if result.err != nil {
+			return clipboard.Payload{}, clipboard.SourceApp{}, result.err
+		}
+		iconFile := r.iconCache.File(result.front.ID, result.front.Name, result.front.PID)
+		source := clipboard.SourceApp{ID: result.front.ID, Name: result.front.Name, IconFile: iconFile}
+		return result.payload, source, nil
 	case <-r.ctx.Done():
 		return clipboard.Payload{}, clipboard.SourceApp{}, r.ctx.Err()
 	case <-timer.C:
@@ -255,7 +269,7 @@ func (r *linuxClipboardRuntime) runCacheCleanup() {
 			return
 		}
 		r.dataMu.Lock()
-		_, _, err := cachecleanup.Clean(r.ctx, r.db, r.images, r.appIcons, nil, r.cacheNow().Add(-cachecleanup.GracePeriod))
+		_, _, err := cachecleanup.Clean(r.ctx, r.db, r.images, r.appIcons, r.fileIcons, r.cacheNow().Add(-cachecleanup.GracePeriod))
 		r.dataMu.Unlock()
 		if err != nil && r.ctx.Err() == nil {
 			slog.Error("clean clipboard cache", "module", "desktopapp.cache_cleanup", "error", err)

@@ -27,7 +27,7 @@ func newLinuxHistoryFixture(t *testing.T) (*linuxHistory, *database.DB, *setting
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	history := newLinuxHistory(db, store, storage.NewImageStore(filepath.Join(dir, "resources")), storage.NewAppIconStore(filepath.Join(dir, "resources")))
+	history := newLinuxHistory(db, store, storage.NewImageStore(filepath.Join(dir, "resources")), storage.NewAppIconStore(filepath.Join(dir, "resources")), nil)
 	return history, db, store
 }
 

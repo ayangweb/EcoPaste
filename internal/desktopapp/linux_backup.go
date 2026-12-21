@@ -26,6 +26,9 @@ type linuxBackup struct {
 	policy        *sourceapp.Policy
 	images        *storage.ImageStore
 	appIcons      *storage.AppIconStore
+	iconCache     *linuxAppIconCache
+	fileIcons     *storage.FileIconStore
+	fileIconCache *linuxFileIconCache
 	sounds        *desktopSounds
 	windowState   *storage.WindowState
 	logger        *logging.Logger
@@ -75,6 +78,19 @@ func (b *linuxBackup) service() *backupService {
 	service.lockData = func() func() {
 		b.runtime.dataMu.Lock()
 		return b.runtime.dataMu.Unlock
+	}
+	service.clearCaches = func() {
+		if b.iconCache != nil {
+			b.iconCache.Clear()
+		}
+		if b.fileIconCache != nil {
+			b.fileIconCache.Clear()
+		}
+	}
+	if b.fileIcons != nil {
+		service.rebaseExtra = func(paths *storage.Paths) {
+			b.fileIcons.Rebase(paths.Resources)
+		}
 	}
 	return service
 }

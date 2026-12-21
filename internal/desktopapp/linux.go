@@ -79,7 +79,11 @@ func newPlatformRunner() (*runner, error) {
 	policy.Replace(permissions)
 	images := storage.NewImageStore(paths.Resources)
 	appIcons := storage.NewAppIconStore(paths.Resources)
-	history := newLinuxHistory(db, store, images, appIcons)
+	fileIcons := storage.NewFileIconStore(paths.Resources)
+	iconResolver := newLinuxIconResolver()
+	appIconCache := newLinuxAppIconCache(appIcons, iconResolver)
+	fileIconCache := newLinuxFileIconCache(db, fileIcons, iconResolver)
+	history := newLinuxHistory(db, store, images, appIcons, fileIconCache)
 	pathBox := newDataPathBox(paths)
 	var runtime *linuxClipboardRuntime
 	var desktopShell *shell
@@ -146,7 +150,7 @@ func newPlatformRunner() (*runner, error) {
 		if selectionErr != nil {
 			slog.Error("start X11 clipboard watcher", "module", "desktopapp.clipboard", "error", selectionErr)
 		} else {
-			runtime = newLinuxClipboardRuntime(context.Background(), app, db, images, appIcons, store, policy, selection, history.signal)
+			runtime = newLinuxClipboardRuntime(context.Background(), app, db, images, appIcons, fileIcons, store, policy, selection, appIconCache, fileIconCache, history.signal)
 			runtime.setSounds(sounds)
 			history.runtime = runtime
 		}
@@ -235,7 +239,8 @@ func newPlatformRunner() (*runner, error) {
 		}
 		backup := &linuxBackup{
 			app: app, pathBox: pathBox, store: store, db: db, runtime: runtime,
-			policy: policy, images: images, appIcons: appIcons,
+			policy: policy, images: images, appIcons: appIcons, iconCache: appIconCache,
+			fileIcons: fileIcons, fileIconCache: fileIconCache,
 			sounds: sounds, windowState: windowState, logger: logger,
 			notify: history.signal,
 			syncAutostart: func(ctx context.Context) error {

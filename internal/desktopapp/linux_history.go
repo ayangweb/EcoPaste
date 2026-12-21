@@ -20,13 +20,14 @@ import (
 // linuxHistory backs the shared history panel with the real database,
 // settings, X11 clipboard capture/write and XTEST paste injection.
 type linuxHistory struct {
-	db       *database.DB
-	store    *settings.Store
-	images   *storage.ImageStore
-	appIcons *storage.AppIconStore
-	runtime  *linuxClipboardRuntime
-	changed  chan struct{}
-	drag     dragState
+	db        *database.DB
+	store     *settings.Store
+	images    *storage.ImageStore
+	appIcons  *storage.AppIconStore
+	fileIcons *linuxFileIconCache
+	runtime   *linuxClipboardRuntime
+	changed   chan struct{}
+	drag      dragState
 
 	onHide     func()
 	onPaste    func(context.Context) error
@@ -36,9 +37,9 @@ type linuxHistory struct {
 	saveFile   func(context.Context, core.SaveOptions) (bool, error)
 }
 
-func newLinuxHistory(db *database.DB, store *settings.Store, images *storage.ImageStore, appIcons *storage.AppIconStore) *linuxHistory {
+func newLinuxHistory(db *database.DB, store *settings.Store, images *storage.ImageStore, appIcons *storage.AppIconStore, fileIcons *linuxFileIconCache) *linuxHistory {
 	return &linuxHistory{
-		db: db, store: store, images: images, appIcons: appIcons,
+		db: db, store: store, images: images, appIcons: appIcons, fileIcons: fileIcons,
 		changed: make(chan struct{}, 1),
 	}
 }
@@ -104,8 +105,14 @@ func (h *linuxHistory) List(ctx context.Context, query presentation.HistoryQuery
 	items := make([]presentation.HistoryItem, 0, len(page.Items))
 	display := historyDisplay(cfg)
 	icons := &historyIconCache{}
+	var fileIcon func(presentation.FileEntry) string
+	if h.fileIcons != nil {
+		fileIcon = func(entry presentation.FileEntry) string {
+			return h.fileIcons.Path(ctx, entry.Path, entry.IsDir)
+		}
+	}
 	for _, item := range page.Items {
-		items = append(items, historyRow(item, cfg, display, h.images, h.appIcons, icons, nil, storage.ImagePixelSize))
+		items = append(items, historyRow(item, cfg, display, h.images, h.appIcons, icons, fileIcon, storage.ImagePixelSize))
 	}
 	return presentation.HistoryPage{Items: items, Total: page.Total, HasMore: page.HasMore}, nil
 }
@@ -118,7 +125,13 @@ func (h *linuxHistory) Preview(ctx context.Context, id string) (presentation.His
 	if entry == nil {
 		return presentation.HistoryPreview{}, i18n.Error(i18n.HistoryItemMissing)
 	}
-	return historyPreview(entry, h.store.Snapshot().Clipboard, h.images, nil, storage.ImagePixelSize), nil
+	var fileIcon func(presentation.FileEntry) string
+	if h.fileIcons != nil {
+		fileIcon = func(fileEntry presentation.FileEntry) string {
+			return h.fileIcons.Path(ctx, fileEntry.Path, fileEntry.IsDir)
+		}
+	}
+	return historyPreview(entry, h.store.Snapshot().Clipboard, h.images, fileIcon, storage.ImagePixelSize), nil
 }
 
 func (h *linuxHistory) Copy(ctx context.Context, id string, plain bool) error {
