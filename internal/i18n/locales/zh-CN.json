@@ -202,6 +202,7 @@
     "readImage": "无法读取图片：%w",
     "restoreDefaultDir": "无法恢复默认数据目录：%w",
     "revealUnsupported": "该记录不支持在 Finder 中显示",
+    "revealUnsupportedWindows": "该记录不支持在文件夹中显示",
     "saveApp": "无法保存来源应用：%w",
     "saveImage": "无法存储图片：%w",
     "selectBundle": "请选择 macOS 应用（.app）",
@@ -268,6 +269,7 @@
     "paste": "粘贴",
     "pin": "置顶",
     "reveal": "在 Finder 中显示",
+    "revealWindows": "在文件夹中显示",
     "saveImage": "存储图片…",
     "sendEmail": "撰写邮件",
     "unfavorite": "取消收藏",
@@ -287,8 +289,10 @@
     "copied": "已复制到剪贴板",
     "copyFailed": "复制失败",
     "dataDirMoveFailed": "更改数据目录失败",
+    "dataDirMoved": "数据目录已更改",
     "dataDirMoving": "正在更改数据目录…",
     "dataDirRestoreFailed": "恢复默认数据目录失败",
+    "dataDirRestored": "已恢复默认数据目录",
     "dataDirRestoring": "正在恢复默认数据目录…",
     "deleteFailed": "删除记录失败",
     "dragFailed": "拖拽失败",
@@ -318,6 +322,7 @@
     "pinFailed": "更改置顶状态失败",
     "previewFailed": "预览失败",
     "revealFailed": "在 Finder 中显示失败",
+    "revealFailedWindows": "在文件夹中显示失败",
     "settingsFailed": "保存设置失败",
     "soundImportFailed": "导入音效失败",
     "soundPreviewFailed": "试听音效失败",
@@ -374,6 +379,7 @@
     "historyLabel": "剪贴板历史",
     "image": "图片",
     "loading": "正在加载…",
+    "moreGroups": "更多分组",
     "newGroup": "新建分组",
     "noMatches": "没有匹配结果",
     "noMatchesDetail": "尝试其他关键词或调整筛选条件。",
@@ -415,16 +421,19 @@
     "about": {
       "diagnostics": "诊断信息",
       "diagnosticsHelp": "包含版本、系统、权限和运行状态，便于排查问题",
+      "diagnosticsHelpWindows": "包含版本、系统、采集与存储状态，便于排查问题",
       "feedback": "问题反馈",
       "feedbackA11y": "在浏览器中打开 GitHub Issues",
       "logs": "日志目录",
       "logsHelp": "在 Finder 中显示日志目录",
+      "logsHelpWindows": "在文件资源管理器中显示日志目录",
       "source": "源代码",
       "sourceA11y": "在浏览器中打开 GitHub 仓库",
       "version": "版本"
     },
     "apps": {
       "intro": "点按应用右侧的按钮可选择多项规则；全部取消勾选则为“不限制”。“密码”和“钥匙串访问”默认不记录。",
+      "introWindows": "点按应用右侧的规则按钮，可组合多项规则；全部取消勾选即为“不限制”。",
       "mode": {
         "allowed": "不限制",
         "blockCapture": "不记录",
@@ -506,6 +515,7 @@
       "sort": "排序方式",
       "startup": "启动",
       "theme": "主题",
+      "trayGroup": "系统托盘",
       "trayIcon": "显示菜单栏图标"
     },
     "history": {
@@ -530,6 +540,7 @@
     },
     "interaction": {
       "intro": "鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。",
+      "introWindows": "鼠标左键操作只在剪贴板面板内生效。",
       "autoFavorite": "保存备注后自动收藏",
       "showOriginal": "悬停显示原内容",
       "clickAction": "鼠标左键操作",
@@ -576,7 +587,8 @@
       "openClipboard": "打开剪贴板",
       "openPreference": "打开设置",
       "recording": "请按下快捷键",
-      "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。"
+      "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。",
+      "ruleWindows": "快捷键需包含 Ctrl、Alt 或 Win；F1–F12 可单独使用。"
     },
     "sort": {
       "created": "创建时间",
@@ -653,5 +665,15 @@
       "body": "请稍后重试。",
       "title": "检查更新失败"
     }
+  },
+  "shell": {
+    "readOnly": "只读预览",
+    "intro": "Windows 与 Linux 共用这套 NSGo 界面。",
+    "placeholder": "当前仅为界面壳子，功能正在适配中。",
+    "selectHint": "选择一条记录查看内容。",
+    "unavailable": "该功能暂未可用。",
+    "readOnlyNote": "当前为只读预览，暂不支持修改设置。",
+    "showTrayIcon": "显示托盘图标",
+    "openDataFolder": "打开数据目录"
   }
 }

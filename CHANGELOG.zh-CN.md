@@ -2,9 +2,18 @@
 
 ## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD)
 
+### ✨ 新功能
+
+* 新增 Windows 平台支持：EcoPaste 现已在 Windows 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复与更新检查 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1497 ([bc42e06](https://github.com/ayangweb/EcoPaste/commit/bc42e06289ba2ea40c21c88213a524b1c660952c))
+
 ### 🐛 问题修复
 
 * 保留纯空白剪贴板内容 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1510 ([e13f462](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
+
+### ⚠️ 升级说明
+
+* 本次更新在继续支持 macOS 13 Ventura 或更高版本的同时，新增对 Windows 10/11 的支持，分别提供 x64 与 ARM64 构建。
+* Windows 安装包尚未进行代码签名。打开安装包时如果出现 Microsoft Defender SmartScreen 提示，请选择**更多信息 → 仍要运行**。
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 

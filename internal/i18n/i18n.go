@@ -40,6 +40,10 @@ var (
 
 	current atomic.Value
 
+	// activeCatalog points at the map for the current language so T avoids
+	// repeated language lookups on every translated label.
+	activeCatalog atomic.Pointer[map[Key]string]
+
 	languageSignal *core.Signal[Language]
 )
 
@@ -48,6 +52,8 @@ func init() {
 	// against the app language, so register EcoPaste's catalog with NSGo.
 	nsgoi18n.SetApp(catalog)
 	current.Store(DefaultLanguage)
+	texts := loadCatalogs()[DefaultLanguage]
+	activeCatalog.Store(&texts)
 }
 
 // Supported reports whether language is a selectable catalog language,
@@ -84,7 +90,10 @@ func ResolveLanguage(requested, system string) Language {
 // SetLanguage selects the catalog used by T and Tf. Unknown values fall back
 // to Simplified Chinese, matching the published default.
 func SetLanguage(language string) {
-	current.Store(ResolveLanguage(language, ""))
+	resolved := ResolveLanguage(language, "")
+	current.Store(resolved)
+	texts := loadCatalogs()[resolved]
+	activeCatalog.Store(&texts)
 }
 
 // Current reports the active language.
@@ -96,7 +105,7 @@ func Current() Language {
 // the graph's goroutine before any component reads Watch.
 func Bind(cx *core.Scope) {
 	if languageSignal == nil {
-		languageSignal = core.NewSignal(cx, Current())
+		languageSignal = core.NewSignalFunc(cx, Current(), func(a, b Language) bool { return a == b })
 	}
 }
 
@@ -105,6 +114,9 @@ func Bind(cx *core.Scope) {
 func Publish(language Language) {
 	if language == LanguageAuto || !Supported(language) {
 		language = DefaultLanguage
+	}
+	if language == Current() {
+		return
 	}
 	SetLanguage(string(language))
 	if languageSignal != nil {
@@ -124,7 +136,13 @@ func Watch(cx *core.Scope) Language {
 // T returns the text for key in the active language. Missing translations fall
 // back to Simplified Chinese, then to the key itself.
 func T(key Key) string {
-	return catalogText(loadCatalogs(), Current(), key)
+	if text := (*activeCatalog.Load())[key]; text != "" {
+		return text
+	}
+	if text := loadCatalogs()[DefaultLanguage][key]; text != "" {
+		return text
+	}
+	return string(key)
 }
 
 func catalogText(catalogs map[Language]map[Key]string, language Language, key Key) string {

@@ -49,7 +49,13 @@ func HistoryRowAt(item HistoryItem, now time.Time) HistoryRow {
 	// timestamp; everything else stays out of the row.
 	detail := TypeName(item.Kind, item.SubKind)
 	if !item.CreatedAt.IsZero() {
-		detail += " · " + RelativeTime(now, item.CreatedAt)
+		relative := RelativeTime(now, item.CreatedAt)
+		var builder strings.Builder
+		builder.Grow(len(detail) + len(relative) + 3)
+		builder.WriteString(detail)
+		builder.WriteString(" · ")
+		builder.WriteString(relative)
+		detail = builder.String()
 	}
 	return HistoryRow{
 		ID:             item.ID,
@@ -167,16 +173,20 @@ func FileTitle(paths []string, max int) string {
 	if len(paths) == 0 {
 		return ""
 	}
-	names := make([]string, 0, min(len(paths), max))
-	for i, path := range paths {
-		if max > 0 && i == max {
-			break
+	limit := len(paths)
+	if max > 0 && limit > max {
+		limit = max
+	}
+	separator := i18n.T(i18n.FilesSeparator)
+	var title strings.Builder
+	for i := 0; i < limit; i++ {
+		if i > 0 {
+			title.WriteString(separator)
 		}
-		names = append(names, filepath.Base(path))
+		title.WriteString(filepath.Base(paths[i]))
 	}
-	title := strings.Join(names, i18n.T(i18n.FilesSeparator))
 	if max > 0 && len(paths) > max {
-		title += i18n.Tf(i18n.FilesMore, len(paths))
+		title.WriteString(i18n.Tf(i18n.FilesMore, len(paths)))
 	}
-	return title
+	return title.String()
 }

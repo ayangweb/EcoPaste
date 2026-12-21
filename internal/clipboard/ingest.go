@@ -29,6 +29,14 @@ func capturePolicyFor(cfg settings.Clipboard) capturePolicy {
 	}
 }
 
+// FileReference is one captured file path with the metadata read while
+// classifying the snapshot, so icon caching does not need to stat it again.
+type FileReference struct {
+	Path   string
+	IsDir  bool
+	Exists bool
+}
+
 // Service turns pasteboard snapshots into history rows.
 type Service struct {
 	DB             *database.DB
@@ -37,7 +45,7 @@ type Service struct {
 	SourceApps     *sourceapp.Policy
 	Guard          *Guard
 	Writer         Writer
-	CacheFileIcons func(context.Context, []string)
+	CacheFileIcons func(context.Context, []FileReference)
 
 	policy capturePolicy
 }
@@ -62,11 +70,13 @@ func (s *Service) Capture(ctx context.Context, payload Payload, source SourceApp
 
 // CaptureDetailed also reports whether the snapshot reused an existing row.
 func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source SourceApp) (id string, changed, deduplicated bool, err error) {
-	cfg := settings.Default().Clipboard
+	var cfg settings.Clipboard
 	if s.Settings != nil {
 		cfg = s.Settings()
+	} else {
+		cfg = settings.Default().Clipboard
 	}
-	item, err := s.buildItem(payload, source, cfg)
+	item, files, err := s.buildItemWithFiles(payload, source, cfg)
 	if err != nil {
 		return "", false, false, err
 	}
@@ -82,8 +92,8 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 	if err != nil {
 		return "", false, false, err
 	}
-	if item.Kind == database.KindFiles && s.CacheFileIcons != nil {
-		s.CacheFileIcons(ctx, DecodeFiles(item.Content))
+	if item.Kind == database.KindFiles && len(files) > 0 && s.CacheFileIcons != nil {
+		s.CacheFileIcons(ctx, files)
 	}
 	return id, true, deduplicated, nil
 }
@@ -92,53 +102,69 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 // precedence is fixed: files, image, HTML, RTF, then plain text. A source rule
 // that copies as plain text drops the rich-text steps.
 func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, error) {
+	item, _, err := s.buildItemWithFiles(payload, source, cfg)
+	return item, err
+}
+
+func (s *Service) buildItemWithFiles(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, []FileReference, error) {
 	mode := s.SourceApps.ModeFor(source.ID)
 	if mode.Has(sourceapp.ModeBlockCapture) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	collectSecrets := cfg.Sensitive.CollectsSecrets() && !mode.Has(sourceapp.ModeSkipSensitive)
 	plain := payload.Text
 	// Block the whole snapshot before writing images or choosing a representation.
 	if !collectSecrets && ContainsSecret(plain) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	policy := s.capturePolicy(cfg)
-	if item := filesItem(payload); item != nil {
-		return s.withSource(item, source), nil
+	if len(payload.Files) > 0 {
+		files := inspectFiles(payload.Files)
+		return s.withSource(filesItem(payload.Files, files), source), files, nil
 	}
 	item, err := s.imageItem(payload, policy.maxImageBytes)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if item != nil {
-		return s.withSource(item, source), nil
+		return s.withSource(item, source), nil, nil
 	}
 	// Applications that copy as plain text still record attachments above;
 	// formatted text falls through to the plain representation.
 	if plain != "" && !mode.Has(sourceapp.ModeCopyPlain) {
 		if strings.TrimSpace(payload.HTML) != "" {
-			return s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets), nil
+			return s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets), nil, nil
 		}
 		if strings.TrimSpace(payload.RTF) != "" {
-			return s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets), nil
+			return s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets), nil, nil
 		}
 	}
 	if plain == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
-	return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil
+	return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil, nil
 }
 
-func filesItem(payload Payload) *database.Item {
-	if len(payload.Files) == 0 {
-		return nil
+func inspectFiles(paths []string) []FileReference {
+	files := make([]FileReference, len(paths))
+	for index, path := range paths {
+		info, err := os.Stat(path)
+		files[index] = FileReference{
+			Path:   path,
+			IsDir:  err == nil && info.IsDir(),
+			Exists: err == nil,
+		}
 	}
-	content := strings.Join(payload.Files, "\n")
+	return files
+}
+
+func filesItem(paths []string, files []FileReference) *database.Item {
+	content := strings.Join(paths, "\n")
 	return &database.Item{
 		Kind:        database.KindFiles,
 		Content:     content,
 		ContentHash: database.Hash(database.KindFiles, content),
-		FileTypes:   fileTypes(payload.Files),
+		FileTypes:   fileTypes(files),
 	}
 }
 
@@ -205,10 +231,11 @@ func summarize(plain string) *string {
 		trimmed = plain
 	}
 	characters := 0
-	for offset := range trimmed {
+	invalid := false
+	for offset, character := range trimmed {
 		if characters == SummaryMaxChars {
 			prefix := trimmed[:offset]
-			if utf8.ValidString(prefix) {
+			if !invalid || utf8.ValidString(prefix) {
 				trimmed = strings.Clone(prefix)
 			} else {
 				// Keep one replacement rune per malformed byte when truncating.
@@ -216,26 +243,31 @@ func summarize(plain string) *string {
 			}
 			break
 		}
+		if character == utf8.RuneError {
+			invalid = true
+		}
 		characters++
 	}
 	return &trimmed
 }
 
-func fileTypes(paths []string) *string {
-	types := make([]string, 0, len(paths))
-	for _, path := range paths {
-		info, err := os.Stat(path)
-		switch {
-		case err == nil && info.IsDir():
-			types = append(types, "d")
-		default:
-			types = append(types, "f")
-		}
-	}
-	if len(types) == 0 {
+func fileTypes(files []FileReference) *string {
+	if len(files) == 0 {
 		return nil
 	}
-	value := strings.Join(types, ",")
+	var types strings.Builder
+	types.Grow(len(files)*2 - 1)
+	for index, file := range files {
+		if index > 0 {
+			types.WriteByte(',')
+		}
+		if file.IsDir {
+			types.WriteByte('d')
+		} else {
+			types.WriteByte('f')
+		}
+	}
+	value := types.String()
 	return &value
 }
 

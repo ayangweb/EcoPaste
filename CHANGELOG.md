@@ -2,9 +2,18 @@
 
 ## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD)
 
+### ✨ Features
+
+* Add Windows platform support: EcoPaste now runs natively on Windows with its clipboard panel, settings, history groups and search, rich previews, notes, source app rules, sounds, backup and restore, and update checks - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1497 ([bc42e06](https://github.com/ayangweb/EcoPaste/commit/bc42e06289ba2ea40c21c88213a524b1c660952c))
+
 ### 🐛 Bug Fixes
 
 * Preserve whitespace-only clipboard content - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1510 ([e13f462](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
+
+### ⚠️ Upgrade Notice
+
+* This release adds Windows 10/11 support alongside macOS 13 Ventura or later, with separate x64 and ARM64 builds.
+* The Windows installer is not code-signed yet. If Microsoft Defender SmartScreen warns when you open it, choose **More info → Run anyway**.
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 

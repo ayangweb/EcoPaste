@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/boundedcache"
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -41,19 +42,18 @@ func newFileIconCache(db *database.DB, store *storage.FileIconStore) *fileIconCa
 
 // Files saves icons at capture time, before their sources can disappear while
 // the history panel remains closed.
-func (c *fileIconCache) Files(ctx context.Context, paths []string) {
+func (c *fileIconCache) Files(ctx context.Context, files []clipboard.FileReference) {
 	if c == nil {
 		return
 	}
-	for _, path := range paths {
+	for _, file := range files {
 		if ctx.Err() != nil {
 			return
 		}
-		info, err := os.Stat(path)
-		if err != nil {
+		if !file.Exists {
 			continue
 		}
-		c.Path(ctx, path, info.IsDir())
+		c.path(ctx, file.Path, file.IsDir, true)
 	}
 }
 
@@ -66,6 +66,10 @@ func (c *fileIconCache) Files(ctx context.Context, paths []string) {
 // wait for the other's PNG encode or disk write. Both writers store the same
 // content-addressed icon file, so a duplicate resolution is harmless.
 func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) string {
+	return c.path(ctx, path, isDir, false)
+}
+
+func (c *fileIconCache) path(ctx context.Context, path string, isDir, knownExists bool) string {
 	if c == nil || c.store == nil || c.db == nil || path == "" {
 		return ""
 	}
@@ -75,19 +79,24 @@ func (c *fileIconCache) Path(ctx context.Context, path string, isDir bool) strin
 	key := fileIconCacheKey(path, isDir)
 
 	if name, ok := c.files.Get(key); ok {
-		if name == "" || c.store.Exists(name) {
-			return c.iconPath(name)
+		if name == "" {
+			return ""
+		}
+		if existing := c.store.ExistingPath(name); existing != "" {
+			return existing
 		}
 		c.files.Remove(key)
 	}
 	if name, ok, err := c.db.FileIcon(ctx, key); err == nil && ok {
-		if c.store.Exists(name) {
+		if existing := c.store.ExistingPath(name); existing != "" {
 			c.files.Put(key, name)
-			return c.iconPath(name)
+			return existing
 		}
 	}
-	if _, err := os.Stat(path); err != nil {
-		return ""
+	if !knownExists {
+		if _, err := os.Stat(path); err != nil {
+			return ""
+		}
 	}
 
 	if name := storeIconPNG(c.store, c.load(path), storage.FileIconMaxEdge); name != nil {

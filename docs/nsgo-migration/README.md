@@ -1,15 +1,15 @@
 # EcoPaste × NSGo 迁移文档
 
-本目录记录 EcoPaste 从 **Tauri v2 + React 19 + Rust** 迁移到 **Go + NSGo + AppKit** 的前期分析与渐进式迁移计划。平台专属开发规则见 [`docs/platforms/`](../platforms/README.md)，本目录只保留迁移事实、架构分析与验收记录。
+本目录记录 EcoPaste 从 **Tauri v2 + React 19 + Rust** 迁移到 **Go + NSGo**（macOS 使用 AppKit 原生 UI，Windows/Linux 共用 NSGo 官方 UI）的前期分析与渐进式迁移计划。平台专属开发规则见 [`docs/platforms/`](../platforms/README.md)，本目录只保留迁移事实、架构分析与验收记录。
 
 ## 当前结论
 
 - 2.0.0 是新架构的首个发布版本；**已发布的 1.x 是唯一需要兼容的历史版本**，启动时执行一次静默导入，迁移后保留旧库备份。2.0.0 内部开发数据和 1.x 之外的历史格式不迁移、不兼容；详见 [20-legacy-data-migration.md](./20-legacy-data-migration.md)。
 - NSGo 是 Go 原生 UI 引擎，不是 Tauri 的替代前端框架。接入 NSGo 意味着应用运行时从 Rust/Tauri 切换为 Go。
 - 现有 Rust 侧约 22,580 行、前端约 20,687 行。剪贴板、数据库、设置、备份、窗口和系统集成等核心能力都在 Rust，不能直接复用为 NSGo 组件。
-- 推荐路线是 **Go 重写核心 + NSGo 负责应用结构/状态/布局 + AppKit 原生控件负责 macOS UI**，而不是把 Rust 作为 sidecar 或 cgo 静态库长期保留。
+- 推荐路线是 **Go 重写核心 + NSGo 负责应用结构与共享 UI + macOS 使用 AppKit 原生控件（Windows/Linux 使用 NSGo 官方 UI）**，而不是把 Rust 作为 sidecar 或 cgo 静态库长期保留。
 - 迁移必须分阶段进行。旧实现统一查阅 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)，当前分支不再保留旧栈副本。
-- 当前阶段只保证 macOS，同时按 [跨平台架构准备](./15-cross-platform-foundation.md) 复用 NSGo 系统能力、分离通用规则与数据契约。Windows/Linux 具体适配暂不实现；旧代码需要时从上述历史分支或 git history 查看。
+- 当前实际平台支持：**macOS**（AppKit 原生 UI）与 **Windows**（NSGo 官方 UI，x64 与 ARM64）均已实现并接入发布，macOS 是现有构建与验收基线；**Linux** 目前只保留与 Windows 共用的 NSGo UI 壳子，不实现实际核心功能。跨平台方案、进度与决策见 [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md)，旧代码需要时从 `pre-refactor-tauri-v2` 或 git history 查看。
 
 ## 文档索引
 
@@ -27,7 +27,7 @@
 | [12-custom-code-replacement-audit.md](./12-custom-code-replacement-audit.md) | 自定义实现与 NSGo/成熟方案的逐模块替换审计、保留理由与验证边界 |
 | [13-missing-file-presentation.md](./13-missing-file-presentation.md) | 文件丢失后的历史图标保留、Kubai 回退与原生删除线 |
 | [14-custom-code-replacement-audit-round2.md](./14-custom-code-replacement-audit-round2.md) | 第二轮自定义实现复核、已替换项、保留理由与验证边界 |
-| [15-cross-platform-foundation.md](./15-cross-platform-foundation.md) | 当前模块的平台边界、NSGo 复用评估、公共契约与分模块调整验证 |
+| [15-cross-platform-foundation.md](./15-cross-platform-foundation.md) | 2026-12-09 跨平台架构准备的历史记录：平台边界、NSGo 复用评估、公共契约与分模块调整验证 |
 | [17-clipboard-icon-set.md](./17-clipboard-icon-set.md) | 剪贴板面板 Tabler + Lets Icons Pin 图标集、替换范围、渲染与许可证说明 |
 | [18-settings-audit.md](./18-settings-audit.md) | 设置窗口配置项全量审计、合并/删除/内置化决策、保留项理由与验证 |
 | [19-package-size-audit.md](./19-package-size-audit.md) | 双架构应用与 DMG 体积拆解、模板反射依赖精简、逐项构建对比与保留方案 |
@@ -37,6 +37,7 @@
 | [23-clipboard-sounds.md](./23-clipboard-sounds.md) | 复制与粘贴音效的触发时机、资源授权、自定义文件和验收记录 |
 | [24-file-preview-presentation.md](./24-file-preview-presentation.md) | 文件预览的图标 + 文件名展示、路径辅助信息与验证 |
 | [25-updater-signing-migration.md](./25-updater-signing-migration.md) | NSGo v0.7.0 内置更新器、自定义更新界面、签名密钥兼容、历史升级与跨平台证书核实 |
+| [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md) | Windows 与 Linux 跨平台适配的方案、实施进度、验证记录与决策 |
 
 ## 证据来源
 

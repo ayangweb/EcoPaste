@@ -47,10 +47,15 @@ func (d *DB) CleanupHistory(ctx context.Context, olderThan *time.Time, maxCount 
 // HistoryStorageBytes returns the SQLite page footprint of clipboard history
 // objects: the clipboard_items table, its indexes and its FTS5 shadow tables.
 func (d *DB) HistoryStorageBytes(ctx context.Context) (int64, error) {
+	// dbstat only uses its name index for IN constraints; OR predicates force
+	// a scan of every page in the database, including unrelated tables.
 	const query = `SELECT COALESCE(SUM(pgsize), 0) FROM dbstat
-		WHERE name = 'clipboard_items'
-		   OR name LIKE 'clipboard_items_%'
-		   OR name IN (SELECT name FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'clipboard_items')`
+		WHERE name IN (
+			SELECT name FROM sqlite_schema
+			WHERE name = 'clipboard_items'
+			   OR name LIKE 'clipboard_items_%'
+			   OR (type = 'index' AND tbl_name = 'clipboard_items')
+		)`
 	var total int64
 	if err := d.conn().QueryRowContext(ctx, query).Scan(&total); err != nil {
 		return 0, fmt.Errorf("measure history storage: %w", err)

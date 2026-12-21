@@ -3,9 +3,9 @@ package app
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
@@ -109,19 +109,5 @@ func hotKeyResult(bindings []hotKeyBinding, changed string) (error, bool) {
 // NSGo already normalizes modifiers; its key vocabulary uses direction names
 // while the current settings contract uses Arrow names.
 func registrationShortcut(value string) string {
-	parts := strings.Split(strings.ToLower(strings.ReplaceAll(value, " ", "")), "+")
-	last := len(parts) - 1
-	switch parts[last] {
-	case "arrowup":
-		parts[last] = "up"
-	case "arrowdown":
-		parts[last] = "down"
-	case "arrowleft":
-		parts[last] = "left"
-	case "arrowright":
-		parts[last] = "right"
-	case "esc":
-		parts[last] = "escape"
-	}
-	return strings.Join(parts, "+")
+	return shortcut.NSGoKey(value)
 }

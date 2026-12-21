@@ -3,6 +3,7 @@ package app
 import (
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -14,7 +15,7 @@ func TestDevelopmentIdentitySeparatesReleaseBuilds(t *testing.T) {
 	}{
 		{
 			name: "development bundle",
-			info: core.AppInfo{Development: true, ID: developmentBundleID},
+			info: core.AppInfo{Development: true, ID: storage.DevelopmentBundleID},
 		},
 		{
 			name:    "release bundle",
