@@ -267,6 +267,9 @@ func newPlatformRunner() (*runner, error) {
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
 		settingsResize := newSettingsWindowResizer()
+		// Wayland compositors place toplevels themselves and ignore move
+		// requests, so growing Settings must fit below its current top edge.
+		settingsResize.fixedPosition = !display.nativeX11()
 		config.resizeSettings = settingsResize.resize
 		history.frontmostApp = func() string { return desktop.FrontmostApp(app).ID }
 		current.beforeShowPanel = history.rememberPasteTarget
