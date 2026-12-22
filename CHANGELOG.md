@@ -8,7 +8,7 @@
 
 ### ⚠️ Upgrade Notice
 
-* Linux builds are available as DEB, Arch package and AppImage. On Wayland, background clipboard capture requires a compositor that provides the data-control protocol; on GNOME, copying existing history entries still works, but new copies made in other apps are not recorded.
+* Linux builds are available as DEB, Arch package and AppImage. On Wayland, background clipboard capture uses the data-control protocol when the compositor provides it, and GNOME without data-control falls back to the Xwayland clipboard bridge (requires Xwayland and XAUTHORITY); without either, new copies made in other apps are not recorded and rich text is written as plain text.
 
 ## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
 

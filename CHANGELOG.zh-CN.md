@@ -8,7 +8,7 @@
 
 ### ⚠️ 升级说明
 
-* Linux 版本提供 DEB、Arch 安装包与 AppImage。在 Wayland 下，后台捕获剪贴板需要合成器提供 data-control 协议；GNOME 上仍可复制历史条目，但其他应用中新复制的内容不会被记录。
+* Linux 版本提供 DEB、Arch 安装包与 AppImage。在 Wayland 下，合成器提供 data-control 协议时直接后台捕获剪贴板；GNOME 无 data-control 时改用 Xwayland 剪贴板桥（需要 Xwayland 与 XAUTHORITY）；两者都不可用时，其他应用中新复制的内容不会被记录，富文本写回退回纯文本。
 
 ## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
 
