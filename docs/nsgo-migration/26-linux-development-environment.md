@@ -653,6 +653,31 @@ chmod +x /tmp/gnome-grab.sh
 - 归档：`D:\VMs\EcoPaste-Linux-X11\screenshots\linux-gnome-xwayland-fallback-{panel,rich}.png`。测试：客户机 `ECOPASTE_X11_TESTS=1 DISPLAY=:0 XAUTHORITY=... go test ./internal/native/linux -run TestReadX11ClipboardRoundTrip -count=1 -v`、`go test ./internal/desktopapp -run 'TestX11ClipboardPayloadPrecedence|TestLinuxClipboard|TestWayland|TestPortal|TestLinuxPortal'`、`task verify`、`task check`、`task build-dev` 通过（见 §7）。
 - 注意：portal 交互式截图会抢焦点使面板隐藏并把 PNG 写入剪贴板（新增 image 行，image 行高约 97px、text 行高约 52px）；不要用截图定位行后再直接点击，应先完成剪贴板/DB 断言。X11 富文本 owner 退出后 Mutter 可能只保留纯文本并触发一条额外纯文本记录，属源应用退出行为。
 
+**⑥-13 Xfce X11 嵌套回归（shell 快捷键分支重构后，2026-12-22 已执行）**：
+
+- 背景：shell 快捷键重构把 Wayland 交给自建 portal 客户端、X11 继续走 `desktop.RegisterHotKey`，需要复核原生 X11 的 XGrabKey、XFixes 与 XTEST 路径。LightDM 自动登录仍为 GNOME Wayland，且本环境不允许执行 `sudo reboot` 切回 Xfce 会话，因此在当前 GNOME 会话内启动嵌套 Xvfb/Xfwm4 X11 环境验证（未覆盖真实 Xfce 顶栏托盘，托盘已在原 Xfce X11 基线验收）。
+- 启动：
+  ```bash
+  sudo apt-get install -y xvfb
+  export XDG_RUNTIME_DIR=/tmp/eco-x11-runtime; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+  dbus-daemon --session --address=unix:path=/tmp/eco-x11-dbus --fork --print-address=1 --print-pid=1 > /tmp/eco-x11-dbus.log
+  setsid nohup Xvfb :2 -screen 0 1920x1080x24 >/tmp/eco-xvf.log 2>&1 </dev/null &
+  setsid nohup env DISPLAY=:2 XDG_RUNTIME_DIR=/tmp/eco-x11-runtime DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/eco-x11-dbus xfwm4 >/tmp/eco-xfwm4.log 2>&1 </dev/null &
+  cat > /tmp/eco-x11-env.sh <<'SH'
+  export DISPLAY=:2 XDG_RUNTIME_DIR=/tmp/eco-x11-runtime DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/eco-x11-dbus GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE
+  SH
+  source /tmp/eco-x11-env.sh
+  cd ~/EcoPaste && setsid nohup env DISPLAY=:2 XDG_RUNTIME_DIR=/tmp/eco-x11-runtime DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/eco-x11-dbus GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE ECOPASTE_HOME=/tmp/eco-xfce-regression ECOPASTE_SHOW_ON_LAUNCH=1 ./cmd/ecopaste/build/dev/EcoPaste-2.1.0-linux_x64/EcoPaste >/tmp/eco-xfce-run.log 2>&1 </dev/null &
+  ```
+  不要复用残留的 `/tmp/.X1-lock`，display 用 `:2`。
+- 断言（`source /tmp/eco-x11-env.sh` 后）：
+  - 窗口：`wmctrl -lG` 显示 `Clipboard history` 420×560 居中（`960 512`），`xprop -id <win> _NET_WM_STATE` 含 `SKIP_PAGER, SKIP_TASKBAR, ABOVE, FOCUSED`，`WM_CLASS=com.ayangweb.eco-paste.dev`，日志无错误。
+  - 采集：`printf 'XFCE_REGRESSION_TEXT_777' | setsid xclip -selection clipboard -i >/dev/null 2>&1 &`，1 秒后 SQLite 1 条 `kind=text`、`content/search_text` 正确；`scrot /tmp/eco-xfce-reg.png` 显示单行已选中（行中心约 `(1170,628)`）。
+  - 快捷键：`xdotool key Escape` 后 `xwininfo -id <panel> | grep "Map State"` 为 `IsUnMapped`；启动 `mousepad /tmp/xfce-target.txt` 并聚焦后 `xdotool key alt+c` 面板恢复 `IsViewable`；聚焦 Mousepad 按 `alt+x` 打开 `Settings` 窗口并可正常关闭。
+  - 写回与粘贴：点击行 `(1170,628)` 后 `Ctrl+C`，`xclip -selection clipboard -o` 读回 `XFCE_REGRESSION_TEXT_777`，SQLite 条数保持 1；再按 `Return` 后 `Ctrl+S` 保存 Mousepad，`/tmp/xfce-target.txt` 内容为 `XFCE_REGRESSION_TEXT_777`，活动窗口回到 `/tmp/xfce-target.txt - Mousepad`，条数仍为 1。
+- 截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-xfce-x11-regression-nested.png`。
+- 清理：`pkill -x EcoPaste; pkill -x mousepad; pkill -x xclip; pkill -x xfwm4; pkill -x Xvfb`，再按 `/tmp/eco-x11-dbus.log` 第二行 PID 结束私有 `dbus-daemon`；不要 `pkill -f`，不要重启 LightDM 或执行 `sudo reboot`。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -681,13 +706,13 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 待验收能力 | 已就绪的验证手段 | 状态 |
 | --- | --- | --- |
 | 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 已验收（X11：面板 420×560、`SKIP_PAGER/SKIP_TASKBAR/ABOVE/FOCUSED`、Xfce 任务栏无页签；GNOME Wayland：普通 toplevel 居中 420×560） |
-| 全局快捷键 | X11：`wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复；GNOME Wayland：`Alt+C` portal 确认流程与 `ydotool` 组合键 | 已验收（X11 XGrabKey；GNOME Wayland GlobalShortcuts portal，首次确认框等待上限 2 分钟，`80a365e5`） |
+| 全局快捷键 | X11：`wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复；GNOME Wayland：`Alt+C` portal 确认流程与 `ydotool` 组合键 | 已验收（X11 XGrabKey；2026-12-22 嵌套 Xvfb/xfwm4 回归 Alt+C/Alt+X 通过，见 ⑥-13；GNOME Wayland GlobalShortcuts portal，首次确认框等待上限 2 分钟，`80a365e5`） |
 | 剪贴板监听/写回 | `xclip` 写入文本/图片或 Thunar 复制文件 → Python 查 `clipboard.db` + 面板截图；面板 `Ctrl+C` 后 `xclip -o` / `-target image/png` 或 Thunar 粘贴核对 | 已接入并验收（2026-12-21） |
 | 富文本剪贴板（HTML/RTF） | 临时多 target X11 owner 同时写纯文本 + `text/html` 或 `text/rtf` → 查 DB `sub_kind`/`content`、面板徽标与 Space 预览；`Alt+C` 打开后点击行，`Ctrl+C` 验证 `TARGETS`/`text/html`，`Return` 粘贴 Mousepad 验证纯文本回退与 `TARGETS`/`text/rtf` | 已接入并验收（2026-12-22，X11 多 target，HTML/RTF 捕获与写回、纯文本回退、自捕获抑制均通过，截图 `linux-rich-clipboard.png`；Wayland 经 data-control source 多 MIME 写回已在嵌套 Sway 验收，见 ⑥-10 与 `linux-wayland-rich.png`） |
 | Wayland 剪贴板（后台捕获/复制/降级粘贴） | 嵌套 Sway 1.11 + foot 聚焦；SSH 后台 `wl-copy --foreground` 写入文本/PNG/`text/uri-list`/HTML/RTF → 查 DB；`swaymsg cursor` + `wlrctl click` + `wtype` 点击行 `Ctrl+C` 后 `wl-paste` 读回且条数不变；点击文件行 `Return` 后 `wl-paste -t text/uri-list` 命中且面板隐藏 | 已接入并验收（2026-12-22，`ext-data-control` 优先、`wlr-data-control` 回退；截图 `linux-wayland-capture.png`、`linux-wayland-copy.png`；GNOME 无 data-control 降级同日真机验收，见下行） |
 | GNOME Wayland 降级矩阵（无 data-control） | GNOME 50.1 Wayland；`dconf reset` 复现 GlobalShortcuts 确认框 + AT-SPI 点 Add；Xwayland `xclip` 读 TARGETS；`ydotool key/click 0xC0/mousemove` 点击行与托盘；portal Screenshot 截图（⑥-11） | 已验收（2026-12-22：watcher 降级仍启动、历史文本/文件写回、双击/Ctrl+5 降级复制并隐藏、SNI 托盘与菜单、居中 toplevel 面板、快捷键 2 分钟超时修复；截图 `linux-gnome-*.png`；无 Xwayland/授权时保留外部复制不捕获与纯文本回退） |
 | GNOME Xwayland 剪贴板桥（无 data-control 时） | 带 `XAUTHORITY` 启动；native `wl-copy`、Xwayland `xclip` 文本/PNG/`text/uri-list`、临时 `WriteRichClipboard` owner 与 portal 截图写入 → 查 DB；打开面板点击 HTML 行 `Ctrl+C` → `wl-paste --list-types`/`-t text/html`/`-n` + DB 条数不变（⑥-12） | 已接入并验收（2026-12-22，`ReadX11Clipboard` 读取、Xwayland 富文本写回、自捕获抑制；截图 `linux-gnome-xwayland-fallback-{panel,rich}.png`；依赖 GNOME Xwayland 与 `DISPLAY`/`XAUTHORITY`） |
-| 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21，X11/XTEST） |
+| 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21 Xfce X11/XTEST；2026-12-22 嵌套 Xvfb/xfwm4 X11 回归通过，见 ⑥-13） |
 | 拖拽导出 | Linux `DragFiles` 经共享 `drag.go` 暂存文本/图片并透传文件；`Alt+C` 打开面板后按坐标拖到 Thunar，核对目标目录文件内容与面板是否隐藏/取消保持 | 已接入并验收（2026-12-21，文本/图片/文件，取消拖拽保持打开） |
 | 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 截图；Xfce 左键慢按打开应用菜单/Home 定位首项；GNOME 点击顶栏图标弹出菜单；D-Bus `Activate` 触发主激活 | 已验收（2026-12-21 Xfce Indicator Plugin，图标需 hicolor 分尺寸；2026-12-22 GNOME Wayland 经 `ubuntu-appindicators` 扩展显示与菜单操作） |
 | 应用菜单栏/菜单动作 | `ECOPASTE_SHOW_SETTINGS=1` 启动 → 点击菜单栏 → 依次核对 Open Clipboard/Settings/Restart/Quit | 已验收（2026-12-21；主窗口 scope + `MenuBarShown`，Open Clipboard 先隐藏 Settings） |
@@ -846,6 +871,11 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 真机验证（Ubuntu 26.04.1 / GNOME 50.1 Wayland，1280×800，`ECOPASTE_HOME=/tmp/eco-gnome-home`，显式 `XAUTHORITY`）：启动正常，仅预期 `start Wayland clipboard watcher` 错误；native `wl-copy --foreground` 文本、Xwayland `xclip` 文本、PNG、`text/uri-list` 文件、临时 `WriteRichClipboard` owner 的 HTML 与 portal 截图像素均入库（DB 7→14 条，`kind`/`sub_kind`/`content`/`search_text` 与预期一致）；隔离数据根（HTML 1 条 + 截图 image）打开面板点击 HTML 行 `Ctrl+C` 后，`wl-paste --list-types` 含 `text/html`，`wl-paste -t text/html` 原样返回 `<p><b>GNOME_BRIDGE_RICH</b> one</p>`，`wl-paste -n` 返回纯文本，`xclip -T TARGETS` 含 `text/html`，SQLite 条数保持 3（自捕获抑制）；旧数据根纯文本行复制仅写纯文本且条数不变。
   - 测试与检查：客户机 `go test ./internal/desktopapp -run 'TestX11ClipboardPayloadPrecedence|TestLinuxClipboard|TestWayland|TestPortal|TestLinuxPortal'`、`ECOPASTE_X11_TESTS=1 DISPLAY=:0 ... go test ./internal/native/linux -run TestReadX11ClipboardRoundTrip -v`、`task verify`、`task check`、`task build-dev` 全过；主机 `GOOS=linux GOARCH=amd64 go vet ./internal/desktopapp ./internal/native/linux` 与 Linux 双包 `go test -c` 通过；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-gnome-xwayland-fallback-{panel,rich}.png`。
   - 已知限制：桥依赖 GNOME Xwayland、`DISPLAY` 与有效的 `XAUTHORITY`（SSH 启动须显式导出；真实桌面会话自带），无 Xwayland/无授权时退回旧降级（仅历史复制/写入与纯文本）；X11 富文本 owner 退出后 Mutter 可能仅保留纯文本并触发一条额外纯文本记录；KDE 及其余 Wayland 桌面仍待验收。
+
+- **2026-12-22（Xfce X11 嵌套回归：shell 快捷键分支重构后）**：
+  - 背景：`a304b9b4`/`125339da` 将 Wayland 快捷键改为自建 GlobalShortcuts portal 客户端并把原生 X11 保留在 NSGo 注册分支；当前 LightDM 自动登录为 GNOME Wayland，本环境不允许 `sudo reboot`，改为在 GNOME 会话内用 `Xvfb :2` + 私有 D-Bus + `xfwm4` 启动嵌套 X11 会话（`xvfb` 2:21.1.22-1ubuntu1.3，899 kB）验证，不切换 LightDM 会话。
+  - 验证结果（`ECOPASTE_HOME=/tmp/eco-xfce-regression`，dev 构建）：面板 `Clipboard history` 位于 `(960,512) 420×560`，`_NET_WM_STATE=SKIP_PAGER, SKIP_TASKBAR, ABOVE, FOCUSED`；`xclip` 写入 `XFCE_REGRESSION_TEXT_777` 后 SQLite 1 条 `kind=text`；`Escape` 隐藏面板（`IsUnMapped`），Mousepad 聚焦时 `Alt+C` 经 X11 全局快捷键重新打开（`IsViewable`），`Alt+X` 打开 `Settings` 并可关闭；点击行 `Ctrl+C` 后 `xclip` 读到 `XFCE_REGRESSION_TEXT_777` 且条数保持 1；`Return` 经 XTEST 粘贴到 Mousepad，`Ctrl+S` 保存后文件内容一致、活动窗口回到 Mousepad、条数仍为 1。
+  - 截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-xfce-x11-regression-nested.png`，配方写入 §6.5 ⑥-13；清理嵌套进程后确认 GNOME 会话仍为 `Type=wayland Desktop=ubuntu`。未覆盖真实 Xfce 顶栏托盘（原 Xfce X11 基线已验收），不影响快捷键重构回归结论。
 
 ## 8. 风险与维护
 
