@@ -5,6 +5,7 @@
 ### ✨ 新功能
 
 * 新增 Windows 平台支持：EcoPaste 现已在 Windows 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复与更新检查 ([#1497](https://github.com/ayangweb/EcoPaste/pull/1497))
+* 新增 Linux 平台支持：EcoPaste 现已在 Linux 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复、更新检查，以及 DEB、Arch 与 AppImage 安装包 ([#1521](https://github.com/ayangweb/EcoPaste/pull/1521))
 
 ### 🐛 问题修复
 
@@ -12,7 +13,8 @@
 
 ### ⚠️ 升级说明
 
-* 本次更新在继续支持 macOS 13 Ventura 或更高版本的同时，新增对 Windows 10/11 的支持，分别提供 x64 与 ARM64 构建。
+* 本次更新在继续支持 macOS 13 Ventura 或更高版本的同时，新增对 Windows 10/11 与 Linux 的支持，分别提供 macOS 与 Windows 的 x64、ARM64 构建以及 Linux x64 安装包。
+* Linux 版本提供 DEB、Arch 安装包与 AppImage。在 Wayland 下，后台捕获剪贴板需要合成器提供 data-control 协议；GNOME 上仍可复制历史条目，但其他应用中新复制的内容不会被记录。
 * Windows 安装包尚未进行代码签名。打开安装包时如果出现 Microsoft Defender SmartScreen 提示，请选择**更多信息 → 仍要运行**。
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)

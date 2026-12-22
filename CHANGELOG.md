@@ -5,6 +5,7 @@
 ### ✨ Features
 
 * Add Windows platform support: EcoPaste now runs natively on Windows with its clipboard panel, settings, history groups and search, rich previews, notes, source app rules, sounds, backup and restore, and update checks ([#1497](https://github.com/ayangweb/EcoPaste/pull/1497))
+* Add Linux platform support: EcoPaste now runs natively on Linux with its clipboard panel, settings, history groups and search, rich previews, notes, source app rules, sounds, backup and restore, update checks, and DEB, Arch and AppImage packages ([#1521](https://github.com/ayangweb/EcoPaste/pull/1521))
 
 ### 🐛 Bug Fixes
 
@@ -12,7 +13,8 @@
 
 ### ⚠️ Upgrade Notice
 
-* This release adds Windows 10/11 support alongside macOS 13 Ventura or later, with separate x64 and ARM64 builds.
+* This release adds Windows 10/11 and Linux support alongside macOS 13 Ventura or later, with separate macOS and Windows x64 and ARM64 builds as well as Linux x64 packages.
+* Linux builds are available as DEB, Arch package and AppImage. On Wayland, background clipboard capture requires a compositor that provides the data-control protocol; on GNOME, copying existing history entries still works, but new copies made in other apps are not recorded.
 * The Windows installer is not code-signed yet. If Microsoft Defender SmartScreen warns when you open it, choose **More info → Run anyway**.
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
