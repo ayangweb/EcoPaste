@@ -116,6 +116,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	history.restoreFocus = state.restoreSearchFocus
 	history.closePreview = state.closePreview
 	history.queryChanged = state.syncSearchDeleteShortcuts
+	history.refreshDisplay = state.refreshDisplay
 	return state
 }
 

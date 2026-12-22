@@ -42,6 +42,7 @@ type historyState struct {
 	closePreview        func()
 	restoreFocus        func()
 	queryChanged        func()
+	refreshDisplay      func()
 	previewError        error
 	previewErrorID      string
 	selectedID          *core.Signal[string]
@@ -177,6 +178,11 @@ func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bo
 							}
 							// Clipboard updates cannot change groups; group
 							// actions reload them explicitly after mutating.
+							// Settings changes arrive through the same channel
+							// and may alter row density or note reveal.
+							if state.refreshDisplay != nil {
+								state.refreshDisplay()
+							}
 							state.resetPreview()
 							state.reload()
 						})

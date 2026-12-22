@@ -6,6 +6,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
@@ -58,6 +59,36 @@ func TestPanelRowTextDensityAndFileLimit(t *testing.T) {
 		if app.Exists("text:c.txt") || app.Exists("text:d.txt") {
 			t.Fatal("file rows exceeded FileMaxCount")
 		}
+	})
+}
+
+func TestPanelRowDensityRefreshesWhileOpen(t *testing.T) {
+	history := &fakeHistory{
+		items: []presentation.HistoryItem{{
+			ID: "one", Kind: "text", Title: "Headline\nPreview body", CreatedAt: time.Now(),
+		}},
+		updates: make(chan struct{}, 1),
+	}
+	history.panelOptions = presentation.HistoryPanelOptions{Display: presentation.PanelDisplay{
+		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true,
+	}}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ClipboardPanel(Model{History: history})(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
+	app.WaitFor("text:Preview body", 2*time.Second)
+
+	history.mu.Lock()
+	history.panelOptions = presentation.HistoryPanelOptions{Display: presentation.PanelDisplay{
+		TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, ShowOriginal: true,
+	}}
+	history.mu.Unlock()
+	history.updates <- struct{}{}
+	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Preview body") })
+	if !app.Exists("text:Headline") {
+		t.Fatal("title disappeared after density update")
+	}
+	app.WaitUntil(2*time.Second, func() bool {
+		return app.Find("id:history-row-one").Frame.Size.Height <= 50
 	})
 }
 
