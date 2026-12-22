@@ -28,9 +28,9 @@
 
 EcoPaste lives in the menu bar on macOS and the system tray on Windows, and remembers what you copy — text, images, files and folders. Press `Alt+C` (`⌥C` on macOS), search, preview with Space, and paste back with Return. Everything stays on your computer in local storage: no account, no sync and no telemetry.
 
-| macOS | Windows |
-| :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-macos-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-macos-en-US-light.png" /><img src="./docs/assets/readme/panel-macos-en-US-light.png" width="320" alt="EcoPaste clipboard panel on macOS" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-en-US-light.png" /><img src="./docs/assets/readme/panel-windows-en-US-light.png" width="320" alt="EcoPaste clipboard panel on Windows" /></picture> |
+| macOS | Windows | Linux |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-macos-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-macos-en-US-light.png" /><img src="./docs/assets/readme/panel-macos-en-US-light.png" width="280" alt="EcoPaste clipboard panel on macOS" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-en-US-light.png" /><img src="./docs/assets/readme/panel-windows-en-US-light.png" width="280" alt="EcoPaste clipboard panel on Windows" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-linux-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-linux-en-US-light.png" /><img src="./docs/assets/readme/panel-linux-en-US-light.png" width="280" alt="EcoPaste clipboard panel on Linux" /></picture> |
 
 ## Features
 

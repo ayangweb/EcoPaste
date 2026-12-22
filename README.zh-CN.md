@@ -28,9 +28,9 @@
 
 EcoPaste 常驻 macOS 菜单栏和 Windows 系统托盘，记住你复制过的内容——文本、图片、文件和文件夹。按 `Alt+C`（macOS 上为 `⌥C`）唤起面板，搜索、用空格预览，回车即可粘贴回目标应用。所有数据都保存在你的电脑本地：没有账号、没有云同步，也没有遥测。
 
-| macOS | Windows |
-| :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-macos-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-macos-zh-CN-light.png" /><img src="./docs/assets/readme/panel-macos-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（macOS）" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-zh-CN-light.png" /><img src="./docs/assets/readme/panel-windows-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（Windows）" /></picture> |
+| macOS | Windows | Linux |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-macos-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-macos-zh-CN-light.png" /><img src="./docs/assets/readme/panel-macos-zh-CN-light.png" width="280" alt="EcoPaste 剪贴板面板（macOS）" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-zh-CN-light.png" /><img src="./docs/assets/readme/panel-windows-zh-CN-light.png" width="280" alt="EcoPaste 剪贴板面板（Windows）" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-linux-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-linux-zh-CN-light.png" /><img src="./docs/assets/readme/panel-linux-zh-CN-light.png" width="280" alt="EcoPaste 剪贴板面板（Linux）" /></picture> |
 
 ## 功能
 
