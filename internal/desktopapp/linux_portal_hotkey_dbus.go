@@ -235,6 +235,7 @@ func (c *portalHotKeysClient) handleSignals(signals <-chan *dbus.Signal) {
 			if session == "" || id == "" {
 				continue
 			}
+			token := portalActivatedToken(signal.Body)
 			c.lifecycle.Lock()
 			activation, ok := c.activations[session][id]
 			c.lifecycle.Unlock()
@@ -242,12 +243,37 @@ func (c *portalHotKeysClient) handleSignals(signals <-chan *dbus.Signal) {
 				continue
 			}
 			if activation.app != nil {
-				activation.app.Post(activation.action)
+				activation.app.Post(func() { activation.action(token) })
 			} else {
-				go activation.action()
+				go activation.action(token)
 			}
 		}
 	}
+}
+
+// portalActivatedToken reads the optional activation_token in the
+// GlobalShortcuts Activated options dictionary. Wayland compositors attach it
+// so the app can raise and focus the window it opens for the shortcut.
+func portalActivatedToken(body []any) string {
+	if len(body) < 4 {
+		return ""
+	}
+	switch options := body[3].(type) {
+	case map[string]dbus.Variant:
+		if value, ok := options["activation_token"]; ok {
+			return portalVariantString(value)
+		}
+	case map[string]any:
+		if value, ok := options["activation_token"]; ok {
+			if variant, ok := value.(dbus.Variant); ok {
+				return portalVariantString(variant)
+			}
+			if text, ok := value.(string); ok {
+				return text
+			}
+		}
+	}
+	return ""
 }
 
 func portalBodyPath(value any) dbus.ObjectPath {

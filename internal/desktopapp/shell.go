@@ -27,6 +27,7 @@ type shell struct {
 	shortcuts             settings.Shortcuts
 	navigate              func(page string)
 	togglePanel           func()
+	togglePanelActivated  func(activationToken string)
 	tray                  *desktop.Tray
 	paused                func() bool
 	onTogglePause         func()
@@ -276,29 +277,39 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		}
 		return
 	}
-	actions := map[string]func(){
-		"openClipboard": func() {
-			// BlockWake only refuses opening a hidden panel; a visible panel
-			// must still close through the same shortcut.
-			visible := s.panelVisible != nil && s.panelVisible()
-			if !visible && s.wakeBlocked != nil && s.wakeBlocked() {
-				return
-			}
-			if s.togglePanel != nil {
-				s.togglePanel()
-				return
-			}
-			if s.navigate != nil {
-				s.navigate(desktopui.PageHistory)
-			}
-		},
-		"openPreference": func() {
-			if s.navigate != nil {
-				s.navigate(desktopui.PageSettings)
-			}
-		},
+	panelAction := func(activationToken string) {
+		// BlockWake only refuses opening a hidden panel; a visible panel
+		// must still close through the same shortcut.
+		visible := s.panelVisible != nil && s.panelVisible()
+		if !visible && s.wakeBlocked != nil && s.wakeBlocked() {
+			return
+		}
+		if s.togglePanelActivated != nil && activationToken != "" {
+			s.togglePanelActivated(activationToken)
+			return
+		}
+		if s.togglePanel != nil {
+			s.togglePanel()
+			return
+		}
+		if s.navigate != nil {
+			s.navigate(desktopui.PageHistory)
+		}
 	}
-	if s.registerPlatformHotKeys(bindings, changed, temporary, done, actions) {
+	preferenceAction := func() {
+		if s.navigate != nil {
+			s.navigate(desktopui.PageSettings)
+		}
+	}
+	actions := map[string]func(){
+		"openClipboard":  func() { panelAction("") },
+		"openPreference": preferenceAction,
+	}
+	activationActions := map[string]func(string){
+		"openClipboard":  panelAction,
+		"openPreference": func(string) { preferenceAction() },
+	}
+	if s.registerPlatformHotKeys(bindings, changed, temporary, done, activationActions) {
 		return
 	}
 	var owner *core.Scope

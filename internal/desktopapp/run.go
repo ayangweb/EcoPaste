@@ -54,15 +54,26 @@ type runner struct {
 	// Linux attaches the application menu to that window.
 	onMainScope func(scope *core.Scope)
 	onPanel     func(app *core.Scope, panel *desktop.Window)
-	// Non-activating panel hooks are only wired by Windows; Linux keeps the
-	// ordinary panel Show+Focus flow.
-	panelNoActivate   bool
-	beforePanelReveal func(panel *desktop.Window)
-	onPanelShown      func(app *core.Scope, panel *desktop.Window, active *core.Signal[bool])
-	onPanelReshown    func(app *core.Scope, panel *desktop.Window, active *core.Signal[bool])
-	beforePanelHide   func(panel *desktop.Window)
-	afterPanelHide    func()
-	closeFunc         func() error
+	// panelNoActivate keeps the Windows non-activating panel behaviour and
+	// reports keyboard ownership through panelActive instead of lifecycle.
+	panelNoActivate bool
+	// preparePanelActivation runs on the UI loop just before the panel is
+	// shown, so a Linux Wayland portal shortcut can hand its xdg-activation
+	// token to the panel's GTK toplevel before the present call.
+	preparePanelActivation func()
+	panelActivationToken   string
+	// panelFocusTracking makes the panel view follow the panel window's own
+	// focus (Linux) instead of the app-wide lifecycle, which stays active while
+	// Settings is focused and hides the panel during Wayland's asynchronous
+	// focus handoff.
+	panelFocusTracking bool
+	panelFocusWatch    func(app *core.Scope, active *core.Signal[bool])
+	beforePanelReveal  func(panel *desktop.Window)
+	onPanelShown       func(app *core.Scope, panel *desktop.Window, active *core.Signal[bool])
+	onPanelReshown     func(app *core.Scope, panel *desktop.Window, active *core.Signal[bool])
+	beforePanelHide    func(panel *desktop.Window)
+	afterPanelHide     func()
+	closeFunc          func() error
 }
 
 // Run starts the desktop application and blocks until it exits.
@@ -127,7 +138,7 @@ func Run() error {
 			if current.afterPanelHide != nil {
 				current.afterPanelHide()
 			}
-			if current.panelNoActivate {
+			if current.panelNoActivate || current.panelFocusTracking {
 				panelActive.Set(false)
 			}
 			finishHide := func() {
@@ -175,6 +186,7 @@ func Run() error {
 					return
 				}
 				if toggle && handles.main.Visible() && !hiding {
+					current.panelActivationToken = ""
 					hidePanel()
 					return
 				}
@@ -194,11 +206,17 @@ func Run() error {
 							return
 						}
 						hiding = false
+						if current.preparePanelActivation != nil {
+							current.preparePanelActivation()
+						}
 						if !wasVisible {
 							handles.main.Show()
 						}
 						panelVisible.Set(true)
 						handles.main.Focus()
+						if current.panelFocusWatch != nil {
+							current.panelFocusWatch(app, panelActive)
+						}
 						if handles.capsule != nil {
 							if !handles.capsule.Visible() {
 								handles.capsule.Show()
@@ -255,7 +273,7 @@ func Run() error {
 
 		current.model.Post = app.Post
 		current.model.OpenSettings = showSettings
-		if current.panelNoActivate {
+		if current.panelNoActivate || current.panelFocusTracking {
 			current.model.PanelActive = panelActive
 		}
 		current.model.OnFocusLost = func() {

@@ -60,7 +60,7 @@ type portalHotKeyRegistration struct {
 	entries    []portalHotKeyEntry
 	specs      []portalHotKeySpec
 	handles    map[string]*portalHotKeyHandle
-	actions    map[string]func()
+	actions    map[string]func(token string)
 	onChange   func()
 	cancel     chan struct{}
 	cancelOnce sync.Once
@@ -112,7 +112,7 @@ func (r *portalHotKeyRegistration) applyBound(bound, unbound map[string]bool) {
 
 type portalActivation struct {
 	app    *core.Scope
-	action func()
+	action func(token string)
 }
 
 type portalResponse struct {
@@ -147,7 +147,7 @@ func newPortalHotKeysClient() *portalHotKeysClient {
 
 var linuxPortalHotKeysClient = newPortalHotKeysClient()
 
-func (c *portalHotKeysClient) newRegistration(app *core.Scope, bindings []portalHotKeyBinding, actions map[string]func()) *portalHotKeyRegistration {
+func (c *portalHotKeysClient) newRegistration(app *core.Scope, bindings []portalHotKeyBinding, actions map[string]func(token string)) *portalHotKeyRegistration {
 	c.mu.Lock()
 	c.gen++
 	reg := &portalHotKeyRegistration{

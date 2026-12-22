@@ -152,6 +152,40 @@ func newPlatformRunner() (*runner, error) {
 	if linux.ModifierHeldSupported() {
 		current.model.ModifierHeld = linux.ControlHeld
 	}
+	current.panelFocusTracking = true
+	current.preparePanelActivation = func() {
+		token := current.panelActivationToken
+		current.panelActivationToken = ""
+		if token == "" {
+			return
+		}
+		linux.PrepareToplevelActivation(i18n.T(i18n.PanelHistoryLabel), token)
+	}
+	{
+		var focusWatchSeq uint64
+		current.panelFocusWatch = func(app *core.Scope, active *core.Signal[bool]) {
+			focusWatchSeq++
+			seq := focusWatchSeq
+			title := i18n.T(i18n.PanelHistoryLabel)
+			active.Set(false)
+			var poll func()
+			poll = func() {
+				if seq != focusWatchSeq || current.model.PanelVisible == nil || !current.model.PanelVisible.Get() {
+					return
+				}
+				linux.QueryToplevelActive(title, func(focused bool) {
+					app.Post(func() {
+						if seq != focusWatchSeq || current.model.PanelVisible == nil || !current.model.PanelVisible.Get() {
+							return
+						}
+						active.Set(focused)
+						app.AfterFunc(50*time.Millisecond, poll)
+					})
+				})
+			}
+			app.AfterFunc(20*time.Millisecond, poll)
+		}
+	}
 	current.onMainScope = func(scope *core.Scope) {
 		mainScope = scope
 		if desktopShell != nil {
@@ -265,6 +299,10 @@ func newPlatformRunner() (*runner, error) {
 			})
 		}
 		desktopShell = newShell(app, snapshot, navigate, togglePanel)
+		desktopShell.togglePanelActivated = func(token string) {
+			current.panelActivationToken = token
+			togglePanel()
+		}
 		if mainScope != nil {
 			desktopShell.setMenuScope(mainScope)
 		}

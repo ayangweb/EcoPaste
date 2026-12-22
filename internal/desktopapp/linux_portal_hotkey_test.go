@@ -117,3 +117,30 @@ func TestPortalVariantString(t *testing.T) {
 		t.Fatalf("nested variant = %q", got)
 	}
 }
+
+func TestPortalActivatedToken(t *testing.T) {
+	body := []any{
+		dbus.ObjectPath("/org/freedesktop/portal/desktop/session/1_1/eco"),
+		"openClipboard",
+		uint64(1234),
+		map[string]dbus.Variant{"activation_token": dbus.MakeVariant("gnome-shell//token")},
+	}
+	if got := portalActivatedToken(body); got != "gnome-shell//token" {
+		t.Fatalf("variant map token = %q", got)
+	}
+	body[3] = map[string]any{"activation_token": dbus.MakeVariant("kde//token")}
+	if got := portalActivatedToken(body); got != "kde//token" {
+		t.Fatalf("any map variant token = %q", got)
+	}
+	body[3] = map[string]any{"activation_token": "plain-token"}
+	if got := portalActivatedToken(body); got != "plain-token" {
+		t.Fatalf("any map string token = %q", got)
+	}
+	body[3] = map[string]any{}
+	if got := portalActivatedToken(body); got != "" {
+		t.Fatalf("missing token = %q", got)
+	}
+	if got := portalActivatedToken(body[:3]); got != "" {
+		t.Fatalf("short body token = %q", got)
+	}
+}
