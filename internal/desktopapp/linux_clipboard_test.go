@@ -189,6 +189,40 @@ func TestWaylandPayloadKeepsPlainWhenRichReadFails(t *testing.T) {
 	}
 }
 
+func TestWaylandRichSelectionCarriesRichAndPlainRepresentations(t *testing.T) {
+	mimes, data := waylandRichSelection(clipboard.WritePayload{
+		Text: "Rich one", HTML: "<p><b>Rich</b> one</p>",
+	})
+	want := []string{"text/html", "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING"}
+	if !reflect.DeepEqual(mimes, want) {
+		t.Fatalf("mimes = %#v, want %#v", mimes, want)
+	}
+	if string(data["text/html"]) != "<p><b>Rich</b> one</p>" {
+		t.Fatalf("html = %q", data["text/html"])
+	}
+	for _, mime := range []string{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING"} {
+		if string(data[mime]) != "Rich one" {
+			t.Fatalf("%s = %q, want plain text", mime, data[mime])
+		}
+	}
+
+	rtfOnly, rtfData := waylandRichSelection(clipboard.WritePayload{Text: "Rich two", RTF: `{\rtf1 Rich two}`})
+	if !reflect.DeepEqual(rtfOnly[:2], []string{"text/rtf", "text/plain;charset=utf-8"}) {
+		t.Fatalf("RTF mimes = %#v", rtfOnly)
+	}
+	if string(rtfData["text/rtf"]) != `{\rtf1 Rich two}` {
+		t.Fatalf("rtf = %q", rtfData["text/rtf"])
+	}
+
+	bare, bareData := waylandRichSelection(clipboard.WritePayload{HTML: "<i>only</i>"})
+	if !reflect.DeepEqual(bare, []string{"text/html"}) || len(bareData) != 1 {
+		t.Fatalf("bare HTML selection = %#v / %#v, want only text/html", bare, bareData)
+	}
+	if empty, _ := waylandRichSelection(clipboard.WritePayload{}); len(empty) != 0 {
+		t.Fatalf("empty payload offered %#v", empty)
+	}
+}
+
 func TestWaylandPayloadReportsSelectionChange(t *testing.T) {
 	read := func(_ context.Context, _ uint64, _ string) ([]byte, error) {
 		return nil, linux.ErrWaylandSelectionChanged

@@ -37,6 +37,7 @@ const (
 	historyCleanupInterval     = 15 * time.Minute
 	linuxClipboardPollInterval = 100 * time.Millisecond
 	linuxClipboardReadTimeout  = 3 * time.Second
+	linuxClipboardWriteTimeout = 2 * time.Second
 )
 
 // linuxClipboardRuntime captures Linux clipboard changes. On native X11 it
@@ -44,10 +45,12 @@ const (
 // NSGo's GDK clipboard API. On Wayland it follows selection offers through
 // wlr-data-control or ext-data-control and reads every representation straight
 // from the compositor, because GDK cannot see another application's selection
-// while EcoPaste is unfocused; rich text writeback and paste injection stay
-// unavailable there. NSGo owns the GTK main loop, so X11 reads are posted to it
-// while the watcher goroutine waits for the callback; writes run directly on
-// the UI thread.
+// while EcoPaste is unfocused. Rich text writeback on Wayland takes ownership
+// of the selection through the same data-control device when the compositor
+// exposes one (GNOME Mutter does not, so it falls back to plain text). Paste
+// injection stays unavailable there. NSGo owns the GTK main loop, so X11 reads
+// are posted to it while the watcher goroutine waits for the callback; writes
+// run directly on the UI thread.
 type linuxClipboardRuntime struct {
 	app           *core.Scope
 	display       linuxDisplayKind
@@ -385,10 +388,20 @@ func (w linuxClipboardWriter) Write(payload clipboard.WritePayload) (int, bool, 
 		r.app.SetClipboardImage(payload.PNG)
 	case payload.HTML != "" || payload.RTF != "":
 		if !r.display.nativeX11() {
-			if payload.Text == "" {
-				return 0, false, fmt.Errorf("rich text clipboard requires X11 and no plain text was available")
+			if r.wayland != nil {
+				if err := r.writeWaylandRich(payload); err == nil {
+					r.markSelf(clipboard.Payload{Text: payload.Text})
+					return 0, true, nil
+				} else if payload.Text == "" {
+					return 0, false, err
+				} else {
+					slog.Warn("write Wayland rich clipboard; copying plain text instead", "module", "desktopapp.clipboard", "error", err)
+				}
+			} else if payload.Text == "" {
+				return 0, false, fmt.Errorf("rich text clipboard requires data-control and no plain text was available")
+			} else {
+				slog.Info("Wayland compositor offers no data-control; copying plain text instead", "module", "desktopapp.clipboard")
 			}
-			slog.Info("rich text writeback is unavailable on Wayland; copying plain text instead", "module", "desktopapp.clipboard")
 			r.markSelf(clipboard.Payload{Text: payload.Text})
 			r.app.SetClipboard(payload.Text)
 			return 0, true, nil
@@ -410,6 +423,42 @@ func (w linuxClipboardWriter) Write(payload clipboard.WritePayload) (int, bool, 
 		return 0, false, fmt.Errorf("nothing to put on the clipboard")
 	}
 	return 0, true, nil
+}
+
+// waylandRichSelection lists the MIME types offered for a rich-text payload,
+// rich representations first, followed by the plain-text spellings Wayland
+// clients and wl-paste query.
+func waylandRichSelection(payload clipboard.WritePayload) ([]string, map[string][]byte) {
+	mimes := make([]string, 0, 6)
+	data := make(map[string][]byte, 6)
+	if payload.HTML != "" {
+		mimes = append(mimes, "text/html")
+		data["text/html"] = []byte(payload.HTML)
+	}
+	if payload.RTF != "" {
+		mimes = append(mimes, "text/rtf")
+		data["text/rtf"] = []byte(payload.RTF)
+	}
+	if payload.Text != "" {
+		for _, mime := range []string{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING"} {
+			mimes = append(mimes, mime)
+			data[mime] = []byte(payload.Text)
+		}
+	}
+	return mimes, data
+}
+
+func (r *linuxClipboardRuntime) writeWaylandRich(payload clipboard.WritePayload) error {
+	mimes, data := waylandRichSelection(payload)
+	if len(data) == 0 {
+		return fmt.Errorf("rich text payload carries no representations")
+	}
+	ctx, cancel := context.WithTimeout(r.ctx, linuxClipboardWriteTimeout)
+	defer cancel()
+	if err := r.wayland.SetSelection(ctx, mimes, data); err != nil {
+		return fmt.Errorf("write Wayland rich clipboard: %w", err)
+	}
+	return nil
 }
 
 func (r *linuxClipboardRuntime) writeRich(payload clipboard.WritePayload) error {

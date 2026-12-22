@@ -471,6 +471,22 @@ scp ecopaste-linux:/tmp/sway-dock.png "$env:TEMP\sway-dock.png"
 - 期望：`grim` 截图显示面板 420 宽、顶部居中并保留 8px 边距（1000×700 输出），历史行与 tab 正常渲染，日志无 `place clipboard panel`；点击面板外验证失焦隐藏：`SWAYSOCK=$(ls /run/user/1000/sway-ipc.*.sock | head -1) swaymsg "seat seat0 cursor set 100 400"` + `wlrctl pointer click left`，再次 `grim /tmp/sway-dock2.png` 文件字节数骤降（仅背景）。单测：客户机 `go test ./internal/desktopapp -run TestLinuxPanelDock -count=1`。
 - 注意：当前 VM 重启后 Xfce 桌面只有 1024×768（`xrandr --output default --mode 1920x1080` 报找不到模式），Sway 输出按 1000×700 配置；收尾 `pkill -x EcoPaste; pkill -x swaybg; pkill -x sway` 并清理 `/tmp/eco-sway-dock`、`/tmp/sway-eco`、`/tmp/sway-dock*.png`。
 
+**⑥-10 Wayland 富文本写回验收（data-control `set_selection`，2026-12-22 已执行）**：
+
+- 背景：Wayland 下 GDK 剪贴板只能发布单一类型（文本/图片/文件），富文本需要同时提供 `text/html` 或 `text/rtf` 与纯文本 MIME；`WaylandClipboard.SetSelection` 通过同一 data-control 设备的 `create_data_source` + `set_selection` 持有选区，监听 source 的 `send`（mime + fd）与 `cancelled` 事件，按请求 MIME 在 goroutine 写入并关闭 fd。
+- 造数：在 ⑥-8/⑥-9 的嵌套 Sway 会话里用临时 Go 小程序（位于 `~/EcoPaste/tmp-wayland-src`，验收后删除，不提交）调用 `linux.NewWaylandClipboard` + `SetSelection` 发布 HTML 或 RTF 与纯文本，例如：
+
+```go
+mimes := []string{"text/html", "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING"}
+data := map[string][]byte{"text/html": []byte("<p><b>RichWayland</b> one</p>")}
+for _, mime := range mimes[1:] { data[mime] = []byte("RichWayland one") }
+err := watcher.SetSelection(ctx, mimes, data) // 之后 sleep 25s 保持选区
+```
+
+- 捕获验证：以 `env -u DISPLAY XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland ECOPASTE_HOME=/tmp/eco-sway-dock ECOPASTE_SHOW_ON_LAUNCH=1` 启动 EcoPaste（数据根 5 条历史），`setsid /tmp/wl-src-helper >/tmp/wl-src-helper.log 2>&1 </dev/null &` 后 2 秒：`timeout 2 wl-paste --list-types` 列出 `text/html` 与 4 个纯文本类型，`wl-paste -t text/html` 原样读回、`wl-paste -n` 读回 `RichWayland one`；查库新条目 `('text', 'html', '<p><b>RichWayland</b> one</p>', 'RichWayland one')`，总数 6。RTF 同理（`text/rtf` + `RichRTF two`），总数 7。
+- 写回验证：等 helper 退出（约 25s）后 `grim /tmp/sway-rich1.png` 定位首行，`swaymsg "seat seat0 cursor set 500 124"` + `wlrctl pointer click left` 点击行，`wtype -M ctrl -k c -m ctrl` 后：`timeout 2 wl-paste --list-types` 应含 `text/html`（或 `text/rtf`）+ `text/plain;charset=utf-8`/`UTF8_STRING`/`text/plain`/`STRING`，`wl-paste -t text/html`（或 `-t text/rtf`）原样读回、`wl-paste -n` 读回纯文本，连续两次读取仍成功（source 持续服务），数据库条数保持不变（6/7，自捕获抑制）；截图应显示选中行与 “Copied to clipboard” toast。随后点击纯文本行 `Ctrl+C` 应改走 GDK 写入（`wl-paste -n` 返回该文本、条数不变），验证 source 被新选区 `cancelled` 后无残留/崩溃。
+- 单测：`go test ./internal/desktopapp -run TestWaylandRichSelection -count=1`、`go test ./internal/native/linux -run TestWaylandDataControlProtocolDefinitions -count=1`；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-wayland-rich.png`；收尾 `pkill -x wl-src-helper; pkill -x EcoPaste; rm -rf ~/EcoPaste/tmp-wayland-src /tmp/wl-src-helper /tmp/checkdb.py`。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -501,7 +517,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 已验收（面板 420×560、`SKIP_PAGER/SKIP_TASKBAR/ABOVE/FOCUSED`、Xfce 任务栏无页签） |
 | 全局快捷键 | `wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复 | 已验收（X11 XGrabKey，`Alt+C`/`Alt+X`，录制暂停/恢复） |
 | 剪贴板监听/写回 | `xclip` 写入文本/图片或 Thunar 复制文件 → Python 查 `clipboard.db` + 面板截图；面板 `Ctrl+C` 后 `xclip -o` / `-target image/png` 或 Thunar 粘贴核对 | 已接入并验收（2026-12-21） |
-| 富文本剪贴板（HTML/RTF） | 临时多 target X11 owner 同时写纯文本 + `text/html` 或 `text/rtf` → 查 DB `sub_kind`/`content`、面板徽标与 Space 预览；`Alt+C` 打开后点击行，`Ctrl+C` 验证 `TARGETS`/`text/html`，`Return` 粘贴 Mousepad 验证纯文本回退与 `TARGETS`/`text/rtf` | 已接入并验收（2026-12-22，X11 多 target，HTML/RTF 捕获与写回、纯文本回退、自捕获抑制均通过，截图 `linux-rich-clipboard.png`） |
+| 富文本剪贴板（HTML/RTF） | 临时多 target X11 owner 同时写纯文本 + `text/html` 或 `text/rtf` → 查 DB `sub_kind`/`content`、面板徽标与 Space 预览；`Alt+C` 打开后点击行，`Ctrl+C` 验证 `TARGETS`/`text/html`，`Return` 粘贴 Mousepad 验证纯文本回退与 `TARGETS`/`text/rtf` | 已接入并验收（2026-12-22，X11 多 target，HTML/RTF 捕获与写回、纯文本回退、自捕获抑制均通过，截图 `linux-rich-clipboard.png`；Wayland 经 data-control source 多 MIME 写回已在嵌套 Sway 验收，见 ⑥-10 与 `linux-wayland-rich.png`） |
 | Wayland 剪贴板（后台捕获/复制/降级粘贴） | 嵌套 Sway 1.11 + foot 聚焦；SSH 后台 `wl-copy --foreground` 写入文本/PNG/`text/uri-list`/HTML/RTF → 查 DB；`swaymsg cursor` + `wlrctl click` + `wtype` 点击行 `Ctrl+C` 后 `wl-paste` 读回且条数不变；点击文件行 `Return` 后 `wl-paste -t text/uri-list` 命中且面板隐藏 | 已接入并验收（2026-12-22，`ext-data-control` 优先、`wlr-data-control` 回退；截图 `linux-wayland-capture.png`、`linux-wayland-copy.png`；GNOME 无 data-control 降级待真机） |
 | 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21，X11/XTEST） |
 | 拖拽导出 | Linux `DragFiles` 经共享 `drag.go` 暂存文本/图片并透传文件；`Alt+C` 打开面板后按坐标拖到 Thunar，核对目标目录文件内容与面板是否隐藏/取消保持 | 已接入并验收（2026-12-21，文本/图片/文件，取消拖拽保持打开） |
@@ -629,9 +645,16 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 测试与验收：新增 `panel_linux_test.go`（Wayland 停靠参数、X11/无 layer-shell 跳过）；客户机 `go test ./internal/desktopapp -run TestLinuxPanelDock`、`task build-dev` 通过；嵌套 Sway 1.11（1000×700）下 `grim` 截图确认面板 420 宽顶部居中、8px 边距、5 条历史渲染正常，点击面板外失焦隐藏，日志无停靠错误；截图归档 `linux-wayland-dock.png`，配方见 §6.5 ⑥-9。
   - 已知限制：仅嵌套 Sway 验证；GNOME Mutter 无 `zwlr_layer_shell_v1`、Ubuntu 24.04 无 `libgtk4-layer-shell0`，两者均退回普通窗口居中（GNOME 待矩阵验收）；KDE Plasma 尚未真机验证。
 
+- **2026-12-22（Wayland 富文本写回：data-control source 多 MIME 持有选区）**：
+  - 实现：`internal/native/linux/wayland_data_control.go` 新增 source 事件回调（`send` opcode 0 `sh`、`cancelled` opcode 1）与 `SetSelection(ctx, mimes, data)`：事件循环收到请求后在 manager 上 `create_data_source`（opcode 0 `n`）、注册 listener、逐个 `offer`（opcode 0 `s`）、在 device 上 `set_selection`（opcode 0 `?o`）并 flush；`send` 事件把 fd 包装为 `*os.File` 后在 goroutine 写入对应 MIME 字节并关闭（让接收端看到 EOF），未知 MIME 直接关闭 fd；`cancelled` 事件删除 source 状态并 `destroy`（marshal destroy flag）；`w.sources` 仅由事件循环 goroutine 访问，`SetSelection` 经带缓冲通道 `selection` 串行投递并等待应答（支持 ctx 取消与关闭）。
+  - 接入：`internal/desktopapp/linux_clipboard.go` 的 `Write` 对非原生 X11 富文本优先调用 `writeWaylandRich`（`waylandRichSelection` 生成 MIME 顺序：`text/html` 或 `text/rtf` 在前，纯文本 `text/plain;charset=utf-8`、`UTF8_STRING`、`text/plain`、`STRING`，写超时 2s），成功后 `markSelf(Text)` 抑制自捕获；watcher 不可用或 `SetSelection` 失败且存在纯文本时沿用 GDK 纯文本回退并记 Warn/Info，无纯文本返回错误。
+  - 测试：`wayland_data_control_test.go` 增加 `create_data_source`/`set_selection`/source 方法事件签名与类型断言；`linux_clipboard_test.go` 增加 `TestWaylandRichSelectionCarriesRichAndPlainRepresentations`（HTML/RTF/无纯文本/空 payload）；Windows 侧 `GOOS=linux go vet` 与客户机 `go test ./internal/native/linux ./internal/desktopapp` 通过。
+  - 真机验收（2026-12-22，嵌套 Sway 1.11，`/tmp/eco-sway-dock`）：用临时 Go 小程序调用 `SetSelection` 发布 HTML/RTF + 纯文本，EcoPaste 分别捕获为 `sub_kind=html`/`rtf`、`search_text` 为纯文本（条数 5→6→7）；面板首行点击后 `wtype` 发 `Ctrl+C`，`wl-paste --list-types` 分别为 `text/html`/`text/rtf` + 纯文本 4 类型，`-t` 原样读回富文本且可重复读取，`-n` 读回纯文本，条数保持 6/7（自捕获抑制）；toast “Copied to clipboard” 截图归档 `linux-wayland-rich.png`；随后点击纯文本行 `Ctrl+C` 改走 GDK 写入正常、无崩溃。配方见 §6.5 ⑥-10。
+  - 已知限制：仅支持提供 `ext-data-control`/`wlr-data-control` 的合成器（GNOME Mutter 无 data-control 时退回 GDK 纯文本）；富文本与纯文本仍各占一份内存、单次读写上限沿用 64 MiB / 16 MiB 约束（X11）；Wayland 无粘贴注入，`Return` 仍只复制并隐藏面板。
+
 ## 8. 风险与维护
 
-- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。富文本在 X11 支持 `CLIPBOARD` 多 target、单次 16 MiB/600ms 且不作 CF_HTML 解析；Wayland 剪贴板后台捕获依赖合成器提供 `ext-data-control`/`wlr-data-control`（Sway 已验，GNOME Mutter 不支持仅降级为复制/写入），Wayland 下无桌面级按键注入、富文本写回只回退纯文本，且尚未接入/验收 Wayland 全局快捷键、托盘、layer-shell 面板定位与真实 GNOME/KDE 矩阵。
+- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。富文本在 X11 支持 `CLIPBOARD` 多 target、单次 16 MiB/600ms 且不作 CF_HTML 解析；Wayland 剪贴板后台捕获与富文本写回依赖合成器提供 `ext-data-control`/`wlr-data-control`（Sway 已验证，GNOME Mutter 不支持仅降级为复制/写入与纯文本回退），Wayland 下无桌面级按键注入，且尚未接入/验收 Wayland 全局快捷键、托盘与真实 GNOME/KDE 矩阵；Wayland 面板停靠依赖可选库 `libgtk4-layer-shell0`/`gtk4-layer-shell`（Ubuntu 24.04 无此包），缺失或无 layer-shell 时退回普通窗口居中。
 - Host VBS（WHP）模式下 VM 无嵌套虚拟化、性能略降；不关闭 VBS。
 - 快照控制：已完成 `clean-env`；后续大改前追加 `pre-*` 快照，保留 2–3 个即可（当前快照含 8 GB 内存映像，注意 D: 盘余量）。
 - seed ISO 仅在首次启动作为 cloud-init NoCloud 种子使用；确认系统稳定后可在关机状态下从 `.vmx` 移除 `sata0:1`（按当前记录尚未移除），不要删除 `/var/lib/cloud` 历史目录以免 cloud-init 误判首次启动。
