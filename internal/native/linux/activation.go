@@ -44,6 +44,7 @@ type activationRequest struct {
 	title string
 	token string
 	query func(bool)
+	run   func()
 }
 
 type gsList struct {
@@ -57,6 +58,10 @@ func runActivationRequest(data uintptr) {
 	delete(activationQueue, data)
 	activationQueueMu.Unlock()
 	if request == nil {
+		return
+	}
+	if request.run != nil {
+		request.run()
 		return
 	}
 	if request.query != nil {
@@ -179,6 +184,15 @@ func enqueueActivation(request *activationRequest) bool {
 		return false
 	}
 	return true
+}
+
+// runOnGTKThread queues fn onto the GTK main thread through the same idle
+// source used by toplevel activation. It may be called from any goroutine.
+func runOnGTKThread(fn func()) bool {
+	if fn == nil {
+		return false
+	}
+	return enqueueActivation(&activationRequest{run: fn})
 }
 
 // PrepareToplevelActivation attaches an xdg-activation token to the GTK
