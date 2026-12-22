@@ -65,6 +65,15 @@ feat(clipboard): add native pasteboard watcher
 fix(history): preserve updated_at on metadata updates
 ```
 
+### 1.4 Pull Request 规范
+
+- 创建 PR 时按 [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md) 的结构填写正文；无论人工还是 AI Agent，都不得只写一句话或跳过模板字段。通过 `gh pr create` 创建时用 `--template .github/PULL_REQUEST_TEMPLATE.md` 载入模板（或手动套用相同结构），并填入实际内容、删除不适用的提示与占位文字，不要把 HTML 注释或空模板原样贴进 PR 描述。
+- PR 标题遵循 Conventional Commits，例如 `fix(clipboard): ...`、`feat(settings): ...`；正文如实填写改动概述、修改动机、具体变更、关联 Issue、变更类型、测试与验证和审查重点。不适用的小节、字段或检查项直接删除，不保留空标题、占位文字或无意义内容。
+- 可视化证据：涉及 UI 或界面调整必须附修改后的截图；涉及交互逻辑或动态效果尽量附 GIF 或视频；Bug 修复尽量附修复前后对比截图。非 UI 改动在“测试与验证”中给出必要的测试结果或验证说明即可。
+- 测试说明必须真实：列出测试环境（系统版本与架构）、测试方式、实际执行过的命令与结果、手工验证路径及未验证项。新增功能和 Bug 修复应补充对应测试，无法补充时说明原因；不得把未运行的检查写成通过。
+- 检查清单只勾选实际完成的项目；文档按 §8、Changelog 按 §9、界面文案与设置项按 `CONTRIBUTING.md` 的对应规范同步，确实无需更新时在 PR 中说明原因。
+- 需要维护者重点关注的内容、潜在风险、新依赖（原因、替代方案与移除条件）及后续工作写在“审查重点与风险”中。
+
 ## 2. 代码规范
 
 ### 2.1 通用要求

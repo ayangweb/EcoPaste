@@ -193,16 +193,27 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 `NSGO_UPDATES_KEY` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。
 
+## Pull Request 规范
+
+在 GitHub 上新建 PR 时会自动加载 [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md)，它是 PR 描述的规范格式。PR 标题遵循 Conventional Commits，例如 `fix(clipboard): ...`、`feat(settings): ...`。
+
+- 如实填写改动概述、修改动机、具体变更、关联 Issue、变更类型、测试与验证及审查重点等内容。不适用的小节或检查项直接删除，不要保留空标题或占位文字。
+- 涉及可视化变化时提供对应证据：UI 或界面调整必须附修改后的截图；交互逻辑或动态效果尽量提供 GIF 或视频；Bug 修复尽量提供修复前后的对比截图。非 UI 改动在“测试与验证”中给出实际结果即可。
+- 测试说明必须真实：写明测试环境的系统版本与架构、执行过的命令与结果、手工验证覆盖的路径以及未验证的项。新增功能和 Bug 修复请补充对应测试，无法补充时说明原因。
+- 需要维护者重点关注的内容、潜在风险、新依赖或后续工作写在“审查重点与风险”中；新依赖需说明引入原因、考虑过的替代方案与移除条件。
+- 使用 `gh pr create` 创建 PR 时，用 `--template .github/PULL_REQUEST_TEMPLATE.md` 载入模板（或手动套用相同结构），再填写实际内容并删除不适用的提示与占位文字，不要把原始模板原样留在描述中。
+
 ## PR 检查清单
 
-- [ ] 改动聚焦于一个功能或修复，并遵守受支持平台（macOS 与 Windows；Linux 仅壳子）以及原生 UI 的边界。
-- [ ] `task verify` 通过；涉及并发、监听或数据库时补跑 `task race`。
-- [ ] 涉及视图、窗口或打包时，`task check` 与 `task build-dev` 通过。
-- [ ] 新增或修改的文案同时存在于 `zh-CN.json` 与 `en-US.json`。
-- [ ] 新增设置字段已端到端接通：模型、默认值、校验、UI 控件、分类与测试。
-- [ ] 受影响的路径已在目标平台真机手动验证，未覆盖的路径已明确说明。
-- [ ] 用户可见改动同步更新两份 Changelog，已核实贡献者、PR 与 Commit 链接，且同步脚本通过。
+- [ ] 已自查 diff，改动聚焦单一目的，未混入无关修改，并遵守受支持平台与原生 UI 边界。
+- [ ] 相关检查已通过：`task verify`；涉及并发、监听或数据库时补跑 `task race`；涉及视图、窗口或打包时 `task check` 与 `task build-dev` 通过。
+- [ ] 新增功能和 Bug 修复已补充对应测试，或在 PR 中说明未补充的原因。
+- [ ] 受影响的文档已同步（`docs/`、平台规则、README、CONTRIBUTING 等）。
+- [ ] 用户可见改动已同步更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md` 并通过 `task changelog`；无需更新时已在 PR 中说明原因。
+- [ ] 涉及界面文案或设置项时，已同时更新 `zh-CN.json` 与 `en-US.json`，并端到端接通设置模型、默认值、校验、UI 控件、分类与测试（不适用可删除）。
+- [ ] 受影响路径已在目标平台真机手动验证，未验证的路径已说明。
 - [ ] diff 中没有剪贴板正文、密钥、构建产物、日志或本地数据。
+- [ ] 新依赖已完成许可证、受支持平台、CGO 与体积评估，并在 PR 中说明理由（无新依赖可删除）。
 
 ## 许可证与第三方资源
 

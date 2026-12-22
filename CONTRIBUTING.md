@@ -193,16 +193,27 @@ The automated release workflow builds and publishes macOS DMGs and Windows x64 a
 
 `NSGO_UPDATES_KEY` exists only as a GitHub Actions secret. Never print it, commit it or paste it into an issue.
 
+## Pull requests
+
+[`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md) loads automatically for new pull requests on GitHub and is the canonical PR description format. PR titles follow Conventional Commits, for example `fix(clipboard): ...` or `feat(settings): ...`.
+
+- Fill in the summary, motivation, concrete changes, related issues, change type, testing and review notes with real content. Delete sections or checklist items that do not apply instead of leaving empty headings or placeholders.
+- Provide visual evidence when it matters: UI or layout changes must include after screenshots; interaction or motion changes should include a GIF or video; bug fixes should include before/after screenshots. Non-UI changes can rely on test results and verification notes instead.
+- Testing notes must be factual: state the OS/version and architecture, the commands you ran and their results, and what you verified manually — including paths you did not test. Add tests for new features and bug fixes, or explain why none were added.
+- Put review focus, potential risks, new dependencies and follow-up work under "Review Notes". New dependencies must explain why they are needed, the alternatives considered and when they can be removed.
+- When opening a PR with `gh pr create`, load the template with `--template .github/PULL_REQUEST_TEMPLATE.md` (or fill in the same sections manually), then replace the prompts and delete unused sections; do not leave raw template text in the description.
+
 ## Pull request checklist
 
-- [ ] The change is scoped to one feature or fix and respects the supported-platform (macOS and Windows; Linux shell only) and native-UI boundaries.
-- [ ] `task verify` passes; `task race` added for concurrency, watcher or database changes.
-- [ ] `task check` and `task build-dev` pass for view, window or packaging changes.
-- [ ] New or changed strings exist in both `zh-CN.json` and `en-US.json`.
-- [ ] New settings fields are wired end to end: model, default, validation, UI control, category and tests.
+- [ ] The diff is self-reviewed, scoped to a single purpose, and respects the supported-platform and native-UI boundaries.
+- [ ] `task verify` passes; `task race` passes for concurrency, watcher or database changes; `task check` and `task build-dev` pass for view, window or packaging changes.
+- [ ] New features and bug fixes include tests, or the PR explains why none were added.
+- [ ] Affected documentation is updated (`docs/`, platform rules, README, CONTRIBUTING, ...).
+- [ ] User-visible changes update both `CHANGELOG.md` and `CHANGELOG.zh-CN.md` and `task changelog` passes; otherwise the PR explains why no entry is needed.
+- [ ] When UI strings or settings are involved, both `zh-CN.json` and `en-US.json` are updated and new settings fields are wired end to end: model, default, validation, UI control, category and tests (delete if not applicable).
 - [ ] The affected paths were exercised manually on real hardware for the affected platform(s), and untested paths are called out.
-- [ ] User-visible changes update both Changelogs with verified contributor, PR and commit links, and the sync script passes.
 - [ ] No clipboard contents, secrets, build artifacts, logs or local data appear in the diff.
+- [ ] New dependencies were evaluated for license, supported platforms, CGO and size, and justified in the PR (delete if none).
 
 ## License and third-party assets
 
