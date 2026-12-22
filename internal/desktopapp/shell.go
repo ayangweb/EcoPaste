@@ -23,20 +23,22 @@ const defaultHotKeyRegistrationTimeout = 5 * time.Second
 // Linux: the tray icon, global shortcuts and routing into the clipboard panel
 // and the settings window.
 type shell struct {
-	app              *core.Scope
-	shortcuts        settings.Shortcuts
-	navigate         func(page string)
-	togglePanel      func()
-	tray             *desktop.Tray
-	paused           func() bool
-	onTogglePause    func()
-	onCheckUpdates   func()
-	onRestart        func()
-	wakeBlocked      func() bool
-	panelVisible     func() bool
-	menuScope        *core.Scope
-	hotkeyOwner      *core.Scope
-	hotkeysSuspended bool
+	app                   *core.Scope
+	shortcuts             settings.Shortcuts
+	navigate              func(page string)
+	togglePanel           func()
+	tray                  *desktop.Tray
+	paused                func() bool
+	onTogglePause         func()
+	onCheckUpdates        func()
+	onRestart             func()
+	wakeBlocked           func() bool
+	panelVisible          func() bool
+	menuScope             *core.Scope
+	hotkeyOwner           *core.Scope
+	hotkeyPlatform        any
+	hotkeyPlatformRelease func()
+	hotkeysSuspended      bool
 }
 
 func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string), togglePanel func()) *shell {
@@ -210,7 +212,13 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 type shellHotKey struct {
 	id     string
 	key    string
-	handle *desktop.HotKey
+	handle shellHotKeyHandle
+}
+
+// shellHotKeyHandle is the registration state shared by NSGo's HotKey and
+// platform-specific implementations.
+type shellHotKeyHandle interface {
+	State() desktop.HotKeyState
 }
 
 func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
@@ -268,19 +276,8 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		}
 		return
 	}
-	var owner *core.Scope
-	s.app.Run(func() { owner = s.app.Child() })
-	s.hotkeyOwner = owner
-	owner.Run(func() {
-		registered := make([]shellHotKey, 0, 2)
-		add := func(id, key string, action func()) {
-			if key == "" {
-				return
-			}
-			handle := desktop.RegisterHotKey(owner, shortcut.NSGoKey(key), action)
-			registered = append(registered, shellHotKey{id: id, key: key, handle: handle})
-		}
-		add("openClipboard", bindings.OpenClipboard, func() {
+	actions := map[string]func(){
+		"openClipboard": func() {
 			// BlockWake only refuses opening a hidden panel; a visible panel
 			// must still close through the same shortcut.
 			visible := s.panelVisible != nil && s.panelVisible()
@@ -294,12 +291,30 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 			if s.navigate != nil {
 				s.navigate(desktopui.PageHistory)
 			}
-		})
-		add("openPreference", bindings.OpenPreference, func() {
+		},
+		"openPreference": func() {
 			if s.navigate != nil {
 				s.navigate(desktopui.PageSettings)
 			}
-		})
+		},
+	}
+	if s.registerPlatformHotKeys(bindings, changed, temporary, done, actions) {
+		return
+	}
+	var owner *core.Scope
+	s.app.Run(func() { owner = s.app.Child() })
+	s.hotkeyOwner = owner
+	owner.Run(func() {
+		registered := make([]shellHotKey, 0, 2)
+		add := func(id, key string) {
+			if key == "" {
+				return
+			}
+			handle := desktop.RegisterHotKey(owner, shortcut.NSGoKey(key), actions[id])
+			registered = append(registered, shellHotKey{id: id, key: key, handle: handle})
+		}
+		add("openClipboard", bindings.OpenClipboard)
+		add("openPreference", bindings.OpenPreference)
 		finished := false
 		var stopEffect func()
 		var stopTimer func() bool
@@ -347,6 +362,12 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 }
 
 func (s *shell) releaseHotKeys() {
+	if s.hotkeyPlatformRelease != nil {
+		release := s.hotkeyPlatformRelease
+		s.hotkeyPlatformRelease = nil
+		s.hotkeyPlatform = nil
+		release()
+	}
 	if s.hotkeyOwner == nil {
 		return
 	}

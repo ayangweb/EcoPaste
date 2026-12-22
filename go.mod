@@ -6,6 +6,7 @@ require (
 	github.com/ayangweb/nsgo-iconify/icons/lets-icons v0.1.0
 	github.com/ayangweb/nsgo-iconify/icons/tabler v0.1.0
 	github.com/ebitengine/purego v0.11.3
+	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0
 	github.com/jezek/xgb v1.3.1
 	github.com/nsgo-dev/nsgo v0.7.0

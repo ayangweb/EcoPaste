@@ -1,0 +1,79 @@
+//go:build linux
+
+package desktopapp
+
+import (
+	"testing"
+
+	"github.com/godbus/dbus/v5"
+)
+
+func TestLinuxPortalTrigger(t *testing.T) {
+	tests := []struct {
+		value string
+		want  string
+		ok    bool
+	}{
+		{value: "Alt+C", want: "ALT+c", ok: true},
+		{value: "Control+Shift+K", want: "CTRL+SHIFT+k", ok: true},
+		{value: "Command+Alt+C", want: "ALT+LOGO+c", ok: true},
+		{value: "Alt+ArrowUp", want: "ALT+Up", ok: true},
+		{value: "Alt+Esc", want: "ALT+Escape", ok: true},
+		{value: "Alt++", want: "ALT+plus", ok: true},
+		{value: "Alt+;", want: "ALT+semicolon", ok: true},
+		{value: "F5", want: "F5", ok: true},
+		{value: "Alt+F12", want: "ALT+F12", ok: true},
+		{value: "", ok: false},
+		{value: "Alt+Unknown", ok: false},
+	}
+	for _, test := range tests {
+		got, ok := linuxPortalTrigger(test.value)
+		if ok != test.ok || got != test.want {
+			t.Errorf("linuxPortalTrigger(%q) = %q, %v; want %q, %v", test.value, got, ok, test.want, test.ok)
+		}
+	}
+}
+
+func TestPortalShortcutIDIsStablePerActionAndTrigger(t *testing.T) {
+	first := portalShortcutID("openClipboard", "ALT+c")
+	if first != "openClipboard-ALT-c" {
+		t.Fatalf("shortcut ID = %q, want openClipboard-ALT-c", first)
+	}
+	if again := portalShortcutID("openClipboard", "ALT+c"); again != first {
+		t.Fatalf("shortcut ID changed across calls: %q != %q", again, first)
+	}
+	if changed := portalShortcutID("openClipboard", "ALT+d"); changed == first {
+		t.Fatalf("changed trigger kept shortcut ID %q", changed)
+	}
+	if other := portalShortcutID("openPreference", "ALT+c"); other == first {
+		t.Fatalf("different actions share shortcut ID %q", other)
+	}
+}
+
+func TestPortalBoundShortcutIDs(t *testing.T) {
+	results := map[string]dbus.Variant{
+		"shortcuts": dbus.MakeVariant([]interface{}{
+			[]interface{}{"openClipboard-ALT-c", map[string]dbus.Variant{}},
+			[]interface{}{"openPreference-ALT-x", map[string]dbus.Variant{}},
+		}),
+	}
+	ids := portalBoundShortcutIDs(results)
+	if !ids["openClipboard-ALT-c"] || !ids["openPreference-ALT-x"] || len(ids) != 2 {
+		t.Fatalf("bound IDs = %v", ids)
+	}
+	if ids := portalBoundShortcutIDs(nil); len(ids) != 0 {
+		t.Fatalf("nil results bound IDs = %v", ids)
+	}
+}
+
+func TestPortalVariantString(t *testing.T) {
+	if got := portalVariantString(dbus.MakeVariant("value")); got != "value" {
+		t.Fatalf("string variant = %q", got)
+	}
+	if got := portalVariantString(dbus.MakeVariant(dbus.ObjectPath("/session"))); got != "/session" {
+		t.Fatalf("object path variant = %q", got)
+	}
+	if got := portalVariantString(dbus.MakeVariant(dbus.MakeVariant("nested"))); got != "nested" {
+		t.Fatalf("nested variant = %q", got)
+	}
+}

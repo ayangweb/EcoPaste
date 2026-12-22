@@ -21,13 +21,17 @@ const waylandHotKeyRegistrationTimeout = 2 * time.Minute
 // there; the compositor may keep the request pending on a confirmation dialog
 // for as long as the user needs to answer it.
 func linuxHotKeyRegistrationTimeout(displayServer string, getenv func(string) string) time.Duration {
-	if strings.EqualFold(strings.TrimSpace(displayServer), "wayland") ||
-		strings.TrimSpace(getenv("WAYLAND_DISPLAY")) != "" ||
-		strings.EqualFold(strings.TrimSpace(getenv("XDG_SESSION_TYPE")), "wayland") ||
-		strings.Contains(strings.ToLower(getenv("GDK_BACKEND")), "wayland") {
+	if linuxWaylandSession(displayServer, getenv) {
 		return waylandHotKeyRegistrationTimeout
 	}
 	return 0
+}
+
+func linuxWaylandSession(displayServer string, getenv func(string) string) bool {
+	return strings.EqualFold(strings.TrimSpace(displayServer), "wayland") ||
+		strings.TrimSpace(getenv("WAYLAND_DISPLAY")) != "" ||
+		strings.EqualFold(strings.TrimSpace(getenv("XDG_SESSION_TYPE")), "wayland") ||
+		strings.Contains(strings.ToLower(getenv("GDK_BACKEND")), "wayland")
 }
 
 func platformHotKeyRegistrationTimeout(app *core.Scope) time.Duration {
