@@ -6,13 +6,13 @@
 
 ## 范围
 
-- **支持 macOS 与 Windows**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）以及 Windows 10/11（x64 与 ARM64）。Linux 目前只有与 Windows 共用的 NSGo UI 壳子，尚未实现实际功能。改动不要超出这些平台边界。
+- **支持 macOS、Windows 与 Linux**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）、Windows 10/11（x64 与 ARM64）以及 Linux x64（`.deb`、Arch `.pkg.tar.gz`、`.AppImage`）。Linux 以 X11 为完整验收基线；Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。改动不要超出这些平台边界。
 - **只做原生 UI**：macOS 使用 AppKit 控件；Windows/Linux 共用 UI 使用 NSGo 官方 `ui`/`desktop` 组件。不要引入 WebView、React、CSS UI 或第三方跨平台控件层，也不要把 AppKit 视图复制进共享 UI。
 - **一次只做一件事**：每次改动交付一个完整、可验证的功能，不要留下只接一半的实现。
 
 ## 环境准备
 
-- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64）。
+- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64），或安装了 GTK 4.14+ 与 X11 运行库 `libx11`、`libxfixes`、`libxtst` 的 Linux x64 桌面（Ubuntu 24.04 CI 安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6`）。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
 - 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.7.0**。
 - Task（go-task），当前为 **v3.55.0**。
@@ -34,7 +34,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 项目任务定义在 `Taskfile.yml`，由 Task（go-task）执行，不需要安装 `make`，macOS、Linux 与 Windows 使用同一组 `task <任务名>` 命令；`task --list` 中标注 macOS 的任务（例如安装包体积统计）仍需要 macOS 工具链与 NSGo CLI。如果 `go install` 后找不到 `task`，把 Go 的 bin 目录（`go env GOPATH` 下的 `bin`）加入 `PATH`；也可以使用 Homebrew（`brew install go-task`）或 winget（`winget install Task.Task`）。
 
-开发运行使用应用 ID `com.ayangweb.eco-paste.dev`，macOS 数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`，Windows 数据只写入 `%LocalAppData%\com.ayangweb.eco-paste\dev`。macOS 开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
+开发运行使用应用 ID `com.ayangweb.eco-paste.dev`，macOS 数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`，Windows 数据只写入 `%LocalAppData%\com.ayangweb.eco-paste\dev`，Linux 数据只写入 `$XDG_DATA_HOME/com.ayangweb.eco-paste/dev`（默认 `~/.local/share/com.ayangweb.eco-paste/dev`）。macOS 开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
 
 `task build` 构建正式身份，仅用于发布验收；日常开发请使用 `task dev` 或 `task build-dev`。
 
@@ -50,6 +50,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 | `internal/presentation/` | 所有平台共享的纯数据契约 |
 | `internal/native/macos/` | AppKit/CoreGraphics 桥接，叶子层 |
 | `internal/native/windows/` | Win32 剪贴板、粘贴注入与图标桥接，叶子层 |
+| `internal/native/linux/` | X11 剪贴板、富文本与 XTEST 桥接，以及 Wayland data-control 与 XDG portal 集成，叶子层 |
 | `internal/clipboard/` | 监听、表示选取、写回、去重、敏感内容 |
 | `internal/database/` | SQLite schema 初始化、版本校验与仓储 |
 | `internal/settings/` | 设置模型、patch 合并与持久化 |
@@ -97,8 +98,8 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 ### Windows 与 Linux（共享 NSGo UI）
 
 - 使用 NSGo 官方 `ui`、`desktop` 组件与 `internal/desktopui` 现有代码；不要把 AppKit 视图复制进共享 UI，也不要引入第三方控件层。
-- 保持共享 UI 平台中立：平台能力通过 `internal/desktopui/models.go` 的窄接口注入，Windows 专属行为放在 `internal/desktopapp` 或 `internal/native/windows`。
-- 共享设置布局、交互状态与图标规则见 [`docs/platforms/windows.md`](./docs/platforms/windows.md)。展示图标使用 `nsgo-icons-kubai`，剪贴板功能图标与 macOS 一样复用 `nsgo-iconify`（Tabler 与 Lets Icons）。
+- 保持共享 UI 平台中立：平台能力通过 `internal/desktopui/models.go` 的窄接口注入，平台专属行为放在各自的 `internal/desktopapp` 实现或 `internal/native/<platform>`（`windows` 或 `linux`）。
+- 共享设置布局、交互状态、图标规则与平台差异见 [`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。展示图标使用 `nsgo-icons-kubai`，剪贴板功能图标与 macOS 一样复用 `nsgo-iconify`（Tabler 与 Lets Icons）。
 - 请在目标平台上核对 Hover、Focus、Pressed、键盘导航、高 DPI 与浅色/深色状态，不能只看编译通过。
 
 ## 设置与本地化
@@ -137,7 +138,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 | NSGo 视图、窗口、打包 | `task check`、`nsgo test cmd/ecopaste`、`task build-dev` |
 | 设置、i18n、Changelog | `task verify`、`task changelog` |
 
-`task verify` 是标准提交门禁：双语 Changelog、`gofmt`、`go vet`、`go test`。CI 在 macOS 与 Windows 上运行相同检查，并追加 `nsgo check` 和开发构建。Windows 上 `task race` 需要可用的 C 工具链，不可用时跳过并在 PR 中说明。
+`task verify` 是标准提交门禁：双语 Changelog、`gofmt`、`go vet`、`go test`。CI 在 macOS、Windows 与 Linux（Ubuntu 24.04）上运行相同检查，并追加 `nsgo check` 和开发构建。Windows 与 Linux 上 `task race` 需要可用的 C 工具链，不可用时跳过并在 PR 中说明。
 
 格式化没有例外：`gofmt -l` 必须没有输出。
 
@@ -146,12 +147,12 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 自动化测试不能替代在目标平台真机上使用应用。根据改动覆盖相关子集：
 
 - 冷启动、热启动、退出与重启。
-- 全局快捷键唤起/隐藏、菜单栏（macOS）或托盘菜单（Windows）、登录启动。
+- 全局快捷键唤起/隐藏、菜单栏（macOS）或托盘菜单（Windows 与 Linux）、登录启动。
 - 文本、HTML、RTF、图片、文件复制与粘贴；重复复制去重；粘贴不产生采集回环。
 - 搜索（单字与长短语）、收藏、置顶、备注、分组、清理。
 - 空格预览、拖出、备注编辑、面板固定与失焦隐藏。
 - 自定义数据目录、备份导出与导入。
-- 平台权限：macOS 覆盖辅助功能权限（以及预览磁盘图片的完全磁盘访问权限）；Windows 无需权限弹窗。
+- 平台权限与限制：macOS 覆盖辅助功能权限（以及预览磁盘图片的完全磁盘访问权限）；Windows 无需权限弹窗；Linux 无需辅助功能权限，但需注意 Wayland 合成器会要求确认全局快捷键，以及 [`docs/platforms/linux.md`](./docs/platforms/linux.md) 中记录的 Wayland 前台应用识别与粘贴注入限制。
 - 浅色/深色、中文/英文、基本 VoiceOver（macOS）或讲述人（Windows）使用。
 
 在 PR 中写明你实际验证了什么、还有哪些没有验证。
@@ -179,23 +180,23 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## 发布流程（维护者）
 
-当前自动发布流水线构建并发布 macOS DMG 与 Windows x64/ARM64 安装包。
+当前自动发布流水线构建并发布 macOS DMG、Windows x64/ARM64 安装包，以及 Linux x64 安装包（`.deb`、Arch `.pkg.tar.gz`、带 `.zsync` 的 `.AppImage` 与 `install.sh`）。
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
 2. 更新两份 Changelog，补齐 PR 阶段暂缺的署名并核对每条变更的贡献者、PR 与 Commit 链接后，把 `Unreleased` 标题改为发布版本号与发布日期。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
-   - 构建 Apple Silicon 与 Intel 两个架构的 DMG，以及 Windows x64 与 ARM64 安装包；
-   - 合并并用 `NSGO_UPDATES_KEY` 签名 `nsgo-update.yaml` 与旧版 appcast，由两份 Changelog 生成发布说明并运行更新预检；
-   - 创建 GitHub Release，下载区只列出实际构建的平台与架构。
+   - 构建 Apple Silicon 与 Intel 两个架构的 DMG、Windows x64 与 ARM64 安装包，以及 Linux x64 的 DEB、Arch、AppImage 安装包与 `install.sh`；
+   - 合并并用 `NSGO_UPDATES_KEY` 签名 macOS、Windows 与 Linux 三端更新清单，由两份 Changelog 生成发布说明并运行更新预检；
+   - 创建 GitHub Release，下载区只列出实际构建的平台与架构（Windows 行标注 `Windows 10+`，Linux 行标注 `Linux`，仅 macOS 行附 Homebrew 徽标）。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
 
 `NSGO_UPDATES_KEY` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。
 
 ## PR 检查清单
 
-- [ ] 改动聚焦于一个功能或修复，并遵守受支持平台（macOS 与 Windows；Linux 仅壳子）以及原生 UI 的边界。
+- [ ] 改动聚焦于一个功能或修复，并遵守受支持平台（macOS、Windows 与 Linux x64；Linux 限制见 `docs/platforms/linux.md`）以及原生 UI 的边界。
 - [ ] `task verify` 通过；涉及并发、监听或数据库时补跑 `task race`。
 - [ ] 涉及视图、窗口或打包时，`task check` 与 `task build-dev` 通过。
 - [ ] 新增或修改的文案同时存在于 `zh-CN.json` 与 `en-US.json`。
@@ -206,6 +207,6 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## 许可证与第三方资源
 
-贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持受支持目标（macOS Apple Silicon/Intel 与 Windows x64/ARM64）且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
+贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持受支持目标（macOS Apple Silicon/Intel、Windows x64/ARM64 与 Linux x64）且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
 
 展示图标可使用 `nsgo-icons-kubai`，剪贴板功能图标使用 `nsgo-iconify`。CC-BY 图标集必须同步更新 `NOTICE`，新增署名需打包进应用内的 `THIRD_PARTY_NOTICES.txt`。

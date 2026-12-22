@@ -1,12 +1,12 @@
 # 25 · Windows 与 Linux 跨平台适配
 
-> 状态：进行中。长期分支 `feat/cross-platform-adaptation`，所有跨平台适配围绕同一个 PR 推进；合并前 macOS 行为保持不变。
-> 平台专属规则见 [`docs/platforms/windows.md`](../platforms/windows.md) 与 [`docs/platforms/linux.md`](../platforms/linux.md)。
+> 状态：跨平台适配已完成两阶段落地。Windows 适配已随 PR #1497 合并发布至 v2.1.0；Linux 在独立分支 `feat/linux-support` 的跟踪 PR #1521 内接入真实核心功能、打包与发布链路，并于 2026-12-22 通过发版前审计、具备发版条件（x64；X11 为完整基线，Wayland 支持与限制见 [`linux.md`](../platforms/linux.md)）。macOS 行为保持不变。
+> 平台专属规则见 [`docs/platforms/windows.md`](../platforms/windows.md) 与 [`docs/platforms/linux.md`](../platforms/linux.md)。本文第 6 节按日期保留当时的开发与验收记录，最新状态以平台规则与 [26-linux-development-environment.md](./26-linux-development-environment.md) 为准。
 
 ## 1. 范围与原则
 
 - **Windows 优先**：按垂直切片逐步实现实际核心功能，以 macOS 当前功能和行为为参考，但不复制 AppKit 实现。
-- **Linux 先做 UI 壳子**：与 Windows 共用同一套 NSGo 官方 UI 代码，先保证可构建、可显示、可交互的壳子，不接数据库、剪贴板、快捷键等实际功能。
+- **Linux 先做 UI 壳子（2026-12-16 初始策略）**：与 Windows 共用同一套 NSGo 官方 UI 代码，先保证可构建、可显示、可交互的壳子；后续已在 2026-12-21 起接入真实数据、剪贴板、系统集成与发布链路（见第 6 节决策记录、[`linux.md`](../platforms/linux.md) 与 26 号文档）。
 - **UI 统一**：Windows 与 Linux 共用 `internal/desktopui`，基于 NSGo `ui` 组件、`core` 状态与 `desktop` 窗口能力；不为两个平台分别维护 UI。macOS 的 AppKit 原生视图（`internal/ui` + `internal/native/macos`）继续保留，不受影响。
 - **复用优先**：共享业务与数据契约继续使用 `internal/presentation`、`internal/database`、`internal/settings`、`internal/storage`、`internal/backup`、`internal/clipboard`、`internal/sourceapp`、`internal/i18n` 等；平台差异只放在消费方定义的窄接口或平台叶子层。
 - **不预先抽象**：只有出现实际消费者（Windows 或共享 UI）时才提取接口，避免为“以后可能需要”建立大而全的平台接口。
@@ -24,8 +24,8 @@
 | 展示契约 | `internal/presentation` | `HistoryItem`/`HistoryRow`/`HistoryQuery`/`PreviewContent`/`SettingsValues`/`SettingsChange`/面板几何/选择分页规则 | **纯 Go，直接复用** |
 | 业务模块 | `internal/clipboard`、`internal/database`、`internal/settings`、`internal/storage`、`internal/backup`、`internal/sourceapp`、`internal/shortcut`、`internal/i18n`、`internal/logging` 等 | 采集/表示/去重/敏感检测、SQLite schema 与仓储、设置 patch/merge、资源路径、`.ecopastebak`、来源应用策略、文案与日志 | 基本可复用；`renameio/v2` 与 `storage.Mode` 是已知平台边界 |
 | macOS 原生叶子层 | `internal/native/macos` | NSPasteboard、AX/FDA/TCC、CGEvent 粘贴、NSPanel/设置控件、通知、文件面板、应用枚举与图标、备份导入导出对话框 | 全部 darwin-only，不移植到其他平台；新平台按相同职责重写 |
-| 更新 | `internal/update` | 检查更新与 Sparkle/appcast 集成 | 依赖 macOS 通知与更新服务，后续 Windows 单独处理 |
-| 粘贴注入 | `internal/keystroke` | darwin-only `SendPaste` | 需要 Windows 实现（如 SendInput），Linux 暂不实现 |
+| 更新 | `internal/update` | NSGo v0.7.0 内置签名更新器（三端共用发布清单与 appcast；原 macOS Sparkle 集成已取代） | 平台无关；更新检查入口由各平台薄封装调用 NSGo 更新器 |
+| 粘贴注入 | `internal/keystroke` | darwin-only `SendPaste` | 各平台分别实现：macOS CGEvent、Windows SendInput、Linux X11 XTEST（Wayland 降级为复制，见 `linux.md`） |
 
 ### 2.2 macOS 平台耦合点（适配前）
 
@@ -53,8 +53,8 @@
 cmd/ecopaste/
   main_darwin.go        # macOS 现有入口（AppKit 组件）
   main_desktop.go       # Windows/Linux 共用入口，启动 internal/desktopapp
-  nsgo.yaml             # 平台构建配置（macOS 现有；Windows/Linux 目标逐步接入）
-internal/desktopui/     # Windows + Linux 共用的 NSGo 官方 UI（双窗口视图）
+  nsgo.yaml             # 平台构建配置（macOS、Windows、Linux 均已接入）
+internal/desktopui/     # Windows + Linux 共用的 NSGo 官方 UI（Windows 双窗口 / Linux 单窗口面板）
   models.go             # 消费方窄接口（HistoryModel / SettingsModel / Model）
   history.go            # 历史状态层：列表/搜索/筛选/收藏/预览/复制粘贴/删除/清空
   icons.go              # Kubai 展示图标、颜色映射、设置 tab 与筛选定义
@@ -69,19 +69,19 @@ internal/desktopapp/    # Windows/Linux 共用装配与平台实现注入
   run.go                # nsgo.Run 启动、双窗口创建与切换、主题/语言应用
   shell.go              # 托盘/全局快捷键到面板与设置窗口的路由
   settings.go           # 设置路径映射、设置值读取与持久化
-  windows.go / linux.go # 平台服务组装（Windows 接设置与历史数据库，Linux 空壳占位）
+  windows.go / linux.go # 平台服务组装（Windows 与 Linux 均注入真实设置、数据库、剪贴板与系统服务）
   windows_icons.go      # Windows 来源应用图标缓存（按 exe 路径提取并写入 AppIconStore）
 internal/native/windows/ # Windows 原生叶子层（同步剪贴板、粘贴注入、前台应用与图标提取）
-internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
+internal/native/linux/   # Linux 原生叶子层（X11 剪贴板/富文本/XTEST/EWMH 与 Wayland data-control 协议桥接）
 ``
 
 ### 3.2 UI 复用约束
 
 - `internal/desktopui` 只依赖 NSGo `ui`/`core`/`desktop`、`internal/i18n`、`internal/presentation` 和自身定义的窄接口；不导入 `internal/native/macos`、`internal/ui`、AppKit 类型或平台专属包。
 - 两个平台使用同一套 NSGo 官方 UI 组件（`ui.View`/`ui.Button`/`ui.Input`/`ui.List`/`ui.Tabs` 等，按实际 API 使用），不各自绘制或维护分叉组件。
-- 展示数据统一走 `internal/presentation` 契约；平台入口只负责把真实的数据库/剪贴板/设置服务或 Linux 占位模型注入。
-- Linux 壳子展示与 Windows 相同的导航、历史与设置布局，但模型返回空数据并禁用写操作；不连接数据库、不监听剪贴板、不注册全局快捷键。
-- 功能完成后逐步把 Windows 真实行为接入共享 UI；macOS 的 `internal/ui` 与 `internal/native/macos` 保持不变。
+- 展示数据统一走 `internal/presentation` 契约；平台入口把真实的数据库/剪贴板/设置服务注入，平台差异通过窄接口或 `internal/native/<platform>` 提供。
+- Windows 与 Linux 共用同一套布局与导航，均接入真实数据、剪贴板、系统集成与发布链路；Linux 的平台限制（如 Wayland 无法识别前台应用与桌面级粘贴注入）见 [`linux.md`](../platforms/linux.md)。
+- macOS 的 `internal/ui` 与 `internal/native/macos` 保持不变。
 
 ### 3.3 为何不直接复用 `internal/ui`
 
@@ -100,7 +100,7 @@ internal/native/linux/   # Linux 原生叶子层（后续需要时添加）
 | 4 | Windows 剪贴板管线 | **已实现（2026-12-21）**：`internal/native/windows` 同步剪贴板读写（文本/HTML/RTF/DIB→PNG/文件）、`ForegroundApp` 来源应用、`desktopapp` 轮询监听与自动入库已接入；共享剪贴板面板支持“复制 / 复制为纯文本 / 粘贴”动作（写回经 `Service.WriteItem` 与自写抑制）、收藏/置顶切换、删除（受收藏/置顶保护，按设置弹确认框；图片同步清理资源）与清空历史（确认框提供保留收藏置顶/清除全部/取消，经 `clipboard.Service.Clear` 删除并清理图片文件）。`SendPaste` 使用 `SendInput` 注入 Ctrl+V，已完成一次性文本框真机验证；粘贴动作隐藏剪贴板面板后由 `SendInput` 粘贴；面板失焦隐藏经共享 `desktopui` 生命周期回调 + 宿主 `panel.Hide()` 接入并支持置顶，托盘菜单支持暂停/恢复采集，完整应用内交互与真机失焦隐藏仍待真机验收 | 剪贴板单测 + Windows 真机复制/粘贴验收 |
 | 5 | Windows 系统能力 | **已实现（2026-12-21）**：已接入 NSGo 托盘（左键切换面板、菜单打开剪贴板/暂停恢复采集/设置/检查更新/版本/重启/退出、显示托盘图标开关动态生效）、app scope 启动与全局快捷键（Alt+C 切换面板、Alt+X 显示设置窗口）、复制后隐藏面板（`content.copyThenHideWindow`）与开机自启（`internal/autostart` 共享服务 + NSGo `SetLaunchAtLogin`/`LaunchAtLogin`）；设置窗口关闭拦截为隐藏回托盘；分组管理已落地（`presentation.GroupNameMaxChars`/`NormalizeGroupName` 共享校验、`HistoryModel` 扩展分组 CRUD 与移动、`windowsHistory` 落库、分组胶囊栏含溢出菜单、分组新建/重命名 Popover 与删除确认、历史行右键菜单与移动到分组子菜单、`CompactOff` 修正菜单/对话框形态）；设置页快捷键录制与动态重绑已落地（通用页 Keyboard Shortcuts 分组、录制/清除/重复校验、保存后即时重绑且录制期间暂停旧热键）；备份导出导入、单实例唤起/系统打开备份文件导入与数据目录更改/恢复默认已落地（见 2026-12-17 决策记录）；后续继续更新与发布链路等 | Windows 真机手工验收 |
 | 6 | Windows 更新与发布 | **已完成实现并接入发布（2026-12-21）**：更新检查、`nsgo.yaml` Windows 目标、双架构安装包与 CI；真机安装/卸载/自动更新验收随发布环境进行 | `nsgo check/build`、安装包安装/卸载/自启验收 |
-| 7 | Linux 收尾 | 共用 UI 跟随 Windows 功能演进；后续再立项 Linux 核心功能 | `nsgo check -target linux_x64`、Linux 桌面手工验收 |
+| 7 | Linux 接入与收尾 | **已完成并具备发版条件（2026-12-22 发版前审计通过，PR #1521）**：在共用 UI 基础上接入真实数据、设置、剪贴板（X11 与 Wayland data-control / Xwayland 桥）、系统集成、备份、更新与打包发布链路；仅构建 x64，Wayland 限制见 [`linux.md`](../platforms/linux.md) | `task verify`/`task check`/`task build`、Linux 桌面手工验收（含 X11 与 Wayland 矩阵） |
 
 ## 5. 构建与检查基线
 

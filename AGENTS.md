@@ -9,8 +9,8 @@
 
 EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
-- 当前支持平台：**macOS（Apple Silicon 与 Intel）** 与 **Windows（x64 与 ARM64）**，平台规则分别见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 与 [`docs/platforms/windows.md`](./docs/platforms/windows.md)。
-- Linux 正在独立分支 `feat/linux-support` 的跟踪 PR 内适配：当前为与 Windows 共用 NSGo UI 的壳子阶段，逐步接入核心功能；平台规则见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)，开发与验收环境见 [`docs/nsgo-migration/26-linux-development-environment.md`](./docs/nsgo-migration/26-linux-development-environment.md)。
+- 当前支持平台：**macOS（Apple Silicon 与 Intel）**、**Windows（x64 与 ARM64）** 与 **Linux（x64）**，平台规则分别见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)、[`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。
+- Linux 已接入真实核心功能、打包与发布链路，并于 2026-12-22 通过发版前审计、具备正式发版条件；当前在独立分支 `feat/linux-support` 的跟踪 PR 内收尾。Linux 以 X11 为完整验收基线，Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)，开发与验收环境见 [`docs/nsgo-migration/26-linux-development-environment.md`](./docs/nsgo-migration/26-linux-development-environment.md)。
 - 仓库不保留旧栈源码；参考旧实现查 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为只作参考，不构成兼容要求；2.0.0 仅对已发布 1.x 做一次性导入（见 §5）。
 - 按垂直切片推进，一次只做一个模块或一项独立功能，不做一次性大重写。
@@ -86,8 +86,10 @@ fix(history): preserve updated_at on metadata updates
 docs/platforms/              # 各平台专属规则
 docs/nsgo-migration/         # 迁移分析、计划与验收文档
 cmd/ecopaste/                # 入口与 wiring
-internal/app/                # 应用编排、窗口生命周期、服务组装
-internal/ui/                 # UI 状态、视图绑定与事件转发
+internal/app/                # macOS 应用编排、窗口生命周期、服务组装
+internal/ui/                 # macOS AppKit 视图、UI 状态与事件转发
+internal/desktopapp/         # Windows/Linux 共享桌面装配：生命周期、服务与窗口路由
+internal/desktopui/          # Windows/Linux 共享 NSGo UI 视图
 internal/presentation/       # 跨层共享的纯数据契约与展示规则
 internal/clipboard/          # 采集、表示选取、写回、去重、敏感内容
 internal/database/           # SQLite、migration、仓储
@@ -103,7 +105,7 @@ internal/sourceapp/          # 来源应用识别与策略
 internal/i18n/               # 文案目录
 internal/logging/            # 日志、脱敏与保留
 internal/boundedcache/       # 有界缓存
-internal/native/<platform>/  # 平台原生桥接，叶子层
+internal/native/<platform>/  # 平台原生桥接（macos / windows / linux），叶子层
 ```
 
 - 依赖方向必须单向：`cmd` → `app` → 业务模块；`native` 是叶子层，不读数据库、不写设置、不依赖 UI。
@@ -134,7 +136,7 @@ internal/native/<platform>/  # 平台原生桥接，叶子层
 ### 3.1 平台规则索引
 
 - 平台专属规则统一放在 [`docs/platforms/`](./docs/platforms/)；索引、平台状态与新增流程见 [`docs/platforms/README.md`](./docs/platforms/README.md)。
-- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）与 Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)）；Linux 正在适配中（[`docs/platforms/linux.md`](./docs/platforms/linux.md)）。
+- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）、Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)）与 Linux（[`docs/platforms/linux.md`](./docs/platforms/linux.md)；x64，X11 为完整基线，Wayland 支持与限制见平台规则）。
 - 修改平台代码、UI、原生 API、构建、打包或验收前，必须完整阅读对应平台规则。
 
 ### 3.2 原生优先（全局原则）
@@ -242,14 +244,14 @@ go test ./...
 go test -race ./...
 ```
 
-平台构建、窗口、打包检查按平台规则执行；macOS 见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“构建与验证”章节。
+平台构建、窗口、打包检查按平台规则执行；macOS、Windows 与 Linux 分别见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)、[`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md) 的“构建、测试与手工验收”或“构建与验证”章节。
 
 旧栈不参与自动检查；不要为了跑旧检查而恢复旧前端或 Tauri 工程。跨平台任务定义在 `Taskfile.yml`（Task / go-task v3.55.0），`task --list` 查看全部任务；提交前可运行 `task verify`（changelog + fmt + vet + test）。
 
 ### 6.2 手工验收
 
-- 自动检查不能替代目标平台真机验收；各平台验收清单由平台规则维护。
-- 当前 macOS 清单见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“手工验收”章节。
+- 自动检查不能替代目标平台真机验收；各平台验收清单由平台规则维护，入口见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)、[`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md) 的“手工验收”章节。
+- Linux 的 X11/Wayland 支持矩阵与已知限制以 `docs/platforms/linux.md` 为准；不得以交叉编译通过代替 Linux 桌面手工验收。
 
 ### 6.3 完成定义
 
@@ -327,9 +329,9 @@ task changelog
 
 - 发布说明由 `scripts/release-notes.sh` 生成，不手写、不另建发布说明文件。
 - GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。
-- 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，macOS 行固定标注 `macOS 13+`；每行只列实际构建出的安装包，同一 OS 的多个架构在同一行用 `<br>` 并列，并追加链接到 Homebrew tap（`https://github.com/ayangweb/Homebrew-EcoPaste`）的安装徽标；不虚构未构建的架构。
+- 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，macOS 行固定标注 `macOS 13+` 并追加链接到 Homebrew tap（`https://github.com/ayangweb/Homebrew-EcoPaste`）的安装徽标，Windows 行标注 `Windows 10+`，Linux 行标注 `Linux`；每行只列实际构建出的安装包，同一 OS 的多个架构在同一行用 `<br>` 并列，不虚构未构建的架构。
 - 安装包 badge 必须链接到 `https://github.com/<repo>/releases/download/v<version>/<asset>`；不得虚构不存在的安装包、架构或下载链接。
-- 平台更新清单（如 macOS appcast）使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为平台构建的更新说明输入；具体接入见平台规则。
+- 平台更新清单（如 macOS/Windows/Linux appcast）使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为平台构建的更新说明输入；具体接入见平台规则。
 - 发布工作流在打 tag 后调用脚本；脚本会拒绝仍处于 `[Unreleased]` 状态的版本，必须先把标题改为发布版本号与日期；本地可用 `--allow-unreleased` 生成预览。
 
 ## 10. 通用协作

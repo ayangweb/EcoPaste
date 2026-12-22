@@ -11,10 +11,7 @@
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="macOS" src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" /></a>
     <!-- Simple Icons no longer ships the Windows logo, so the white SVG is embedded as a custom logo. -->
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg==" /></a>
-    <!--
-    Enable this badge when Linux is supported:
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" /></a>
-    -->
   </div>
 
   <p>
@@ -26,7 +23,7 @@
 
 ## About
 
-EcoPaste lives in the menu bar on macOS and the system tray on Windows, and remembers what you copy — text, images, files and folders. Press `Alt+C` (`⌥C` on macOS), search, preview with Space, and paste back with Return. Everything stays on your computer in local storage: no account, no sync and no telemetry.
+EcoPaste lives in the menu bar on macOS and the system tray on Windows and Linux, and remembers what you copy — text, images, files and folders. Press `Alt+C` (`⌥C` on macOS), search, preview with Space, and paste back with Return. Everything stays on your computer in local storage: no account, no sync and no telemetry.
 
 | macOS | Windows | Linux |
 | :---: | :---: | :---: |
@@ -34,18 +31,18 @@ EcoPaste lives in the menu bar on macOS and the system tray on Windows, and reme
 
 ## Features
 
-- **Capture** — plain and rich text, images, files and folders from any app; duplicate copies collapse into one entry, and capture can be paused from the menu bar (macOS) or tray menu (Windows).
+- **Capture** — plain and rich text, images, files and folders from apps; duplicate copies collapse into one entry, and capture can be paused from the menu bar (macOS) or tray menu (Windows and Linux). On Linux Wayland, background capture depends on the compositor (see the Linux install notes below).
 - **Find** — full-text search for Chinese words and short queries, built-in categories, custom groups, favorites, pins and notes.
-- **Reuse** — Return pastes into the frontmost app, `⌘1`–`⌘0` on macOS or `Ctrl+1`–`Ctrl+0` on Windows paste one of the first ten entries, and you can copy entries, copy them as plain text, drag text, images or files out to other apps, reveal them in Finder (macOS) or File Explorer (Windows), or save images to disk.
+- **Reuse** — Return pastes into the frontmost app, and `⌘1`–`⌘0` on macOS or `Ctrl+1`–`Ctrl+0` on Windows and Linux paste one of the first ten entries. You can copy entries, copy them as plain text, drag text, images or files out to other apps, reveal them in Finder (macOS) or File Explorer (Windows) or open them in the Linux file manager, or save images to disk. On Linux Wayland, Return or double-click copies the entry and hides the panel instead of pasting.
 - **Preview** — Space opens a native preview popover for rich text, images and files while arrow keys keep navigating.
-- **Privacy** — private keys, tokens and passwords can be skipped or masked; per-app rules can block capture, copy as plain text, paste as plain text, skip sensitive content, or disable the panel shortcut; macOS password managers are blocked by default.
+- **Privacy** — private keys, tokens and passwords can be skipped or masked; per-app rules can block capture, copy as plain text, paste as plain text, skip sensitive content, or disable the panel shortcut; macOS password managers are blocked by default. On Linux Wayland, the foreground app cannot be identified, so source app rules only apply where it can be identified.
 - **Cleanup** — old entries are removed by age, count or storage limit, always protecting favorites and pinned entries.
 - **Settings** — theme, language, list density, copy and paste sound effects, custom data folder, launch at login, global shortcuts and built-in signed updates.
 - **Backup** — `.ecopastebak` backups as plain ZIP or password-protected archives, restored by merge or overwrite.
 
 ## Install
 
-EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel) and Windows 10/11 (x64 and ARM64). Linux is not supported yet.
+EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel), Windows 10/11 (x64 and ARM64), and Linux x64.
 
 **macOS**
 
@@ -72,34 +69,53 @@ Windows does not require Accessibility permission.
 
 The Windows installer is not code-signed yet. If Microsoft Defender SmartScreen warns when you open it, choose **More info → Run anyway**.
 
-Upgrading from EcoPaste 1.x on macOS or Windows? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
+**Linux**
+
+1. Download the x64 package for your distribution from [Releases](https://github.com/ayangweb/EcoPaste/releases): `.deb` for Debian/Ubuntu, the Arch `.pkg.tar.gz`, or the `.AppImage`. The native packages install to `/opt/ecopaste` with an `/usr/bin/ecopaste` link and an app-menu entry.
+2. Launch EcoPaste — it stays in the system tray, which requires a StatusNotifier host.
+3. On Wayland, the system compositor may ask you to confirm the global shortcuts (`Alt+C` and `Alt+X`) when they are first registered.
+
+Or install from a shell on Debian/Ubuntu or Arch x64 (requires `curl` and root or `sudo`):
+
+```bash
+curl -fsSL https://github.com/ayangweb/EcoPaste/releases/latest/download/install.sh | sh
+```
+
+Linux builds require GTK 4.14 or later as well as the X11 libraries `libx11`, `libxfixes` and `libxtst` (the native packages declare these dependencies). The AppImage requires FUSE (on Ubuntu 24.04+ install `libfuse2t64`), or you can run it with `--appimage-extract-and-run`. On Wayland, install the optional `libgtk4-layer-shell0` (Debian/Ubuntu 25.04+) or `gtk4-layer-shell` (Arch) to dock the panel at the top of the main screen; without it, or on GNOME without layer-shell support, the panel opens as a normal centered window. Linux does not require Accessibility permission.
+
+On X11, clipboard capture (including rich text), paste injection, foreground-app detection and global shortcuts work as on the other platforms. On Wayland:
+
+- Background capture uses the compositor's data-control protocol when available (`ext-data-control` or `wlr-data-control`, for example on Sway and KDE KWin). GNOME Mutter does not provide it, so EcoPaste falls back to the Xwayland clipboard bridge when Xwayland and `DISPLAY`/`XAUTHORITY` are available; without either, copies made in other apps are not recorded and rich text is written as plain text.
+- The foreground app cannot be identified, so source app rules only apply where the app can be identified, and desktop-level paste injection is unavailable: Return or double-click copies the entry and hides the panel.
+
+Upgrading from EcoPaste 1.x? History (including groups), settings and app exclusions are imported automatically on first launch. Old `.ecopastebak` backups and saved window state are not imported.
 
 ## Default shortcuts
 
-| Action | macOS | Windows |
-| --- | --- | --- |
-| Open or hide the clipboard panel | `⌥C` | `Alt+C` |
-| Open settings | `⌥X` | `Alt+X` |
-| Move through history | `↑` / `↓`, Page Up/Down, Home/End | `↑` / `↓`, Page Up/Down, Home/End |
-| Paste the selected entry | Return / `⌘V` | Enter / `Ctrl+V` |
-| Paste one of the first ten visible entries | `⌘1`–`⌘0` | `Ctrl+1`–`Ctrl+0` |
-| Preview the selected entry | Space | Space |
-| Copy / copy as plain text | `⌘C` / `⌥⌘C` | `Ctrl+C` / `Ctrl+Alt+C` |
-| Open link or mail address, or reveal in Finder / File Explorer | `⌘O` | `Ctrl+O` |
-| Favorite / pin | `⌘D` / `⌘T` | `Ctrl+D` / `Ctrl+T` |
-| Edit note | `⌘M` | `Ctrl+M` |
-| Create a group | `⌘N` | `Ctrl+N` |
-| Pin the panel | `⌘P` | `Ctrl+P` |
-| Focus search | `⌘F` | `Ctrl+F` |
-| Shortcut reference | `⌘K` | `Ctrl+K` |
-| Delete the selected entry | `⌫` | `Delete` |
-| Close the panel or preview | Esc | Esc |
+| Action | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Open or hide the clipboard panel | `⌥C` | `Alt+C` | `Alt+C` |
+| Open settings | `⌥X` | `Alt+X` | `Alt+X` |
+| Move through history | `↑` / `↓`, Page Up/Down, Home/End | `↑` / `↓`, Page Up/Down, Home/End | `↑` / `↓`, Page Up/Down, Home/End |
+| Paste the selected entry | Return / `⌘V` | Enter / `Ctrl+V` | Enter / `Ctrl+V` |
+| Paste one of the first ten visible entries | `⌘1`–`⌘0` | `Ctrl+1`–`Ctrl+0` | `Ctrl+1`–`Ctrl+0` |
+| Preview the selected entry | Space | Space | Space |
+| Copy / copy as plain text | `⌘C` / `⌥⌘C` | `Ctrl+C` / `Ctrl+Alt+C` | `Ctrl+C` / `Ctrl+Alt+C` |
+| Open link or mail address, or reveal in Finder / File Explorer / file manager | `⌘O` | `Ctrl+O` | `Ctrl+O` |
+| Favorite / pin | `⌘D` / `⌘T` | `Ctrl+D` / `Ctrl+T` | `Ctrl+D` / `Ctrl+T` |
+| Edit note | `⌘M` | `Ctrl+M` | `Ctrl+M` |
+| Create a group | `⌘N` | `Ctrl+N` | `Ctrl+N` |
+| Pin the panel | `⌘P` | `Ctrl+P` | `Ctrl+P` |
+| Focus search | `⌘F` | `Ctrl+F` | `Ctrl+F` |
+| Shortcut reference | `⌘K` | `Ctrl+K` | `Ctrl+K` |
+| Delete the selected entry | `⌫` | `Delete` | `Delete` |
+| Close the panel or preview | Esc | Esc | Esc |
 
-Both global shortcuts can be re-recorded in Settings.
+Both global shortcuts can be re-recorded in Settings. On Linux Wayland, the compositor may show a confirmation dialog when shortcuts are changed, and paste actions (Enter or Ctrl+V, or double-click) copy the entry and hide the panel instead of injecting a paste.
 
 ## Data on disk
 
-The data folder uses the same layout on both platforms:
+The data folder uses the same layout on all platforms:
 
 ```text
 db/                # SQLite database
@@ -110,7 +126,7 @@ state/             # Panel and window state
 logs/              # Logs
 ```
 
-On macOS it lives under `~/Library/Application Support/com.ayangweb.eco-paste/`; on Windows it lives under `%LocalAppData%\com.ayangweb.eco-paste\`. Release builds use `prod/` and development builds use `dev/` on both platforms.
+On macOS it lives under `~/Library/Application Support/com.ayangweb.eco-paste/`; on Windows under `%LocalAppData%\com.ayangweb.eco-paste\`; on Linux under `$XDG_DATA_HOME/com.ayangweb.eco-paste/` (default `~/.local/share/com.ayangweb.eco-paste/`). Release builds use `prod/` and development builds use `dev/` on all three platforms.
 
 You can move the data folder in Settings → Data.
 

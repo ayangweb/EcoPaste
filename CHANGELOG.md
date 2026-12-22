@@ -14,7 +14,7 @@
 
 ### ⚠️ Upgrade Notice
 
-* Linux builds are available as DEB, Arch package and AppImage. On Wayland, background clipboard capture uses the data-control protocol when the compositor provides it, and GNOME without data-control falls back to the Xwayland clipboard bridge (requires Xwayland and XAUTHORITY); without either, new copies made in other apps are not recorded and rich text is written as plain text. Wayland also cannot identify the foreground app or inject paste keystrokes, so source app rules apply only where the app can be identified and Return or double-click copies the entry and hides the panel.
+* Linux builds are available for x64 as DEB, Arch package and AppImage (the AppImage requires FUSE, or run it with `--appimage-extract-and-run`). On Wayland, global shortcuts are registered through the XDG GlobalShortcuts portal, which may ask for confirmation the first time they are set or changed, and installing the optional GTK 4 layer-shell package (`libgtk4-layer-shell0` on Debian/Ubuntu, `gtk4-layer-shell` on Arch) docks the panel at the top of the main screen. Background clipboard capture uses the data-control protocol when the compositor provides it, and GNOME without data-control falls back to the Xwayland clipboard bridge (requires Xwayland and XAUTHORITY); without either, new copies made in other apps are not recorded and rich text is written as plain text. Wayland also cannot identify the foreground app or inject paste keystrokes, so source app rules apply only where the app can be identified and Return or double-click copies the entry and hides the panel.
 
 ## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
 

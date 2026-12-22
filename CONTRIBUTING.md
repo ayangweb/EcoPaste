@@ -6,13 +6,13 @@ Thanks for taking the time to improve EcoPaste. It is a native clipboard manager
 
 ## Scope
 
-- **macOS and Windows**: macOS 13 Ventura or later (Apple Silicon and Intel) and Windows 10/11 (x64 and ARM64). Linux currently provides only the shared NSGo UI shell, without real features. Keep changes within these platform boundaries.
+- **macOS, Windows and Linux**: macOS 13 Ventura or later (Apple Silicon and Intel), Windows 10/11 (x64 and ARM64), and Linux x64 (`.deb`, Arch `.pkg.tar.gz`, `.AppImage`). X11 is the complete Linux baseline; Wayland capability and limitations are documented in [`docs/platforms/linux.md`](./docs/platforms/linux.md). Keep changes within these platform boundaries.
 - **Native UI only**: AppKit controls on macOS; NSGo's official `ui`/`desktop` components for the shared Windows/Linux UI. Do not introduce WebViews, React, CSS-based UI, or third-party cross-platform widget layers, and do not copy AppKit views into the shared UI.
 - **One complete unit per change**: ship a complete, testable capability instead of a partially wired feature.
 
 ## Prerequisites
 
-- macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), or Windows 10/11 (x64 or ARM64).
+- macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), Windows 10/11 (x64 or ARM64), or a Linux x64 desktop with GTK 4.14+ and the X11 libraries `libx11`, `libxfixes` and `libxtst` (Ubuntu 24.04 CI installs `libgtk-4-1 libx11-6 libxfixes3 libxtst6`).
 - Go matching `go.mod` — currently **1.27.5 or newer**.
 - NSGo CLI pinned to the same version as `go.mod` — currently **v0.7.0**.
 - Task (go-task) — currently **v3.55.0**.
@@ -34,7 +34,7 @@ task build-dev   # build the development app under build/dev/
 
 Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` installation is required and the same commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` (for example package size reporting) still need macOS tooling and the NSGo CLI. If `task` is not found after `go install`, add the Go bin directory (`go env GOPATH` + `/bin`) to `PATH`; Homebrew (`brew install go-task`) and winget (`winget install Task.Task`) are alternatives.
 
-A development run uses app ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev` on macOS or `%LocalAppData%\com.ayangweb.eco-paste\dev` on Windows. On macOS it refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
+A development run uses app ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev` on macOS, `%LocalAppData%\com.ayangweb.eco-paste\dev` on Windows, or `$XDG_DATA_HOME/com.ayangweb.eco-paste/dev` (default `~/.local/share/com.ayangweb.eco-paste/dev`) on Linux. On macOS it refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
 
 `task build` builds the release identity. Keep it for release verification; daily work belongs on `task dev` or `task build-dev`.
 
@@ -50,6 +50,7 @@ A development run uses app ID `com.ayangweb.eco-paste.dev` and writes only to `~
 | `internal/presentation/` | Pure data contracts shared by all platforms |
 | `internal/native/macos/` | AppKit/CoreGraphics bridge — a leaf layer |
 | `internal/native/windows/` | Win32 clipboard, paste injection and icon bridge — a leaf layer |
+| `internal/native/linux/` | X11 clipboard, rich text and XTEST bridge, plus Wayland data-control and XDG portal integration — a leaf layer |
 | `internal/clipboard/` | Watcher, representation choice, write-back, deduplication, sensitive content |
 | `internal/database/` | SQLite schema initialization, validation and repositories |
 | `internal/settings/` | Settings model, patch merging, persistence |
@@ -97,8 +98,8 @@ Dependency direction is one-way: `cmd` → `app`/`desktopapp` → domain modules
 ### Windows and Linux (shared NSGo UI)
 
 - Use NSGo's official `ui` and `desktop` components in `internal/desktopui`; do not copy AppKit views into the shared UI or add a third-party widget layer.
-- Keep the shared UI platform-neutral: platform services are injected through the narrow interfaces in `internal/desktopui/models.go`; Windows-specific behavior lives in `internal/desktopapp` or `internal/native/windows`.
-- Follow [`docs/platforms/windows.md`](./docs/platforms/windows.md) for the shared settings layout, interaction states and icon rules. Display icons use `nsgo-icons-kubai`; clipboard functional icons reuse `nsgo-iconify` (Tabler and Lets Icons) the same way as macOS.
+- Keep the shared UI platform-neutral: platform services are injected through the narrow interfaces in `internal/desktopui/models.go`; platform-specific behavior lives in each platform's `internal/desktopapp` implementation or `internal/native/<platform>` (`windows` or `linux`).
+- Follow [`docs/platforms/windows.md`](./docs/platforms/windows.md) and [`docs/platforms/linux.md`](./docs/platforms/linux.md) for the shared settings layout, interaction states, icon rules and platform-specific expectations. Display icons use `nsgo-icons-kubai`; clipboard functional icons reuse `nsgo-iconify` (Tabler and Lets Icons) the same way as macOS.
 - Verify hover, focus, pressed, keyboard navigation, high-DPI and light/dark states on the target platform, not only via compilation.
 
 ## Settings and localization
@@ -137,7 +138,7 @@ Run the checks that match your change before asking for review.
 | NSGo views, windows, packaging | `task check`, `nsgo test cmd/ecopaste`, `task build-dev` |
 | Settings, i18n, Changelog | `task verify`, `task changelog` |
 
-`task verify` is the standard pre-commit gate: bilingual Changelog, `gofmt`, `go vet`, `go test`. CI runs the same checks on macOS and Windows, plus `nsgo check` and a development build. On Windows, `task race` requires a working C toolchain; skip it when unavailable and say so in the pull request.
+`task verify` is the standard pre-commit gate: bilingual Changelog, `gofmt`, `go vet`, `go test`. CI runs the same checks on macOS, Windows and Linux (Ubuntu 24.04), plus `nsgo check` and a development build. On Windows and Linux, `task race` requires a working C toolchain; skip it when unavailable and say so in the pull request.
 
 Formatting is not negotiable — `gofmt -l` must print nothing.
 
@@ -146,12 +147,12 @@ Formatting is not negotiable — `gofmt -l` must print nothing.
 Automated tests do not replace using the app on real hardware for the affected platform. Depending on your change, cover the relevant subset:
 
 - Cold start, hot start, quit and relaunch.
-- Global shortcut show/hide, menu bar (macOS) or tray menu (Windows), login item.
+- Global shortcut show/hide, menu bar (macOS) or tray menu (Windows and Linux), login item.
 - Copy and paste of text, HTML, RTF, images and files; duplicate copies dedupe; pasting creates no capture loop.
 - Search (single characters and long phrases), favorites, pins, notes, groups, cleanup.
 - Space preview, drag-out, note editing, panel pinning and hide-on-blur.
 - Custom data directory and backup export and import.
-- Platform permissions: Accessibility (and Full Disk Access for disk image previews) on macOS; no permission prompt on Windows.
+- Platform permissions and limits: Accessibility (and Full Disk Access for disk image previews) on macOS; no permission prompt on Windows; no Accessibility permission on Linux, with Wayland compositor confirmation for global shortcuts and the Wayland foreground-app and paste-injection limits documented in [`docs/platforms/linux.md`](./docs/platforms/linux.md).
 - Light/dark appearance, Chinese/English, basic VoiceOver (macOS) or Narrator (Windows).
 
 State what you actually verified, and what you did not, in the pull request.
@@ -179,23 +180,23 @@ State what you actually verified, and what you did not, in the pull request.
 
 ## Release process (maintainers)
 
-The automated release workflow builds and publishes macOS DMGs and Windows x64 and ARM64 setup installers.
+The automated release workflow builds and publishes macOS DMGs, Windows x64 and ARM64 setup installers, and Linux x64 packages (`.deb`, Arch `.pkg.tar.gz`, `.AppImage` with `.zsync` and `install.sh`).
 
 1. Set `version` and `build_number` together in `cmd/ecopaste/nsgo.yaml`.
 2. Update both Changelogs: fill in any attribution omitted during PR work and verify every entry's contributor, PR and commit links, then rename the `Unreleased` heading to the release version and date.
 3. Run `task verify`.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
-   - builds Apple Silicon and Intel DMGs plus the Windows x64 and ARM64 setup installers,
-   - merges and signs `nsgo-update.yaml` and the legacy appcasts with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
-   - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built.
+   - builds Apple Silicon and Intel DMGs, Windows x64 and ARM64 setup installers, and Linux x64 DEB, Arch and AppImage packages plus `install.sh`,
+   - merges and signs the macOS, Windows and Linux update manifests with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
+   - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built (`Windows 10+` and `Linux` labels, Homebrew badge on the macOS row).
 5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
 
 `NSGO_UPDATES_KEY` exists only as a GitHub Actions secret. Never print it, commit it or paste it into an issue.
 
 ## Pull request checklist
 
-- [ ] The change is scoped to one feature or fix and respects the supported-platform (macOS and Windows; Linux shell only) and native-UI boundaries.
+- [ ] The change is scoped to one feature or fix and respects the supported-platform (macOS, Windows and Linux x64; Linux limits in `docs/platforms/linux.md`) and native-UI boundaries.
 - [ ] `task verify` passes; `task race` added for concurrency, watcher or database changes.
 - [ ] `task check` and `task build-dev` pass for view, window or packaging changes.
 - [ ] New or changed strings exist in both `zh-CN.json` and `en-US.json`.
@@ -206,6 +207,6 @@ The automated release workflow builds and publishes macOS DMGs and Windows x64 a
 
 ## License and third-party assets
 
-Contributions are accepted under the [Apache License 2.0](./LICENSE). New dependencies must be license-compatible, support the supported targets (macOS Apple Silicon/Intel and Windows x64/ARM64) without requiring CGO, and be pinned to an exact version. Evaluate maintenance activity, security record and bundled size before adding one, and record the reason in the pull request.
+Contributions are accepted under the [Apache License 2.0](./LICENSE). New dependencies must be license-compatible, support the supported targets (macOS Apple Silicon/Intel, Windows x64/ARM64 and Linux x64) without requiring CGO, and be pinned to an exact version. Evaluate maintenance activity, security record and bundled size before adding one, and record the reason in the pull request.
 
 Display icons may come from `nsgo-icons-kubai`; functional clipboard icons come from `nsgo-iconify`. CC-BY icon sets require updating `NOTICE`, and any new attribution must be packaged into `THIRD_PARTY_NOTICES.txt` in the built app.
