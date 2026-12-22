@@ -30,7 +30,7 @@ EcoPaste 常驻 macOS 菜单栏和 Windows 系统托盘，记住你复制过的�
 
 | macOS | Windows |
 | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-zh-CN-light.png" /><img src="./docs/assets/readme/panel-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（macOS）" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-zh-CN-light.png" /><img src="./docs/assets/readme/panel-windows-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（Windows）" /></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-macos-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-macos-zh-CN-light.png" /><img src="./docs/assets/readme/panel-macos-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（macOS）" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-zh-CN-light.png" /><img src="./docs/assets/readme/panel-windows-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（Windows）" /></picture> |
 
 ## 功能
 

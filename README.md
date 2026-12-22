@@ -30,7 +30,7 @@ EcoPaste lives in the menu bar on macOS and the system tray on Windows, and reme
 
 | macOS | Windows |
 | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-en-US-light.png" /><img src="./docs/assets/readme/panel-en-US-light.png" width="320" alt="EcoPaste clipboard panel on macOS" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-en-US-light.png" /><img src="./docs/assets/readme/panel-windows-en-US-light.png" width="320" alt="EcoPaste clipboard panel on Windows" /></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-macos-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-macos-en-US-light.png" /><img src="./docs/assets/readme/panel-macos-en-US-light.png" width="320" alt="EcoPaste clipboard panel on macOS" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-en-US-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-en-US-light.png" /><img src="./docs/assets/readme/panel-windows-en-US-light.png" width="320" alt="EcoPaste clipboard panel on Windows" /></picture> |
 
 ## Features
 
