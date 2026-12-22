@@ -458,6 +458,19 @@ wtype -k Return; sleep 1.5; timeout 2 wl-paste -t text/uri-list; echo  # 期望 
 - 测试要点：① `wtype "命令\n"` 会把 `\n` 按字面反斜杠+n 输入，命令要分开 `wtype "命令文本"` + `wtype -k Return`；② `wl-paste` 无 owner 时会挂住，统一加 `timeout 2`；③ `pkill -f` 会命中 SSH 命令行自身，统一 `pkill -x`；④ 后台 `wl-copy` 留在 SSH 会话外才能保持选区，结束后 `pkill -x wl-copy`、`pkill -x foot`、`pkill -x EcoPaste`、`pkill -x sway` 并清理 `/tmp/eco-wayland-home`、`/tmp/wl-*`、`/tmp/dc-*.png`、`/tmp/sway-eco`；⑤ 截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-wayland-capture.png`（4 条捕获记录与来源图标）与 `linux-wayland-copy.png`（点击复制后的 “Copied to clipboard” toast）。
 - 回归验证 `internal/native/linux` 的协议描述符测试（`TestWaylandDataControlProtocolDescriptors`）与 `internal/desktopapp` 的 Wayland payload 测试；GNOME Mutter 无 data-control 的降级路径（watcher 失败仍启动、历史复制可用）尚未在 GNOME 真机跑，当前只有代码路径与日志记录，待建 GNOME Wayland 快照时补验收。
 
+**⑥-9 Wayland 面板 layer-shell 停靠验收（2026-12-22 已执行）**：
+
+- 环境：客户机安装 `libgtk4-layer-shell0`（Ubuntu 26.04，1.3.0-1，提供 `/usr/lib/x86_64-linux-gnu/libgtk4-layer-shell.so.0`），`wayland-info | grep zwlr_layer_shell` 应出现 `zwlr_layer_shell_v1`。Ubuntu 24.04 LTS 没有该包（Ubuntu 25.04 起才有，Arch 包名 `gtk4-layer-shell`），CI 不安装也不进硬依赖，仅在 `cmd/ecopaste/nsgo.yaml` 的 `linux.recommends` 声明为可选依赖。
+- 复现：沿用 ⑥-8 的嵌套 Sway（输出建议 `output * mode 1000x700`，适配当前 1024×768 的 Xfce 桌面）；数据根可从 `~/.local/share/com.ayangweb.eco-paste/dev` 复制到 `/tmp/eco-sway-dock` 以便面板有历史行：
+
+```bash
+ssh ecopaste-linux 'pkill -x EcoPaste; sleep 1; cd ~/EcoPaste; setsid env -u DISPLAY XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland ECOPASTE_HOME=/tmp/eco-sway-dock ECOPASTE_SHOW_ON_LAUNCH=1 ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco-sway-run.log 2>&1 </dev/null & sleep 3; export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1; grim /tmp/sway-dock.png; grep -n "place clipboard panel" /tmp/eco-sway-run.log || echo no-placement-error'
+scp ecopaste-linux:/tmp/sway-dock.png "$env:TEMP\sway-dock.png"
+```
+
+- 期望：`grim` 截图显示面板 420 宽、顶部居中并保留 8px 边距（1000×700 输出），历史行与 tab 正常渲染，日志无 `place clipboard panel`；点击面板外验证失焦隐藏：`SWAYSOCK=$(ls /run/user/1000/sway-ipc.*.sock | head -1) swaymsg "seat seat0 cursor set 100 400"` + `wlrctl pointer click left`，再次 `grim /tmp/sway-dock2.png` 文件字节数骤降（仅背景）。单测：客户机 `go test ./internal/desktopapp -run TestLinuxPanelDock -count=1`。
+- 注意：当前 VM 重启后 Xfce 桌面只有 1024×768（`xrandr --output default --mode 1920x1080` 报找不到模式），Sway 输出按 1000×700 配置；收尾 `pkill -x EcoPaste; pkill -x swaybg; pkill -x sway` 并清理 `/tmp/eco-sway-dock`、`/tmp/sway-eco`、`/tmp/sway-dock*.png`。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -609,6 +622,12 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 真机验收（2026-12-22，Xfce X11 会话内嵌套 Sway 1.11 `WLR_BACKENDS=x11`，`wayland-info` 确认 `zwlr_data_control_manager_v1` 与 `ext_data_control_manager_v1`）：以 `ECOPASTE_HOME=/tmp/eco-wayland-home ECOPASTE_SHOW_ON_LAUNCH=1` 且 `env -u DISPLAY ... GDK_BACKEND=wayland` 启动，日志仅预期的 Alt+C portal 注册失败、无 watcher 错误；聚焦 `foot -a org.example.foot` 时后台 SSH `wl-copy --foreground` 分别写入文本 `WAYLANDDC_CAPTURE`、16×16 PNG（82 B）、`text/uri-list`（`/tmp/wl-file.txt`）、`text/html`（`<b>RICHWAYLAND</b>`，sub_kind html）与 `text/rtf`（sub_kind rtf），数据库均入库且来源为 `org.example.foot`；重启面板（无 foot 遮挡）显示 4 条捕获记录与来源图标，点击文本行 `Ctrl+C` 后 `wl-paste` 读回文本、toast “Copied to clipboard”、条数保持 4；点击文件行 `Return` 后 `wl-paste -t text/uri-list` 读回 `file:///tmp/wl-file.txt`、条数保持 4、面板隐藏；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-wayland-capture.png`、`linux-wayland-copy.png`，配方见 §6.5 ⑥-8。
   - 已知限制：仅验证提供 data-control 的嵌套 Sway；GNOME Mutter 无 data-control 时 watcher 初始化失败（降级为仅复制/写入历史，待 GNOME 快照真机验证），KDE 取决于其实际暴露协议；Wayland 无桌面级按键注入，不能自动粘贴；Wayland 全局快捷键/托盘/layer-shell 面板定位/前台应用识别与真实 GNOME/KDE Wayland 桌面矩阵尚未接入或验收；当前 `Return` 降级同时会关闭面板，用户需在目标应用手动 Ctrl+V。
   - CI：推送 `64b4a4ea` 后 `check.yml` 在 PR #1521 的 GitHub Actions 运行 [`50839712212`](https://github.com/ayangweb/EcoPaste/actions/runs/50839712212) 通过（macOS/Windows/Linux 三端均成功）。
+
+- **2026-12-22（Wayland 面板停靠：layer-shell 顶部锚定与可选依赖）**：
+  - 实现：`internal/desktopapp/panel_linux.go` 新增 `linuxPanelDock(nativeX11, dockPanels)`，非原生 X11 且 `desktop.Capabilities(app).DockPanels` 为真时设置 `PanelOptions.Dock{Edge: core.PlaceTop, Margin: presentation.PanelScreenMargin}`，并注册 `OnPlacementError` 记录 `place clipboard panel`；X11/XWayland 仍走原有共享定位与 EWMH 置顶。NSGo `layershell.go` 通过 purego 加载 `libgtk4-layer-shell.so.0`，`canDockPanels` 在库存在且合成器支持 `zwlr_layer_shell_v1` 时为真，缺失时面板保持普通 toplevel。
+  - 打包：`cmd/ecopaste/nsgo.yaml` 新增 `linux.recommends`：deb `libgtk4-layer-shell0`、Arch optdepends `gtk4-layer-shell: Wayland layer-shell panel docking`；Ubuntu 24.04 LTS 无该 deb 包（25.04 起才有），故不放入 `depends` 也不加入 CI 运行时库，缺失时仅退回普通窗口。
+  - 测试与验收：新增 `panel_linux_test.go`（Wayland 停靠参数、X11/无 layer-shell 跳过）；客户机 `go test ./internal/desktopapp -run TestLinuxPanelDock`、`task build-dev` 通过；嵌套 Sway 1.11（1000×700）下 `grim` 截图确认面板 420 宽顶部居中、8px 边距、5 条历史渲染正常，点击面板外失焦隐藏，日志无停靠错误；截图归档 `linux-wayland-dock.png`，配方见 §6.5 ⑥-9。
+  - 已知限制：仅嵌套 Sway 验证；GNOME Mutter 无 `zwlr_layer_shell_v1`、Ubuntu 24.04 无 `libgtk4-layer-shell0`，两者均退回普通窗口居中（GNOME 待矩阵验收）；KDE Plasma 尚未真机验证。
 
 ## 8. 风险与维护
 

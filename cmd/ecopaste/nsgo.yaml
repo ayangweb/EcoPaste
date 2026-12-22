@@ -40,6 +40,12 @@ linux:
     # these through purego; GTK 4 is added by NSGo itself.
     deb: [libx11-6, libxfixes3, libxtst6]
     arch: [libx11, libxfixes, libxtst]
+  recommends:
+    # Optional layer-shell panel docking on Wayland (Sway, KDE Plasma and
+    # other wlroots compositors); Ubuntu 24.04 and older LTS releases do not
+    # ship it, and without it the panel opens as a regular centered window.
+    deb: [libgtk4-layer-shell0]
+    arch: ["gtk4-layer-shell: Wayland layer-shell panel docking"]
 
 apple:
   info:
