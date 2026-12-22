@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 )
 
-const hotKeyRegistrationTimeout = 5 * time.Second
+const defaultHotKeyRegistrationTimeout = 5 * time.Second
 
 // shell owns the window-level desktop integration shared by Windows and
 // Linux: the tray icon, global shortcuts and routing into the clipboard panel
@@ -245,6 +245,18 @@ func shellHotKeyLabel(bindings settings.Shortcuts, changed string) string {
 	return bindings.OpenPreference
 }
 
+// hotKeyTimeout bounds how long shortcut registration may stay pending before
+// it is reported as failed. Platforms that ask the user through a system dialog
+// extend the default deadline.
+func (s *shell) hotKeyTimeout() time.Duration {
+	if s != nil {
+		if timeout := platformHotKeyRegistrationTimeout(s.app); timeout > 0 {
+			return timeout
+		}
+	}
+	return defaultHotKeyRegistrationTimeout
+}
+
 // registerHotKeys replaces the current owner and reports the platform's
 // registration states through done. temporary releases the owner again if the
 // recorder is still suspended when the answer arrives.
@@ -327,7 +339,7 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 			s.app.Post(func() { complete(err) })
 		})
 		if len(registered) > 0 {
-			stopTimer = owner.AfterFunc(hotKeyRegistrationTimeout, func() {
+			stopTimer = owner.AfterFunc(s.hotKeyTimeout(), func() {
 				complete(fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabel(bindings, changed)))
 			})
 		}
@@ -354,7 +366,7 @@ func (s *shell) applyShortcuts(bindings settings.Shortcuts, changed string) erro
 		s.shortcuts = bindings
 		s.registerHotKeys(bindings, changed, true, func(err error) { done <- err })
 	})
-	timer := time.NewTimer(hotKeyRegistrationTimeout)
+	timer := time.NewTimer(s.hotKeyTimeout())
 	defer timer.Stop()
 	select {
 	case err := <-done:
