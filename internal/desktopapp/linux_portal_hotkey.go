@@ -93,15 +93,18 @@ func (r *portalHotKeyRegistration) setPendingState(state desktop.HotKeyState) {
 	}
 }
 
-func (r *portalHotKeyRegistration) applyBound(bound map[string]bool) {
+func (r *portalHotKeyRegistration) applyBound(bound, unbound map[string]bool) {
 	for i := range r.entries {
 		entry := &r.entries[i]
 		if entry.handle.State() != desktop.HotKeyPending {
 			continue
 		}
-		if bound[entry.binding.ID] {
+		switch {
+		case bound[entry.binding.ID]:
 			entry.handle.set(desktop.HotKeyRegistered)
-		} else {
+		case unbound[entry.binding.ID]:
+			entry.handle.set(desktop.HotKeyUnsupported)
+		default:
 			entry.handle.set(desktop.HotKeyTaken)
 		}
 	}
@@ -245,6 +248,7 @@ func (c *portalHotKeysClient) run(reg *portalHotKeyRegistration) {
 		return
 	}
 	bound := portalBoundShortcutIDs(response.results)
+	unbound := portalUnboundShortcutIDs(response.results)
 	c.lifecycle.Lock()
 	if !c.isActive(reg.gen) {
 		c.lifecycle.Unlock()
@@ -260,7 +264,7 @@ func (c *portalHotKeysClient) run(reg *portalHotKeyRegistration) {
 	}
 	c.activations[session] = actions
 	c.lifecycle.Unlock()
-	reg.applyBound(bound)
+	reg.applyBound(bound, unbound)
 	reg.notify()
 }
 

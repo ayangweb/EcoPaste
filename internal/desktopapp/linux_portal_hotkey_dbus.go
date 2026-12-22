@@ -278,13 +278,33 @@ func portalVariantString(value dbus.Variant) string {
 
 func portalBoundShortcutIDs(results map[string]dbus.Variant) map[string]bool {
 	ids := map[string]bool{}
+	for id, unbound := range portalShortcutIDs(results) {
+		if !unbound {
+			ids[id] = true
+		}
+	}
+	return ids
+}
+
+func portalUnboundShortcutIDs(results map[string]dbus.Variant) map[string]bool {
+	ids := map[string]bool{}
+	for id, unbound := range portalShortcutIDs(results) {
+		if unbound {
+			ids[id] = true
+		}
+	}
+	return ids
+}
+
+func portalShortcutIDs(results map[string]dbus.Variant) map[string]bool {
+	unboundIDs := map[string]bool{}
 	value, ok := results["shortcuts"]
 	if !ok {
-		return ids
+		return unboundIDs
 	}
 	raw := reflect.ValueOf(value.Value())
 	if !raw.IsValid() || raw.Kind() != reflect.Slice {
-		return ids
+		return unboundIDs
 	}
 	for i := 0; i < raw.Len(); i++ {
 		entry := raw.Index(i)
@@ -299,13 +319,11 @@ func portalBoundShortcutIDs(results map[string]dbus.Variant) map[string]bool {
 			idValue = idValue.Elem()
 		}
 		if idValue.Kind() == reflect.String && idValue.String() != "" {
-			if entry.Len() > 1 && portalShortcutTriggerUnbound(entry.Index(1)) {
-				continue
-			}
-			ids[idValue.String()] = true
+			unbound := entry.Len() > 1 && portalShortcutTriggerUnbound(entry.Index(1))
+			unboundIDs[idValue.String()] = unbound
 		}
 	}
-	return ids
+	return unboundIDs
 }
 
 // KDE keeps denied or previously unassigned shortcuts as returning bindings

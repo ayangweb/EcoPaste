@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/nsgo-dev/nsgo/desktop"
 )
 
 func TestLinuxPortalTrigger(t *testing.T) {
@@ -81,6 +82,27 @@ func TestPortalBoundShortcutIDsSkipsUnboundTriggerDescriptions(t *testing.T) {
 	}
 	if ids["openPreference-ALT-x"] || len(ids) != 3 {
 		t.Fatalf("unbound shortcut was reported as bound: %v", ids)
+	}
+	unbound := portalUnboundShortcutIDs(results)
+	if !unbound["openPreference-ALT-x"] || len(unbound) != 1 {
+		t.Fatalf("unbound IDs = %v", unbound)
+	}
+}
+
+func TestPortalApplyBoundTreatsUnboundAsUnsupported(t *testing.T) {
+	reg := &portalHotKeyRegistration{
+		entries: []portalHotKeyEntry{
+			{binding: portalHotKeyBinding{ID: "bound"}, handle: &portalHotKeyHandle{state: desktop.HotKeyPending}},
+			{binding: portalHotKeyBinding{ID: "unbound"}, handle: &portalHotKeyHandle{state: desktop.HotKeyPending}},
+			{binding: portalHotKeyBinding{ID: "missing"}, handle: &portalHotKeyHandle{state: desktop.HotKeyPending}},
+		},
+	}
+	reg.applyBound(map[string]bool{"bound": true}, map[string]bool{"unbound": true})
+	want := []desktop.HotKeyState{desktop.HotKeyRegistered, desktop.HotKeyUnsupported, desktop.HotKeyTaken}
+	for i, entry := range reg.entries {
+		if got := entry.handle.State(); got != want[i] {
+			t.Fatalf("entry %d state = %v, want %v", i, got, want[i])
+		}
 	}
 }
 
