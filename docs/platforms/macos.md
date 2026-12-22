@@ -157,7 +157,7 @@
 ```bash
 task check
 nsgo test cmd/ecopaste
-nsgo build cmd/ecopaste
+nsgo build -target macos_arm64,macos_x64 cmd/ecopaste
 ```
 
 `task check` 等价于 `nsgo check -target macos_arm64,macos_x64 cmd/ecopaste`。

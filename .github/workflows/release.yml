@@ -53,7 +53,7 @@ jobs:
           NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
         run: |
           test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
-          nsgo build -release-notes build/appcast-notes.md cmd/ecopaste
+          nsgo build -target macos_arm64,macos_x64 -release-notes build/appcast-notes.md cmd/ecopaste
 
       - name: Report package sizes
         run: python3 scripts/measure-package-size.py cmd/ecopaste/build --output build/package-size.json
