@@ -24,7 +24,7 @@
 - `CGO_ENABLED=0`，GTK4 由 NSGo 通过 `purego` 动态加载；Linux 运行环境必须是真实 GTK4 桌面。
 - 工具链：Go 1.27.5、Task v3.55.0、`nsgo` CLI v0.7.0；Windows 上 `task check` 已覆盖 `nsgo check -target windows_x64,linux_x64`，`task verify` 只覆盖当前平台可构建的包。
 - 手工验收要求（`docs/platforms/linux.md`）：在具备 GTK4 的 Linux 桌面环境启动应用、核对共享壳子、占位空状态与禁用写操作、退出无残留；**不得以交叉编译通过代替 Linux 桌面手工验收**。
-- 当前已接入 Wayland 剪贴板垂直切片：纯 Wayland 会话由 `wayland_data_control.go` 通过 `ext-data-control`/`wlr-data-control` 监听选区并读取文本/图片/文件/富文本，`Return` 降级为复制并关闭面板，已在嵌套 Sway 1.11（`WLR_BACKENDS=x11`）验收；无 data-control 的 GNOME Mutter Wayland 自动改用 Xwayland 剪贴板桥（XFixes 监听 + `ReadX11Clipboard` 读取 + `WriteRichClipboard` 富文本写回，需 `DISPLAY`/`XAUTHORITY`），并在 Ubuntu 26.04 GNOME 50 Wayland 验收了降级矩阵、GlobalShortcuts portal 稳定 ID、SNI 托盘、居中 toplevel 面板与 Xwayland 后台捕获/富文本写回。KDE 及其余 Wayland 桌面、Wayland 面板停靠（除嵌套 Sway）与自动粘贴限制仍待验收。
+- 当前已接入 Wayland 剪贴板垂直切片：纯 Wayland 会话由 `wayland_data_control.go` 通过 `ext-data-control`/`wlr-data-control` 监听选区并读取文本/图片/文件/富文本，`Return` 降级为复制并关闭面板，已在嵌套 Sway 1.11（`WLR_BACKENDS=x11`）验收；无 data-control 的 GNOME Mutter Wayland 自动改用 Xwayland 剪贴板桥（XFixes 监听 + `ReadX11Clipboard` 读取 + `WriteRichClipboard` 富文本写回，需 `DISPLAY`/`XAUTHORITY`），并在 Ubuntu 26.04 GNOME 50 Wayland 验收了降级矩阵、GlobalShortcuts portal 稳定 ID、SNI 托盘、居中 toplevel 面板与 Xwayland 后台捕获/富文本写回。KDE KWin 6.6.7 已在嵌套 windowed 环境验收 data-control 剪贴板、layer-shell 停靠与 GlobalShortcuts portal 回调；真实 Plasma 会话、其余 Wayland 桌面与自动粘贴限制仍待验收。
 
 ### 2.2 运行时依赖（NSGo v0.7.0）
 
@@ -52,7 +52,7 @@ NSGo v0.7.0 `docs/architecture/linux-compositors.md` 的矩阵摘要：
 1. **只有带 EWMH 窗口管理器的 X11 桌面能完整运行并验收 EcoPaste 的核心桌面能力**（浮动面板定位/置顶/跳过任务栏/透明、托盘、全局快捷键、识别前台应用、粘贴到前一应用）。
 2. Wayland 在 GNOME/KDE 下存在协议级缺口（窗口定位、置顶、前台应用），属于后续 Linux 功能实现本身要面对的降级与支持矩阵问题，需要单独的 Wayland 验收环境，但不能替代 X11 验收。
 3. WSLg 的 Weston 不是 EWMH 窗口管理器，也没有桌面面板/托盘宿主，**不能作为完整桌面验收环境**。
-4. Wayland 剪贴板后台捕获依赖合成器提供 `ext-data-control` 或 `wlr-data-control`：wlroots（Sway）两者都提供，可在应用失焦时读取选区，已在嵌套 Sway 1.11 验收；GNOME Mutter 不提供 data-control，EcoPaste 会改用 Xwayland CLIPBOARD 桥（XFixes 监听 + 直接 X11 读写；GNOME 50 的 Xwayland 会把 native Wayland 与 X11 应用的选区互相桥接，需 `DISPLAY` 与 `XAUTHORITY`），已在 Ubuntu 26.04 GNOME 50 Wayland 验收文本/图片/文件/HTML 捕获与富文本写回（见 §6.5 ⑥-11/⑥-12）；无 Xwayland/XAUTHORITY 时退回仅历史复制/写入与纯文本。KDE 以实际版本暴露的协议为准，尚未验收。Wayland 无桌面级按键注入，`Return` 只能降级为复制并关闭面板。
+4. Wayland 剪贴板后台捕获依赖合成器提供 `ext-data-control` 或 `wlr-data-control`：wlroots（Sway）两者都提供，可在应用失焦时读取选区，已在嵌套 Sway 1.11 验收；GNOME Mutter 不提供 data-control，EcoPaste 会改用 Xwayland CLIPBOARD 桥（XFixes 监听 + 直接 X11 读写；GNOME 50 的 Xwayland 会把 native Wayland 与 X11 应用的选区互相桥接，需 `DISPLAY` 与 `XAUTHORITY`），已在 Ubuntu 26.04 GNOME 50 Wayland 验收文本/图片/文件/HTML 捕获与富文本写回（见 §6.5 ⑥-11/⑥-12）；无 Xwayland/XAUTHORITY 时退回仅历史复制/写入与纯文本。KDE KWin 6.6.7 暴露 `ext_data_control_manager_v1` 与 `zwlr_layer_shell_v1`，已在嵌套 windowed 环境验收 data-control 捕获/写回与 layer-shell 停靠（真实 Plasma 会话待验收）；其他 KDE 版本以实际暴露协议为准。Wayland 无桌面级按键注入，`Return` 只能降级为复制并关闭面板。
 
 ## 3. 方案评估（摘要）
 
@@ -268,7 +268,7 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
 | AT-SPI | `python3-pyatspi` 可用，能枚举 `xfce4-panel`/`xfwm4`/`Thunar` 等应用树（需 DBUS 环境变量）；后续做控件级断言 |
 | 截图/取证 | 客户机截图放 `/tmp`，`scp ecopaste-linux:/tmp/x.png "$env:TEMP\x.png"` 拉到 Windows 后用读图工具查看；本机已归档壳子/剪贴板与系统集成截图于 `D:\VMs\EcoPaste-Linux-X11\screenshots\` |
 | 配置来源 | Windows 侧 `D:\VMs\EcoPaste-Linux-X11\seed\{user-data,meta-data}` + `seed.iso`（cloud-init NoCloud，仅首次启动用）；客户机配置改动要同步进本节/文档，避免只存在于 VM 磁盘里 |
-| Wayland 测试工具 | 客户机已装 `sway 1.11-3`、`wl-clipboard 2.2.1-2build1`、`grim`、`wtype`、`wlrctl 0.2.2-2build1`、`libwayland-dev`、`wayland-utils`（`wayland-info` 确认合成器全局）；Xfce X11 会话内用 `WLR_BACKENDS=x11` 启动嵌套 Sway，无需另装 GNOME/KDE 虚拟机；需要真实桌面矩阵时再克隆 VM 建 GNOME Wayland / KDE 快照 |
+| Wayland 测试工具 | 客户机已装 `sway 1.11-3`、`wl-clipboard 2.2.1-2build1`、`grim`、`wtype`、`wlrctl 0.2.2-2build1`、`libwayland-dev`、`wayland-utils`（`wayland-info` 确认合成器全局）；Xfce X11/GNOME 会话内可用 `WLR_BACKENDS=x11` 启动嵌套 Sway；KDE 嵌套验证已装 `kwin-wayland 6.6.7`、`xdg-desktop-portal-kde 6.6.7`、`qt6-wayland 6.10.2-4`、`kglobalacceld 6.6.5` 与 QML 模块（详见 §6.5 ⑥-14），无需完整 Plasma 会话；真实桌面矩阵再另建快照 |
 | Wayland 环境变量 | `XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland`，启动 EcoPaste 时 `env -u DISPLAY` 避免 GTK 回落到 XWayland；`SWAYSOCK=$(ls /run/user/1000/sway-ipc.*.sock \| head -1)`；Xfce 的 `DISPLAY=:0 XAUTHORITY=/home/eco/.Xauthority` 只在启动嵌套 Sway 时使用 |
 
 ### 6.3 代码同步与提交流程（不丢改动）
@@ -678,6 +678,73 @@ chmod +x /tmp/gnome-grab.sh
 - 截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-xfce-x11-regression-nested.png`。
 - 清理：`pkill -x EcoPaste; pkill -x mousepad; pkill -x xclip; pkill -x xfwm4; pkill -x Xvfb`，再按 `/tmp/eco-x11-dbus.log` 第二行 PID 结束私有 `dbus-daemon`；不要 `pkill -f`，不要重启 LightDM 或执行 `sudo reboot`。
 
+**⑥-14 KDE KWin Wayland 嵌套验收（KWin 6.6.7，2026-12-22 已执行）**：
+
+- 背景与安装：LightDM 自动登录仍为 GNOME Wayland，未切换真实 Plasma 会话；在 GNOME Xwayland 上运行 windowed KWin 与私有 D-Bus/runtime 验证 KDE KWin 协议、data-control 剪贴板、layer-shell 停靠与 KDE GlobalShortcuts portal。选装依赖：
+  `sudo apt-get install -y --no-install-recommends kwin-wayland xdg-desktop-portal-kde qt6-wayland kglobalacceld qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-org-kde-kirigami qml6-module-org-kde-kquickcontrols qml6-module-org-kde-kcmutils`
+  （仅验证剪贴板/layer-shell 时可不装 portal/QML 项；客户机已有 `kwin-wayland 6.6.7`，安装后磁盘余量约 66 GB。）
+- 启动私有 D-Bus 与 windowed KWin：`dbus-daemon` 必须带 KDE Wayland 环境启动，后续自动激活的 `xdg-desktop-portal` 才会继承正确 `XDG_RUNTIME_DIR`/`WAYLAND_DISPLAY`；`--no-global-shortcuts` 用于仅剪贴板/停靠验证，验证 portal 时不要传：
+
+```bash
+export XAUTH=$(ls /run/user/1000/.mutter-Xwaylandauth.* | head -1)
+rm -rf /tmp/eco-kde-runtime /tmp/eco-kde-dbus; mkdir -p /tmp/eco-kde-runtime; chmod 700 /tmp/eco-kde-runtime
+env -u DISPLAY -u WAYLAND_DISPLAY XDG_RUNTIME_DIR=/tmp/eco-kde-runtime XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland \
+  dbus-daemon --session --address=unix:path=/tmp/eco-kde-dbus --fork --print-address=1 --print-pid=1 >/tmp/eco-kde-dbus.log
+setsid nohup env -u WAYLAND_DISPLAY DISPLAY=:0 XAUTHORITY=$XAUTH XDG_RUNTIME_DIR=/tmp/eco-kde-runtime \
+  DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/eco-kde-dbus XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland \
+  kwin_wayland --x11-display :0 --no-lockscreen --socket wayland-kde --width 1000 --height 700 >/tmp/eco-kwin.log 2>&1 </dev/null &
+sleep 3
+export K="XDG_RUNTIME_DIR=/tmp/eco-kde-runtime WAYLAND_DISPLAY=wayland-kde DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/eco-kde-dbus XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE"
+env $K wayland-info | grep -E "ext_data_control|zwlr_layer_shell|xdg_wm_base|wl_seat"
+```
+
+- 期望 `wayland-info` 出现 `ext_data_control_manager_v1` v1、`zwlr_layer_shell_v1` v5、`xdg_wm_base` v6、`wl_seat` v10；`/tmp/eco-kwin.log` 仅有缺少 `org.kde.breeze` 装饰/overview QML/portal 注册预期警告。layer-shell 协议 trace 可在启动应用时加 `WAYLAND_DEBUG=client` 抓取：
+
+```bash
+env $K ... WAYLAND_DEBUG=client ./cmd/ecopaste/build/dev/EcoPaste-2.1.0-linux_x64/EcoPaste >/tmp/eco-kde-debug.log 2>&1
+grep -aE "zwlr_layer_shell|set_anchor|set_margin|set_size|configure" /tmp/eco-kde-debug.log | head
+```
+
+  应看到面板 `get_layer_surface(..., "com.ayangweb.eco-paste.dev.panel")`、`set_keyboard_interactivity(1)`、`set_exclusive_zone(0)`、`set_anchor(1)`（top）、`set_margin(8,0,0,0)`、`configure` 后 `set_size(420,560)`。
+
+- 运行与坐标：windowed KWin 的 X11 frame 为 `1050x787+148+21`，client 窗口 `1000x700` 绝对原点 `(173,83)`；嵌套面板为 1000×700 输出内 420 宽顶部居中（top margin 8）。GNOME `scrot :0` 无法捕获嵌套 Wayland 表面，使用 §6.5 ⑥-11 的 `/tmp/gnome-grab.sh /tmp/eco-kde-panel.png` 经 GNOME portal 截取整个屏幕；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-kde-wayland-nested-panel.png`（6 条历史：image/RTF/HTML/text/files）。`xdotool` XTEST 对嵌套 KWin 面板无效，改用 GNOME 会话 `ydotool`（先钳制 `mousemove -x -4000 -y 4000` 到 (0,799)，再 `mousemove -x <absX> -y <absY-799>`，左键 `click 0xC0`，`Ctrl=29`、`c=46`、`Return=28`、`Esc=1`）。3 条初始历史时行中心约 `(678,270)` 文本、`(678,326)` 文件；5 条富文本时首行约 `(678,214)`、第二行 `(678,270)`；6 条含图片时首行 image 约 `(678,214)`，其余行以截图为准。AT-SPI 私有会话查询：`timeout 8 env $K python3 /tmp/eco-kde-selected.py`（选中态）、`timeout 8 env $K python3 /tmp/eco-kde-atspi.py`（完整树）；Wayland 下 extents 全 0，不能用于点击坐标。
+- 启动应用与采集：`setsid nohup env -u DISPLAY $K GDK_BACKEND=wayland ECOPASTE_HOME=/tmp/eco-kde-home ECOPASTE_SHOW_ON_LAUNCH=1 ./cmd/ecopaste/build/dev/EcoPaste-2.1.0-linux_x64/EcoPaste >/tmp/eco-kde-app.log 2>&1 </dev/null &`。KWin 6.6.7 下 `wl-copy` 不带 `--type` 会发出损坏 MIME（`wM\ufffd...`，`wl-paste --list-types` 同样乱码，属 wl-clipboard/环境问题）；测试必须显式指定类型并重定向 `</dev/null >/tmp/... 2>&1` 防止 SSH 挂起：
+
+```bash
+printf 'KDE_TEXT_EXPLICIT_789' | setsid env -u DISPLAY $K wl-copy --type text/plain >/tmp/kde-text.log 2>&1 </dev/null &
+printf 'file:///tmp/kde-file.txt' | setsid env -u DISPLAY $K wl-copy --type text/uri-list >/tmp/kde-file.log 2>&1 </dev/null &
+setsid env -u DISPLAY $K wl-copy --type image/png < /tmp/kde-test.png >/tmp/kde-img.log 2>&1 </dev/null &
+```
+
+  查 `/tmp/eco-kde-home/dev/db/clipboard.db` 的 `clipboard_items`：文本 `kind=text`，文件 `kind=files`/内容 `/tmp/kde-file.txt`，PNG `kind=image`（32×24、`resources/clipboard-images/{origin,thumbnails}` 落盘）。富文本用临时 Go helper（`~/EcoPaste/tmp-kde-source/main.go`，验收后删除，不提交）调用 `linux.NewWaylandClipboard` + `SetSelection` 同时提供 `text/html` 或 `text/rtf` 与 `text/plain;charset=utf-8`/`UTF8_STRING`/`text/plain`/`STRING` 四个纯文本类型：
+
+```bash
+cd ~/EcoPaste && go build -o /tmp/eco-kde-rich-helper ./tmp-kde-source
+setsid nohup env -u DISPLAY $K /tmp/eco-kde-rich-helper html >/tmp/kde-helper-html.log 2>&1 </dev/null & sleep 1.6
+pkill -x eco-kde-rich-he || true   # comm 截断为 15 字符
+setsid nohup env -u DISPLAY $K /tmp/eco-kde-rich-helper rtf >/tmp/kde-helper-rtf.log 2>&1 </dev/null & sleep 1.6
+```
+
+  期望依次新增 `('text','html','<p><b>KDE_RICH</b> one</p>','KDE_RICH_PLAIN one')` 与 `('text','rtf','{\\rtf1\\ansi{\\b KDE_RTF} two}','KDE_RTF_PLAIN two')`，总数 3→5→6。
+- 写回与降级断言（每次 `Ctrl+C` 后面板会隐藏，测下一行前重启应用并重新 `ECOPASTE_SHOW_ON_LAUNCH=1` 或按当前窗口焦点重新打开）：
+  - 文本行 `Ctrl+C` 后 `timeout 2 env $K wl-paste` 读回 `KDE_TEXT_EXPLICIT_789`，SQLite 条数保持 3；`Return` 在文件行后 `wl-paste -t text/uri-list` 为 `file:///tmp/kde-file.txt`、面板隐藏（AT-SPI 无 `Clipboard history`）、条数仍 3。
+  - RTF 行 `Ctrl+C`：`wl-paste --list-types` 为 `text/rtf` + `text/plain;charset=utf-8`/`UTF8_STRING`/`text/plain`/`STRING`，`wl-paste -t text/rtf` 原样返回 RTF、`wl-paste` 返回 `KDE_RTF_PLAIN two`，条数保持 5；HTML 行同理 `text/html` 原样返回 `<p><b>KDE_RICH</b> one</p>`、纯文本 `KDE_RICH_PLAIN one`，条数保持 5。
+  - 图片行 `Ctrl+C`：`wl-paste --list-types` 列出 `image/png`/`image/tiff`/`image/jpeg`/`image/jxl`/`image/webp` 等；`wl-paste -t image/png` 写入文件后用 Pillow 解码为 32×24 RGBA、像素 `(200,30,40,255)` 与原图一致（应用重编码 PNG 字节数不同属预期），条数保持 6。
+  - Settings：`pkill -x EcoPaste` 后改以 `ECOPASTE_SHOW_SETTINGS=1` 启动；`timeout 10 env $K python3 /tmp/eco-kde-atspi.py` 应包含 `frame name='Settings'`、页签 General/Appearance/Clipboard/Interaction/Data/About、标题 Startup/System Tray/Keyboard Shortcuts、标签 Open Clipboard/Open Settings。
+- KDE GlobalShortcuts portal 验证：
+  - 私有 D-Bus 按上面环境启动后，KWin 自动激活 `xdg-desktop-portal`；确认后端与前端接口就绪：`ps -eo pid,args | grep xdg-desktop-portal-kde` 应存活，`busctl --address=unix:path=/tmp/eco-kde-dbus introspect org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.GlobalShortcuts` 应有 `CreateSession`/`BindShortcuts`，`org.freedesktop.host.portal.Registry` 有 `Register`。若后端因缺 Qt Wayland shell integration 或 QML 模块退出，先补装 `qt6-wayland` 与上面 QML 包，再重启私有会话；后端手动调试命令：`env -u DISPLAY $K QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 /usr/lib/x86_64-linux-gnu/libexec/xdg-desktop-portal-kde`。
+  - 以全新数据根 `/tmp/eco-kde-portal-home` 启动应用（不带 `ECOPASTE_SHOW_ON_LAUNCH`），日志不应出现 `register global shortcut ... Couldn't register the shortcut Alt+C`（KDE 后端在嵌套环境直接绑定，不弹 GNOME 式确认框）；查注册结果与触发：
+    ```bash
+    busctl --address=unix:path=/tmp/eco-kde-dbus tree org.kde.KWin | grep -A2 ayang
+    busctl --address=unix:path=/tmp/eco-kde-dbus call org.kde.KWin /component/com_ayangweb_eco_paste_dev org.kde.kglobalaccel.Component allShortcutInfos
+    busctl --address=unix:path=/tmp/eco-kde-dbus call org.kde.KWin /component/com_ayangweb_eco_paste_dev org.kde.kglobalaccel.Component invokeShortcut s "openClipboard-ALT-c"
+    sleep 1; timeout 8 env $K python3 /tmp/eco-kde-atspi.py | head -5   # 应出现 frame name='Clipboard history'
+    busctl --address=unix:path=/tmp/eco-kde-dbus call org.kde.KWin /component/com_ayangweb_eco_paste_dev org.kde.kglobalaccel.Component invokeShortcut s "openPreference-ALT-x"
+    sleep 1; timeout 8 env $K python3 /tmp/eco-kde-atspi.py | head -5   # 应出现 frame name='Settings'
+    ```
+    `allShortcutInfos` 应含 `openClipboard-ALT-c`/`Open Clipboard` 与 `openPreference-ALT-x`/`Open Settings`，friendlyName `EcoPaste`、uniqueName `com.ayangweb.eco-paste.dev`。嵌套 windowed KWin 下 `ydotool` 发送物理 `Alt+C`/`Alt+X` 未被 KWin 全局抓取匹配（应用表面可正常接收 `Esc`/点击/按键），真实 Plasma 会话仍需复验物理快捷键；`invokeShortcut` 已证明 portal `BindShortcuts` 注册与 `Activated` 回调链路可用。
+- 清理：`pkill -x EcoPaste`；结束私有 portal 后端/前端、KWin 与私有 `dbus-daemon`（按其环境 `/tmp/eco-kde-*` 或记录 PID 精确操作，避免误杀 GNOME 的 `xdg-desktop-portal`）；若误杀 GNOME portal，恢复 `systemctl --user restart xdg-desktop-portal.service` 并确认 `active`；删除 `~/EcoPaste/tmp-kde-source` 与 `/tmp/eco-kde-rich-helper`；不要 `pkill -f` 宽泛匹配。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -705,13 +772,14 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 
 | 待验收能力 | 已就绪的验证手段 | 状态 |
 | --- | --- | --- |
-| 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 已验收（X11：面板 420×560、`SKIP_PAGER/SKIP_TASKBAR/ABOVE/FOCUSED`、Xfce 任务栏无页签；GNOME Wayland：普通 toplevel 居中 420×560） |
-| 全局快捷键 | X11：`wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复；GNOME Wayland：`Alt+C` portal 确认流程与 `ydotool` 组合键 | 已验收（X11 XGrabKey；2026-12-22 嵌套 Xvfb/xfwm4 回归 Alt+C/Alt+X 通过，见 ⑥-13；GNOME Wayland GlobalShortcuts portal，首次确认框等待上限 2 分钟，`80a365e5`） |
+| 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 已验收（X11：面板 420×560、`SKIP_PAGER/SKIP_TASKBAR/ABOVE/FOCUSED`、Xfce 任务栏无页签；GNOME Wayland：普通 toplevel 居中 420×560；KDE KWin 嵌套：layer-shell 420×560 顶部居中 8px 边距） |
+| 全局快捷键 | X11：`wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复；GNOME/KDE Wayland：portal 注册与 `ydotool`/KGlobalAccel 触发核对 | 已验收（X11 XGrabKey；2026-12-22 嵌套 Xvfb/xfwm4 回归 Alt+C/Alt+X 通过，见 ⑥-13；GNOME Wayland GlobalShortcuts portal，首次确认框等待上限 2 分钟，`80a365e5`；KDE KWin 嵌套 portal 注册与 `invokeShortcut` 回调通过，见 ⑥-14；真实 Plasma 物理快捷键待验收） |
 | 剪贴板监听/写回 | `xclip` 写入文本/图片或 Thunar 复制文件 → Python 查 `clipboard.db` + 面板截图；面板 `Ctrl+C` 后 `xclip -o` / `-target image/png` 或 Thunar 粘贴核对 | 已接入并验收（2026-12-21） |
 | 富文本剪贴板（HTML/RTF） | 临时多 target X11 owner 同时写纯文本 + `text/html` 或 `text/rtf` → 查 DB `sub_kind`/`content`、面板徽标与 Space 预览；`Alt+C` 打开后点击行，`Ctrl+C` 验证 `TARGETS`/`text/html`，`Return` 粘贴 Mousepad 验证纯文本回退与 `TARGETS`/`text/rtf` | 已接入并验收（2026-12-22，X11 多 target，HTML/RTF 捕获与写回、纯文本回退、自捕获抑制均通过，截图 `linux-rich-clipboard.png`；Wayland 经 data-control source 多 MIME 写回已在嵌套 Sway 验收，见 ⑥-10 与 `linux-wayland-rich.png`） |
-| Wayland 剪贴板（后台捕获/复制/降级粘贴） | 嵌套 Sway 1.11 + foot 聚焦；SSH 后台 `wl-copy --foreground` 写入文本/PNG/`text/uri-list`/HTML/RTF → 查 DB；`swaymsg cursor` + `wlrctl click` + `wtype` 点击行 `Ctrl+C` 后 `wl-paste` 读回且条数不变；点击文件行 `Return` 后 `wl-paste -t text/uri-list` 命中且面板隐藏 | 已接入并验收（2026-12-22，`ext-data-control` 优先、`wlr-data-control` 回退；截图 `linux-wayland-capture.png`、`linux-wayland-copy.png`；GNOME 无 data-control 降级同日真机验收，见下行） |
+| Wayland 剪贴板（后台捕获/复制/降级粘贴） | 嵌套 Sway 1.11 + foot 聚焦；嵌套 KWin 6.6.7（KDE Wayland）用 `wl-copy --type ...` 与临时 `SetSelection` helper；SSH 后台写入文本/PNG/`text/uri-list`/HTML/RTF → 查 DB；点击行 `Ctrl+C` 后 `wl-paste` 读回且条数不变；点击文件行 `Return` 后 `wl-paste -t text/uri-list` 命中且面板隐藏 | 已接入并验收（2026-12-22，`ext-data-control` 优先、`wlr-data-control` 回退；嵌套 Sway 截图 `linux-wayland-capture.png`、`linux-wayland-copy.png`；嵌套 KWin data-control 文本/文件/HTML/RTF/PNG 捕获与写回通过，截图 `linux-kde-wayland-nested-panel.png`，见 ⑥-14；GNOME 无 data-control 降级同日真机验收，见下行） |
 | GNOME Wayland 降级矩阵（无 data-control） | GNOME 50.1 Wayland；`dconf reset` 复现 GlobalShortcuts 确认框 + AT-SPI 点 Add；Xwayland `xclip` 读 TARGETS；`ydotool key/click 0xC0/mousemove` 点击行与托盘；portal Screenshot 截图（⑥-11） | 已验收（2026-12-22：watcher 降级仍启动、历史文本/文件写回、双击/Ctrl+5 降级复制并隐藏、SNI 托盘与菜单、居中 toplevel 面板、快捷键 2 分钟超时修复；截图 `linux-gnome-*.png`；无 Xwayland/授权时保留外部复制不捕获与纯文本回退） |
 | GNOME Xwayland 剪贴板桥（无 data-control 时） | 带 `XAUTHORITY` 启动；native `wl-copy`、Xwayland `xclip` 文本/PNG/`text/uri-list`、临时 `WriteRichClipboard` owner 与 portal 截图写入 → 查 DB；打开面板点击 HTML 行 `Ctrl+C` → `wl-paste --list-types`/`-t text/html`/`-n` + DB 条数不变（⑥-12） | 已接入并验收（2026-12-22，`ReadX11Clipboard` 读取、Xwayland 富文本写回、自捕获抑制；截图 `linux-gnome-xwayland-fallback-{panel,rich}.png`；依赖 GNOME Xwayland 与 `DISPLAY`/`XAUTHORITY`） |
+| KDE KWin Wayland 嵌套（data-control/layer-shell/GlobalShortcuts portal） | GNOME Xwayland 上 windowed KWin 6.6.7 + 私有 D-Bus/runtime；`wayland-info`/`WAYLAND_DEBUG=client` 查协议与 layer-shell 参数；`ydotool` 点击行 + `Ctrl+C`/`Return` 核对 `wl-paste` 与 SQLite；`ECOPASTE_SHOW_SETTINGS=1` 查 Settings AT-SPI；portal backend `xdg-desktop-portal-kde` + KWin `kglobalaccel.Component invokeShortcut`（⑥-14） | 已验收（2026-12-22：layer-shell 420×560 顶部停靠、文本/文件/HTML/RTF/PNG data-control 捕获与写回、文件 Return 降级、Settings 打开、GlobalShortcuts 注册与回调；截图 `linux-kde-wayland-nested-panel.png`；真实 Plasma 会话的 SNI 托盘宿主/物理快捷键/自启仍待验收） |
 | 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21 Xfce X11/XTEST；2026-12-22 嵌套 Xvfb/xfwm4 X11 回归通过，见 ⑥-13） |
 | 拖拽导出 | Linux `DragFiles` 经共享 `drag.go` 暂存文本/图片并透传文件；`Alt+C` 打开面板后按坐标拖到 Thunar，核对目标目录文件内容与面板是否隐藏/取消保持 | 已接入并验收（2026-12-21，文本/图片/文件，取消拖拽保持打开） |
 | 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 截图；Xfce 左键慢按打开应用菜单/Home 定位首项；GNOME 点击顶栏图标弹出菜单；D-Bus `Activate` 触发主激活 | 已验收（2026-12-21 Xfce Indicator Plugin，图标需 hicolor 分尺寸；2026-12-22 GNOME Wayland 经 `ubuntu-appindicators` 扩展显示与菜单操作） |
@@ -764,6 +832,13 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | GNOME Wayland 打开面板后 `Alt+C` 反而关闭 / 截图后点击行复制到错误内容 | 全局快捷键与托盘主激活都是切换（toggle）：面板可见时再按 `Alt+C` 会隐藏；portal 截图会写 PNG 剪贴板并新增 image 行（行高约 97px，text 约 52px），先按 Esc/重新 `Alt+C` 打开再按当前列表坐标点击，并用 `xclip` 直接读 TARGETS 验证，不要先截图再点 |
 | 改了 LightDM 自动登录会话/桌面后客户机黑屏或 SSH 卡死 | 不要执行 `systemctl restart lightdm`（实测卡死，需用 `vmrun reset` 重启）；改完 `60-ecopaste-autologin.conf` 后整体重启 VM；GNOME Shell 在黑屏时核对 `~/.config/systemd/user/org.gnome.Shell@ubuntu.service.d/10-software.conf` 软件渲染环境变量是否完整 |
 | Wayland 下 GDK 轮询剪贴板只在面板聚焦时有效 | GTK/GDK 在 Wayland 失焦后读不到其他应用的选区；后台监听必须走 `ext-data-control`/`wlr-data-control`（`wayland_data_control.go`），不要恢复 GDK 轮询方案 |
+
+| KDE 嵌套 KWin 中 `wl-copy` 发出损坏 MIME、`wl-paste --list-types` 输出乱码（`wM\ufffd...`） | KWin 6.6.7 嵌套环境下 `wl-copy` 不带 `--type` 的已知现象；测试统一显式指定 `--type text/plain`、`--type text/uri-list` 或 `--type image/png`，并在后台启动时关闭 stdin/stdout/stderr 防 SSH 挂起 |
+| KDE 嵌套中 `xdg-desktop-portal-kde` 以 SIGABRT 退出并报 `No shell integration named "xdg-shell"`，或 `BindShortcuts` 报 `GlobalShortcutsDialog.qml` 加载失败 | 缺少 `qt6-wayland` 的 Wayland shell integration 或 QML 模块；安装 `qt6-wayland`、`qml6-module-qtquick-{controls,layouts,dialogs}`、`qml6-module-org-kde-{kirigami,kquickcontrols,kcmutils}` 后重启私有 D-Bus/KWin 与 portal 后端 |
+| KDE 嵌套中 `busctl introspect ... GlobalShortcuts` 没有方法（接口为空），应用仍注册失败 | 私有 `xdg-desktop-portal` 前端在 `xdg-desktop-portal-kde` 后端就绪前被提前激活，且继承了错误环境；先结束私有前端/后端，按 ⑥-14 的 KDE 环境重新启动私有 `dbus-daemon` 与 windowed KWin，等后端就绪后再启动前端/应用；不要影响 GNOME 的 `/usr/libexec/xdg-desktop-portal`（按 PID 或私有环境变量筛选） |
+| 嵌套 KWin 中 `scrot DISPLAY=:0` 全黑、`xdotool` 点击/按键对面板无效 | `scrot` 走 GNOME Xwayland 无法捕获嵌套 Wayland 表面，改用 GNOME portal 截图脚本 `/tmp/gnome-grab.sh`；`xdotool` XTEST 不作用于嵌套 KWin 输入，改用 GNOME 会话 `ydotool`（客户窗口绝对原点 `(173,83)`，移动先钳制到 (0,799) 再相对移动，不要用 `--absolute`）；Wayland 下 AT-SPI extents 全 0，坐标以截图为准 |
+| 嵌套 KWin 中物理 `Alt+C`/`Alt+X` 不触发，但应用表面可接收普通按键 | windowed KWin 未把 `ydotool` 注入的物理组合键匹配到 KGlobalAccel 全局抓取，属嵌套环境限制；用 KWin `org.kde.kglobalaccel.Component invokeShortcut` 验证 portal 注册与回调链路，真实 Plasma 会话再复验物理快捷键 |
+| 清理 KDE 嵌套环境后 GNOME portal 消失或私有 portal 残留 | `xdg-desktop-portal` 进程名在 GNOME 与嵌套 KDE 中相同，且 comm 截断为 15 字符，不能宽泛 `pkill -x`/`pkill -f`；根据 `/tmp/eco-kde-*` PID 或环境中 `XDG_RUNTIME_DIR=/tmp/eco-kde-runtime` 精确清理；误杀 GNOME portal 时 `systemctl --user restart xdg-desktop-portal.service` 并确认 `active` |
 
 ### 6.8 安全与维护边界
 
@@ -877,9 +952,16 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 验证结果（`ECOPASTE_HOME=/tmp/eco-xfce-regression`，dev 构建）：面板 `Clipboard history` 位于 `(960,512) 420×560`，`_NET_WM_STATE=SKIP_PAGER, SKIP_TASKBAR, ABOVE, FOCUSED`；`xclip` 写入 `XFCE_REGRESSION_TEXT_777` 后 SQLite 1 条 `kind=text`；`Escape` 隐藏面板（`IsUnMapped`），Mousepad 聚焦时 `Alt+C` 经 X11 全局快捷键重新打开（`IsViewable`），`Alt+X` 打开 `Settings` 并可关闭；点击行 `Ctrl+C` 后 `xclip` 读到 `XFCE_REGRESSION_TEXT_777` 且条数保持 1；`Return` 经 XTEST 粘贴到 Mousepad，`Ctrl+S` 保存后文件内容一致、活动窗口回到 Mousepad、条数仍为 1。
   - 截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-xfce-x11-regression-nested.png`，配方写入 §6.5 ⑥-13；清理嵌套进程后确认 GNOME 会话仍为 `Type=wayland Desktop=ubuntu`。未覆盖真实 Xfce 顶栏托盘（原 Xfce X11 基线已验收），不影响快捷键重构回归结论。
 
+- **2026-12-22（KDE KWin 6.6.7 Wayland 嵌套验收：data-control 剪贴板、layer-shell 停靠与 GlobalShortcuts portal）**：
+  - 环境：LightDM 保持自动登录 GNOME 50.1 Wayland（1280×800），无法切真实 Plasma 会话；在 GNOME Xwayland 上启动 windowed KWin 6.6.7（`--x11-display :0 --socket wayland-kde --width 1000 --height 700`，私有 D-Bus `/tmp/eco-kde-dbus` 与 runtime `/tmp/eco-kde-runtime`），`wayland-info` 确认 `ext_data_control_manager_v1` v1、`zwlr_layer_shell_v1` v5、`xdg_wm_base` v6、`wl_seat` v10。为 portal 验证选装 `xdg-desktop-portal-kde`/`kglobalacceld`/`qt6-wayland` 及 QML 模块（未安装 `plasma-workspace`/`plasma-desktop` 完整会话）。
+  - layer-shell 与截图：`WAYLAND_DEBUG=client` trace 显示面板 `get_layer_surface("com.ayangweb.eco-paste.dev.panel")`、`set_keyboard_interactivity(1)`、`set_exclusive_zone(0)`、`set_anchor(top)`、`set_margin(8,0,0,0)`、`set_size(420,560)`；GNOME portal 整屏截图可见嵌套 KWin 窗口内面板顶部居中 420 宽、6 条历史（image/RTF/HTML/text/files），归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-kde-wayland-nested-panel.png`（`scrot :0` 对嵌套 Wayland 表面全黑）。
+  - 剪贴板：`wl-copy --type text/plain` 捕获文本（条目 3 条：`T`、`KDE_TEXT_EXPLICIT_789`、`kde-file.txt`）；`wl-copy --type text/uri-list` 捕获 `kde-file.txt`；临时 helper 调 `linux.NewWaylandClipboard` + `SetSelection` 发布 HTML `<p><b>KDE_RICH</b> one</p>`/纯文本与 RTF `{\rtf1\ansi{\b KDE_RTF} two}`/纯文本，数据库 3→5 且 `sub_kind`/`content`/`search_text` 正确；`wl-copy --type image/png` 32×24 PNG 捕获为 `kind=image`（条数 5→6，origin/thumbnails 落盘）。`ydotool` 点击行后 `Ctrl+C`：文本 `wl-paste` 读回 `KDE_TEXT_EXPLICIT_789`（条数保持 3），RTF/HTML `wl-paste --list-types` 为 `text/rtf`/`text/html` + 4 个纯文本类型、`-t` 原样读回且 `wl-paste` 纯文本回退正确（条数保持 5），PNG 提供 `image/png` 等图像类型、`-t image/png` 解码为 32×24 RGBA 像素 `(200,30,40,255)`（条数保持 6）；文件行 `Return` 后 `wl-paste -t text/uri-list` 返回 `file:///tmp/kde-file.txt`、面板隐藏、条数不变。
+  - Settings 与 portal：`ECOPASTE_SHOW_SETTINGS=1` 经 AT-SPI 枚举到 `Settings` 窗口与 General/Appearance/Clipboard/Interaction/Data/About、Startup/System Tray/Keyboard Shortcuts、Open Clipboard/Open Settings；私有 D-Bus 启动的 `xdg-desktop-portal` + `xdg-desktop-portal-kde` 就绪后，应用日志无 `register global shortcut` 错误，KWin `org.kde.kglobalaccel` 组件 `com.ayangweb.eco-paste.dev` 注册 `openClipboard-ALT-c`/`openPreference-ALT-x`，`org.kde.kglobalaccel.Component.invokeShortcut` 分别打开 `Clipboard history` 面板与 `Settings`；嵌套 windowed KWin 下 `ydotool` 物理 `Alt+C`/`Alt+X` 未触发全局抓取（普通 `Esc`/点击/按键可到应用表面），真实 Plasma 会话待复验。KDE backend 在嵌套环境 `BindShortcuts` 直接成功、未观察交互式确认框。
+  - 环境边界：验收后已清理嵌套 KDE 进程与临时 helper 源码（`~/EcoPaste/tmp-kde-source`），恢复被误杀的 GNOME portal（`systemctl --user restart xdg-desktop-portal.service`，`active`）；客户机仓库保持干净，无生产代码改动；配方写入 §6.5 ⑥-14。已知限制：真实 Plasma 会话的 `plasmashell` SNI 托盘宿主、kglobalacceld 物理快捷键抓取、Settings 快捷键录制、登录自启、带签名更新与物理机抽查仍待验收。
+
 ## 8. 风险与维护
 
-- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。富文本在 X11 支持 `CLIPBOARD` 多 target、单次 16 MiB/600ms 且不作 CF_HTML 解析；Wayland 剪贴板后台捕获与富文本写回依赖合成器提供 `ext-data-control`/`wlr-data-control`（Sway 已验证）；GNOME Mutter 无 data-control 时经 Xwayland 剪贴板桥捕获文本/图片/文件/HTML/RTF 并写回富文本（GNOME 50 已验证，需 `DISPLAY`/`XAUTHORITY`，无桥时退回仅复制/写入与纯文本），Wayland 下无桌面级按键注入，GNOME Wayland 的 GlobalShortcuts portal 已验证（Wayland 注册超时 2 分钟；自建 portal 客户端使用稳定 shortcut ID，使取消录制/重启静默重绑，改键弹一次新 ID 确认框——GNOME 不更新同 ID 的 `preferred_trigger`；该实现直接依赖 `github.com/godbus/dbus/v5 v5.2.4`，待 NSGo 上游支持稳定 shortcut ID 后移除）、SNI 托盘（`ubuntu-appindicators`）与普通 toplevel 面板已验证，KDE 及其余 Wayland 桌面矩阵仍待验收；默认日志级别固定 Error，Info/Warn 不落盘，排障时不能仅凭日志缺失判断分支未执行；Wayland 面板停靠依赖可选库 `libgtk4-layer-shell0`/`gtk4-layer-shell`（Ubuntu 24.04 无此包），缺失或无 layer-shell 时退回普通窗口居中。
+- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。富文本在 X11 支持 `CLIPBOARD` 多 target、单次 16 MiB/600ms 且不作 CF_HTML 解析；Wayland 剪贴板后台捕获与富文本写回依赖合成器提供 `ext-data-control`/`wlr-data-control`（Sway 已验证）；GNOME Mutter 无 data-control 时经 Xwayland 剪贴板桥捕获文本/图片/文件/HTML/RTF 并写回富文本（GNOME 50 已验证，需 `DISPLAY`/`XAUTHORITY`，无桥时退回仅复制/写入与纯文本），Wayland 下无桌面级按键注入，GNOME Wayland 的 GlobalShortcuts portal 已验证（Wayland 注册超时 2 分钟；自建 portal 客户端使用稳定 shortcut ID，使取消录制/重启静默重绑，改键弹一次新 ID 确认框——GNOME 不更新同 ID 的 `preferred_trigger`；该实现直接依赖 `github.com/godbus/dbus/v5 v5.2.4`，待 NSGo 上游支持稳定 shortcut ID 后移除）、SNI 托盘（`ubuntu-appindicators`）与普通 toplevel 面板已验证，KDE KWin 6.6.7 嵌套 windowed 环境已验证 data-control 剪贴板、layer-shell 停靠与 GlobalShortcuts portal 回调（真实 Plasma 会话及托盘宿主/物理快捷键待验收），其余 Wayland 桌面矩阵仍待验收；默认日志级别固定 Error，Info/Warn 不落盘，排障时不能仅凭日志缺失判断分支未执行；Wayland 面板停靠依赖可选库 `libgtk4-layer-shell0`/`gtk4-layer-shell`（Ubuntu 24.04 无此包），缺失或无 layer-shell 时退回普通窗口居中。
 - Host VBS（WHP）模式下 VM 无嵌套虚拟化、性能略降；不关闭 VBS。
 - 快照控制：已完成 `clean-env`；后续大改前追加 `pre-*` 快照，保留 2–3 个即可（当前快照含 8 GB 内存映像，注意 D: 盘余量）。
 - seed ISO 仅在首次启动作为 cloud-init NoCloud 种子使用；确认系统稳定后可在关机状态下从 `.vmx` 移除 `sata0:1`（按当前记录尚未移除），不要删除 `/var/lib/cloud` 历史目录以免 cloud-init 误判首次启动。
