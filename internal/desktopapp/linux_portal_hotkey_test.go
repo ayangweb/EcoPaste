@@ -3,6 +3,11 @@
 package desktopapp
 
 import (
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
@@ -116,6 +121,78 @@ func TestPortalVariantString(t *testing.T) {
 	if got := portalVariantString(dbus.MakeVariant(dbus.MakeVariant("nested"))); got != "nested" {
 		t.Fatalf("nested variant = %q", got)
 	}
+}
+
+func TestPortalRegistrationWithoutSpecsClearsStaleSessions(t *testing.T) {
+	client := newPortalHotKeysClient()
+	stale := dbus.ObjectPath("/org/freedesktop/portal/desktop/session/1_1/stale")
+	client.gen = 1
+	client.sessions[1] = stale
+	client.activations[stale] = map[string]portalActivation{"openClipboard": {}}
+	notified := false
+	reg := client.newRegistration(nil, []portalHotKeyBinding{{Action: "openClipboard", Trigger: ""}}, nil)
+	reg.onChange = func() { notified = true }
+	client.run(reg)
+	if !notified {
+		t.Fatal("registration without specs did not notify")
+	}
+	if len(client.sessions) != 0 || len(client.activations) != 0 {
+		t.Fatalf("stale portal state remains: sessions=%v activations=%v", client.sessions, client.activations)
+	}
+}
+
+func TestPortalDiscardSessionLockedRemovesOnlyTarget(t *testing.T) {
+	client := newPortalHotKeysClient()
+	keep := dbus.ObjectPath("/session/keep")
+	drop := dbus.ObjectPath("/session/drop")
+	client.sessions[1] = keep
+	client.sessions[2] = drop
+	client.activations[keep] = map[string]portalActivation{"openPreference": {}}
+	client.activations[drop] = map[string]portalActivation{"openClipboard": {}}
+	client.discardSessionLocked(nil, 2, drop)
+	if client.sessions[1] != keep || len(client.activations[keep]) != 1 {
+		t.Fatalf("unrelated session was discarded: sessions=%v activations=%v", client.sessions, client.activations)
+	}
+	if _, ok := client.sessions[2]; ok {
+		t.Fatalf("discarded session still mapped: %v", client.sessions)
+	}
+	if _, ok := client.activations[drop]; ok {
+		t.Fatalf("discarded session activation remains: %v", client.activations)
+	}
+}
+
+func TestPortalEnsureConnRetriesAfterInitialFailure(t *testing.T) {
+	dir := t.TempDir()
+	socket := filepath.Join(dir, "bus")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+filepath.Join(dir, "missing"))
+	client := newPortalHotKeysClient()
+	if _, err := client.ensureConnLocked(); err == nil {
+		t.Fatal("connect to missing bus unexpectedly succeeded")
+	}
+	if client.conn != nil {
+		t.Fatal("failed connection was cached")
+	}
+	daemon, err := exec.LookPath("dbus-daemon")
+	if err != nil {
+		t.Skip("dbus-daemon is not installed")
+	}
+	out, err := exec.Command(daemon, "--session", "--address=unix:path="+socket, "--fork", "--print-address=1", "--print-pid=1").Output()
+	if err != nil {
+		t.Skipf("start private dbus-daemon: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(lines) < 2 {
+		t.Fatalf("unexpected dbus-daemon output: %q", out)
+	}
+	if pid, err := strconv.Atoi(strings.TrimSpace(lines[1])); err == nil && pid > 0 {
+		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGTERM) })
+	}
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+socket)
+	conn, err := client.ensureConnLocked()
+	if err != nil {
+		t.Fatalf("connection was not retried after initial failure: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
 }
 
 func TestPortalActivatedToken(t *testing.T) {

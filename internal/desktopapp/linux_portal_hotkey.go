@@ -127,8 +127,6 @@ type portalHotKeysClient struct {
 	lifecycle sync.Mutex
 
 	conn        *dbus.Conn
-	connInit    bool
-	connErr     error
 	tokenSeq    atomic.Uint64
 	sessions    map[uint64]dbus.ObjectPath
 	activations map[dbus.ObjectPath]map[string]portalActivation
@@ -210,6 +208,9 @@ func (c *portalHotKeysClient) release(reg *portalHotKeyRegistration) {
 
 func (c *portalHotKeysClient) run(reg *portalHotKeyRegistration) {
 	if len(reg.specs) == 0 {
+		c.lifecycle.Lock()
+		c.closeStaleLocked(reg.gen)
+		c.lifecycle.Unlock()
 		reg.notify()
 		return
 	}
@@ -228,17 +229,15 @@ func (c *portalHotKeysClient) run(reg *portalHotKeyRegistration) {
 		return
 	}
 	if !c.isActive(reg.gen) {
-		c.lifecycle.Lock()
-		c.closeSession(conn, session)
-		c.lifecycle.Unlock()
+		c.discardSession(conn, reg.gen, session)
 		return
 	}
 	response, err := c.bindShortcuts(reg, conn, session)
 	if err != nil {
+		c.discardSession(conn, reg.gen, session)
 		if errors.Is(err, errPortalRegistrationCanceled) {
 			return
 		}
-		c.discardSession(conn, reg.gen, session)
 		c.failRegistration(reg, desktop.HotKeyUnsupported)
 		return
 	}
@@ -251,6 +250,7 @@ func (c *portalHotKeysClient) run(reg *portalHotKeyRegistration) {
 	unbound := portalUnboundShortcutIDs(response.results)
 	c.lifecycle.Lock()
 	if !c.isActive(reg.gen) {
+		c.discardSessionLocked(conn, reg.gen, session)
 		c.lifecycle.Unlock()
 		return
 	}
@@ -306,6 +306,10 @@ func (c *portalHotKeysClient) failRegistration(reg *portalHotKeyRegistration, st
 func (c *portalHotKeysClient) discardSession(conn *dbus.Conn, gen uint64, session dbus.ObjectPath) {
 	c.lifecycle.Lock()
 	defer c.lifecycle.Unlock()
+	c.discardSessionLocked(conn, gen, session)
+}
+
+func (c *portalHotKeysClient) discardSessionLocked(conn *dbus.Conn, gen uint64, session dbus.ObjectPath) {
 	if current, ok := c.sessions[gen]; ok && current == session {
 		delete(c.sessions, gen)
 	}
@@ -314,9 +318,6 @@ func (c *portalHotKeysClient) discardSession(conn *dbus.Conn, gen uint64, sessio
 }
 
 func (c *portalHotKeysClient) closeStaleLocked(keep uint64) {
-	if c.conn == nil {
-		return
-	}
 	for gen, session := range c.sessions {
 		if gen == keep {
 			continue

@@ -28,33 +28,31 @@ const (
 )
 
 func (c *portalHotKeysClient) ensureConnLocked() (*dbus.Conn, error) {
-	if c.connInit {
-		return c.conn, c.connErr
+	if c.conn != nil && c.conn.Connected() {
+		return c.conn, nil
 	}
-	c.connInit = true
+	if c.conn != nil {
+		_ = c.conn.Close()
+		c.conn = nil
+	}
 	conn, err := dbus.SessionBusPrivate()
 	if err != nil {
-		c.connErr = err
 		return nil, err
 	}
 	if err = conn.Auth(nil); err != nil {
 		_ = conn.Close()
-		c.connErr = err
 		return nil, err
 	}
 	if err = conn.Hello(); err != nil {
 		_ = conn.Close()
-		c.connErr = err
 		return nil, err
 	}
 	if err = conn.AddMatchSignal(dbus.WithMatchInterface(portalRequestIface), dbus.WithMatchMember("Response")); err != nil {
 		_ = conn.Close()
-		c.connErr = err
 		return nil, err
 	}
 	if err = conn.AddMatchSignal(dbus.WithMatchInterface(portalGlobalShortcutsIface), dbus.WithMatchMember("Activated")); err != nil {
 		_ = conn.Close()
-		c.connErr = err
 		return nil, err
 	}
 	signals := make(chan *dbus.Signal, 64)
@@ -90,16 +88,23 @@ func (c *portalHotKeysClient) createSession(reg *portalHotKeyRegistration, conn 
 	})
 	c.lifecycle.Unlock()
 	err := call.Store(new(dbus.ObjectPath))
+	timedOut := ctx.Err() != nil
 	cancel()
 	if err != nil {
+		if timedOut {
+			// The portal may still complete a request whose reply timed out.
+			c.reapLateCreateSession(conn, reqPath, waiter)
+			return "", err
+		}
 		c.removeResponseWaiter(reqPath)
 		return "", err
 	}
 	response, err := c.awaitResponse(reg, waiter, portalCreateSessionTimeout)
-	c.removeResponseWaiter(reqPath)
 	if err != nil {
+		c.reapLateCreateSession(conn, reqPath, waiter)
 		return "", err
 	}
+	c.removeResponseWaiter(reqPath)
 	if response.code != 0 {
 		return "", fmt.Errorf("GlobalShortcuts CreateSession returned code %d", response.code)
 	}
@@ -108,6 +113,26 @@ func (c *portalHotKeysClient) createSession(reg *portalHotKeyRegistration, conn 
 		return "", errors.New("GlobalShortcuts CreateSession returned no session handle")
 	}
 	return dbus.ObjectPath(session), nil
+}
+
+// reapLateCreateSession waits briefly for a response to an abandoned
+// CreateSession request and closes the session it created so canceled or
+// timed-out registrations do not leak portal sessions.
+func (c *portalHotKeysClient) reapLateCreateSession(conn *dbus.Conn, reqPath dbus.ObjectPath, waiter <-chan portalResponse) {
+	timer := time.NewTimer(portalCreateSessionTimeout)
+	defer timer.Stop()
+	select {
+	case response := <-waiter:
+		if response.code != 0 {
+			break
+		}
+		session := portalVariantString(response.results["session_handle"])
+		if session != "" {
+			c.discardSession(conn, 0, dbus.ObjectPath(session))
+		}
+	case <-timer.C:
+	}
+	c.removeResponseWaiter(reqPath)
 }
 
 type portalShortcutSpec struct {
@@ -140,7 +165,6 @@ func (c *portalHotKeysClient) bindShortcuts(reg *portalHotKeyRegistration, conn 
 	waiter := c.addResponseWaiter(reqPath)
 	c.lifecycle.Lock()
 	if !c.isActive(reg.gen) {
-		c.closeSession(conn, session)
 		c.lifecycle.Unlock()
 		c.removeResponseWaiter(reqPath)
 		return portalResponse{}, errPortalRegistrationCanceled
