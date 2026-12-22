@@ -52,7 +52,7 @@ NSGo v0.7.0 `docs/architecture/linux-compositors.md` 的矩阵摘要：
 1. **只有带 EWMH 窗口管理器的 X11 桌面能完整运行并验收 EcoPaste 的核心桌面能力**（浮动面板定位/置顶/跳过任务栏/透明、托盘、全局快捷键、识别前台应用、粘贴到前一应用）。
 2. Wayland 在 GNOME/KDE 下存在协议级缺口（窗口定位、置顶、前台应用），属于后续 Linux 功能实现本身要面对的降级与支持矩阵问题，需要单独的 Wayland 验收环境，但不能替代 X11 验收。
 3. WSLg 的 Weston 不是 EWMH 窗口管理器，也没有桌面面板/托盘宿主，**不能作为完整桌面验收环境**。
-4. Wayland 剪贴板后台捕获依赖合成器提供 `ext-data-control` 或 `wlr-data-control`：wlroots（Sway）两者都提供，可在应用失焦时读取选区，是当前 Wayland 切片验收环境（嵌套 Sway 1.11，不依赖 VMware 里再装独立桌面会话）；GNOME Mutter 不提供 data-control，EcoPaste 只能降级为“复制/写入历史条目可用、后台捕获不可用”；KDE 以实际版本暴露的协议为准，尚未验收。Wayland 无桌面级按键注入，`Return` 只能降级为复制并关闭面板。
+4. Wayland 剪贴板后台捕获依赖合成器提供 `ext-data-control` 或 `wlr-data-control`：wlroots（Sway）两者都提供，可在应用失焦时读取选区，是当前 Wayland 切片验收环境（嵌套 Sway 1.11，不依赖 VMware 里再装独立桌面会话）；GNOME Mutter 不提供 data-control，EcoPaste 只能降级为“复制/写入历史条目可用、后台捕获不可用”（2026-12-22 已在 Ubuntu 26.04 GNOME 50 Wayland 实测确认，见 §6.5 ⑥-11）；KDE 以实际版本暴露的协议为准，尚未验收。Wayland 无桌面级按键注入，`Return` 只能降级为复制并关闭面板。
 
 ## 3. 方案评估（摘要）
 
@@ -86,7 +86,7 @@ NSGo v0.7.0 `docs/architecture/linux-compositors.md` 的矩阵摘要：
 | 主机前置 | 已安装 VMware Workstation 26.5.0（`D:\Software\VMware`）；已启用 `HypervisorPlatform` 并重启 |
 | 虚拟机 | `D:\VMs\EcoPaste-Linux-X11`：8 vCPU / 8 GB 内存 / 80 GB 增长型磁盘（由 10 GB cloudimg 转换并扩容）/ NAT（静态 IP `192.168.229.50/24`，网关 `192.168.229.2`）/ 1920×1080 / 3D 加速开启 / EFI 固件 |
 | 系统来源 | Ubuntu 26.04.1 LTS server cloud image VMDK（SHA256 `58357adcb7a98b2ecab476f4e48acc005ec56fbbfe47391d1a7d0c0b4c538a08`）+ cloud-init NoCloud seed ISO（`seed.iso`，卷标 `cidata`，创建 `eco` 用户与 SSH 公钥）；`apt` 安装 `xubuntu-core lightdm xubuntu-default-settings` 得到 Xfce 4.20 / X11 会话。桌面 ISO `xubuntu-26.04.1-desktop-amd64.iso`（SHA256 `0cd5160f72ae6b7a26be7a29248b60cbd579b9e6aa8fbd274e95264da0ade43d`）未包含 preseed/autoinstall，仅保留作备用 |
-| 客户机用户 | `eco`（密码 `ecopaste`，sudo 免密），SSH 公钥 `~/.ssh/ecopaste_linux`（Windows 侧 `~/.ssh/config` 别名 `ecopaste-linux`），LightDM 自动登录进入 `xfce`（X11）会话，关闭锁屏与熄屏 |
+| 客户机用户 | `eco`（密码 `ecopaste`，sudo 免密），SSH 公钥 `~/.ssh/ecopaste_linux`（Windows 侧 `~/.ssh/config` 别名 `ecopaste-linux`）。LightDM 自动登录当前为 `ubuntu`（GNOME 50.1 Wayland，用于 GNOME 降级矩阵验收，见 §5.2），原 `xfce`（X11，1920×1080）会话配置保留；关闭锁屏与熄屏 |
 
 ### 5.2 客户机配置要点
 
@@ -144,6 +144,44 @@ for size in (22, 24, 32, 48, 64):
 PY
 # 说明：只放 256x256 时 Xfce 顶栏会渲染成错误蓝底白块；必须装 22/24/32/48/64 分尺寸图标。
 
+# GNOME 50 Wayland 降级矩阵环境（2026-12-22 启用；Xfce X11 配置保留）
+sudo apt install -y ubuntu-session gnome-shell gnome-control-center xdg-desktop-portal-gnome ydotool
+# 虚拟机无 3D 加速，GNOME Shell 必须用软件渲染（否则 shell 崩溃/黑屏）：
+mkdir -p ~/.config/systemd/user/org.gnome.Shell@ubuntu.service.d
+cat > ~/.config/systemd/user/org.gnome.Shell@ubuntu.service.d/10-software.conf <<'EOF'
+[Service]
+Environment=GBM_ALWAYS_SOFTWARE=1
+Environment=MESA_LOADER_DRIVER_OVERRIDE=kms_swrast
+Environment=LIBGL_ALWAYS_SOFTWARE=1
+Environment=GALLIUM_DRIVER=llvmpipe
+EOF
+# LightDM 自动登录切到 ubuntu Wayland 会话；不要执行 systemctl restart lightdm（会卡死 VM），改完整体重启 VM：
+sudo tee /etc/lightdm/lightdm.conf.d/60-ecopaste-autologin.conf >/dev/null <<'EOF'
+[Seat:*]
+autologin-user=eco
+autologin-user-timeout=0
+autologin-session=ubuntu
+user-session=ubuntu
+EOF
+# 开发构建的 desktop 条目（SNI IconName 与窗口匹配依赖应用 ID；属客户机环境配置，不进仓库）：
+mkdir -p ~/.local/share/applications
+cat > ~/.local/share/applications/com.ayangweb.eco-paste.dev.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=EcoPaste (Dev)
+Exec=/home/eco/EcoPaste/cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste
+Icon=com.ayangweb.eco-paste.dev
+StartupWMClass=com.ayangweb.eco-paste.dev
+Categories=Utility;
+EOF
+# hicolor 图标：将构建产物 com.ayangweb.eco-paste.dev.png 缩放到 22/24/32/48/64/128/256/512 尺寸的 apps 目录（§5.2 上方同一脚本扩大尺寸列表即可）。
+# GNOME 顶栏 SNI 宿主为内置扩展 ubuntu-appindicators@ubuntu.com，无需额外安装。
+# 输入注入：Wayland 无 XTest，用 ydotoold（socket 0666，属主 eco）+ ydotool：
+sudo setsid ydotoold -p /run/ydotoold.sock -P 0666 -o 1000:1000 >/tmp/ydotoold.log 2>&1 </dev/null &
+# 关闭鼠标加速以便相对移动坐标可预测（需会话 DBus，见 §6.2）：
+gsettings set org.gnome.desktop.peripherals.mouse accel-profile flat
+gsettings set org.gnome.desktop.peripherals.mouse speed 0.0
+
 # Go 1.27.5（官方 tarball，SHA256 174b28ea...f88fff91）
 curl -fLO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
 sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.27.5.linux-amd64.tar.gz
@@ -189,9 +227,9 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
 | 环境 | 用途 | 时机 |
 | --- | --- | --- |
 | Xubuntu 26.04.1（X11，GTK 4.22） | 主验收机：全特性 X11 桌面 | 当前，壳子验收起 |
-| 嵌套 Sway 1.11（wlroots Wayland，Xfce X11 宿主） | Wayland 剪贴板 data-control 切片：后台捕获、写回自抑制、Return 降级 | 当前，Wayland 剪贴板切片已验；GNOME/KDE 与 Wayland 桌面级能力后续补 |
+| 嵌套 Sway 1.11（wlroots Wayland，Xfce X11 宿主） | Wayland 剪贴板 data-control 切片：后台捕获、写回自抑制、Return 降级、layer-shell 停靠、富文本多 MIME 写回 | 已验收（⑥-8/⑥-9/⑥-10） |
 | Ubuntu 24.04（GTK 4.14 基线） | 最低支持版本、最大用户群 | 接入 GTK API 前 |
-| Ubuntu 26.04 GNOME 50（Wayland） | 主流 Wayland 桌面降级验证（无 data-control 时仅保留复制/写入） | 做 Wayland 桌面能力/矩阵扩展时 |
+| Ubuntu 26.04 GNOME 50（Wayland） | 主流 Wayland 桌面降级矩阵（无 data-control 时仅保留复制/写入、GlobalShortcuts portal、SNI 托盘、普通 toplevel 面板、输入注入限制） | 已验收（2026-12-22，⑥-11） |
 | KDE Plasma（Wayland/X11） | 托盘与 layer-shell 面板 | 支持矩阵扩展时 |
 | 真实物理机 | 发布前抽查 | 发布候选阶段 |
 
@@ -207,7 +245,7 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
    环境被改坏需要回到基线时：先用 `vmrun stop "<vmx>" soft`（或 VMware 窗口关闭客户机）停止 VM，再 `vmrun revertToSnapshot "<vmx>" clean-env`，最后重新 `start ... nogui`（**回滚会丢弃 `clean-env` 之后的全部客户机改动**；revert 命令未在本机实测，执行前先 `vmrun listSnapshots "<vmx>"` 确认快照仍存在）。
 3. **验证 SSH 与桌面会话**（一条命令）：
    `ssh ecopaste-linux 'hostname; DISPLAY=:0 xdpyinfo | grep dimensions; loginctl list-sessions --no-legend'`
-   期望：`ecopaste-linux`、`1920x1080`、`eco seat0 ...`。连不上见 §6.7。
+   期望：`ecopaste-linux`、`eco seat0 ...`；Xfce X11 会话为 `1920x1080`，GNOME Wayland 会话（当前默认自动登录 `ubuntu`）为 `1280x800` 且 `loginctl show-session` 为 `Type=wayland`（见 §6.2）。连不上见 §6.7。
 4. **确认客户机状态与最新代码**：
    `ssh ecopaste-linux 'cd ~/EcoPaste && git fetch origin -q && git log --oneline -1 origin/feat/linux-support && git status -sb && task check'`。
 5. **需要人工看界面时**（可选）：在 Windows 打开 VMware Workstation 控制台；或客户机内脱离终端启动 VNC：`ssh ecopaste-linux 'setsid x11vnc -display :0 -localhost -forever >/tmp/x11vnc.log 2>&1 </dev/null &'`，再在 Windows 另开终端 `ssh -L 5900:127.0.0.1:5900 -N ecopaste-linux`，本地 VNC 客户端连 `127.0.0.1:5900`。
@@ -221,11 +259,12 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
 | SSH 别名 | Windows `~/.ssh/config`：`Host ecopaste-linux` → `HostName 192.168.229.50` / `User eco` / `IdentityFile ~/.ssh/ecopaste_linux`（无口令） |
 | 客户机账号 | `eco`（uid/gid `1000`），`sudo` 免密；本机控制台密码 `ecopaste` |
 | 网络 | VMware NAT `192.168.229.0/24`，主机 `192.168.229.1`，网关 `192.168.229.2`，客户机静态 `.50`；apt 源为 USTC HTTP 镜像（`/etc/apt/sources.list.d/ubuntu.sources`） |
-| GUI 会话 | LightDM 自动登录 `xfce`（X11），显示 `:0`，1920×1080；窗口管理器 Xfwm4；Xfce 4.20.4；GTK 4.22.4；电源管理 DPMS/熄屏已关、`xfce4-screensaver`/`light-locker` 已卸载 |
-| GUI 环境变量 | 所有 `xdotool`/`wmctrl`/`xclip`/`scrot`/`xprop`/AT-SPI/运行中的 GUI 程序都必须带：`export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`（缺 DBUS 会导致托盘、AT-SPI、弹窗行为异常） |
+| GUI 会话 | 当前 LightDM 自动登录 `ubuntu`（GNOME 50.1 Wayland，1280×800，软件渲染 drop-in 见 §5.2）；原 Xfce 4.20 X11 1920×1080 基线配置保留（`/etc/lightdm/lightdm.conf.d/60-ecopaste-autologin.conf` 为 `ubuntu`，切回 `xfce` 需重启 VM） |
+| GUI 环境变量 | 所有 `xdotool`/`wmctrl`/`xclip`/`scrot`/`xprop`/AT-SPI/运行中的 GUI 程序都必须带：`export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`（缺 DBUS 会导致托盘、AT-SPI、弹窗行为异常）。GNOME Wayland 下的 Wayland 应用/portal/ydotool 还需 `WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME YDOTOOL_SOCKET=/run/ydotoold.sock` |
+| GNOME Wayland 工具 | `ydotool`（组合键/输入/鼠标，`0xC0` 点击）、Xwayland `xclip`（`XAUTHORITY=$(ls /run/user/1000/.mutter-Xwaylandauth.* \| head -1) DISPLAY=:0`，用于非抢焦点读剪贴板）、portal 交互式截图（§6.5 ⑥-11）、AT-SPI（确认框按钮可用） |
 | 工具链位置 | `go` → `/usr/local/go/bin/go`（且有 `/usr/local/bin/go` 软链）；`task`、`nsgo` 在 `~/go/bin` 并软链到 `/usr/local/bin/`（**非交互 SSH 的 PATH 不包含 `~/go/bin`，依赖软链**） |
 | `nsgo doctor` 基线 | Go 1.27.5 ✓；GTK 4 / Pango / Cairo ✓；`linux_x64` build ✓ run ✓（目标矩阵唯一可 run 的 Linux 项） |
-| 托盘宿主 | 顶栏 `plugin-19=indicator`（`xfce4-indicator-plugin` + `ayatana-indicator-application`）；`org.kde.StatusNotifierWatcher` 在线；应用 SNI 图标依赖 `~/.local/share/icons/hicolor/{22,24,32,48,64}x*/apps/com.ayangweb.eco-paste.dev.png`（由构建产物 PNG 缩放安装） |
+| 托盘宿主 | Xfce 顶栏 `plugin-19=indicator`（`xfce4-indicator-plugin` + `ayatana-indicator-application`）；GNOME 顶栏用内置扩展 `ubuntu-appindicators@ubuntu.com`；`org.kde.StatusNotifierWatcher` 在线；应用 SNI 图标依赖 `~/.local/share/icons/hicolor/{22,24,32,48,64}x*/apps/com.ayangweb.eco-paste.dev.png`（由构建产物 PNG 缩放安装） |
 | AT-SPI | `python3-pyatspi` 可用，能枚举 `xfce4-panel`/`xfwm4`/`Thunar` 等应用树（需 DBUS 环境变量）；后续做控件级断言 |
 | 截图/取证 | 客户机截图放 `/tmp`，`scp ecopaste-linux:/tmp/x.png "$env:TEMP\x.png"` 拉到 Windows 后用读图工具查看；本机已归档壳子/剪贴板与系统集成截图于 `D:\VMs\EcoPaste-Linux-X11\screenshots\` |
 | 配置来源 | Windows 侧 `D:\VMs\EcoPaste-Linux-X11\seed\{user-data,meta-data}` + `seed.iso`（cloud-init NoCloud，仅首次启动用）；客户机配置改动要同步进本节/文档，避免只存在于 VM 磁盘里 |
@@ -487,6 +526,108 @@ err := watcher.SetSelection(ctx, mimes, data) // 之后 sleep 25s 保持选区
 - 写回验证：等 helper 退出（约 25s）后 `grim /tmp/sway-rich1.png` 定位首行，`swaymsg "seat seat0 cursor set 500 124"` + `wlrctl pointer click left` 点击行，`wtype -M ctrl -k c -m ctrl` 后：`timeout 2 wl-paste --list-types` 应含 `text/html`（或 `text/rtf`）+ `text/plain;charset=utf-8`/`UTF8_STRING`/`text/plain`/`STRING`，`wl-paste -t text/html`（或 `-t text/rtf`）原样读回、`wl-paste -n` 读回纯文本，连续两次读取仍成功（source 持续服务），数据库条数保持不变（6/7，自捕获抑制）；截图应显示选中行与 “Copied to clipboard” toast。随后点击纯文本行 `Ctrl+C` 应改走 GDK 写入（`wl-paste -n` 返回该文本、条数不变），验证 source 被新选区 `cancelled` 后无残留/崩溃。
 - 单测：`go test ./internal/desktopapp -run TestWaylandRichSelection -count=1`、`go test ./internal/native/linux -run TestWaylandDataControlProtocolDefinitions -count=1`；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-wayland-rich.png`；收尾 `pkill -x wl-src-helper; pkill -x EcoPaste; rm -rf ~/EcoPaste/tmp-wayland-src /tmp/wl-src-helper /tmp/checkdb.py`。
 
+**⑥-11 GNOME 50 Wayland 无 data-control 降级矩阵验收（2026-12-22 已执行）**：
+
+- 环境：Ubuntu 26.04.1 LTS / GNOME 50.1 Wayland（`loginctl show-session ...` 为 `Type=wayland`、`Desktop=ubuntu`，1280×800）；Mutter 不提供 `ext-data-control`/`wlr-data-control`，也不支持 `zwlr_layer_shell_v1`。前提：§5.2 的 ubuntu 自动登录、软件渲染 drop-in、dev desktop 条目与 hicolor 图标就绪；`ydotoold` 运行（`/run/ydotoold.sock` 0666）。统一导出会话环境：
+  `export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME DISPLAY=:0 YDOTOOL_SOCKET=/run/ydotoold.sock`
+- 启动与降级 watcher 日志：
+
+```bash
+pkill -x EcoPaste; sleep 0.5
+cd ~/EcoPaste
+env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME DISPLAY=:0 YDOTOOL_SOCKET=/run/ydotoold.sock ECOPASTE_HOME=/tmp/eco-gnome-home ECOPASTE_SHOW_ON_LAUNCH=1 setsid nohup ./cmd/ecopaste/build/dev/EcoPaste-2.0.0-linux_x64/EcoPaste >/tmp/eco-gnome-run.log 2>&1 </dev/null &
+sleep 2; pgrep -ax EcoPaste
+# 预期仅记录 watcher 降级错误（Wayland compositor does not offer the data-control protocol），应用正常运行
+grep -a "start Wayland clipboard watcher" /tmp/eco-gnome-home/dev/logs/ecopaste.log | tail -1
+```
+
+- 首次快捷键确认（复现 GlobalShortcuts portal 确认框与 2 分钟超时修复；GNOME 把授权记在 dconf `/org/gnome/settings-daemon/global-shortcuts/`）：
+
+```bash
+# 清掉已记住的授权；必须在带会话 DBus 的环境执行
+dconf reset -f /org/gnome/settings-daemon/global-shortcuts/
+# 重启 EcoPaste 后等待 8 秒：旧版 5 秒超时会记录 register global shortcut ... Couldn't register the shortcut Alt+C；
+# 修复后不应出现该错误（Wayland 会话注册超时为 2 分钟）
+sleep 8; grep -a "register global shortcut" /tmp/eco-gnome-home/dev/logs/ecopaste.log | tail -3
+# AT-SPI 点击确认框 Add（app 名 gnome-control-center-global-shortcuts-provider，按钮名 Add）：
+timeout 15 python3 - <<'PY'
+import pyatspi, time
+d = pyatspi.Registry.getDesktop(0)
+def find_button(node, name):
+    try:
+        if node.getRoleName() == 'button' and (node.name or '').strip() == name:
+            return node
+        for i in range(node.childCount):
+            b = find_button(node.getChildAtIndex(i), name)
+            if b: return b
+    except Exception: pass
+for _ in range(30):
+    for a in d:
+        if a and a.name == 'gnome-control-center-global-shortcuts-provider':
+            b = find_button(a, 'Add')
+            if b:
+                b.queryAction().doAction(0); raise SystemExit(0)
+    time.sleep(0.5)
+raise SystemExit('dialog/add not found')
+PY
+sleep 1; dconf dump /org/gnome/settings-daemon/global-shortcuts/ | head -6   # 应重新写入 Alt+C / Alt+X
+# 确认后 Alt+C（Alt=56, C=46）打开面板
+ydotool key 56:1 46:1 46:0 56:0; sleep 1.5
+```
+
+- 截图（portal 交互式 Screenshot + ydotool 确认；截图 UI 会抢焦点使面板失焦隐藏，且会把 PNG 写入剪贴板，因此剪贴板/数据库断言必须在截图前完成；截图关闭后焦点不会回到面板，需重新 `Alt+C` 打开）：
+
+```bash
+cat > /tmp/shot3.py <<'PY'
+import os, sys, urllib.parse
+import gi
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+token = f"eco_shot_{os.getpid()}"
+sender = bus.get_unique_name().lstrip(":").replace(".", "_")
+req_path = f"/org/freedesktop/portal/desktop/request/{sender}/{token}"
+loop = GLib.MainLoop(); result = {}
+def on_response(conn, s, path, iface, signal, params):
+    code, results = params.unpack(); result["code"] = code; result["results"] = results; loop.quit()
+bus.signal_subscribe("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request", "Response", req_path, None, Gio.DBusSignalFlags.NONE, on_response)
+bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Screenshot", "Screenshot",
+    GLib.Variant("(sa{sv})", ("", {"handle_token": GLib.Variant("s", token), "interactive": GLib.Variant("b", True)})),
+    GLib.VariantType("(o)"), Gio.DBusCallFlags.NONE, 8000, None)
+GLib.timeout_add_seconds(25, lambda: (loop.quit(), False)[1]); loop.run()
+uri = (result.get("results") or {}).get("uri")
+if uri:
+    src = urllib.parse.unquote(urllib.parse.urlparse(uri).path)
+    print("saved", src, os.path.getsize(src), flush=True)
+PY
+cat > /tmp/gnome-grab.sh <<'SH'
+#!/bin/bash
+out="$1"
+export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=wayland-0 YDOTOOL_SOCKET=/run/ydotoold.sock
+rm -f /tmp/shot-grab.log
+python3 /tmp/shot3.py > /tmp/shot-grab.log 2>&1 &
+pid=$!; sleep 3.2
+ydotool key 46:1 46:0   # c = 整屏截图
+sleep 0.5; ydotool key 28:1 28:0   # Enter = 保存
+wait $pid
+line=$(grep '^saved ' /tmp/shot-grab.log | tail -1 | sed 's/^saved //'); path=${line% *}
+if [ -n "$path" ] && [ -f "$path" ]; then cp "$path" "$out"; rm -f "$path"; echo "OK $out $(stat -c %s "$out")"; else echo FAIL; cat /tmp/shot-grab.log; fi
+SH
+chmod +x /tmp/gnome-grab.sh
+/tmp/gnome-grab.sh /tmp/gnome-shot.png   # 输出 OK /tmp/gnome-shot.png <bytes>（1280×800）
+```
+
+- 键鼠与剪贴板断言：
+  - `Alt+C` 打开面板、`Escape` 隐藏（键码 `1`）；输入搜索框用 `ydotool type 'text'`，数字键 1..0 键码 2..11，Down=108、Up=103、Return=28、Backspace=14。
+  - 鼠标相对移动：先 `ydotool mousemove -x -4000 -y 4000` 把指针钳制到左下角 (0,799)，再 `ydotool mousemove -x <dx> -y <dy>`（dx=x，dy=y-799）；左键 `ydotool click 0xC0`，双击 `ydotool click -r 2 -D 60 0xC0`。不要用 `ydotool click 0x00`（无效），也不要用 `--absolute`（指针甩到 (0,0) 触发 GNOME Activities 热区）。
+  - 读剪贴板走 XWayland（不抢焦点）：`XAUTHORITY=$(ls /run/user/1000/.mutter-Xwaylandauth.* | head -1); DISPLAY=:0 xclip -selection clipboard -o -t TARGETS` 与 `DISPLAY=:0 xclip -selection clipboard -o`。外部写入 `printf ... | xclip -selection clipboard -i` 会让后台 xclip 持有 SSH 管道导致命令挂起，用 `setsid ... >/dev/null 2>&1 &` 或测试后 `pkill -x xclip`。GTK/GDK 读剪贴板 helper（`/tmp/clip-read.py`）会开窗抢焦点使面板隐藏，仅用于不依赖面板常驻的检查。
+  - 文本行：`Ctrl+C`（`ydotool key 29:1 46:1 46:0 29:0`）后 Xwayland xclip 读到该行文本、TARGETS 仅 `text/plain`/`UTF8_STRING`/`STRING` 等纯文本类型、SQLite 条数不变；`Ctrl+5`（`Ctrl=29`, `5=6`）降级粘贴写回剪贴板并隐藏面板、条数不变。注意 `pasteNth` 按当前可见首行计算，滚动后 `Ctrl+1` 可能命中第 2 行，断言前用截图或搜索框定位。
+  - 文件行：双击或 `Return` 后 TARGETS 含 `text/uri-list`、`x-special/gnome-copied-files`、`application/vnd.portal.files`/`application/vnd.portal.filetransfer`；`xclip -o -t text/uri-list` 为 `file:///...`，`x-special/gnome-copied-files` 以 `copy file://...` 开头，面板隐藏且条数不变。
+  - 富文本降级：GNOME 无 data-control 无法捕获 HTML/RTF；停掉应用后向 `/tmp/eco-gnome-home/dev/db/clipboard.db` 的 `clipboard_items` 注入 `kind=text`、`sub_kind=html`/`rtf` 两行（保留 `search_text`/`summary`/`updated_at` 等当前 schema 字段）再启动，列表显示 HTML/RTF 徽标；对 HTML/RTF 行执行 `Ctrl+C` 或纯文本粘贴后剪贴板只有纯文本（TARGETS 无 `text/html`/`text/rtf`），数据库条数不变（走 `Wayland compositor offers no data-control; copying plain text instead` 分支；该 `slog.Info` 因默认日志级别为 Error 不落盘，以 MIME/内容证明）。
+  - 外部复制不捕获：`printf 'external-gnome-copy-777' | xclip -selection clipboard -i` 后等待 1.5s，数据库条数不变（无 data-control 后台捕获不可用）。
+  - 托盘与面板：顶栏 SNI 图标约 (1186,15)，点击弹出菜单 Open Clipboard/Pause Recording/Settings.../Check for Updates.../Version 2.0.0/Restart/Quit，点 Open Clipboard 打开面板；面板为普通 toplevel 居中（420×560 逻辑尺寸，截图中约 x 470–890、y 133–695），胶囊标签 All≈(500,155)、Favorites≈(585,155)，7 条时行中心 x≈650、y≈255/313/371/429/488/545/605（5 条时约 260/324/388/452/516，以截图为准）；Escape/点击面板外 (300,500) 隐藏；单击行只选中不复制，双击按 `autoPaste=doubleClickPaste` 写剪贴板并隐藏面板。
+- 验收结果与截图归档：见 `docs/platforms/linux.md` §6 同日记录与 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-gnome-*.png`。提交 `80a365e5` 新增 `internal/desktopapp/shell_timeout_linux.go` 与单测，将 Wayland 会话注册超时延长到 2 分钟；实测确认框停留 >8 秒无超时错误、点 Add 后 `Alt+C` 立即打开面板。
+- 维护注意：默认日志级别固定为 Error，Info/Warn 降级记录不会进入日志文件；`/tmp/eco-gnome-home-db-before-rich.db` 为注入富文本行前的 5 条数据库备份，恢复时停掉 app 后覆盖 `dev/db/clipboard.db` 并删除同目录 `-wal`/`-shm`。不要在客户机执行 `systemctl restart lightdm`（会卡死 VM，需 `vmrun reset` 恢复）；收尾用 `pkill -x EcoPaste`，避免把测试脚本 `/tmp/gnome-*` 之外的客户机配置误提交。
+
 **⑦ AT-SPI 控件级断言**（后续设置页/弹窗验收）：
 
 ```bash
@@ -514,14 +655,15 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 
 | 待验收能力 | 已就绪的验证手段 | 状态 |
 | --- | --- | --- |
-| 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 已验收（面板 420×560、`SKIP_PAGER/SKIP_TASKBAR/ABOVE/FOCUSED`、Xfce 任务栏无页签） |
-| 全局快捷键 | `wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复 | 已验收（X11 XGrabKey，`Alt+C`/`Alt+X`，录制暂停/恢复） |
+| 窗口位置/尺寸/层级/置顶/跳过任务栏 | `wmctrl -lG`、`xprop -id <win> _NET_WM_STATE _NET_WM_WINDOW_TYPE WM_CLASS`、截图 | 已验收（X11：面板 420×560、`SKIP_PAGER/SKIP_TASKBAR/ABOVE/FOCUSED`、Xfce 任务栏无页签；GNOME Wayland：普通 toplevel 居中 420×560） |
+| 全局快捷键 | X11：`wmctrl -a` 聚焦 mousepad → `xdotool key alt+c` → `xprop -root _NET_ACTIVE_WINDOW` / `wmctrl -lG` 断言；录制态按重复键验证暂停/恢复；GNOME Wayland：`Alt+C` portal 确认流程与 `ydotool` 组合键 | 已验收（X11 XGrabKey；GNOME Wayland GlobalShortcuts portal，首次确认框等待上限 2 分钟，`80a365e5`） |
 | 剪贴板监听/写回 | `xclip` 写入文本/图片或 Thunar 复制文件 → Python 查 `clipboard.db` + 面板截图；面板 `Ctrl+C` 后 `xclip -o` / `-target image/png` 或 Thunar 粘贴核对 | 已接入并验收（2026-12-21） |
 | 富文本剪贴板（HTML/RTF） | 临时多 target X11 owner 同时写纯文本 + `text/html` 或 `text/rtf` → 查 DB `sub_kind`/`content`、面板徽标与 Space 预览；`Alt+C` 打开后点击行，`Ctrl+C` 验证 `TARGETS`/`text/html`，`Return` 粘贴 Mousepad 验证纯文本回退与 `TARGETS`/`text/rtf` | 已接入并验收（2026-12-22，X11 多 target，HTML/RTF 捕获与写回、纯文本回退、自捕获抑制均通过，截图 `linux-rich-clipboard.png`；Wayland 经 data-control source 多 MIME 写回已在嵌套 Sway 验收，见 ⑥-10 与 `linux-wayland-rich.png`） |
-| Wayland 剪贴板（后台捕获/复制/降级粘贴） | 嵌套 Sway 1.11 + foot 聚焦；SSH 后台 `wl-copy --foreground` 写入文本/PNG/`text/uri-list`/HTML/RTF → 查 DB；`swaymsg cursor` + `wlrctl click` + `wtype` 点击行 `Ctrl+C` 后 `wl-paste` 读回且条数不变；点击文件行 `Return` 后 `wl-paste -t text/uri-list` 命中且面板隐藏 | 已接入并验收（2026-12-22，`ext-data-control` 优先、`wlr-data-control` 回退；截图 `linux-wayland-capture.png`、`linux-wayland-copy.png`；GNOME 无 data-control 降级待真机） |
+| Wayland 剪贴板（后台捕获/复制/降级粘贴） | 嵌套 Sway 1.11 + foot 聚焦；SSH 后台 `wl-copy --foreground` 写入文本/PNG/`text/uri-list`/HTML/RTF → 查 DB；`swaymsg cursor` + `wlrctl click` + `wtype` 点击行 `Ctrl+C` 后 `wl-paste` 读回且条数不变；点击文件行 `Return` 后 `wl-paste -t text/uri-list` 命中且面板隐藏 | 已接入并验收（2026-12-22，`ext-data-control` 优先、`wlr-data-control` 回退；截图 `linux-wayland-capture.png`、`linux-wayland-copy.png`；GNOME 无 data-control 降级同日真机验收，见下行） |
+| GNOME Wayland 降级矩阵（无 data-control） | GNOME 50.1 Wayland；`dconf reset` 复现 GlobalShortcuts 确认框 + AT-SPI 点 Add；Xwayland `xclip` 读 TARGETS；`ydotool key/click 0xC0/mousemove` 点击行与托盘；portal Screenshot 截图（⑥-11） | 已验收（2026-12-22：watcher 降级仍启动、外部复制不捕获、历史文本/文件写回、HTML/RTF 回退纯文本、双击/Ctrl+5 降级复制并隐藏、SNI 托盘与菜单、居中 toplevel 面板、快捷键 2 分钟超时修复；截图 `linux-gnome-*.png`） |
 | 粘贴注入 | 面板选中文本按 `Return` → `xprop -root _NET_ACTIVE_WINDOW` 回到 Mousepad → `Ctrl+S` 后核对文件内容 | 已接入并验收（2026-12-21，X11/XTEST） |
 | 拖拽导出 | Linux `DragFiles` 经共享 `drag.go` 暂存文本/图片并透传文件；`Alt+C` 打开面板后按坐标拖到 Thunar，核对目标目录文件内容与面板是否隐藏/取消保持 | 已接入并验收（2026-12-21，文本/图片/文件，取消拖拽保持打开） |
-| 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 截图；左键慢按打开应用菜单/Home 定位首项；D-Bus `Activate` 触发主激活 | 已验收（2026-12-21；Xfce Indicator Plugin，图标需 hicolor 分尺寸） |
+| 托盘图标与菜单 | `busctl --user` 查 SNI watcher/应用条目 + 截图；Xfce 左键慢按打开应用菜单/Home 定位首项；GNOME 点击顶栏图标弹出菜单；D-Bus `Activate` 触发主激活 | 已验收（2026-12-21 Xfce Indicator Plugin，图标需 hicolor 分尺寸；2026-12-22 GNOME Wayland 经 `ubuntu-appindicators` 扩展显示与菜单操作） |
 | 应用菜单栏/菜单动作 | `ECOPASTE_SHOW_SETTINGS=1` 启动 → 点击菜单栏 → 依次核对 Open Clipboard/Settings/Restart/Quit | 已验收（2026-12-21；主窗口 scope + `MenuBarShown`，Open Clipboard 先隐藏 Settings） |
 | 开机自启 | 检查 `~/.config/autostart/*.desktop`、`systemctl --user` 单元（如有）及重启/重登后进程 | 设置页开关与 desktop 文件生成已验收；重登后自动拉起待补 |
 | 备份/数据目录 | 隔离 `ECOPASTE_HOME` 下 Settings → Data：导出明文/加密备份、导入合并/覆盖（含错误密码）、更改目录与恢复默认；每步核对 SQLite 条数、`storage.json` 与目录树 | 已接入并验收（2026-12-21，提交 `60759d80`；明文/加密导出、合并、覆盖、错误密码、切根与恢复默认全部通过） |
@@ -563,6 +705,11 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 | `wl-paste` 命令一直不返回 | 没有选区 owner 时 `wl-paste` 会阻塞等待；统一 `timeout 2 wl-paste ...`，并确认 `wl-copy --foreground` 仍在后台运行（`pgrep -a wl-copy`） |
 | 后台 `wl-copy` 退出后选区丢失 / SSH 命令卡住 | `wl-copy` 默认随进程退出释放选区，必须 `--foreground`；通过 SSH 启动时用 `printf ... \| setsid wl-copy --foreground >/tmp/wl.log 2>&1 &`（或 `< file`）并关闭 stdin/stdout 继承，否则 SSH 管道不返回 |
 | 嵌套 Sway 启动 EcoPaste 日志报 `Couldn't register the shortcut Alt+C` | 嵌套 Sway 没有 xdg-desktop-portal GlobalShortcuts，`desktop.RegisterHotKey` 失败属预期；Wayland 剪贴板验收不依赖全局快捷键，用 `ECOPASTE_SHOW_ON_LAUNCH=1` 启动面板 |
+| GNOME Wayland 首次启动弹出 “Add Keyboard Shortcuts”，旧版约 5 秒后日志报 `Couldn't register the shortcut Alt+C` | 旧代码注册超时固定 5 秒，短于用户确认时间；提交 `80a365e5` 后 Wayland 会话为 2 分钟（原生 X11/其他平台仍 5 秒）。复现首次弹框（GNOME 已记住授权时不会弹）：带会话 DBus 执行 `dconf reset -f /org/gnome/settings-daemon/global-shortcuts/` 后重启应用，再用 AT-SPI 点 Add；若 GNOME 未记住授权但未弹框，确认 dev desktop 条目存在且 StartupWMClass/应用 ID 为 `com.ayangweb.eco-paste.dev` |
+| GNOME Wayland 下 `ydotool click 0x00` 无反应 / 指针跑到左上角打开 Activities / 点击位置错 | 左键必须用 `ydotool click 0xC0`（双击 `-r 2 -D 60 0xC0`）；移动先用 `mousemove -x -4000 -y 4000` 钳制到 (0,799) 再相对移动；不要用 `--absolute`；确认 `gsettings` 鼠标 `accel-profile flat`、`speed 0.0` 已生效；点击前截图核对坐标（行位置随条目数与滚动变化） |
+| GNOME Wayland 截图后面板消失、剪贴板变成 PNG / 打开读剪贴板 helper 后面板隐藏 | portal 交互式截图与 GTK helper 都会抢焦点（面板失焦自动隐藏）并向剪贴板写数据；先用 Xwayland `xclip` 完成剪贴板/DB 断言再截图；截图后焦点不回面板，需重新 `Alt+C`；读 Wayland 剪贴板需 helper 创建聚焦窗口，非必要不要用 |
+| GNOME Wayland 日志看不到降级 Info/Warn（如 `Wayland compositor offers no data-control; copying plain text instead`） | `internal/logging` 固定 `slog.LevelError`，Info/Warn 不落盘（跨平台设计），验收以剪贴板 `TARGETS`/内容与 SQLite 条数为准；不要把日志缺失当成未走降级分支 |
+| 改了 LightDM 自动登录会话/桌面后客户机黑屏或 SSH 卡死 | 不要执行 `systemctl restart lightdm`（实测卡死，需用 `vmrun reset` 重启）；改完 `60-ecopaste-autologin.conf` 后整体重启 VM；GNOME Shell 在黑屏时核对 `~/.config/systemd/user/org.gnome.Shell@ubuntu.service.d/10-software.conf` 软件渲染环境变量是否完整 |
 | Wayland 下 GDK 轮询剪贴板只在面板聚焦时有效 | GTK/GDK 在 Wayland 失焦后读不到其他应用的选区；后台监听必须走 `ext-data-control`/`wlr-data-control`（`wayland_data_control.go`），不要恢复 GDK 轮询方案 |
 
 ### 6.8 安全与维护边界
@@ -652,9 +799,16 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
   - 真机验收（2026-12-22，嵌套 Sway 1.11，`/tmp/eco-sway-dock`）：用临时 Go 小程序调用 `SetSelection` 发布 HTML/RTF + 纯文本，EcoPaste 分别捕获为 `sub_kind=html`/`rtf`、`search_text` 为纯文本（条数 5→6→7）；面板首行点击后 `wtype` 发 `Ctrl+C`，`wl-paste --list-types` 分别为 `text/html`/`text/rtf` + 纯文本 4 类型，`-t` 原样读回富文本且可重复读取，`-n` 读回纯文本，条数保持 6/7（自捕获抑制）；toast “Copied to clipboard” 截图归档 `linux-wayland-rich.png`；随后点击纯文本行 `Ctrl+C` 改走 GDK 写入正常、无崩溃。配方见 §6.5 ⑥-10。
   - 已知限制：仅支持提供 `ext-data-control`/`wlr-data-control` 的合成器（GNOME Mutter 无 data-control 时退回 GDK 纯文本）；富文本与纯文本仍各占一份内存、单次读写上限沿用 64 MiB / 16 MiB 约束（X11）；Wayland 无粘贴注入，`Return` 仍只复制并隐藏面板。
 
+- **2026-12-22（GNOME 50 Wayland 无 data-control 降级矩阵与快捷键注册超时修复）**：
+  - 环境：客户机 LightDM 自动登录切到 `ubuntu`（Ubuntu 26.04.1 LTS / GNOME 50.1 Wayland，1280×800，Mutter 无 `ext-data-control`/`wlr-data-control` 与 `zwlr_layer_shell_v1`）；因 VMware 无 3D 加速为 `org.gnome.Shell@ubuntu.service` 加软件渲染 drop-in（`GBM_ALWAYS_SOFTWARE=1`/`MESA_LOADER_DRIVER_OVERRIDE=kms_swrast`/`LIBGL_ALWAYS_SOFTWARE=1`/`GALLIUM_DRIVER=llvmpipe`）；安装 `ydotoold`/`ydotool` 并关闭鼠标加速；安装 dev desktop 条目与 hicolor 图标（客户机环境配置，不进仓库）；原 Xfce X11 配置保留。
+  - 真实降级验收（`ECOPASTE_HOME=/tmp/eco-gnome-home`，dev 构建，`ECOPASTE_SHOW_ON_LAUNCH=1`）：启动日志仅记录 `start Wayland clipboard watcher`（`Wayland compositor does not offer the data-control protocol`），应用正常运行；顶栏经 `ubuntu-appindicators` 扩展显示 SNI 图标与完整菜单，Open Clipboard 可打开面板；面板为 420×560 普通 toplevel 居中，Escape/点击面板外隐藏，标签与行单击有效，单击不复制、双击按 `autoPaste=doubleClickPaste` 写剪贴板并隐藏面板；`Ctrl+C` 写回文本且历史条数不变，`Ctrl+5` 降级粘贴写回并隐藏面板且条数不变；`report.txt` 文件行写回 `text/uri-list`/`x-special/gnome-copied-files`/portal MIME 且条数不变；注入的 HTML/RTF 历史行（备份 `/tmp/eco-gnome-home-db-before-rich.db`，共 7 条）显示徽标，复制/粘贴回退为纯文本（无 `text/html`/`text/rtf` target）且条数不变；外部 `xclip` 复制等待 1.5s 数据库条数不变（无 data-control 后台捕获不可用）。
+  - 缺陷与修复（`80a365e5 fix(linux): extend global shortcut registration timeout on Wayland`）：GNOME 首次为带 desktop 条目的应用注册 portal 快捷键时弹出 “Add Keyboard Shortcuts” 确认框（Alt+C/Alt+X），原共享代码固定 5 秒超时，确认前即记录 `register global shortcut ... Couldn't register the shortcut Alt+C`；GNOME 授权存于 dconf `/org/gnome/settings-daemon/global-shortcuts/`，执行 `dconf reset -f /org/gnome/settings-daemon/global-shortcuts/` 可复现首次弹框。修复将默认超时抽为 `defaultHotKeyRegistrationTimeout`，新增 `shell_timeout_linux.go`（`linuxHotKeyRegistrationTimeout` 对 Wayland 后端/`WAYLAND_DISPLAY`/`XDG_SESSION_TYPE=wayland`/`GDK_BACKEND` 含 wayland 返回 2 分钟，其余返回 0 用默认值）与 `shell_timeout_windows.go`（返回 0），`shell.go` 的 `hotKeyTimeout()` 供注册定时器与 `applyShortcuts` 使用；新增 `shell_timeout_linux_test.go` 表驱动用例。主机 `gofmt`/`go test ./internal/desktopapp`、`GOOS=linux go vet ./internal/desktopapp` 与客户机 `go test ./internal/desktopapp`/`task build-dev` 通过；客户机重置 dconf 后复测确认框停留 >8 秒无超时错误，AT-SPI 点 Add 后 dconf 写入 Alt+C/Alt+X、`Alt+C` 立即打开含 7 条记录的面板（截图 `linux-gnome-shortcut-confirmed.png`）。
+  - 文档与证据：`docs/platforms/linux.md`、`docs/nsgo-migration/04-feature-parity-checklist.md`（N-12）与 `CHANGELOG.md`/`CHANGELOG.zh-CN.md` 同步；截图归档 `D:\VMs\EcoPaste-Linux-X11\screenshots\linux-gnome-{panel,shortcut-dialog,shortcut-confirmed,tray-menu,tray-open,tab-switch,row-select,rich-list}.png`；验收配方见 §6.5 ⑥-11。
+  - 已知限制：GNOME Wayland 原始环境无 data-control，后台捕获不可用；Wayland 无桌面级注入，双击/Ctrl+数字均降级为写剪贴板并隐藏面板；portal 快捷键描述固定为 “NSGo global shortcut”（NSGo v0.7.0 上游行为）；默认日志级别固定 Error，降级 Info/Warn 不落盘；KDE 及其余 Wayland 桌面尚未真机验收。
+
 ## 8. 风险与维护
 
-- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。富文本在 X11 支持 `CLIPBOARD` 多 target、单次 16 MiB/600ms 且不作 CF_HTML 解析；Wayland 剪贴板后台捕获与富文本写回依赖合成器提供 `ext-data-control`/`wlr-data-control`（Sway 已验证，GNOME Mutter 不支持仅降级为复制/写入与纯文本回退），Wayland 下无桌面级按键注入，且尚未接入/验收 Wayland 全局快捷键、托盘与真实 GNOME/KDE 矩阵；Wayland 面板停靠依赖可选库 `libgtk4-layer-shell0`/`gtk4-layer-shell`（Ubuntu 24.04 无此包），缺失或无 layer-shell 时退回普通窗口居中。
+- 发布前置：仓库 Secrets 需配置 `NSGO_UPDATES_KEY`（否则 `release.yml` 的 macOS/Windows/Linux job 都会提前失败）；CI 的 `release.yml` Linux 发布 job 需要在带 `NSGO_UPDATES_KEY` 的发布 workflow_dispatch/tag 中首次验证；`check.yml` 的 Linux job 已随 PR #1521 在 GitHub Actions 通过。AppImage 用户侧依赖 FUSE（Ubuntu 24.04+/26.04 包名 `libfuse2t64`），文档与安装说明需提示；Linux 发布包仅 x64，ARM64 待后续评估。图标仅解析 PNG，theme 仅含 SVG 时回退通用图标；如需完整 SVG 支持再评估引入转换或 GTK 图标加载。富文本在 X11 支持 `CLIPBOARD` 多 target、单次 16 MiB/600ms 且不作 CF_HTML 解析；Wayland 剪贴板后台捕获与富文本写回依赖合成器提供 `ext-data-control`/`wlr-data-control`（Sway 已验证，GNOME Mutter 不支持仅降级为复制/写入与纯文本回退，已于 2026-12-22 在 GNOME 50 Wayland 实测），Wayland 下无桌面级按键注入，GNOME Wayland 的 GlobalShortcuts portal（首次确认框等待上限 2 分钟）、SNI 托盘（`ubuntu-appindicators`）与普通 toplevel 面板已验证，KDE 及其余 Wayland 桌面矩阵仍待验收；默认日志级别固定 Error，Info/Warn 不落盘，排障时不能仅凭日志缺失判断分支未执行；Wayland 面板停靠依赖可选库 `libgtk4-layer-shell0`/`gtk4-layer-shell`（Ubuntu 24.04 无此包），缺失或无 layer-shell 时退回普通窗口居中。
 - Host VBS（WHP）模式下 VM 无嵌套虚拟化、性能略降；不关闭 VBS。
 - 快照控制：已完成 `clean-env`；后续大改前追加 `pre-*` 快照，保留 2–3 个即可（当前快照含 8 GB 内存映像，注意 D: 盘余量）。
 - seed ISO 仅在首次启动作为 cloud-init NoCloud 种子使用；确认系统稳定后可在关机状态下从 `.vmx` 移除 `sata0:1`（按当前记录尚未移除），不要删除 `/var/lib/cloud` 历史目录以免 cloud-init 误判首次启动。
