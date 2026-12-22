@@ -144,7 +144,7 @@
 - 开发版必须使用独立 bundle ID 和独立数据目录；正式版 bundle ID 为 `com.ayangweb.eco-paste`，开发版为 `com.ayangweb.eco-paste.dev`。
 - `storage.Mode` 由 `.app/Contents/MacOS`、bundle ID 和开发构建标记决定；不要绕过或硬编码环境判断。
 - 文件关联：`.ecopastebak`，UTI `com.ayangweb.eco-paste.backup`，role `editor`，conforms `public.data`。
-- 构建与打包配置在 `cmd/ecopaste/nsgo.yaml`；`LSUIElement`、`CFBundleAllowMixedLocalizations` 等 Apple 配置保持现有注释说明的语义。
+- 构建与打包配置在 `cmd/ecopaste/nsgo.yaml`；`LSUIElement`、`CFBundleAllowMixedLocalizations` 等 Apple 配置保持现有注释说明的语义。图标资源使用 NSGo 约定文件名，`nsgo.yaml` 不写 `icon` 配置：`cmd/ecopaste/assets/AppIcon.icon` 是 Icon Composer 文档（macOS 与未来 iOS/watchOS 共用；`icon.json` 定义蓝色底色与 `Assets/glyph.png` 白色字形图层），`cmd/ecopaste/assets/AppIcon.icns` 由 `.icon` 编译生成，作为旧版 Xcode `actool` 不支持 `.icon` 时的回退并配置为 `macos.dmg_icon`（DMG 卷图标）；Windows 使用 `assets/IconWindows.png`，Linux 使用 `assets/IconLinux.png`。未来接入 Android 时在 `nsgo.yaml` 增加 `icon.android`（自适应前景/背景或独立 PNG），不新增通用 `icon.png`。
 - 更新由 NSGo v0.7.0 内置更新器负责：读取签名的 `nsgo-update.yaml` 清单，下载 DMG 并校验大小、SHA-256、`codesign --verify --deep --strict`、Bundle ID/Team ID 与更高 build，退出时替换应用。`scripts/release-notes.sh --mode appcast` 生成的双语 Changelog（不含下载区）作为 `nsgo build -release-notes` 的输入，长说明会写入 `nsgo-update-notes-*.md`。
 - **历史兼容**：`v2.0.0`（NSGo v0.6.0 + Sparkle）用户仍通过同路径的 `appcast-macos_<arch>.xml` 和 `SUPublicEDKey` 升级。保持 `updates.key`、`NSGO_UPDATES_KEY` 不变与 `legacy_appcasts: true`，直到旧版用户迁移完成；不得在依赖升级中生成或替换密钥。核实结论见 [25-updater-signing-migration.md](../nsgo-migration/25-updater-signing-migration.md)。
 - 更新签名私钥（`NSGO_UPDATES_KEY`）、签名证书与备份密码不得进入仓库或 CI 日志；CI 在发布前运行 `nsgo publish preflight updates cmd/ecopaste` 校验清单签名、包摘要和 legacy appcast。
