@@ -153,6 +153,16 @@ func newPlatformRunner() (*runner, error) {
 		current.model.ModifierHeld = linux.ControlHeld
 	}
 	current.panelFocusTracking = true
+	// Linux hides the main window's GTK title bar so the application menu bar
+	// sits at the top of Settings; the empty tab bar area moves the window.
+	current.model.SettingsWindowDrag = true
+	current.beforeShowSettings = func() {
+		// NSGo draws a GtkHeaderBar above the application menu bar because the
+		// settings window has window constraints. Hide it so the menu bar is the
+		// top row; the title is still the app name until the settings view
+		// applies its localized one, so match both.
+		linux.HideToplevelTitleBar(core.App().Name, i18n.T(i18n.SettingsWindowTitle))
+	}
 	current.preparePanelActivation = func() {
 		token := current.panelActivationToken
 		current.panelActivationToken = ""

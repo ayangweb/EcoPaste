@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
-func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func(string)) core.Node {
+func settingsTabBar(cx *core.Scope, drag bool, selected *core.Signal[string], onSelect func(string)) core.Node {
 	colors := ui.ColorsOf(cx)
 	tabs := settingsTabs()
 	buttons := make([]core.Node, 0, len(tabs))
@@ -41,7 +41,8 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func
 			},
 		})
 	}
-	return core.View{
+	view := core.View{
+		TestID: "settings-tab-bar",
 		Style: core.Style{
 			Direction:      core.Row,
 			Height:         core.Pt(80),
@@ -55,6 +56,10 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string], onSelect func
 		StyleFunc: func() core.Style { return core.Style{BorderColor: colors.Line()} },
 		Children:  buttons,
 	}
+	if drag {
+		view.Desktop = core.DesktopViewProps{WindowDrag: core.WindowDragOn}
+	}
+	return view
 }
 
 func settingsTabButtonStyle(active bool, colors ui.Colors, dark bool) core.Style {
