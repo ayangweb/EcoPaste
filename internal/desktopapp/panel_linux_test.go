@@ -19,6 +19,12 @@ func TestLinuxPanelDockUsesLayerShellOnWayland(t *testing.T) {
 	}
 }
 
+func TestLinuxPanelHeightFitsStackedCapsuleAndCard(t *testing.T) {
+	if panelWidth != 420 || linuxPanelHeight != 612 {
+		t.Fatalf("Linux panel size = %dx%d, want 420x612 (42 capsule + 10 gap + 560 card)", panelWidth, linuxPanelHeight)
+	}
+}
+
 func TestLinuxPanelDockSkipsX11AndCompositorsWithoutLayerShell(t *testing.T) {
 	if _, ok := linuxPanelDock(true, true); ok {
 		t.Fatal("native X11 keeps shared placement instead of docking")

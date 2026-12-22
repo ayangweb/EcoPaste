@@ -13,6 +13,8 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 )
 
+func panelFallbackHeight() float64 { return float64(panelHeight) }
+
 // fillClipboardPanel opens the main card window and its capsule child as
 // non-activating NSGo panels so showing them keeps the foreground app and its
 // caret untouched. The capsule is bound to the main window natively (owned

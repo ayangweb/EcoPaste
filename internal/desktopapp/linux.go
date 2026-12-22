@@ -16,6 +16,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/legacyimport"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/linux"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -84,6 +85,9 @@ func newPlatformRunner() (*runner, error) {
 	appIconCache := newLinuxAppIconCache(appIcons, iconResolver)
 	fileIconCache := newLinuxFileIconCache(db, fileIcons, iconResolver)
 	history := newLinuxHistory(db, store, images, appIcons, fileIconCache)
+	sourceApps := newLinuxSourceApps(db, policy, appIcons, appIconCache, iconResolver)
+	history.policy = policy
+	history.excluded = sourceApps.Excluded
 	pathBox := newDataPathBox(paths)
 	var runtime *linuxClipboardRuntime
 	var desktopShell *shell
@@ -106,6 +110,15 @@ func newPlatformRunner() (*runner, error) {
 			}
 			return history.CopyText(context.Background(), report)
 		},
+		listApps: func() []presentation.SettingsApp {
+			apps, err := sourceApps.List(context.Background())
+			if err != nil {
+				slog.Error("list source apps", "module", "desktopapp.settings", "error", err)
+				return nil
+			}
+			return apps
+		},
+		setAppMode: sourceApps.SetMode,
 	}
 	snapshot := store.Snapshot()
 	current := &runner{
@@ -135,6 +148,9 @@ func newPlatformRunner() (*runner, error) {
 			}
 			return err
 		},
+	}
+	if linux.ModifierHeldSupported() {
+		current.model.ModifierHeld = linux.ControlHeld
 	}
 	current.onMainScope = func(scope *core.Scope) {
 		mainScope = scope
@@ -216,6 +232,10 @@ func newPlatformRunner() (*runner, error) {
 		loginItem := autostart.New(app)
 		loginItem.SyncAsync(store)
 		config.onAutoStart = loginItem.ApplySetting
+		settingsResize := newSettingsWindowResizer()
+		config.resizeSettings = settingsResize.resize
+		history.frontmostApp = func() string { return desktop.FrontmostApp(app).ID }
+		current.beforeShowPanel = history.rememberPasteTarget
 		config.openDataDir = func() error { return openFolder(app, pathBox.Load().Root) }
 		config.openLogs = func() error {
 			return openFolderWithFailure(app, pathBox.Load().Logs, i18n.OpenLogsFailed)
@@ -251,6 +271,9 @@ func newPlatformRunner() (*runner, error) {
 		if runtime != nil {
 			desktopShell.paused = runtime.Paused
 			desktopShell.onTogglePause = func() { runtime.SetPaused(!runtime.Paused()) }
+		}
+		desktopShell.wakeBlocked = func() bool {
+			return policy.BlocksWake(desktop.FrontmostApp(app).ID)
 		}
 		desktopShell.panelVisible = func() bool {
 			return current.model.PanelVisible != nil && current.model.PanelVisible.Get()

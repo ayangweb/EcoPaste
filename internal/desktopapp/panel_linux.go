@@ -11,6 +11,12 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 )
 
+// The Linux panel is a single window that stacks the capsule rail and the
+// main card, so its height must include both views and the gap between them.
+const linuxPanelHeight = desktopui.PanelMainHeight + desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap
+
+func panelFallbackHeight() float64 { return float64(linuxPanelHeight) }
+
 // linuxPanelDock decides how the clipboard panel is anchored. Wayland
 // compositors place ordinary toplevels themselves, so a panel that can use
 // layer-shell docks to the top edge of the primary display. Native X11 keeps
@@ -27,7 +33,7 @@ func fillClipboardPanel(app *core.Scope, model desktopui.Model, handles *panelHa
 	view := desktopui.ClipboardPanel(model)
 	options := desktop.PanelOptions{
 		Width:       panelWidth,
-		Height:      panelHeight,
+		Height:      linuxPanelHeight,
 		Transparent: true,
 		NoAnimation: true,
 	}

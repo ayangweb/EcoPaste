@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
@@ -13,6 +14,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
+	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -26,8 +28,14 @@ type linuxHistory struct {
 	appIcons  *storage.AppIconStore
 	fileIcons *linuxFileIconCache
 	runtime   *linuxClipboardRuntime
+	policy    *sourceapp.Policy
 	changed   chan struct{}
 	drag      dragState
+
+	frontmostApp func() string
+	excluded     func(string) bool
+	pasteMu      sync.Mutex
+	pasteTarget  string
 
 	onHide     func()
 	onPaste    func(context.Context) error
@@ -173,10 +181,32 @@ func (h *linuxHistory) Paste(ctx context.Context, id string) error {
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
-	if err := h.runtime.service.WriteItem(ctx, entry, false); err != nil {
+	plain := entry.Kind == database.KindText && h.policy != nil && h.policy.PastePlain(h.pasteTargetApp())
+	if err := h.runtime.service.WriteItem(ctx, entry, plain); err != nil {
 		return err
 	}
 	return h.onPaste(ctx)
+}
+
+// rememberPasteTarget records the application in front before the panel takes
+// focus, so a Paste-Plain rule applies to the app receiving the paste.
+func (h *linuxHistory) rememberPasteTarget() {
+	if h.frontmostApp == nil {
+		return
+	}
+	id := h.frontmostApp()
+	if id == "" || (h.excluded != nil && h.excluded(id)) {
+		return
+	}
+	h.pasteMu.Lock()
+	h.pasteTarget = id
+	h.pasteMu.Unlock()
+}
+
+func (h *linuxHistory) pasteTargetApp() string {
+	h.pasteMu.Lock()
+	defer h.pasteMu.Unlock()
+	return h.pasteTarget
 }
 
 func (h *linuxHistory) Open(ctx context.Context, id string) error {

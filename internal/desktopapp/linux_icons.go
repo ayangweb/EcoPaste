@@ -237,6 +237,7 @@ func linuxReadIconFile(path string) []byte {
 
 type linuxDesktopEntry struct {
 	id             string
+	name           string
 	icon           string
 	startupWMClass string
 	execBase       string
@@ -324,6 +325,8 @@ func parseLinuxDesktopEntry(path, id string) (linuxDesktopEntry, bool) {
 			kind = value
 		case "Hidden":
 			hidden = strings.EqualFold(value, "true")
+		case "Name":
+			entry.name = value
 		case "Icon":
 			entry.icon = value
 		case "StartupWMClass":
