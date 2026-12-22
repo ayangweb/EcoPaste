@@ -6,9 +6,15 @@
 
 * 新增 Linux 平台支持：EcoPaste 现已在 Linux 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复、更新检查，以及 DEB、Arch 与 AppImage 安装包 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([a304b9b](https://github.com/ayangweb/EcoPaste/commit/a304b9b4a28d3a17f1f2778fc8bec5a4b0962b9e))
 
+### 🐛 问题修复
+
+* 对齐 Linux 面板尺寸、来源应用设置与规则、设置页高度和 Ctrl 快捷键提示，与 macOS、Windows 保持一致 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([178fa54](https://github.com/ayangweb/EcoPaste/commit/178fa54a0cf9524d68ba029084783780341e88cf))
+* Linux 来源应用显示 desktop entry 的显示名称 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([ce3dc2f](https://github.com/ayangweb/EcoPaste/commit/ce3dc2f42fb3216d54b8dbd401a5b0956a282180))
+* 使用 portal 激活令牌与面板独立焦点跟踪，修复 Linux Wayland 面板的激活与聚焦 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([4394a84](https://github.com/ayangweb/EcoPaste/commit/4394a84fe987ea635af8fcef00a7c5f2a16d2f6a))
+
 ### ⚠️ 升级说明
 
-* Linux 版本提供 DEB、Arch 安装包与 AppImage。在 Wayland 下，合成器提供 data-control 协议时直接后台捕获剪贴板；GNOME 无 data-control 时改用 Xwayland 剪贴板桥（需要 Xwayland 与 XAUTHORITY）；两者都不可用时，其他应用中新复制的内容不会被记录，富文本写回退回纯文本。
+* Linux 版本提供 DEB、Arch 安装包与 AppImage。在 Wayland 下，合成器提供 data-control 协议时直接后台捕获剪贴板；GNOME 无 data-control 时改用 Xwayland 剪贴板桥（需要 Xwayland 与 XAUTHORITY）；两者都不可用时，其他应用中新复制的内容不会被记录，富文本写回退回纯文本。Wayland 下也无法识别前台应用或注入粘贴按键，来源应用规则仅在可识别应用时生效，按 Return 或双击会复制条目并隐藏面板。
 
 ## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
 

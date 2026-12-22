@@ -6,9 +6,15 @@
 
 * Add Linux platform support: EcoPaste now runs natively on Linux with its clipboard panel, settings, history groups and search, rich previews, notes, source app rules, sounds, backup and restore, update checks, and DEB, Arch and AppImage packages - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([a304b9b](https://github.com/ayangweb/EcoPaste/commit/a304b9b4a28d3a17f1f2778fc8bec5a4b0962b9e))
 
+### 🐛 Bug Fixes
+
+* Align Linux panel sizing, source app settings and rules, settings page heights and Ctrl shortcut hints with macOS and Windows - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([178fa54](https://github.com/ayangweb/EcoPaste/commit/178fa54a0cf9524d68ba029084783780341e88cf))
+* Show desktop entry display names for Linux source apps - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([ce3dc2f](https://github.com/ayangweb/EcoPaste/commit/ce3dc2f42fb3216d54b8dbd401a5b0956a282180))
+* Activate and focus the Linux Wayland panel with portal activation tokens and panel-specific focus tracking - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([4394a84](https://github.com/ayangweb/EcoPaste/commit/4394a84fe987ea635af8fcef00a7c5f2a16d2f6a))
+
 ### ⚠️ Upgrade Notice
 
-* Linux builds are available as DEB, Arch package and AppImage. On Wayland, background clipboard capture uses the data-control protocol when the compositor provides it, and GNOME without data-control falls back to the Xwayland clipboard bridge (requires Xwayland and XAUTHORITY); without either, new copies made in other apps are not recorded and rich text is written as plain text.
+* Linux builds are available as DEB, Arch package and AppImage. On Wayland, background clipboard capture uses the data-control protocol when the compositor provides it, and GNOME without data-control falls back to the Xwayland clipboard bridge (requires Xwayland and XAUTHORITY); without either, new copies made in other apps are not recorded and rich text is written as plain text. Wayland also cannot identify the foreground app or inject paste keystrokes, so source app rules apply only where the app can be identified and Return or double-click copies the entry and hides the panel.
 
 ## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
 
