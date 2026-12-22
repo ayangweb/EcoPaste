@@ -66,6 +66,24 @@ func TestPortalBoundShortcutIDs(t *testing.T) {
 	}
 }
 
+func TestPortalBoundShortcutIDsSkipsUnboundTriggerDescriptions(t *testing.T) {
+	results := map[string]dbus.Variant{
+		"shortcuts": dbus.MakeVariant([]interface{}{
+			[]interface{}{"openClipboard-ALT-c", map[string]dbus.Variant{"trigger_description": dbus.MakeVariant("Alt+C")}},
+			[]interface{}{"openPreference-ALT-x", map[string]dbus.Variant{"trigger_description": dbus.MakeVariant("")}},
+			[]interface{}{"openPreference-ALT-d", map[string]dbus.Variant{"trigger_description": dbus.MakeVariant(dbus.MakeVariant("Alt+D"))}},
+			[]interface{}{"legacyShortcut", map[string]dbus.Variant{}},
+		}),
+	}
+	ids := portalBoundShortcutIDs(results)
+	if !ids["openClipboard-ALT-c"] || !ids["openPreference-ALT-d"] || !ids["legacyShortcut"] {
+		t.Fatalf("bound IDs = %v", ids)
+	}
+	if ids["openPreference-ALT-x"] || len(ids) != 3 {
+		t.Fatalf("unbound shortcut was reported as bound: %v", ids)
+	}
+}
+
 func TestPortalVariantString(t *testing.T) {
 	if got := portalVariantString(dbus.MakeVariant("value")); got != "value" {
 		t.Fatalf("string variant = %q", got)

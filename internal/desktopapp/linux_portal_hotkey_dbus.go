@@ -299,8 +299,47 @@ func portalBoundShortcutIDs(results map[string]dbus.Variant) map[string]bool {
 			idValue = idValue.Elem()
 		}
 		if idValue.Kind() == reflect.String && idValue.String() != "" {
+			if entry.Len() > 1 && portalShortcutTriggerUnbound(entry.Index(1)) {
+				continue
+			}
 			ids[idValue.String()] = true
 		}
 	}
 	return ids
+}
+
+// KDE keeps denied or previously unassigned shortcuts as returning bindings
+// with an empty trigger_description; treat them as unavailable so the UI does
+// not report shortcuts that have no active key combination.
+func portalShortcutTriggerUnbound(value reflect.Value) bool {
+	for value.IsValid() && (value.Kind() == reflect.Interface || value.Kind() == reflect.Pointer) {
+		value = value.Elem()
+	}
+	if !value.IsValid() || value.Kind() != reflect.Map || value.Type().Key().Kind() != reflect.String {
+		return false
+	}
+	trigger := value.MapIndex(reflect.ValueOf("trigger_description").Convert(value.Type().Key()))
+	if !trigger.IsValid() {
+		return false
+	}
+	for trigger.Kind() == reflect.Interface || trigger.Kind() == reflect.Pointer {
+		trigger = trigger.Elem()
+	}
+	if !trigger.IsValid() || !trigger.CanInterface() {
+		return false
+	}
+	if variant, ok := trigger.Interface().(dbus.Variant); ok {
+		for {
+			switch inner := variant.Value().(type) {
+			case dbus.Variant:
+				variant = inner
+			case string:
+				return inner == ""
+			default:
+				return false
+			}
+		}
+	}
+	text, ok := trigger.Interface().(string)
+	return ok && text == ""
 }
