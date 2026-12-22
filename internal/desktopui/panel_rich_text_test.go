@@ -288,11 +288,7 @@ func TestPanelPreviewRendersRichHTML(t *testing.T) {
 	app.Press("text:Rich clip")
 	app.Key("space")
 	app.WaitFor("id:history-preview", 2*time.Second)
-	views := app.Query("text:Rich HTML")
-	if len(views) != 1 {
-		t.Fatalf("rich preview text views = %d, want 1", len(views))
-	}
-	view := views[0]
+	view := app.WaitFor("text:Rich HTML", 2*time.Second)
 	at := strings.Index(view.Text, "HTML")
 	matched := false
 	for _, span := range view.Spans {

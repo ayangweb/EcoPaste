@@ -183,6 +183,9 @@ download_table() {
     mac_badges="${mac_badges}${mac_badges:+<br>}[![DMG ${arch_label}](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
   done
 
+  # Simple Icons no longer ships the Windows logo, so embed the same white SVG used in the README.
+  local windows_logo="data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg=="
+
   # Keep the common x64 build before the ARM64 build in the table.
   local windows_arch
   for windows_arch in x64 amd64 arm64; do
@@ -193,7 +196,7 @@ download_table() {
       x64 | amd64) arch_label="x64" ;;
       arm64) arch_label="ARM64" ;;
     esac
-    badge="https://img.shields.io/badge/Setup-${arch_label}-0078D6"
+    badge="https://img.shields.io/badge/Setup-${arch_label}-0078D6?logo=${windows_logo}"
     windows_badges="${windows_badges}${windows_badges:+<br>}[![Windows ${arch_label} Setup](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
   done
 
@@ -225,7 +228,7 @@ download_table() {
     printf '| macOS 13+ | %s<br>%s |\n' "$mac_badges" "$homebrew_badge"
   fi
   if [[ -n "$windows_badges" ]]; then
-    printf '| Windows 10/11 | %s |\n' "$windows_badges"
+    printf '| Windows 10+ | %s |\n' "$windows_badges"
   fi
   if [[ -n "$linux_badges" ]]; then
     printf '| Linux | %s |\n' "$linux_badges"

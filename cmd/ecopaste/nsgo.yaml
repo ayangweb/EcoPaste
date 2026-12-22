@@ -1,19 +1,24 @@
 name: EcoPaste
 id: com.ayangweb.eco-paste
-version: 2.0.0
-build_number: 20000
-
-icon:
-  png: assets/icon-mac.png
-  windows: assets/icon-non-mac.png
-  linux: assets/icon-non-mac.png
+version: 2.1.0
+build_number: 20100
 
 dev:
   target: native
 
 build:
   output: build
-  targets: [macos_arm64, macos_x64]
+  # Build targets are passed explicitly (-target) by Taskfile and CI, so no
+  # default platforms are listed here.
+
+# Icons use NSGo's conventional asset names:
+#   assets/AppIcon.icon                macOS, iOS and watchOS
+#   assets/IconWindows.png             Windows
+#   assets/IconLinux.png               Linux
+# assets/AppIcon.icns is the compiled fallback for Xcode's actool before
+# Icon Composer support and is also the DMG volume icon.
+macos:
+  dmg_icon: assets/AppIcon.icns
 
 release:
   github: ayangweb/EcoPaste

@@ -14,7 +14,7 @@ const (
 
 ### ✨ Features
 
-- Add cross-platform task runner ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234))
+- Add cross-platform task runner - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))
 `
 
 	chineseChangelog = `# Changelog
@@ -23,7 +23,7 @@ const (
 
 ### ✨ 新功能
 
-- 添加跨平台任务入口 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234))
+- 添加跨平台任务入口 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))
 `
 )
 
@@ -147,6 +147,123 @@ func TestValidateReleaseDetectsDifferences(t *testing.T) {
 				t.Fatalf("expected %q in issues, got:\n%s", test.wants, strings.Join(issues, "\n"))
 			}
 		})
+	}
+}
+
+func TestValidateUnreleasedAllowsMissingAttribution(t *testing.T) {
+	suffix := ` - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))`
+	dir := t.TempDir()
+	writeChangelogPair(t,
+		dir,
+		strings.Replace(englishChangelog, suffix, "", 1),
+		strings.Replace(chineseChangelog, suffix, "", 1),
+	)
+
+	if issues := validateChangelogDir(t, dir); len(issues) > 0 {
+		t.Fatalf("unexpected issues:\n%s", strings.Join(issues, "\n"))
+	}
+}
+
+func TestValidateUnreleasedRejectsPartialAttribution(t *testing.T) {
+	suffix := ` - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))`
+	dir := t.TempDir()
+	writeChangelogPair(t,
+		dir,
+		strings.Replace(englishChangelog, suffix, " - by @ayangweb", 1),
+		strings.Replace(chineseChangelog, suffix, " - by @ayangweb", 1),
+	)
+
+	issues := validateChangelogDir(t, dir)
+	if !strings.Contains(strings.Join(issues, "\n"), "change entries must end with") {
+		t.Fatalf("expected attribution format issue, got:\n%s", strings.Join(issues, "\n"))
+	}
+}
+
+func TestValidateReleasedRejectsChangeEntryWithoutAttribution(t *testing.T) {
+	heading := "## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)"
+	released := "## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)"
+	suffix := ` - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))`
+	english := strings.Replace(strings.Replace(englishChangelog, suffix, "", 1), heading, released, 1)
+	chinese := strings.Replace(strings.Replace(chineseChangelog, suffix, "", 1), heading, released, 1)
+	dir := t.TempDir()
+	writeChangelogPair(t, dir, english, chinese)
+
+	issues := validateChangelogDir(t, dir)
+	if !strings.Contains(strings.Join(issues, "\n"), "change entries must end with") {
+		t.Fatalf("expected attribution format issue, got:\n%s", strings.Join(issues, "\n"))
+	}
+}
+
+func TestValidateRejectsInconsistentAttribution(t *testing.T) {
+	tests := []struct {
+		name  string
+		zh    string
+		wants string
+	}{
+		{
+			name: "invalid GitHub username",
+			zh: strings.Replace(
+				chineseChangelog,
+				"by @ayangweb",
+				"by @-ayangweb",
+				1,
+			),
+			wants: "not a valid GitHub username",
+		},
+		{
+			name: "short commit hash is not a prefix",
+			zh: strings.Replace(
+				chineseChangelog,
+				"([abc1234](",
+				"([deadbee](",
+				1,
+			),
+			wants: "short commit hash",
+		},
+		{
+			name: "PR URL repo differs from commit link",
+			zh: strings.Replace(
+				chineseChangelog,
+				"https://github.com/ayangweb/EcoPaste/pull/1234",
+				"https://github.com/other/EcoPaste/pull/1234",
+				1,
+			),
+			wants: "PR URL must reference the same repository",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeChangelogPair(t, dir, englishChangelog, test.zh)
+
+			issues := validateChangelogDir(t, dir)
+			if !strings.Contains(strings.Join(issues, "\n"), test.wants) {
+				t.Fatalf("expected %q in issues, got:\n%s", test.wants, strings.Join(issues, "\n"))
+			}
+		})
+	}
+}
+
+func TestValidateRejectsCommitPrefixes(t *testing.T) {
+	dir := t.TempDir()
+	english := strings.Replace(
+		englishChangelog,
+		"- Add cross-platform task runner",
+		"- feat(task): add cross-platform task runner",
+		1,
+	)
+	chinese := strings.Replace(
+		chineseChangelog,
+		"- 添加跨平台任务入口",
+		"- feat(task): 添加跨平台任务入口",
+		1,
+	)
+	writeChangelogPair(t, dir, english, chinese)
+
+	issues := validateChangelogDir(t, dir)
+	if !strings.Contains(strings.Join(issues, "\n"), "Conventional Commits prefix") {
+		t.Fatalf("expected Conventional Commits prefix issue, got:\n%s", strings.Join(issues, "\n"))
 	}
 }
 

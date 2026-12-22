@@ -2,6 +2,7 @@ package desktopui
 
 import (
 	"log/slog"
+	"reflect"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -91,7 +92,7 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 	for _, app := range initial.Apps {
 		state.appModes[app.ID] = core.NewSignal(cx, app.Mode)
 	}
-	state.values = core.NewSignalFunc(cx, initial, nil)
+	state.values = core.NewSignalFunc(cx, initial, settingsValuesEqual)
 	if model.BackupRequests != nil && post != nil {
 		ctx := cx.Context()
 		go func() {
@@ -109,6 +110,12 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		}()
 	}
 	return state
+}
+
+// settingsValuesEqual keeps an unchanged refresh from rebuilding the page,
+// which would drop pointer hover and focus state.
+func settingsValuesEqual(a, b presentation.SettingsValues) bool {
+	return reflect.DeepEqual(a, b)
 }
 
 // reportPageHeight forwards the active page's measured height so the host

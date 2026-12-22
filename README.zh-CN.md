@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://socialify.git.ci/ayangweb/EcoPaste/image?font=Inter&forks=1&issues=1&language=1&logo=https%3A%2F%2Fgithub.com%2Fayangweb%2FEcoPaste%2Fblob%2Fmaster%2Fcmd%2Fecopaste%2Fassets%2Ficon-mac.png%3Fraw%3Dtrue&name=1&owner=1&pattern=I+Like+Food&pulls=1&stargazers=1&theme=Auto" alt="EcoPaste" />
+  <img src="https://socialify.git.ci/ayangweb/EcoPaste/image?font=Inter&forks=1&issues=1&language=1&logo=https%3A%2F%2Fgithub.com%2Fayangweb%2FEcoPaste%2Fblob%2Fmaster%2Fdocs%2Fassets%2Freadme%2Flogo.png%3Fraw%3Dtrue&name=1&owner=1&pattern=I+Like+Food&pulls=1&stargazers=1&theme=Auto" alt="EcoPaste" />
 </div>
 
 <div align="center">
@@ -30,7 +30,7 @@ EcoPaste 常驻 macOS 菜单栏和 Windows 系统托盘，记住你复制过的�
 
 | macOS | Windows |
 | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-zh-CN-light.png" /><img src="./docs/assets/readme/panel-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（macOS）" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-zh-CN-light.png" /><img src="./docs/assets/readme/panel-windows-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（Windows）" /></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-macos-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-macos-zh-CN-light.png" /><img src="./docs/assets/readme/panel-macos-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（macOS）" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/panel-windows-zh-CN-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/panel-windows-zh-CN-light.png" /><img src="./docs/assets/readme/panel-windows-zh-CN-light.png" width="320" alt="EcoPaste 剪贴板面板（Windows）" /></picture> |
 
 ## 功能
 

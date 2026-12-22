@@ -10,12 +10,27 @@ import (
 )
 
 var (
-	releaseHeading = regexp.MustCompile(`^## \[([^\]]+)\]\(([^)]+)\)(?: \(([^)]+)\))?$`)
-	sectionHeading = regexp.MustCompile(`^### (.+)$`)
-	listItem       = regexp.MustCompile(`^(?:[-*+] |\d+\. )`)
-	markdownLink   = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
-	releaseStatus  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	releaseHeading   = regexp.MustCompile(`^## \[([^\]]+)\]\(([^)]+)\)(?: \(([^)]+)\))?$`)
+	sectionHeading   = regexp.MustCompile(`^### (.+)$`)
+	listItem         = regexp.MustCompile(`^(?:[-*+] |\d+\. )`)
+	commitPrefix     = regexp.MustCompile(`^(?:[-*+] |\d+\. )\s*(?:feat|fix|docs|chore|test|refactor|perf|build|ci|style|revert)(?:\([^)]*\))?!?:`)
+	markdownLink     = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+	releaseStatus    = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	githubUsername   = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$`)
+	entryAttribution = regexp.MustCompile(
+		`^(.*?)(?: - by @([A-Za-z0-9-]+))?` +
+			`(?: in (https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/pull/(\d+)))?` +
+			` \(\[([0-9a-f]{5,40})\]\((https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/commit/([0-9a-f]{40}))\)\)$`)
+	attributionAttempt = regexp.MustCompile(
+		`(?:\s-\sby\s@|\sin\shttps://github\.com/|\]\(https://github\.com/|https://github\.com/[^)\s]+/(?:pull|commit)/)`)
 )
+
+var changeSections = map[string]bool{
+	"✨ Features":     true,
+	"🐛 Bug Fixes":    true,
+	"⚡️ Performance": true,
+	"⏪ Reverts":      true,
+}
 
 var headingTranslations = map[string]string{
 	"✨ Features":        "✨ 新功能",
@@ -38,8 +53,9 @@ type changelogSection struct {
 }
 
 type contentUnit struct {
-	kind  string
-	links []linkPair
+	kind        string
+	links       []linkPair
+	attribution string
 }
 
 type linkPair struct {
@@ -205,7 +221,7 @@ func contentUnits(lines []string) []contentUnit {
 		}
 		if listItem.MatchString(line) {
 			flushParagraph()
-			units = append(units, contentUnit{kind: "list", links: findLinks(line)})
+			units = append(units, contentUnit{kind: "list", links: findLinks(line), attribution: attributionSignature(line)})
 			continue
 		}
 		paragraph = append(paragraph, line)
@@ -245,6 +261,9 @@ func compareUnits(label string, source, target []string) []string {
 		}
 		if !slices.Equal(sourceUnit.links, targetUnit.links) {
 			issues = append(issues, fmt.Sprintf("%s item %d: Markdown links differ", label, index+1))
+		}
+		if sourceUnit.attribution != targetUnit.attribution {
+			issues = append(issues, fmt.Sprintf("%s item %d: attribution differs", label, index+1))
 		}
 	}
 	return issues
@@ -307,8 +326,83 @@ func validateRelease(source, target changelogRelease) []string {
 		}
 		label := fmt.Sprintf("section %d (%s)", index+1, sourceSection.title)
 		issues = append(issues, compareUnits(label, sourceSection.content, targetSection.content)...)
+		issues = append(issues, validateEntryPrefixes(label, sourceSection.content, targetSection.content)...)
+		if changeSections[sourceSection.title] {
+			requireAttribution := source.version != "Unreleased"
+			issues = append(issues, validateChangeEntries(label, sourceSection.content, requireAttribution)...)
+			issues = append(issues, validateChangeEntries(label+" (zh-CN)", targetSection.content, requireAttribution)...)
+		}
 	}
 	return issues
+}
+
+func validateEntryPrefixes(label string, contents ...[]string) []string {
+	for _, content := range contents {
+		for _, line := range content {
+			if listItem.MatchString(line) && commitPrefix.MatchString(line) {
+				return []string{fmt.Sprintf(
+					"%s: changelog entries must not use a Conventional Commits prefix", label,
+				)}
+			}
+		}
+	}
+	return nil
+}
+
+func validateChangeEntries(label string, content []string, requireAttribution bool) []string {
+	var issues []string
+	for _, line := range content {
+		if !listItem.MatchString(line) {
+			continue
+		}
+		body := listItem.ReplaceAllString(line, "")
+		if issue := validateChangeEntry(body, requireAttribution); issue != "" {
+			issues = append(issues, fmt.Sprintf("%s: %s", label, issue))
+		}
+	}
+	return issues
+}
+
+func validateChangeEntry(body string, requireAttribution bool) string {
+	match := entryAttribution.FindStringSubmatch(body)
+	if match == nil {
+		if !requireAttribution && !attributionAttempt.MatchString(body) {
+			if strings.TrimSpace(body) == "" {
+				return "change entry description is missing"
+			}
+			return ""
+		}
+		return "change entries must end with ` - by @username in https://github.com/<owner>/<repo>/pull/PR ([short](https://github.com/<owner>/<repo>/commit/<full>))`"
+	}
+	if strings.TrimSpace(match[1]) == "" {
+		return "change entry description is missing"
+	}
+
+	author := match[2]
+	prURL, prOwner, prRepo := match[3], match[4], match[5]
+	shortHash, _, commitOwner, commitRepo, fullHash := match[7], match[8], match[9], match[10], match[11]
+
+	if author != "" && !githubUsername.MatchString(author) {
+		return fmt.Sprintf("contributor @%s is not a valid GitHub username", author)
+	}
+	if prURL != "" && (prOwner != commitOwner || prRepo != commitRepo) {
+		return "PR URL must reference the same repository as the commit link"
+	}
+	if !strings.HasPrefix(fullHash, shortHash) {
+		return fmt.Sprintf("short commit hash %s is not a prefix of %s", shortHash, fullHash)
+	}
+	return ""
+}
+
+func attributionSignature(line string) string {
+	if !listItem.MatchString(line) {
+		return ""
+	}
+	match := entryAttribution.FindStringSubmatch(listItem.ReplaceAllString(line, ""))
+	if match == nil {
+		return ""
+	}
+	return strings.Join([]string{match[2], match[3], match[7], match[11]}, "|")
 }
 
 func validateReleaseOrder(source, target []changelogRelease) []string {
