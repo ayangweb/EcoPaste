@@ -45,12 +45,15 @@ const (
 // NSGo's GDK clipboard API. On Wayland it follows selection offers through
 // wlr-data-control or ext-data-control and reads every representation straight
 // from the compositor, because GDK cannot see another application's selection
-// while EcoPaste is unfocused. Rich text writeback on Wayland takes ownership
-// of the selection through the same data-control device when the compositor
-// exposes one (GNOME Mutter does not, so it falls back to plain text). Paste
-// injection stays unavailable there. NSGo owns the GTK main loop, so X11 reads
-// are posted to it while the watcher goroutine waits for the callback; writes
-// run directly on the UI thread.
+// while EcoPaste is unfocused. When data-control is unavailable (GNOME Mutter)
+// it falls back to XFixes plus a direct X11 clipboard reader through XWayland;
+// the clipboard bridge keeps native Wayland copies visible to X11 and also
+// lets rich text writeback claim the X11 CLIPBOARD selection. Rich text
+// writeback on data-control compositors takes ownership of the selection
+// through the same device (without data-control or XWayland it falls back to
+// plain text). Paste injection stays unavailable on Wayland. NSGo owns the
+// GTK main loop, so native X11 reads are posted to it while the watcher
+// goroutine waits for the callback; writes run directly on the UI thread.
 type linuxClipboardRuntime struct {
 	app           *core.Scope
 	display       linuxDisplayKind
@@ -231,6 +234,9 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 	if r.wayland != nil {
 		return r.readWaylandSnapshot()
 	}
+	if !r.display.nativeX11() && r.selection != nil {
+		return r.readXwaylandSnapshot()
+	}
 	type outcome struct {
 		payload clipboard.Payload
 		front   desktop.FrontmostAppInfo
@@ -396,6 +402,15 @@ func (w linuxClipboardWriter) Write(payload clipboard.WritePayload) (int, bool, 
 					return 0, false, err
 				} else {
 					slog.Warn("write Wayland rich clipboard; copying plain text instead", "module", "desktopapp.clipboard", "error", err)
+				}
+			} else if r.selection != nil {
+				if err := r.writeRich(payload); err == nil {
+					r.markSelf(clipboard.Payload{Text: payload.Text})
+					return 0, true, nil
+				} else if payload.Text == "" {
+					return 0, false, err
+				} else {
+					slog.Warn("write Xwayland rich clipboard; copying plain text instead", "module", "desktopapp.clipboard", "error", err)
 				}
 			} else if payload.Text == "" {
 				return 0, false, fmt.Errorf("rich text clipboard requires data-control and no plain text was available")

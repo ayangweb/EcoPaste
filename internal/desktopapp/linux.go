@@ -163,6 +163,13 @@ func newPlatformRunner() (*runner, error) {
 			watcher, watcherErr := linux.NewWaylandClipboard(context.Background())
 			if watcherErr != nil {
 				slog.Error("start Wayland clipboard watcher", "module", "desktopapp.clipboard", "error", watcherErr)
+				fallback, fallbackErr := linux.NewSelectionWatcher(context.Background())
+				if fallbackErr != nil {
+					slog.Info("start Xwayland clipboard fallback", "module", "desktopapp.clipboard", "error", fallbackErr)
+				} else {
+					selection = fallback
+					slog.Info("using Xwayland clipboard bridge", "module", "desktopapp.clipboard")
+				}
 			} else {
 				waylandClipboard = watcher
 			}
