@@ -137,15 +137,18 @@ func (s *linuxSourceApps) entry(id string, app *database.App, mode sourceapp.Mod
 	return entry
 }
 
-// appName prefers the name recorded when the app was seen, then the desktop
-// entry's display name, then the application id.
+// appName prefers the desktop entry's display name because capture records
+// the raw WM_CLASS or application id (for example "Org.xfce.mousepad"), then
+// the name recorded with the app, then the id.
 func (s *linuxSourceApps) appName(id, fallback string) string {
-	name := strings.TrimSpace(fallback)
-	if name == "" && s.desktops != nil {
+	if s.desktops != nil {
 		if entry, ok := s.desktops.find(id, id, 0); ok {
-			name = strings.TrimSpace(entry.name)
+			if name := strings.TrimSpace(entry.name); name != "" {
+				return name
+			}
 		}
 	}
+	name := strings.TrimSpace(fallback)
 	if name == "" {
 		name = id
 	}

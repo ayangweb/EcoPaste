@@ -75,6 +75,7 @@ func TestLinuxSourceAppsListAndSetMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeLinuxDesktopEntry(t, applications, configuredID, "[Desktop Entry]\nType=Application\nName=Configured Editor\nExec=configured-editor %F\n")
+	writeLinuxDesktopEntry(t, applications, historyID, "[Desktop Entry]\nType=Application\nName=Mousepad Desktop\nExec=mousepad %F\n")
 	resolver := &linuxIconResolver{
 		icons:    newLinuxIconIndex(nil, storage.AppIconMaxEdge),
 		desktops: newLinuxDesktopIndex([]string{applications}),
@@ -97,7 +98,7 @@ func TestLinuxSourceAppsListAndSetMode(t *testing.T) {
 	}{
 		{blockedID, "Blocked App", blockedMode},
 		{configuredID, "Configured Editor", sourceapp.ModeBlockWake},
-		{historyID, "Mousepad", sourceapp.ModeAllowed},
+		{historyID, "Mousepad Desktop", sourceapp.ModeAllowed},
 	}
 	for i, expected := range want {
 		if listed[i].ID != expected.id || listed[i].Name != expected.name || listed[i].Mode != expected.mode {
