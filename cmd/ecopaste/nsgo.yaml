@@ -41,16 +41,25 @@ linux:
   license: Apache-2.0
   packages: [deb, arch, appimage]
   depends:
+    # NSGo requires GTK 4.14 or newer; repeat the GTK dependency with its
+    # minimum version so package managers refuse releases such as Ubuntu
+    # 22.04 or Debian 12 where startup would fail.
     # Native X11 clipboard watcher, paste injection and window management load
-    # these through purego; GTK 4 is added by NSGo itself.
-    deb: [libx11-6, libxfixes3, libxtst6]
-    arch: [libx11, libxfixes, libxtst]
+    # these through purego; NSGo itself adds unversioned GTK 4 entries, which
+    # remain satisfied by the versioned constraint.
+    deb: ["libgtk-4-1 (>= 4.14)", libx11-6, libxfixes3, libxtst6]
+    arch: ["gtk4>=4.14", libx11, libxfixes, libxtst]
   recommends:
     # Optional layer-shell panel docking on Wayland (Sway, KDE Plasma and
     # other wlroots compositors); Ubuntu 24.04 and older LTS releases do not
     # ship it, and without it the panel opens as a regular centered window.
-    deb: [libgtk4-layer-shell0]
-    arch: ["gtk4-layer-shell: Wayland layer-shell panel docking"]
+    # Sound effects decode and play through GStreamer; without these packages
+    # the rest of the app works but sound effects are unavailable.
+    deb: [libgtk4-layer-shell0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good]
+    arch:
+      - "gtk4-layer-shell: Wayland layer-shell panel docking"
+      - "gst-plugins-base: sound effects"
+      - "gst-plugins-good: sound effects"
 
 apple:
   info:

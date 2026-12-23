@@ -84,7 +84,7 @@ jobs:
       - name: Install Linux runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-4-1 libx11-6 libxfixes3 libxtst6
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon
 
       - name: Install Task
         run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
@@ -100,3 +100,41 @@ jobs:
 
       - name: Build development app
         run: task build-dev
+
+      - name: Smoke test GTK 4.14 runtime and X11 clipboard capture
+        run: |
+          set -euo pipefail
+          app="$(find cmd/ecopaste/build/dev -maxdepth 2 -type f -name EcoPaste -print -quit)"
+          test -n "$app" || { echo "development binary not found"; exit 1; }
+          export ECOPASTE_HOME="$(mktemp -d)"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          xvfb-run -a dbus-run-session -- bash -euo pipefail -c '
+            export GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE
+            ECOPASTE_SHOW_SETTINGS=1 "$1" >"$ECOPASTE_HOME/ecopaste.log" 2>&1 &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            for _ in $(seq 1 60); do
+              [ -f "$ECOPASTE_HOME/dev/db/clipboard.db" ] && break
+              sleep 0.25
+            done
+            sleep 2
+            if ! xwininfo -root -tree | grep -q "com.ayangweb.eco-paste.dev"; then
+              cat "$ECOPASTE_HOME/ecopaste.log"
+              exit 1
+            fi
+            printf "CI_LINUX_SMOKE" | xclip -selection clipboard
+            count=0
+            for _ in $(seq 1 20); do
+              count=$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"SELECT count(*) FROM clipboard_items WHERE content = ?\", (\"CI_LINUX_SMOKE\",)).fetchone()[0])" "$ECOPASTE_HOME/dev/db/clipboard.db")
+              [ "$count" -ge 1 ] && break
+              sleep 0.25
+            done
+            if [ "$count" -lt 1 ]; then
+              cat "$ECOPASTE_HOME/ecopaste.log"
+              exit 1
+            fi
+            echo "GTK window created and X11 clipboard entry captured"
+            kill -TERM "$pid"
+            wait "$pid" || true
+          ' _ "$app"

@@ -6,13 +6,13 @@ Thanks for taking the time to improve EcoPaste. It is a native clipboard manager
 
 ## Scope
 
-- **macOS, Windows and Linux**: macOS 13 Ventura or later (Apple Silicon and Intel), Windows 10/11 (x64 and ARM64), and Linux x64 (`.deb`, Arch `.pkg.tar.gz`, `.AppImage`). X11 is the complete Linux baseline; Wayland capability and limitations are documented in [`docs/platforms/linux.md`](./docs/platforms/linux.md). Keep changes within these platform boundaries.
+- **macOS, Windows and Linux**: macOS 13 Ventura or later (Apple Silicon and Intel), Windows 10/11 (x64 and ARM64), and Linux x64 with GTK 4.14 or later (Ubuntu 24.04 LTS+/Debian 13+ `.deb`, Arch `.pkg.tar.gz`, `.AppImage`; Linux ARM64 is not built). X11 is the complete Linux baseline; Wayland capability and limitations are documented in [`docs/platforms/linux.md`](./docs/platforms/linux.md). Keep changes within these platform boundaries.
 - **Native UI only**: AppKit controls on macOS; NSGo's official `ui`/`desktop` components for the shared Windows/Linux UI. Do not introduce WebViews, React, CSS-based UI, or third-party cross-platform widget layers, and do not copy AppKit views into the shared UI.
 - **One complete unit per change**: ship a complete, testable capability instead of a partially wired feature.
 
 ## Prerequisites
 
-- macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), Windows 10/11 (x64 or ARM64), or a Linux x64 desktop with GTK 4.14+ and the X11 libraries `libx11`, `libxfixes` and `libxtst` (Ubuntu 24.04 CI installs `libgtk-4-1 libx11-6 libxfixes3 libxtst6`).
+- macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), Windows 10/11 (x64 or ARM64), or a Linux x64 desktop with GTK 4.14 or later (Ubuntu 24.04 LTS+, Debian 13+, or Arch Linux) and the X11 libraries `libx11`, `libxfixes` and `libxtst`; sound effects additionally need GStreamer (`gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good` on Debian/Ubuntu, `gst-plugins-base` and `gst-plugins-good` on Arch). Ubuntu 24.04 CI installs `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` and runs a headless GTK/X11 clipboard smoke test; full desktop acceptance is performed on Ubuntu 26.04 LTS.
 - Go matching `go.mod` — currently **1.27.5 or newer**.
 - NSGo CLI pinned to the same version as `go.mod` — currently **v0.7.0**.
 - Task (go-task) — currently **v3.55.0**.
@@ -189,7 +189,7 @@ The automated release workflow builds and publishes macOS DMGs, Windows x64 and 
    - verifies the tag matches `nsgo.yaml`,
    - builds Apple Silicon and Intel DMGs, Windows x64 and ARM64 setup installers, and Linux x64 DEB, Arch and AppImage packages plus `install.sh`,
    - merges and signs the macOS, Windows and Linux update manifests with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
-   - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built (`Windows 10+` and `Linux` labels, Homebrew badge on the macOS row).
+   - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built (`Windows 10+` and `Linux (GTK 4.14+)` labels, Homebrew badge on the macOS row).
 5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
 
 `NSGO_UPDATES_KEY` exists only as a GitHub Actions secret. Never print it, commit it or paste it into an issue.

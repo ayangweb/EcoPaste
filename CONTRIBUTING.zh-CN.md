@@ -6,13 +6,13 @@
 
 ## 范围
 
-- **支持 macOS、Windows 与 Linux**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）、Windows 10/11（x64 与 ARM64）以及 Linux x64（`.deb`、Arch `.pkg.tar.gz`、`.AppImage`）。Linux 以 X11 为完整验收基线；Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。改动不要超出这些平台边界。
+- **支持 macOS、Windows 与 Linux**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）、Windows 10/11（x64 与 ARM64）以及需要 GTK 4.14 或更高版本的 Linux x64（Ubuntu 24.04 LTS+/Debian 13+ `.deb`、Arch `.pkg.tar.gz`、`.AppImage`；暂不构建 Linux ARM64）。Linux 以 X11 为完整验收基线；Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。改动不要超出这些平台边界。
 - **只做原生 UI**：macOS 使用 AppKit 控件；Windows/Linux 共用 UI 使用 NSGo 官方 `ui`/`desktop` 组件。不要引入 WebView、React、CSS UI 或第三方跨平台控件层，也不要把 AppKit 视图复制进共享 UI。
 - **一次只做一件事**：每次改动交付一个完整、可验证的功能，不要留下只接一半的实现。
 
 ## 环境准备
 
-- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64），或安装了 GTK 4.14+ 与 X11 运行库 `libx11`、`libxfixes`、`libxtst` 的 Linux x64 桌面（Ubuntu 24.04 CI 安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6`）。
+- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64），或安装了 GTK 4.14+（Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux）与 X11 运行库 `libx11`、`libxfixes`、`libxtst` 的 Linux x64 桌面；音效还需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。Ubuntu 24.04 CI 安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` 并运行无头 GTK/X11 剪贴板冒烟测试，桌面完整验收在 Ubuntu 26.04 LTS 上进行。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
 - 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.7.0**。
 - Task（go-task），当前为 **v3.55.0**。
@@ -189,7 +189,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
    - 校验标签与 `nsgo.yaml` 版本一致；
    - 构建 Apple Silicon 与 Intel 两个架构的 DMG、Windows x64 与 ARM64 安装包，以及 Linux x64 的 DEB、Arch、AppImage 安装包与 `install.sh`；
    - 合并并用 `NSGO_UPDATES_KEY` 签名 macOS、Windows 与 Linux 三端更新清单，由两份 Changelog 生成发布说明并运行更新预检；
-   - 创建 GitHub Release，下载区只列出实际构建的平台与架构（Windows 行标注 `Windows 10+`，Linux 行标注 `Linux`，仅 macOS 行附 Homebrew 徽标）。
+   - 创建 GitHub Release，下载区只列出实际构建的平台与架构（Windows 行标注 `Windows 10+`，Linux 行标注 `Linux (GTK 4.14+)`，仅 macOS 行附 Homebrew 徽标）。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
 
 `NSGO_UPDATES_KEY` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。

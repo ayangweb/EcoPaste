@@ -1,6 +1,6 @@
 # 26 · Linux 版本开发与测试环境
 
-> 状态：**Linux 已具备正式发版条件**（2026-12-22 发版前全面审计通过，已知限制见 [`docs/platforms/linux.md`](../platforms/linux.md)）。Windows 平台支持已通过 [#1497](https://github.com/ayangweb/EcoPaste/pull/1497) 合入 `master`；Linux 的全部工作（环境、核心功能、打包发布与验收）在独立分支 `feat/linux-support` 的同一个 PR #1521 内收尾，关联 issue [#1397](https://github.com/ayangweb/EcoPaste/issues/1397)。当前仅构建 x64，X11 为完整验收基线，Wayland 支持范围与限制见平台规则。
+> 状态：**发布候选，正式发布前仍有收尾项**（2026-12-22 功能与主要桌面验收完成；2026-12-23 复审补齐 GTK 4.14 依赖约束、GStreamer 音效说明、发布说明 Linux 最低版本标签与 Ubuntu 24.04 CI 运行时冒烟，并合并最新 `master`；仍需完成 PR #1521 合并、Ubuntu 24.04 完整桌面与其他发行版真机补验，以及 `release.yml` Linux 发布 job 与签名更新链路的发布环境实跑验证。已知限制见 [`docs/platforms/linux.md`](../platforms/linux.md)）。Windows 平台支持已通过 [#1497](https://github.com/ayangweb/EcoPaste/pull/1497) 合入 `master`；Linux 的全部工作（环境、核心功能、打包发布与验收）在独立分支 `feat/linux-support` 的同一个 PR #1521 内收尾，关联 issue [#1397](https://github.com/ayangweb/EcoPaste/issues/1397)。当前仅构建 x64，X11 为完整验收基线，Wayland 支持范围与限制见平台规则。
 > 配套规则：[`docs/platforms/linux.md`](../platforms/linux.md)；跨平台适配记录：[`25-cross-platform-adaptation.md`](./25-cross-platform-adaptation.md)。
 > **新会话接手**：先读第 6 节「AI 调试与验收操作手册」，按 §6.1 的 60 秒清单恢复环境上下文即可继续，无需重新调研或摸索。
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 主开发/验收机 | VMware Workstation Pro + Xubuntu 26.04.1 LTS（X11 会话） | 完整 EWMH 窗口管理器 + 合成器 + StatusNotifier 托盘宿主 + 真实全局快捷键/剪贴板/输入注入，可覆盖 NSGo Linux 后端的全部 X11 能力 |
 | 辅助环境（可选） | WSL2（Ubuntu 24.04） | 仅用于命令行构建/单测快速回归与 WSLg 单窗口冒烟；**不做**托盘、快捷键、面板定位、粘贴注入验收 |
-| 第二阶段验收 | 克隆 VM：Ubuntu 26.04 GNOME 50（Wayland）、Ubuntu 24.04（GTK 4.14 最低基线） | GNOME Wayland 降级矩阵已在 Ubuntu 26.04 GNOME 50 验证；Ubuntu 24.04 桌面最低基线仍待补验 |
+| 第二阶段验收 | 克隆 VM：Ubuntu 26.04 GNOME 50（Wayland）、Ubuntu 24.04（GTK 4.14 最低基线） | GNOME Wayland 降级矩阵已在 Ubuntu 26.04 GNOME 50 验证；Ubuntu 24.04 已由 CI（`ubuntu-24.04`）覆盖构建、检查与 Xvfb 下 GTK 4.14 启动/X11 剪贴板冒烟，真实桌面完整验收仍待补验 |
 | 最终发布前 | 真实硬件或独立 Linux 设备抽查 | 确认虚拟机没有掩盖的真实桌面差异 |
 | 不作为主力 | WSLg、双系统、豆包"云主机"沙盒、第三方 GUI Agent 平台 | 原因见 §3、§4 |
 
@@ -20,8 +20,8 @@
 
 ### 2.1 当前状态
 
-- 当前状态：已接入真实数据根、设置、SQLite 历史与分组/备注/收藏/置顶/删除/清空、X11 剪贴板（文本/图片/文件/HTML/RTF）与 XTEST 粘贴注入、全局快捷键（X11 XGrabKey / Wayland XDG GlobalShortcuts portal）、StatusNotifier 托盘、应用菜单、面板置顶/跳过任务栏、拖拽导出、诊断与更新检查、备份导入导出、数据目录迁移与恢复默认、来源应用图标与文件图标、开机启动（XDG autostart）、1.x 静默导入及打包/发布链路；2026-12-22 发版前审计通过、具备正式发版条件（仅 x64，限制见 [`docs/platforms/linux.md`](../platforms/linux.md) 与本文第 7 节）。
-- `CGO_ENABLED=0`，GTK4 由 NSGo 通过 `purego` 动态加载；Linux 运行环境必须是安装了 GTK 4.14+ 与 X11 运行库的真实 Linux 桌面。
+- 当前状态：已接入真实数据根、设置、SQLite 历史与分组/备注/收藏/置顶/删除/清空、X11 剪贴板（文本/图片/文件/HTML/RTF）与 XTEST 粘贴注入、全局快捷键（X11 XGrabKey / Wayland XDG GlobalShortcuts portal）、StatusNotifier 托盘、应用菜单、面板置顶/跳过任务栏、拖拽导出、诊断与更新检查、备份导入导出、数据目录迁移与恢复默认、来源应用图标与文件图标、开机启动（XDG autostart）、1.x 静默导入及打包/发布链路；功能与主要桌面验收完成，处于发布候选阶段，正式发布前仍需完成 PR 合并、最低基线/其他发行版真机补验与发布环境实跑（限制见 [`docs/platforms/linux.md`](../platforms/linux.md) 与本文第 7 节）。
+- `CGO_ENABLED=0`，GTK4 由 NSGo 通过 `purego` 动态加载；Linux 运行环境必须是安装了 GTK 4.14+ 与 X11 运行库的真实 Linux 桌面。最低发行版基线为 Ubuntu 24.04 LTS（GTK 4.14.2）、Debian 13（GTK 4.18.6）与 Arch Linux x86_64；Ubuntu 22.04（GTK 4.6）与 Debian 12（GTK 4.8）不受支持，`.deb` 通过 `libgtk-4-1 (>= 4.14)` 依赖约束拒绝旧版本。完整桌面验收仅在 Ubuntu 26.04.1 LTS（Xfce 4.20/X11 与 GNOME 50.1 Wayland）完成，其他发行版未做发行版级真机验收。音效需要 GStreamer（`gstreamer1.0-plugins-base`/`gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base`/`gst-plugins-good`），安装包将其列为推荐/可选依赖；缺失时仅音效不可用。仅支持 x86_64，不构建 ARM64 包。
 - 工具链：Go 1.27.5、Task v3.55.0、`nsgo` CLI v0.7.0；Windows 上 `task check` 已覆盖 `nsgo check -target windows_x64,linux_x64`，`task verify` 只覆盖当前平台可构建的包。
 - 手工验收要求（`docs/platforms/linux.md`）：在具备 GTK4 的 Linux 桌面环境启动应用，按改动覆盖真实功能路径（采集/写回/粘贴、搜索/分组/备注、预览/拖拽、托盘/菜单/快捷键、备份与数据目录、主题语言等，或对应 Wayland 降级矩阵），确认退出无残留；**不得以交叉编译通过代替 Linux 桌面手工验收**。
 - Wayland 现状：纯 Wayland 会话由 `wayland_data_control.go` 通过 `ext-data-control`/`wlr-data-control` 后台监听并读取文本/图片/文件/富文本、写回多 MIME，`Return`/双击降级为复制并隐藏面板，已在嵌套 Sway 1.11、KDE KWin 6.6.7、labwc 0.9.3 与 Wayfire 0.10.0 验收；无 data-control 的 GNOME Mutter 自动改用 Xwayland 剪贴板桥（XFixes 监听 + `ReadX11Clipboard` 读取 + `WriteRichClipboard` 富文本写回，需 `DISPLAY`/`XAUTHORITY`），无桥时外部复制不捕获且富文本退回纯文本；已在 Ubuntu 26.04 GNOME 50 Wayland 与嵌套 Weston 14 验证降级矩阵、GlobalShortcuts portal 稳定 ID 与确认框、SNI 托盘、普通 toplevel 面板及捕获/写回；KDE 嵌套及私有会话真实 Plasma Shell 验证 SNI 托盘/菜单、GlobalShortcuts 首次确认框/物理快捷键/录制改键与开机启动开关；Wayland 无法识别前台应用且无桌面级粘贴注入，真实 Plasma 登录会话（重登自启/系统级多屏缩放）、Ubuntu 24.04 最低基线与其余 Wayland 桌面仍待验收。
@@ -228,7 +228,7 @@ ssh ecopaste-linux "pkill -TERM -x EcoPaste; sleep 1; pgrep -a EcoPaste || echo 
 | --- | --- | --- |
 | Xubuntu 26.04.1（X11，GTK 4.22） | 主验收机：全特性 X11 桌面 | 壳子验收起持续使用，全功能已验收 |
 | 嵌套 Sway 1.11（wlroots Wayland，Xfce X11 宿主） | Wayland 剪贴板 data-control 切片：后台捕获、写回自抑制、Return 降级、layer-shell 停靠、富文本多 MIME 写回 | 已验收（⑥-8/⑥-9/⑥-10） |
-| Ubuntu 24.04（GTK 4.14 基线） | 最低支持版本、最大用户群 | 待补验（GTK 4.14 最低基线桌面） |
+| Ubuntu 24.04（GTK 4.14 基线） | 最低支持版本、最大用户群 | CI 构建/检查/Xvfb 冒烟通过（GTK 4.14.2 启动 + X11 剪贴板）；真实桌面完整验收待补验 |
 | Ubuntu 26.04 GNOME 50（Wayland） | 主流 Wayland 桌面降级矩阵与 Xwayland 剪贴板桥（GlobalShortcuts portal 稳定 ID、SNI 托盘、普通 toplevel 面板、XFixes+X11 CLIPBOARD 捕获与富文本写回） | 已验收（2026-12-22，⑥-11/⑥-12） |
 | KDE Plasma（Wayland/X11） | 托盘、layer-shell 面板与 portal 快捷键 | 嵌套 KWin 6.6.7 与私有会话 Plasma Shell 已验收（⑥-14/⑥-15）；真实登录会话、系统级多屏缩放与重登自启待验收 |
 | 真实物理机 | 发布前抽查 | 发布环境/后续补验 |
