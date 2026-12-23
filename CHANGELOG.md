@@ -4,7 +4,7 @@
 
 ### ✨ Features
 
-* Add Linux platform support: EcoPaste now runs natively on Linux with its clipboard panel, settings, history groups and search, rich previews, notes, source app rules, sounds, backup and restore, update checks, and DEB, Arch and AppImage packages - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([a304b9b](https://github.com/ayangweb/EcoPaste/commit/a304b9b4a28d3a17f1f2778fc8bec5a4b0962b9e))
+* Add Linux platform support: EcoPaste now runs natively on Linux with its clipboard panel, settings, history groups and search, rich previews, notes, source app rules, sounds, backup and restore, update checks, and DEB, Arch and AppImage packages
 
 ### ⚠️ Upgrade Notice
 

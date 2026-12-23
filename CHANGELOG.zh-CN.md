@@ -4,7 +4,7 @@
 
 ### ✨ 新功能
 
-* 新增 Linux 平台支持：EcoPaste 现已在 Linux 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复、更新检查，以及 DEB、Arch 与 AppImage 安装包 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([a304b9b](https://github.com/ayangweb/EcoPaste/commit/a304b9b4a28d3a17f1f2778fc8bec5a4b0962b9e))
+* 新增 Linux 平台支持：EcoPaste 现已在 Linux 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复、更新检查，以及 DEB、Arch 与 AppImage 安装包
 
 ### ⚠️ 升级说明
 
