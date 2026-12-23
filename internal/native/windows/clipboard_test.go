@@ -9,6 +9,9 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"runtime"
+	"slices"
+	"sync"
 	"testing"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -222,27 +225,9 @@ func TestDIBBitfieldsAndTopDown(t *testing.T) {
 }
 
 func TestTextClipboardRoundTripWhenClipboardIsTextOnly(t *testing.T) {
-	if err := open(); err != nil {
-		t.Skipf("clipboard unavailable: %v", err)
-	}
-	empty := true
-	textOnly := true
-	for format, _, _ := enumClipboard.Call(0); format != 0; format, _, _ = enumClipboard.Call(format) {
-		empty = false
-		switch format {
-		case cfText, 7, cfUnicodeText, 16: // text, OEM text, Unicode text, locale
-		default:
-			textOnly = false
-		}
-	}
-	var previous string
-	if raw, ok := clipboardBytes(cfUnicodeText); ok {
-		previous = decodeUTF16Z(raw)
-	}
-	closeClipboard.Call()
-	if !empty && !textOnly {
-		t.Skip("clipboard holds non-text content; skip live round trip")
-	}
+	previous, empty := snapshotTextOnlyClipboard(t)
+	defer restoreTextClipboard(t, previous, empty)
+
 	const sentinel = "EcoPaste clipboard round trip ✓"
 	if err := WritePasteboard(WriteContent{Text: sentinel}); err != nil {
 		t.Fatalf("write: %v", err)
@@ -254,14 +239,140 @@ func TestTextClipboardRoundTripWhenClipboardIsTextOnly(t *testing.T) {
 	if got.Text != sentinel {
 		t.Fatalf("text = %q, want %q", got.Text, sentinel)
 	}
-	if empty {
-		openClipboard.Call(0)
-		emptyClipboard.Call()
-		closeClipboard.Call()
+}
+
+func TestImageAndFilesClipboardRoundTripWhenClipboardIsTextOnly(t *testing.T) {
+	previous, empty := snapshotTextOnlyClipboard(t)
+	defer restoreTextClipboard(t, previous, empty)
+
+	var encoded bytes.Buffer
+	source := image.NewNRGBA(image.Rect(0, 0, 4, 3))
+	source.SetNRGBA(1, 1, color.NRGBA{R: 12, G: 34, B: 56, A: 255})
+	if err := png.Encode(&encoded, source); err != nil {
+		t.Fatal(err)
+	}
+	if err := WritePasteboard(WriteContent{ImagePNG: encoded.Bytes()}); err != nil {
+		t.Fatalf("write image: %v", err)
+	}
+	got, err := ReadPasteboard()
+	if err != nil {
+		t.Fatalf("read image: %v", err)
+	}
+	if !bytes.Equal(got.PNG, encoded.Bytes()) {
+		t.Fatalf("image = %d bytes, want %d bytes", len(got.PNG), encoded.Len())
+	}
+	files := []string{`C:\notes\a.txt`, `C:\文档\报告.docx`}
+	if err := WritePasteboard(WriteContent{Files: files}); err != nil {
+		t.Fatalf("write files: %v", err)
+	}
+	got, err = ReadPasteboard()
+	if err != nil {
+		t.Fatalf("read files: %v", err)
+	}
+	if !slices.Equal(got.Files, files) {
+		t.Fatalf("files = %q, want %q", got.Files, files)
+	}
+}
+
+// TestWithClipboardOpenKeepsOwnerThreadAndReleasesClipboard verifies the
+// invariant behind issue #1535: the goroutine must stay on the thread that
+// opened the clipboard across scheduling points, otherwise CloseClipboard
+// fails and the clipboard stays locked for other applications.
+func TestWithClipboardOpenKeepsOwnerThreadAndReleasesClipboard(t *testing.T) {
+	previous := runtime.GOMAXPROCS(4)
+	defer runtime.GOMAXPROCS(previous)
+	stop := make(chan struct{})
+	var busy sync.WaitGroup
+	for range 3 {
+		busy.Add(1)
+		go func() {
+			defer busy.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+			}
+		}()
+	}
+	defer func() {
+		close(stop)
+		busy.Wait()
+	}()
+
+	err := withClipboardOpen(func() error {
+		owner := currentThreadID()
+		sleep := kernel32.NewProc("Sleep")
+		for range 40 {
+			// A slow Win32 syscall while the clipboard is open resembles
+			// snapshotting large image or file-list representations; the
+			// scheduler may hand the goroutine to another M when it returns.
+			sleep.Call(2)
+			if got := currentThreadID(); got != owner {
+				t.Fatalf("clipboard owner thread changed from %d to %d", owner, got)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Skipf("clipboard unavailable: %v", err)
+	}
+	if err := withClipboardOpen(func() error { return nil }); err != nil {
+		t.Fatalf("clipboard still locked after being closed on its owner thread: %v", err)
+	}
+}
+
+func currentThreadID() uint32 {
+	id, _, _ := kernel32.NewProc("GetCurrentThreadId").Call()
+	return uint32(id)
+}
+
+// snapshotTextOnlyClipboard captures the current clipboard text and skips the
+// test when the clipboard holds non-text content, so live round trips never
+// discard another application's rich clipboard data.
+func snapshotTextOnlyClipboard(t *testing.T) (previous string, empty bool) {
+	t.Helper()
+	empty = true
+	textOnly := true
+	err := withClipboardOpen(func() error {
+		for format, _, _ := enumClipboard.Call(0); format != 0; format, _, _ = enumClipboard.Call(format) {
+			empty = false
+			switch format {
+			case cfText, 7, cfUnicodeText, 16: // text, OEM text, Unicode text, locale
+			default:
+				textOnly = false
+			}
+		}
+		if raw, ok := clipboardBytes(cfUnicodeText); ok {
+			previous = decodeUTF16Z(raw)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Skipf("clipboard unavailable: %v", err)
+	}
+	if !empty && !textOnly {
+		t.Skip("clipboard holds non-text content; skip live round trip")
+	}
+	return previous, empty
+}
+
+func restoreTextClipboard(t *testing.T, previous string, empty bool) {
+	t.Helper()
+	if !empty {
+		if err := WritePasteboard(WriteContent{Text: previous}); err != nil {
+			t.Errorf("restore clipboard: %v", err)
+		}
 		return
 	}
-	if err := WritePasteboard(WriteContent{Text: previous}); err != nil {
-		t.Errorf("restore clipboard: %v", err)
+	if err := withClipboardOpen(func() error {
+		if ok, _, err := emptyClipboard.Call(); ok == 0 {
+			return fmt.Errorf("empty clipboard: %w", err)
+		}
+		return nil
+	}); err != nil {
+		t.Errorf("clear clipboard: %v", err)
 	}
 }
 

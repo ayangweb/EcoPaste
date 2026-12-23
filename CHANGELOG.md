@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.2.0...HEAD)
+
+### 🐛 Bug Fixes
+
+* Fix the Windows clipboard getting stuck after copying images or files, which made copying and pasting stop working until EcoPaste restarted
+
 ## [2.2.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.2.0) (2026-12-24)
 
 ### ✨ Features
