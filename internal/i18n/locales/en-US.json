@@ -228,7 +228,8 @@
     "writeDataFile": "Couldn’t write the data file %s: %w",
     "invalidHistoryCount": "Unrecognized history item count %q",
     "invalidHistoryStorage": "Unrecognized history storage limit %q",
-    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB"
+    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB",
+    "shortcutFixed": "This shortcut cannot be changed; turn it on or off instead"
   },
   "file": {
     "folder": "Folder",
@@ -588,7 +589,19 @@
       "openPreference": "Open Settings",
       "recording": "Press Shortcut",
       "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone.",
-      "ruleWindows": "Include Ctrl, Alt, or Win in the shortcut. F1–F12 can be used alone."
+      "ruleWindows": "Include Ctrl, Alt, or Win in the shortcut. F1–F12 can be used alone.",
+      "global": "Global Shortcuts",
+      "globalDetail": "Work in any app",
+      "app": "In-App Shortcuts",
+      "appDetail": "Work only while the clipboard panel is active",
+      "disabled": "Off",
+      "actions": {
+        "activate": "Confirm with Enter",
+        "preview": "Preview with Space",
+        "delete": "Delete Selected Item",
+        "paste": "Paste Selected Item",
+        "help": "Show Shortcut Help"
+      }
     },
     "sort": {
       "created": "Date Created",
@@ -617,7 +630,8 @@
       "appearance": "Appearance",
       "clipboard": "Clipboard",
       "interaction": "Interaction",
-      "data": "Data"
+      "data": "Data",
+      "shortcuts": "Shortcuts"
     },
     "theme": {
       "auto": "System",

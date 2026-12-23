@@ -10,6 +10,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/nsgo-dev/nsgo/core"
@@ -186,6 +187,9 @@ func (s *desktopSettings) Apply(path string, value any) error {
 		defer cancel()
 		return s.sounds.Apply(ctx, sound.Event(event), command, value)
 	}
+	if id, ok := shortcut.AppActionIDFromPath(path); ok {
+		return s.applyAppShortcut(id, value)
+	}
 	keys, ok := settingPaths[path]
 	if !ok {
 		return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), path)
@@ -204,6 +208,9 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	var previousShortcuts settings.Shortcuts
 	if shortcutKey != "" {
 		previousShortcuts = s.store.Snapshot().Shortcuts
+		if combo, _ := value.(string); combo != "" && shortcutTakenByApp(previousShortcuts.App, combo) {
+			return i18n.Error(i18n.ShortcutInUse)
+		}
 	}
 	patch := map[string]any{}
 	node := patch
@@ -264,6 +271,40 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	}
 	s.notifyChanged()
 	return nil
+}
+
+// applyAppShortcut persists one in-app shortcut change. Customizable actions
+// receive the recorded combo ("" clears it); fixed actions receive an enabled
+// flag. The panel picks the result up through the history reload signal.
+func (s *desktopSettings) applyAppShortcut(id string, value any) error {
+	snapshot := s.store.Snapshot().Shortcuts
+	override, keep, err := shortcut.NextAppOverride(snapshot.App,
+		[]string{snapshot.OpenClipboard, snapshot.OpenPreference}, id, value, false)
+	if err != nil {
+		return err
+	}
+	entry := map[string]any{"binding": override.Binding, "disabled": override.Disabled}
+	if !keep {
+		entry = map[string]any{"binding": "", "disabled": false}
+	}
+	if _, err := s.store.Update(map[string]any{
+		"shortcuts": map[string]any{"app": map[string]any{id: entry}},
+	}); err != nil {
+		return err
+	}
+	s.notifyChanged()
+	return nil
+}
+
+// shortcutTakenByApp reports whether an enabled in-app action already uses
+// combo, so a global shortcut cannot shadow it.
+func shortcutTakenByApp(overrides map[string]shortcut.AppOverride, combo string) bool {
+	for id, binding := range shortcut.AppBindings(overrides, false) {
+		if shortcut.ActionMatches(id, binding, combo) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *desktopSettings) notifyChanged() {
@@ -349,5 +390,6 @@ func settingsValues(snapshot settings.Settings, dataDir string) presentation.Set
 		MaxImageMB:             cfg.Capture.MaxImageMB,
 		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
 		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
+		AppShortcuts:           presentation.AppShortcutValues(snapshot.Shortcuts.App, false),
 	}
 }

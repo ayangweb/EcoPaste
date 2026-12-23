@@ -228,7 +228,8 @@
     "writeDataFile": "无法写入数据文件 %s：%w",
     "invalidHistoryCount": "无法识别记录数量 %q",
     "invalidHistoryStorage": "无法识别历史存储空间上限 %q",
-    "invalidCaptureSize": "采集大小上限必须在 0 MB（不限）到 1 GB 之间"
+    "invalidCaptureSize": "采集大小上限必须在 0 MB（不限）到 1 GB 之间",
+    "shortcutFixed": "该快捷键不支持自定义，只能启用或停用"
   },
   "file": {
     "folder": "文件夹",
@@ -588,7 +589,19 @@
       "openPreference": "打开设置",
       "recording": "请按下快捷键",
       "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。",
-      "ruleWindows": "快捷键需包含 Ctrl、Alt 或 Win；F1–F12 可单独使用。"
+      "ruleWindows": "快捷键需包含 Ctrl、Alt 或 Win；F1–F12 可单独使用。",
+      "global": "全局快捷键",
+      "globalDetail": "在任意应用中都能触发",
+      "app": "应用内快捷键",
+      "appDetail": "仅在剪贴板面板打开并处于活动状态时生效",
+      "disabled": "已停用",
+      "actions": {
+        "activate": "回车确认",
+        "preview": "空格预览",
+        "delete": "删除所选条目",
+        "paste": "粘贴所选条目",
+        "help": "显示快捷键帮助"
+      }
     },
     "sort": {
       "created": "创建时间",
@@ -617,7 +630,8 @@
       "appearance": "外观",
       "clipboard": "剪贴板",
       "interaction": "交互",
-      "data": "数据"
+      "data": "数据",
+      "shortcuts": "快捷键"
     },
     "theme": {
       "auto": "跟随系统",

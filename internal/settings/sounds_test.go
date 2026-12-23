@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -72,7 +73,7 @@ func TestSoundSettingsRejectInvalidReferences(t *testing.T) {
 	} {
 		next := Default()
 		next.Clipboard.Sounds.Paste = sound
-		if err := store.Replace(next); err == nil || store.Snapshot() != Default() {
+		if err := store.Replace(next); err == nil || !reflect.DeepEqual(store.Snapshot(), Default()) {
 			t.Errorf("accepted invalid sound %+v", sound)
 		}
 	}

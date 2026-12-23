@@ -68,7 +68,7 @@ func TestUpdateUnchangedSkipsNotification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next != previous || store.Snapshot() != previous {
+	if !reflect.DeepEqual(next, previous) || !reflect.DeepEqual(store.Snapshot(), previous) {
 		t.Fatalf("settings changed on a no-op patch: %+v", next)
 	}
 	select {
@@ -372,5 +372,59 @@ func TestRebaseAndReloadAdoptAnotherSettingsFile(t *testing.T) {
 	}
 	if store.Snapshot().Appearance.Theme != ThemeLight {
 		t.Fatalf("reloaded theme = %q", store.Snapshot().Appearance.Theme)
+	}
+}
+
+func TestAppShortcutOverridesPersistAndPrune(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Defaults leave shortcuts.app out of the file entirely.
+	if _, err := store.Update(map[string]any{"shortcuts": map[string]any{"app": map[string]any{"copy": map[string]any{"binding": "Command+Shift+C"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.App["copy"].Binding; got != "Command+Shift+C" {
+		t.Fatalf("stored binding = %q", got)
+	}
+	// Disabling an existing entry replaces the binding instead of merging fields.
+	if _, err := store.Update(map[string]any{"shortcuts": map[string]any{"app": map[string]any{"copy": map[string]any{"binding": "", "disabled": true}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.App["copy"]; got.Binding != "" || !got.Disabled {
+		t.Fatalf("disabled override = %+v", got)
+	}
+	// Resetting drops the entry and the now-empty map.
+	if _, err := store.Update(map[string]any{"shortcuts": map[string]any{"app": map[string]any{"copy": map[string]any{"binding": "", "disabled": false}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.Snapshot().Shortcuts.App) != 0 {
+		t.Fatalf("reset left overrides: %+v", store.Snapshot().Shortcuts.App)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), `"app"`) {
+		t.Fatalf("settings.json kept shortcuts.app after reset: %s", data)
+	}
+}
+
+func TestAppShortcutValidationRejectsInvalidOverrides(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, patch := range map[string]map[string]any{
+		"unknown action":  {"shortcuts": map[string]any{"app": map[string]any{"missing": map[string]any{"disabled": true}}}},
+		"fixed binding":   {"shortcuts": map[string]any{"app": map[string]any{"activate": map[string]any{"binding": "Command+E"}}}},
+		"invalid combo":   {"shortcuts": map[string]any{"app": map[string]any{"copy": map[string]any{"binding": "C"}}}},
+		"duplicate":       {"shortcuts": map[string]any{"app": map[string]any{"copy": map[string]any{"binding": "Command+V"}}}},
+		"global shortcut": {"shortcuts": map[string]any{"app": map[string]any{"copy": map[string]any{"binding": "Alt+C"}}}},
+	} {
+		if _, err := store.Update(patch); err == nil {
+			t.Errorf("%s accepted", name)
+		}
 	}
 }

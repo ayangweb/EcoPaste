@@ -1,5 +1,7 @@
 package settings
 
+import "github.com/ayangweb/EcoPaste/internal/shortcut"
+
 // Settings mirrors config/settings.json. Omitted fields take their defaults.
 type Settings struct {
 	General    General    `json:"general"`
@@ -37,6 +39,9 @@ const (
 type Shortcuts struct {
 	OpenClipboard  string `json:"openClipboard"`
 	OpenPreference string `json:"openPreference"`
+	// App holds per-action adjustments for in-app panel shortcuts. Missing
+	// actions keep their default binding.
+	App map[string]shortcut.AppOverride `json:"app,omitempty"`
 }
 
 type Clipboard struct {

@@ -5,7 +5,11 @@
 package shortcut
 
 import (
+	"errors"
+	"fmt"
 	"strings"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 )
 
 var modifiers = map[string]struct{}{
@@ -239,4 +243,111 @@ func storageKey(name string) string {
 		return "PageDown"
 	}
 	return strings.ToUpper(name)
+}
+
+// NormalizeBinding validates one shortcut and returns its stored form. An
+// empty value disables the binding. Shared by global and in-app shortcuts.
+func NormalizeBinding(value string) (string, error) {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return "", nil
+	}
+	parts := strings.Split(trimmed, "+")
+	key := parts[len(parts)-1]
+	if key == "" {
+		return "", errors.New(i18n.T(i18n.ShortcutMissingKey))
+	}
+	primary := strings.ToLower(key)
+	if len(parts) == 1 {
+		if IsSupportedKey(primary) && IsStandaloneKey(primary) {
+			return trimmed, nil
+		}
+		return "", errors.New(i18n.T(i18n.ShortcutMissingModifier))
+	}
+	if !IsSupportedKey(primary) {
+		return "", fmt.Errorf(i18n.T(i18n.ShortcutUnsupportedKey), key)
+	}
+	hasPrimaryModifier := false
+	for _, modifier := range parts[:len(parts)-1] {
+		name := strings.ToLower(strings.TrimSpace(modifier))
+		if !IsModifier(name) {
+			return "", fmt.Errorf(i18n.T(i18n.ShortcutUnsupportedMod), modifier)
+		}
+		if name != "shift" {
+			hasPrimaryModifier = true
+		}
+	}
+	if !hasPrimaryModifier && !IsStandaloneKey(primary) {
+		return "", errors.New(i18n.T(i18n.ShortcutNeedsPrimaryMod))
+	}
+	return trimmed, nil
+}
+
+// Canonical returns a comparison form of a shortcut: modifier aliases are
+// unified (cmd/meta to command, ctrl to control, option to alt), modifiers
+// follow the stored order and key names use the stored vocabulary. It lets
+// settings values and platform key presses compare regardless of spelling.
+func Canonical(value string) string {
+	parts := strings.Split(strings.TrimSpace(value), "+")
+	held := map[string]bool{}
+	key := ""
+	for index, part := range parts {
+		part = strings.ToLower(strings.TrimSpace(part))
+		if part == "" {
+			continue
+		}
+		if index == len(parts)-1 && !IsModifier(part) {
+			key = canonicalKey(part)
+			continue
+		}
+		held[canonicalModifier(part)] = true
+	}
+	ordered := make([]string, 0, len(held)+1)
+	for _, modifier := range []string{"command", "control", "alt", "shift"} {
+		if held[modifier] {
+			ordered = append(ordered, modifier)
+		}
+	}
+	if key != "" {
+		ordered = append(ordered, key)
+	}
+	return strings.Join(ordered, "+")
+}
+
+func canonicalModifier(name string) string {
+	switch name {
+	case "cmd", "meta", "super":
+		return "command"
+	case "ctrl":
+		return "control"
+	case "option":
+		return "alt"
+	}
+	return name
+}
+
+func canonicalKey(key string) string {
+	switch key {
+	case "return":
+		return "enter"
+	case "escape":
+		return "esc"
+	case "up":
+		return "arrowup"
+	case "down":
+		return "arrowdown"
+	case "left":
+		return "arrowleft"
+	case "right":
+		return "arrowright"
+	case "del":
+		return "delete"
+	}
+	return key
+}
+
+// Equal reports whether two shortcut strings describe the same key press
+// regardless of modifier order, aliases or letter case.
+func Equal(left, right string) bool {
+	return Canonical(left) == Canonical(right)
 }

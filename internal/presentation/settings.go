@@ -3,6 +3,7 @@ package presentation
 import (
 	"strings"
 
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
@@ -35,6 +36,37 @@ type SettingsValues struct {
 	Apps                   []SettingsApp
 	OpenClipboardShortcut  string
 	OpenPreferenceShortcut string
+	AppShortcuts           map[string]AppShortcutValue
+}
+
+// AppShortcutValue is the resolved state of one in-app shortcut. Binding is
+// the effective stored shortcut, empty when the action is off; Default is the
+// platform default; Custom reports a binding that differs from that default.
+type AppShortcutValue struct {
+	Binding string
+	Default string
+	Enabled bool
+	Custom  bool
+}
+
+// AppShortcutValues resolves the stored overrides into the view state of the
+// settings window.
+func AppShortcutValues(overrides map[string]shortcut.AppOverride, mac bool) map[string]AppShortcutValue {
+	resolved := shortcut.AppBindings(overrides, mac)
+	values := make(map[string]AppShortcutValue, len(resolved))
+	for _, action := range shortcut.AppActions() {
+		def := shortcut.DefaultBinding(action, mac)
+		binding := resolved[action.ID]
+		override := overrides[action.ID]
+		custom := action.Customizable && strings.TrimSpace(override.Binding) != "" && !shortcut.Equal(binding, def)
+		values[action.ID] = AppShortcutValue{
+			Binding: binding,
+			Default: def,
+			Enabled: binding != "",
+			Custom:  custom,
+		}
+	}
+	return values
 }
 
 // SoundSettings keeps an imported choice available while a preset is selected.

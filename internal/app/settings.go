@@ -74,6 +74,7 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		Apps:                   m.loadSourceApps(),
 		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
 		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
+		AppShortcuts:           presentation.AppShortcutValues(snapshot.Shortcuts.App, true),
 	}
 }
 

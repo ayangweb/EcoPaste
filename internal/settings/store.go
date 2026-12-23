@@ -7,11 +7,14 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/atomicfile"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
 const FileName = "settings.json"
@@ -96,10 +99,11 @@ func (s *Store) Update(patch map[string]any) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
+	pruneAppOverrides(&merged)
 	if err := validate(merged); err != nil {
 		return Settings{}, err
 	}
-	if merged == s.current {
+	if reflect.DeepEqual(merged, s.current) {
 		return s.current, nil
 	}
 	if err := s.write(merged); err != nil {
@@ -113,6 +117,7 @@ func (s *Store) Update(patch map[string]any) (Settings, error) {
 // Replace swaps the whole settings for next, validating and persisting
 // it. It is used by backup imports.
 func (s *Store) Replace(next Settings) error {
+	pruneAppOverrides(&next)
 	if err := validate(next); err != nil {
 		return err
 	}
@@ -246,6 +251,50 @@ func validate(s Settings) error {
 	preference := normalizeShortcut(s.Shortcuts.OpenPreference)
 	if clipboard != "" && preference != "" && clipboard == preference {
 		return errors.New("global shortcuts must be unique")
+	}
+	return validateAppShortcuts(s)
+}
+
+// pruneAppOverrides drops zero overrides and an empty map so resetting an
+// action leaves no trace in settings.json.
+func pruneAppOverrides(s *Settings) {
+	for id, override := range s.Shortcuts.App {
+		if override == (shortcut.AppOverride{}) {
+			delete(s.Shortcuts.App, id)
+		}
+	}
+	if len(s.Shortcuts.App) == 0 {
+		s.Shortcuts.App = nil
+	}
+}
+
+// validateAppShortcuts checks every stored in-app shortcut override and makes
+// sure no two enabled actions, or an action and a global shortcut, share a
+// key combination.
+func validateAppShortcuts(s Settings) error {
+	for id, override := range s.Shortcuts.App {
+		action, ok := shortcut.AppActionByID(id)
+		if !ok {
+			return fmt.Errorf("shortcuts.app.%s is unknown", id)
+		}
+		if err := shortcut.ValidateAppOverride(action, override); err != nil {
+			return fmt.Errorf("shortcuts.app.%s: %w", id, err)
+		}
+	}
+	mac := runtime.GOOS == "darwin"
+	if id, conflict := shortcut.AppBindingConflict(s.Shortcuts.App, mac); conflict {
+		return fmt.Errorf("shortcuts.app.%s conflicts with another shortcut", id)
+	}
+	global := []string{s.Shortcuts.OpenClipboard, s.Shortcuts.OpenPreference}
+	for id, binding := range shortcut.AppBindings(s.Shortcuts.App, mac) {
+		if binding == "" || id == "pasteNth" {
+			continue
+		}
+		for _, hotkey := range global {
+			if hotkey != "" && shortcut.Equal(binding, hotkey) {
+				return fmt.Errorf("shortcuts.app.%s conflicts with a global shortcut", id)
+			}
+		}
 	}
 	return nil
 }

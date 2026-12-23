@@ -6,6 +6,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
 // settingsCommands are actions settings controls trigger directly rather
@@ -142,6 +143,9 @@ func (m *settingsModel) Apply(path string, value any) error {
 	}
 	if command, ok := settingsCommands[path]; ok {
 		return command(m, value)
+	}
+	if _, ok := shortcut.AppActionIDFromPath(path); ok {
+		return m.applyAppShortcut(path, value)
 	}
 	return m.applySettingPath(path, value)
 }
