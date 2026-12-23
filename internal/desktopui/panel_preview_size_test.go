@@ -23,7 +23,11 @@ func TestPreviewCardSizesToContentLikeMacOSPopover(t *testing.T) {
 		app.WaitFor("text:Short clip", 2*time.Second)
 		app.Press("text:Short clip")
 		app.Key("space")
-		app.WaitFor("id:history-preview", 2*time.Second)
+		app.WaitFor("id:history-preview-text", 2*time.Second)
+		app.WaitUntil(2*time.Second, func() bool {
+			height := app.Find("id:history-preview").Frame.Size.Height
+			return height >= previewCardMinHeight && height <= 240
+		})
 		card := app.Find("id:history-preview")
 		if card.Frame.Size.Height < previewCardMinHeight {
 			t.Fatalf("short preview height = %v, want at least %v", card.Frame.Size.Height, previewCardMinHeight)
@@ -47,7 +51,11 @@ func TestPreviewCardSizesToContentLikeMacOSPopover(t *testing.T) {
 		app.WaitFor("text:Long clip", 2*time.Second)
 		app.Press("text:Long clip")
 		app.Key("space")
-		app.WaitFor("id:history-preview", 2*time.Second)
+		app.WaitFor("id:history-preview-text", 2*time.Second)
+		app.WaitUntil(2*time.Second, func() bool {
+			height := app.Find("id:history-preview").Frame.Size.Height
+			return height >= previewCardMaxHeight-1 && height <= previewCardMaxHeight+0.5
+		})
 		card := app.Find("id:history-preview")
 		if card.Frame.Size.Height > previewCardMaxHeight+0.5 {
 			t.Fatalf("long preview height = %v, want capped at %v", card.Frame.Size.Height, previewCardMaxHeight)
