@@ -77,9 +77,6 @@ type Model struct {
 	// PanelVisible reports whether the panel window is currently shown. When
 	// nil, history updates are applied regardless of panel visibility.
 	PanelVisible *core.Signal[bool]
-	// SettingsWindowDrag lets the settings tab bar's empty area move the
-	// window on platforms where the settings window hides the system title bar.
-	SettingsWindowDrag bool
 }
 
 const (

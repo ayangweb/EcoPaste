@@ -28,8 +28,6 @@ var (
 		idleAdd       func(fn uintptr, data uintptr) uint32
 		listToplevels func() uintptr
 		getTitle      func(window uintptr) uintptr
-		getTitlebar   func(window uintptr) uintptr
-		setVisible    func(widget uintptr, visible int32)
 		setStartupID  func(window uintptr, startupID uintptr)
 		isActive      func(window uintptr) int32
 		gSListFree    func(list uintptr)
@@ -115,8 +113,6 @@ func loadActivation() {
 	}{
 		{"gtk_window_list_toplevels", &activationAPI.listToplevels},
 		{"gtk_window_get_title", &activationAPI.getTitle},
-		{"gtk_window_get_titlebar", &activationAPI.getTitlebar},
-		{"gtk_widget_set_visible", &activationAPI.setVisible},
 		{"gtk_window_set_startup_id", &activationAPI.setStartupID},
 		{"gtk_window_is_active", &activationAPI.isActive},
 		{"g_slist_free", &activationAPI.gSListFree},
@@ -217,40 +213,4 @@ func QueryToplevelActive(title string, done func(bool)) bool {
 		return false
 	}
 	return enqueueActivation(&activationRequest{title: title, query: done})
-}
-
-// HideToplevelTitleBar hides the title bar GTK draws for every toplevel whose
-// title matches any of titles, leaving the window content in place. NSGo
-// installs a GtkHeaderBar above the application menu bar when window
-// constraints need one, so hiding that widget removes the system-drawn title
-// bar without disturbing the menu bar. It may be called from any goroutine;
-// the GTK call runs on the GTK main thread.
-func HideToplevelTitleBar(titles ...string) bool {
-	wanted := make(map[string]struct{}, len(titles))
-	for _, title := range titles {
-		if title != "" {
-			wanted[title] = struct{}{}
-		}
-	}
-	if len(wanted) == 0 {
-		return false
-	}
-	return runOnGTKThread(func() {
-		head := activationAPI.listToplevels()
-		if head == 0 {
-			return
-		}
-		defer activationAPI.gSListFree(head)
-		for node := head; node != 0; {
-			entry := (*gsList)(activationPointer(node))
-			if entry.data != 0 {
-				if _, ok := wanted[goStringAt(activationAPI.getTitle(entry.data))]; ok {
-					if titlebar := activationAPI.getTitlebar(entry.data); titlebar != 0 {
-						activationAPI.setVisible(titlebar, 0)
-					}
-				}
-			}
-			node = entry.next
-		}
-	})
 }

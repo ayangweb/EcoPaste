@@ -40,17 +40,16 @@ type panelHandles struct {
 }
 
 type runner struct {
-	model              desktopui.Model
-	theme              string
-	language           string
-	startHidden        bool
-	placer             *panelPlacer
-	hidePanel          func()
-	showPanel          func()
-	beforeShowPanel    func()
-	beforeShowSettings func()
-	beforeView         func(app *core.Scope)
-	onApp              func(app *core.Scope, navigate func(page string), togglePanel func())
+	model           desktopui.Model
+	theme           string
+	language        string
+	startHidden     bool
+	placer          *panelPlacer
+	hidePanel       func()
+	showPanel       func()
+	beforeShowPanel func()
+	beforeView      func(app *core.Scope)
+	onApp           func(app *core.Scope, navigate func(page string), togglePanel func())
 	// onMainScope runs with the main window's scope before its view builds;
 	// Linux attaches the application menu to that window.
 	onMainScope func(scope *core.Scope)
@@ -173,9 +172,6 @@ func Run() error {
 				window := app.MainWindow()
 				if window == nil {
 					return
-				}
-				if current.beforeShowSettings != nil {
-					current.beforeShowSettings()
 				}
 				window.Show()
 				window.Focus()

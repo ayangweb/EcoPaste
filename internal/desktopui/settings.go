@@ -464,7 +464,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			},
 			OnLayout: func(bounds core.Bounds) { state.windowSize.Set(bounds.Size) },
 			Children: []core.Node{
-				settingsTabBar(cx, model.SettingsWindowDrag, state.tab, func(id string) {
+				settingsTabBar(cx, state.tab, func(id string) {
 					state.cancelActiveShortcut()
 					state.appRulesOpen.Set("")
 					if id != "about" {
