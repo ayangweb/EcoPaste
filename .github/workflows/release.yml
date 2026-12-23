@@ -228,7 +228,9 @@ jobs:
             binary="$work/$arch/opt/ecopaste/EcoPaste"
             test -x "$binary" || { echo "Missing binary in ${arch} deb: $binary"; exit 1; }
             got="$(elf_machine "$binary")"
-            test "$got" = "$want" || { echo "Unexpected ELF machine for ${arch}: got $got, want $want"; exit 1; }
+            test "$got" = "$want" || { echo "Unexpected ELF machine for ${arch} deb binary: got $got, want $want"; exit 1; }
+            got="$(elf_machine "$releases/ecopaste-${version}-linux-${arch}.AppImage")"
+            test "$got" = "$want" || { echo "Unexpected AppImage runtime ELF machine for ${arch}: got $got, want $want"; exit 1; }
           done
           test -f "$releases/install.sh" || { echo "Missing install.sh"; exit 1; }
           grep -q 'aarch64 | arm64) arch=arm64' "$releases/install.sh"

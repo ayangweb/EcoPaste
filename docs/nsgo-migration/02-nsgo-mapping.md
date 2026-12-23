@@ -173,7 +173,7 @@ NSGo 是一个 **Go 原生 UI 引擎**，不是 Tauri 的前端替代品：
 - `resources/` 资源根。
 - `nsgo.yaml` 的 `file_types` 文件关联。
 
-当前 CI 覆盖 macOS、Windows 与 Linux 检查（`.github/workflows/check.yml`）：macOS 在 `macos-15`、Windows 在 `windows-2025`、Linux 在 `ubuntu-24.04`（安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6`）上运行 `task verify`、`task check` 与 `task build-dev`，macOS 额外统计包体积；发布流水线（`.github/workflows/release.yml`）构建并发布 macOS（Apple Silicon / Intel）、Windows（x64 / ARM64）与 Linux x64（`.deb`、Arch `.pkg.tar.gz`、`.AppImage` + `.zsync` 与 `install.sh`），`publish` 合并三端更新清单并校验发布资产。旧 release/nightly 与 Windows 流水线仅在 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支保留，不接入当前构建。
+当前 CI 覆盖 macOS、Windows 与 Linux 检查（`.github/workflows/check.yml`）：macOS 在 `macos-15`、Windows 在 `windows-2025`、Linux 在 `ubuntu-24.04`（安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6`）上运行 `task verify`、`task check` 与 `task build-dev`（Linux 还运行 `task build` 并校验 x64/ARM64 安装包与 ELF 架构及 Xvfb 运行时冒烟），macOS 额外统计包体积；发布流水线（`.github/workflows/release.yml`）构建并发布 macOS（Apple Silicon / Intel）、Windows（x64 / ARM64）与 Linux（x64 / ARM64 的 `.deb`、Arch `.pkg.tar.gz`、`.AppImage` + `.zsync` 与 `install.sh`），`publish` 合并三端更新清单并校验发布资产。旧 release/nightly 与 Windows 流水线仅在 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支保留，不接入当前构建。
 
 ## 4. 必须自建或补桥的能力
 

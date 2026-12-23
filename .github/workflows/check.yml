@@ -128,7 +128,9 @@ jobs:
             binary="$work/$arch/opt/ecopaste/EcoPaste"
             test -x "$binary" || { echo "Missing binary in ${arch} deb: $binary"; exit 1; }
             got="$(elf_machine "$binary")"
-            test "$got" = "$want" || { echo "Unexpected ELF machine for ${arch}: got $got, want $want"; exit 1; }
+            test "$got" = "$want" || { echo "Unexpected ELF machine for ${arch} deb binary: got $got, want $want"; exit 1; }
+            got="$(elf_machine "$releases/ecopaste-${version}-linux-${arch}.AppImage")"
+            test "$got" = "$want" || { echo "Unexpected AppImage runtime ELF machine for ${arch}: got $got, want $want"; exit 1; }
           done
           grep -q 'aarch64 | arm64) arch=arm64' "$releases/install.sh"
 
@@ -165,12 +167,12 @@ jobs:
               xwininfo -root -tree | head -30 || true
               exit 1
             fi
-            printf "CI_LINUX_SMOKE" | xclip -selection clipboard
             count=0
             for _ in $(seq 1 40); do
+              printf "CI_LINUX_SMOKE" | xclip -selection clipboard || true
+              sleep 0.25
               count=$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"SELECT count(*) FROM clipboard_items WHERE content = ?\", (\"CI_LINUX_SMOKE\",)).fetchone()[0])" "$ECOPASTE_HOME/dev/db/clipboard.db")
               [ "$count" -ge 1 ] && break
-              sleep 0.25
             done
             if [ "$count" -lt 1 ]; then
               echo "--- app log ---"
