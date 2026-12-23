@@ -6,15 +6,10 @@
 
 * 新增 Linux 平台支持：EcoPaste 现已在 Linux 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复、更新检查，以及 DEB、Arch 与 AppImage 安装包 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([a304b9b](https://github.com/ayangweb/EcoPaste/commit/a304b9b4a28d3a17f1f2778fc8bec5a4b0962b9e))
 
-### 🐛 问题修复
-
-* 对齐 Linux 面板尺寸、来源应用设置与规则、设置页高度和 Ctrl 快捷键提示，与 macOS、Windows 保持一致 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([178fa54](https://github.com/ayangweb/EcoPaste/commit/178fa54a0cf9524d68ba029084783780341e88cf))
-* Linux 来源应用显示 desktop entry 的显示名称 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([ce3dc2f](https://github.com/ayangweb/EcoPaste/commit/ce3dc2f42fb3216d54b8dbd401a5b0956a282180))
-* 使用 portal 激活令牌与面板独立焦点跟踪，修复 Linux Wayland 面板的激活与聚焦 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([4394a84](https://github.com/ayangweb/EcoPaste/commit/4394a84fe987ea635af8fcef00a7c5f2a16d2f6a))
-
 ### ⚠️ 升级说明
 
-* Linux 版本提供 x64 与 ARM64 架构，要求 GTK 4.14 或更高版本（例如 Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux；Ubuntu 22.04 与 Debian 12 版本过低），提供 DEB、Arch 安装包与 AppImage（AppImage 需要 FUSE，或使用 `--appimage-extract-and-run` 运行）。音效需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。在 Wayland 下，全局快捷键通过 XDG GlobalShortcuts portal 注册，首次设置或修改时可能会弹出确认框；可选安装 GTK 4 layer-shell 包（Ubuntu 25.04+ 或 Debian 13+ 为 `libgtk4-layer-shell0`，Arch 为 `gtk4-layer-shell`）可让面板停靠在主屏顶部。合成器提供 data-control 协议时直接后台捕获剪贴板；GNOME 无 data-control 时改用 Xwayland 剪贴板桥（需要 Xwayland 与 XAUTHORITY）；两者都不可用时，其他应用中新复制的内容不会被记录，富文本写回退回纯文本。Wayland 下也无法识别前台应用或注入粘贴按键，来源应用规则仅在可识别应用时生效，按 Return 或双击会复制条目并隐藏面板。
+* Linux 版本提供 x64 与 ARM64 架构的 DEB、Arch 安装包与 AppImage，要求 GTK 4.14 或更高版本（例如 Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux；Ubuntu 22.04 与 Debian 12 版本过低）。AppImage 需要 FUSE，或使用 `--appimage-extract-and-run` 运行。音效需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。
+* 在 Wayland 下，全局快捷键通过 XDG GlobalShortcuts portal 注册，首次设置或修改时可能会弹出确认框；可选安装 GTK 4 layer-shell 包（Ubuntu 25.04+ 或 Debian 13+ 为 `libgtk4-layer-shell0`，Arch 为 `gtk4-layer-shell`）可让面板停靠在主屏顶部。合成器提供 data-control 协议时直接后台捕获剪贴板；GNOME 无 data-control 时改用 Xwayland 剪贴板桥（需要 Xwayland 与 XAUTHORITY）；两者都不可用时，其他应用中新复制的内容不会被记录，富文本写回退回纯文本。Wayland 下也无法识别前台应用或注入粘贴按键，来源应用规则仅在可识别应用时生效，按 Return 或双击会复制条目并隐藏面板。
 
 ## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
 
