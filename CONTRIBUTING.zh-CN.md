@@ -6,13 +6,13 @@
 
 ## 范围
 
-- **支持 macOS、Windows 与 Linux**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）、Windows 10/11（x64 与 ARM64）以及需要 GTK 4.14 或更高版本的 Linux x64（Ubuntu 24.04 LTS+/Debian 13+ `.deb`、Arch `.pkg.tar.gz`、`.AppImage`；暂不构建 Linux ARM64）。Linux 以 X11 为完整验收基线；Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。改动不要超出这些平台边界。
+- **支持 macOS、Windows 与 Linux**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）、Windows 10/11（x64 与 ARM64）以及需要 GTK 4.14 或更高版本的 Linux（x64 与 ARM64；Ubuntu 24.04 LTS+/Debian 13+ `.deb`、Arch `.pkg.tar.gz`、`.AppImage`）。Linux 以 X11 为完整验收基线；Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。ARM64 安装包已接入 CI 构建、包元数据与 ELF 架构校验，ARM64 真机或模拟环境的桌面运行验收仍待补。改动不要超出这些平台边界。
 - **只做原生 UI**：macOS 使用 AppKit 控件；Windows/Linux 共用 UI 使用 NSGo 官方 `ui`/`desktop` 组件。不要引入 WebView、React、CSS UI 或第三方跨平台控件层，也不要把 AppKit 视图复制进共享 UI。
 - **一次只做一件事**：每次改动交付一个完整、可验证的功能，不要留下只接一半的实现。
 
 ## 环境准备
 
-- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64），或安装了 GTK 4.14+（Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux）与 X11 运行库 `libx11`、`libxfixes`、`libxtst` 的 Linux x64 桌面；音效还需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。Ubuntu 24.04 CI 安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` 并运行无头 GTK/X11 剪贴板冒烟测试，桌面完整验收在 Ubuntu 26.04 LTS 上进行。
+- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64），或安装了 GTK 4.14+（Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux）与 X11 运行库 `libx11`、`libxfixes`、`libxtst` 的 Linux（x64 或 ARM64）桌面；音效还需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。Ubuntu 24.04 CI 安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` 并运行无头 GTK/X11 剪贴板冒烟测试，桌面完整验收在 Ubuntu 26.04 LTS（x64）上进行。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
 - 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.7.0**。
 - Task（go-task），当前为 **v3.55.0**。
@@ -180,14 +180,14 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## 发布流程（维护者）
 
-当前自动发布流水线构建并发布 macOS DMG、Windows x64/ARM64 安装包，以及 Linux x64 安装包（`.deb`、Arch `.pkg.tar.gz`、带 `.zsync` 的 `.AppImage` 与 `install.sh`）。
+当前自动发布流水线构建并发布 macOS DMG、Windows x64/ARM64 安装包，以及 Linux x64/ARM64 安装包（`.deb`、Arch `.pkg.tar.gz`、带 `.zsync` 的 `.AppImage` 与 `install.sh`）。
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
 2. 更新两份 Changelog，补齐 PR 阶段暂缺的署名并核对每条变更的贡献者、PR 与 Commit 链接后，把 `Unreleased` 标题改为发布版本号与发布日期。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
-   - 构建 Apple Silicon 与 Intel 两个架构的 DMG、Windows x64 与 ARM64 安装包，以及 Linux x64 的 DEB、Arch、AppImage 安装包与 `install.sh`；
+   - 构建 Apple Silicon 与 Intel 两个架构的 DMG、Windows x64 与 ARM64 安装包，以及 Linux x64 与 ARM64 的 DEB、Arch、AppImage 安装包与 `install.sh`；
    - 合并并用 `NSGO_UPDATES_KEY` 签名 macOS、Windows 与 Linux 三端更新清单，由两份 Changelog 生成发布说明并运行更新预检；
    - 创建 GitHub Release，下载区只列出实际构建的平台与架构（Windows 行标注 `Windows 10+`，Linux 行标注 `Linux (GTK 4.14+)`，仅 macOS 行附 Homebrew 徽标）。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
@@ -206,7 +206,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## PR 检查清单
 
-- [ ] 已自查 diff，改动聚焦单一目的，未混入无关修改，并遵守受支持平台（macOS、Windows 与 Linux x64；Linux 限制见 `docs/platforms/linux.md`）与原生 UI 边界。
+- [ ] 已自查 diff，改动聚焦单一目的，未混入无关修改，并遵守受支持平台（macOS、Windows 与 Linux x64/ARM64；Linux 限制见 `docs/platforms/linux.md`）与原生 UI 边界。
 - [ ] 相关检查已通过：`task verify`；涉及并发、监听或数据库时补跑 `task race`；涉及视图、窗口或打包时 `task check` 与 `task build-dev` 通过。
 - [ ] 新增功能和 Bug 修复已补充对应测试，或在 PR 中说明未补充的原因。
 - [ ] 受影响的文档已同步（`docs/`、平台规则、README、CONTRIBUTING 等）。
@@ -217,6 +217,6 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## 许可证与第三方资源
 
-贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持受支持目标（macOS Apple Silicon/Intel、Windows x64/ARM64 与 Linux x64）且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
+贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持受支持目标（macOS Apple Silicon/Intel、Windows x64/ARM64 与 Linux x64/ARM64）且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
 
 展示图标可使用 `nsgo-icons-kubai`，剪贴板功能图标使用 `nsgo-iconify`。CC-BY 图标集必须同步更新 `NOTICE`，新增署名需打包进应用内的 `THIRD_PARTY_NOTICES.txt`。

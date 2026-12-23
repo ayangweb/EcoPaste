@@ -14,7 +14,7 @@
 
 ### ⚠️ 升级说明
 
-* Linux 版本仅提供 x64 架构，要求 GTK 4.14 或更高版本（例如 Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux；Ubuntu 22.04 与 Debian 12 版本过低），提供 DEB、Arch 安装包与 AppImage（AppImage 需要 FUSE，或使用 `--appimage-extract-and-run` 运行）。音效需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。在 Wayland 下，全局快捷键通过 XDG GlobalShortcuts portal 注册，首次设置或修改时可能会弹出确认框；可选安装 GTK 4 layer-shell 包（Ubuntu 25.04+ 或 Debian 13+ 为 `libgtk4-layer-shell0`，Arch 为 `gtk4-layer-shell`）可让面板停靠在主屏顶部。合成器提供 data-control 协议时直接后台捕获剪贴板；GNOME 无 data-control 时改用 Xwayland 剪贴板桥（需要 Xwayland 与 XAUTHORITY）；两者都不可用时，其他应用中新复制的内容不会被记录，富文本写回退回纯文本。Wayland 下也无法识别前台应用或注入粘贴按键，来源应用规则仅在可识别应用时生效，按 Return 或双击会复制条目并隐藏面板。
+* Linux 版本提供 x64 与 ARM64 架构，要求 GTK 4.14 或更高版本（例如 Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux；Ubuntu 22.04 与 Debian 12 版本过低），提供 DEB、Arch 安装包与 AppImage（AppImage 需要 FUSE，或使用 `--appimage-extract-and-run` 运行）。音效需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。在 Wayland 下，全局快捷键通过 XDG GlobalShortcuts portal 注册，首次设置或修改时可能会弹出确认框；可选安装 GTK 4 layer-shell 包（Ubuntu 25.04+ 或 Debian 13+ 为 `libgtk4-layer-shell0`，Arch 为 `gtk4-layer-shell`）可让面板停靠在主屏顶部。合成器提供 data-control 协议时直接后台捕获剪贴板；GNOME 无 data-control 时改用 Xwayland 剪贴板桥（需要 Xwayland 与 XAUTHORITY）；两者都不可用时，其他应用中新复制的内容不会被记录，富文本写回退回纯文本。Wayland 下也无法识别前台应用或注入粘贴按键，来源应用规则仅在可识别应用时生效，按 Return 或双击会复制条目并隐藏面板。
 
 ## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
 

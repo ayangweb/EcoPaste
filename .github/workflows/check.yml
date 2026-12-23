@@ -101,6 +101,37 @@ jobs:
       - name: Build development app
         run: task build-dev
 
+      - name: Build Linux release packages
+        run: task build
+
+      - name: Verify Linux package architectures
+        run: |
+          version=$(awk '/^version:/{print $2}' cmd/ecopaste/nsgo.yaml)
+          releases=cmd/ecopaste/build/releases
+          for arch in x64 arm64; do
+            for suffix in .deb .deb.sha256 .pkg.tar.gz .pkg.tar.gz.sha256 .AppImage .AppImage.sha256 .AppImage.zsync .AppImage.zsync.sha256; do
+              file="ecopaste-${version}-linux-${arch}${suffix}"
+              test -f "$releases/$file" || { echo "Missing Linux release asset: $file"; exit 1; }
+            done
+            test -f "$releases/appcast-linux_${arch}.xml" || { echo "Missing appcast for linux_${arch}"; exit 1; }
+          done
+          test "$(dpkg-deb -f "$releases/ecopaste-${version}-linux-x64.deb" Architecture)" = amd64
+          test "$(dpkg-deb -f "$releases/ecopaste-${version}-linux-arm64.deb" Architecture)" = arm64
+          test "$(tar -xOzf "$releases/ecopaste-${version}-linux-x64.pkg.tar.gz" .PKGINFO | awk '$1 == "arch" { print $3 }')" = x86_64
+          test "$(tar -xOzf "$releases/ecopaste-${version}-linux-arm64.pkg.tar.gz" .PKGINFO | awk '$1 == "arch" { print $3 }')" = aarch64
+          work="$(mktemp -d)"
+          elf_machine() { od -An -tu2 -j 18 -N 2 "$1" | tr -d ' \n'; }
+          for pair in "x64:62" "arm64:183"; do
+            arch="${pair%:*}"
+            want="${pair#*:}"
+            dpkg-deb -x "$releases/ecopaste-${version}-linux-${arch}.deb" "$work/$arch"
+            binary="$work/$arch/opt/ecopaste/EcoPaste"
+            test -x "$binary" || { echo "Missing binary in ${arch} deb: $binary"; exit 1; }
+            got="$(elf_machine "$binary")"
+            test "$got" = "$want" || { echo "Unexpected ELF machine for ${arch}: got $got, want $want"; exit 1; }
+          done
+          grep -q 'aarch64 | arm64) arch=arm64' "$releases/install.sh"
+
       - name: Smoke test GTK 4.14 runtime and X11 clipboard capture
         run: |
           set -euo pipefail

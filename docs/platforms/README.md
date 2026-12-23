@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | macOS | 现有构建与验收基线，支持 Apple Silicon 与 Intel；跨平台适配不得改变其行为 | [macos.md](./macos.md) |
 | Windows | 已实现并接入发布（支持 x64 与 ARM64）；剩余真机验收项按 windows.md 跟踪 | [windows.md](./windows.md) |
-| Linux | 已实现核心功能并具备发版条件（2026-12-22 发版前审计通过，仅 x64；跟踪 PR #1521 收尾中）；以 X11 为完整验收基线，Wayland 支持范围与限制见 linux.md | [linux.md](./linux.md) |
+| Linux | 已实现核心功能并具备发版条件（2026-12-22 发版前审计通过，x64 与 ARM64 安装包已接入构建；跟踪 PR #1521 收尾中；ARM64 运行时验收待补）；以 X11 为完整验收基线，Wayland 支持范围与限制见 linux.md | [linux.md](./linux.md) |
 
 跨平台适配范围、共用 UI 方案与迁移顺序见 [`25-cross-platform-adaptation.md`](../nsgo-migration/25-cross-platform-adaptation.md)；Linux 开发与验收环境见 [`26-linux-development-environment.md`](../nsgo-migration/26-linux-development-environment.md)。
 

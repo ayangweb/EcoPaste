@@ -42,7 +42,7 @@ EcoPaste 常驻 macOS 菜单栏以及 Windows、Linux 系统托盘，记住你�
 
 ## 安装
 
-EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯片）、Windows 10/11（x64 与 ARM64）以及 Linux x64（需 GTK 4.14 或更高版本，详见下方 Linux 说明）。
+EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯片）、Windows 10/11（x64 与 ARM64）以及 Linux（x64 与 ARM64，需 GTK 4.14 或更高版本，详见下方 Linux 说明）。
 
 **macOS**
 
@@ -71,11 +71,11 @@ Windows 安装包尚未进行代码签名。打开安装包时如果出现 Micro
 
 **Linux**
 
-1. 从 [Releases](https://github.com/ayangweb/EcoPaste/releases) 下载适用于你的发行版的 x64 安装包：Debian 13+ 或 Ubuntu 24.04 LTS+ 使用 `.deb`，Arch 使用 `.pkg.tar.gz`，或使用 `.AppImage`。原生包会安装到 `/opt/ecopaste`，创建 `/usr/bin/ecopaste` 链接并注册应用菜单项。Linux 版本需要 GTK 4.14 或更高版本，Ubuntu 22.04、Debian 12 等仍使用 GTK 4.6–4.12 的发行版不在支持范围内；桌面完整验收在 Ubuntu 26.04 LTS（x64）上完成，Ubuntu 24.04 LTS 目前由 CI 构建与运行时冒烟测试覆盖。目前仅构建 x64 安装包，暂不支持 Linux ARM64。
+1. 从 [Releases](https://github.com/ayangweb/EcoPaste/releases) 下载对应架构（x64 或 ARM64）的安装包：Debian 13+ 或 Ubuntu 24.04 LTS+ 使用 `.deb`，Arch 使用 `.pkg.tar.gz`，或使用 `.AppImage`。原生包会安装到 `/opt/ecopaste`，创建 `/usr/bin/ecopaste` 链接并注册应用菜单项。Linux 版本需要 GTK 4.14 或更高版本，Ubuntu 22.04、Debian 12 等仍使用 GTK 4.6–4.12 的发行版不在支持范围内；桌面完整验收在 Ubuntu 26.04 LTS（x64）上完成，Ubuntu 24.04 LTS 目前由 CI 构建与运行时冒烟测试覆盖，ARM64 安装包已接入 CI 构建、包元数据与 ELF 架构校验，尚未在 ARM64 真机或模拟环境完成桌面运行验收。
 2. 启动 EcoPaste，它会常驻系统托盘（需要桌面提供 StatusNotifier 宿主）。
 3. 在 Wayland 下首次注册全局快捷键（`Alt+C` 与 `Alt+X`）时，系统合成器可能会弹出确认框。
 
-也可以在 Debian/Ubuntu 或 Arch x64 的终端中直接安装（需要 `curl` 以及 root 或 `sudo`）：
+也可以在 Debian/Ubuntu 或 Arch 的终端中直接安装（脚本会按 `uname -m` 选择 x64 或 ARM64 安装包，需要 `curl` 以及 root 或 `sudo`）：
 
 ```bash
 curl -fsSL https://github.com/ayangweb/EcoPaste/releases/latest/download/install.sh | sh

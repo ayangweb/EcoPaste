@@ -42,7 +42,7 @@ EcoPaste lives in the menu bar on macOS and the system tray on Windows and Linux
 
 ## Install
 
-EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel), Windows 10/11 (x64 and ARM64), and Linux x64 (GTK 4.14 or later; see the Linux notes below).
+EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel), Windows 10/11 (x64 and ARM64), and Linux (x64 and ARM64; GTK 4.14 or later; see the Linux notes below).
 
 **macOS**
 
@@ -71,11 +71,11 @@ The Windows installer is not code-signed yet. If Microsoft Defender SmartScreen 
 
 **Linux**
 
-1. Download the x64 package for your distribution from [Releases](https://github.com/ayangweb/EcoPaste/releases): `.deb` for Debian 13+ or Ubuntu 24.04 LTS+, the Arch `.pkg.tar.gz`, or the `.AppImage`. The native packages install to `/opt/ecopaste` with an `/usr/bin/ecopaste` link and an app-menu entry. Linux builds require GTK 4.14 or later, which excludes releases still on GTK 4.6–4.12 such as Ubuntu 22.04 and Debian 12; full desktop acceptance has been carried out on Ubuntu 26.04 LTS (x64), while Ubuntu 24.04 LTS is covered by CI build and runtime smoke checks. Only x64 packages are built; Linux ARM64 is not supported yet.
+1. Download the package for your architecture (x64 or ARM64) from [Releases](https://github.com/ayangweb/EcoPaste/releases): `.deb` for Debian 13+ or Ubuntu 24.04 LTS+, the Arch `.pkg.tar.gz`, or the `.AppImage`. The native packages install to `/opt/ecopaste` with an `/usr/bin/ecopaste` link and an app-menu entry. Linux builds require GTK 4.14 or later, which excludes releases still on GTK 4.6–4.12 such as Ubuntu 22.04 and Debian 12; full desktop acceptance has been carried out on Ubuntu 26.04 LTS (x64), while Ubuntu 24.04 LTS is covered by CI build and runtime smoke checks. ARM64 packages are built and checked in CI for package metadata and ELF architecture, but desktop runtime acceptance on ARM64 hardware or an emulated environment is still pending.
 2. Launch EcoPaste — it stays in the system tray, which requires a StatusNotifier host.
 3. On Wayland, the system compositor may ask you to confirm the global shortcuts (`Alt+C` and `Alt+X`) when they are first registered.
 
-Or install from a shell on Debian/Ubuntu or Arch x64 (requires `curl` and root or `sudo`):
+Or install from a shell on Debian/Ubuntu or Arch (the script picks the x64 or ARM64 package from `uname -m`; requires `curl` and root or `sudo`):
 
 ```bash
 curl -fsSL https://github.com/ayangweb/EcoPaste/releases/latest/download/install.sh | sh

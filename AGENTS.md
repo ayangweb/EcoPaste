@@ -9,7 +9,7 @@
 
 EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
-- 当前支持平台：**macOS（Apple Silicon 与 Intel）**、**Windows（x64 与 ARM64）** 与 **Linux（x64）**，平台规则分别见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)、[`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。
+- 当前支持平台：**macOS（Apple Silicon 与 Intel）**、**Windows（x64 与 ARM64）** 与 **Linux（x64 与 ARM64）**，平台规则分别见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)、[`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。
 - Linux 已接入真实核心功能、打包与发布链路，并于 2026-12-22 通过发版前审计、具备正式发版条件；当前在独立分支 `feat/linux-support` 的跟踪 PR 内收尾。Linux 以 X11 为完整验收基线，Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)，开发与验收环境见 [`docs/nsgo-migration/26-linux-development-environment.md`](./docs/nsgo-migration/26-linux-development-environment.md)。
 - 仓库不保留旧栈源码；参考旧实现查 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为只作参考，不构成兼容要求；2.0.0 仅对已发布 1.x 做一次性导入（见 §5）。
@@ -145,7 +145,7 @@ internal/native/<platform>/  # 平台原生桥接（macos / windows / linux）�
 ### 3.1 平台规则索引
 
 - 平台专属规则统一放在 [`docs/platforms/`](./docs/platforms/)；索引、平台状态与新增流程见 [`docs/platforms/README.md`](./docs/platforms/README.md)。
-- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）、Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)）与 Linux（[`docs/platforms/linux.md`](./docs/platforms/linux.md)；x64，X11 为完整基线，Wayland 支持与限制见平台规则）。
+- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）、Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)）与 Linux（[`docs/platforms/linux.md`](./docs/platforms/linux.md)；x64 与 ARM64，X11 为完整基线，Wayland 支持与限制见平台规则）。
 - 修改平台代码、UI、原生 API、构建、打包或验收前，必须完整阅读对应平台规则。
 
 ### 3.2 原生优先（全局原则）
