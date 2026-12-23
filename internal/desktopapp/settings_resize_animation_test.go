@@ -1,4 +1,4 @@
-//go:build windows
+//go:build windows || linux
 
 package desktopapp
 
@@ -145,6 +145,32 @@ func TestSettingsWindowResizeRetargetsFromShownFrame(t *testing.T) {
 	last := requests[len(requests)-1]
 	if math.Abs(float64(last.Frame.Height)-679) > 0.01 {
 		t.Fatalf("settled frame height = %v, want 679", last.Frame.Height)
+	}
+}
+
+func TestSettingsWindowResizeFixedPositionFitsBelowAnchor(t *testing.T) {
+	start := core.WindowFrame{X: 100, Y: 500, Move: true, Width: 480, Height: 659}
+	env := settingsResizeTestEnv(start)
+	env.ReduceMotion = true
+	app, surface, resizer, scope := startSettingsResizeTest(t, env)
+	resizer.fixedPosition = true
+	before := len(surface.Window())
+
+	app.Post(func() { resizer.resize(scope, 600) })
+	app.Settle()
+	frames := windowFrameRequests(surface, before)
+	if len(frames) != 1 {
+		t.Fatalf("fixed-position frames = %d, want 1", len(frames))
+	}
+	got := frames[0].Frame
+	if got.X != start.X || got.Y != start.Y {
+		t.Fatalf("fixed-position frame = %+v, want anchor position (%v,%v)", got, start.X, start.Y)
+	}
+	if want := 1040 - settingsWindowMargin - 500; math.Abs(float64(got.Height)-want) > 0.01 {
+		t.Fatalf("fixed-position height = %v, want %v", got.Height, want)
+	}
+	if got.Move {
+		t.Fatalf("fixed-position frame = %+v, want height-only resize", got)
 	}
 }
 

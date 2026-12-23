@@ -5,7 +5,6 @@ package desktopapp
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
@@ -68,27 +67,6 @@ func (h *windowsHistory) Reveal(ctx context.Context, id string) error {
 		return i18n.Error(i18n.ErrorRevealUnsupportedWindows)
 	}
 	return h.revealPath(path)
-}
-
-func hasLeadingWww(value string) bool {
-	return len(value) >= 4 && strings.EqualFold(value[:4], "www.")
-}
-
-func firstExistingPath(paths []string) string {
-	var first string
-	for _, raw := range paths {
-		path := strings.TrimSpace(raw)
-		if path == "" {
-			continue
-		}
-		if first == "" {
-			first = path
-		}
-		if _, err := os.Stat(path); err == nil {
-			return path
-		}
-	}
-	return first
 }
 
 // SaveImage writes an image item to a user-chosen PNG file.

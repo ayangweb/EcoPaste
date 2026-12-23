@@ -37,7 +37,7 @@ func newWindowsSoundTest(t *testing.T, audio bool) (*nsgotest.App, *aboutTestEnv
 	var root *core.Scope
 	app := nsgotest.StartApp(t, func(cx *core.Scope) {
 		root = cx
-		sounds := newWindowsSounds(cx, env.store, env.paths.Resources)
+		sounds := newDesktopSounds(cx, env.store, env.paths.Resources)
 		env.runtime.setSounds(sounds)
 		config.sounds = sounds
 	},
@@ -65,7 +65,7 @@ func applyWindowsSound(t *testing.T, app *nsgotest.App, config *desktopSettings,
 	return result
 }
 
-func TestWindowsSoundSettingsAndPlayback(t *testing.T) {
+func TestDesktopSoundSettingsAndPlayback(t *testing.T) {
 	app, env, config, _ := newWindowsSoundTest(t, true)
 	env.runtime.triggerSound(sound.Copy)
 	app.Settle()

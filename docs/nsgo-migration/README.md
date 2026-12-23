@@ -9,7 +9,7 @@
 - 现有 Rust 侧约 22,580 行、前端约 20,687 行。剪贴板、数据库、设置、备份、窗口和系统集成等核心能力都在 Rust，不能直接复用为 NSGo 组件。
 - 推荐路线是 **Go 重写核心 + NSGo 负责应用结构与共享 UI + macOS 使用 AppKit 原生控件（Windows/Linux 使用 NSGo 官方 UI）**，而不是把 Rust 作为 sidecar 或 cgo 静态库长期保留。
 - 迁移必须分阶段进行。旧实现统一查阅 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)，当前分支不再保留旧栈副本。
-- 当前实际平台支持：**macOS**（AppKit 原生 UI）与 **Windows**（NSGo 官方 UI，x64 与 ARM64）均已实现并接入发布，macOS 是现有构建与验收基线；**Linux** 目前只保留与 Windows 共用的 NSGo UI 壳子，不实现实际核心功能。跨平台方案、进度与决策见 [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md)，旧代码需要时从 `pre-refactor-tauri-v2` 或 git history 查看。
+- 当前实际平台支持：**macOS**（AppKit 原生 UI）、**Windows**（NSGo 官方 UI，x64 与 ARM64）与 **Linux**（NSGo 官方 UI，x64 与 ARM64；ARM64 完成构建与包架构校验，运行时验收待补）均已接入真实核心功能与发布链路；macOS 是现有构建与验收基线，Windows 已随 v2.1.0（PR #1497）发布，Linux 在独立分支 `feat/linux-support` 的跟踪 PR #1521 内具备发版条件（2026-12-22 发版前审计通过，以 X11 为完整基线，Wayland 支持范围与限制见 [linux.md](../platforms/linux.md)，开发与验收环境见 [26-linux-development-environment.md](./26-linux-development-environment.md)）。跨平台方案、进度与决策见 [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md)，旧代码需要时从 `pre-refactor-tauri-v2` 或 git history 查看。
 
 ## 文档索引
 
@@ -38,6 +38,7 @@
 | [24-file-preview-presentation.md](./24-file-preview-presentation.md) | 文件预览的图标 + 文件名展示、路径辅助信息与验证 |
 | [25-updater-signing-migration.md](./25-updater-signing-migration.md) | NSGo v0.7.0 内置更新器、自定义更新界面、签名密钥兼容、历史升级与跨平台证书核实 |
 | [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md) | Windows 与 Linux 跨平台适配的方案、实施进度、验证记录与决策 |
+| [26-linux-development-environment.md](./26-linux-development-environment.md) | Linux 开发与测试环境的方案评估、落地配置、AI 调试与验收操作手册（第 6 节，新会话接手必读）与实施记录 |
 
 ## 证据来源
 

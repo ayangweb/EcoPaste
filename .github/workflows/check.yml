@@ -68,3 +68,118 @@ jobs:
 
       - name: Build development app
         run: task build-dev
+
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Linux runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon
+
+      - name: Install Task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
+
+      - name: Install NSGo
+        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+
+      - name: Verify
+        run: task verify
+
+      - name: NSGo check
+        run: task check
+
+      - name: Build development app
+        run: task build-dev
+
+      - name: Build Linux release packages
+        run: task build
+
+      - name: Verify Linux package architectures
+        run: |
+          version=$(awk '/^version:/{print $2}' cmd/ecopaste/nsgo.yaml)
+          releases=cmd/ecopaste/build/releases
+          for arch in x64 arm64; do
+            for suffix in .deb .deb.sha256 .pkg.tar.gz .pkg.tar.gz.sha256 .AppImage .AppImage.sha256 .AppImage.zsync .AppImage.zsync.sha256; do
+              file="ecopaste-${version}-linux-${arch}${suffix}"
+              test -f "$releases/$file" || { echo "Missing Linux release asset: $file"; exit 1; }
+            done
+            test -f "$releases/appcast-linux_${arch}.xml" || { echo "Missing appcast for linux_${arch}"; exit 1; }
+          done
+          test "$(dpkg-deb -f "$releases/ecopaste-${version}-linux-x64.deb" Architecture)" = amd64
+          test "$(dpkg-deb -f "$releases/ecopaste-${version}-linux-arm64.deb" Architecture)" = arm64
+          test "$(tar -xOzf "$releases/ecopaste-${version}-linux-x64.pkg.tar.gz" .PKGINFO | awk '$1 == "arch" { print $3 }')" = x86_64
+          test "$(tar -xOzf "$releases/ecopaste-${version}-linux-arm64.pkg.tar.gz" .PKGINFO | awk '$1 == "arch" { print $3 }')" = aarch64
+          work="$(mktemp -d)"
+          elf_machine() { od -An -tu2 -j 18 -N 2 "$1" | tr -d ' \n'; }
+          for pair in "x64:62" "arm64:183"; do
+            arch="${pair%:*}"
+            want="${pair#*:}"
+            dpkg-deb -x "$releases/ecopaste-${version}-linux-${arch}.deb" "$work/$arch"
+            binary="$work/$arch/opt/ecopaste/EcoPaste"
+            test -x "$binary" || { echo "Missing binary in ${arch} deb: $binary"; exit 1; }
+            got="$(elf_machine "$binary")"
+            test "$got" = "$want" || { echo "Unexpected ELF machine for ${arch} deb binary: got $got, want $want"; exit 1; }
+            got="$(elf_machine "$releases/ecopaste-${version}-linux-${arch}.AppImage")"
+            test "$got" = "$want" || { echo "Unexpected AppImage runtime ELF machine for ${arch}: got $got, want $want"; exit 1; }
+          done
+          grep -q 'aarch64 | arm64) arch=arm64' "$releases/install.sh"
+
+      - name: Smoke test GTK 4.14 runtime and X11 clipboard capture
+        run: |
+          set -euo pipefail
+          app="$(find cmd/ecopaste/build/dev -maxdepth 2 -type f -name EcoPaste -print -quit)"
+          test -n "$app" || { echo "development binary not found"; exit 1; }
+          export ECOPASTE_HOME="$(mktemp -d)"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          xvfb-run -a dbus-run-session -- bash -euo pipefail -c '
+            export GDK_BACKEND=x11 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE
+            ECOPASTE_SHOW_SETTINGS=1 "$1" >"$ECOPASTE_HOME/ecopaste.log" 2>&1 &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            window_found=0
+            for _ in $(seq 1 80); do
+              if xwininfo -root -tree | grep -q "com.ayangweb.eco-paste.dev"; then
+                window_found=1
+                break
+              fi
+              if ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              sleep 0.25
+            done
+            if [ "$window_found" -ne 1 ]; then
+              echo "--- process ---"
+              ps -p "$pid" -o pid,stat,cmd || true
+              echo "--- app log ---"
+              cat "$ECOPASTE_HOME/ecopaste.log" || true
+              echo "--- xwininfo ---"
+              xwininfo -root -tree | head -30 || true
+              exit 1
+            fi
+            count=0
+            for _ in $(seq 1 40); do
+              printf "CI_LINUX_SMOKE" | xclip -selection clipboard || true
+              sleep 0.25
+              count=$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"SELECT count(*) FROM clipboard_items WHERE content = ?\", (\"CI_LINUX_SMOKE\",)).fetchone()[0])" "$ECOPASTE_HOME/dev/db/clipboard.db")
+              [ "$count" -ge 1 ] && break
+            done
+            if [ "$count" -lt 1 ]; then
+              echo "--- app log ---"
+              cat "$ECOPASTE_HOME/ecopaste.log" || true
+              exit 1
+            fi
+            echo "GTK window created and X11 clipboard entry captured"
+            kill -TERM "$pid"
+            wait "$pid" || true
+          ' _ "$app"

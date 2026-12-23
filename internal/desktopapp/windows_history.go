@@ -5,9 +5,7 @@ package desktopapp
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
-	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
@@ -16,7 +14,6 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
-	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
 func (h *windowsHistory) Updates() <-chan struct{} { return h.changed }
@@ -231,103 +228,9 @@ func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQue
 }
 
 func (h *windowsHistory) item(ctx context.Context, entry database.Item, cfg settings.Clipboard, display presentation.PanelDisplay, icons *historyIconCache) presentation.HistoryItem {
-	row := presentation.HistoryItem{
-		ID:            entry.ID,
-		Kind:          string(entry.Kind),
-		CreatedAt:     entry.CreatedAt,
-		Favorite:      entry.IsFavorite,
-		Pinned:        entry.IsPinned,
-		CanDelete:     !entry.IsFavorite && !entry.IsPinned,
-		DeleteConfirm: cfg.Content.ConfirmDelete,
-	}
-	if entry.GroupID != nil {
-		row.GroupID = *entry.GroupID
-	}
-	if entry.SubKind != nil {
-		row.SubKind = string(*entry.SubKind)
-	}
-	if entry.SourceAppName != nil {
-		row.SourceApp = *entry.SourceAppName
-	}
-	if entry.SourceAppIcon != nil && h.appIcons != nil {
-		row.SourceAppIcon = icons.sourceApp(h.appIcons, *entry.SourceAppIcon)
-	}
-	if entry.Note != nil {
-		row.Note = *entry.Note
-	}
-	switch entry.Kind {
-	case database.KindText:
-		if entry.Summary != nil {
-			row.Title = *entry.Summary
-		}
-		if entry.IsSensitive && cfg.Sensitive.RedactsSecrets() {
-			row.Title = clipboard.MaskSecret(row.Title)
-		}
-	case database.KindImage:
-		if entry.Width != nil && entry.Height != nil {
-			row.Title = i18n.Tf(i18n.ImageSizeTitle, *entry.Width, *entry.Height)
-			row.ImageWidth = int(*entry.Width)
-			row.ImageHeight = int(*entry.Height)
-		} else {
-			row.Title = i18n.T(i18n.KindImage)
-		}
-		thumb := h.images.ThumbPath(entry.Content)
-		if _, err := os.Stat(thumb); err == nil {
-			row.ImagePath = thumb
-		} else {
-			row.ImagePath = h.images.OriginPath(entry.Content)
-		}
-	case database.KindFiles:
-		files := clipboard.DecodeFiles(entry.Content)
-		row.Title = presentation.FileTitle(files, display.FileMaxCount)
-		entries := presentation.DescribeFileEntries(files, entry.FileTypes, display.FileMaxCount)
-		row.FileSummary = presentation.FileSummary(entries, len(files))
-		row.Files = make([]presentation.HistoryFile, 0, len(entries))
-		for _, fileEntry := range entries {
-			row.Files = append(row.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry, icons)))
-		}
-		if len(files) == 1 && len(entries) == 1 && entries[0].IsImage && entries[0].Exists {
-			if width, height, ok := h.cachedImageSize(entries[0].Path); ok {
-				row.ImageWidth = width
-				row.ImageHeight = height
-				row.ImagePath = entries[0].Path
-			}
-		}
-	}
-	return row
-}
-
-func historyDisplay(cfg settings.Clipboard) presentation.PanelDisplay {
-	textLines, imageHeight, fileCount := cfg.Display.Density.Metrics()
-	return presentation.PanelDisplay{
-		TextMaxLines:   int(textLines),
-		ImageMaxHeight: int(imageHeight),
-		FileMaxCount:   int(fileCount),
-		ShowOriginal:   cfg.Content.ShowOriginalPreview,
-	}
-}
-
-type historyFileIconKey struct {
-	cacheKey string
-	exists   bool
-}
-
-// historyIconCache shares icon existence lookups between rows of one page.
-type historyIconCache struct {
-	sourceApps map[string]string
-	fileTypes  map[historyFileIconKey]string
-}
-
-func (c *historyIconCache) sourceApp(store *storage.AppIconStore, name string) string {
-	if path, ok := c.sourceApps[name]; ok {
-		return path
-	}
-	if c.sourceApps == nil {
-		c.sourceApps = make(map[string]string)
-	}
-	path := store.ExistingPath(name)
-	c.sourceApps[name] = path
-	return path
+	return historyRow(entry, cfg, display, h.images, h.appIcons, icons,
+		func(fileEntry presentation.FileEntry) string { return h.fileIconPath(ctx, fileEntry, icons) },
+		h.cachedImageSize)
 }
 
 func (h *windowsHistory) fileIconPath(ctx context.Context, entry presentation.FileEntry, icons *historyIconCache) string {
@@ -351,18 +254,6 @@ func (h *windowsHistory) fileIconPath(ctx context.Context, entry presentation.Fi
 	return path
 }
 
-func historyFile(entry presentation.FileEntry, iconPath string) presentation.HistoryFile {
-	return presentation.HistoryFile{
-		Name:     entry.Name,
-		Path:     entry.Path,
-		Detail:   presentation.FileEntryDetail(entry),
-		IconPath: iconPath,
-		IsDir:    entry.IsDir,
-		IsImage:  entry.IsImage,
-		Missing:  !entry.Exists,
-	}
-}
-
 func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.HistoryPreview, error) {
 	entry, err := h.db.FindByID(ctx, id)
 	if err != nil {
@@ -372,81 +263,8 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 		return presentation.HistoryPreview{}, i18n.Error(i18n.HistoryItemMissing)
 	}
 	cfg := h.store.Snapshot().Clipboard
-	redact := entry.IsSensitive && cfg.Sensitive.RedactsSecrets()
-	preview := presentation.HistoryPreview{Enabled: true, Kind: string(entry.Kind)}
 	icons := &historyIconCache{}
-	switch entry.Kind {
-	case database.KindImage:
-		preview.Title = i18n.T(i18n.PreviewTitleImage)
-		leading := ""
-		if entry.Width != nil && entry.Height != nil {
-			leading = i18n.Tf(i18n.ImageSizeTitle, *entry.Width, *entry.Height)
-		}
-		preview.Meta = previewMeta(entry, leading)
-		preview.ImagePath = h.images.OriginPath(entry.Content)
-	case database.KindFiles:
-		files := clipboard.DecodeFiles(entry.Content)
-		entries := presentation.DescribeFileEntries(files, entry.FileTypes, presentation.FilePreviewEntryLimit)
-		preview.Title = i18n.T(i18n.PreviewTitleFiles)
-		preview.Meta = previewMeta(entry, presentation.FileSummary(entries, len(files)))
-		preview.Text = presentation.FilePreviewText(entries, len(files))
-		list := &presentation.FilePreviewList{Files: make([]presentation.HistoryFile, 0, len(entries))}
-		for _, fileEntry := range entries {
-			list.Files = append(list.Files, historyFile(fileEntry, h.fileIconPath(ctx, fileEntry, icons)))
-		}
-		if len(entries) < len(files) {
-			list.Note = i18n.Tf(i18n.FilePreviewTruncated, len(entries), len(files))
-		}
-		preview.FileList = list
-		if len(entries) == 1 && entries[0].IsImage && entries[0].Exists {
-			if _, _, ok := h.cachedImageSize(entries[0].Path); ok {
-				preview.ImagePath = entries[0].Path
-			}
-		}
-	default:
-		preview.Title = i18n.T(i18n.PreviewTitleText)
-		preview.Meta = previewMeta(entry, "")
-		preview.Text = entry.Content
-		richSubKind := entry.SubKind != nil && (*entry.SubKind == database.SubHTML || *entry.SubKind == database.SubRTF)
-		if richSubKind && entry.SearchText != nil {
-			preview.Text = *entry.SearchText
-		}
-		whitespace := presentation.IsWhitespaceOnly(preview.Text)
-		if whitespace && entry.Summary != nil {
-			preview.Title = presentation.VisibleWhitespace(*entry.Summary)
-		}
-		if richSubKind && !redact && !whitespace {
-			preview.RichFormat = string(*entry.SubKind)
-			preview.RichText = entry.Content
-		}
-		if redact {
-			preview.Text = clipboard.MaskSecret(preview.Text)
-		}
-	}
-	return preview, nil
-}
-
-func previewMeta(item *database.Item, leading string) string {
-	subKind := ""
-	if item.SubKind != nil {
-		subKind = string(*item.SubKind)
-	}
-	label := leading
-	if label == "" || subKind != "" {
-		label = presentation.TypeName(string(item.Kind), subKind)
-	}
-	var meta strings.Builder
-	meta.Grow(len(label) + 48)
-	meta.WriteString(label)
-	if item.Size != nil && item.Kind != database.KindImage {
-		meta.WriteString(" · ")
-		meta.WriteString(presentation.FormatBytes(*item.Size))
-	}
-	if item.SourceAppName != nil && *item.SourceAppName != "" {
-		meta.WriteString(" · ")
-		meta.WriteString(*item.SourceAppName)
-	}
-	meta.WriteString(" · ")
-	meta.WriteString(item.CreatedAt.Local().Format(time.DateTime))
-	return meta.String()
+	return historyPreview(entry, cfg, h.images,
+		func(fileEntry presentation.FileEntry) string { return h.fileIconPath(ctx, fileEntry, icons) },
+		h.cachedImageSize), nil
 }

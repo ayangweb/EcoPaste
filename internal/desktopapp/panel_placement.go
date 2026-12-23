@@ -126,5 +126,5 @@ func panelPlacementSize(panel *desktop.Window) presentation.Size {
 			return presentation.Size{Width: float64(frame.Width), Height: float64(frame.Height)}
 		}
 	}
-	return presentation.Size{Width: panelWidth, Height: panelHeight}
+	return presentation.Size{Width: panelWidth, Height: panelFallbackHeight()}
 }

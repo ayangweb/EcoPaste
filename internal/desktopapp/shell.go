@@ -17,27 +17,29 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 )
 
-const hotKeyRegistrationTimeout = 5 * time.Second
+const defaultHotKeyRegistrationTimeout = 5 * time.Second
 
 // shell owns the window-level desktop integration shared by Windows and
 // Linux: the tray icon, global shortcuts and routing into the clipboard panel
-// and the settings window. Windows installs it at startup; Linux compiles the
-// same code to keep it portable but does not register platform services in
-// the shell phase.
+// and the settings window.
 type shell struct {
-	app              *core.Scope
-	shortcuts        settings.Shortcuts
-	navigate         func(page string)
-	togglePanel      func()
-	tray             *desktop.Tray
-	paused           func() bool
-	onTogglePause    func()
-	onCheckUpdates   func()
-	onRestart        func()
-	wakeBlocked      func() bool
-	panelVisible     func() bool
-	hotkeyOwner      *core.Scope
-	hotkeysSuspended bool
+	app                   *core.Scope
+	shortcuts             settings.Shortcuts
+	navigate              func(page string)
+	togglePanel           func()
+	togglePanelActivated  func(activationToken string)
+	tray                  *desktop.Tray
+	paused                func() bool
+	onTogglePause         func()
+	onCheckUpdates        func()
+	onRestart             func()
+	wakeBlocked           func() bool
+	panelVisible          func() bool
+	menuScope             *core.Scope
+	hotkeyOwner           *core.Scope
+	hotkeyPlatform        any
+	hotkeyPlatformRelease func()
+	hotkeysSuspended      bool
 }
 
 func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string), togglePanel func()) *shell {
@@ -58,18 +60,10 @@ func (s *shell) setTray(visible bool) {
 			return
 		}
 		s.tray = desktop.NewTray(s.app, desktop.TrayOptions{
-			Icon:    shellTrayIconPNG,
+			Icon:    shellTrayIcon(),
 			Tooltip: "EcoPaste",
-			OnClick: func() {
-				if s.togglePanel != nil {
-					s.togglePanel()
-					return
-				}
-				if s.navigate != nil {
-					s.navigate(desktopui.PageHistory)
-				}
-			},
-			Menu: s.trayMenu,
+			OnClick: s.togglePanelFromTray,
+			Menu:    s.trayMenu,
 		})
 		return
 	}
@@ -79,19 +73,27 @@ func (s *shell) setTray(visible bool) {
 	}
 }
 
-// applyApplicationMenu installs the localized window menu bar. The bar stays
-// hidden until Alt is pressed so the settings window keeps the macOS layout.
+// setMenuScope points the application menu at the main window's scope. NSGo
+// routes the Linux and Windows menu bar through the window that owns it; an
+// app-scope menu never reaches that window.
+func (s *shell) setMenuScope(scope *core.Scope) {
+	if s != nil {
+		s.menuScope = scope
+	}
+}
+
+// applyApplicationMenu installs the localized window menu bar.
 func (s *shell) applyApplicationMenu(language string) {
 	if s == nil || s.app == nil {
 		return
 	}
-	desktop.SetMenuBar(s.app, desktop.MenuBarAutoHide)
-	desktop.SetApplicationMenu(s.app, menu.DesktopApplication(language, menu.DesktopActions{
-		OpenClipboard: func() {
-			if s.navigate != nil {
-				s.navigate(desktopui.PageHistory)
-			}
-		},
+	target := s.app
+	if s.menuScope != nil {
+		target = s.menuScope
+	}
+	desktop.SetMenuBar(target, shellMenuBarMode())
+	desktop.SetApplicationMenu(target, menu.DesktopApplication(language, menu.DesktopActions{
+		OpenClipboard: s.openClipboardFromMenu,
 		Settings: func() {
 			if s.navigate != nil {
 				s.navigate(desktopui.PageSettings)
@@ -109,20 +111,42 @@ func (s *shell) applyApplicationMenu(language string) {
 	}))
 }
 
-// applyDockMenu installs Windows taskbar Jump List quick actions. They mirror
-// the primary tray actions so the panel and settings are one click away.
+// openClipboardFromMenu opens the panel from a menu or launcher entry. The
+// platform hook lets Linux drop focus from settings first so the panel keeps
+// the keyboard when it opens without a live input timestamp.
+func (s *shell) openClipboardFromMenu() {
+	prepareOpenClipboardFromMenu(s.app)
+	if s.navigate != nil {
+		s.navigate(desktopui.PageHistory)
+	}
+}
+
+// togglePanelFromTray handles a tray icon's primary activation, which hosts
+// such as Plasma and GNOME deliver over D-Bus rather than as an X input event.
+func (s *shell) togglePanelFromTray() {
+	if s.panelVisible == nil || !s.panelVisible() {
+		prepareOpenClipboardFromMenu(s.app)
+	}
+	if s.togglePanel != nil {
+		s.togglePanel()
+		return
+	}
+	if s.navigate != nil {
+		s.navigate(desktopui.PageHistory)
+	}
+}
+
+// applyDockMenu installs the quick actions the Windows taskbar Jump List and
+// Linux launcher entries show. They mirror the primary tray actions so the
+// panel and settings are one click away.
 func (s *shell) applyDockMenu(language string) {
 	if s == nil || s.app == nil {
 		return
 	}
 	desktop.SetDockMenu(s.app, []desktop.MenuItem{
 		{
-			Label: i18n.T(i18n.TrayOpenClipboard),
-			OnSelect: func() {
-				if s.navigate != nil {
-					s.navigate(desktopui.PageHistory)
-				}
-			},
+			Label:    i18n.T(i18n.TrayOpenClipboard),
+			OnSelect: s.openClipboardFromMenu,
 		},
 		{
 			Label: i18n.T(i18n.TraySettings),
@@ -140,11 +164,7 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 		{
 			Label:    i18n.T(i18n.TrayOpenClipboard),
 			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenClipboard),
-			OnSelect: func() {
-				if s.navigate != nil {
-					s.navigate(desktopui.PageHistory)
-				}
-			},
+			OnSelect: s.openClipboardFromMenu,
 		},
 	}
 	if s.onTogglePause != nil {
@@ -193,7 +213,13 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 type shellHotKey struct {
 	id     string
 	key    string
-	handle *desktop.HotKey
+	handle shellHotKeyHandle
+}
+
+// shellHotKeyHandle is the registration state shared by NSGo's HotKey and
+// platform-specific implementations.
+type shellHotKeyHandle interface {
+	State() desktop.HotKeyState
 }
 
 func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
@@ -228,6 +254,18 @@ func shellHotKeyLabel(bindings settings.Shortcuts, changed string) string {
 	return bindings.OpenPreference
 }
 
+// hotKeyTimeout bounds how long shortcut registration may stay pending before
+// it is reported as failed. Platforms that ask the user through a system dialog
+// extend the default deadline.
+func (s *shell) hotKeyTimeout() time.Duration {
+	if s != nil {
+		if timeout := platformHotKeyRegistrationTimeout(s.app); timeout > 0 {
+			return timeout
+		}
+	}
+	return defaultHotKeyRegistrationTimeout
+}
+
 // registerHotKeys replaces the current owner and reports the platform's
 // registration states through done. temporary releases the owner again if the
 // recorder is still suspended when the answer arrives.
@@ -239,38 +277,55 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		}
 		return
 	}
+	panelAction := func(activationToken string) {
+		// BlockWake only refuses opening a hidden panel; a visible panel
+		// must still close through the same shortcut.
+		visible := s.panelVisible != nil && s.panelVisible()
+		if !visible && s.wakeBlocked != nil && s.wakeBlocked() {
+			return
+		}
+		if s.togglePanelActivated != nil && activationToken != "" {
+			s.togglePanelActivated(activationToken)
+			return
+		}
+		if s.togglePanel != nil {
+			s.togglePanel()
+			return
+		}
+		if s.navigate != nil {
+			s.navigate(desktopui.PageHistory)
+		}
+	}
+	preferenceAction := func() {
+		if s.navigate != nil {
+			s.navigate(desktopui.PageSettings)
+		}
+	}
+	actions := map[string]func(){
+		"openClipboard":  func() { panelAction("") },
+		"openPreference": preferenceAction,
+	}
+	activationActions := map[string]func(string){
+		"openClipboard":  panelAction,
+		"openPreference": func(string) { preferenceAction() },
+	}
+	if s.registerPlatformHotKeys(bindings, changed, temporary, done, activationActions) {
+		return
+	}
 	var owner *core.Scope
 	s.app.Run(func() { owner = s.app.Child() })
 	s.hotkeyOwner = owner
 	owner.Run(func() {
 		registered := make([]shellHotKey, 0, 2)
-		add := func(id, key string, action func()) {
+		add := func(id, key string) {
 			if key == "" {
 				return
 			}
-			handle := desktop.RegisterHotKey(owner, shortcut.NSGoKey(key), action)
+			handle := desktop.RegisterHotKey(owner, shortcut.NSGoKey(key), actions[id])
 			registered = append(registered, shellHotKey{id: id, key: key, handle: handle})
 		}
-		add("openClipboard", bindings.OpenClipboard, func() {
-			// BlockWake only refuses opening a hidden panel; a visible panel
-			// must still close through the same shortcut.
-			visible := s.panelVisible != nil && s.panelVisible()
-			if !visible && s.wakeBlocked != nil && s.wakeBlocked() {
-				return
-			}
-			if s.togglePanel != nil {
-				s.togglePanel()
-				return
-			}
-			if s.navigate != nil {
-				s.navigate(desktopui.PageHistory)
-			}
-		})
-		add("openPreference", bindings.OpenPreference, func() {
-			if s.navigate != nil {
-				s.navigate(desktopui.PageSettings)
-			}
-		})
+		add("openClipboard", bindings.OpenClipboard)
+		add("openPreference", bindings.OpenPreference)
 		finished := false
 		var stopEffect func()
 		var stopTimer func() bool
@@ -310,7 +365,7 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 			s.app.Post(func() { complete(err) })
 		})
 		if len(registered) > 0 {
-			stopTimer = owner.AfterFunc(hotKeyRegistrationTimeout, func() {
+			stopTimer = owner.AfterFunc(s.hotKeyTimeout(), func() {
 				complete(fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabel(bindings, changed)))
 			})
 		}
@@ -318,6 +373,12 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 }
 
 func (s *shell) releaseHotKeys() {
+	if s.hotkeyPlatformRelease != nil {
+		release := s.hotkeyPlatformRelease
+		s.hotkeyPlatformRelease = nil
+		s.hotkeyPlatform = nil
+		release()
+	}
 	if s.hotkeyOwner == nil {
 		return
 	}
@@ -337,7 +398,7 @@ func (s *shell) applyShortcuts(bindings settings.Shortcuts, changed string) erro
 		s.shortcuts = bindings
 		s.registerHotKeys(bindings, changed, true, func(err error) { done <- err })
 	})
-	timer := time.NewTimer(hotKeyRegistrationTimeout)
+	timer := time.NewTimer(s.hotKeyTimeout())
 	defer timer.Stop()
 	select {
 	case err := <-done:

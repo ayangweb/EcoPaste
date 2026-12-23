@@ -16,7 +16,7 @@ NSGo 是一个 **Go 原生 UI 引擎**，不是 Tauri 的前端替代品：
 - UI 结构在 `core`：`View`、`Style`、`Text`、`List`、`Each`、`Show`、`Dynamic`、signals、regions。
 - 原生视图通过 `core.Native` + `nsgo.Component(name, factory)` 注册；macOS 组件返回 `NSView`。
 - 平台服务通过 `core.Scope`：剪贴板、打开链接、文件选择、通知、外观、生命周期等。
-- 更新通过 `updater` + 平台 updater：macOS 是 Sparkle，Windows 是 WinSparkle。
+- 更新通过 `updater` 与 NSGo v0.7.0 内置签名更新器：macOS、Windows 与 Linux 共用发布清单与 appcast（Sparkle/WinSparkle 映射为 2026-12-18 前的历史基线，见 [07](./07-nsgo-upgrade-log.md)）。
 - 包管理/构建通过 `nsgo.yaml` + `nsgo` 工具：`nsgo dev`、`nsgo check`、`nsgo test`、`nsgo build`。
 
 官方状态：**已发布正式稳定版本**（v0.1.0 为首个 release，当前 v0.4.0）。0.x 阶段 API 仍可能变动，因此仍需固定稳定 tag 并保留适配层——这是迁移的首要风险。
@@ -173,7 +173,7 @@ NSGo 是一个 **Go 原生 UI 引擎**，不是 Tauri 的前端替代品：
 - `resources/` 资源根。
 - `nsgo.yaml` 的 `file_types` 文件关联。
 
-当前 CI 覆盖 macOS 与 Windows 检查（`.github/workflows/check.yml`）：macOS 在 `macos-15`、Windows 在 `windows-2025` 上运行 `task verify`、`task check` 与 `task build-dev`，macOS 额外统计包体积；发布流水线（`.github/workflows/release.yml`）同时构建并发布 macOS（Apple Silicon / Intel）与 Windows（x64 / ARM64）。旧 release/nightly 与 Windows 流水线仅在 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支保留，不接入当前构建。
+当前 CI 覆盖 macOS、Windows 与 Linux 检查（`.github/workflows/check.yml`）：macOS 在 `macos-15`、Windows 在 `windows-2025`、Linux 在 `ubuntu-24.04`（安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6`）上运行 `task verify`、`task check` 与 `task build-dev`（Linux 还运行 `task build` 并校验 x64/ARM64 安装包与 ELF 架构及 Xvfb 运行时冒烟），macOS 额外统计包体积；发布流水线（`.github/workflows/release.yml`）构建并发布 macOS（Apple Silicon / Intel）、Windows（x64 / ARM64）与 Linux（x64 / ARM64 的 `.deb`、Arch `.pkg.tar.gz`、`.AppImage` + `.zsync` 与 `install.sh`），`publish` 合并三端更新清单并校验发布资产。旧 release/nightly 与 Windows 流水线仅在 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 历史分支保留，不接入当前构建。
 
 ## 4. 必须自建或补桥的能力
 

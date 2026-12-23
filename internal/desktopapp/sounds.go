@@ -29,29 +29,29 @@ func soundSelection(event sound.Event, values settings.Sounds) settings.Sound {
 	return values.Copy
 }
 
-// windowsSounds owns the Windows runtime's sound selections and serializes
+// desktopSounds owns the desktop runtime's sound selections and serializes
 // settings updates with imported-file cleanup.
-type windowsSounds struct {
+type desktopSounds struct {
 	player    *sound.Player
 	store     *settings.Store
 	resources string
 	mu        sync.Mutex
 }
 
-func newWindowsSounds(app *core.Scope, store *settings.Store, resources string) *windowsSounds {
-	s := &windowsSounds{player: sound.NewPlayer(app), store: store, resources: resources}
+func newDesktopSounds(app *core.Scope, store *settings.Store, resources string) *desktopSounds {
+	s := &desktopSounds{player: sound.NewPlayer(app), store: store, resources: resources}
 	s.player.Configure(store.Snapshot().Clipboard.Sounds, resources, false)
 	return s
 }
 
-func (s *windowsSounds) trigger(event sound.Event) {
+func (s *desktopSounds) trigger(event sound.Event) {
 	if s == nil {
 		return
 	}
 	s.player.Trigger(event)
 }
 
-func (s *windowsSounds) Apply(ctx context.Context, event sound.Event, command string, value any) error {
+func (s *desktopSounds) Apply(ctx context.Context, event sound.Event, command string, value any) error {
 	if s == nil {
 		return i18n.Error(i18n.ErrorSoundSave)
 	}
@@ -132,7 +132,7 @@ func (s *windowsSounds) Apply(ctx context.Context, event sound.Event, command st
 	return nil
 }
 
-func (s *windowsSounds) Reload(ctx context.Context, previous settings.Sounds) {
+func (s *desktopSounds) Reload(ctx context.Context, previous settings.Sounds) {
 	if s == nil {
 		return
 	}
@@ -143,7 +143,7 @@ func (s *windowsSounds) Reload(ctx context.Context, previous settings.Sounds) {
 
 // Rebase reconfigures the player for a new resources directory after the data
 // root moves or is overwritten.
-func (s *windowsSounds) Rebase(ctx context.Context, resources string, previous settings.Sounds) {
+func (s *desktopSounds) Rebase(ctx context.Context, resources string, previous settings.Sounds) {
 	if s == nil {
 		return
 	}
@@ -153,14 +153,14 @@ func (s *windowsSounds) Rebase(ctx context.Context, resources string, previous s
 	s.configureLocked(ctx, resources, previous)
 }
 
-func (s *windowsSounds) configureLocked(ctx context.Context, resources string, previous settings.Sounds) {
+func (s *desktopSounds) configureLocked(ctx context.Context, resources string, previous settings.Sounds) {
 	current := s.store.Snapshot().Clipboard.Sounds
 	s.player.Configure(current, resources, true)
 	s.removeUnusedSound(ctx, current, previous.Copy.CustomHash)
 	s.removeUnusedSound(ctx, current, previous.Paste.CustomHash)
 }
 
-func (s *windowsSounds) removeUnusedSound(ctx context.Context, values settings.Sounds, hash string) {
+func (s *desktopSounds) removeUnusedSound(ctx context.Context, values settings.Sounds, hash string) {
 	if hash == "" || hash == values.Copy.CustomHash || hash == values.Paste.CustomHash {
 		return
 	}

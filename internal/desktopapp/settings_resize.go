@@ -1,4 +1,4 @@
-//go:build windows
+//go:build windows || linux
 
 package desktopapp
 
@@ -23,12 +23,16 @@ const (
 // area while keeping the window inside it. While the window is visible, the
 // frame eases to its new height on the display frame clock instead of jumping.
 type settingsWindowResizer struct {
-	scope   *core.Scope
-	watched bool
-	active  bool
-	stop    func()
-	shown   core.WindowFrame
-	target  core.WindowFrame
+	scope *core.Scope
+	// fixedPosition marks platforms where the compositor alone places
+	// toplevels (Wayland), so the height must fit below the window's current
+	// top edge instead of moving the window back into the work area.
+	fixedPosition bool
+	watched       bool
+	active        bool
+	stop          func()
+	shown         core.WindowFrame
+	target        core.WindowFrame
 }
 
 func newSettingsWindowResizer() *settingsWindowResizer {
@@ -74,6 +78,9 @@ func (r *settingsWindowResizer) apply(scope *core.Scope, pageHeight float64) {
 		anchor = r.shown
 	}
 	target := settingsTargetFrame(anchor, chrome, pageHeight, workHeight, work, hasWork)
+	if r.fixedPosition {
+		target = settingsFixedPositionTarget(anchor, target, work, hasWork)
+	}
 	if r.active && settingsFramesClose(target, r.target) {
 		return
 	}
@@ -84,7 +91,7 @@ func (r *settingsWindowResizer) apply(scope *core.Scope, pageHeight float64) {
 	if !window.Visible() || scope.Env().ReduceMotion() {
 		r.stopAnimation()
 		if !settingsFramesClose(target, frame) {
-			target.Move = true
+			target.Move = !r.fixedPosition
 			desktop.SetWindowFrame(scope, target)
 		}
 		r.target = target
@@ -152,6 +159,22 @@ func settingsTargetFrame(anchor core.WindowFrame, chrome, pageHeight, workHeight
 		next = fitSettingsFrame(next, work)
 	}
 	return next
+}
+
+// settingsFixedPositionTarget keeps the window anchored where the compositor
+// placed it and limits the height to the work area below that position.
+func settingsFixedPositionTarget(anchor, target core.WindowFrame, work core.Bounds, hasWork bool) core.WindowFrame {
+	target.X = anchor.X
+	target.Y = anchor.Y
+	if !hasWork {
+		return target
+	}
+	available := float64(work.Origin.Y+work.Size.Height-settingsWindowMargin) - float64(anchor.Y)
+	available = max(available, 1)
+	if float64(target.Height) > available {
+		target.Height = core.Points(available)
+	}
+	return target
 }
 
 func settingsResizeFrame(from, to core.WindowFrame, progress float64) core.WindowFrame {
