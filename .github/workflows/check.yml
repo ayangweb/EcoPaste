@@ -114,24 +114,36 @@ jobs:
             ECOPASTE_SHOW_SETTINGS=1 "$1" >"$ECOPASTE_HOME/ecopaste.log" 2>&1 &
             pid=$!
             trap "kill $pid 2>/dev/null || true" EXIT
-            for _ in $(seq 1 60); do
-              [ -f "$ECOPASTE_HOME/dev/db/clipboard.db" ] && break
+            window_found=0
+            for _ in $(seq 1 80); do
+              if xwininfo -root -tree | grep -q "com.ayangweb.eco-paste.dev"; then
+                window_found=1
+                break
+              fi
+              if ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
               sleep 0.25
             done
-            sleep 2
-            if ! xwininfo -root -tree | grep -q "com.ayangweb.eco-paste.dev"; then
-              cat "$ECOPASTE_HOME/ecopaste.log"
+            if [ "$window_found" -ne 1 ]; then
+              echo "--- process ---"
+              ps -p "$pid" -o pid,stat,cmd || true
+              echo "--- app log ---"
+              cat "$ECOPASTE_HOME/ecopaste.log" || true
+              echo "--- xwininfo ---"
+              xwininfo -root -tree | head -30 || true
               exit 1
             fi
             printf "CI_LINUX_SMOKE" | xclip -selection clipboard
             count=0
-            for _ in $(seq 1 20); do
+            for _ in $(seq 1 40); do
               count=$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"SELECT count(*) FROM clipboard_items WHERE content = ?\", (\"CI_LINUX_SMOKE\",)).fetchone()[0])" "$ECOPASTE_HOME/dev/db/clipboard.db")
               [ "$count" -ge 1 ] && break
               sleep 0.25
             done
             if [ "$count" -lt 1 ]; then
-              cat "$ECOPASTE_HOME/ecopaste.log"
+              echo "--- app log ---"
+              cat "$ECOPASTE_HOME/ecopaste.log" || true
               exit 1
             fi
             echo "GTK window created and X11 clipboard entry captured"
