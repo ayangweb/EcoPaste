@@ -15,6 +15,7 @@ type SettingsValues struct {
 	DataDir                string
 	CanRestoreDataDir      bool
 	CopyThenHideWindow     bool
+	UpdateOnReuse          bool
 	CopySound              SoundSettings
 	PasteSound             SoundSettings
 	ShowOriginalPreview    bool

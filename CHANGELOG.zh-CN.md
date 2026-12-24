@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.2.0...HEAD)
 
+### ✨ 新功能
+
+* 新增复用时更新记录选项，开启后从 EcoPaste 复制或粘贴历史记录会刷新其使用时间和使用次数，默认关闭
+
 ### 🐛 问题修复
 
 * 修复 Windows 剪贴板面板的确认框、备注编辑框和弹出菜单在覆盖历史列表空白区域时点击无响应的问题

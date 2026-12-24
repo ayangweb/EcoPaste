@@ -539,9 +539,10 @@
       "a11y": "Show help"
     },
     "interaction": {
-      "intro": "Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
-      "introWindows": "Mouse left-click actions apply inside the clipboard panel.",
+      "intro": "Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission. When Update Record on Reuse is enabled, copying or pasting a history record refreshes its usage time and usage count.",
+      "introWindows": "Mouse left-click actions apply inside the clipboard panel. When Update Record on Reuse is enabled, copying or pasting a history record refreshes its usage time and usage count.",
       "autoFavorite": "Favorite After Saving a Note",
+      "updateOnReuse": "Update Record on Reuse",
       "showOriginal": "Show Original Content on Hover",
       "clickAction": "Mouse Left-Click Action",
       "disabled": "No Action",

@@ -21,6 +21,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"window.clearFiltersOnOpen": true,
 		"content.confirmDelete":     false,
 		"content.autoPaste":         "singleClickCopy",
+		"content.updateOnReuse":     true,
 		"display.density":           "compact",
 		"history.maxCount":          "500",
 		"history.maxStorageMb":      "2048",
@@ -35,7 +36,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	if values.Retention != "7d" || values.SecretHandling != "show" ||
 		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
-		values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
+		!values.UpdateOnReuse || values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
 	}
 	cfg := store.Snapshot().Clipboard
@@ -353,6 +354,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"appearance.theme", "dark"},
 		{"appearance.language", "en-US"},
 		{"content.copyThenHideWindow", true},
+		{"content.updateOnReuse", true},
 		{"capture.maxTextMb", "8"},
 		{"capture.maxImageMb", "200"},
 		{"content.sort", "createdAtDesc"},
@@ -382,6 +384,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		snapshot.Clipboard.Capture.MaxTextMB != 8 ||
 		snapshot.Clipboard.Capture.MaxImageMB != 200 ||
 		!snapshot.Clipboard.Content.AutoFavorite ||
+		!snapshot.Clipboard.Content.UpdateOnReuse ||
 		snapshot.Clipboard.Content.ShowOriginalPreview ||
 		!snapshot.Clipboard.Window.ClearFiltersOnOpen ||
 		snapshot.Clipboard.Display.Density != settings.DensityComfortable ||

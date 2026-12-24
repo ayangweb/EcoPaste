@@ -374,6 +374,7 @@ const (
 	SettingsInteractionIntro        = Key("settings.interaction.intro")
 	SettingsInteractionIntroWindows = Key("settings.interaction.introWindows")
 	SettingsAutoFavorite            = Key("settings.interaction.autoFavorite")
+	SettingsUpdateOnReuse           = Key("settings.interaction.updateOnReuse")
 	SettingsShowOriginal            = Key("settings.interaction.showOriginal")
 	SettingsInteractionContent      = Key("settings.interaction.content")
 	SettingsClickAction             = Key("settings.interaction.clickAction")
