@@ -36,6 +36,14 @@ The HTML comments below are prompts only and do not render in the pull request d
 - [ ] 测试、构建或 CI / Test, build or CI
 - [ ] 破坏性变更 / Breaking change
 
+## 涉及平台 / Affected Platforms
+
+<!-- 勾选本 PR 改动涉及的平台，可多选；仅文档、CI 或不针对特定平台的改动可删除本节。 / Select every platform this PR affects; delete this section for docs, CI or platform-agnostic changes. -->
+
+- [ ] macOS
+- [ ] Windows
+- [ ] Linux
+
 ## 截图与视频 / Screenshots & Recordings
 
 <!--
@@ -61,11 +69,11 @@ Delete this section for non-UI changes and rely on Testing instead. Drag images,
 ## 测试与验证 / Testing
 
 <!--
-写明测试环境（系统版本与架构）、测试方式（自动化/手工）、执行过的命令与结果，以及未手工验证的路径。
+写明测试环境（平台、系统版本与架构）、测试方式（自动化/手工）、执行过的命令与结果，以及未手工验证的路径。
 常用检查：`task verify`（标准门禁，含 Changelog、fmt、vet、test）；按改动补充 `task race`、`task check`、`task build-dev` 或 `task changelog`。
 新增功能和 Bug 修复请补充对应测试，无法补充时说明原因；Windows 上无法运行 `task race` 时也请说明。
 
-State the test environment (OS/version and architecture), method (automated/manual), commands run with their results, and paths not verified manually.
+State the test environment (platform, OS version and architecture), method (automated/manual), commands run with their results, and paths not verified manually.
 Common checks: `task verify` (standard gate: changelog, fmt, vet, test); add `task race`, `task check`, `task build-dev` or `task changelog` as applicable.
 Add tests for new features and bug fixes, or explain why none were added. Note when `task race` cannot run on Windows.
 -->

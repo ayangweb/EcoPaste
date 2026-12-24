@@ -198,9 +198,9 @@ The automated release workflow builds and publishes macOS DMGs, Windows x64 and 
 
 [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md) loads automatically for new pull requests on GitHub and is the canonical PR description format. PR titles follow Conventional Commits, for example `fix(clipboard): ...` or `feat(settings): ...`.
 
-- Fill in the summary, motivation, concrete changes, related issues, change type, testing and review notes with real content. Delete sections or checklist items that do not apply instead of leaving empty headings or placeholders.
+- Fill in the summary, motivation, concrete changes, related issues, change type, affected platforms, testing and review notes with real content. Delete sections or checklist items that do not apply instead of leaving empty headings or placeholders.
 - Provide visual evidence when it matters: UI or layout changes must include after screenshots; interaction or motion changes should include a GIF or video; bug fixes should include before/after screenshots. Non-UI changes can rely on test results and verification notes instead.
-- Testing notes must be factual: state the OS/version and architecture, the commands you ran and their results, and what you verified manually — including paths you did not test. Add tests for new features and bug fixes, or explain why none were added.
+- Testing notes must be factual: state the platform, OS version and architecture, the commands you ran and their results, and what you verified manually — including paths you did not test. Add tests for new features and bug fixes, or explain why none were added.
 - Put review focus, potential risks, new dependencies and follow-up work under "Review Notes". New dependencies must explain why they are needed, the alternatives considered and when they can be removed.
 - When opening a PR with `gh pr create`, load the template with `--template .github/PULL_REQUEST_TEMPLATE.md` (or fill in the same sections manually), then replace the prompts and delete unused sections; do not leave raw template text in the description.
 
