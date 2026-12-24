@@ -79,6 +79,7 @@ var settingsTabs = map[string]i18n.Key{
 	"appearance":  i18n.SettingsTabAppearance,
 	"clipboard":   i18n.SettingsTabClipboard,
 	"interaction": i18n.SettingsTabInteraction,
+	"shortcuts":   i18n.SettingsTabShortcuts,
 	"data":        i18n.SettingsTabData,
 	"about":       i18n.SettingsTabAbout,
 }
@@ -178,6 +179,7 @@ func newSettings(cx settingsEmitter) *SettingsView {
 	v.buildAppearancePage()
 	v.buildClipboardPage()
 	v.buildInteractionPage()
+	v.buildShortcutsPage()
 	v.buildDataPage()
 	v.buildAboutPage()
 	settingsTabMu.Lock()

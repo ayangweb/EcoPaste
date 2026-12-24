@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -39,6 +40,9 @@ func settingsControlPaths() map[string]bool {
 		"sounds.copy.enabled", "sounds.copy.effect", "sounds.paste.enabled", "sounds.paste.effect",
 		"history.retention", "history.maxCount", "history.maxStorageMb",
 		"sensitive.handling", "content.confirmDelete",
+	}
+	for _, action := range shortcut.AppActions() {
+		paths = append(paths, shortcut.AppActionPath(action.ID))
 	}
 	want := make(map[string]bool, len(paths))
 	for _, path := range paths {

@@ -25,6 +25,7 @@ type shortcutRecorder struct {
 	path    string
 	tab     string
 	title   i18n.Key
+	empty   i18n.Key
 	control objc.ID
 	delete  objc.ID
 	get     func(presentation.SettingsValues) string
@@ -47,6 +48,12 @@ var (
 )
 
 func (v *SettingsView) addShortcutField(content objc.ID, y float64, title i18n.Key, path string, get func(presentation.SettingsValues) string) {
+	v.addShortcutRecorder(content, y, title, path, i18n.SettingsShortcutIdle, get)
+}
+
+// addShortcutRecorder adds a recording field; empty names the placeholder shown
+// while no shortcut is assigned, so an off in-app action reads as disabled.
+func (v *SettingsView) addShortcutRecorder(content objc.ID, y float64, title i18n.Key, path string, empty i18n.Key, get func(presentation.SettingsValues) string) {
 	registerShortcutRecorderOnce.Do(registerShortcutRecorderTargets)
 	v.addLabel(content, y, title)
 	control := objc.ID(shortcutRecorderClass).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{
@@ -66,6 +73,7 @@ func (v *SettingsView) addShortcutField(content objc.ID, y float64, title i18n.K
 		path:    path,
 		tab:     v.currentTab,
 		title:   title,
+		empty:   empty,
 		control: control,
 		get:     get,
 	}
@@ -139,7 +147,11 @@ func (r *shortcutRecorder) presentation() (string, objc.ID, float64) {
 	if r.value != "" {
 		return formatShortcutGlyphs(r.value), objc.ID(classNSColor).Send(sel("controlAccentColor")), 13
 	}
-	return i18n.T(i18n.SettingsShortcutIdle), secondary, 11.5
+	empty := r.empty
+	if empty == "" {
+		empty = i18n.SettingsShortcutIdle
+	}
+	return i18n.T(empty), secondary, 11.5
 }
 
 func (r *shortcutRecorder) beginRecording() {

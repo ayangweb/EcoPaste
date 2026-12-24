@@ -2,10 +2,14 @@
 
 package macos
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
+)
 
 func TestSettingsTabsHaveMetadata(t *testing.T) {
-	want := []string{"general", "appearance", "clipboard", "interaction", "data", "about"}
+	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "about"}
 	if len(settingsTabs) != len(want) {
 		t.Fatalf("settings tabs = %d; want %d", len(settingsTabs), len(want))
 	}
@@ -21,7 +25,7 @@ func TestSettingsTabsHaveMetadata(t *testing.T) {
 }
 
 func TestSettingsPagesMatchNavigation(t *testing.T) {
-	want := []string{"general", "appearance", "clipboard", "interaction", "data", "about"}
+	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "about"}
 	onMain(func() {
 		view := newSettings(settingsEmitterFunc(func(string, any) {}))
 		defer view.Close()
@@ -40,8 +44,8 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 	want := map[string]string{
 		"general.autoStart":           "general",
 		"general.trayIcon":            "general",
-		"shortcuts.openClipboard":     "general",
-		"shortcuts.openPreference":    "general",
+		"shortcuts.openClipboard":     "shortcuts",
+		"shortcuts.openPreference":    "shortcuts",
 		"capture.maxTextMb":           "clipboard",
 		"capture.maxImageMb":          "clipboard",
 		"appearance.theme":            "appearance",
@@ -64,6 +68,9 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"sounds.copy.effect":          "interaction",
 		"sounds.paste.enabled":        "interaction",
 		"sounds.paste.effect":         "interaction",
+	}
+	for _, action := range shortcut.AppActions() {
+		want[shortcut.AppActionPath(action.ID)] = "shortcuts"
 	}
 
 	onMain(func() {
