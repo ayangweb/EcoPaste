@@ -231,7 +231,7 @@ func interactionSettings(cx *core.Scope, values presentation.SettingsValues, out
 					{Value: "doubleClickCopy", LabelFunc: func() string { return i18n.T(i18n.SettingsDoubleClickCopy) }},
 				}, disabled, apply),
 			boolRow(i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
-			boolRow(i18n.T(i18n.SettingsUpdateOnReuse), "", "content.updateOnReuse", func() bool { return values.UpdateOnReuse }, disabled, apply),
+			boolRow(i18n.T(i18n.SettingsUpdateOnReuse), i18n.T(i18n.SettingsUpdateOnReuseHint), "content.updateOnReuse", func() bool { return values.UpdateOnReuse }, disabled, apply),
 			boolRow(i18n.T(i18n.SettingsAutoFavorite), "", "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
 			boolRow(i18n.T(i18n.SettingsShowOriginal), "", "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
 		),

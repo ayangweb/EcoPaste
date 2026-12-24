@@ -37,6 +37,9 @@ func (v *SettingsView) buildInteractionPage() {
 		func(s presentation.SettingsValues) bool { return s.CopyThenHideWindow })
 	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsUpdateOnReuse, "content.updateOnReuse",
 		func(s presentation.SettingsValues) bool { return s.UpdateOnReuse })
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 2)+settingsRowHeight/2, i18n.SettingsUpdateOnReuse,
+		systemFont(13), i18n.SettingsUpdateOnReuseHint)
 	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsAutoFavorite, "content.autoFavorite",
 		func(s presentation.SettingsValues) bool { return s.AutoFavorite })
 	v.addSwitch(document, settingsRowTop(cardTop, 4), i18n.SettingsShowOriginal, "content.showOriginalPreview",

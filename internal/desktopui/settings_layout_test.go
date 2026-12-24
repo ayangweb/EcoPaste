@@ -111,6 +111,7 @@ func TestSettingsPagesFollowMacOSLayout(t *testing.T) {
 	} {
 		app.WaitFor("text:"+i18n.T(key)+" >> nth=0", 2*time.Second)
 	}
+	app.WaitFor("text:"+i18n.T(i18n.SettingsUpdateOnReuseHint), 2*time.Second)
 
 	app.Press("id:settings-tab-data")
 	for _, key := range []i18n.Key{i18n.SettingsSecretHandling, i18n.SettingsDeleteConfirm} {

@@ -5,6 +5,7 @@ package macos
 import (
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
@@ -181,4 +182,19 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 
 func objcState(control objc.ID) int64 {
 	return objc.Send[int64](control, sel("state"))
+}
+
+func TestSettingsUpdateOnReuseHasHint(t *testing.T) {
+	onMain(func() {
+		view, _ := newTestSettingsView(t)
+		if view == nil {
+			return
+		}
+		for _, info := range settingsInfos {
+			if info.key == i18n.SettingsUpdateOnReuseHint {
+				return
+			}
+		}
+		t.Fatal("updateOnReuse row is missing its hint button")
+	})
 }
