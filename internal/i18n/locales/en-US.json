@@ -580,10 +580,8 @@
       "forever": "Forever"
     },
     "shortcuts": {
-      "clear": "Clear Shortcut",
-      "clearHelp": "Remove the recorded shortcut",
       "fieldA11y": "%s shortcut",
-      "help": "Press a shortcut to record, Delete to clear, or Esc to cancel",
+      "help": "Press a shortcut to record, or Esc to cancel",
       "idle": "Click to Record",
       "openClipboard": "Open Clipboard",
       "openPreference": "Open Settings",
@@ -593,7 +591,7 @@
       "global": "Global Shortcuts",
       "globalDetail": "Work in any app",
       "app": "In-App Shortcuts",
-      "appDetail": "Work only while the clipboard panel is active",
+      "appDetail": "Work only while an EcoPaste window is active",
       "disabled": "Off",
       "actions": {
         "activate": "Confirm with Enter",
@@ -601,7 +599,9 @@
         "delete": "Delete Selected Item",
         "paste": "Paste Selected Item",
         "help": "Show Shortcut Help"
-      }
+      },
+      "reset": "Reset to Default",
+      "resetHelp": "Restore the default shortcut and turn it on"
     },
     "sort": {
       "created": "Date Created",

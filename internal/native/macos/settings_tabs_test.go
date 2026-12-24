@@ -44,8 +44,6 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 	want := map[string]string{
 		"general.autoStart":           "general",
 		"general.trayIcon":            "general",
-		"shortcuts.openClipboard":     "shortcuts",
-		"shortcuts.openPreference":    "shortcuts",
 		"capture.maxTextMb":           "clipboard",
 		"capture.maxImageMb":          "clipboard",
 		"appearance.theme":            "appearance",
@@ -70,8 +68,9 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"sounds.paste.enabled":        "interaction",
 		"sounds.paste.effect":         "interaction",
 	}
-	for _, action := range shortcut.AppActions() {
-		want[shortcut.AppActionPath(action.ID)] = "shortcuts"
+	for _, action := range shortcut.Actions() {
+		want[shortcut.ActionPath(action.ID)] = "shortcuts"
+		want[shortcut.ActionEnabledPath(action.ID)] = "shortcuts"
 	}
 
 	onMain(func() {

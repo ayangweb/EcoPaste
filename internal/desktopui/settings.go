@@ -3,7 +3,7 @@ package desktopui
 import (
 	"log/slog"
 	"reflect"
-	"runtime"
+	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -306,17 +306,9 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if s, ok := value.(string); ok {
 			v.SecretHandling = s
 		}
-	case "shortcuts.openClipboard":
-		if s, ok := value.(string); ok {
-			v.OpenClipboardShortcut = s
-		}
-	case "shortcuts.openPreference":
-		if s, ok := value.(string); ok {
-			v.OpenPreferenceShortcut = s
-		}
 	}
-	if id, ok := shortcut.AppActionIDFromPath(path); ok {
-		return applyAppShortcutValue(v, id, value)
+	if action, op, ok := shortcut.ParsePath(path); ok {
+		return applyShortcutValue(v, action, op, value)
 	}
 	if event, command, ok := presentation.SoundCommand(path); ok {
 		return applySoundSettingValue(v, event, command, value)
@@ -324,49 +316,59 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 	return v
 }
 
-// applyAppShortcutValue mirrors the backend validation result for one in-app
-// shortcut so the control shows the recorded key before the write returns.
-func applyAppShortcutValue(v presentation.SettingsValues, id string, value any) presentation.SettingsValues {
-	action, ok := shortcut.AppActionByID(id)
-	if !ok {
+// shortcutValueFor returns the row state for action, falling back to the
+// default binding for fixtures that predate the unified shortcut map.
+func shortcutValueFor(values map[string]shortcut.Value, action shortcut.Action) shortcut.Value {
+	if value, ok := values[action.ID]; ok {
+		return value
+	}
+	def := shortcut.DefaultBinding(action, false)
+	return shortcut.Value{Binding: def, Default: def, Enabled: true}
+}
+
+// applyShortcutValue mirrors the backend result for one shortcut operation so
+// the controls update before the write returns. Binding edits keep the current
+// enabled state; reset restores the default and turns the action on.
+func applyShortcutValue(v presentation.SettingsValues, action shortcut.Action, op shortcut.Operation, value any) presentation.SettingsValues {
+	current := shortcutValueFor(v.Shortcuts, action)
+	switch op {
+	case shortcut.OpBinding:
+		if !action.Customizable {
+			return v
+		}
+		text, ok := value.(string)
+		if !ok {
+			return v
+		}
+		if strings.TrimSpace(text) == "" {
+			return applyShortcutValue(v, action, shortcut.OpReset, true)
+		}
+		combo, err := shortcut.NormalizeBinding(text)
+		if err != nil {
+			return v
+		}
+		current.Binding = combo
+		current.Custom = !shortcut.Equal(combo, current.Default)
+	case shortcut.OpEnabled:
+		on, ok := value.(bool)
+		if !ok {
+			return v
+		}
+		current.Enabled = on
+		current.Custom = !shortcut.Equal(current.Binding, current.Default)
+	case shortcut.OpReset:
+		current.Binding = current.Default
+		current.Enabled = true
+		current.Custom = false
+	default:
 		return v
 	}
-	current, ok := v.AppShortcuts[id]
-	if !ok {
-		current = presentation.AppShortcutValue{Default: shortcut.DefaultBinding(action, runtime.GOOS == "darwin")}
-	}
-	if action.Customizable {
-		text, _ := value.(string)
-		switch {
-		case text == "":
-			current.Binding = ""
-			current.Enabled = false
-			current.Custom = false
-		case shortcut.Equal(text, current.Default):
-			current.Binding = current.Default
-			current.Enabled = true
-			current.Custom = false
-		default:
-			current.Binding = text
-			current.Enabled = true
-			current.Custom = true
-		}
-	} else {
-		on, _ := value.(bool)
-		current.Enabled = on
-		current.Custom = false
-		if on {
-			current.Binding = current.Default
-		} else {
-			current.Binding = ""
-		}
-	}
-	next := make(map[string]presentation.AppShortcutValue, len(v.AppShortcuts)+1)
-	for key, item := range v.AppShortcuts {
+	next := make(map[string]shortcut.Value, len(v.Shortcuts)+1)
+	for key, item := range v.Shortcuts {
 		next[key] = item
 	}
-	next[id] = current
-	v.AppShortcuts = next
+	next[action.ID] = current
+	v.Shortcuts = next
 	return v
 }
 

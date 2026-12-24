@@ -29,7 +29,6 @@ func (f settingsEmitterFunc) Emit(name string, data any) { f(name, data) }
 func settingsControlPaths() map[string]bool {
 	paths := []string{
 		"general.autoStart", "general.trayIcon",
-		"shortcuts.openClipboard", "shortcuts.openPreference",
 		"capture.maxTextMb", "capture.maxImageMb",
 		"appearance.theme", "appearance.language",
 		"content.copyThenHideWindow", "content.sort", "window.position",
@@ -41,8 +40,11 @@ func settingsControlPaths() map[string]bool {
 		"history.retention", "history.maxCount", "history.maxStorageMb",
 		"sensitive.handling", "content.confirmDelete",
 	}
-	for _, action := range shortcut.AppActions() {
-		paths = append(paths, shortcut.AppActionPath(action.ID))
+	for _, action := range shortcut.Actions() {
+		paths = append(paths, shortcut.ActionEnabledPath(action.ID))
+		if action.Customizable {
+			paths = append(paths, shortcut.ActionPath(action.ID))
+		}
 	}
 	want := make(map[string]bool, len(paths))
 	for _, path := range paths {
@@ -101,14 +103,27 @@ func testSettingsControlsEmitTheirOwnPath(t *testing.T) {
 		record(field.path)
 	}
 	for _, recorder := range view.shortcutRecorders {
-		*changes = nil
-		recorder.recording = true
-		recorder.submitRecording("Alt+J")
-		if len(*changes) != 1 || (*changes)[0].Path != recorder.path {
-			t.Errorf("shortcut recorder %q emitted %+v", recorder.path, *changes)
+		if !recorder.editable {
+			*changes = nil
+			recorder.beginRecording()
+			if len(*changes) != 0 || recorder.recording {
+				t.Errorf("fixed shortcut %q accepted recording", recorder.path)
+			}
+		} else {
+			*changes = nil
+			recorder.recording = true
+			recorder.submitRecording("Alt+J")
+			if len(*changes) != 1 || (*changes)[0].Path != recorder.path {
+				t.Errorf("shortcut recorder %q emitted %+v", recorder.path, *changes)
+			}
+			recorder.recording = false
+			record(recorder.path)
 		}
-		recorder.recording = false
-		record(recorder.path)
+		*changes = nil
+		recorder.resetBinding()
+		if len(*changes) != 1 || (*changes)[0].Path != shortcut.ActionResetPath(recorder.action.ID) || (*changes)[0].Value != true {
+			t.Errorf("shortcut reset %q emitted %+v", recorder.action.ID, *changes)
+		}
 	}
 	for path := range want {
 		if !seen[path] {
@@ -127,30 +142,32 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 		return
 	}
 	values := presentation.SettingsValues{
-		AutoStart:              true,
-		TrayIcon:               true,
-		MaxTextMB:              16,
-		MaxImageMB:             200,
-		AutoFavorite:           true,
-		ShowOriginalPreview:    true,
-		Theme:                  "dark",
-		Language:               "en-US",
-		CopyThenHideWindow:     true,
-		CopySound:              presentation.SoundSettings{Enabled: true, Effect: "chime"},
-		PasteSound:             presentation.SoundSettings{Effect: "drop"},
-		AutoPaste:              "singleClickPaste",
-		ConfirmDelete:          false,
-		Sort:                   "useCountDesc",
-		WindowPosition:         "center",
-		ClearFiltersOnOpen:     true,
-		ScrollToTopOnOpen:      true,
-		Density:                "compact",
-		SecretHandling:         "show",
-		Retention:              "7d",
-		MaxCount:               5000,
-		MaxStorageMB:           4096,
-		OpenClipboardShortcut:  "Alt+J",
-		OpenPreferenceShortcut: "Alt+X",
+		AutoStart:           true,
+		TrayIcon:            true,
+		MaxTextMB:           16,
+		MaxImageMB:          200,
+		AutoFavorite:        true,
+		ShowOriginalPreview: true,
+		Theme:               "dark",
+		Language:            "en-US",
+		CopyThenHideWindow:  true,
+		CopySound:           presentation.SoundSettings{Enabled: true, Effect: "chime"},
+		PasteSound:          presentation.SoundSettings{Effect: "drop"},
+		AutoPaste:           "singleClickPaste",
+		ConfirmDelete:       false,
+		Sort:                "useCountDesc",
+		WindowPosition:      "center",
+		ClearFiltersOnOpen:  true,
+		ScrollToTopOnOpen:   true,
+		Density:             "compact",
+		SecretHandling:      "show",
+		Retention:           "7d",
+		MaxCount:            5000,
+		MaxStorageMB:        4096,
+		Shortcuts: map[string]shortcut.Value{
+			shortcut.GlobalOpenClipboard:  {Binding: "Alt+J", Enabled: true, Custom: true},
+			shortcut.GlobalOpenPreference: {Binding: "Alt+X", Enabled: true},
+		},
 	}
 	view.SetProp("values", values)
 	for _, field := range view.fields {

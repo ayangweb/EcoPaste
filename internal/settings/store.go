@@ -99,7 +99,7 @@ func (s *Store) Update(patch map[string]any) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
-	pruneAppOverrides(&merged)
+	pruneShortcutOverrides(&merged)
 	if err := validate(merged); err != nil {
 		return Settings{}, err
 	}
@@ -117,7 +117,7 @@ func (s *Store) Update(patch map[string]any) (Settings, error) {
 // Replace swaps the whole settings for next, validating and persisting
 // it. It is used by backup imports.
 func (s *Store) Replace(next Settings) error {
-	pruneAppOverrides(&next)
+	pruneShortcutOverrides(&next)
 	if err := validate(next); err != nil {
 		return err
 	}
@@ -247,24 +247,40 @@ func validate(s Settings) error {
 	if err := validateDecoded(s); err != nil {
 		return err
 	}
-	clipboard := normalizeShortcut(s.Shortcuts.OpenClipboard)
-	preference := normalizeShortcut(s.Shortcuts.OpenPreference)
-	if clipboard != "" && preference != "" && clipboard == preference {
-		return errors.New("global shortcuts must be unique")
+	for id := range s.Shortcuts.GlobalDisabled {
+		if _, ok := shortcut.GlobalActionByID(id); !ok {
+			return fmt.Errorf("shortcuts.globalDisabled.%s is unknown", id)
+		}
+	}
+	active := s.Shortcuts.ActiveGlobals()
+	for i := 0; i < len(active); i++ {
+		for j := i + 1; j < len(active); j++ {
+			if shortcut.Equal(active[i], active[j]) {
+				return errors.New("global shortcuts must be unique")
+			}
+		}
 	}
 	return validateAppShortcuts(s)
 }
 
-// pruneAppOverrides drops zero overrides and an empty map so resetting an
-// action leaves no trace in settings.json.
-func pruneAppOverrides(s *Settings) {
+// pruneShortcutOverrides drops zero in-app overrides, false global disabled
+// flags and empty maps so resetting leaves no trace in settings.json.
+func pruneShortcutOverrides(s *Settings) {
 	for id, override := range s.Shortcuts.App {
-		if override == (shortcut.AppOverride{}) {
+		if override == (shortcut.Override{}) {
 			delete(s.Shortcuts.App, id)
 		}
 	}
 	if len(s.Shortcuts.App) == 0 {
 		s.Shortcuts.App = nil
+	}
+	for id, disabled := range s.Shortcuts.GlobalDisabled {
+		if !disabled {
+			delete(s.Shortcuts.GlobalDisabled, id)
+		}
+	}
+	if len(s.Shortcuts.GlobalDisabled) == 0 {
+		s.Shortcuts.GlobalDisabled = nil
 	}
 }
 
@@ -273,11 +289,11 @@ func pruneAppOverrides(s *Settings) {
 // key combination.
 func validateAppShortcuts(s Settings) error {
 	for id, override := range s.Shortcuts.App {
-		action, ok := shortcut.AppActionByID(id)
-		if !ok {
+		action, ok := shortcut.ActionByID(id)
+		if !ok || action.Scope != shortcut.ScopeApp {
 			return fmt.Errorf("shortcuts.app.%s is unknown", id)
 		}
-		if err := shortcut.ValidateAppOverride(action, override); err != nil {
+		if err := shortcut.ValidateOverride(action, override); err != nil {
 			return fmt.Errorf("shortcuts.app.%s: %w", id, err)
 		}
 	}
@@ -285,13 +301,13 @@ func validateAppShortcuts(s Settings) error {
 	if id, conflict := shortcut.AppBindingConflict(s.Shortcuts.App, mac); conflict {
 		return fmt.Errorf("shortcuts.app.%s conflicts with another shortcut", id)
 	}
-	global := []string{s.Shortcuts.OpenClipboard, s.Shortcuts.OpenPreference}
+	global := s.Shortcuts.ActiveGlobals()
 	for id, binding := range shortcut.AppBindings(s.Shortcuts.App, mac) {
-		if binding == "" || id == "pasteNth" {
+		if binding == "" {
 			continue
 		}
 		for _, hotkey := range global {
-			if hotkey != "" && shortcut.Equal(binding, hotkey) {
+			if shortcut.ActionMatches(id, binding, hotkey) {
 				return fmt.Errorf("shortcuts.app.%s conflicts with a global shortcut", id)
 			}
 		}
@@ -404,15 +420,4 @@ func validateOneOf[T comparable](field string, value T, allowed ...T) error {
 		return nil
 	}
 	return fmt.Errorf("%s is invalid: %v", field, value)
-}
-
-func normalizeShortcut(value string) string {
-	parts := strings.Split(value, "+")
-	keys := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if part = strings.TrimSpace(part); part != "" {
-			keys = append(keys, strings.ToLower(part))
-		}
-	}
-	return strings.Join(keys, "+")
 }

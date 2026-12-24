@@ -9,7 +9,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
-func panelKeymapWith(overrides map[string]shortcut.AppOverride) panelKeymap {
+func panelKeymapWith(overrides map[string]shortcut.Override) panelKeymap {
 	return newPanelKeymap(shortcut.AppBindings(overrides, true))
 }
 
@@ -42,7 +42,7 @@ func TestKeymapDefaultBindingsMatchKeyPresses(t *testing.T) {
 }
 
 func TestKeymapCustomBindingReplacesDefault(t *testing.T) {
-	km := panelKeymapWith(map[string]shortcut.AppOverride{
+	km := panelKeymapWith(map[string]shortcut.Override{
 		"copy": {Binding: "Command+Shift+C"},
 	})
 	text := presentation.HistoryRow{ID: "a", Kind: "text"}
@@ -60,7 +60,7 @@ func TestKeymapCustomBindingReplacesDefault(t *testing.T) {
 }
 
 func TestKeymapDisabledActionsStopResponding(t *testing.T) {
-	km := panelKeymapWith(map[string]shortcut.AppOverride{
+	km := panelKeymapWith(map[string]shortcut.Override{
 		"activate": {Disabled: true},
 		"preview":  {Disabled: true},
 		"delete":   {Disabled: true},
@@ -96,7 +96,7 @@ func TestKeymapDisabledActionsStopResponding(t *testing.T) {
 }
 
 func TestKeymapCustomPasteAndPasteNthFamily(t *testing.T) {
-	km := panelKeymapWith(map[string]shortcut.AppOverride{"paste": {Binding: "Command+E"}})
+	km := panelKeymapWith(map[string]shortcut.Override{"paste": {Binding: "Command+E"}})
 	text := presentation.HistoryRow{Kind: "text"}
 	if action, handled := historyKeyActionWith(km, keyE, commandModifier, text); !handled || action != "activate" {
 		t.Fatalf("custom paste = %q, %v", action, handled)
@@ -130,7 +130,7 @@ func TestKeymapOpenAndCopyPlainRowRules(t *testing.T) {
 }
 
 func TestContextMenuAcceleratorHonorsKeymap(t *testing.T) {
-	km := panelKeymapWith(map[string]shortcut.AppOverride{
+	km := panelKeymapWith(map[string]shortcut.Override{
 		"copy":     {Binding: "Command+Shift+C"},
 		"favorite": {Disabled: true},
 	})
@@ -147,7 +147,7 @@ func TestContextMenuAcceleratorHonorsKeymap(t *testing.T) {
 }
 
 func TestShortcutHelpReflectsKeymap(t *testing.T) {
-	km := panelKeymapWith(map[string]shortcut.AppOverride{
+	km := panelKeymapWith(map[string]shortcut.Override{
 		"copy":   {Binding: "Command+Shift+C"},
 		"delete": {Disabled: true},
 	})

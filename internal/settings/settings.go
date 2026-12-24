@@ -39,9 +39,13 @@ const (
 type Shortcuts struct {
 	OpenClipboard  string `json:"openClipboard"`
 	OpenPreference string `json:"openPreference"`
+	// GlobalDisabled turns an individual global shortcut off while keeping its
+	// stored binding. An empty stored binding is also treated as disabled for
+	// settings written before the switch existed.
+	GlobalDisabled map[string]bool `json:"globalDisabled,omitempty"`
 	// App holds per-action adjustments for in-app panel shortcuts. Missing
 	// actions keep their default binding.
-	App map[string]shortcut.AppOverride `json:"app,omitempty"`
+	App map[string]shortcut.Override `json:"app,omitempty"`
 }
 
 type Clipboard struct {
@@ -201,7 +205,10 @@ func Default() Settings {
 	return Settings{
 		General:    General{TrayIcon: true},
 		Appearance: Appearance{Theme: ThemeAuto, Language: LanguageAuto},
-		Shortcuts:  Shortcuts{OpenClipboard: "Alt+C", OpenPreference: "Alt+X"},
+		Shortcuts: Shortcuts{
+			OpenClipboard:  shortcut.GlobalDefault(shortcut.GlobalOpenClipboard),
+			OpenPreference: shortcut.GlobalDefault(shortcut.GlobalOpenPreference),
+		},
 		Clipboard: Clipboard{
 			Capture: Capture{},
 			Content: Content{

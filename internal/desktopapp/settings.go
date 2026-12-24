@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -39,8 +40,6 @@ var settingPaths = map[string][]string{
 	"window.scrollToTopOnOpen":    {"clipboard", "window", "scrollToTopOnOpen"},
 	"window.compactCategories":    {"clipboard", "window", "compactCategories"},
 	"sensitive.handling":          {"clipboard", "sensitive", "handling"},
-	"shortcuts.openClipboard":     {"shortcuts", "openClipboard"},
-	"shortcuts.openPreference":    {"shortcuts", "openPreference"},
 }
 
 const (
@@ -71,6 +70,7 @@ type desktopSettings struct {
 	backup                settingsBackup
 	settingsScope         *core.Scope
 	resizeSettings        func(*core.Scope, float64)
+	shortcutMu            sync.Mutex
 }
 
 func (s *desktopSettings) SetSettingsScope(scope *core.Scope) {
@@ -188,8 +188,11 @@ func (s *desktopSettings) Apply(path string, value any) error {
 		defer cancel()
 		return s.sounds.Apply(ctx, sound.Event(event), command, value)
 	}
-	if id, ok := shortcut.AppActionIDFromPath(path); ok {
-		return s.applyAppShortcut(id, value)
+	if action, op, ok := shortcut.ParsePath(path); ok {
+		if action.Scope == shortcut.ScopeGlobal {
+			return s.applyGlobalShortcut(action.ID, op, value)
+		}
+		return s.applyAppShortcut(action.ID, op, value)
 	}
 	keys, ok := settingPaths[path]
 	if !ok {
@@ -198,20 +201,6 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	value, err := normalizeSettingValue(path, value)
 	if err != nil {
 		return err
-	}
-	shortcutKey := ""
-	if path == "shortcuts.openClipboard" {
-		shortcutKey = "openClipboard"
-	}
-	if path == "shortcuts.openPreference" {
-		shortcutKey = "openPreference"
-	}
-	var previousShortcuts settings.Shortcuts
-	if shortcutKey != "" {
-		previousShortcuts = s.store.Snapshot().Shortcuts
-		if combo, _ := value.(string); combo != "" && shortcutTakenByApp(previousShortcuts.App, combo) {
-			return i18n.Error(i18n.ShortcutInUse)
-		}
 	}
 	patch := map[string]any{}
 	node := patch
@@ -245,26 +234,55 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	if path == "general.trayIcon" && s.onTrayIcon != nil {
 		s.onTrayIcon(s.store.Snapshot().General.TrayIcon)
 	}
-	if shortcutKey != "" && s.onShortcuts != nil {
-		if err := s.onShortcuts(s.store.Snapshot().Shortcuts, shortcutKey); err != nil {
+	s.notifyChanged()
+	return nil
+}
+
+// applyGlobalShortcut persists one global shortcut change and asks the shell
+// to rebind. Binding edits, the enable switch and reset share one rollback
+// path so settings.json and registered hotkeys never drift apart.
+func (s *desktopSettings) applyGlobalShortcut(id string, op shortcut.Operation, value any) error {
+	s.shortcutMu.Lock()
+	defer s.shortcutMu.Unlock()
+	action, ok := shortcut.GlobalActionByID(id)
+	if !ok {
+		return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), shortcut.ActionPath(id))
+	}
+	snapshot := s.store.Snapshot().Shortcuts
+	previousStored := snapshot.GlobalStored(id)
+	previousOff := snapshot.GlobalDisabled[id]
+	stored, off, err := shortcut.NextGlobal(action, previousStored, previousOff, op, value,
+		snapshot.OtherActiveGlobals(id), snapshot.App, false)
+	if err != nil {
+		return err
+	}
+	patch := map[string]any{
+		"shortcuts": map[string]any{
+			id:               stored,
+			"globalDisabled": map[string]any{id: off},
+		},
+	}
+	if _, err := s.store.Update(patch); err != nil {
+		return fmt.Errorf(i18n.T(i18n.ShortcutSave), err)
+	}
+	if s.onShortcuts != nil {
+		if err := s.onShortcuts(s.store.Snapshot().Shortcuts, id); err != nil {
 			latest := s.store.Snapshot().Shortcuts
-			current := latest.OpenClipboard
-			previous := previousShortcuts.OpenClipboard
-			if shortcutKey == "openPreference" {
-				current = latest.OpenPreference
-				previous = previousShortcuts.OpenPreference
-			}
-			combo, _ := value.(string)
 			// A backup or another settings window may have replaced this value
 			// while the platform answered; its newer choice owns the binding.
-			if current != combo {
+			if latest.GlobalStored(id) != stored || latest.GlobalDisabled[id] != off {
 				return err
 			}
-			restore := map[string]any{"shortcuts": map[string]any{shortcutKey: previous}}
+			restore := map[string]any{
+				"shortcuts": map[string]any{
+					id:               previousStored,
+					"globalDisabled": map[string]any{id: previousOff},
+				},
+			}
 			if _, rollbackErr := s.store.Update(restore); rollbackErr != nil {
 				return fmt.Errorf(i18n.T(i18n.ShortcutRestore), err, rollbackErr)
 			}
-			if rollbackErr := s.onShortcuts(s.store.Snapshot().Shortcuts, shortcutKey); rollbackErr != nil {
+			if rollbackErr := s.onShortcuts(s.store.Snapshot().Shortcuts, id); rollbackErr != nil {
 				return fmt.Errorf(i18n.T(i18n.ShortcutRestoreRegister), err, rollbackErr)
 			}
 			return err
@@ -274,13 +292,18 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	return nil
 }
 
-// applyAppShortcut persists one in-app shortcut change. Customizable actions
-// receive the recorded combo ("" clears it); fixed actions receive an enabled
-// flag. The panel picks the result up through the history reload signal.
-func (s *desktopSettings) applyAppShortcut(id string, value any) error {
+// applyAppShortcut persists one in-app shortcut change. Binding edits, the
+// enable switch and reset all resolve through shortcut.NextOverride. The panel
+// picks the result up through the history reload signal.
+func (s *desktopSettings) applyAppShortcut(id string, op shortcut.Operation, value any) error {
+	s.shortcutMu.Lock()
+	defer s.shortcutMu.Unlock()
+	action, ok := shortcut.ActionByID(id)
+	if !ok || action.Scope != shortcut.ScopeApp {
+		return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), shortcut.ActionPath(id))
+	}
 	snapshot := s.store.Snapshot().Shortcuts
-	override, keep, err := shortcut.NextAppOverride(snapshot.App,
-		[]string{snapshot.OpenClipboard, snapshot.OpenPreference}, id, value, false)
+	override, keep, err := shortcut.NextOverride(snapshot.App, snapshot.ActiveGlobals(), id, op, value, false)
 	if err != nil {
 		return err
 	}
@@ -291,7 +314,7 @@ func (s *desktopSettings) applyAppShortcut(id string, value any) error {
 	if _, err := s.store.Update(map[string]any{
 		"shortcuts": map[string]any{"app": map[string]any{id: entry}},
 	}); err != nil {
-		return err
+		return fmt.Errorf(i18n.T(i18n.ShortcutSave), err)
 	}
 	s.notifyChanged()
 	return nil
@@ -303,17 +326,6 @@ func panelShortcutBindings(store *settings.Store) func() map[string]string {
 	return func() map[string]string {
 		return shortcut.AppBindings(store.Snapshot().Shortcuts.App, false)
 	}
-}
-
-// shortcutTakenByApp reports whether an enabled in-app action already uses
-// combo, so a global shortcut cannot shadow it.
-func shortcutTakenByApp(overrides map[string]shortcut.AppOverride, combo string) bool {
-	for id, binding := range shortcut.AppBindings(overrides, false) {
-		if shortcut.ActionMatches(id, binding, combo) {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *desktopSettings) notifyChanged() {
@@ -374,32 +386,30 @@ func parseSettingUint(value any) (uint32, error) {
 func settingsValues(snapshot settings.Settings, dataDir string) presentation.SettingsValues {
 	cfg := snapshot.Clipboard
 	return presentation.SettingsValues{
-		TrayIcon:               snapshot.General.TrayIcon,
-		AutoStart:              snapshot.General.AutoStart,
-		Theme:                  string(snapshot.Appearance.Theme),
-		Language:               string(snapshot.Appearance.Language),
-		DataDir:                dataDir,
-		CopyThenHideWindow:     cfg.Content.CopyThenHideWindow,
-		CopySound:              soundSettingsValues(cfg.Sounds.Copy),
-		PasteSound:             soundSettingsValues(cfg.Sounds.Paste),
-		ShowOriginalPreview:    cfg.Content.ShowOriginalPreview,
-		AutoFavorite:           cfg.Content.AutoFavorite,
-		AutoPaste:              string(cfg.Content.AutoPaste),
-		ConfirmDelete:          cfg.Content.ConfirmDelete,
-		Sort:                   string(cfg.Content.Sort),
-		WindowPosition:         string(cfg.Window.Position),
-		ClearFiltersOnOpen:     cfg.Window.ClearFiltersOnOpen,
-		ScrollToTopOnOpen:      cfg.Window.ScrollToTopOnOpen,
-		CompactCategories:      cfg.Window.CompactCategories,
-		Density:                string(cfg.Display.Density),
-		SecretHandling:         string(cfg.Sensitive.Handling),
-		Retention:              settings.FormatRetention(cfg.History.Retention),
-		MaxCount:               cfg.History.MaxCount,
-		MaxStorageMB:           cfg.History.MaxStorageMB,
-		MaxTextMB:              cfg.Capture.MaxTextMB,
-		MaxImageMB:             cfg.Capture.MaxImageMB,
-		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
-		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
-		AppShortcuts:           presentation.AppShortcutValues(snapshot.Shortcuts.App, false),
+		TrayIcon:            snapshot.General.TrayIcon,
+		AutoStart:           snapshot.General.AutoStart,
+		Theme:               string(snapshot.Appearance.Theme),
+		Language:            string(snapshot.Appearance.Language),
+		DataDir:             dataDir,
+		CopyThenHideWindow:  cfg.Content.CopyThenHideWindow,
+		CopySound:           soundSettingsValues(cfg.Sounds.Copy),
+		PasteSound:          soundSettingsValues(cfg.Sounds.Paste),
+		ShowOriginalPreview: cfg.Content.ShowOriginalPreview,
+		AutoFavorite:        cfg.Content.AutoFavorite,
+		AutoPaste:           string(cfg.Content.AutoPaste),
+		ConfirmDelete:       cfg.Content.ConfirmDelete,
+		Sort:                string(cfg.Content.Sort),
+		WindowPosition:      string(cfg.Window.Position),
+		ClearFiltersOnOpen:  cfg.Window.ClearFiltersOnOpen,
+		ScrollToTopOnOpen:   cfg.Window.ScrollToTopOnOpen,
+		CompactCategories:   cfg.Window.CompactCategories,
+		Density:             string(cfg.Display.Density),
+		SecretHandling:      string(cfg.Sensitive.Handling),
+		Retention:           settings.FormatRetention(cfg.History.Retention),
+		MaxCount:            cfg.History.MaxCount,
+		MaxStorageMB:        cfg.History.MaxStorageMB,
+		MaxTextMB:           cfg.Capture.MaxTextMB,
+		MaxImageMB:          cfg.Capture.MaxImageMB,
+		Shortcuts:           snapshot.Shortcuts.ShortcutValues(false),
 	}
 }

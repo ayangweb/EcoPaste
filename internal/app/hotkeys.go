@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -51,12 +52,12 @@ func newHotKeySet(app *core.Scope, store *settings.Store) *hotKeySet {
 }
 
 func (k *hotKeySet) applyStored() {
-	k.openClipboard, k.openPreference = panelHotKey, "alt+x"
+	k.openClipboard = strings.ToLower(shortcut.GlobalDefault(shortcut.GlobalOpenClipboard))
+	k.openPreference = strings.ToLower(shortcut.GlobalDefault(shortcut.GlobalOpenPreference))
 	if k.store != nil {
 		snapshot := k.store.Snapshot()
-		// An empty setting disables the binding rather than restoring a default.
-		k.openClipboard = strings.ToLower(snapshot.Shortcuts.OpenClipboard)
-		k.openPreference = strings.ToLower(snapshot.Shortcuts.OpenPreference)
+		k.openClipboard = strings.ToLower(snapshot.Shortcuts.EffectiveGlobal(shortcut.GlobalOpenClipboard))
+		k.openPreference = strings.ToLower(snapshot.Shortcuts.EffectiveGlobal(shortcut.GlobalOpenPreference))
 	}
 	if custom := os.Getenv("ECOPASTE_HOTKEY"); custom != "" {
 		k.openClipboard = strings.ToLower(custom)

@@ -163,7 +163,7 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 	items := []desktop.MenuItem{
 		{
 			Label:    i18n.T(i18n.TrayOpenClipboard),
-			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenClipboard),
+			Shortcut: shortcut.NSGoKey(s.shortcuts.EffectiveGlobal(shortcut.GlobalOpenClipboard)),
 			OnSelect: s.openClipboardFromMenu,
 		},
 	}
@@ -177,7 +177,7 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 	return append(items,
 		desktop.MenuItem{
 			Label:    i18n.T(i18n.TraySettings),
-			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenPreference),
+			Shortcut: shortcut.NSGoKey(s.shortcuts.EffectiveGlobal(shortcut.GlobalOpenPreference)),
 			OnSelect: func() {
 				if s.navigate != nil {
 					s.navigate(desktopui.PageSettings)
@@ -242,16 +242,17 @@ func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
 }
 
 func shellHotKeyLabel(bindings settings.Shortcuts, changed string) string {
-	switch changed {
-	case "openClipboard":
-		return bindings.OpenClipboard
-	case "openPreference":
-		return bindings.OpenPreference
+	if changed != "" {
+		if label := bindings.EffectiveGlobal(changed); label != "" {
+			return label
+		}
 	}
-	if bindings.OpenClipboard != "" {
-		return bindings.OpenClipboard
+	for _, action := range shortcut.GlobalActions() {
+		if label := bindings.EffectiveGlobal(action.ID); label != "" {
+			return label
+		}
 	}
-	return bindings.OpenPreference
+	return ""
 }
 
 // hotKeyTimeout bounds how long shortcut registration may stay pending before
@@ -324,8 +325,8 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 			handle := desktop.RegisterHotKey(owner, shortcut.NSGoKey(key), actions[id])
 			registered = append(registered, shellHotKey{id: id, key: key, handle: handle})
 		}
-		add("openClipboard", bindings.OpenClipboard)
-		add("openPreference", bindings.OpenPreference)
+		add(shortcut.GlobalOpenClipboard, bindings.EffectiveGlobal(shortcut.GlobalOpenClipboard))
+		add(shortcut.GlobalOpenPreference, bindings.EffectiveGlobal(shortcut.GlobalOpenPreference))
 		finished := false
 		var stopEffect func()
 		var stopTimer func() bool

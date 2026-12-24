@@ -9,65 +9,33 @@ import (
 
 // SettingsValues is the view state of the settings window.
 type SettingsValues struct {
-	TrayIcon               bool
-	AutoStart              bool
-	Theme                  string
-	Language               string
-	DataDir                string
-	CanRestoreDataDir      bool
-	CopyThenHideWindow     bool
-	CopySound              SoundSettings
-	PasteSound             SoundSettings
-	ShowOriginalPreview    bool
-	AutoFavorite           bool
-	AutoPaste              string
-	ConfirmDelete          bool
-	Sort                   string
-	WindowPosition         string
-	ClearFiltersOnOpen     bool
-	ScrollToTopOnOpen      bool
-	CompactCategories      bool
-	Density                string
-	SecretHandling         string
-	Retention              string
-	MaxCount               uint32
-	MaxStorageMB           uint32
-	MaxTextMB              uint32
-	MaxImageMB             uint32
-	Apps                   []SettingsApp
-	OpenClipboardShortcut  string
-	OpenPreferenceShortcut string
-	AppShortcuts           map[string]AppShortcutValue
-}
-
-// AppShortcutValue is the resolved state of one in-app shortcut. Binding is
-// the effective stored shortcut, empty when the action is off; Default is the
-// platform default; Custom reports a binding that differs from that default.
-type AppShortcutValue struct {
-	Binding string
-	Default string
-	Enabled bool
-	Custom  bool
-}
-
-// AppShortcutValues resolves the stored overrides into the view state of the
-// settings window.
-func AppShortcutValues(overrides map[string]shortcut.AppOverride, mac bool) map[string]AppShortcutValue {
-	resolved := shortcut.AppBindings(overrides, mac)
-	values := make(map[string]AppShortcutValue, len(resolved))
-	for _, action := range shortcut.AppActions() {
-		def := shortcut.DefaultBinding(action, mac)
-		binding := resolved[action.ID]
-		override := overrides[action.ID]
-		custom := action.Customizable && strings.TrimSpace(override.Binding) != "" && !shortcut.Equal(binding, def)
-		values[action.ID] = AppShortcutValue{
-			Binding: binding,
-			Default: def,
-			Enabled: binding != "",
-			Custom:  custom,
-		}
-	}
-	return values
+	TrayIcon            bool
+	AutoStart           bool
+	Theme               string
+	Language            string
+	DataDir             string
+	CanRestoreDataDir   bool
+	CopyThenHideWindow  bool
+	CopySound           SoundSettings
+	PasteSound          SoundSettings
+	ShowOriginalPreview bool
+	AutoFavorite        bool
+	AutoPaste           string
+	ConfirmDelete       bool
+	Sort                string
+	WindowPosition      string
+	ClearFiltersOnOpen  bool
+	ScrollToTopOnOpen   bool
+	CompactCategories   bool
+	Density             string
+	SecretHandling      string
+	Retention           string
+	MaxCount            uint32
+	MaxStorageMB        uint32
+	MaxTextMB           uint32
+	MaxImageMB          uint32
+	Apps                []SettingsApp
+	Shortcuts           map[string]shortcut.Value
 }
 
 // SoundSettings keeps an imported choice available while a preset is selected.

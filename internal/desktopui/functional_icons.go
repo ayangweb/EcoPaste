@@ -44,6 +44,7 @@ var (
 	// equivalents, so they use matching Tabler glyphs.
 	iconCircleX functionalIcon = tabler.CircleX
 	iconDots    functionalIcon = tabler.Dots
+	iconReset   functionalIcon = tabler.RotateClockwise
 )
 
 const (

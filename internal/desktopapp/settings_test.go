@@ -9,6 +9,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 )
 
@@ -89,29 +90,93 @@ func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
 	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Control+Shift+K" {
 		t.Fatalf("stored openClipboard = %q, want Control+Shift+K", got)
 	}
-	if got := config.Load().OpenClipboardShortcut; got != "Control+Shift+K" {
-		t.Fatalf("Load openClipboard = %q", got)
+	if got := config.Load().Shortcuts[shortcut.GlobalOpenClipboard]; got.Binding != "Control+Shift+K" || !got.Enabled || !got.Custom {
+		t.Fatalf("Load openClipboard = %+v", got)
 	}
 	if len(notified) != 1 || notified[0].OpenClipboard != "Control+Shift+K" {
 		t.Fatalf("shortcut notifications = %+v", notified)
 	}
-	if err := config.Apply("shortcuts.openPreference", ""); err != nil {
+	if err := config.Apply("shortcuts.openPreference.enabled", false); err != nil {
 		t.Fatal(err)
 	}
-	if got := store.Snapshot().Shortcuts.OpenPreference; got != "" {
-		t.Fatalf("stored openPreference = %q, want empty", got)
+	if got := store.Snapshot().Shortcuts.OpenPreference; got != "Alt+X" {
+		t.Fatalf("disabling discarded openPreference = %q", got)
 	}
-	if len(notified) != 2 || notified[1].OpenPreference != "" {
-		t.Fatalf("shortcut notifications after clear = %+v", notified)
+	if got := config.Load().Shortcuts[shortcut.GlobalOpenPreference]; got.Binding != "Alt+X" || got.Enabled || got.Custom {
+		t.Fatalf("Load disabled openPreference = %+v", got)
+	}
+	if len(notified) != 2 || notified[1].EffectiveGlobal("openPreference") != "" {
+		t.Fatalf("shortcut notifications after disable = %+v", notified)
+	}
+	if err := config.Apply("shortcuts.openPreference.enabled", true); err != nil {
+		t.Fatal(err)
 	}
 	if err := config.Apply("shortcuts.openPreference", "Control+Shift+K"); err == nil {
 		t.Fatal("duplicate shortcut was accepted")
 	}
-	if len(notified) != 2 {
+	if len(notified) != 3 {
 		t.Fatalf("failed shortcut update notified listeners: %+v", notified)
 	}
-	if changes != 2 {
-		t.Fatalf("change notifications = %d, want 2", changes)
+	if changes != 3 {
+		t.Fatalf("change notifications = %d, want 3", changes)
+	}
+}
+
+func TestDesktopSettingsAppliesInAppShortcutOperations(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := &desktopSettings{store: store}
+	changes := 0
+	config.onChanged = func() { changes++ }
+	if err := config.Apply("shortcuts.app.copy", "Control+Shift+Y"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.App["copy"]; got.Binding != "Control+Shift+Y" || got.Disabled {
+		t.Fatalf("stored copy override = %+v", got)
+	}
+	if got := config.Load().Shortcuts["copy"]; got.Binding != "Control+Shift+Y" || !got.Enabled || !got.Custom {
+		t.Fatalf("Load copy = %+v", got)
+	}
+	if err := config.Apply("shortcuts.app.copy.enabled", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.App["copy"]; got.Binding != "Control+Shift+Y" || !got.Disabled {
+		t.Fatalf("disabled copy override = %+v", got)
+	}
+	if got := config.Load().Shortcuts["copy"]; got.Binding != "Control+Shift+Y" || got.Enabled || !got.Custom {
+		t.Fatalf("Load disabled copy = %+v", got)
+	}
+	if err := config.Apply("shortcuts.app.copy.reset", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := store.Snapshot().Shortcuts.App["copy"]; ok {
+		t.Fatal("copy reset left an override")
+	}
+	if got := config.Load().Shortcuts["copy"]; got.Binding != "Control+C" || !got.Enabled || got.Custom {
+		t.Fatalf("Load reset copy = %+v", got)
+	}
+	if err := config.Apply("shortcuts.app.copy", "Alt+C"); err == nil {
+		t.Fatal("in-app shortcut shadowing a global one was accepted")
+	}
+	if err := config.Apply("shortcuts.app.activate", "Control+E"); err == nil {
+		t.Fatal("binding edit on a fixed action was accepted")
+	}
+	if err := config.Apply("shortcuts.app.activate.enabled", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.App["activate"]; !got.Disabled || got.Binding != "" {
+		t.Fatalf("disabled activate override = %+v", got)
+	}
+	if err := config.Apply("shortcuts.app.activate.reset", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := store.Snapshot().Shortcuts.App["activate"]; ok {
+		t.Fatal("activate reset left an override")
+	}
+	if changes != 5 {
+		t.Fatalf("change notifications = %d, want 5", changes)
 	}
 }
 

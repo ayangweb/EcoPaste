@@ -220,16 +220,14 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 }
 
 // isShortcutPath reports an edit recorded by a shortcut recorder. Only string
-// values come from recorders; the fixed in-app actions use plain switches.
+// values on a customizable action's binding path are recorded edits; switches
+// and resets refresh from settings instead.
 func isShortcutPath(change presentation.SettingsChange) bool {
 	if _, ok := change.Value.(string); !ok {
 		return false
 	}
-	if change.Path == "shortcuts.openClipboard" || change.Path == "shortcuts.openPreference" {
-		return true
-	}
-	_, ok := shortcut.AppActionIDFromPath(change.Path)
-	return ok
+	action, op, ok := shortcut.ParsePath(change.Path)
+	return ok && op == shortcut.OpBinding && action.Customizable
 }
 
 // writeDiagnostics writes the report to the system pasteboard; tests replace

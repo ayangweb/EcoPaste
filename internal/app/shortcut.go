@@ -1,68 +1,63 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
-	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
 // normalizeShortcut validates one recorded shortcut and returns it in the
-// stored form. An empty value disables the binding.
+// stored form. An empty value resets the action to its default.
 func normalizeShortcut(value string) (string, error) {
 	return shortcut.NormalizeBinding(value)
 }
 
-// applyShortcut persists one global shortcut and asks the app to rebind.
-func (m *settingsModel) applyShortcut(path string, value any) error {
+// applyGlobalShortcut persists one global shortcut change and asks the app to
+// rebind. Binding edits, the enable switch and reset share the same rollback
+// path so the stored value and the registered hotkeys never drift apart.
+func (m *settingsModel) applyGlobalShortcut(id string, op shortcut.Operation, value any) error {
 	m.shortcutMu.Lock()
 	defer m.shortcutMu.Unlock()
-	text, _ := value.(string)
-	combo, err := normalizeShortcut(text)
+	action, ok := shortcut.ActionByID(id)
+	if !ok || action.Scope != shortcut.ScopeGlobal {
+		return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), shortcut.ActionPath(id))
+	}
+	snapshot := m.store.Snapshot().Shortcuts
+	previousStored := snapshot.GlobalStored(id)
+	previousOff := snapshot.GlobalDisabled[id]
+	stored, off, err := shortcut.NextGlobal(action, previousStored, previousOff, op, value,
+		snapshot.OtherActiveGlobals(id), snapshot.App, true)
 	if err != nil {
 		return err
 	}
-	key := "openClipboard"
-	if path == "shortcuts.openPreference" {
-		key = "openPreference"
+	patch := map[string]any{
+		"shortcuts": map[string]any{
+			id:               stored,
+			"globalDisabled": map[string]any{id: off},
+		},
 	}
-	snapshot := m.store.Snapshot().Shortcuts
-	other := snapshot.OpenPreference
-	previous := snapshot.OpenClipboard
-	if key == "openPreference" {
-		other = snapshot.OpenClipboard
-		previous = snapshot.OpenPreference
-	}
-	if combo != "" && shortcut.Same(combo, other) {
-		return errors.New(i18n.T(i18n.ShortcutInUse))
-	}
-	if combo != "" && appShortcutUses(snapshot.App, combo) {
-		return errors.New(i18n.T(i18n.ShortcutInUse))
-	}
-	if _, err := m.store.Update(map[string]any{
-		"shortcuts": map[string]any{key: combo},
-	}); err != nil {
+	if _, err := m.store.Update(patch); err != nil {
 		return fmt.Errorf(i18n.T(i18n.ShortcutSave), err)
 	}
 	if m.onShortcutsChanged != nil {
-		if err := m.onShortcutsChanged(key); err != nil {
+		if err := m.onShortcutsChanged(id); err != nil {
 			latest := m.store.Snapshot().Shortcuts
-			current := latest.OpenClipboard
-			if key == "openPreference" {
-				current = latest.OpenPreference
-			}
 			// A backup or another settings window may have replaced this value
 			// while the platform answered; its newer choice owns the binding.
-			if current != combo {
+			if latest.GlobalStored(id) != stored || latest.GlobalDisabled[id] != off {
 				return err
 			}
-			restore := map[string]any{"shortcuts": map[string]any{key: previous}}
+			restore := map[string]any{
+				"shortcuts": map[string]any{
+					id:               previousStored,
+					"globalDisabled": map[string]any{id: previousOff},
+				},
+			}
 			if _, rollbackErr := m.store.Update(restore); rollbackErr != nil {
 				return fmt.Errorf(i18n.T(i18n.ShortcutRestore), err, rollbackErr)
 			}
-			if rollbackErr := m.onShortcutsChanged(key); rollbackErr != nil {
+			if rollbackErr := m.onShortcutsChanged(id); rollbackErr != nil {
 				return fmt.Errorf(i18n.T(i18n.ShortcutRestoreRegister), err, rollbackErr)
 			}
 			return err
@@ -71,19 +66,18 @@ func (m *settingsModel) applyShortcut(path string, value any) error {
 	return nil
 }
 
-// applyAppShortcut persists one in-app shortcut change. Customizable actions
-// receive the recorded combo ("" clears it); fixed actions receive an enabled
-// flag. The panel picks the result up through the history reload signal.
-func (m *settingsModel) applyAppShortcut(path string, value any) error {
+// applyAppShortcut persists one in-app shortcut change. Binding edits, the
+// enable switch and reset all resolve through shortcut.NextOverride. The
+// panel picks the result up through the history reload signal.
+func (m *settingsModel) applyAppShortcut(id string, op shortcut.Operation, value any) error {
 	m.shortcutMu.Lock()
 	defer m.shortcutMu.Unlock()
-	id, ok := shortcut.AppActionIDFromPath(path)
-	if !ok {
-		return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), path)
+	action, ok := shortcut.ActionByID(id)
+	if !ok || action.Scope != shortcut.ScopeApp {
+		return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), shortcut.ActionPath(id))
 	}
 	snapshot := m.store.Snapshot().Shortcuts
-	override, keep, err := shortcut.NextAppOverride(snapshot.App,
-		[]string{snapshot.OpenClipboard, snapshot.OpenPreference}, id, value, true)
+	override, keep, err := shortcut.NextOverride(snapshot.App, snapshot.ActiveGlobals(), id, op, value, true)
 	if err != nil {
 		return err
 	}
@@ -98,25 +92,4 @@ func (m *settingsModel) applyAppShortcut(path string, value any) error {
 	}
 	m.notifyChanged()
 	return nil
-}
-
-// appShortcutTaken reports whether combo collides with another enabled
-// in-app action or with a global shortcut.
-func appShortcutTaken(snapshot settings.Shortcuts, next map[string]shortcut.AppOverride, combo string) bool {
-	if shortcut.Equal(combo, snapshot.OpenClipboard) || shortcut.Equal(combo, snapshot.OpenPreference) {
-		return true
-	}
-	_, conflict := shortcut.AppBindingConflict(next, true)
-	return conflict
-}
-
-// appShortcutUses reports whether any enabled in-app action already uses
-// combo; a global shortcut must not shadow it.
-func appShortcutUses(overrides map[string]shortcut.AppOverride, combo string) bool {
-	for id, binding := range shortcut.AppBindings(overrides, true) {
-		if shortcut.ActionMatches(id, binding, combo) {
-			return true
-		}
-	}
-	return false
 }

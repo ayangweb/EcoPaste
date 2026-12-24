@@ -11,6 +11,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
 // registerPlatformHotKeys registers Wayland shortcuts through EcoPaste's own
@@ -35,8 +36,8 @@ func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed str
 		}
 		shortcuts = append(shortcuts, binding)
 	}
-	add("openClipboard", bindings.OpenClipboard, i18n.T(i18n.SettingsOpenClipboard))
-	add("openPreference", bindings.OpenPreference, i18n.T(i18n.SettingsOpenPreference))
+	add(shortcut.GlobalOpenClipboard, bindings.EffectiveGlobal(shortcut.GlobalOpenClipboard), i18n.T(i18n.SettingsOpenClipboard))
+	add(shortcut.GlobalOpenPreference, bindings.EffectiveGlobal(shortcut.GlobalOpenPreference), i18n.T(i18n.SettingsOpenPreference))
 	if len(shortcuts) == 0 {
 		if done != nil {
 			done(nil)

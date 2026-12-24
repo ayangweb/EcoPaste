@@ -13,12 +13,6 @@ import (
 // than by writing a value into settings.json.
 var settingsCommands = map[string]func(*settingsModel, any) error{
 	presentation.SourceAppModePath: (*settingsModel).applySourceAppMode,
-	"shortcuts.openClipboard": func(m *settingsModel, value any) error {
-		return m.applyShortcut("shortcuts.openClipboard", value)
-	},
-	"shortcuts.openPreference": func(m *settingsModel, value any) error {
-		return m.applyShortcut("shortcuts.openPreference", value)
-	},
 	"backup.export": func(m *settingsModel, _ any) error {
 		if m.exportBackup == nil {
 			return i18n.Error(i18n.ErrorBackupUnavailable)
@@ -144,8 +138,11 @@ func (m *settingsModel) Apply(path string, value any) error {
 	if command, ok := settingsCommands[path]; ok {
 		return command(m, value)
 	}
-	if _, ok := shortcut.AppActionIDFromPath(path); ok {
-		return m.applyAppShortcut(path, value)
+	if action, op, ok := shortcut.ParsePath(path); ok {
+		if action.Scope == shortcut.ScopeGlobal {
+			return m.applyGlobalShortcut(action.ID, op, value)
+		}
+		return m.applyAppShortcut(action.ID, op, value)
 	}
 	return m.applySettingPath(path, value)
 }

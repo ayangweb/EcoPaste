@@ -580,10 +580,8 @@
       "forever": "永久"
     },
     "shortcuts": {
-      "clear": "清除快捷键",
-      "clearHelp": "清除已录入的快捷键",
       "fieldA11y": "%s快捷键",
-      "help": "按下快捷键录制，按 Delete 清除，按 Esc 取消",
+      "help": "按下快捷键录制，按 Esc 取消",
       "idle": "点按录制快捷键",
       "openClipboard": "打开剪贴板",
       "openPreference": "打开设置",
@@ -593,7 +591,7 @@
       "global": "全局快捷键",
       "globalDetail": "在任意应用中都能触发",
       "app": "应用内快捷键",
-      "appDetail": "仅在剪贴板面板打开并处于活动状态时生效",
+      "appDetail": "仅在 EcoPaste 窗口处于活动状态时生效",
       "disabled": "已停用",
       "actions": {
         "activate": "回车确认",
@@ -601,7 +599,9 @@
         "delete": "删除所选条目",
         "paste": "粘贴所选条目",
         "help": "显示快捷键帮助"
-      }
+      },
+      "reset": "恢复默认",
+      "resetHelp": "恢复默认快捷键并启用"
     },
     "sort": {
       "created": "创建时间",

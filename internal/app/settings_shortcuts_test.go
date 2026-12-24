@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
 func TestNormalizeShortcut(t *testing.T) {
@@ -26,7 +27,7 @@ func TestNormalizeShortcut(t *testing.T) {
 	}
 }
 
-func TestSettingsModelAppliesShortcutAndRejectsDuplicate(t *testing.T) {
+func TestSettingsModelAppliesGlobalShortcutLifecycle(t *testing.T) {
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {
 		t.Fatal(err)
@@ -46,11 +47,47 @@ func TestSettingsModelAppliesShortcutAndRejectsDuplicate(t *testing.T) {
 	if err := model.Apply("shortcuts.openPreference", " command+shift+k "); err == nil {
 		t.Fatal("duplicate shortcut was accepted")
 	}
+	// Clearing a binding restores the default rather than leaving it empty.
 	if err := model.Apply("shortcuts.openClipboard", ""); err != nil {
 		t.Fatal(err)
 	}
-	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "" {
-		t.Errorf("cleared shortcut = %q", got)
+	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+		t.Errorf("reset shortcut = %q", got)
+	}
+	// Disabling keeps the stored binding; editing while off keeps it off.
+	if err := model.Apply("shortcuts.openClipboard", "Alt+J"); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Apply("shortcuts.openClipboard.enabled", false); err != nil {
+		t.Fatal(err)
+	}
+	got := store.Snapshot().Shortcuts
+	if got.OpenClipboard != "Alt+J" || !got.GlobalDisabled["openClipboard"] {
+		t.Fatalf("disabled global = %+v", got)
+	}
+	if active := got.ActiveGlobals(); len(active) != 1 || active[0] != "Alt+X" {
+		t.Fatalf("active globals = %v", active)
+	}
+	if err := model.Apply("shortcuts.openClipboard", "Alt+K"); err != nil {
+		t.Fatal(err)
+	}
+	got = store.Snapshot().Shortcuts
+	if got.OpenClipboard != "Alt+K" || !got.GlobalDisabled["openClipboard"] {
+		t.Fatalf("edit while disabled = %+v", got)
+	}
+	if err := model.Apply("shortcuts.openClipboard.enabled", true); err != nil {
+		t.Fatal(err)
+	}
+	got = store.Snapshot().Shortcuts
+	if got.OpenClipboard != "Alt+K" || got.GlobalDisabled["openClipboard"] {
+		t.Fatalf("enabled global = %+v", got)
+	}
+	if err := model.Apply("shortcuts.openClipboard.reset", true); err != nil {
+		t.Fatal(err)
+	}
+	got = store.Snapshot().Shortcuts
+	if got.OpenClipboard != "Alt+C" || got.GlobalDisabled["openClipboard"] {
+		t.Fatalf("global reset = %+v", got)
 	}
 }
 
@@ -136,32 +173,50 @@ func TestSettingsModelAppliesInAppShortcutOverrides(t *testing.T) {
 	if _, ok := store.Snapshot().Shortcuts.App["copy"]; ok {
 		t.Fatal("default binding was stored as an override")
 	}
-	// Clearing a customizable action turns it off.
-	if err := model.Apply("shortcuts.app.copy", ""); err != nil {
+	// The switch turns an action off without discarding its custom binding.
+	if err := model.Apply("shortcuts.app.copy", "Command+Shift+C"); err != nil {
 		t.Fatal(err)
 	}
-	if got := store.Snapshot().Shortcuts.App["copy"]; !got.Disabled {
-		t.Fatalf("cleared copy override = %+v", got)
-	}
-	if err := model.Apply("shortcuts.app.copy", "Command+C"); err != nil {
+	if err := model.Apply("shortcuts.app.copy.enabled", false); err != nil {
 		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.App["copy"]; !got.Disabled || got.Binding != "Command+Shift+C" {
+		t.Fatalf("disabled copy override = %+v", got)
+	}
+	if binding := shortcut.AppBindings(store.Snapshot().Shortcuts.App, true)["copy"]; binding != "" {
+		t.Fatalf("disabled copy still resolves to %q", binding)
+	}
+	if err := model.Apply("shortcuts.app.copy.enabled", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Snapshot().Shortcuts.App["copy"]; got.Disabled || got.Binding != "Command+Shift+C" {
+		t.Fatalf("re-enabled copy override = %+v", got)
+	}
+	if err := model.Apply("shortcuts.app.copy.reset", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := store.Snapshot().Shortcuts.App["copy"]; ok {
+		t.Fatal("reset copy kept its override")
 	}
 
-	// Fixed actions only take an enabled flag.
-	if err := model.Apply("shortcuts.app.activate", false); err != nil {
+	// Fixed actions can only be toggled or reset, never bound.
+	if err := model.Apply("shortcuts.app.activate", "Command+E"); err == nil {
+		t.Fatal("fixed action binding accepted")
+	}
+	if err := model.Apply("shortcuts.app.activate.enabled", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := store.Snapshot().Shortcuts.App["activate"]; !got.Disabled || got.Binding != "" {
 		t.Fatalf("disabled activate override = %+v", got)
 	}
-	if err := model.Apply("shortcuts.app.activate", true); err != nil {
+	if err := model.Apply("shortcuts.app.activate.reset", true); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := store.Snapshot().Shortcuts.App["activate"]; ok {
-		t.Fatal("re-enabled fixed action kept its override")
+		t.Fatal("reset fixed action kept its override")
 	}
 
-	// Conflicts with another in-app action or with a global shortcut fail.
+	// Conflicts with another enabled in-app action or global shortcut fail.
 	if err := model.Apply("shortcuts.app.copy", "Command+D"); err == nil {
 		t.Fatal("duplicate copy/favorite shortcut was accepted")
 	}
@@ -171,7 +226,24 @@ func TestSettingsModelAppliesInAppShortcutOverrides(t *testing.T) {
 	if err := model.Apply("shortcuts.app.copy", "Command+Shift+K"); err == nil {
 		t.Fatal("in-app shortcut shadowing a global one was accepted")
 	}
-	if err := model.Apply("shortcuts.app.favorite", "Command+Shift+K"); err == nil {
-		t.Fatal("global shortcut shadowed by an in-app one was accepted")
+	// A disabled global no longer blocks an in-app binding, and turning it
+	// back on must report the collision instead of silently shadowing it.
+	if err := model.Apply("shortcuts.openClipboard.reset", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Apply("shortcuts.openClipboard.enabled", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Apply("shortcuts.app.copy", "Alt+C"); err != nil {
+		t.Fatalf("disabled global blocked in-app binding: %v", err)
+	}
+	if err := model.Apply("shortcuts.openClipboard.enabled", true); err == nil {
+		t.Fatal("re-enabling global shadowed by in-app shortcut was accepted")
+	}
+	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+		t.Fatalf("rejected enable changed stored binding: %q", got)
+	}
+	if got := store.Snapshot().Shortcuts.GlobalDisabled["openClipboard"]; !got {
+		t.Fatal("rejected enable turned the global shortcut on")
 	}
 }

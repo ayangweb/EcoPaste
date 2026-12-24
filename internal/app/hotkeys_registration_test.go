@@ -145,16 +145,19 @@ func TestHotKeyRegistrationAcceptsPausedEditAndClearsBindings(t *testing.T) {
 	if got := probeHotKey(t, app, keys, "control+escape"); got != desktop.HotKeyTaken {
 		t.Fatalf("accepted recording was not registered: %v", got)
 	}
-	for _, path := range []string{"shortcuts.openClipboard", "shortcuts.openPreference"} {
-		if err := runSettingsWorker(t, app, func() error { return model.Apply(path, "") }); err != nil {
+	for _, path := range []string{"shortcuts.openClipboard.enabled", "shortcuts.openPreference.enabled"} {
+		if err := runSettingsWorker(t, app, func() error { return model.Apply(path, false) }); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if got := probeHotKey(t, app, keys, "control+escape"); got != desktop.HotKeyRegistered {
-		t.Fatalf("clearing did not release the shortcut: %v", got)
+		t.Fatalf("disabling did not release the shortcut: %v", got)
 	}
 	if clipboard, preference := keys.shortcuts(); clipboard != "" || preference != "" {
-		t.Fatalf("cleared shortcuts = %q, %q", clipboard, preference)
+		t.Fatalf("disabled shortcuts = %q, %q", clipboard, preference)
+	}
+	if got := keys.store.Snapshot().Shortcuts.OpenClipboard; got != "Control+Esc" {
+		t.Fatalf("disabling discarded the stored binding: %q", got)
 	}
 }
 

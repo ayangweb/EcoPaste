@@ -15,8 +15,6 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 )
 
-const panelHotKey = "alt+c"
-
 // Run opens EcoPaste's panel, tray icon and global shortcut. The app
 // keeps running without windows until the user quits it.
 func (application *Application) Run(app *core.Scope) {

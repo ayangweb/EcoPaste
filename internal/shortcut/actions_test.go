@@ -5,124 +5,207 @@ import (
 	"testing"
 )
 
-func TestAppBindingsResolvePlatformDefaults(t *testing.T) {
-	mac := AppBindings(nil, true)
-	if mac["paste"] != "Command+V" || mac["copy"] != "Command+C" || mac["copyPlain"] != "Command+Alt+C" {
-		t.Fatalf("mac bindings = %v", mac)
-	}
-	if mac["delete"] != "Backspace" || mac["activate"] != "Enter" || mac["preview"] != "Space" {
-		t.Fatalf("mac fixed bindings = %v", mac)
-	}
-	windows := AppBindings(nil, false)
-	if windows["paste"] != "Control+V" || windows["delete"] != "Delete" || windows["shortcutHelp"] != "Control+K" {
-		t.Fatalf("windows bindings = %v", windows)
-	}
-	if windows["pasteNth"] != "Control+1" || mac["pasteNth"] != "Command+1" {
-		t.Fatalf("pasteNth bindings = %v / %v", mac["pasteNth"], windows["pasteNth"])
-	}
-}
-
-func TestAppBindingsApplyOverrides(t *testing.T) {
-	overrides := map[string]AppOverride{
+func TestAppBindingsResolveDefaultsOverridesAndDisabled(t *testing.T) {
+	overrides := map[string]Override{
 		"copy":     {Binding: "Command+Shift+C"},
-		"preview":  {Disabled: true},
-		"pasteNth": {Disabled: true},
 		"favorite": {Disabled: true},
-		"newGroup": {},
+		"delete":   {Disabled: true},
 	}
-	bindings := AppBindings(overrides, true)
-	if bindings["copy"] != "Command+Shift+C" {
-		t.Fatalf("custom copy = %q", bindings["copy"])
+	resolved := AppBindings(overrides, true)
+	if resolved["copy"] != "Command+Shift+C" {
+		t.Fatalf("copy = %q", resolved["copy"])
 	}
-	if bindings["preview"] != "" || bindings["favorite"] != "" || bindings["pasteNth"] != "" {
-		t.Fatalf("disabled actions kept bindings: %v", bindings)
+	if resolved["favorite"] != "" || resolved["delete"] != "" {
+		t.Fatalf("disabled actions resolved: %+v", resolved)
 	}
-	if bindings["newGroup"] != "Command+N" {
-		t.Fatalf("zero override should keep default, got %q", bindings["newGroup"])
+	if resolved["activate"] != "Enter" || resolved["preview"] != "Space" || resolved["pasteNth"] != "Command+1" {
+		t.Fatalf("defaults = %+v", resolved)
+	}
+	offMac := AppBindings(nil, false)
+	if offMac["delete"] != "Delete" {
+		t.Fatalf("non-mac delete = %q", offMac["delete"])
 	}
 }
 
-func TestNextAppOverrideLifecycle(t *testing.T) {
-	var globals []string
-	override, keep, err := NextAppOverride(nil, globals, "copy", "Command+Shift+C", true)
-	if err != nil || !keep || override.Binding != "Command+Shift+C" {
-		t.Fatalf("custom = %+v keep=%v err=%v", override, keep, err)
+func TestAppValuesKeepBindingWhileDisabled(t *testing.T) {
+	values := AppValues(map[string]Override{
+		"copy": {Binding: "Command+Shift+C", Disabled: true},
+		"pin":  {Disabled: true},
+	}, true)
+	copyValue := values["copy"]
+	if !copyValue.Custom || copyValue.Enabled || copyValue.Binding != "Command+Shift+C" || copyValue.Default != "Command+C" {
+		t.Fatalf("copy value = %+v", copyValue)
 	}
-	current := map[string]AppOverride{"copy": override}
+	pinValue := values["pin"]
+	if pinValue.Custom || pinValue.Enabled || pinValue.Binding != "Command+T" {
+		t.Fatalf("pin value = %+v", pinValue)
+	}
+	if !values["open"].Enabled || values["open"].Custom {
+		t.Fatalf("default value = %+v", values["open"])
+	}
+}
 
-	// Recording the default again drops the override.
-	override, keep, err = NextAppOverride(current, globals, "copy", "command+c", true)
-	if err != nil || keep || override != (AppOverride{}) {
-		t.Fatalf("default reset = %+v keep=%v err=%v", override, keep, err)
+func TestNextOverrideLifecycle(t *testing.T) {
+	globals := []string{"Alt+C"}
+	override, keep, err := NextOverride(nil, globals, "copy", OpBinding, "Command+Shift+C", true)
+	if err != nil || !keep || override.Binding != "Command+Shift+C" || override.Disabled {
+		t.Fatalf("custom override = %+v keep=%v err=%v", override, keep, err)
 	}
+	current := map[string]Override{"copy": override}
+	override, keep, err = NextOverride(current, globals, "copy", OpBinding, "command+c", true)
+	if err != nil || keep || override != (Override{}) {
+		t.Fatalf("reset to default = %+v keep=%v err=%v", override, keep, err)
+	}
+	override, keep, err = NextOverride(current, globals, "copy", OpBinding, "", true)
+	if err != nil || keep {
+		t.Fatalf("empty binding should reset: %+v keep=%v err=%v", override, keep, err)
+	}
+}
 
-	// Clearing disables a customizable action.
-	override, keep, err = NextAppOverride(current, globals, "copy", "", true)
-	if err != nil || !keep || !override.Disabled || override.Binding != "" {
-		t.Fatalf("clear = %+v keep=%v err=%v", override, keep, err)
+func TestNextOverrideEnabledSwitchKeepsBinding(t *testing.T) {
+	current := map[string]Override{"copy": {Binding: "Command+Shift+C"}}
+	override, keep, err := NextOverride(current, nil, "copy", OpEnabled, false, true)
+	if err != nil || !keep || override != (Override{Binding: "Command+Shift+C", Disabled: true}) {
+		t.Fatalf("disable custom = %+v keep=%v err=%v", override, keep, err)
 	}
-
-	// Fixed actions only flip their enabled state.
-	if _, keep, err := NextAppOverride(nil, globals, "activate", true, true); err != nil || keep {
-		t.Fatalf("enable fixed: keep=%v err=%v", keep, err)
+	override, keep, err = NextOverride(map[string]Override{"copy": override}, nil, "copy", OpEnabled, true, true)
+	if err != nil || !keep || override != (Override{Binding: "Command+Shift+C"}) {
+		t.Fatalf("enable custom = %+v keep=%v err=%v", override, keep, err)
 	}
-	override, keep, err = NextAppOverride(nil, globals, "activate", false, true)
-	if err != nil || !keep || !override.Disabled {
+	override, keep, err = NextOverride(nil, nil, "activate", OpEnabled, false, true)
+	if err != nil || !keep || override != (Override{Disabled: true}) {
 		t.Fatalf("disable fixed = %+v keep=%v err=%v", override, keep, err)
 	}
-	if _, _, err := NextAppOverride(nil, globals, "activate", "Command+E", true); err == nil {
-		t.Fatal("fixed action accepted a custom binding")
+	override, keep, err = NextOverride(map[string]Override{"activate": override}, nil, "activate", OpEnabled, true, true)
+	if err != nil || keep || override != (Override{}) {
+		t.Fatalf("enable fixed = %+v keep=%v err=%v", override, keep, err)
+	}
+	// Resetting re-enables a disabled action.
+	override, keep, err = NextOverride(map[string]Override{"activate": {Disabled: true}}, nil, "activate", OpReset, true, true)
+	if err != nil || keep || override != (Override{}) {
+		t.Fatalf("reset fixed = %+v keep=%v err=%v", override, keep, err)
 	}
 }
 
-func TestNextAppOverrideRejectsConflicts(t *testing.T) {
-	if _, _, err := NextAppOverride(nil, nil, "copy", "Command+V", true); err == nil {
-		t.Fatal("copy took paste's default binding")
+func TestNextOverrideRejectsConflicts(t *testing.T) {
+	if _, _, err := NextOverride(nil, nil, "copy", OpBinding, "Command+V", true); err == nil {
+		t.Fatal("duplicate app binding accepted")
 	}
-	if _, _, err := NextAppOverride(nil, nil, "copy", "Command+1", true); err == nil {
-		t.Fatal("custom binding entered pasteNth's digit family")
+	if _, _, err := NextOverride(nil, nil, "copy", OpBinding, "Command+1", true); err == nil {
+		t.Fatal("pasteNth digit accepted")
 	}
-	if _, _, err := NextAppOverride(nil, nil, "copy", "Control+3", false); err == nil {
-		t.Fatal("pasteNth digit conflict missed on Windows")
+	if _, _, err := NextOverride(nil, nil, "copy", OpBinding, "Control+3", false); err == nil {
+		t.Fatal("control pasteNth digit accepted")
 	}
-	if _, _, err := NextAppOverride(nil, []string{"Command+Shift+C"}, "copy", "Command+Shift+C", true); err == nil {
-		t.Fatal("custom binding duplicated a global shortcut")
+	if _, _, err := NextOverride(nil, []string{"Command+Shift+C"}, "copy", OpBinding, "Command+Shift+C", true); err == nil {
+		t.Fatal("global collision accepted")
 	}
-	// Defaults do not conflict with each other on any platform.
-	if _, conflict := AppBindingConflict(nil, true); conflict {
-		t.Fatal("macOS defaults reported a conflict")
+	// A disabled action may keep a conflicting binding; enabling it is rejected.
+	disabled := map[string]Override{"copy": {Binding: "Alt+C", Disabled: true}}
+	if _, _, err := NextOverride(disabled, []string{"Alt+C"}, "copy", OpEnabled, true, true); err == nil {
+		t.Fatal("enabling conflicting binding accepted")
 	}
-	if _, conflict := AppBindingConflict(nil, false); conflict {
-		t.Fatal("Windows defaults reported a conflict")
-	}
-}
-
-func TestNextAppOverrideRevalidatesFixedEnable(t *testing.T) {
-	// With pasteNth off, copy may take Mod+1; turning pasteNth back on must
-	// then fail instead of silently shadowing copy.
-	current := map[string]AppOverride{"pasteNth": {Disabled: true}, "copy": {Binding: "Command+1"}}
-	if _, conflict := AppBindingConflict(current, true); conflict {
-		t.Fatal("disabled pasteNth should not conflict")
-	}
-	if _, _, err := NextAppOverride(current, nil, "pasteNth", true, true); err == nil {
-		t.Fatal("re-enabling pasteNth shadowed an existing binding")
+	if override, keep, err := NextOverride(nil, nil, "copy", OpBinding, "Alt+C", true); err != nil || !keep || override.Binding != "Alt+C" {
+		t.Fatalf("disabled binding edit = %+v keep=%v err=%v", override, keep, err)
 	}
 }
 
-func TestNextAppOverrideValidatesFixedActionBinding(t *testing.T) {
-	action, _ := AppActionByID("activate")
-	if err := ValidateAppOverride(action, AppOverride{Binding: "Command+E"}); err == nil {
-		t.Fatal("fixed action accepted a binding")
+func TestNextOverrideRevalidatesFixedEnableAndReset(t *testing.T) {
+	current := map[string]Override{"pasteNth": {Disabled: true}, "copy": {Binding: "Command+1"}}
+	if _, _, err := NextOverride(current, nil, "pasteNth", OpEnabled, true, true); err == nil {
+		t.Fatal("re-enabling conflicting pasteNth accepted")
 	}
-	action, _ = AppActionByID("copy")
-	if err := ValidateAppOverride(action, AppOverride{Binding: "C"}); err == nil {
-		t.Fatal("custom binding without a primary modifier was accepted")
+	// Resetting a disabled copy collides with another action that took over
+	// its default binding while it was off.
+	current = map[string]Override{"copy": {Disabled: true}, "pin": {Binding: "Command+C"}}
+	if _, _, err := NextOverride(current, nil, "copy", OpReset, true, true); err == nil {
+		t.Fatal("resetting into an occupied default accepted")
 	}
-	if err := ValidateAppOverride(action, AppOverride{Binding: "Command+Shift+C"}); err != nil {
+	if _, _, err := NextOverride(current, nil, "copy", OpEnabled, true, true); err == nil {
+		t.Fatal("enabling into an occupied default accepted")
+	}
+}
+
+func TestNextOverrideValidatesFixedActionBinding(t *testing.T) {
+	action, _ := ActionByID("activate")
+	if err := ValidateOverride(action, Override{Binding: "Command+E"}); err == nil {
+		t.Fatal("fixed action binding accepted")
+	}
+	action, _ = ActionByID("copy")
+	if err := ValidateOverride(action, Override{Binding: "C"}); err == nil {
+		t.Fatal("invalid binding accepted")
+	}
+	if err := ValidateOverride(action, Override{Binding: "Command+Shift+C"}); err != nil {
 		t.Fatalf("valid binding rejected: %v", err)
 	}
-	if _, _, err := NextAppOverride(nil, nil, "missing", "Command+C", true); err == nil {
+	if _, _, err := NextOverride(nil, nil, "activate", OpBinding, "Command+E", true); err == nil {
+		t.Fatal("fixed action binding op accepted")
+	}
+	if _, _, err := NextOverride(nil, nil, "missing", OpBinding, "Command+C", true); err == nil {
 		t.Fatal("unknown action accepted")
+	}
+}
+
+func TestNextGlobalLifecycle(t *testing.T) {
+	action, ok := GlobalActionByID(GlobalOpenClipboard)
+	if !ok {
+		t.Fatal("missing global action")
+	}
+	binding, off, err := NextGlobal(action, "Alt+C", false, OpBinding, "Alt+J", []string{"Alt+X"}, nil, false)
+	if err != nil || off || binding != "Alt+J" {
+		t.Fatalf("custom global = %q off=%v err=%v", binding, off, err)
+	}
+	binding, off, err = NextGlobal(action, "Alt+J", false, OpEnabled, false, []string{"Alt+X"}, nil, false)
+	if err != nil || !off || binding != "Alt+J" {
+		t.Fatalf("disable global = %q off=%v err=%v", binding, off, err)
+	}
+	binding, off, err = NextGlobal(action, "Alt+J", true, OpBinding, "Alt+K", []string{"Alt+X"}, nil, false)
+	if err != nil || !off || binding != "Alt+K" {
+		t.Fatalf("edit disabled global = %q off=%v err=%v", binding, off, err)
+	}
+	binding, off, err = NextGlobal(action, "Alt+K", true, OpEnabled, true, []string{"Alt+X"}, nil, false)
+	if err != nil || off || binding != "Alt+K" {
+		t.Fatalf("enable global = %q off=%v err=%v", binding, off, err)
+	}
+	binding, off, err = NextGlobal(action, "Alt+K", false, OpReset, true, []string{"Alt+X"}, nil, false)
+	if err != nil || off || binding != "Alt+C" {
+		t.Fatalf("reset global = %q off=%v err=%v", binding, off, err)
+	}
+	// A legacy empty value is disabled; toggling it on restores the default.
+	binding, off, err = NextGlobal(action, "", false, OpEnabled, true, []string{"Alt+X"}, nil, false)
+	if err != nil || off || binding != "Alt+C" {
+		t.Fatalf("legacy enable = %q off=%v err=%v", binding, off, err)
+	}
+	// Editing a legacy disabled value keeps it off but stores the new key.
+	binding, off, err = NextGlobal(action, "", false, OpBinding, "Alt+J", []string{"Alt+X"}, nil, false)
+	if err != nil || !off || binding != "Alt+J" {
+		t.Fatalf("legacy binding edit = %q off=%v err=%v", binding, off, err)
+	}
+	// Disabling a legacy empty value writes the default with an explicit flag.
+	binding, off, err = NextGlobal(action, "", false, OpEnabled, false, []string{"Alt+X"}, nil, false)
+	if err != nil || !off || binding != "Alt+C" {
+		t.Fatalf("legacy disable = %q off=%v err=%v", binding, off, err)
+	}
+}
+
+func TestNextGlobalRejectsConflicts(t *testing.T) {
+	action, _ := GlobalActionByID(GlobalOpenClipboard)
+	if _, _, err := NextGlobal(action, "Alt+C", false, OpBinding, "Alt+X", []string{"Alt+X"}, nil, false); err == nil {
+		t.Fatal("duplicate global accepted")
+	}
+	apps := map[string]Override{"copy": {Binding: "Alt+C"}}
+	if _, _, err := NextGlobal(action, "Alt+C", false, OpBinding, "Alt+C", []string{"Alt+X"}, apps, false); err == nil {
+		t.Fatal("global colliding with app binding accepted")
+	}
+	if _, _, err := NextGlobal(action, "Alt+J", false, OpEnabled, true, []string{"Alt+X"}, map[string]Override{"copy": {Binding: "Alt+J"}}, false); err == nil {
+		t.Fatal("enabling global colliding with app binding accepted")
+	}
+	if _, _, err := NextGlobal(action, "Alt+J", false, OpBinding, "Control+1", []string{"Alt+X"}, nil, false); err == nil {
+		t.Fatal("global colliding with pasteNth accepted")
+	}
+	// Disabled global bindings do not collide with other shortcuts.
+	if binding, off, err := NextGlobal(action, "Alt+C", true, OpEnabled, false, []string{"Alt+C"}, apps, false); err != nil || !off || binding != "Alt+C" {
+		t.Fatalf("disabling conflicting global = %q off=%v err=%v", binding, off, err)
 	}
 }
 
@@ -178,25 +261,48 @@ func TestActionMatchesPasteNthFamily(t *testing.T) {
 	}
 }
 
-func TestAppActionPaths(t *testing.T) {
-	if got := AppActionPath("copy"); got != "shortcuts.app.copy" {
-		t.Fatalf("path = %q", got)
+func TestActionPathsAndParsing(t *testing.T) {
+	cases := []struct {
+		id, path string
+		scope    Scope
+	}{
+		{"copy", "shortcuts.app.copy", ScopeApp},
+		{GlobalOpenClipboard, "shortcuts.openClipboard", ScopeGlobal},
+		{GlobalOpenPreference, "shortcuts.openPreference", ScopeGlobal},
 	}
-	if id, ok := AppActionIDFromPath("shortcuts.app.copy"); !ok || id != "copy" {
-		t.Fatalf("id = %q ok=%v", id, ok)
+	for _, tc := range cases {
+		action, ok := ActionByID(tc.id)
+		if !ok || action.Scope != tc.scope {
+			t.Fatalf("action %q = %+v ok=%v", tc.id, action, ok)
+		}
+		if got := ActionPath(tc.id); got != tc.path {
+			t.Fatalf("path for %q = %q, want %q", tc.id, got, tc.path)
+		}
+		for _, item := range []struct {
+			path string
+			op   Operation
+		}{
+			{tc.path, OpBinding},
+			{tc.path + ".enabled", OpEnabled},
+			{tc.path + ".reset", OpReset},
+		} {
+			parsed, op, ok := ParsePath(item.path)
+			if !ok || parsed.ID != tc.id || parsed.Scope != tc.scope || op != item.op {
+				t.Fatalf("ParsePath(%q) = %+v %v %v", item.path, parsed, op, ok)
+			}
+		}
 	}
-	if _, ok := AppActionIDFromPath("shortcuts.app.unknown"); ok {
-		t.Fatal("unknown action path accepted")
-	}
-	if _, ok := AppActionIDFromPath("shortcuts.openClipboard"); ok {
-		t.Fatal("global shortcut path parsed as in-app action")
+	for _, bad := range []string{"shortcuts.app.unknown", "shortcuts.unknown", "shortcuts.app.copy.foo", "settings.apps.copy"} {
+		if _, _, ok := ParsePath(bad); ok {
+			t.Fatalf("ParsePath(%q) accepted", bad)
+		}
 	}
 }
 
-func TestAppActionsHaveUniqueIDsAndDefaults(t *testing.T) {
+func TestActionsHaveUniqueIDsAndDefaults(t *testing.T) {
 	seen := map[string]bool{}
 	defaults := map[string]string{}
-	for _, action := range AppActions() {
+	for _, action := range Actions() {
 		if seen[action.ID] {
 			t.Fatalf("duplicate action %q", action.ID)
 		}
@@ -205,12 +311,17 @@ func TestAppActionsHaveUniqueIDsAndDefaults(t *testing.T) {
 		if binding == "" {
 			t.Fatalf("action %q has no default", action.ID)
 		}
-		if other, ok := defaults[Canonical(binding)]; ok {
-			t.Fatalf("actions %q and %q share %q", other, action.ID, binding)
+		if action.Scope == ScopeApp {
+			if other, ok := defaults[Canonical(binding)]; ok {
+				t.Fatalf("app actions %q and %q share %q", other, action.ID, binding)
+			}
+			defaults[Canonical(binding)] = action.ID
 		}
-		defaults[Canonical(binding)] = action.ID
 	}
-	if !reflect.DeepEqual(AppActionPath("copy"), "shortcuts.app.copy") {
-		t.Fatal("path helper drifted")
+	if !reflect.DeepEqual(Actions(), append(GlobalActions(), AppActions()...)) {
+		t.Fatal("Actions ordering drifted")
+	}
+	if GlobalDefault(GlobalOpenClipboard) != "Alt+C" || GlobalDefault(GlobalOpenPreference) != "Alt+X" {
+		t.Fatal("global defaults drifted")
 	}
 }
