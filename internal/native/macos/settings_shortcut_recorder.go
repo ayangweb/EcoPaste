@@ -122,9 +122,14 @@ func newShortcutResetButton(recorder *shortcutRecorder) objc.ID {
 	button := newSettingsIconButton("arrow.counterclockwise", shortcutResetButtonSize, true)
 	button.Send(sel("setTarget:"), settingsTarget)
 	button.Send(sel("setAction:"), sel("shortcutResetPressed:"))
-	button.Send(sel("setToolTip:"), nsString(i18n.T(i18n.SettingsShortcutReset)))
-	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsShortcutReset)))
-	button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(i18n.SettingsShortcutResetHelp)))
+	// The tooltip explains the outcome of the icon-only action, not just its name.
+	applyText := func() {
+		button.Send(sel("setToolTip:"), nsString(i18n.T(i18n.SettingsShortcutResetHelp)))
+		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsShortcutReset)))
+		button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(i18n.SettingsShortcutResetHelp)))
+	}
+	applyText()
+	recorder.owner.bindText(applyText)
 	shortcutResetButtons[button] = recorder
 	return button
 }

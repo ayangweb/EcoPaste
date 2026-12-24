@@ -5,6 +5,7 @@ package macos
 import (
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
@@ -197,6 +198,24 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestSettingsShortcutResetButtonTooltip(t *testing.T) {
+	onMain(func() {
+		view, _ := newTestSettingsView(t)
+		if view == nil {
+			return
+		}
+		want := i18n.T(i18n.SettingsShortcutResetHelp)
+		for _, recorder := range view.shortcutRecorders {
+			if got := goString(recorder.reset.Send(sel("toolTip"))); got != want {
+				t.Errorf("%s reset tooltip = %q, want %q", recorder.action.ID, got, want)
+			}
+			if got := goString(recorder.reset.Send(sel("accessibilityHelp"))); got != want {
+				t.Errorf("%s reset help = %q, want %q", recorder.action.ID, got, want)
+			}
+		}
+	})
 }
 
 func objcState(control objc.ID) int64 {
