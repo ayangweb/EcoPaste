@@ -3,6 +3,7 @@ package desktopui
 import (
 	"log/slog"
 	"reflect"
+	"runtime"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -79,10 +80,7 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		dataDirBusy:         core.NewSignal(cx, false),
 		shortcutTarget:      core.NewSignal(cx, ""),
 		shortcutPreview:     core.NewSignal(cx, ""),
-		shortcutRefs: map[string]*core.Ref{
-			"shortcuts.openClipboard":  new(core.Ref),
-			"shortcuts.openPreference": new(core.Ref),
-		},
+		shortcutRefs:        make(map[string]*core.Ref),
 	}
 	initial := presentation.SettingsValues{}
 	if state.model != nil {
@@ -315,9 +313,58 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 			v.OpenPreferenceShortcut = s
 		}
 	}
+	if id, ok := shortcut.AppActionIDFromPath(path); ok {
+		return applyAppShortcutValue(v, id, value)
+	}
 	if event, command, ok := presentation.SoundCommand(path); ok {
 		return applySoundSettingValue(v, event, command, value)
 	}
+	return v
+}
+
+// applyAppShortcutValue mirrors the backend validation result for one in-app
+// shortcut so the control shows the recorded key before the write returns.
+func applyAppShortcutValue(v presentation.SettingsValues, id string, value any) presentation.SettingsValues {
+	action, ok := shortcut.AppActionByID(id)
+	if !ok {
+		return v
+	}
+	current, ok := v.AppShortcuts[id]
+	if !ok {
+		current = presentation.AppShortcutValue{Default: shortcut.DefaultBinding(action, runtime.GOOS == "darwin")}
+	}
+	if action.Customizable {
+		text, _ := value.(string)
+		switch {
+		case text == "":
+			current.Binding = ""
+			current.Enabled = false
+			current.Custom = false
+		case shortcut.Equal(text, current.Default):
+			current.Binding = current.Default
+			current.Enabled = true
+			current.Custom = false
+		default:
+			current.Binding = text
+			current.Enabled = true
+			current.Custom = true
+		}
+	} else {
+		on, _ := value.(bool)
+		current.Enabled = on
+		current.Custom = false
+		if on {
+			current.Binding = current.Default
+		} else {
+			current.Binding = ""
+		}
+	}
+	next := make(map[string]presentation.AppShortcutValue, len(v.AppShortcuts)+1)
+	for key, item := range v.AppShortcuts {
+		next[key] = item
+	}
+	next[id] = current
+	v.AppShortcuts = next
 	return v
 }
 
@@ -432,7 +479,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			}
 			switch state.tab.Get() {
 			case "general":
-				children = append(children, generalSettings(cx, state, values, output, dark, disabled, apply)...)
+				children = append(children, generalSettings(values, disabled, apply)...)
 			case "appearance":
 				children = append(children, appearanceSettings(cx, values, output, disabled, apply)...)
 			case "clipboard":
@@ -440,6 +487,8 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			case "interaction":
 				children = append(children, interactionSettings(cx, values, output, disabled, apply)...)
 				children = append(children, interactionSoundSettings(cx, state, values, output, disabled, apply)...)
+			case "shortcuts":
+				children = append(children, shortcutSettingsPage(cx, state, values, output, dark, disabled, apply)...)
 			case "data":
 				children = append(children, dataSettings(cx, state, values, output, disabled, apply)...)
 			case "about":

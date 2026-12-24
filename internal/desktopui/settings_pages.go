@@ -44,7 +44,7 @@ func selectRow[T comparable](title, detail, path string, value func() T, options
 	}
 }
 
-func generalSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
+func generalSettings(values presentation.SettingsValues, disabled func() bool, apply applyFunc) []core.Node {
 	return []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsStartup),
@@ -58,7 +58,6 @@ func generalSettings(cx *core.Scope, state *settingsState, values presentation.S
 				boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
 			},
 		},
-		shortcutSettings(cx, state, values, output, dark, disabled),
 	}
 }
 

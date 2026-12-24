@@ -59,10 +59,7 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			id     string
 			hint   i18n.Key
 			detail string
-		}{
-			{"settings-info-shortcut-clipboard", i18n.SettingsShortcutRuleWindows, ""},
-			{"settings-info-shortcut-preference", i18n.SettingsShortcutRuleWindows, ""},
-		}},
+		}{}},
 		{"appearance", []struct {
 			id     string
 			hint   i18n.Key
@@ -86,6 +83,16 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			{"settings-info-window", i18n.SettingsWindowHint, ""},
 			{"settings-info-interaction", i18n.SettingsInteractionIntroWindows, ""},
 			{"settings-info-sounds", i18n.SettingsSoundsHint, ""},
+		}},
+		{"shortcuts", []struct {
+			id     string
+			hint   i18n.Key
+			detail string
+		}{
+			{"settings-info-shortcuts-global", i18n.SettingsShortcutsGlobalNote, ""},
+			{"settings-info-shortcut-clipboard", i18n.SettingsShortcutRuleWindows, ""},
+			{"settings-info-shortcut-preference", i18n.SettingsShortcutRuleWindows, ""},
+			{"settings-info-shortcuts-app", i18n.SettingsShortcutsAppNote, ""},
 		}},
 		{"data", []struct {
 			id     string

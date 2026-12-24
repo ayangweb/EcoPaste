@@ -820,7 +820,7 @@ func TestSettingsWindowTabsAndActions(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return SettingsWindow(model)(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
-	for _, tab := range []string{"general", "appearance", "clipboard", "interaction", "data", "about"} {
+	for _, tab := range []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "about"} {
 		if !app.Exists("id:settings-tab-" + tab) {
 			t.Fatalf("settings tab %q is missing", tab)
 		}

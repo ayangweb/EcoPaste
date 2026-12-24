@@ -13,7 +13,7 @@ import (
 
 type shortcutApplyCall struct {
 	path  string
-	value string
+	value any
 }
 
 type shortcutTestSettings struct {
@@ -31,6 +31,7 @@ func newShortcutTestSettings() *shortcutTestSettings {
 			Sort:                   "updatedAtDesc",
 			OpenClipboardShortcut:  "Alt+C",
 			OpenPreferenceShortcut: "Alt+X",
+			AppShortcuts:           presentation.AppShortcutValues(nil, false),
 		},
 		applied: make(chan shortcutApplyCall, 8),
 		suspend: make(chan bool, 8),
@@ -40,8 +41,7 @@ func newShortcutTestSettings() *shortcutTestSettings {
 func (f *shortcutTestSettings) Load() presentation.SettingsValues { return f.values }
 
 func (f *shortcutTestSettings) Apply(path string, value any) error {
-	text, _ := value.(string)
-	f.applied <- shortcutApplyCall{path: path, value: text}
+	f.applied <- shortcutApplyCall{path: path, value: value}
 	return f.applyErr
 }
 
@@ -90,6 +90,11 @@ func startShortcutSettings(t *testing.T, settingsModel *shortcutTestSettings) *n
 	return app
 }
 
+func openShortcutSettings(app *nsgotest.App) {
+	app.Press("id:settings-tab-shortcuts")
+	app.WaitFor("id:settings-shortcut-clipboard", 2*time.Second)
+}
+
 func waitShortcutApply(t *testing.T, settingsModel *shortcutTestSettings) shortcutApplyCall {
 	t.Helper()
 	select {
@@ -116,7 +121,8 @@ func waitSuspend(t *testing.T, settingsModel *shortcutTestSettings, want bool) {
 func TestSettingsShortcutRecorderCancelsWhenWindowInactive(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)
-	app.WaitFor("text:Alt+C", 2*time.Second)
+	openShortcutSettings(app)
+	app.WaitFor("text:Alt+C >> nth=0", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
 	waitSuspend(t, settingsModel, true)
@@ -127,7 +133,8 @@ func TestSettingsShortcutRecorderCancelsWhenWindowInactive(t *testing.T) {
 func TestSettingsShortcutRecorderCancelsWhenTabChanges(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)
-	app.WaitFor("text:Alt+C", 2*time.Second)
+	openShortcutSettings(app)
+	app.WaitFor("text:Alt+C >> nth=0", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
 	waitSuspend(t, settingsModel, true)
@@ -138,7 +145,8 @@ func TestSettingsShortcutRecorderCancelsWhenTabChanges(t *testing.T) {
 func TestSettingsShortcutRecorderAppliesAndClears(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)
-	app.WaitFor("text:Alt+C", 2*time.Second)
+	openShortcutSettings(app)
+	app.WaitFor("text:Alt+C >> nth=0", 2*time.Second)
 	app.WaitFor("text:Alt+X", 2*time.Second)
 	if !app.Exists("id:settings-shortcut-clear-clipboard") {
 		t.Fatal("clear button is missing for a recorded shortcut")
@@ -167,7 +175,8 @@ func TestSettingsShortcutRecorderAppliesAndClears(t *testing.T) {
 func TestSettingsShortcutRecorderMapsArrowAndClearsWithDelete(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)
-	app.WaitFor("text:Alt+C", 2*time.Second)
+	openShortcutSettings(app)
+	app.WaitFor("text:Alt+C >> nth=0", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
 	waitSuspend(t, settingsModel, true)
@@ -193,6 +202,7 @@ func TestSettingsShortcutRecorderMapsArrowAndClearsWithDelete(t *testing.T) {
 func TestSettingsShortcutRecorderRejectsDuplicateAndCancels(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)
+	openShortcutSettings(app)
 	app.WaitFor("text:Alt+X", 2*time.Second)
 
 	app.Press("id:settings-shortcut-preference")
@@ -215,7 +225,8 @@ func TestSettingsShortcutApplyFailureShowsReason(t *testing.T) {
 	reason := "The shortcut Control+Alt+K is already used by another app"
 	settingsModel.applyErr = errors.New(reason)
 	app := startShortcutSettings(t, settingsModel)
-	app.WaitFor("text:Alt+C", 2*time.Second)
+	openShortcutSettings(app)
+	app.WaitFor("text:Alt+C >> nth=0", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
 	waitSuspend(t, settingsModel, true)
@@ -227,5 +238,63 @@ func TestSettingsShortcutApplyFailureShowsReason(t *testing.T) {
 	}
 	waitSuspend(t, settingsModel, false)
 	app.WaitFor("text:"+reason, 2*time.Second)
-	app.WaitFor("text:Alt+C", 2*time.Second)
+	app.WaitFor("text:Alt+C >> nth=0", 2*time.Second)
+}
+
+func TestSettingsAppShortcutControlsApplyAndUpdate(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	openShortcutSettings(app)
+
+	app.WaitFor("id:settings-app-shortcut-activate", 2*time.Second)
+	app.Press("id:settings-app-shortcut-activate")
+	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.app.activate" || call.value != false {
+		t.Fatalf("applied %+v, want activate disabled", call)
+	}
+
+	app.Press("id:settings-shortcut-app-copy")
+	app.WaitFor("text:"+i18n.T(i18n.SettingsRecording)+" >> nth=0", 2*time.Second)
+	app.KeyDown("ctrl")
+	app.KeyDown("shift")
+	app.KeyDown("y")
+	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.app.copy" || call.value != "Control+Shift+Y" {
+		t.Fatalf("applied %+v, want Control+Shift+Y for copy", call)
+	}
+	app.KeyUp("y")
+	app.KeyUp("shift")
+	app.KeyUp("ctrl")
+	app.WaitFor("text:Ctrl+Shift+Y", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clear-app-copy")
+	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.app.copy" || call.value != "" {
+		t.Fatalf("clear applied %+v, want empty copy shortcut", call)
+	}
+	app.WaitFor("text:"+i18n.T(i18n.SettingsShortcutsDisabled)+" >> nth=0", 2*time.Second)
+}
+
+func TestApplyAppShortcutValueTracksOptimisticState(t *testing.T) {
+	values := presentation.SettingsValues{AppShortcuts: presentation.AppShortcutValues(nil, false)}
+	custom := applySettingValue(values, "shortcuts.app.copy", "Control+Shift+C")
+	if got := custom.AppShortcuts["copy"]; got.Binding != "Control+Shift+C" || !got.Enabled || !got.Custom {
+		t.Fatalf("custom copy = %+v", got)
+	}
+	if got := values.AppShortcuts["copy"]; got.Custom {
+		t.Fatalf("optimistic update mutated the previous values map: %+v", got)
+	}
+	reset := applySettingValue(custom, "shortcuts.app.copy", "Control+C")
+	if got := reset.AppShortcuts["copy"]; got.Binding != "Control+C" || !got.Enabled || got.Custom {
+		t.Fatalf("reset copy = %+v", got)
+	}
+	cleared := applySettingValue(reset, "shortcuts.app.copy", "")
+	if got := cleared.AppShortcuts["copy"]; got.Binding != "" || got.Enabled || got.Custom {
+		t.Fatalf("cleared copy = %+v", got)
+	}
+	disabled := applySettingValue(values, "shortcuts.app.activate", false)
+	if got := disabled.AppShortcuts["activate"]; got.Enabled || got.Binding != "" {
+		t.Fatalf("disabled activate = %+v", got)
+	}
+	enabled := applySettingValue(disabled, "shortcuts.app.activate", true)
+	if got := enabled.AppShortcuts["activate"]; !got.Enabled || got.Binding != "Enter" {
+		t.Fatalf("enabled activate = %+v", got)
+	}
 }

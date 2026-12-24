@@ -28,10 +28,11 @@ func TestSettingsRowsAndButtonsOmitDecorativeIcons(t *testing.T) {
 		tab  string
 		rows []i18n.Key
 	}{
-		{"general", []i18n.Key{i18n.SettingsAutoStart, i18n.ShellShowTrayIcon, i18n.SettingsOpenClipboard, i18n.SettingsOpenPreference}},
+		{"general", []i18n.Key{i18n.SettingsAutoStart, i18n.ShellShowTrayIcon}},
 		{"appearance", []i18n.Key{i18n.SettingsTheme, i18n.SettingsLanguage, i18n.SettingsDensityLevel}},
 		{"clipboard", []i18n.Key{i18n.SettingsMaxText, i18n.SettingsMaxImage, i18n.SettingsSort, i18n.SettingsRetention, i18n.SettingsMaxCount, i18n.SettingsMaxStorage}},
 		{"interaction", []i18n.Key{i18n.SettingsPosition, i18n.SettingsClearFilters, i18n.SettingsScrollTop, i18n.SettingsClickAction, i18n.SettingsCopyThenHide, i18n.SettingsAutoFavorite, i18n.SettingsShowOriginal, i18n.SettingsCopySound, i18n.SettingsPasteSound}},
+		{"shortcuts", []i18n.Key{i18n.SettingsOpenClipboard, i18n.SettingsOpenPreference, i18n.SettingsShortcutActivate, i18n.SettingsShortcutPreview, i18n.SettingsShortcutDelete, i18n.PanelShortcutPasteNth, i18n.SettingsShortcutPaste, i18n.MenuCopy, i18n.MenuCopyPlain, i18n.PanelShortcutOpen, i18n.PanelShortcutFavorite, i18n.MenuPin, i18n.PanelShortcutNote, i18n.PanelShortcutSearch, i18n.PanelPinWindow, i18n.PanelNewGroup, i18n.SettingsShortcutActionHelp}},
 		{"data", []i18n.Key{i18n.SettingsSecretHandling, i18n.SettingsDeleteConfirm, i18n.SettingsDataDir, i18n.SettingsExportBackup, i18n.SettingsImportBackup}},
 	}
 	for _, page := range pages {
