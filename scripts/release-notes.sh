@@ -231,7 +231,7 @@ download_table() {
     printf '| Windows 10+ | %s |\n' "$windows_badges"
   fi
   if [[ -n "$linux_badges" ]]; then
-    printf '| Linux (Ubuntu 24.04+, GTK 4.14+) | %s |\n' "$linux_badges"
+    printf '| Linux<br>Ubuntu 24.04+<br>GTK 4.14+ | %s |\n' "$linux_badges"
   fi
 }
 
