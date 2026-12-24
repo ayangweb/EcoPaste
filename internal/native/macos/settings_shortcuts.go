@@ -8,8 +8,8 @@ import (
 )
 
 // buildShortcutsPage lays out the shortcuts tab: global hotkeys first, then
-// the in-app panel shortcuts. Every row keeps the same controls — binding,
-// reset and enable switch — while fixed actions show a disabled binding field.
+// the in-app panel shortcuts. Every row keeps the same controls — binding and
+// enable switch — while fixed actions show a disabled binding field.
 func (v *SettingsView) buildShortcutsPage() {
 	document := v.newPage("shortcuts")
 	top := 18.0

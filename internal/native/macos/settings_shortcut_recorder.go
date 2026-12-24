@@ -13,40 +13,32 @@ import (
 )
 
 const (
-	shortcutRecorderWidth   = 120.0
-	shortcutRecorderHeight  = settingsControlHeight
-	shortcutResetButtonSize = 20.0
-	shortcutControlGap      = 8.0
-	shortcutRecorderInset   = 14.0
-	// shortcutLabelWidth leaves room for the recorder, reset button and switch
-	// on the right side of a row.
+	shortcutRecorderWidth  = 120.0
+	shortcutRecorderHeight = settingsControlHeight
+	shortcutControlGap     = 8.0
+	shortcutRecorderInset  = 14.0
+	// shortcutLabelWidth leaves room for the recorder and switch on the right
+	// side of a row.
 	shortcutLabelWidth = settingsContentWidth - 2*settingsRowInset -
-		shortcutRecorderWidth - shortcutResetButtonSize - settingsSwitchWidth -
-		3*shortcutControlGap - 12
+		shortcutRecorderWidth - settingsSwitchWidth -
+		2*shortcutControlGap - 12
 )
 
 func shortcutRecorderX() float64 {
 	return settingsContentX + settingsContentWidth - settingsRowInset -
-		settingsSwitchWidth - shortcutControlGap - shortcutResetButtonSize -
-		shortcutControlGap - shortcutRecorderWidth
-}
-
-func shortcutResetX() float64 {
-	return shortcutRecorderX() + shortcutRecorderWidth + shortcutControlGap
+		settingsSwitchWidth - shortcutControlGap - shortcutRecorderWidth
 }
 
 type shortcutRecorder struct {
-	owner          *SettingsView
-	action         shortcut.Action
-	path           string
-	tab            string
-	title          i18n.Key
-	defaultBinding string
-	control        objc.ID
-	reset          objc.ID
-	editable       bool
-	value          string
-	enabled        bool
+	owner    *SettingsView
+	action   shortcut.Action
+	path     string
+	tab      string
+	title    i18n.Key
+	control  objc.ID
+	editable bool
+	value    string
+	enabled  bool
 
 	recording  bool
 	draft      shortcutRecording
@@ -61,12 +53,11 @@ var (
 	registerShortcutRecorderOnce sync.Once
 	shortcutRecorderClass        objc.Class
 	shortcutRecorders            = map[objc.ID]*shortcutRecorder{}
-	shortcutResetButtons         = map[objc.ID]*shortcutRecorder{}
 )
 
 // addShortcutRow adds one complete shortcut row: label (with optional info
-// button), recorder or fixed binding field, reset button and enable switch.
-// Fixed actions keep a disabled field and can still be toggled or reset.
+// button), recorder or fixed binding field and enable switch. Fixed actions
+// keep a disabled field and can still be toggled.
 func (v *SettingsView) addShortcutRow(content objc.ID, y float64, action shortcut.Action, infoKey i18n.Key) {
 	registerShortcutRecorderOnce.Do(registerShortcutRecorderTargets)
 	v.addLabelWidth(content, y, action.Label, shortcutLabelWidth)
@@ -86,52 +77,24 @@ func (v *SettingsView) addShortcutRow(content objc.ID, y float64, action shortcu
 	control.Send(sel("setAccessibilityLabel:"), nsString(i18n.Tf(i18n.SettingsShortcutFieldA11y, i18n.T(action.Label))))
 
 	recorder := &shortcutRecorder{
-		owner:          v,
-		action:         action,
-		path:           shortcut.ActionPath(action.ID),
-		tab:            v.currentTab,
-		title:          action.Label,
-		defaultBinding: shortcut.DefaultBinding(action, true),
-		control:        control,
-		editable:       action.Customizable,
+		owner:    v,
+		action:   action,
+		path:     shortcut.ActionPath(action.ID),
+		tab:      v.currentTab,
+		title:    action.Label,
+		control:  control,
+		editable: action.Customizable,
 	}
 	recorder.chrome = newInputChrome(control, 0)
 	shortcutRecorders[control] = recorder
 	content.Send(sel("addSubview:"), control)
 	control.Send(sel("release"))
 
-	recorder.reset = newShortcutResetButton(recorder)
-	recorder.reset.Send(sel("setFrame:"), CGRect{
-		Origin: CGPoint{
-			X: shortcutResetX(),
-			Y: y + (settingsRowHeight-shortcutResetButtonSize)/2,
-		},
-		Size: CGSize{Width: shortcutResetButtonSize, Height: shortcutResetButtonSize},
-	})
-	content.Send(sel("addSubview:"), recorder.reset)
-	recorder.reset.Send(sel("release"))
-
 	v.addSwitchControl(content, y, action.Label, shortcut.ActionEnabledPath(action.ID),
 		func(s presentation.SettingsValues) bool { return s.Shortcuts[action.ID].Enabled })
 
 	v.shortcutRecorders = append(v.shortcutRecorders, recorder)
 	recorder.refresh()
-}
-
-func newShortcutResetButton(recorder *shortcutRecorder) objc.ID {
-	button := newSettingsIconButton("arrow.counterclockwise", shortcutResetButtonSize, true)
-	button.Send(sel("setTarget:"), settingsTarget)
-	button.Send(sel("setAction:"), sel("shortcutResetPressed:"))
-	// The tooltip explains the outcome of the icon-only action, not just its name.
-	applyText := func() {
-		button.Send(sel("setToolTip:"), nsString(i18n.T(i18n.SettingsShortcutResetHelp)))
-		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsShortcutReset)))
-		button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(i18n.SettingsShortcutResetHelp)))
-	}
-	applyText()
-	recorder.owner.bindText(applyText)
-	shortcutResetButtons[button] = recorder
-	return button
 }
 
 func (v *SettingsView) applyShortcuts(values presentation.SettingsValues) {
@@ -153,22 +116,12 @@ func (r *shortcutRecorder) helpText() string {
 	return i18n.T(i18n.SettingsShortcutHelp)
 }
 
-func (r *shortcutRecorder) resetAvailable() bool {
-	if r.recording {
-		return false
-	}
-	return !r.enabled || (r.value != "" && !shortcut.Equal(r.value, r.defaultBinding))
-}
-
 func (r *shortcutRecorder) refresh() {
 	help := r.helpText()
 	r.control.Send(sel("setAccessibilityLabel:"),
 		nsString(i18n.Tf(i18n.SettingsShortcutFieldA11y, i18n.T(r.title))))
 	r.control.Send(sel("setAccessibilityHelp:"), nsString(help))
 	r.control.Send(sel("setToolTip:"), nsString(help))
-	if r.reset != 0 {
-		r.reset.Send(sel("setEnabled:"), r.resetAvailable())
-	}
 	text, _, _ := r.presentation()
 	r.control.Send(sel("setAccessibilityValue:"), nsString(text))
 	r.control.Send(sel("setNeedsDisplay:"), true)
@@ -256,16 +209,6 @@ func (r *shortcutRecorder) rejectRecording() {
 	}
 	r.submitting = false
 	r.refresh()
-}
-
-func (r *shortcutRecorder) resetBinding() {
-	if r.recording {
-		return
-	}
-	r.owner.cx.Emit("change", presentation.SettingsChange{
-		Path:  shortcut.ActionResetPath(r.action.ID),
-		Value: true,
-	})
 }
 
 func (r *shortcutRecorder) capture(event objc.ID) {
@@ -391,10 +334,6 @@ func (v *SettingsView) closeShortcutRecorders() {
 	for _, recorder := range v.shortcutRecorders {
 		recorder.close()
 		delete(shortcutRecorders, recorder.control)
-		if recorder.reset != 0 {
-			discardSettingsButton(recorder.reset)
-			delete(shortcutResetButtons, recorder.reset)
-		}
 	}
 	v.shortcutRecorders = nil
 }

@@ -599,9 +599,7 @@
         "delete": "Delete Selected Item",
         "paste": "Paste Selected Item",
         "help": "Show Shortcut Help"
-      },
-      "reset": "Reset to Default",
-      "resetHelp": "Restore the default shortcut and turn it on"
+      }
     },
     "sort": {
       "created": "Date Created",

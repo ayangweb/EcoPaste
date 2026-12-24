@@ -121,13 +121,13 @@
   - `link`：强调色文字、无填充，用于关于页导航和轻量动作。
 - 不再设无边框的 `ghost` 或灰色填充的 `secondary`：中性操作统一使用 `outline`，避免同一窗口出现两种中性按钮轮廓。
 - 状态统一：Hover 使用共享 `transition`；Pressed 读取 `NSButtonCell.isHighlighted`；Disabled 同时降低填充、描边与文字透明度且清除 Hover；Focus 使用系统焦点色绘制胶囊描边。新增变体必须同时补齐这四种状态。
-- 输入框内的清除按钮使用 `newSettingsIconButton`（18pt 图标动作，无边框、无胶囊轮廓）；`settings_info_button` 的 “?” 提示按钮属于行内提示控件。两者不参与胶囊层级。权限状态胶囊属于状态控件，不套用按钮变体，但必须复用 `settingsControlHeight`、字号、图标与内边距等共享度量，保持 24pt 高度并与相邻控件对齐。
+- `settings_info_button` 的 “?” 提示按钮属于行内提示控件，不参与胶囊层级。权限状态胶囊属于状态控件，不套用按钮变体，但必须复用 `settingsControlHeight`、字号、图标与内边距等共享度量，保持 24pt 高度并与相邻控件对齐。
 - `settings_button_test.go` 校验度量、变体分配和点击分发；新增或调整设置页按钮时同步更新该测试的按钮数量与变体统计。
 
 ### 3.10 快捷键设置与面板快捷键（2026-12-24）
 
-- 设置窗口新增独立「快捷键」页（位于「交互」与「数据」之间的第 5 个 tab，共 7 个 tab），分为「全局快捷键」与「应用内快捷键」两区，动作统一注册在 `internal/shortcut/actions.go`。每行统一提供「绑定字段 / 恢复默认按钮（`<path>.reset`）/ 启用开关（`<path>.enabled`）」；加载值统一为 `presentation.SettingsValues.Shortcuts map[string]shortcut.Value`（`Binding`、`Default`、`Enabled`、`Custom`），设置页显示、实际生效与持久化共用同一份动作注册表和值。
-- 全局快捷键沿用 `shortcuts.openClipboard` / `shortcuts.openPreference` 保存绑定，并由 `shortcuts.globalDisabled.<id>` 保存独立开关（旧版空串仍按“已停用但显示默认绑定”读取）；应用内快捷键保存为 `shortcuts.app.<action>` 的 `shortcut.Override{Binding, Disabled}`。可自定义动作（全局 2 项及应用内 `paste`、`copy`、`copyPlain`、`open`、`favorite`、`pin`、`note`、`search`、`pinWindow`、`newGroup`、`shortcutHelp`）可录制新绑定，停用后保留绑定且允许继续改键；固定动作 `activate`、`preview`、`delete`、`pasteNth` 的绑定字段只读灰显（`ShortcutFixed` 提示），仍保留独立开关与恢复默认。绑定修改不再通过空值清空；校验统一经 `shortcut.NextGlobal` / `shortcut.NextOverride`（仅启用项参与冲突，含 `pasteNth` 数字键族与全局/应用内互斥），冲突返回 `error.shortcutInUse`；被停用的全局快捷键不会注册。
+- 设置窗口新增独立「快捷键」页（位于「交互」与「数据」之间的第 5 个 tab，共 7 个 tab），分为「全局快捷键」与「应用内快捷键」两区，动作统一注册在 `internal/shortcut/actions.go`。每行统一提供「绑定字段 / 启用开关（`<path>.enabled`）」；加载值统一为 `presentation.SettingsValues.Shortcuts map[string]shortcut.Value`（`Binding`、`Default`、`Enabled`、`Custom`），设置页显示、实际生效与持久化共用同一份动作注册表和值。
+- 全局快捷键沿用 `shortcuts.openClipboard` / `shortcuts.openPreference` 保存绑定，并由 `shortcuts.globalDisabled.<id>` 保存独立开关（旧版空串仍按“已停用但显示默认绑定”读取）；应用内快捷键保存为 `shortcuts.app.<action>` 的 `shortcut.Override{Binding, Disabled}`。可自定义动作（全局 2 项及应用内 `paste`、`copy`、`copyPlain`、`open`、`favorite`、`pin`、`note`、`search`、`pinWindow`、`newGroup`、`shortcutHelp`）可录制新绑定，停用后保留绑定且允许继续改键；固定动作 `activate`、`preview`、`delete`、`pasteNth` 的绑定字段只读灰显（`ShortcutFixed` 提示），仍保留独立开关。绑定修改不再通过空值清空；校验统一经 `shortcut.NextGlobal` / `shortcut.NextOverride`（仅启用项参与冲突，含 `pasteNth` 数字键族与全局/应用内互斥），冲突返回 `error.shortcutInUse`；被停用的全局快捷键不会注册。
 - 面板 `internal/native/macos/panel_keymap.go` 持有生效键位（props `"shortcuts"` → `setPanelShortcuts`），`table_keys.go` 的 `historyKeyActionWith`、搜索框按键、预览导航、右键菜单快捷键与快捷键帮助弹层都按该键位实时求值（禁用的动作不绑定并显示已停用）；修改设置后经 `history.updates` 刷新面板并热重绑，无需重启。
 - 默认删除键保持平台习惯：macOS 固定删除动作为 `Backspace`（其它平台为 `Delete`），可通过设置页开关整体启用或停用；搜索框为空时删除动作可删除选中项，查询非空时 Backspace/Delete 留给文本编辑。
 - 历史行底部详情行在收藏/置顶标记后追加 12pt 填充小图标（`table_row.go` 的 `rowFavoriteTag`/`rowPinnedTag`，颜色随行选中态取详情墨色，长详情文本为其预留宽度截断），「全部」列表即可辨认标记；切换收藏/分组列表时选中首行并回到内容偏移 0（保留列表顶部内边距，不隐藏顶部间距）。

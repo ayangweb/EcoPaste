@@ -150,7 +150,7 @@ func TestSettingsShortcutRecorderCancelsWhenTabChanges(t *testing.T) {
 	waitSuspend(t, settingsModel, false)
 }
 
-func TestSettingsShortcutRecorderAppliesAndResets(t *testing.T) {
+func TestSettingsShortcutRecorderAppliesBinding(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)
 	openShortcutSettings(app)
@@ -158,6 +158,9 @@ func TestSettingsShortcutRecorderAppliesAndResets(t *testing.T) {
 	app.WaitFor("text:Alt+X", 2*time.Second)
 	if app.Exists("id:settings-shortcut-clear-clipboard") {
 		t.Fatal("clear button should be replaced by the enable switch")
+	}
+	if app.Exists("id:settings-shortcut-reset-clipboard") {
+		t.Fatal("shortcut rows should not offer a reset button")
 	}
 
 	app.Press("id:settings-shortcut-clipboard")
@@ -172,12 +175,6 @@ func TestSettingsShortcutRecorderAppliesAndResets(t *testing.T) {
 	}
 	waitSuspend(t, settingsModel, false)
 	app.WaitFor("text:Ctrl+Shift+K", 2*time.Second)
-
-	app.Press("id:settings-shortcut-reset-clipboard")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard.reset" || call.value != true {
-		t.Fatalf("reset applied %+v, want reset for open clipboard", call)
-	}
-	app.WaitFor("text:Alt+C >> nth=0", 2*time.Second)
 }
 
 func TestSettingsShortcutRecorderMapsArrowAndIgnoresPlainDelete(t *testing.T) {
@@ -259,7 +256,7 @@ func TestSettingsAppShortcutControlsApplyAndUpdate(t *testing.T) {
 	openShortcutSettings(app)
 
 	// Fixed actions expose a read-only field with no recording state, but keep
-	// an independent switch and reset button.
+	// an independent switch.
 	app.WaitFor("id:settings-shortcut-app-activate", 2*time.Second)
 	app.Press("id:settings-shortcut-app-activate")
 	select {
@@ -271,10 +268,8 @@ func TestSettingsAppShortcutControlsApplyAndUpdate(t *testing.T) {
 	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.app.activate.enabled" || call.value != false {
 		t.Fatalf("applied %+v, want activate disabled", call)
 	}
-	app.WaitFor("id:settings-shortcut-reset-app-activate", 2*time.Second)
-	app.Press("id:settings-shortcut-reset-app-activate")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.app.activate.reset" || call.value != true {
-		t.Fatalf("applied %+v, want activate reset", call)
+	if app.Exists("id:settings-shortcut-reset-app-activate") {
+		t.Fatal("fixed shortcut row should not offer a reset button")
 	}
 
 	app.Press("id:settings-shortcut-app-copy")
@@ -295,12 +290,9 @@ func TestSettingsAppShortcutControlsApplyAndUpdate(t *testing.T) {
 		t.Fatalf("applied %+v, want copy disabled", call)
 	}
 	app.WaitFor("text:Ctrl+Shift+Y", 2*time.Second)
-
-	app.Press("id:settings-shortcut-reset-app-copy")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.app.copy.reset" || call.value != true {
-		t.Fatalf("applied %+v, want copy reset", call)
+	if app.Exists("id:settings-shortcut-reset-app-copy") {
+		t.Fatal("in-app shortcut row should not offer a reset button")
 	}
-	app.WaitFor("text:Ctrl+C", 2*time.Second)
 }
 
 func TestApplyShortcutValueTracksOptimisticState(t *testing.T) {

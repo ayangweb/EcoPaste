@@ -13,7 +13,6 @@ import (
 const (
 	shortcutRecorderWidth  = 128
 	shortcutRecorderHeight = 28
-	shortcutResetSize      = 24
 	shortcutControlGap     = 6
 )
 
@@ -64,26 +63,9 @@ func shortcutSettingsPage(cx *core.Scope, state *settingsState, values presentat
 }
 
 // shortcutControls builds the shared row tail: binding recorder (read-only for
-// fixed actions), reset button and enable switch.
+// fixed actions) and enable switch.
 func shortcutControls(cx *core.Scope, state *settingsState, action shortcut.Action, value shortcut.Value, suffix string, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) core.Node {
 	recorder := shortcutRecorder(cx, state, action, value, suffix, output, dark, disabled)
-	resetDisabled := func() bool { return disabled() || !shortcutResetAvailable(value) }
-	reset := panelIconButton(cx, iconButtonSpec{
-		icon:       iconReset,
-		staticIcon: true,
-		label:      func() string { return i18n.T(i18n.SettingsShortcutReset) },
-		testID:     "settings-shortcut-reset-" + suffix,
-		size:       shortcutResetSize,
-		disabled:   resetDisabled,
-		tint:       func() core.Color { return output.Muted() },
-		tooltip:    func() string { return i18n.T(i18n.SettingsShortcutResetHelp) },
-		onPress: func() {
-			if resetDisabled() {
-				return
-			}
-			apply(shortcut.ActionResetPath(action.ID), true)
-		},
-	})
 	toggle := ui.Switch{
 		Checked:  func() bool { return value.Enabled },
 		Disabled: disabled,
@@ -96,12 +78,8 @@ func shortcutControls(cx *core.Scope, state *settingsState, action shortcut.Acti
 			AlignItems: core.AlignCenter,
 			Gap:        shortcutControlGap,
 		},
-		Children: []core.Node{recorder, reset, toggle},
+		Children: []core.Node{recorder, toggle},
 	}
-}
-
-func shortcutResetAvailable(value shortcut.Value) bool {
-	return !value.Enabled || value.Custom
 }
 
 func shortcutRecorder(cx *core.Scope, state *settingsState, action shortcut.Action, value shortcut.Value, testSuffix string, output ui.Colors, dark bool, disabled func() bool) core.Node {

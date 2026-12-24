@@ -4,7 +4,7 @@
 
 ### ✨ Features
 
-* Add a dedicated Shortcuts settings page split into Global Shortcuts and In-App Shortcuts: every action has an enable switch and a reset-to-default button, customizable actions accept new bindings even while disabled, and fixed action keys (activate, preview, delete and paste 1–10) are read-only; conflicts between enabled shortcuts are rejected
+* Add a dedicated Shortcuts settings page split into Global Shortcuts and In-App Shortcuts: every action has an enable switch, customizable actions accept new bindings even while disabled, and fixed action keys (activate, preview, delete and paste 1–10) are read-only; conflicts between enabled shortcuts are rejected
 * Show favorite and pinned markers directly on history rows in the All list
 * Add a “Compact Category Bar” option: when no custom groups exist, the category bar above the panel is hidden and All / Favorites switch from two icons beside the search field
 
