@@ -32,6 +32,7 @@ const (
 
 func panelListArea(cx *core.Scope, state *panelState) core.Node {
 	return core.View{
+		Ref:   state.listAreaRef,
 		Style: core.Style{FlexGrow: 1, MinHeight: core.Pt(0), Position: core.Relative},
 		Children: []core.Node{
 			panelList(cx, state),
@@ -199,7 +200,6 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 		RowStyleFunc: rowStyle,
 	}
 	return core.View{
-		Ref:      state.listAreaRef,
 		Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
 		Children: []core.Node{_list},
 	}

@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.2.0...HEAD)
+
+### 🐛 问题修复
+
+* 修复 Windows 剪贴板面板的确认框、备注编辑框和弹出菜单在覆盖历史列表空白区域时点击无响应的问题
+
 ## [2.2.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.2.0) (2026-12-24)
 
 ### ✨ 新功能

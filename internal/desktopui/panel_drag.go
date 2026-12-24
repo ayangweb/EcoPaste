@@ -47,7 +47,11 @@ const historyListScrollbarInset = 10
 // blankListDragAt reports whether a point in the main window's points lands on
 // the history list background rather than on a row card or its scrollbar.
 // macOS starts a panel drag from the table's empty area and row spacing too,
-// while NSGo's scroll view owns presses across the whole list.
+// while NSGo's scroll view owns presses across the whole list. The native
+// window layer consumes the press before NSGo sees it, so anything drawn over
+// the list (dialogs, menus, popovers) must keep the press: the reference hit
+// test skips points whose topmost view is outside the list area, including
+// views below a modal.
 func (s *panelState) blankListDragAt(x, y float64) bool {
 	if s == nil || s.listAreaRef == nil {
 		return false
@@ -80,5 +84,6 @@ func (s *panelState) blankListDragAt(x, y float64) bool {
 			return false
 		}
 	}
-	return true
+	_, hit := s.listAreaRef.HitTest(core.Point{X: core.Points(x), Y: core.Points(y)})
+	return hit
 }
