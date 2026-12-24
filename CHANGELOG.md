@@ -10,6 +10,8 @@
 
 ### 🐛 Bug Fixes
 
+* Make confirmation dialogs, the note editor and popups in the Windows clipboard panel respond to clicks when they open over the blank history list background
+* Fix the Windows clipboard getting stuck after copying images or files, which made copying and pasting stop working until EcoPaste restarted
 * Pressing Backspace in an empty search field no longer deletes the selected item on Windows and Linux; only Delete removes it, matching macOS
 * Fix the item delete confirmation being hidden behind the floating panel on macOS so the first click on its button works
 * Keep the history list aligned with the search field when switching between All and Favorites instead of shifting upward as its top padding disappears

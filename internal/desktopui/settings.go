@@ -43,6 +43,15 @@ type settingsState struct {
 	backupPasswordAction func(string)
 
 	dataDirBusy *core.Signal[bool]
+
+	applyQueue   []settingsApplyRequest
+	applyRunning bool
+}
+
+type settingsApplyRequest struct {
+	path     string
+	value    any
+	rollback func()
 }
 
 const (
@@ -173,19 +182,43 @@ func (s *settingsState) applySourceAppMode(selection presentation.SettingsAppSel
 	})
 }
 
+// applyRemote applies settings changes one at a time in the order they were
+// made. Applying each change in its own goroutine let a later change reach the
+// store before an earlier one, so a quick sequence of edits could leave the
+// store holding a stale value that the UI had already moved past.
 func (s *settingsState) applyRemote(path string, value any, rollback func()) {
+	s.applyQueue = append(s.applyQueue, settingsApplyRequest{path: path, value: value, rollback: rollback})
+	if s.applyRunning {
+		return
+	}
+	s.applyRunning = true
+	s.runApplyNext()
+}
+
+func (s *settingsState) runApplyNext() {
+	request := s.applyQueue[0]
+	s.applyQueue = s.applyQueue[1:]
 	go func() {
-		err := s.model.Apply(path, value)
+		err := s.model.Apply(request.path, request.value)
 		s.post(func() {
 			if err != nil {
-				slog.Error("apply desktop setting", "module", "desktopui.settings", "setting", path, "error", err)
+				slog.Error("apply desktop setting", "module", "desktopui.settings", "setting", request.path, "error", err)
 				s.notices.notify(settingsApplyNoticeID, noticeFailure, i18n.T(i18n.NoticeSettingsFailed), err.Error())
-				rollback()
-				return
+				request.rollback()
+			} else {
+				s.notices.dismiss(settingsApplyNoticeID)
 			}
-			s.notices.dismiss(settingsApplyNoticeID)
+			s.finishApply()
 		})
 	}()
+}
+
+func (s *settingsState) finishApply() {
+	if len(s.applyQueue) > 0 {
+		s.runApplyNext()
+		return
+	}
+	s.applyRunning = false
 }
 
 // appRuleTrigger is the pressable select field of appID's row, kept across

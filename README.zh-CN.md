@@ -18,6 +18,8 @@
     <a href="https://github.com/ayangweb/EcoPaste/blob/master/LICENSE"><img alt="License Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-2EA043?style=flat-square" /></a>
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ayangweb/EcoPaste?style=flat-square&color=2F6FEB&label=release" /></a>
     <a href="https://github.com/ayangweb/EcoPaste/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ayangweb/EcoPaste/total?style=flat-square&color=0E8A8A&label=downloads" /></a>
+    <br />
+    <a href="https://awesomensgo.dev/apps/ecopaste-ayangweb"><img alt="Listed on Awesome NSGo" src="https://awesomensgo.dev/badge.svg" /></a>
   </p>
 </div>
 

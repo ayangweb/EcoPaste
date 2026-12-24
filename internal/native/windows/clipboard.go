@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"runtime"
 	"slices"
 	"sync"
 	"syscall"
@@ -102,20 +103,33 @@ func open() error {
 	return fmt.Errorf("open clipboard: %w", last)
 }
 
+// withClipboardOpen runs fn while holding the Win32 clipboard open. Windows
+// only lets the thread that called OpenClipboard close it again; if the
+// goroutine moves to another OS thread in between (for example after a slow
+// clipboard read lets the scheduler hand it to another M), CloseClipboard
+// fails there and the clipboard stays locked for every application until this
+// process exits. Keeping the goroutine on its OS thread guarantees both calls
+// and every clipboard access fn performs run on the owner thread.
+func withClipboardOpen(fn func() error) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if err := open(); err != nil {
+		return err
+	}
+	defer closeClipboard.Call()
+	return fn()
+}
+
 // ReadPasteboard snapshots every representation EcoPaste can store. Only the
 // clipboard copy happens while the Win32 clipboard is open; decoding HTML and
 // images runs afterwards so other applications are not blocked by the work.
 func ReadPasteboard() (Reading, error) {
-	if err := open(); err != nil {
-		return Reading{}, err
-	}
 	var (
 		out                                               Reading
 		textRaw, ansiRaw, htmlRaw, rtfRaw, dibRaw, pngRaw []byte
 		hasText, hasANSI, hasHTML, hasRTF, hasDIB, hasPNG bool
 	)
-	func() {
-		defer closeClipboard.Call()
+	err := withClipboardOpen(func() error {
 		textRaw, hasText = clipboardBytes(cfUnicodeText)
 		if !hasText {
 			ansiRaw, hasANSI = clipboardBytes(cfText)
@@ -137,7 +151,11 @@ func ReadPasteboard() (Reading, error) {
 		if handle, _, _ := getClipboardData.Call(cfHDrop); handle != 0 {
 			out.Files = readDropFiles(handle)
 		}
-	}()
+		return nil
+	})
+	if err != nil {
+		return Reading{}, err
+	}
 	if hasText {
 		out.Text = decodeUTF16Z(textRaw)
 	} else if hasANSI {
@@ -463,20 +481,21 @@ func WritePasteboard(content WriteContent) error {
 		}
 	}
 
-	if err := open(); err != nil {
-		return err
-	}
-	defer closeClipboard.Call()
-	if ok, _, err := emptyClipboard.Call(); ok == 0 {
-		return fmt.Errorf("empty clipboard: %w", err)
-	}
-	for i := range entries {
-		ok, _, err := setClipboardData.Call(entries[i].format, entries[i].handle)
-		if ok == 0 {
-			return fmt.Errorf("set clipboard data: %w", err)
+	if err := withClipboardOpen(func() error {
+		if ok, _, err := emptyClipboard.Call(); ok == 0 {
+			return fmt.Errorf("empty clipboard: %w", err)
 		}
-		// Ownership moved to the system; do not free this handle.
-		entries[i].handle = 0
+		for i := range entries {
+			ok, _, err := setClipboardData.Call(entries[i].format, entries[i].handle)
+			if ok == 0 {
+				return fmt.Errorf("set clipboard data: %w", err)
+			}
+			// Ownership moved to the system; do not free this handle.
+			entries[i].handle = 0
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	if len(entries) == 0 {
 		return i18n.Error(i18n.ErrorPasteboardTextWrite)

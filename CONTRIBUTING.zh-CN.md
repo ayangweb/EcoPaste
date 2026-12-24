@@ -189,7 +189,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
    - 校验标签与 `nsgo.yaml` 版本一致；
    - 构建 Apple Silicon 与 Intel 两个架构的 DMG、Windows x64 与 ARM64 安装包，以及 Linux x64 与 ARM64 的 DEB、Arch、AppImage 安装包与 `install.sh`；
    - 合并并用 `NSGO_UPDATES_KEY` 签名 macOS、Windows 与 Linux 三端更新清单，由两份 Changelog 生成发布说明并运行更新预检；
-   - 创建 GitHub Release，下载区只列出实际构建的平台与架构（Windows 行标注 `Windows 10+`，Linux 行标注 `Linux (GTK 4.14+)`，仅 macOS 行附 Homebrew 徽标）。
+   - 创建 GitHub Release，下载区只列出实际构建的平台与架构（Windows 行标注 `Windows 10+`，Linux 行分三行标注 `Linux`、`Ubuntu 24.04+`、`GTK 4.14+`，仅 macOS 行附 Homebrew 徽标）。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
 
 `NSGO_UPDATES_KEY` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。
