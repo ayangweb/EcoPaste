@@ -207,7 +207,7 @@ download_table() {
       arm64) arch_label="ARM64" ;;
     esac
     for entry in \
-      "AppImage:${slug}-${version}-linux-${linux_arch}.AppImage:AppImage-${arch_label}-E95420" \
+      "AppImage:${slug}-${version}-linux-${linux_arch}.AppImage:AppImage-${arch_label}-E95420?logo=appimage&logoColor=white" \
       "DEB:${slug}-${version}-linux-${linux_arch}.deb:DEB-${arch_label}-A81D33?logo=debian&logoColor=white" \
       "Arch:${slug}-${version}-linux-${linux_arch}.pkg.tar.gz:Arch-${arch_label}-1793D1?logo=archlinux&logoColor=white"; do
       IFS=: read -r kind base badge <<<"$entry"
@@ -231,7 +231,7 @@ download_table() {
     printf '| Windows 10+ | %s |\n' "$windows_badges"
   fi
   if [[ -n "$linux_badges" ]]; then
-    printf '| Linux (GTK 4.14+) | %s |\n' "$linux_badges"
+    printf '| Linux (Ubuntu 24.04+, GTK 4.14+) | %s |\n' "$linux_badges"
   fi
 }
 
