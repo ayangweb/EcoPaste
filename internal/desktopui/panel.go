@@ -59,6 +59,7 @@ type panelState struct {
 	previewSelectionID string
 	previewReported    core.Size
 	display            *core.Signal[presentation.PanelDisplay]
+	compactCategories  *core.Signal[bool]
 	hoveredID          *core.Signal[string]
 	keyHintHeld        *core.Signal[bool]
 	keyHintFirst       *core.Signal[int]
@@ -113,6 +114,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		previewPlacement:  core.NewSignal(cx, core.PlaceRight),
 		previewArrowY:     core.NewSignal(cx, float64(previewCardMinHeight)/2),
 		display:           core.NewSignal(cx, panelDisplay(model)),
+		compactCategories: core.NewSignal(cx, panelCompactCategories(model)),
 		hoveredID:         core.NewSignal(cx, ""),
 		keyHintHeld:       core.NewSignal(cx, false),
 		keyHintFirst:      core.NewSignal(cx, 0),
@@ -189,6 +191,9 @@ func (s *panelState) refreshDisplay() {
 	next := panelDisplay(s.model)
 	if s.display.Get() != next {
 		s.display.Set(next)
+	}
+	if compact := panelCompactCategories(s.model); s.compactCategories.Get() != compact {
+		s.compactCategories.Set(compact)
 	}
 	s.refreshShortcuts()
 }
@@ -333,31 +338,49 @@ func ClipboardPanel(model Model) func(*core.Scope) core.Node {
 	return func(cx *core.Scope) core.Node {
 		preparePanelScope(cx)
 		state = ensurePanelState(cx, model, state)
+		main := func(cx *core.Scope) core.Node {
+			return core.View{
+				Style: core.Style{
+					Width:     core.Pct(100),
+					FlexGrow:  1,
+					MinHeight: core.Pt(0),
+					Direction: core.Column,
+				},
+				Children: []core.Node{panelMainRoot(cx, state, model)},
+			}
+		}
 		return core.View{
 			TestID: "panel-windows",
 			Style: core.Style{
 				Width:     core.Pct(100),
 				Height:    core.Pct(100),
 				Direction: core.Column,
-				Gap:       core.Points(panelCapsuleSurfaceGap),
 			},
 			Children: []core.Node{
-				core.View{
-					Style: core.Style{
-						Width:      core.Pct(100),
-						Height:     core.Pt(panelCapsuleHeight),
-						FlexShrink: core.NoShrink,
+				core.Show{
+					When: state.compactCollections,
+					Then: main,
+					Else: func(cx *core.Scope) core.Node {
+						return core.View{
+							Style: core.Style{
+								Width:     core.Pct(100),
+								Height:    core.Pct(100),
+								Direction: core.Column,
+								Gap:       core.Points(panelCapsuleSurfaceGap),
+							},
+							Children: []core.Node{
+								core.View{
+									Style: core.Style{
+										Width:      core.Pct(100),
+										Height:     core.Pt(panelCapsuleHeight),
+										FlexShrink: core.NoShrink,
+									},
+									Children: []core.Node{panelCapsuleRoot(cx, state)},
+								},
+								main(cx),
+							},
+						}
 					},
-					Children: []core.Node{panelCapsuleRoot(cx, state)},
-				},
-				core.View{
-					Style: core.Style{
-						Width:     core.Pct(100),
-						FlexGrow:  1,
-						MinHeight: core.Pt(0),
-						Direction: core.Column,
-					},
-					Children: []core.Node{panelMainRoot(cx, state, model)},
 				},
 			},
 		}
@@ -583,6 +606,16 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 }
 
 func panelCapsuleRoot(cx *core.Scope, state *panelState) core.Node {
+	return core.Show{
+		When: state.compactCollections,
+		Then: func(*core.Scope) core.Node {
+			return core.View{TestID: "panel-capsule-compact", Style: core.Style{Width: core.Pct(100), Height: core.Pct(100)}}
+		},
+		Else: func(cx *core.Scope) core.Node { return capsuleRail(cx, state) },
+	}
+}
+
+func capsuleRail(cx *core.Scope, state *panelState) core.Node {
 	colors := ui.ColorsOf(cx)
 	fadeStyle := state.capsuleFadeStyleFor(cx)
 	// The capsule window is the same size-to-content transparent panel as the

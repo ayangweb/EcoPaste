@@ -5,21 +5,22 @@ package macos
 import "github.com/ayangweb/EcoPaste/internal/presentation"
 
 var panelPropertySetters = map[string]func(*Panel, any){
-	"query":       setPanelQuery,
-	"placeholder": setPanelPlaceholder,
-	"rows":        setPanelRows,
-	"total":       setPanelTotal,
-	"loading":     setPanelLoading,
-	"preview":     setPanelPreview,
-	"groups":      setPanelGroups,
-	"group":       setPanelGroup,
-	"favorite":    setPanelFavorite,
-	"filter":      setPanelFilter,
-	"behavior":    setPanelBehavior,
-	"drag":        setPanelDrag,
-	"display":     setPanelDisplay,
-	"language":    setPanelLanguage,
-	"shortcuts":   setPanelShortcuts,
+	"query":             setPanelQuery,
+	"placeholder":       setPanelPlaceholder,
+	"rows":              setPanelRows,
+	"total":             setPanelTotal,
+	"loading":           setPanelLoading,
+	"preview":           setPanelPreview,
+	"groups":            setPanelGroups,
+	"compactCategories": setPanelCompactCategories,
+	"group":             setPanelGroup,
+	"favorite":          setPanelFavorite,
+	"filter":            setPanelFilter,
+	"behavior":          setPanelBehavior,
+	"drag":              setPanelDrag,
+	"display":           setPanelDisplay,
+	"language":          setPanelLanguage,
+	"shortcuts":         setPanelShortcuts,
 }
 
 var panelCommands = map[string]func(*Panel){
@@ -137,10 +138,23 @@ func setPanelGroups(p *Panel, value any) {
 	if !ok {
 		return
 	}
+	hadGroups := len(p.groups) != 0
 	p.groups = groups
 	if p.nav != nil {
 		p.nav.syncItems()
 	}
+	if (hadGroups != (len(groups) != 0)) || p.compactCategories {
+		p.syncCompactCategories()
+	}
+}
+
+func setPanelCompactCategories(p *Panel, value any) {
+	compact, ok := value.(bool)
+	if !ok || compact == p.compactCategories {
+		return
+	}
+	p.compactCategories = compact
+	p.syncCompactCategories()
 }
 
 func setPanelGroup(p *Panel, value any) {

@@ -146,26 +146,29 @@ func (p *historyPanel) node() core.Node {
 			language := i18n.Watch(p.cx)
 			behavior := p.behavior
 			display := presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3}
+			compact := false
 			if p.model != nil {
 				options := p.model.PanelOptions()
 				behavior = options.Behavior
 				display = options.Display
+				compact = options.CompactCategories
 			}
 			return map[string]any{
-				"language":  string(language),
-				"rows":      p.rows.Get(),
-				"total":     p.total.Get(),
-				"loading":   p.loading.Get(),
-				"preview":   p.preview.Get(),
-				"groups":    p.groups.Get(),
-				"group":     p.group.Get(),
-				"favorite":  p.favorite.Get(),
-				"filter":    p.filter.Get(),
-				"query":     p.query,
-				"behavior":  behavior,
-				"drag":      p.dragProvider,
-				"display":   display,
-				"shortcuts": p.panelShortcuts(),
+				"language":          string(language),
+				"compactCategories": compact,
+				"rows":              p.rows.Get(),
+				"total":             p.total.Get(),
+				"loading":           p.loading.Get(),
+				"preview":           p.preview.Get(),
+				"groups":            p.groups.Get(),
+				"group":             p.group.Get(),
+				"favorite":          p.favorite.Get(),
+				"filter":            p.filter.Get(),
+				"query":             p.query,
+				"behavior":          behavior,
+				"drag":              p.dragProvider,
+				"display":           display,
+				"shortcuts":         p.panelShortcuts(),
 			}
 		},
 		OnEvent: p.handleEvent,

@@ -151,7 +151,8 @@ func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
 			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
 			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
 		},
-		Display: displayOf(cfg),
+		Display:           displayOf(cfg),
+		CompactCategories: cfg.Window.CompactCategories,
 	}
 }
 

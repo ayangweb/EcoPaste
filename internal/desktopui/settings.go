@@ -300,6 +300,8 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		v.ClearFiltersOnOpen = value == true
 	case "window.scrollToTopOnOpen":
 		v.ScrollToTopOnOpen = value == true
+	case "window.compactCategories":
+		v.CompactCategories = value == true
 	case "sensitive.handling":
 		if s, ok := value.(string); ok {
 			v.SecretHandling = s

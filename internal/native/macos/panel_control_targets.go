@@ -23,6 +23,8 @@ func panelControlMethods() []objc.MethodDef {
 		{Cmd: sel("filterMenuPressed:"), Fn: panelFilterMenuPressed},
 		{Cmd: sel("settingsPressed:"), Fn: panelSettingsPressed},
 		{Cmd: sel("clearPressed:"), Fn: panelClearPressed},
+		{Cmd: sel("allPressed:"), Fn: panelAllPressed},
+		{Cmd: sel("favoritePressed:"), Fn: panelFavoritePressed},
 		{Cmd: sel("elevateDialog:"), Fn: panelElevateDialog},
 		{Cmd: sel("shortcutHelpPressed:"), Fn: panelShortcutHelpPressed},
 		{Cmd: sel("capsulePressed:"), Fn: panelCapsulePressed},
@@ -80,6 +82,18 @@ func panelSettingsPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 func panelClearPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if p := panelsByControl[sender]; p != nil {
 		p.cx.Emit("clearHistory", nil)
+	}
+}
+
+func panelAllPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	if p := panelsByControl[sender]; p != nil {
+		p.cx.Emit("group", "")
+	}
+}
+
+func panelFavoritePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	if p := panelsByControl[sender]; p != nil {
+		p.cx.Emit("favorite", true)
 	}
 }
 

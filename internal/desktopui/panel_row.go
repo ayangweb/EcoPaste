@@ -34,6 +34,17 @@ const (
 	defaultFileMaxCount   = 3
 )
 
+func panelCompactCategories(model Model) bool {
+	return model.History != nil && model.History.PanelOptions().CompactCategories
+}
+
+// compactCollections reports whether the category capsule row is replaced by
+// two icons beside the search field. Custom groups keep the capsule row since
+// they need their own capsules to stay reachable.
+func (s *panelState) compactCollections() bool {
+	return s.compactCategories.Get() && len(s.groups.Get()) == 0
+}
+
 func panelDisplay(model Model) presentation.PanelDisplay {
 	display := presentation.PanelDisplay{
 		TextMaxLines:   defaultTextMaxLines,

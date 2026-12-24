@@ -192,6 +192,7 @@ func Run() error {
 				}
 				showSeq++
 				seq := showSeq
+				compact := current.model.History != nil && current.model.History.PanelOptions().CompactCategories
 				reveal := func() {
 					if seq != showSeq || handles.main == nil {
 						return
@@ -218,10 +219,18 @@ func Run() error {
 							current.panelFocusWatch(app, panelActive)
 						}
 						if handles.capsule != nil {
-							if !handles.capsule.Visible() {
-								handles.capsule.Show()
+							if compact {
+								// Compact categories live in the main card's header,
+								// so the capsule window stays hidden.
+								if handles.capsule.Visible() {
+									handles.capsule.Hide()
+								}
+							} else {
+								if !handles.capsule.Visible() {
+									handles.capsule.Show()
+								}
+								handles.capsule.Focus()
 							}
-							handles.capsule.Focus()
 						}
 						if wasVisible {
 							if current.onPanelReshown != nil {
@@ -242,19 +251,37 @@ func Run() error {
 					return
 				}
 				size := panelPlacementSize(handles.main)
-				if handles.capsule != nil {
-					size.Height += desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap
+				stack := core.Points(desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap)
+				singleWindow := handles.capsule == nil
+				if singleWindow {
+					// Linux puts both rails in one window and resizes it to the
+					// active layout; without this the window keeps whatever height
+					// the previous compact state left behind.
+					size.Height = desktopui.PanelMainHeight
+					if !compact {
+						size.Height += stack
+					}
+				} else if !compact {
+					size.Height += stack
 				}
 				apply := func(frame core.WindowFrame) {
 					if handles.mainScope == nil {
 						return
 					}
 					if handles.capsuleScope != nil {
+						if compact {
+							desktop.SetWindowFrame(handles.mainScope, frame)
+							return
+						}
 						mainFrame := frame
-						mainFrame.Y += core.Points(desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap)
+						mainFrame.Y += stack
 						desktop.SetWindowFrame(handles.mainScope, mainFrame)
 						desktop.SetWindowFrame(handles.capsuleScope, frame)
 						return
+					}
+					if singleWindow {
+						frame.Width = size.Width
+						frame.Height = size.Height
 					}
 					desktop.SetWindowFrame(handles.mainScope, frame)
 				}

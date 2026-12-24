@@ -646,8 +646,9 @@
     "window": {
       "openBehavior": "When Opening the Panel",
       "clearFilters": "Clear Previous Filters",
-      "hint": "The panel keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top.",
-      "scrollTop": "Scroll to Top"
+      "hint": "The panel keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top. With “Compact Category Bar” on and no custom groups, the category bar is hidden and two icons to the right of the search field switch between All and Favorites.",
+      "scrollTop": "Scroll to Top",
+      "compactCategories": "Compact Category Bar"
     },
     "windowTitle": "Settings"
   },

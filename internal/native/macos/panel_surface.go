@@ -70,8 +70,10 @@ func attachNavWindow(p *Panel) {
 		p.nav = newPanelNav(p, window)
 	}
 	p.nav.position()
-	if send[bool](window, sel("isVisible")) {
+	if p.navVisible() && send[bool](window, sel("isVisible")) {
 		p.nav.show()
+	} else {
+		p.nav.hide()
 	}
 }
 
@@ -81,7 +83,7 @@ func syncNavVisibility(p *Panel) {
 		return
 	}
 	window := p.view.Send(sel("window"))
-	if window != 0 && send[bool](window, sel("isVisible")) {
+	if p.navVisible() && window != 0 && send[bool](window, sel("isVisible")) {
 		p.nav.show()
 		return
 	}

@@ -131,6 +131,7 @@
 - 面板 `internal/native/macos/panel_keymap.go` 持有生效键位（props `"shortcuts"` → `setPanelShortcuts`），`table_keys.go` 的 `historyKeyActionWith`、搜索框按键、预览导航、右键菜单快捷键与快捷键帮助弹层都按该键位实时求值；修改设置后经 `history.updates` 刷新面板并热重绑，无需重启。
 - 默认删除键保持平台习惯：macOS 固定删除动作为 `Backspace`（其它平台为 `Delete`），可通过设置页开关整体启用或停用；搜索框为空时删除动作可删除选中项，查询非空时 Backspace/Delete 留给文本编辑。
 - 历史行底部详情行在收藏/置顶标记后追加 12pt 填充小图标（`table_row.go` 的 `rowFavoriteTag`/`rowPinnedTag`，颜色随行选中态取详情墨色，长详情文本为其预留宽度截断），「全部」列表即可辨认标记；切换收藏/分组列表时选中首行并回到内容偏移 0（保留列表顶部内边距，不隐藏顶部间距）。
+- 「交互 → 打开面板」新增「合并分类栏到搜索栏」开关（`clipboard.window.compactCategories`，默认关闭）：开启且没有自定义分组时不再显示胶囊窗口，改在搜索框右侧显示全部（`clipboardIconClipboard`）与收藏（`clipboardIconStarFilled`）两个图标并高亮当前集合；存在自定义分组时保留胶囊栏。实现见 `panel_collections.go`（`compactCollections`、`navVisible`、`updateCollectionButtons`、`syncCompactCategories`）、`panel_layout.go` 的 `layoutHeaderFor`（为两个图标预留约 56pt，搜索框相应收窄）、`panel_placement.go`（只在胶囊可见时预留导航高度）、`panel_surface.go`（按 `navVisible` 显隐并同步位置）；设置变化经 props `"compactCategories"` 原地生效，不重建面板。
 - 删除条目确认框改为与删除分组一致的 panel-aware 流程：`confirmDelete()` 在面板可见时用 `newAlert` + `presentPanelAlert` 将 `NSAlert` 置于浮动面板之上并抑制失焦隐藏，修复确认框被 level 25 浮动面板遮挡导致首次点击无效的问题。
 
 ## 4. 系统能力与平台限制

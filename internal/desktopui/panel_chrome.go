@@ -228,6 +228,34 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	}
 
 	headerChildren := []core.Node{search}
+	headerChildren = append(headerChildren, core.Show{
+		When: state.compactCollections,
+		Then: func(cx *core.Scope) core.Node {
+			return core.View{
+				Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 2, FlexShrink: core.NoShrink},
+				Children: []core.Node{
+					toolbarSlot("collection-all", panelIconButton(cx, iconButtonSpec{
+						icon:     iconClipboard,
+						label:    func() string { return i18n.T(i18n.PanelAll) },
+						tooltip:  func() string { return i18n.T(i18n.PanelAll) },
+						selected: func() bool { return !state.favoriteOnly.Get() && state.groupID.Get() == "" },
+						testID:   "history-collection-all",
+						size:     panelHeaderIconSize,
+						onPress:  func() { state.setCollection("", false) },
+					})),
+					toolbarSlot("collection-favorite", panelIconButton(cx, iconButtonSpec{
+						icon:     iconStarFilled,
+						label:    func() string { return i18n.T(i18n.PanelFavorites) },
+						tooltip:  func() string { return i18n.T(i18n.PanelFavorites) },
+						selected: func() bool { return state.favoriteOnly.Get() },
+						testID:   "history-collection-favorite",
+						size:     panelHeaderIconSize,
+						onPress:  func() { state.setCollection("", true) },
+					})),
+				},
+			}
+		},
+	})
 	headerChildren = append(headerChildren, tools...)
 	return core.View{
 		Style: core.Style{

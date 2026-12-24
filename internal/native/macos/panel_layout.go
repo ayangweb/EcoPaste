@@ -49,15 +49,18 @@ const (
 // headerLayout holds the geometry of the panel's header row: the search
 // field, the toolbar buttons and the top edge of the list below.
 type headerLayout struct {
-	searchX     float64
-	searchY     float64
-	searchWidth float64
-	iconY       float64
-	clearX      float64
-	filterX     float64
-	settingsX   float64
-	pinX        float64
-	listTop     float64
+	searchX        float64
+	searchY        float64
+	searchWidth    float64
+	iconY          float64
+	allX           float64
+	favoriteX      float64
+	clearX         float64
+	filterX        float64
+	settingsX      float64
+	pinX           float64
+	listTop        float64
+	showCollection bool
 }
 
 // headerToolbar holds the x of the header's icon buttons, from the clear
@@ -74,8 +77,16 @@ func layoutPanel(p *Panel, width, height float64) {
 		setFrame(p.background, 0, 0, width, height)
 	}
 
-	header := layoutHeader(width, height)
+	header := layoutHeaderFor(width, height, p.compactCollections())
 	setFrame(p.search, header.searchX, header.searchY, header.searchWidth, panelSearchText)
+	if p.allButton != 0 {
+		p.allButton.Send(sel("setHidden:"), !header.showCollection)
+		setFrame(p.allButton, header.allX, header.iconY, panelIconSize, panelIconSize)
+	}
+	if p.favoriteButton != 0 {
+		p.favoriteButton.Send(sel("setHidden:"), !header.showCollection)
+		setFrame(p.favoriteButton, header.favoriteX, header.iconY, panelIconSize, panelIconSize)
+	}
 	setFrame(p.clearButton, header.clearX, header.iconY, panelIconSize, panelIconSize)
 	setFrame(p.filterButton, header.filterX, header.iconY, panelIconSize, panelIconSize)
 	setFrame(p.settingsButton, header.settingsX, header.iconY, panelIconSize, panelIconSize)
@@ -110,6 +121,12 @@ func layoutFooter(p *Panel, width float64) {
 // starts one margin below, so the row keeps the same visible gap on all
 // four sides.
 func layoutHeader(width, height float64) headerLayout {
+	return layoutHeaderFor(width, height, false)
+}
+
+// layoutHeaderFor places the header row with or without the compact
+// collection buttons that sit between the search field and the clear button.
+func layoutHeaderFor(width, height float64, compact bool) headerLayout {
 	toolbar := headerToolbarX(width)
 	headerTop := height - panelHeaderFrameMargin
 	headerBottom := headerTop - panelIconSize
@@ -117,7 +134,7 @@ func layoutHeader(width, height float64) headerLayout {
 	// field is placed to keep the text on the icons' axis.
 	searchY := headerBottom + panelIconSize/2 + panelSearchInset +
 		panelSearchInkHeight/2 - panelSearchText
-	return headerLayout{
+	layout := headerLayout{
 		searchX:     panelHeaderSearchMargin,
 		searchY:     searchY,
 		searchWidth: panelSearchWidth(width),
@@ -128,6 +145,13 @@ func layoutHeader(width, height float64) headerLayout {
 		pinX:        toolbar.pin,
 		listTop:     headerBottom - panelHeaderListGap,
 	}
+	if compact {
+		layout.showCollection = true
+		layout.favoriteX = toolbar.clear - panelIconGap - panelIconSize
+		layout.allX = layout.favoriteX - panelIconGap - panelIconSize
+		layout.searchWidth = layout.allX - panelHeaderSearchMargin - panelToolbarGap
+	}
+	return layout
 }
 
 // headerToolbarX places the icon buttons from the right edge inwards.

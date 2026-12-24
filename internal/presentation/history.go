@@ -165,6 +165,9 @@ type HistoryPreview struct {
 type HistoryPanelOptions struct {
 	Behavior PanelBehavior
 	Display  PanelDisplay
+	// CompactCategories hides the category capsule row when no custom groups
+	// exist and switches All/Favorites from icons beside the search field.
+	CompactCategories bool
 }
 
 // HistoryOpenBehavior selects the initial list state when the panel opens.

@@ -183,6 +183,9 @@ type Window struct {
 	// search when the panel opens instead of restoring the previous ones.
 	ClearFiltersOnOpen bool `json:"clearFiltersOnOpen"`
 	ScrollToTopOnOpen  bool `json:"scrollToTopOnOpen"`
+	// CompactCategories moves the All and Favorites switches into the search
+	// header when no custom groups exist, hiding the category capsule row.
+	CompactCategories bool `json:"compactCategories"`
 }
 
 type WindowPosition string

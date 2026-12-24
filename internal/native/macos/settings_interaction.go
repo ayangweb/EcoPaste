@@ -11,7 +11,7 @@ func (v *SettingsView) buildInteractionPage() {
 	document := v.newPage("interaction")
 	top := 18.0
 
-	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsWindowOpen, i18n.SettingsWindowHint, 3)
+	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsWindowOpen, i18n.SettingsWindowHint, 4)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsPosition, "window.position",
 		[]settingsOption{
 			{Key: i18n.SettingsPositionFollow, Value: "followCursor"},
@@ -22,7 +22,9 @@ func (v *SettingsView) buildInteractionPage() {
 		func(s presentation.SettingsValues) bool { return s.ClearFiltersOnOpen })
 	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsScrollTop, "window.scrollToTopOnOpen",
 		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
-	top = cardTop + 3*settingsRowHeight + settingsGroupGap
+	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsCompactCategories, "window.compactCategories",
+		func(s presentation.SettingsValues) bool { return s.CompactCategories })
+	top = cardTop + 4*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 4)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsClickAction, "content.autoPaste",

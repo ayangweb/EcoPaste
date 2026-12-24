@@ -70,7 +70,9 @@ func applyPlacement(p *Panel) {
 	// Place the panel together with the capsule window above it so the
 	// child never ends up off screen.
 	size := frame.Size
-	size.Height += panelNavHeight + panelNavGap
+	if p.navVisible() {
+		size.Height += panelNavHeight + panelNavGap
+	}
 	var saved *presentation.Point
 	if placement.HasFrame {
 		saved = &presentation.Point{X: placement.Frame.X, Y: placement.Frame.Y}

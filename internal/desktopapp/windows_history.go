@@ -27,7 +27,8 @@ func (h *windowsHistory) PanelOptions() presentation.HistoryPanelOptions {
 			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
 			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
 		},
-		Display: historyDisplay(cfg),
+		Display:           historyDisplay(cfg),
+		CompactCategories: cfg.Window.CompactCategories,
 	}
 }
 

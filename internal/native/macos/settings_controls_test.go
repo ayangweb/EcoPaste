@@ -34,7 +34,7 @@ func settingsControlPaths() map[string]bool {
 		"appearance.theme", "appearance.language",
 		"content.copyThenHideWindow", "content.sort", "window.position",
 		"display.density", "window.clearFiltersOnOpen",
-		"window.scrollToTopOnOpen",
+		"window.scrollToTopOnOpen", "window.compactCategories",
 		"content.autoFavorite", "content.showOriginalPreview",
 		"content.autoPaste",
 		"sounds.copy.enabled", "sounds.copy.effect", "sounds.paste.enabled", "sounds.paste.effect",

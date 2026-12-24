@@ -34,6 +34,9 @@ type Panel struct {
 	settingsButton     objc.ID
 	clearButton        objc.ID
 	shortcutButton     objc.ID
+	allButton          objc.ID
+	favoriteButton     objc.ID
+	compactCategories  bool
 	shortcutPopover    objc.ID
 	shortcutView       objc.ID
 	shortcutController objc.ID
@@ -180,6 +183,10 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.settingsButton = newToolbarButton(clipboardIconSettings, "settingsPressed:", i18n.SettingsWindowTitle, true)
 	p.clearButton = newToolbarButton(clipboardIconTrash, "clearPressed:", i18n.PanelClearHistory, true)
 	p.shortcutButton = newToolbarButton(clipboardIconKeyboard, "shortcutHelpPressed:", i18n.PanelShortcutsAction, true)
+	p.allButton = newToolbarButton(clipboardIconClipboard, "allPressed:", i18n.PanelAll, true)
+	p.favoriteButton = newToolbarButton(clipboardIconStarFilled, "favoritePressed:", i18n.PanelFavorites, true)
+	p.allButton.Send(sel("setHidden:"), true)
+	p.favoriteButton.Send(sel("setHidden:"), true)
 
 	p.addKeyHint(p.pin, keyHintPinKey)
 	p.addKeyHint(p.settingsButton, keyHintSettingsKey)
@@ -207,7 +214,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.buildPreview()
 
 	for _, v := range []objc.ID{p.search, p.pin, p.filterButton, p.settingsButton,
-		p.clearButton, p.shortcutButton, p.scroll, p.empty, p.emptyDetail, p.footer} {
+		p.clearButton, p.shortcutButton, p.allButton, p.favoriteButton, p.scroll, p.empty, p.emptyDetail, p.footer} {
 		p.view.Send(sel("addSubview:"), v)
 	}
 	p.buildEmptyIcons()
@@ -221,6 +228,8 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	panelsByControl[p.settingsButton] = p
 	panelsByControl[p.clearButton] = p
 	panelsByControl[p.shortcutButton] = p
+	panelsByControl[p.allButton] = p
+	panelsByControl[p.favoriteButton] = p
 	panelsByView[p.view] = p
 	layoutPanel(p, 420, 560)
 
@@ -368,7 +377,9 @@ func (p *Panel) Close() {
 	delete(panelsByControl, p.settingsButton)
 	delete(panelsByControl, p.clearButton)
 	delete(panelsByControl, p.shortcutButton)
-	for _, button := range []objc.ID{p.pin, p.filterButton, p.settingsButton, p.clearButton, p.shortcutButton} {
+	delete(panelsByControl, p.allButton)
+	delete(panelsByControl, p.favoriteButton)
+	for _, button := range []objc.ID{p.pin, p.filterButton, p.settingsButton, p.clearButton, p.shortcutButton, p.allButton, p.favoriteButton} {
 		discardIconButton(button)
 	}
 	clearRowHoverStates()
@@ -443,6 +454,8 @@ func (p *Panel) Close() {
 	p.settingsButton.Send(sel("release"))
 	p.clearButton.Send(sel("release"))
 	p.shortcutButton.Send(sel("release"))
+	p.allButton.Send(sel("release"))
+	p.favoriteButton.Send(sel("release"))
 	if p.nav != nil {
 		p.nav.close()
 		p.nav = nil
@@ -475,6 +488,7 @@ func (p *Panel) setGroupSelection(id string) {
 	if p.nav != nil {
 		p.nav.applySelection(p.groupID, p.favoriteOnly)
 	}
+	p.updateCollectionButtons()
 	p.updateEmptyState()
 }
 
@@ -486,6 +500,7 @@ func (p *Panel) setFavoriteSelection(favorite bool) {
 	if p.nav != nil {
 		p.nav.applySelection(p.groupID, p.favoriteOnly)
 	}
+	p.updateCollectionButtons()
 	p.updateEmptyState()
 }
 

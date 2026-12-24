@@ -6,6 +6,7 @@
 
 * Add a dedicated Shortcuts settings page split into Global Shortcuts and In-App Shortcuts: global shortcuts keep their existing behavior, in-app actions can be customized, cleared or disabled, and fixed action keys (activate, preview, delete and paste 1–10) can be switched off individually
 * Show favorite and pinned markers directly on history rows in the All list
+* Add a “Compact Category Bar” option: when no custom groups exist, the category bar above the panel is hidden and All / Favorites switch from two icons beside the search field
 
 ### 🐛 Bug Fixes
 

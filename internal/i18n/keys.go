@@ -282,10 +282,11 @@ const (
 	SettingsDensityStandard    = Key("settings.display.standard")
 	SettingsDensityComfortable = Key("settings.display.comfortable")
 
-	SettingsClearFilters = Key("settings.window.clearFilters")
-	SettingsWindowOpen   = Key("settings.window.openBehavior")
-	SettingsWindowHint   = Key("settings.window.hint")
-	SettingsScrollTop    = Key("settings.window.scrollTop")
+	SettingsClearFilters      = Key("settings.window.clearFilters")
+	SettingsWindowOpen        = Key("settings.window.openBehavior")
+	SettingsWindowHint        = Key("settings.window.hint")
+	SettingsScrollTop         = Key("settings.window.scrollTop")
+	SettingsCompactCategories = Key("settings.window.compactCategories")
 
 	SettingsRetention        = Key("settings.history.retention")
 	SettingsHistoryTitle     = Key("settings.history.title")

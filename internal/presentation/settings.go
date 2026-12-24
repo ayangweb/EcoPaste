@@ -26,6 +26,7 @@ type SettingsValues struct {
 	WindowPosition         string
 	ClearFiltersOnOpen     bool
 	ScrollToTopOnOpen      bool
+	CompactCategories      bool
 	Density                string
 	SecretHandling         string
 	Retention              string
