@@ -124,6 +124,15 @@
 - 输入框内的清除按钮使用 `newSettingsIconButton`（18pt 图标动作，无边框、无胶囊轮廓）；`settings_info_button` 的 “?” 提示按钮属于行内提示控件。两者不参与胶囊层级。权限状态胶囊属于状态控件，不套用按钮变体，但必须复用 `settingsControlHeight`、字号、图标与内边距等共享度量，保持 24pt 高度并与相邻控件对齐。
 - `settings_button_test.go` 校验度量、变体分配和点击分发；新增或调整设置页按钮时同步更新该测试的按钮数量与变体统计。
 
+### 3.10 快捷键设置与面板快捷键（2026-12-24）
+
+- 设置窗口新增独立「快捷键」页（位于「交互」与「数据」之间的第 5 个 tab，共 7 个 tab）：上半部分「全局快捷键」沿用原通用页的两个全局快捷键录制器与写回逻辑（`shortcuts.openClipboard` / `shortcuts.openPreference`）；下半部分「应用内快捷键」读取 `internal/shortcut/actions.go` 的动作注册表并按条目列出行控件。
+- 应用内快捷键配置写入 `shortcuts.app.<action>`（`AppOverride{Binding, Disabled}`）：可自定义动作（粘贴、复制、复制为纯文本、打开、收藏、置顶、备注、搜索、固定窗口、新建分组、快捷键速查，带 `Mod` 默认值）复用录制器，支持录制、清除（显示 `settings.shortcuts.disabled` 停用态）与录回默认值；固定动作 `activate`、`preview`、`delete`、`pasteNth` 不提供录制，只提供开关。校验由 `shortcut.NextAppOverride` 统一处理，冲突返回 `error.shortcutInUse`；全局与应用内快捷键也不能重复。
+- 面板 `internal/native/macos/panel_keymap.go` 持有生效键位（props `"shortcuts"` → `setPanelShortcuts`），`table_keys.go` 的 `historyKeyActionWith`、搜索框按键、预览导航、右键菜单快捷键与快捷键帮助弹层都按该键位实时求值；修改设置后经 `history.updates` 刷新面板并热重绑，无需重启。
+- 默认删除键保持平台习惯：macOS 固定删除动作为 `Backspace`（其它平台为 `Delete`），可通过设置页开关整体启用或停用；搜索框为空时删除动作可删除选中项，查询非空时 Backspace/Delete 留给文本编辑。
+- 历史行底部详情行在收藏/置顶标记后追加 12pt 填充小图标（`table_row.go` 的 `rowFavoriteTag`/`rowPinnedTag`，颜色随行选中态取详情墨色，长详情文本为其预留宽度截断），「全部」列表即可辨认标记；切换收藏/分组列表时选中首行并回到内容偏移 0（保留列表顶部内边距，不隐藏顶部间距）。
+- 删除条目确认框改为与删除分组一致的 panel-aware 流程：`confirmDelete()` 在面板可见时用 `newAlert` + `presentPanelAlert` 将 `NSAlert` 置于浮动面板之上并抑制失焦隐藏，修复确认框被 level 25 浮动面板遮挡导致首次点击无效的问题。
+
 ## 4. 系统能力与平台限制
 
 以下能力属于 macOS 平台层，共享业务模块不得直接依赖；未来平台应在自己的适配层重新实现，不复制 AppKit 视图：

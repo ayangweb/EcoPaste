@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.2.0...HEAD)
+
+### ✨ Features
+
+* Add a dedicated Shortcuts settings page split into Global Shortcuts and In-App Shortcuts: global shortcuts keep their existing behavior, in-app actions can be customized, cleared or disabled, and fixed action keys (activate, preview, delete and paste 1–10) can be switched off individually
+* Show favorite and pinned markers directly on history rows in the All list
+
+### 🐛 Bug Fixes
+
+* Pressing Backspace in an empty search field no longer deletes the selected item on Windows and Linux; only Delete removes it, matching macOS
+* Fix the item delete confirmation being hidden behind the floating panel on macOS so the first click on its button works
+* Keep the history list aligned with the search field when switching between All and Favorites instead of shifting upward as its top padding disappears
+
 ## [2.2.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.2.0) (2026-12-24)
 
 ### ✨ Features
