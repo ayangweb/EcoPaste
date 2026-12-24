@@ -8,7 +8,7 @@
 
 * Fix the Windows clipboard getting stuck after copying images or files, which made copying and pasting stop working until EcoPaste restarted
 
-* Make single-click copy and paste in the Windows and Linux clipboard panel run immediately instead of waiting for the double-click interval
+* Make single-click copy and paste in the clipboard panel run immediately instead of waiting for the double-click interval
 
 ## [2.2.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.2.0) (2026-12-24)
 
