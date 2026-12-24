@@ -63,16 +63,20 @@ func TestPanelSearchSpaceTogglesPreviewOnlyWhenEmpty(t *testing.T) {
 
 func TestPanelSingleAndDoubleClickActions(t *testing.T) {
 	cases := []struct {
-		name     string
-		behavior presentation.PanelBehavior
-		double   bool
-		copyID   string
-		pasteID  string
+		name      string
+		behavior  presentation.PanelBehavior
+		double    bool
+		immediate bool
+		copyID    string
+		pasteID   string
 	}{
-		{name: "single paste", behavior: presentation.PanelBehavior{SingleClick: true, Paste: true}, pasteID: "one"},
-		{name: "single copy", behavior: presentation.PanelBehavior{SingleClick: true}, copyID: "one"},
+		{name: "single paste", behavior: presentation.PanelBehavior{SingleClick: true, Paste: true}, immediate: true, pasteID: "one"},
+		{name: "single copy", behavior: presentation.PanelBehavior{SingleClick: true}, immediate: true, copyID: "one"},
+		{name: "single waits with double click enabled", behavior: presentation.PanelBehavior{SingleClick: true, DoubleClick: true, Paste: true}, pasteID: "one"},
 		{name: "double paste", behavior: presentation.PanelBehavior{SingleClick: true, DoubleClick: true, Paste: true}, double: true, pasteID: "one"},
 		{name: "double copy", behavior: presentation.PanelBehavior{SingleClick: true, DoubleClick: true}, double: true, copyID: "one"},
+		{name: "double-only paste", behavior: presentation.PanelBehavior{DoubleClick: true, Paste: true}, double: true, pasteID: "one"},
+		{name: "double-only copy", behavior: presentation.PanelBehavior{DoubleClick: true}, double: true, copyID: "one"},
 		{name: "disabled", behavior: presentation.PanelBehavior{}},
 	}
 	for _, tc := range cases {
@@ -89,8 +93,16 @@ func TestPanelSingleAndDoubleClickActions(t *testing.T) {
 				app.Press("text:First clip")
 			}
 			if tc.copyID != "" || tc.pasteID != "" {
-				waitHistory(t, app, history, func(h *fakeHistory) bool {
-					return h.copyCalls+h.pasteCalls > 0
+				timeout := 2 * time.Second
+				if tc.immediate {
+					// Single-click-only modes run the action without waiting
+					// through the double-click window.
+					timeout = singleClickDelay / 2
+				}
+				app.WaitUntil(timeout, func() bool {
+					history.mu.Lock()
+					defer history.mu.Unlock()
+					return history.copyCalls+history.pasteCalls > 0
 				})
 			}
 			// Give a stray delayed single-click action time to show up.
