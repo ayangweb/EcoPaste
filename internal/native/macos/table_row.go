@@ -32,6 +32,11 @@ const (
 	fileRowIconSize    = 16.0
 	fileRowIconTextGap = 6.0
 	maxRowFiles        = 5
+
+	// rowBadgeSize and rowBadgeGap match the Windows/Linux row badges: the
+	// filled favorite and pin markers trail the metadata line.
+	rowBadgeSize = 12.0
+	rowBadgeGap  = 4.0
 )
 
 var (
@@ -48,19 +53,21 @@ var (
 // NSTableCellView has no writable tag and layoutHistoryRow only receives
 // the cell, so the state travels beside the view.
 type rowLayout struct {
-	hasPreview  bool
-	titleText   string
-	previewText string
-	detailText  string
-	tokens      []string
-	titleMax    int
-	previewMax  int
-	showImage   bool
-	showColor   bool
-	imageSize   CGSize
-	maxImageH   float64
-	files       []presentation.HistoryFile
-	textHeights rowTextHeights
+	hasPreview   bool
+	titleText    string
+	previewText  string
+	detailText   string
+	tokens       []string
+	titleMax     int
+	previewMax   int
+	showImage    bool
+	showColor    bool
+	showFavorite bool
+	showPinned   bool
+	imageSize    CGSize
+	maxImageH    float64
+	files        []presentation.HistoryFile
+	textHeights  rowTextHeights
 	// measuredWidth is the content width textHeights were taken at. When it
 	// matches the cell's width, layout reuses them instead of wrapping again.
 	measuredWidth float64
@@ -155,6 +162,13 @@ func newHistoryRow() objc.ID {
 		objc.ID(classNSColor).Send(sel("tertiaryLabelColor")), false)
 	cell.Send(sel("addSubview:"), detail)
 
+	favorite := newRowBadgeView(rowFavoriteTag, clipboardIconStarFilled)
+	cell.Send(sel("addSubview:"), favorite)
+	favorite.Send(sel("release"))
+	pinned := newRowBadgeView(rowPinnedTag, clipboardIconPinFilled)
+	cell.Send(sel("addSubview:"), pinned)
+	pinned.Send(sel("release"))
+
 	for index := 0; index < maxRowFiles; index++ {
 		fileIcon := newRowImageView(fileRowIconTag(index))
 		fileIcon.Send(sel("setHidden:"), true)
@@ -195,6 +209,14 @@ func newRowImageView(tag int64) objc.ID {
 	view.Send(sel("setTag:"), tag)
 	view.Send(sel("setImageScaling:"), int64(0))
 	view.Send(sel("setAccessibilityElement:"), false)
+	return view
+}
+
+// newRowBadgeView builds a hidden inline indicator shown on the metadata line.
+func newRowBadgeView(tag int64, icon clipboardIcon) objc.ID {
+	view := newRowImageView(tag)
+	view.Send(sel("setImage:"), clipboardIconImage(icon, rowBadgeSize))
+	view.Send(sel("setHidden:"), true)
 	return view
 }
 
@@ -320,6 +342,10 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 	if layout.showColor && layout.measuredWidth > 0 {
 		layout.measuredWidth = max(layout.measuredWidth-rowColorTextInset(), 40)
 	}
+	layout.showFavorite = row.Favorite
+	layout.showPinned = row.Pinned
+	viewWithTag(cell, rowFavoriteTag).Send(sel("setHidden:"), !row.Favorite)
+	viewWithTag(cell, rowPinnedTag).Send(sel("setHidden:"), !row.Pinned)
 
 	storeRowLayout(cell, layout)
 	applyHistoryRowText(cell, selected)
@@ -360,6 +386,9 @@ func applyHistoryRowText(cell objc.ID, selected bool) {
 	preview := viewWithTag(cell, rowPreviewTag)
 	detail := viewWithTag(cell, rowDetailTag)
 	titleColor, previewColor, detailColor := historyRowTextColors(selected)
+	for _, tag := range []int64{rowFavoriteTag, rowPinnedTag} {
+		viewWithTag(cell, tag).Send(sel("setContentTintColor:"), detailColor)
+	}
 
 	layout := rowLayoutFor(cell)
 	if layout == nil {

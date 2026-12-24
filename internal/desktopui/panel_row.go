@@ -259,13 +259,45 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 func historyRowColumn(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, dark bool) []core.Node {
 	children := []core.Node{historyRowContentBlock(cx, state, item, display, dark)}
 	if detail := strings.TrimSpace(item.Detail); detail != "" {
-		children = append(children, highlightRowText(
+		children = append(children, historyRowDetailLine(cx, state, item, detail, dark))
+	}
+	return children
+}
+
+// historyRowBadgeSize is the inline favorite and pinned indicator size on the
+// metadata line, centered in its 14pt line height.
+const historyRowBadgeSize core.Points = 12
+
+// historyRowDetailLine lays out the metadata line with the favorite and pinned
+// indicators trailing at the end, so marked items stay recognizable in the
+// full list instead of only inside their own collections.
+func historyRowDetailLine(cx *core.Scope, state *panelState, item presentation.HistoryRow, detail string, dark bool) core.Node {
+	colors := ui.ColorsOf(cx)
+	ink := func() core.Color {
+		return historyRowInkColor(colors.Now(), cx.Dark(), state.selectedID.Get() == item.ID, historyRowInkDetail)
+	}
+	children := []core.Node{core.View{
+		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
+		Children: []core.Node{highlightRowText(
 			state, detail, dark, 1,
 			core.Style{FontSize: 11, LineHeight: 14},
 			historyRowInkStyle(cx, state, item.ID, historyRowInkDetail),
-		))
+		)},
+	}}
+	if item.Favorite {
+		favorite := ui.Icon(iconStarFilled, historyRowBadgeSize, ink).(core.Icon)
+		favorite.TestID = "history-row-favorite-" + item.ID
+		children = append(children, favorite)
 	}
-	return children
+	if item.Pinned {
+		pinned := ui.Icon(iconPinFilled, historyRowBadgeSize, ink).(core.Icon)
+		pinned.TestID = "history-row-pinned-" + item.ID
+		children = append(children, pinned)
+	}
+	return core.View{
+		Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, MinWidth: core.Pt(0)},
+		Children: children,
+	}
 }
 
 // historyRowContentBlock reveals the original content while a note row is

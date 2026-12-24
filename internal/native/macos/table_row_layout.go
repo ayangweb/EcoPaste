@@ -131,7 +131,33 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 	if y < rowPadY {
 		y = rowPadY
 	}
-	setFrame(detail, contentLeft, y, width, detailLineHeight)
+	// Favorite and pinned indicators trail the metadata line and reserve
+	// their width from the detail label so long text truncates before them.
+	badges := 0
+	if layout.showFavorite {
+		badges++
+	}
+	if layout.showPinned {
+		badges++
+	}
+	detailWidth := width
+	badgeWidth := 0.0
+	if badges > 0 {
+		badgeWidth = float64(badges)*rowBadgeSize + float64(badges-1)*rowBadgeGap
+		detailWidth = max(width-badgeWidth-rowBadgeGap, 40)
+	}
+	setFrame(detail, contentLeft, y, detailWidth, detailLineHeight)
+	if badges > 0 {
+		badgeX := contentLeft + width - badgeWidth
+		badgeY := y + (detailLineHeight-rowBadgeSize)/2
+		if layout.showFavorite {
+			setFrame(viewWithTag(cell, rowFavoriteTag), badgeX, badgeY, rowBadgeSize, rowBadgeSize)
+			badgeX += rowBadgeSize + rowBadgeGap
+		}
+		if layout.showPinned {
+			setFrame(viewWithTag(cell, rowPinnedTag), badgeX, badgeY, rowBadgeSize, rowBadgeSize)
+		}
+	}
 	contentBottom := y + detailLineHeight + contentDetailGap
 
 	switch {
