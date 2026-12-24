@@ -486,7 +486,10 @@ func (s *historyState) syncSelection(prevID string, prevIndex int, selectFirst b
 		return
 	}
 	if selectFirst && s.listRef != nil {
-		s.listRef.ScrollToIndex(0, false)
+		// Return to the true top of the content: aligning row 0 to the viewport
+		// edge would hide the list's top padding and make the rows jump up
+		// relative to the search field when switching collections or filters.
+		s.listRef.ScrollTo(core.Point{}, false)
 	}
 	id := rows[index].ID
 	if s.selectedID.Get() == id {
