@@ -18,8 +18,8 @@ func TestMigrateLegacyFile(t *testing.T) {
 	    "capture": {"text": true, "html": false, "rtf": false, "image": false, "files": true,
 	      "maxTextMb": 0, "maxImageMb": 512, "order": ["text", "files"]},
 	    "content": {"autoPaste": "disabled", "copyPlain": true, "copyThenHideWindow": true,
-	      "showOriginalPreview": false, "autoFavorite": true, "deleteConfirm": false,
-	      "sort": "useCountDesc"},
+	      "updateOnReuse": true, "showOriginalPreview": false, "autoFavorite": true,
+	      "deleteConfirm": false, "sort": "useCountDesc"},
 	    "display": {"textMaxLines": 5, "imageMaxHeight": 100, "fileMaxCount": 4},
 	    "sensitive": {"collectSecrets": true, "redactSecrets": false},
 	    "history": {"retention": {"value": 3, "unit": "months"}, "maxCount": 200},
@@ -54,6 +54,9 @@ func TestMigrateLegacyFile(t *testing.T) {
 	}
 	if got.Clipboard.Capture.MaxTextMB != 0 || got.Clipboard.Capture.MaxImageMB != 512 {
 		t.Fatalf("capture sizes = %+v", got.Clipboard.Capture)
+	}
+	if !got.Clipboard.Content.UpdateOnReuse {
+		t.Fatal("updateOnReuse was not imported")
 	}
 	if got.Clipboard.Display.Density != DensityComfortable {
 		t.Fatalf("density = %q", got.Clipboard.Display.Density)

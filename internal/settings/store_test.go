@@ -27,6 +27,9 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	if !got.Clipboard.Content.ConfirmDelete {
 		t.Error("delete confirmation default is off")
 	}
+	if got.Clipboard.Content.UpdateOnReuse {
+		t.Error("update on reuse default is on")
+	}
 	if got.Clipboard.Sensitive.Handling != SecretHandlingMask {
 		t.Errorf("sensitive handling = %q", got.Clipboard.Sensitive.Handling)
 	}
