@@ -18,18 +18,29 @@ func TestPanelEmptySearchDeleteKeysRemoveSelectedRow(t *testing.T) {
 	app.WaitFor("text:First clip", 2*time.Second)
 	waitForSearchFocus(t, app, "panel open")
 
-	for _, key := range []string{"delete", "backspace"} {
-		app.Key(key)
-		app.WaitFor("id:delete-confirm", 2*time.Second)
-		app.Press("id:delete-cancel")
-		app.WaitForGone("id:delete-confirm", 2*time.Second)
-		waitForSearchFocus(t, app, "cancelling delete with "+key)
-	}
-
-	// The table keeps the macOS Backspace shortcut once a click drops search
-	// focus.
-	app.Press("text:First clip")
+	// With an empty query Backspace stays with the text field and must not
+	// delete the selected row, whether the search box or the list owns focus.
 	app.Key("backspace")
+	time.Sleep(150 * time.Millisecond)
+	if app.Exists("id:delete-confirm") {
+		t.Fatal("Backspace deleted the selected row while the search was empty")
+	}
+	waitForSearchFocus(t, app, "pressing backspace with an empty query")
+
+	app.Key("delete")
+	app.WaitFor("id:delete-confirm", 2*time.Second)
+	app.Press("id:delete-cancel")
+	app.WaitForGone("id:delete-confirm", 2*time.Second)
+	waitForSearchFocus(t, app, "cancelling delete with delete")
+
+	app.Press("text:First clip")
+	app.WaitUntil(2*time.Second, func() bool { return !app.Find("id:history-search").Focused })
+	app.Key("backspace")
+	time.Sleep(150 * time.Millisecond)
+	if app.Exists("id:delete-confirm") {
+		t.Fatal("Backspace deleted the selected row from the list")
+	}
+	app.Key("delete")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
 	app.Press("id:delete-cancel")
 	app.WaitForGone("id:delete-confirm", 2*time.Second)

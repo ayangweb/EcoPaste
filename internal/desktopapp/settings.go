@@ -296,6 +296,14 @@ func (s *desktopSettings) applyAppShortcut(id string, value any) error {
 	return nil
 }
 
+// panelShortcutBindings returns a resolver the shared panel calls to pick up
+// in-app shortcut settings after each settings change.
+func panelShortcutBindings(store *settings.Store) func() map[string]string {
+	return func() map[string]string {
+		return shortcut.AppBindings(store.Snapshot().Shortcuts.App, false)
+	}
+}
+
 // shortcutTakenByApp reports whether an enabled in-app action already uses
 // combo, so a global shortcut cannot shadow it.
 func shortcutTakenByApp(overrides map[string]shortcut.AppOverride, combo string) bool {

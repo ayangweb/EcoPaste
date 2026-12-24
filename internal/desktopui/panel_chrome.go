@@ -121,7 +121,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 				TestID:      "history-search",
 				AutoFocus:   true,
 				Ref:         state.searchRef,
-				OnSubmit:    func(string) { state.activateSelection() },
+				OnSubmit:    func(string) { state.submitSearch() },
 				Style: core.Style{
 					Height:      core.Pt(26),
 					Padding:     core.Edges{Left: 0, Right: 0},

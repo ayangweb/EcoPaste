@@ -161,6 +161,11 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 		},
 		OnLoadMore: state.loadMore,
 		OnActivate: func(i int) {
+			// Enter activates the focused row through the list control; the
+			// activate shortcut switch turns that keyboard paste off.
+			if state.keymap["activate"] == "" {
+				return
+			}
 			rows := state.rows.Get()
 			if i < 0 || i >= len(rows) || state.model.ReadOnly {
 				return

@@ -77,6 +77,9 @@ type Model struct {
 	// PanelVisible reports whether the panel window is currently shown. When
 	// nil, history updates are applied regardless of panel visibility.
 	PanelVisible *core.Signal[bool]
+	// PanelShortcuts returns the effective in-app shortcut bindings of the
+	// clipboard panel. When nil or empty the published defaults apply.
+	PanelShortcuts func() map[string]string
 }
 
 const (

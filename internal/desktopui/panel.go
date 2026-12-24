@@ -5,6 +5,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -63,7 +64,9 @@ type panelState struct {
 	keyHintFirst       *core.Signal[int]
 	keyHintPolling     func() bool
 	keyScope           *core.Scope
-	searchDeleteScope  *core.Scope
+	boundScope         *core.Scope
+	keyBindings        []func()
+	keymap             map[string]string
 	searchDelete       []func()
 	pendingClick       *time.Timer
 	pendingClickID     string
@@ -90,6 +93,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	history := newHistoryState(cx, model.History, model.PanelVisible)
 	history.previewOpen = previewOpen
 	state := &panelState{
+		keymap:            panelShortcuts(model),
 		historyState:      history,
 		scope:             cx,
 		model:             model,
@@ -120,36 +124,26 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	return state
 }
 
-// syncSearchDeleteShortcuts keeps Delete and Backspace removing the selected
-// row only while the search field is empty, as macOS does. While a query is
-// being edited those keys must stay with the text field, and a KeyAlways
-// binding would consume them before the field sees the press.
+// syncSearchDeleteShortcuts removes the selected row with the Delete key
+// while the search field is empty and focused. Backspace is deliberately left
+// to the text field there: with an empty query it does nothing instead of
+// deleting the selected item, and while a query is typed it edits the text.
 func (s *panelState) syncSearchDeleteShortcuts() {
 	scope := s.keyScope
 	if scope == nil {
 		return
 	}
-	if s.searchDeleteScope != scope {
-		for _, remove := range s.searchDelete {
-			remove()
-		}
-		s.searchDelete = nil
-		s.searchDeleteScope = scope
+	for _, remove := range s.searchDelete {
+		remove()
 	}
-	if s.query.Get() != "" {
-		for _, remove := range s.searchDelete {
-			remove()
-		}
-		s.searchDelete = nil
-		return
-	}
-	if len(s.searchDelete) > 0 {
+	s.searchDelete = nil
+	binding := s.keymap["delete"]
+	if s.query.Get() != "" || binding == "" {
 		return
 	}
 	options := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
-	for _, key := range []string{"backspace", "delete"} {
-		s.searchDelete = append(s.searchDelete, scope.OnKeySequenceWith([]string{key}, options, s.deleteSelectedItem))
-	}
+	key := shortcut.NSGoKey(binding)
+	s.searchDelete = append(s.searchDelete, scope.OnKeySequenceWith([]string{key}, options, s.deleteSelectedItem))
 }
 
 func (s *panelState) deleteSelectedItem() {
@@ -196,6 +190,7 @@ func (s *panelState) refreshDisplay() {
 	if s.display.Get() != next {
 		s.display.Set(next)
 	}
+	s.refreshShortcuts()
 }
 
 func (s *panelState) setHoveredRow(id string) {

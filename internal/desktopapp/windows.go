@@ -144,11 +144,12 @@ func newPlatformRunner() (*runner, error) {
 	snapshot := store.Snapshot()
 	current := &runner{
 		model: desktopui.Model{
-			History:      history,
-			Settings:     config,
-			Version:      core.App().Version,
-			AppIcon:      appIconPNG,
-			ModifierHeld: windows.ControlHeld,
+			History:        history,
+			Settings:       config,
+			Version:        core.App().Version,
+			AppIcon:        appIconPNG,
+			ModifierHeld:   windows.ControlHeld,
+			PanelShortcuts: panelShortcutBindings(store),
 		},
 		theme:           string(snapshot.Appearance.Theme),
 		language:        string(snapshot.Appearance.Language),
