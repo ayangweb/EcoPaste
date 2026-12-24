@@ -189,7 +189,7 @@ The automated release workflow builds and publishes macOS DMGs, Windows x64 and 
    - verifies the tag matches `nsgo.yaml`,
    - builds Apple Silicon and Intel DMGs, Windows x64 and ARM64 setup installers, and Linux x64 and ARM64 DEB, Arch and AppImage packages plus `install.sh`,
    - merges and signs the macOS, Windows and Linux update manifests with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
-   - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built (`Windows 10+` and `Linux (GTK 4.14+)` labels, Homebrew badge on the macOS row).
+   - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built (`Windows 10+` label, `Linux`, `Ubuntu 24.04+` and `GTK 4.14+` on separate lines, Homebrew badge on the macOS row).
 5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
 
 `NSGO_UPDATES_KEY` exists only as a GitHub Actions secret. Never print it, commit it or paste it into an issue.
