@@ -594,7 +594,7 @@
       "appDetail": "Work only while an EcoPaste window is active",
       "disabled": "Off",
       "actions": {
-        "activate": "Confirm with Enter",
+        "activate": "Paste with Enter",
         "preview": "Preview with Space",
         "delete": "Delete Selected Item",
         "paste": "Paste Selected Item",

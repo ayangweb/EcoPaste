@@ -594,7 +594,7 @@
       "appDetail": "仅在 EcoPaste 窗口处于活动状态时生效",
       "disabled": "已停用",
       "actions": {
-        "activate": "回车确认",
+        "activate": "回车粘贴",
         "preview": "空格预览",
         "delete": "删除所选条目",
         "paste": "粘贴所选条目",
