@@ -4,66 +4,55 @@ package macos
 
 import "github.com/ayangweb/EcoPaste/internal/presentation"
 
-// historyKeyAction maps a key press to a panel action.
+// historyKeyAction maps a key press to a panel action using the default
+// bindings.
 func historyKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	if action, handled := activationKeyAction(key); handled {
+	return historyKeyActionWith(defaultPanelKeymap(), key, flags, row)
+}
+
+// historyKeyActionWith maps a key press to a panel action using the panel's
+// effective bindings. Customizable actions are matched by their recorded
+// combination first; Enter, Space and delete keep fixed keys and honor their
+// enable switches; Escape and navigation stay fixed.
+func historyKeyActionWith(km panelKeymap, key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
+	if action, handled := km.customAction(keyCombo(key, flags), row); handled {
 		return action, true
 	}
-	if action, handled := itemCommandKeyAction(key, flags, row); handled {
+	if action, handled := activationKeyAction(km, key); handled {
 		return action, true
 	}
-	if action, handled := editKeyAction(key, flags); handled {
+	if action, handled := editKeyAction(km, key, flags); handled {
 		return action, true
 	}
 	if action, handled := navigationKeyAction(key, flags); handled {
 		return action, true
 	}
-	return clipboardKeyAction(key, flags, row)
+	return "", false
 }
 
-func activationKeyAction(key uint16) (string, bool) {
+func activationKeyAction(km panelKeymap, key uint16) (string, bool) {
 	if key != keyReturn && key != keyEnter {
+		return "", false
+	}
+	if !km.enabled("activate") {
 		return "", false
 	}
 	return "activate", true
 }
 
-func itemCommandKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	if !commandShortcut(flags) {
-		return "", false
-	}
-	switch key {
-	case keyP:
-		return "toggleWindowPinned", true
-	case keyT:
-		return "togglePinned", true
-	case keyD:
-		return "toggleFavorite", true
-	case keyM:
-		return "editNote", true
-	case keyN:
-		return "newGroup", true
-	case keyO:
-		if !rowOpenable(row) {
-			return "", false
-		}
-		if row.Kind == "files" || row.SubKind == "path" {
-			return "reveal", true
-		}
-		return "open", true
-	}
-	return "", false
-}
-
-func editKeyAction(key uint16, flags uint64) (string, bool) {
+func editKeyAction(km panelKeymap, key uint16, flags uint64) (string, bool) {
 	unmodified := userModifiers(flags) == 0
 	switch {
 	case key == keySpace && unmodified:
-		return "preview", true
+		if km.enabled("preview") {
+			return "preview", true
+		}
 	case key == keyEscape:
 		return "hide", true
 	case key == keyDelete || key == keyForwardDelete:
-		return "delete", true
+		if km.enabled("delete") {
+			return "delete", true
+		}
 	}
 	return "", false
 }
@@ -90,22 +79,6 @@ func navigationKeyAction(key uint16, flags uint64) (string, bool) {
 		return "previousRow", true
 	case key == keyDownArrow && unmodified:
 		return "nextRow", true
-	}
-	return "", false
-}
-
-func clipboardKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	command := flags&commandModifier != 0
-	option := flags&alternateModifier != 0
-	switch {
-	case command && option && key == keyC && row.Kind == "text":
-		return "copyPlain", true
-	case command && key == keyC:
-		return "copy", true
-	case command && key == keyV:
-		return "activate", true
-	case command && key == keyF:
-		return "focusSearch", true
 	}
 	return "", false
 }
@@ -165,7 +138,7 @@ func commandShortcut(flags uint64) bool {
 	return userModifiers(flags) == commandModifier
 }
 
-// rowOpenable reports whether Command-O has a target: URLs, email
+// rowOpenable reports whether the open action has a target: URLs, email
 // addresses, local paths, and file lists.
 func rowOpenable(row presentation.HistoryRow) bool {
 	switch row.Kind {

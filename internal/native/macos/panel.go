@@ -78,6 +78,7 @@ type Panel struct {
 	monitor            objc.ID
 	flagsMonitor       objc.ID
 	commandHeld        bool
+	keymap             panelKeymap
 	keyHints           []*keyHintRef
 	previewTitle       objc.ID
 	previewMeta        objc.ID

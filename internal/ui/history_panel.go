@@ -152,23 +152,37 @@ func (p *historyPanel) node() core.Node {
 				display = options.Display
 			}
 			return map[string]any{
-				"language": string(language),
-				"rows":     p.rows.Get(),
-				"total":    p.total.Get(),
-				"loading":  p.loading.Get(),
-				"preview":  p.preview.Get(),
-				"groups":   p.groups.Get(),
-				"group":    p.group.Get(),
-				"favorite": p.favorite.Get(),
-				"filter":   p.filter.Get(),
-				"query":    p.query,
-				"behavior": behavior,
-				"drag":     p.dragProvider,
-				"display":  display,
+				"language":  string(language),
+				"rows":      p.rows.Get(),
+				"total":     p.total.Get(),
+				"loading":   p.loading.Get(),
+				"preview":   p.preview.Get(),
+				"groups":    p.groups.Get(),
+				"group":     p.group.Get(),
+				"favorite":  p.favorite.Get(),
+				"filter":    p.filter.Get(),
+				"query":     p.query,
+				"behavior":  behavior,
+				"drag":      p.dragProvider,
+				"display":   display,
+				"shortcuts": p.panelShortcuts(),
 			}
 		},
 		OnEvent: p.handleEvent,
 	}
+}
+
+// panelShortcutsProvider lets the model hand the panel its effective in-app
+// shortcut bindings; models without it keep the panel defaults.
+type panelShortcutsProvider interface {
+	PanelShortcuts() map[string]string
+}
+
+func (p *historyPanel) panelShortcuts() map[string]string {
+	if provider, ok := p.model.(panelShortcutsProvider); ok {
+		return provider.PanelShortcuts()
+	}
+	return nil
 }
 
 func (p *historyPanel) load(keyword, activeFilter, groupID string, favoriteOnly, appendRows bool) {

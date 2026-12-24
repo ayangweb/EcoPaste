@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -102,7 +103,11 @@ func addMoveGroupItem(menu objc.ID, p *Panel, title, groupID string, selected bo
 }
 
 func addMenuItem(menu, table objc.ID, title, action string, icon clipboardIcon) objc.ID {
-	key, modifiers := contextMenuAccelerator(action)
+	km := defaultPanelKeymap()
+	if p := panelsByTable[table]; p != nil {
+		km = p.keymapValue()
+	}
+	key, modifiers := contextMenuAcceleratorWith(km, action)
 	item := objc.ID(class("NSMenuItem")).Send(sel("alloc")).Send(sel("initWithTitle:action:keyEquivalent:"),
 		nsString(title), sel(action), nsString(key))
 	item.Send(sel("setTarget:"), historyTarget)
@@ -117,29 +122,109 @@ func addMenuItem(menu, table objc.ID, title, action string, icon clipboardIcon) 
 }
 
 // contextMenuAccelerator returns the key equivalent and modifier mask shown on
-// the right of a context-menu item. It mirrors the shortcuts the panel actually
-// handles in table_keys.go, so the menu never advertises a shortcut that does
-// nothing; an empty key means the action has no shortcut.
+// the right of a context-menu item using the default bindings.
 func contextMenuAccelerator(action string) (key string, modifiers uint64) {
+	return contextMenuAcceleratorWith(defaultPanelKeymap(), action)
+}
+
+// contextMenuAcceleratorWith mirrors the shortcuts the panel actually handles
+// with the effective bindings, so the menu never advertises a shortcut that
+// does nothing; an empty key means the action has no shortcut or is disabled.
+func contextMenuAcceleratorWith(km panelKeymap, action string) (key string, modifiers uint64) {
+	id := contextMenuActionID(action)
+	if id == "" {
+		return "", 0
+	}
+	binding := km.binding(id)
+	if binding == "" {
+		return "", 0
+	}
+	return menuKeyEquivalent(binding)
+}
+
+func contextMenuActionID(action string) string {
 	switch action {
 	case "menuPaste:":
-		return keyEquivalentReturn, 0
+		return "activate"
 	case "menuCopy:":
-		return "c", commandModifier
+		return "copy"
 	case "menuCopyPlain:":
-		return "c", commandModifier | alternateModifier
+		return "copyPlain"
 	case "menuOpen:", "menuReveal:":
-		return "o", commandModifier
+		return "open"
 	case "menuNote:":
-		return "m", commandModifier
+		return "note"
 	case "menuFavorite:":
-		return "d", commandModifier
+		return "favorite"
 	case "menuPin:":
-		return "t", commandModifier
+		return "pin"
 	case "menuDelete:":
-		return keyEquivalentBackspace, 0
+		return "delete"
 	}
-	return "", 0
+	return ""
+}
+
+// menuKeyEquivalent converts a stored shortcut into the key equivalent and
+// modifier mask an NSMenuItem displays. Keys without a menu equivalent yield
+// an empty key so the menu simply leaves the accelerator blank.
+func menuKeyEquivalent(binding string) (key string, modifiers uint64) {
+	parts := strings.Split(strings.TrimSpace(binding), "+")
+	name := parts[len(parts)-1]
+	for _, part := range parts[:len(parts)-1] {
+		switch strings.ToLower(strings.TrimSpace(part)) {
+		case "command":
+			modifiers |= commandModifier
+		case "control":
+			modifiers |= controlModifier
+		case "alt":
+			modifiers |= alternateModifier
+		case "shift":
+			modifiers |= shiftModifier
+		}
+	}
+	return keyEquivalentForName(name), modifiers
+}
+
+func keyEquivalentForName(name string) string {
+	switch strings.ToLower(name) {
+	case "enter", "return":
+		return keyEquivalentReturn
+	case "backspace":
+		return keyEquivalentBackspace
+	case "delete":
+		return "\x7f"
+	case "space":
+		return " "
+	case "tab":
+		return "\t"
+	case "esc", "escape":
+		return "\x1b"
+	case "arrowup":
+		return string(rune(0xF700))
+	case "arrowdown":
+		return string(rune(0xF701))
+	case "arrowleft":
+		return string(rune(0xF702))
+	case "arrowright":
+		return string(rune(0xF703))
+	case "home":
+		return string(rune(0xF729))
+	case "end":
+		return string(rune(0xF72B))
+	case "pageup":
+		return string(rune(0xF72C))
+	case "pagedown":
+		return string(rune(0xF72D))
+	}
+	if len(name) == 1 {
+		return strings.ToLower(name)
+	}
+	if len(name) >= 2 && (name[0] == 'F' || name[0] == 'f') {
+		if number, err := strconv.Atoi(name[1:]); err == nil && number >= 1 && number <= 12 {
+			return string(rune(0xF704 + number - 1))
+		}
+	}
+	return ""
 }
 
 func menuPanel(item objc.ID) *Panel {

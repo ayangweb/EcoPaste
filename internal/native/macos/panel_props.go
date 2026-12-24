@@ -19,6 +19,7 @@ var panelPropertySetters = map[string]func(*Panel, any){
 	"drag":        setPanelDrag,
 	"display":     setPanelDisplay,
 	"language":    setPanelLanguage,
+	"shortcuts":   setPanelShortcuts,
 }
 
 var panelCommands = map[string]func(*Panel){
@@ -211,6 +212,28 @@ func setPanelLanguage(p *Panel, value any) {
 	if language, ok := value.(string); ok {
 		p.applyLanguage(language)
 	}
+}
+
+// setPanelShortcuts installs the effective in-app shortcut bindings. A nil or
+// empty map restores the published defaults.
+func setPanelShortcuts(p *Panel, value any) {
+	bindings, ok := value.(map[string]string)
+	if !ok {
+		return
+	}
+	p.keymap = newPanelKeymap(bindings)
+	if p.shortcutPopover != 0 && send[bool](p.shortcutPopover, sel("isShown")) {
+		p.refreshShortcutHelp()
+	}
+}
+
+// keymapValue returns the panel's keymap, falling back to the defaults before
+// settings arrive.
+func (p *Panel) keymapValue() panelKeymap {
+	if p.keymap == nil {
+		return defaultPanelKeymap()
+	}
+	return p.keymap
 }
 
 func scrollPanelToTop(p *Panel) {

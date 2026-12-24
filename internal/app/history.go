@@ -16,6 +16,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
 // dragFileLifetime is how long a staged drag file survives. It only has to
@@ -39,6 +40,12 @@ func newHistoryModel(runtime *clipboardRuntime, store *settings.Store) *historyM
 	return &historyModel{
 		runtime: runtime, store: store,
 	}
+}
+
+// PanelShortcuts returns the effective in-app shortcut bindings for the
+// clipboard panel.
+func (m *historyModel) PanelShortcuts() map[string]string {
+	return shortcut.AppBindings(m.snapshot().Shortcuts.App, true)
 }
 
 // snapshot returns the published settings, falling back to defaults when the

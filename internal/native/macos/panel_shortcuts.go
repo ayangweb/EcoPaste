@@ -19,21 +19,29 @@ type shortcutHelpItem struct {
 	Keys  string
 }
 
+// shortcutHelpItems lists the cheat sheet rows with the default bindings.
 func shortcutHelpItems() []shortcutHelpItem {
+	return shortcutHelpItemsWith(defaultPanelKeymap())
+}
+
+// shortcutHelpItemsWith lists the cheat sheet rows with the effective
+// bindings; disabled actions read as off and customized bindings show the
+// keys the panel actually answers to.
+func shortcutHelpItemsWith(km panelKeymap) []shortcutHelpItem {
 	return []shortcutHelpItem{
-		{i18n.T(i18n.MenuPaste), "↵"},
-		{i18n.T(i18n.PanelShortcutPasteNth), "⌘1–0"},
-		{i18n.T(i18n.PanelShortcutPreview), "Space"},
-		{i18n.T(i18n.MenuCopy), "⌘C"},
-		{i18n.T(i18n.PanelShortcutOpen), "⌘O"},
-		{i18n.T(i18n.PanelShortcutFavorite), "⌘D"},
-		{i18n.T(i18n.MenuPin), "⌘T"},
-		{i18n.T(i18n.PanelShortcutNote), "⌘M"},
-		{i18n.T(i18n.CommonDelete), "⌫"},
+		{i18n.T(i18n.MenuPaste), appShortcutGlyphs(km.binding("activate"))},
+		{i18n.T(i18n.PanelShortcutPasteNth), pasteNthGlyphs(km.binding("pasteNth"))},
+		{i18n.T(i18n.PanelShortcutPreview), appShortcutGlyphs(km.binding("preview"))},
+		{i18n.T(i18n.MenuCopy), appShortcutGlyphs(km.binding("copy"))},
+		{i18n.T(i18n.PanelShortcutOpen), appShortcutGlyphs(km.binding("open"))},
+		{i18n.T(i18n.PanelShortcutFavorite), appShortcutGlyphs(km.binding("favorite"))},
+		{i18n.T(i18n.MenuPin), appShortcutGlyphs(km.binding("pin"))},
+		{i18n.T(i18n.PanelShortcutNote), appShortcutGlyphs(km.binding("note"))},
+		{i18n.T(i18n.CommonDelete), appShortcutGlyphs(km.binding("delete"))},
 		{i18n.T(i18n.PanelShortcutNavigate), "↑ ↓"},
-		{i18n.T(i18n.PanelShortcutSearch), "⌘F"},
-		{i18n.T(i18n.PanelPinWindow), "⌘P"},
-		{i18n.T(i18n.PanelNewGroup), "⌘N"},
+		{i18n.T(i18n.PanelShortcutSearch), appShortcutGlyphs(km.binding("search"))},
+		{i18n.T(i18n.PanelPinWindow), appShortcutGlyphs(km.binding("pinWindow"))},
+		{i18n.T(i18n.PanelNewGroup), appShortcutGlyphs(km.binding("newGroup"))},
 		{i18n.T(i18n.PanelShortcutClose), "Esc"},
 	}
 }
@@ -86,7 +94,7 @@ func (p *Panel) buildShortcutHelp() {
 }
 
 func (p *Panel) refreshShortcutHelp() {
-	items := shortcutHelpItems()
+	items := shortcutHelpItemsWith(p.keymapValue())
 	width := shortcutHelpWidth
 	height := shortcutHelpHeight()
 	setFrame(p.shortcutTitle, shortcutHelpPadding, height-shortcutHelpPadding-17,

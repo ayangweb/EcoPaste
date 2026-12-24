@@ -107,7 +107,7 @@ func historyTableKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	if index >= 0 && index < len(p.rows) {
 		row = p.rows[index]
 	}
-	action, handled := historyKeyAction(key, flags, row)
+	action, handled := historyKeyActionWith(p.keymapValue(), key, flags, row)
 	target := p.selection
 	if target == "" {
 		target = row.ID

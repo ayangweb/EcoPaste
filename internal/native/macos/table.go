@@ -41,6 +41,7 @@ func edgeInsets(top, left, bottom, right float64) edgeInset {
 const (
 	keyF             uint16 = 3
 	keyC             uint16 = 8
+	keyE             uint16 = 14
 	keyV             uint16 = 9
 	key1             uint16 = 18
 	key2             uint16 = 19
@@ -283,32 +284,32 @@ func loadImage(path string) objc.ID {
 // the table's keyDown, so Command-M would otherwise become Minimize.
 // The search field keeps native editing keys; only item commands are routed here.
 func (p *Panel) handleCommandKey(key uint16, flags uint64) bool {
-	if p.previewing || !commandShortcut(flags) {
+	if p.previewing || userModifiers(flags)&commandModifier == 0 {
 		return false
 	}
 	window := p.view.Send(sel("window"))
 	if window == 0 || !send[bool](window, sel("isKeyWindow")) {
 		return false
 	}
-	if key == keyK {
-		p.toggleShortcutHelp()
-		return true
-	}
 	row := presentation.HistoryRow{}
 	if index := p.activeIndex(); index >= 0 {
 		row = p.rows[index]
 	}
-	if _, ok := commandDigitIndex(key); ok {
+	km := p.keymapValue()
+	if km.pasteNthDigit(key, flags) {
 		if index, ok := visibleDigitIndex(key, firstVisibleRow(p.table), len(p.rows)); ok {
 			p.cx.Emit("activate", p.rows[index].ID)
 		}
 		return true
 	}
-	action, handled := historyKeyAction(key, flags, row)
+	action, handled := historyKeyActionWith(km, key, flags, row)
 	if !handled {
 		return false
 	}
 	switch action {
+	case "shortcutHelp":
+		p.toggleShortcutHelp()
+		return true
 	case "toggleWindowPinned":
 		// Window pin is not tied to a row, so it works even on an empty list.
 		p.cx.Emit("toggleWindowPinned", nil)

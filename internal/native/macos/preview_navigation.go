@@ -11,13 +11,20 @@ import "github.com/ayangweb/EcoPaste/internal/presentation"
 // handlePreviewKey, because the selection belongs to the text view rather
 // than to the list.
 func previewKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	switch key {
-	case keyEscape, keySpace:
+	return previewKeyActionWith(defaultPanelKeymap(), key, flags, row)
+}
+
+func previewKeyActionWith(km panelKeymap, key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
+	if key == keyEscape {
 		return "hide", true
-	case keyReturn, keyEnter:
-		return "activate", true
 	}
-	return historyKeyAction(key, flags, row)
+	if key == keySpace && userModifiers(flags) == 0 {
+		if km.enabled("preview") {
+			return "hide", true
+		}
+		return "", false
+	}
+	return historyKeyActionWith(km, key, flags, row)
 }
 
 // selectedRow returns the row marked as selected, or an empty row when the
@@ -42,7 +49,7 @@ func (p *Panel) handlePreviewKey(key uint16, flags uint64, repeat bool) bool {
 		return true
 	}
 	row := p.selectedRow()
-	action, handled := previewKeyAction(key, flags, row)
+	action, handled := previewKeyActionWith(p.keymapValue(), key, flags, row)
 	if !handled {
 		return false
 	}

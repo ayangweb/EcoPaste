@@ -11,15 +11,19 @@ import "github.com/ebitengine/purego/objc"
 // never steal a backspace the user meant for the search text. Left/Right,
 // Home/End, typing and delete-with-text all stay with the field editor.
 func searchModeKeyAction(key uint16, flags uint64, searchEmpty bool) (string, bool) {
+	return searchModeKeyActionWith(defaultPanelKeymap(), key, flags, searchEmpty)
+}
+
+func searchModeKeyActionWith(km panelKeymap, key uint16, flags uint64, searchEmpty bool) (string, bool) {
 	unmodified := userModifiers(flags) == 0
 	switch {
 	case key == keyUpArrow && unmodified:
 		return "previousRow", true
 	case key == keyDownArrow && unmodified:
 		return "nextRow", true
-	case (key == keyReturn || key == keyEnter) && unmodified:
+	case (key == keyReturn || key == keyEnter) && unmodified && km.enabled("activate"):
 		return "activate", true
-	case searchEmpty && (key == keyDelete || key == keyForwardDelete):
+	case searchEmpty && (key == keyDelete || key == keyForwardDelete) && km.enabled("delete"):
 		return "delete", true
 	}
 	return "", false
@@ -33,10 +37,11 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 		return false
 	}
 	empty := p.searchText() == ""
+	km := p.keymapValue()
 	// Space only previews from an empty search so it can never be swallowed
 	// while the user is typing a query that contains spaces.
 	if key == keySpace && userModifiers(flags) == 0 {
-		if !empty {
+		if !empty || !km.enabled("preview") {
 			return false
 		}
 		if !repeat && p.selection != "" {
@@ -44,7 +49,7 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 		}
 		return true
 	}
-	action, handled := searchModeKeyAction(key, flags, empty)
+	action, handled := searchModeKeyActionWith(km, key, flags, empty)
 	if !handled {
 		return false
 	}
