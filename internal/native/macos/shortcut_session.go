@@ -48,9 +48,9 @@ func shortcutKeyGlyph(name string) string {
 	case "arrowright", "right":
 		return "→"
 	case "home":
-		return "↖"
+		return "Home"
 	case "end":
-		return "↘"
+		return "End"
 	case "pageup":
 		return "⇞"
 	case "pagedown":
