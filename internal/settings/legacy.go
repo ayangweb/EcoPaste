@@ -230,6 +230,7 @@ type legacySettings struct {
 			AutoPaste           string `json:"autoPaste"`
 			CopyPlain           *bool  `json:"copyPlain"`
 			CopyThenHideWindow  *bool  `json:"copyThenHideWindow"`
+			UpdateOnReuse       *bool  `json:"updateOnReuse"`
 			ShowOriginalPreview *bool  `json:"showOriginalPreview"`
 			AutoFavorite        *bool  `json:"autoFavorite"`
 			DeleteConfirm       *bool  `json:"deleteConfirm"`
@@ -319,6 +320,9 @@ func (old legacySettings) toSettings() (Settings, []string) {
 	}
 	if old.Clipboard.Content.CopyThenHideWindow != nil {
 		next.Clipboard.Content.CopyThenHideWindow = *old.Clipboard.Content.CopyThenHideWindow
+	}
+	if old.Clipboard.Content.UpdateOnReuse != nil {
+		next.Clipboard.Content.UpdateOnReuse = *old.Clipboard.Content.UpdateOnReuse
 	}
 	if old.Clipboard.Content.ShowOriginalPreview != nil {
 		next.Clipboard.Content.ShowOriginalPreview = *old.Clipboard.Content.ShowOriginalPreview

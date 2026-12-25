@@ -65,6 +65,38 @@ func TestUpsertDeduplicatesAndRefreshesUpdatedAt(t *testing.T) {
 	}
 }
 
+func TestIncrementUseCountRefreshesUpdatedAt(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	created := time.Now().UTC().Add(-time.Hour)
+	id, _, err := db.Upsert(ctx, &Item{
+		Kind: KindText, Content: "reuse me", CreatedAt: created, UpdatedAt: created,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.IncrementUseCount(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	after, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.UseCount != before.UseCount+1 {
+		t.Errorf("use count = %d, want %d", after.UseCount, before.UseCount+1)
+	}
+	if !after.UpdatedAt.After(before.UpdatedAt) {
+		t.Errorf("updated_at did not move: %v -> %v", before.UpdatedAt, after.UpdatedAt)
+	}
+	if !after.CreatedAt.Equal(before.CreatedAt) {
+		t.Errorf("created_at moved: %v -> %v", before.CreatedAt, after.CreatedAt)
+	}
+}
+
 func TestHashMatchesPublishedFormat(t *testing.T) {
 	got := Hash(KindText, "hello")
 	if len(got) != 64 {

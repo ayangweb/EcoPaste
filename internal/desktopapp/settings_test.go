@@ -58,6 +58,26 @@ func TestDesktopSettingsApplyPersistsAndNotifies(t *testing.T) {
 	}
 }
 
+func TestDesktopSettingsAppliesUpdateOnReuse(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := &desktopSettings{store: store}
+	if config.Load().UpdateOnReuse {
+		t.Fatal("updateOnReuse default is on")
+	}
+	if err := config.Apply("content.updateOnReuse", true); err != nil {
+		t.Fatal(err)
+	}
+	if !store.Snapshot().Clipboard.Content.UpdateOnReuse {
+		t.Fatal("updateOnReuse was not written")
+	}
+	if !config.Load().UpdateOnReuse {
+		t.Fatal("Load did not reflect updateOnReuse")
+	}
+}
+
 func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {

@@ -308,7 +308,7 @@ func (r *linuxClipboardRuntime) capture(payload clipboard.Payload, source clipbo
 	}
 	r.triggerSound(sound.Copy)
 	sortOrder := r.store.Snapshot().Clipboard.Content.Sort
-	if !deduplicated || sortOrder == settings.SortUpdatedAt || sortOrder == settings.SortUseCount {
+	if !deduplicated || sortOrder.RefreshesOnReuse() {
 		if r.notify != nil {
 			r.notify()
 		}

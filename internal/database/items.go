@@ -157,6 +157,17 @@ func (d *DB) Upsert(ctx context.Context, item *Item) (id string, deduplicated bo
 	return item.ID, false, nil
 }
 
+// IncrementUseCount records one reuse of an existing row.
+func (d *DB) IncrementUseCount(ctx context.Context, id string) error {
+	_, err := d.conn().ExecContext(ctx,
+		"UPDATE clipboard_items SET use_count = use_count + 1, updated_at = ? WHERE id = ?",
+		now(), id)
+	if err != nil {
+		return fmt.Errorf("increment item use count: %w", err)
+	}
+	return nil
+}
+
 const itemColumns = `id, kind, sub_kind, group_id, source_app_id, content, content_hash,
 	search_text, summary, file_types, size, width, height, use_count, is_favorite,
 	is_pinned, is_sensitive, note, created_at, updated_at`

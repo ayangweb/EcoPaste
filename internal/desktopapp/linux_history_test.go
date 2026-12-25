@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -164,5 +165,111 @@ func TestLinuxHistoryDeleteRemovesRows(t *testing.T) {
 	case <-history.Updates():
 	default:
 		t.Fatal("delete did not signal history updates")
+	}
+}
+
+func TestLinuxHistoryReuseUpdatesUsageAndOrderWhenEnabled(t *testing.T) {
+	history, db, store := newLinuxHistoryFixture(t)
+	ctx := context.Background()
+	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"content": map[string]any{"updateOnReuse": true}}}); err != nil {
+		t.Fatal(err)
+	}
+	history.runtime = &linuxClipboardRuntime{service: &clipboard.Service{
+		DB:       db,
+		Settings: func() settings.Clipboard { return store.Snapshot().Clipboard },
+		Writer:   &recordingClipboardWriter{},
+	}}
+	pasteCalls := 0
+	history.onPaste = func(context.Context) error { pasteCalls++; return nil }
+	created := time.Now().UTC().Add(-2 * time.Hour)
+	olderID := insertLinuxText(t, db, "older", created)
+	newerID := insertLinuxText(t, db, "newer", created.Add(time.Hour))
+	drain := func() {
+		for {
+			select {
+			case <-history.Updates():
+			default:
+				return
+			}
+		}
+	}
+	expectSignal := func(t *testing.T, want bool) {
+		t.Helper()
+		select {
+		case <-history.Updates():
+			if !want {
+				t.Fatal("reuse signaled a list refresh for createdAt sort")
+			}
+		default:
+			if want {
+				t.Fatal("reuse did not signal a list refresh")
+			}
+		}
+	}
+	waitPast := func(ts time.Time) {
+		for !time.Now().UTC().After(ts) {
+			time.Sleep(time.Millisecond)
+		}
+	}
+
+	drain()
+	if err := history.Copy(ctx, olderID, false); err != nil {
+		t.Fatal(err)
+	}
+	afterCopy, err := db.FindByID(ctx, olderID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterCopy.UseCount != 2 || !afterCopy.UpdatedAt.After(created) {
+		t.Fatalf("copy usage = %+v", afterCopy)
+	}
+	expectSignal(t, true)
+	page, err := history.List(ctx, presentation.HistoryQuery{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 2 || page.Items[0].ID != olderID {
+		t.Fatalf("updatedAt order = %+v", page.Items)
+	}
+
+	waitPast(afterCopy.UpdatedAt)
+	drain()
+	if err := history.Paste(ctx, olderID); err != nil {
+		t.Fatal(err)
+	}
+	if pasteCalls != 1 {
+		t.Fatalf("paste calls = %d, want 1", pasteCalls)
+	}
+	afterPaste, err := db.FindByID(ctx, olderID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterPaste.UseCount != 3 || !afterPaste.UpdatedAt.After(afterCopy.UpdatedAt) {
+		t.Fatalf("paste usage = %+v", afterPaste)
+	}
+	expectSignal(t, true)
+
+	if _, err := store.Update(map[string]any{"clipboard": map[string]any{"content": map[string]any{"sort": "createdAtDesc"}}}); err != nil {
+		t.Fatal(err)
+	}
+	waitPast(afterPaste.UpdatedAt)
+	drain()
+	if err := history.Copy(ctx, olderID, true); err != nil {
+		t.Fatal(err)
+	}
+	afterPlain, err := db.FindByID(ctx, olderID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterPlain.UseCount != 4 || !afterPlain.UpdatedAt.After(afterPaste.UpdatedAt) {
+		t.Fatalf("plain copy usage = %+v", afterPlain)
+	}
+	expectSignal(t, false)
+	page, err = history.List(ctx, presentation.HistoryQuery{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 2 || page.Items[0].ID != newerID {
+		t.Fatalf("createdAt order = %+v", page.Items)
 	}
 }

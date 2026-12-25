@@ -8,6 +8,8 @@
 
 * Remove the modifier-key shortcut hints from the clipboard panel; the shortcut help popup now follows the current shortcut settings, hides disabled actions and shows customized keys
 
+* Add an Update Record on Reuse option that refreshes a history item's usage time and usage count when copying or pasting it from EcoPaste; it is off by default
+
 ### 🐛 Bug Fixes
 
 * Make confirmation dialogs, the note editor and popups in the Windows clipboard panel respond to clicks when they open over the blank history list background

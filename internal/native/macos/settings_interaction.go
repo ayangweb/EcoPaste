@@ -24,7 +24,7 @@ func (v *SettingsView) buildInteractionPage() {
 		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
 	top = cardTop + 3*settingsRowHeight + settingsGroupGap
 
-	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 4)
+	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 5)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsClickAction, "content.autoPaste",
 		[]settingsOption{
 			{Key: i18n.SettingsDisabled, Value: "disabled"},
@@ -35,11 +35,16 @@ func (v *SettingsView) buildInteractionPage() {
 		}, func(s presentation.SettingsValues) string { return s.AutoPaste })
 	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsCopyThenHide, "content.copyThenHideWindow",
 		func(s presentation.SettingsValues) bool { return s.CopyThenHideWindow })
-	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsAutoFavorite, "content.autoFavorite",
+	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsUpdateOnReuse, "content.updateOnReuse",
+		func(s presentation.SettingsValues) bool { return s.UpdateOnReuse })
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 2)+settingsRowHeight/2, i18n.SettingsUpdateOnReuse,
+		systemFont(13), i18n.SettingsUpdateOnReuseHint)
+	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsAutoFavorite, "content.autoFavorite",
 		func(s presentation.SettingsValues) bool { return s.AutoFavorite })
-	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsShowOriginal, "content.showOriginalPreview",
+	v.addSwitch(document, settingsRowTop(cardTop, 4), i18n.SettingsShowOriginal, "content.showOriginalPreview",
 		func(s presentation.SettingsValues) bool { return s.ShowOriginalPreview })
-	top = cardTop + 4*settingsRowHeight + settingsGroupGap
+	top = cardTop + 5*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsSounds, i18n.SettingsSoundsHint, 2)
 	v.addSoundRow(document, settingsRowTop(cardTop, 0), i18n.SettingsCopySound, i18n.SettingsPreviewCopySound,

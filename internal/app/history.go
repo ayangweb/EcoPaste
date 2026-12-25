@@ -382,12 +382,19 @@ func (m *historyModel) ClearHistory(ctx context.Context) error {
 }
 
 func (m *historyModel) write(ctx context.Context, item *database.Item, plain bool) error {
-	return m.runtime.service.WriteItem(ctx, item, plain)
+	updated, err := m.runtime.service.WriteItem(ctx, item, plain)
+	if err != nil {
+		return err
+	}
+	if updated && m.clipboardConfig().Content.Sort.RefreshesOnReuse() {
+		m.runtime.Signal()
+	}
+	return nil
 }
 
 func shouldRefreshHistory(sort settings.Sort, deduplicated bool) bool {
 	if !deduplicated {
 		return true
 	}
-	return sort == settings.SortUpdatedAt || sort == settings.SortUseCount
+	return sort.RefreshesOnReuse()
 }

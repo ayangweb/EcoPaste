@@ -52,6 +52,7 @@ type Capture struct {
 type Content struct {
 	AutoPaste           AutoPaste `json:"autoPaste"`
 	CopyThenHideWindow  bool      `json:"copyThenHideWindow"`
+	UpdateOnReuse       bool      `json:"updateOnReuse"`
 	ShowOriginalPreview bool      `json:"showOriginalPreview"`
 	AutoFavorite        bool      `json:"autoFavorite"`
 	ConfirmDelete       bool      `json:"confirmDelete"`
@@ -75,6 +76,11 @@ const (
 	SortUpdatedAt Sort = "updatedAtDesc"
 	SortUseCount  Sort = "useCountDesc"
 )
+
+// RefreshesOnReuse reports whether reusing an item changes the visible order.
+func (s Sort) RefreshesOnReuse() bool {
+	return s == SortUpdatedAt || s == SortUseCount
+}
 
 type Sounds struct {
 	Copy  Sound `json:"copy"`
