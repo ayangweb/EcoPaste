@@ -48,6 +48,7 @@ func TestPreviewKeyActionKeepsNavigation(t *testing.T) {
 func TestPreviewSuppressesDisabledNavigation(t *testing.T) {
 	shortcuts := presentation.DefaultPanelShortcuts()
 	shortcuts.JumpFirstEnabled = false
+	shortcuts.JumpLastEnabled = false
 	shortcuts.PageDownEnabled = false
 	nav := functionModifier | numericPadModifier
 	row := presentation.HistoryRow{ID: "a", Kind: "text"}
