@@ -1,24 +1,24 @@
 # 更新日志
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.2.0...HEAD)
+## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
 ### ✨ 新功能
 
-* 新增独立的快捷键设置页，分为“全局快捷键”与“窗口快捷键”两区：每条快捷键可独立启用或禁用，可自定义的快捷键支持录制与冲突提示，序号粘贴、预览、关闭、列表导航等固定快捷键以只读形式展示；删除快捷键现可单独禁用或改键，搜索框为空时按 Backspace 不再必须删除选中条目
+* 新增独立的快捷键设置页，分为“全局快捷键”与“窗口快捷键”两区：每条快捷键可独立启用或禁用，可自定义的快捷键支持录制与冲突提示，序号粘贴、预览、关闭、列表导航等固定快捷键以只读形式展示；删除快捷键现可单独禁用或改键，搜索框为空时按 Backspace 不再必须删除选中条目 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
 
-* 移除剪贴板面板中按住修饰键显示的快捷键提示；快捷键帮助弹层现随当前快捷键设置动态更新，隐藏已禁用的动作并显示自定义键位
+* 移除剪贴板面板中按住修饰键显示的快捷键提示；快捷键帮助弹层现随当前快捷键设置动态更新，隐藏已禁用的动作并显示自定义键位 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
 
-* 新增复用时更新记录选项，开启后从 EcoPaste 复制或粘贴历史记录会刷新其使用时间和使用次数，默认关闭
+* 新增复用时更新记录选项，开启后从 EcoPaste 复制或粘贴历史记录会刷新其使用时间和使用次数，默认关闭 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1553 ([3b783d9](https://github.com/ayangweb/EcoPaste/commit/3b783d9acd7f7c0f5ed941e17a60ce0bb5ba9f0c))
 
 ### 🐛 问题修复
 
-* 修复 Windows 剪贴板面板在搜索框失焦后键盘快捷键失效的问题，搜索框失焦、工具栏按钮或列表获得焦点时按 Enter 仍可粘贴选中条目，Escape 可稳定关闭预览、快捷键帮助与面板
+* 修复 Windows 剪贴板面板在搜索框失焦后键盘快捷键失效的问题，搜索框失焦、工具栏按钮或列表获得焦点时按 Enter 仍可粘贴选中条目，Escape 可稳定关闭预览、快捷键帮助与面板 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
 
-* 修复 Windows 剪贴板面板的确认框、备注编辑框和弹出菜单在覆盖历史列表空白区域时点击无响应的问题
+* 修复 Windows 剪贴板面板的确认框、备注编辑框和弹出菜单在覆盖历史列表空白区域时点击无响应的问题 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1541 ([9975cf4](https://github.com/ayangweb/EcoPaste/commit/9975cf483a6dd76a2b321383f046c1d703e31669))
 
-* 修复 Windows 上复制图片或文件后剪贴板被占用、复制粘贴失效且需要重启应用的问题
+* 修复 Windows 上复制图片或文件后剪贴板被占用、复制粘贴失效且需要重启应用的问题 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1542 ([5fdbc6b](https://github.com/ayangweb/EcoPaste/commit/5fdbc6b88407491d2f1b8edd58a7e33cc536311f))
 
-* 修复剪贴板面板在单击复制或粘贴模式下需要等待双击间隔才执行动作的问题
+* 修复剪贴板面板在单击复制或粘贴模式下需要等待双击间隔才执行动作的问题 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1549 ([6a9d24d](https://github.com/ayangweb/EcoPaste/commit/6a9d24d0a6f17ec0c58fe09d33682adf92421409))
 
 ## [2.2.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.2.0) (2026-12-24)
 
