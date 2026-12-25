@@ -289,6 +289,8 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		}
 	case "content.copyThenHideWindow":
 		v.CopyThenHideWindow = value == true
+	case "content.updateOnReuse":
+		v.UpdateOnReuse = value == true
 	case "content.confirmDelete":
 		v.ConfirmDelete = value == true
 	case "content.autoFavorite":

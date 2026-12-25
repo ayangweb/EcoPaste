@@ -172,7 +172,7 @@
 | S-02 | appearance | `theme`、`language` | `auto/light/dark`、`auto/zh-CN/en-US`，语言默认 `auto` | 已通过 | 主题三档已接入并即时应用；`TestSettingsModelAppliesTheme`；语言下拉即时原地更新界面并持久化，`auto` 清除应用级语言覆盖并跟随系统语言，真机中英文往返回读 `settings.json` 正确，`TestSettingsModelAppliesLanguage` |
 | S-03 | shortcuts | `openClipboard`、`openPreference` | 两个全局快捷键保留；未接入的 `winV` 已移除（§8.1） | 已通过（产品调整） | 两个快捷键均已读取并注册；“快捷键”页原生录制、清空、非法组合和重复校验可用；`TestSettingsModelAppliesShortcutAndRejectsDuplicate`、`TestSettingsModelRollsBackShortcutWhenRebindFails`；真机 `Alt+K` 改为 `Alt+J` 后立即写盘并重绑 |
 | S-04 | clipboard.capture | `maxTextMb`、`maxImageMb`、`order` | 采集顺序与上限一致；类型开关已移除（§C-08） | 已通过（产品调整） | `TestCaptureOrder`、`TestSettingsModelAppliesCaptureOrder`；真机设置“采集”页选择纯文本上移/下移后，`settings.json` 即时写入完整五类顺序 |
-| S-05 | clipboard.content | `autoPaste`、`copyThenHideWindow`、`showOriginalPreview`、删除行为、`autoFavorite`、`sort` | 行为语义逐项一致；全局 `copyPlain` 已移除（2026-12-15），显式「复制为纯文本」动作与来源应用规则保留 | 已通过 | 纯文本复制、复制后隐藏、固定记录复用时间/次数、排序方式、单击/双击触发已接入；设置“交互”页可改左键动作、备注自动收藏和“悬停备注条目显示原始内容”，真机写盘验证通过；有备注条目默认显示备注、真实鼠标移入后切回原内容并在移出后恢复备注，`TestHistoryRowTextUsesNoteUntilHover` 覆盖同一逻辑；“删除行为”页以普通/收藏/置顶三个下拉统一控制 `direct`/`confirm`/`forbidden`，列表、右键和 Delete 键共用同一策略，真机确认下拉文案与选中值正确；悬停工具栏已移除，操作由右键菜单与快捷键提供 |
+| S-05 | clipboard.content | `autoPaste`、`copyThenHideWindow`、`updateOnReuse`、`showOriginalPreview`、删除行为、`autoFavorite`、`sort` | 行为语义逐项一致；全局 `copyPlain` 已移除（2026-12-15），显式「复制为纯文本」动作与来源应用规则保留 | 已通过 | 纯文本复制、复制后隐藏、复用时更新记录（默认关闭，开启后从面板复制或粘贴成功写回时刷新使用时间与次数，按当前排序刷新列表，issue #1544）、排序方式、单击/双击触发已接入；设置“交互”页可改左键动作、复用时更新记录、备注自动收藏和“悬停备注条目显示原始内容”；左键动作、备注自动收藏与悬停行为真机写盘验证通过；复用时更新记录已通过开发构建真机切换并写盘验证，另有设置路径、控件与读写测试覆盖；有备注条目默认显示备注、真实鼠标移入后切回原内容并在移出后恢复备注，`TestHistoryRowTextUsesNoteUntilHover` 覆盖同一逻辑；“删除行为”页以普通/收藏/置顶三个下拉统一控制 `direct`/`confirm`/`forbidden`，列表、右键和 Delete 键共用同一策略，真机确认下拉文案与选中值正确；悬停工具栏已移除，操作由右键菜单与快捷键提供 |
 | S-06 | clipboard.display | `textMaxLines`、`imageMaxHeight`、`fileMaxCount` | 列表展示上限一致：文本标题行数、图片缩略图高度、文件名数量；因 purego 不支持 CGFloat 回调，列表使用统一行高`max(58, 文本行高, 图片高度+24)` | 已通过 | `TestDisplayClampsStoredDensity`、`TestHistoryItemHonorsFileMaxCount`；设置“显示”页可调；真机 `textMaxLines=3` 时 89pt 行高完整显示多行长文本与元数据，`imageMaxHeight=64` 时图片缩略图完整、无裁切，切换文本/图片分类后列表密度一致 |
 | S-07 | clipboard.sensitive | `collectSecrets`、`redactSecrets` | 两种策略互斥语义一致 | 已通过 | 设置 UI 可切换；敏感样本与预览脱敏测试 |
 | S-08 | clipboard.history | `retention{value,unit}`、`maxCount`、`maxStorageMb` | 三项可配置限制 + 内置条件调度 | 已通过（自动化） | 删除自定义清理间隔；启用限制时启动清理并在规则变化后立即执行，之后每 15 分钟执行；三项均停用时不调用清理服务、不创建定时器；`TestRetentionSettingCleansHistoryImmediately`、`TestMaxCountSettingCleansHistoryImmediately`、`TestMaxStorageSettingCleansHistoryImmediately`、`TestCleanupWithNoLimitsDoesNotAccessDatabase`、`TestCleanupLoopFollowsEnabledLimits`、`TestUnrelatedSettingsDoNotTriggerCleanup` |
@@ -246,6 +246,12 @@
 | 关于 | 版本、更新检查、项目链接、设置重置 |
 
 原先混在“通用/界面/高级”的设置按功能场景拆开；应用过滤与采集规则合并到“剪贴板”，历史生命周期及存储/备份归入“数据”。导航仍使用统一的七个图标按钮布局，并为中英文提供一致分类名。`TestEveryScalarSettingBelongsToOneCategory` 覆盖全部原生标量字段的唯一分类，`TestSettingsPagesMatchNavigation` 检查导航和页面一一对应；设置字段的读写路径不变。
+
+### 8.4 恢复复用排序开关（2026-12-24）
+
+按 issue #1544 恢复 1.x 的 `clipboard.content.updateOnReuse`（设置“交互 → 内容处理 → 复用时更新记录”，默认关闭）。开启后，从 EcoPaste 面板复制（含复制为纯文本）或粘贴成功写回剪贴板后，累加 `use_count` 并刷新 `updated_at`；仅 `updatedAtDesc` 与 `useCountDesc` 排序刷新列表，`createdAtDesc` 仅更新使用记录、不改变顺序；写回失败或关闭开关时不更新。1.x 设置导入保留该字段。
+
+验证：`TestIncrementUseCountRefreshesUpdatedAt`、`TestWriteItemUpdatesUsageWhenReuseSettingEnabled`、`TestInternalReuseUpdatesUsageAndOrderWhenEnabled`、`TestSortRefreshesOnReuse`、1.x 设置迁移测试与设置路径/控件/分类及双语 Changelog 校验通过；macOS 开发构建真机确认“复用时更新记录”开关可切换并写入设置；Windows/Linux 复用集成用例已添加并交叉编译通过，真机交互待验收。
 
 ## 9. 2.0.0 数据契约
 

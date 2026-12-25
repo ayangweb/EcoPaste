@@ -542,6 +542,8 @@
       "intro": "鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。",
       "introWindows": "鼠标左键操作只在剪贴板面板内生效。",
       "autoFavorite": "保存备注后自动收藏",
+      "updateOnReuse": "复用时更新记录",
+      "updateOnReuseHint": "开启后，从此应用复制或粘贴历史记录会更新它的使用时间和使用次数；按“最近使用”或“使用次数”排序时，列表会立即重新排序。",
       "showOriginal": "悬停显示原内容",
       "clickAction": "鼠标左键操作",
       "disabled": "无操作",

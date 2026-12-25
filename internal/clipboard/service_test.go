@@ -455,11 +455,15 @@ type fakeWriter struct {
 	payload     WritePayload
 	calls       int
 	changeCount int
+	err         error
 }
 
 func (f *fakeWriter) Write(p WritePayload) (int, bool, error) {
 	f.calls++
 	f.payload = p
+	if f.err != nil {
+		return 0, false, f.err
+	}
 	f.changeCount++
 	return f.changeCount, true, nil
 }
@@ -544,7 +548,7 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 			if read, err := watcher.Poll(ctx); err != nil || read {
 				t.Fatalf("initial poll = %t, %v", read, err)
 			}
-			if err := svc.WriteItem(ctx, item, false); err != nil {
+			if _, err := svc.WriteItem(ctx, item, false); err != nil {
 				t.Fatal(err)
 			}
 			source.count = writer.changeCount
@@ -585,7 +589,7 @@ func TestWriteItemHonorsCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := svc.WriteItem(ctx, &database.Item{Kind: database.KindText, Content: "text"}, false)
+	_, err := svc.WriteItem(ctx, &database.Item{Kind: database.KindText, Content: "text"}, false)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("WriteItem error = %v, want context.Canceled", err)
 	}

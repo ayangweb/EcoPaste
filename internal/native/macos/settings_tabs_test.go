@@ -60,6 +60,7 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"content.autoFavorite":        "interaction",
 		"content.showOriginalPreview": "interaction",
 		"content.copyThenHideWindow":  "interaction",
+		"content.updateOnReuse":       "interaction",
 		"sounds.copy.enabled":         "interaction",
 		"sounds.copy.effect":          "interaction",
 		"sounds.paste.enabled":        "interaction",

@@ -216,7 +216,7 @@ func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard
 	// Favorites and explicit sorts refresh on deduplication; newest-first
 	// lists do not move when an existing row is reused.
 	sortOrder := r.store.Snapshot().Clipboard.Content.Sort
-	if !deduplicated || sortOrder == settings.SortUpdatedAt || sortOrder == settings.SortUseCount {
+	if !deduplicated || sortOrder.RefreshesOnReuse() {
 		r.signal()
 	}
 }

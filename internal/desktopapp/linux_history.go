@@ -150,9 +150,11 @@ func (h *linuxHistory) Copy(ctx context.Context, id string, plain bool) error {
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
-	if err := h.runtime.service.WriteItem(ctx, entry, plain); err != nil {
+	updated, err := h.runtime.service.WriteItem(ctx, entry, plain)
+	if err != nil {
 		return err
 	}
+	h.refreshAfterReuse(updated)
 	h.runtime.triggerSound(sound.Copy)
 	if h.store.Snapshot().Clipboard.Content.CopyThenHideWindow && h.onHide != nil {
 		h.onHide()
@@ -182,10 +184,18 @@ func (h *linuxHistory) Paste(ctx context.Context, id string) error {
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
 	plain := entry.Kind == database.KindText && h.policy != nil && h.policy.PastePlain(h.pasteTargetApp())
-	if err := h.runtime.service.WriteItem(ctx, entry, plain); err != nil {
+	updated, err := h.runtime.service.WriteItem(ctx, entry, plain)
+	if err != nil {
 		return err
 	}
+	h.refreshAfterReuse(updated)
 	return h.onPaste(ctx)
+}
+
+func (h *linuxHistory) refreshAfterReuse(updated bool) {
+	if updated && h.store.Snapshot().Clipboard.Content.Sort.RefreshesOnReuse() {
+		h.signal()
+	}
 }
 
 // rememberPasteTarget records the application in front before the panel takes
