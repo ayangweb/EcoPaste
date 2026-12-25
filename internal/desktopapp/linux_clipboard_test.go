@@ -96,7 +96,7 @@ func TestWaylandPayloadPrefersFiles(t *testing.T) {
 		}
 		return []byte("# comment\r\nfile:///tmp/a%20b.txt\r\nfile:///tmp/c\r\n"), nil
 	}
-	payload, err := waylandPayloadFromSelection(context.Background(), 7, []string{"text/plain;charset=utf-8", "text/uri-list"}, read)
+	payload, err := waylandPayloadFromSelection(context.Background(), 7, []string{"text/plain;charset=utf-8", "text/uri-list"}, read, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestWaylandPayloadFallsBackFromNonLocalURIs(t *testing.T) {
 		}
 		return nil, errors.New("unexpected MIME " + mime)
 	}
-	payload, err := waylandPayloadFromSelection(context.Background(), 3, []string{"text/uri-list", "text/plain; charset=UTF-8"}, read)
+	payload, err := waylandPayloadFromSelection(context.Background(), 3, []string{"text/uri-list", "text/plain; charset=UTF-8"}, read, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestWaylandPayloadPrefersImageOverText(t *testing.T) {
 		}
 		return []byte("png-bytes"), nil
 	}
-	payload, err := waylandPayloadFromSelection(context.Background(), 1, []string{"text/plain", "image/png"}, read)
+	payload, err := waylandPayloadFromSelection(context.Background(), 1, []string{"text/plain", "image/png"}, read, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestWaylandPayloadReadsRichTextWithPlain(t *testing.T) {
 		}
 		return nil, errors.New("unexpected MIME " + mime)
 	}
-	payload, err := waylandPayloadFromSelection(context.Background(), 4, []string{"text/html", "text/plain; charset=utf-8", "text/rtf"}, read)
+	payload, err := waylandPayloadFromSelection(context.Background(), 4, []string{"text/html", "text/plain; charset=utf-8", "text/rtf"}, read, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestWaylandPayloadKeepsPlainWhenRichReadFails(t *testing.T) {
 		}
 		return nil, errors.New("unexpected MIME " + mime)
 	}
-	payload, err := waylandPayloadFromSelection(context.Background(), 5, []string{"text/html", "text/plain"}, read)
+	payload, err := waylandPayloadFromSelection(context.Background(), 5, []string{"text/html", "text/plain"}, read, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,9 +227,124 @@ func TestWaylandPayloadReportsSelectionChange(t *testing.T) {
 	read := func(_ context.Context, _ uint64, _ string) ([]byte, error) {
 		return nil, linux.ErrWaylandSelectionChanged
 	}
-	_, err := waylandPayloadFromSelection(context.Background(), 6, []string{"text/plain"}, read)
+	_, err := waylandPayloadFromSelection(context.Background(), 6, []string{"text/plain"}, read, false)
 	if !errors.Is(err, linux.ErrWaylandSelectionChanged) {
 		t.Fatalf("err = %v, want ErrWaylandSelectionChanged", err)
+	}
+}
+
+func TestWaylandPayloadKeepAllReadsEveryFormat(t *testing.T) {
+	reads := make([]string, 0, 5)
+	read := func(_ context.Context, _ uint64, mime string) ([]byte, error) {
+		reads = append(reads, mime)
+		switch mime {
+		case "text/uri-list":
+			return []byte("file:///tmp/a.txt\r\n"), nil
+		case "image/png":
+			return []byte("png-bytes"), nil
+		case "text/plain;charset=utf-8":
+			return []byte("plain"), nil
+		case "text/html":
+			return []byte("<b>plain</b>"), nil
+		case "text/rtf":
+			return []byte(`{\rtf1 plain}`), nil
+		}
+		return nil, errors.New("unexpected MIME " + mime)
+	}
+	offered := []string{
+		"text/uri-list", "image/png", "text/plain;charset=utf-8",
+		"text/html", "text/rtf",
+	}
+	payload, err := waylandPayloadFromSelection(context.Background(), 9, offered, read, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(payload.Files, []string{"/tmp/a.txt"}) ||
+		string(payload.PNG) != "png-bytes" || payload.Text != "plain" ||
+		payload.HTML != "<b>plain</b>" || payload.RTF != `{\rtf1 plain}` {
+		t.Fatalf("payload = %+v, want every format", payload)
+	}
+	if len(reads) != len(offered) {
+		t.Fatalf("reads = %#v, want all %d MIME types", reads, len(offered))
+	}
+}
+
+func TestWaylandPayloadKeepAllSkipsFailedImageAndRemoteFiles(t *testing.T) {
+	read := func(_ context.Context, _ uint64, mime string) ([]byte, error) {
+		switch mime {
+		case "text/uri-list":
+			return []byte("https://example.com/file\n"), nil
+		case "image/png":
+			return nil, context.DeadlineExceeded
+		case "text/plain":
+			return []byte("plain"), nil
+		case "application/rtf":
+			return []byte(`{\rtf1 plain}`), nil
+		}
+		return nil, errors.New("unexpected MIME " + mime)
+	}
+	payload, err := waylandPayloadFromSelection(context.Background(), 10,
+		[]string{"text/uri-list", "image/png", "text/plain", "application/rtf"}, read, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Files) != 0 || len(payload.PNG) != 0 || payload.Text != "plain" || payload.RTF != `{\rtf1 plain}` {
+		t.Fatalf("payload = %+v, want text and RTF without failed image or remote file", payload)
+	}
+}
+
+func TestWaylandPayloadKeepAllSkipsFailedOptionalTargets(t *testing.T) {
+	read := func(_ context.Context, _ uint64, mime string) ([]byte, error) {
+		switch mime {
+		case "text/uri-list", "text/plain":
+			return nil, context.DeadlineExceeded
+		case "image/png":
+			return []byte("png-bytes"), nil
+		}
+		return nil, errors.New("unexpected MIME " + mime)
+	}
+	payload, err := waylandPayloadFromSelection(context.Background(), 10,
+		[]string{"text/uri-list", "image/png", "text/plain"}, read, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(payload.PNG) != "png-bytes" || len(payload.Files) != 0 || payload.Text != "" {
+		t.Fatalf("payload = %+v, want image without failed files or text", payload)
+	}
+
+	onlyFailed := func(context.Context, uint64, string) ([]byte, error) {
+		return nil, context.DeadlineExceeded
+	}
+	if _, err := waylandPayloadFromSelection(context.Background(), 11,
+		[]string{"text/plain"}, onlyFailed, true); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want the sole target's failure surfaced", err)
+	}
+}
+
+func TestWaylandPayloadKeepAllStopsOnSelectionChange(t *testing.T) {
+	read := func(_ context.Context, _ uint64, mime string) ([]byte, error) {
+		if mime == "image/png" {
+			return nil, linux.ErrWaylandSelectionChanged
+		}
+		return []byte("plain"), nil
+	}
+	_, err := waylandPayloadFromSelection(context.Background(), 11,
+		[]string{"image/png", "text/plain"}, read, true)
+	if !errors.Is(err, linux.ErrWaylandSelectionChanged) {
+		t.Fatalf("err = %v, want ErrWaylandSelectionChanged", err)
+	}
+}
+
+func TestPayloadFingerprintIgnoresExtraFormatsForSameBase(t *testing.T) {
+	text := payloadFingerprint(clipboard.Payload{Text: "plain"})
+	textWithRich := payloadFingerprint(clipboard.Payload{Text: "plain", HTML: "<b>plain</b>", RTF: `{\rtf1 plain}`})
+	if text != textWithRich {
+		t.Fatalf("rich text changed the text fingerprint: %q != %q", text, textWithRich)
+	}
+	files := payloadFingerprint(clipboard.Payload{Files: []string{"/tmp/a.txt"}})
+	filesWithText := payloadFingerprint(clipboard.Payload{Files: []string{"/tmp/a.txt"}, Text: "a.txt"})
+	if files != filesWithText {
+		t.Fatalf("text changed the files fingerprint: %q != %q", files, filesWithText)
 	}
 }
 

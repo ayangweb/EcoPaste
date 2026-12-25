@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+
+### ✨ Features
+
+* Add a Keep Multiple Formats setting to the Clipboard settings page: when enabled, files, images, HTML, RTF and plain text copied together are saved as separate history items; it is off by default
+
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
 ### ✨ Features

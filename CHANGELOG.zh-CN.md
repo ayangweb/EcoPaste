@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+
+### ✨ 新功能
+
+* 新增“保留多种格式”设置（默认关闭）：开启后，同一份剪贴板内容同时包含文件和文件夹、图片、HTML、RTF 与纯文本时，会分别保存为独立的历史记录
+
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
 ### ✨ 新功能

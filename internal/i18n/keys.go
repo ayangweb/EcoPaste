@@ -270,8 +270,10 @@ const (
 	SettingsRestoreDefault  = Key("settings.dataDir.restore")
 	SettingsChange          = Key("settings.dataDir.change")
 
-	SettingsCaptureLimits      = Key("settings.capture.limits")
+	SettingsCaptureTitle       = Key("settings.capture.title")
 	SettingsCaptureHint        = Key("settings.capture.hint")
+	SettingsKeepAllFormats     = Key("settings.capture.keepAllFormats")
+	SettingsKeepAllFormatsHint = Key("settings.capture.keepAllFormatsHint")
 	SettingsMaxText            = Key("settings.capture.maxText")
 	SettingsMaxImage           = Key("settings.capture.maxImage")
 	SettingsDisplayDensity     = Key("settings.display.density")

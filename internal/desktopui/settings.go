@@ -303,6 +303,8 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if n, ok := settingUint(value); ok {
 			v.MaxTextMB = n
 		}
+	case "capture.keepAllFormats":
+		v.KeepAllFormats = value == true
 	case "capture.maxImageMb":
 		if n, ok := settingUint(value); ok {
 			v.MaxImageMB = n
