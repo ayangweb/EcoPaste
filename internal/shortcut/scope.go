@@ -113,21 +113,30 @@ func DefaultKeys(action Action) string {
 // that binding. Default paste, delete and numbered paste keep a second
 // built-in key as a familiar alias.
 func ReservedKeys(action Action, keys string) []string {
+	return ReservedKeysFor(action, keys, PrimaryModifier())
+}
+
+// ReservedKeysFor is ReservedKeys with an explicit primary modifier for the
+// keyboard platform being matched, which can differ from the host runtime in
+// shared desktop tests that simulate another OS.
+func ReservedKeysFor(action Action, keys, primary string) []string {
 	keys = strings.TrimSpace(keys)
 	if keys == "" {
 		return nil
 	}
-	if action == PasteNth && Same(keys, DefaultKeys(PasteNth)) {
-		modifier := PrimaryModifier()
+	if primary == "" {
+		primary = PrimaryModifier()
+	}
+	if action == PasteNth && strings.HasSuffix(keys, "1..0") {
 		reserved := make([]string, 0, 10)
 		for _, digit := range "1234567890" {
-			reserved = append(reserved, modifier+"+"+string(digit))
+			reserved = append(reserved, primary+"+"+string(digit))
 		}
 		return reserved
 	}
 	reserved := []string{keys}
 	if action == Paste && Same(keys, DefaultKeys(Paste)) {
-		reserved = append(reserved, Primary("V"))
+		reserved = append(reserved, primary+"+V")
 	}
 	if action == Delete && Same(keys, DefaultKeys(Delete)) {
 		reserved = append(reserved, "Delete")

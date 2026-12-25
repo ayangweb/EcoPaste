@@ -206,6 +206,17 @@ func TestReservedKeysIncludeDefaultAliasesOnly(t *testing.T) {
 	}
 }
 
+func TestReservedKeysForUsesGivenPrimaryModifier(t *testing.T) {
+	digits := ReservedKeysFor(PasteNth, DefaultKeys(PasteNth), "Control")
+	if len(digits) != 10 || digits[0] != "Control+1" || digits[9] != "Control+0" {
+		t.Errorf("pasteNth reserved keys = %v, want Control+1..0", digits)
+	}
+	paste := ReservedKeysFor(Paste, DefaultKeys(Paste), "Control")
+	if !slices.Contains(paste, "Control+V") {
+		t.Errorf("default paste reserved keys = %v, missing Control+V", paste)
+	}
+}
+
 func TestDefinitionsMarkFixedActions(t *testing.T) {
 	for _, action := range []Action{PasteNth, Preview, Close} {
 		definition, ok := DefinitionFor(action)

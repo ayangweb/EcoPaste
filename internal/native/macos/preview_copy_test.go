@@ -91,6 +91,7 @@ func TestPreviewSelectionCopyNeedsVisiblePopover(t *testing.T) {
 			previewText: view,
 			rows:        []presentation.HistoryRow{{ID: "row", Kind: "text"}},
 			selection:   "row",
+			shortcuts:   presentation.DefaultPanelShortcuts(),
 		}
 		var events []string
 		panel.cx = previewTestEmitter(func(name string, _ any) { events = append(events, name) })

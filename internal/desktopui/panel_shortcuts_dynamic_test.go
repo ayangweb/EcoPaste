@@ -12,7 +12,7 @@ import (
 
 func updatePanelShortcuts(t *testing.T, app *nsgotest.App, history *fakeHistory, mutate func(*settings.Shortcuts)) {
 	t.Helper()
-	next := settings.Default().Shortcuts
+	next := panelTestSettingsShortcuts()
 	mutate(&next)
 	history.mu.Lock()
 	before := len(history.queries)

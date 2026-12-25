@@ -318,7 +318,11 @@ func (f *fakeHistory) Updates() <-chan struct{} { return f.updates }
 func (f *fakeHistory) PanelOptions() presentation.HistoryPanelOptions {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.panelOptions
+	options := f.panelOptions
+	if options.Shortcuts.IsZero() {
+		options.Shortcuts = panelTestShortcuts()
+	}
+	return options
 }
 
 func (f *fakeHistory) OpenBehavior() presentation.HistoryOpenBehavior {

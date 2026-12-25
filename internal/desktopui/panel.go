@@ -140,7 +140,7 @@ func (s *panelState) syncSearchDeleteShortcuts() {
 		return
 	}
 	options := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
-	for _, key := range reservedShortcutKeys(shortcut.Delete, shortcuts.Delete) {
+	for _, key := range reservedShortcutKeys(scope, shortcut.Delete, shortcuts.Delete) {
 		s.searchDelete = append(s.searchDelete, scope.OnKeySequenceWith([]string{key}, options, s.deleteSelectedItem))
 	}
 }

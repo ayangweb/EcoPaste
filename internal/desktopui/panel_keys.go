@@ -40,9 +40,19 @@ func (s *panelState) toggleWindowPinned() {
 	s.pinned.Set(!s.pinned.Get())
 }
 
+// shortcutPrimaryModifier returns the primary shortcut modifier for the
+// scope's keyboard platform, which shared tests may simulate as Windows on a
+// non-Windows host.
+func shortcutPrimaryModifier(cx *core.Scope) string {
+	if cx != nil && cx.Env().AppleKeys() {
+		return "Command"
+	}
+	return "Control"
+}
+
 // reservedShortcutKeys expands a stored shortcut value into every NSGo key
 // reserved by that action, including the built-in default aliases.
-func reservedShortcutKeys(action shortcut.Action, values ...string) []string {
+func reservedShortcutKeys(cx *core.Scope, action shortcut.Action, values ...string) []string {
 	value := ""
 	if len(values) > 0 {
 		value = values[0]
@@ -50,7 +60,7 @@ func reservedShortcutKeys(action shortcut.Action, values ...string) []string {
 	if value == "" {
 		value = shortcut.DefaultKeys(action)
 	}
-	reserved := shortcut.ReservedKeys(action, value)
+	reserved := shortcut.ReservedKeysFor(action, value, shortcutPrimaryModifier(cx))
 	keys := make([]string, 0, len(reserved))
 	for _, key := range reserved {
 		if normalized := shortcut.NSGoKey(key); normalized != "" {
@@ -179,7 +189,7 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 		if !enabled {
 			return
 		}
-		for _, key := range reservedShortcutKeys(action, value) {
+		for _, key := range reservedShortcutKeys(cx, action, value) {
 			bind(key, options, fn)
 		}
 	}
@@ -290,7 +300,7 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 	}
 
 	if shortcuts.PasteNthEnabled {
-		keys := reservedShortcutKeys(shortcut.PasteNth)
+		keys := reservedShortcutKeys(cx, shortcut.PasteNth)
 		for index := range keys {
 			index := index
 			bind(keys[index], always, func() {
