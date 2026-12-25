@@ -363,7 +363,6 @@ const (
 	SettingsShortcutFieldA11y         = Key("settings.shortcuts.fieldA11y")
 	SettingsShortcutHelp              = Key("settings.shortcuts.help")
 	SettingsShortcutHelpWindow        = Key("settings.shortcuts.helpWindow")
-	SettingsShortcutDeleteHint        = Key("settings.shortcuts.deleteHint")
 	SettingsRecording                 = Key("settings.shortcuts.recording")
 	SettingsShortcutIdle              = Key("settings.shortcuts.idle")
 	SettingsShortcutClear             = Key("settings.shortcuts.clear")

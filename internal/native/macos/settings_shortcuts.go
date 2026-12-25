@@ -84,10 +84,6 @@ func (v *SettingsView) addShortcutRow(content objc.ID, y float64, definition sho
 	title := shortcutTitleKey(definition.Action)
 	path := settings.ShortcutPath(definition.Scope, definition.Action, false)
 	v.addLabelWidth(content, y, title, settingsShortcutLabelWidth())
-	if definition.Action == shortcut.Delete {
-		v.addInfoAfterText(content, settingsContentX+settingsRowInset, y+settingsRowHeight/2,
-			title, systemFont(13), i18n.SettingsShortcutDeleteHint)
-	}
 	lookup := func(values presentation.SettingsValues) presentation.SettingsShortcut {
 		item, _ := presentation.SettingsShortcutByPath(values.Shortcuts, path)
 		return item

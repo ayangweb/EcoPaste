@@ -101,10 +101,6 @@ func shortcutSettings(cx *core.Scope, state *settingsState, values presentation.
 
 func shortcutSettingRow(cx *core.Scope, state *settingsState, item presentation.SettingsShortcut, output ui.Colors, dark bool, disabled func() bool) core.Node {
 	titleKey := desktopShortcutTitleKey(item.Action)
-	detail := ""
-	if shortcut.Action(item.Action) == shortcut.Delete {
-		detail = i18n.T(i18n.SettingsShortcutDeleteHint)
-	}
 	suffix := desktopShortcutTestSuffix(item)
 	toggle := ui.Switch{
 		Checked:  func() bool { return item.Enabled },
@@ -117,7 +113,6 @@ func shortcutSettingRow(cx *core.Scope, state *settingsState, item presentation.
 	}
 	return ui.FormRow{
 		Title:    i18n.T(titleKey),
-		Detail:   detail,
 		Disabled: disabled,
 		Control: core.View{
 			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},

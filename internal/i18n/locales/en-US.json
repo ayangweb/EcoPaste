@@ -585,7 +585,6 @@
       "copy": "Copy",
       "copyPlain": "Copy as Plain Text",
       "delete": "Delete Item",
-      "deleteHint": "Pressing Backspace while the search field is empty deletes the selected item. This is intentional; turn off “Delete Item” to prevent accidental deletion, or assign it a different shortcut.",
       "favorite": "Favorite / Unfavorite",
       "fieldA11y": "%s shortcut",
       "global": "Global Shortcuts",
