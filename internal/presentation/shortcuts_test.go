@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
 func TestShortcutInUseScopesFixedKeysAndAliases(t *testing.T) {
@@ -15,14 +16,14 @@ func TestShortcutInUseScopesFixedKeysAndAliases(t *testing.T) {
 	}{
 		{path: "shortcuts.openClipboard", value: "Alt+X", want: true},
 		{path: "shortcuts.window.copy", value: "Alt+X", want: false},
-		{path: "shortcuts.window.copy", value: "Control+Alt+C", want: true},
+		{path: "shortcuts.window.copy", value: shortcut.Primary("Alt+C"), want: true},
 		{path: "shortcuts.window.copy", value: "Backspace", want: true},
 		{path: "shortcuts.window.copy", value: "Delete", want: true},
 		{path: "shortcuts.window.copy", value: "ArrowDown", want: true},
-		{path: "shortcuts.window.copy", value: "Control+ArrowDown", want: true},
+		{path: "shortcuts.window.copy", value: shortcut.Primary("ArrowDown"), want: true},
 		{path: "shortcuts.window.copy", value: "Space", want: true},
-		{path: "shortcuts.window.copy", value: "Control+1", want: true},
-		{path: "shortcuts.window.copy", value: "Control+Shift+1", want: false},
+		{path: "shortcuts.window.copy", value: shortcut.Primary("1"), want: true},
+		{path: "shortcuts.window.copy", value: shortcut.Primary("Shift+1"), want: false},
 		{path: "shortcuts.window.copy", value: "", want: false},
 	}
 	for _, tc := range checks {
@@ -51,7 +52,7 @@ func TestPanelShortcutsFromSettingsReflectsSwitches(t *testing.T) {
 	custom := settings.Default().Shortcuts
 	custom.Window.Paste.Enabled = false
 	custom.Window.Delete = settings.ShortcutBinding{Enabled: true, Keys: "Alt+D"}
-	custom.Window.Copy = settings.ShortcutBinding{Enabled: false, Keys: "Control+C"}
+	custom.Window.Copy = settings.ShortcutBinding{Enabled: false, Keys: shortcut.Primary("C")}
 	custom.Window.Close = settings.ShortcutBinding{Enabled: false, Keys: "Esc"}
 	got := PanelShortcutsFromSettings(custom)
 	if got.PasteEnabled || got.Paste != "Enter" {
