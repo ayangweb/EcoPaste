@@ -135,6 +135,48 @@ func TestSettingsShortcutRecorderCancelsWhenTabChanges(t *testing.T) {
 	waitSuspend(t, settingsModel, false)
 }
 
+func TestSettingsShortcutRecorderBlursWhenClickingOutside(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clipboard")
+	waitSuspend(t, settingsModel, true)
+	if !app.Find("id:settings-shortcut-clipboard").Focused {
+		t.Fatal("recorder was not focused while recording")
+	}
+	app.WaitFor("text:"+i18n.T(i18n.SettingsRecording), 2*time.Second)
+
+	app.MouseDown("id:settings-shortcut-enabled-preference", core.MouseButtonLeft)
+	app.MouseUp("id:settings-shortcut-enabled-preference", core.MouseButtonLeft)
+	waitSuspend(t, settingsModel, false)
+	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
+	if app.Find("id:settings-shortcut-clipboard").Focused {
+		t.Fatal("recorder kept focus after clicking outside")
+	}
+}
+
+func TestSettingsShortcutRecorderStaysActiveWhenClickingInside(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clipboard")
+	waitSuspend(t, settingsModel, true)
+
+	app.MouseDown("id:settings-shortcut-clipboard", core.MouseButtonLeft)
+	app.MouseUp("id:settings-shortcut-clipboard", core.MouseButtonLeft)
+	select {
+	case suspended := <-settingsModel.suspend:
+		t.Fatalf("clicking inside the recorder changed suspension to %v", suspended)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if !app.Find("id:settings-shortcut-clipboard").Focused {
+		t.Fatal("recorder lost focus after clicking inside")
+	}
+	app.WaitFor("text:"+i18n.T(i18n.SettingsRecording), 2*time.Second)
+}
+
 func TestSettingsShortcutRecorderApplies(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)

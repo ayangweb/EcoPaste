@@ -525,7 +525,8 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			StyleFunc: func() core.Style {
 				return core.Style{Background: ui.ColorsOf(cx).Background()}
 			},
-			OnLayout: func(bounds core.Bounds) { state.windowSize.Set(bounds.Size) },
+			OnLayout:    func(bounds core.Bounds) { state.windowSize.Set(bounds.Size) },
+			OnMouseDown: func(event core.MouseButtonEvent) { state.dismissShortcutOutside(event.PagePosition) },
 			Children: []core.Node{
 				settingsTabBar(cx, state.tab, func(id string) {
 					state.cancelActiveShortcut()

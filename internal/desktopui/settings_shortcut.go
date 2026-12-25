@@ -264,6 +264,25 @@ func (s *settingsState) cancelActiveShortcut() {
 	}
 }
 
+// dismissShortcutOutside ends the active recording when a mouse button goes
+// down outside every shortcut recorder, matching clicking away from a field.
+// Pressing another recorder keeps the session suspended until that recorder
+// takes it over, avoiding a release and re-register of the global shortcuts.
+func (s *settingsState) dismissShortcutOutside(point core.Point) {
+	target := s.shortcutTarget.Get()
+	if target == "" {
+		return
+	}
+	for _, ref := range s.shortcutRefs {
+		if ref != nil {
+			if _, inside := ref.HitTest(point); inside {
+				return
+			}
+		}
+	}
+	s.cancelShortcut(target)
+}
+
 func (s *settingsState) setShortcutSuspended(suspended bool) {
 	if s.shortcutSuspended == suspended {
 		return
