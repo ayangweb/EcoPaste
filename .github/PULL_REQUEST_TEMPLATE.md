@@ -22,7 +22,7 @@ The HTML comments below are prompts only and do not render in the pull request d
 
 ## 关联 Issue / Related Issues
 
-<!-- 使用 `Closes #123` 或 `Fixes #123` 关联会被自动关闭的 Issue；相关但不关闭用 `Refs #123`。没有关联 Issue 可删除本节。 / Link issues with `Closes #123` / `Fixes #123`; use `Refs #123` for related issues. Delete if none. -->
+<!-- 使用 `Closes #123` 或 `Fixes #123` 关联会被自动关闭的 Issue；相关但不关闭用 `Refs #123`。创建 PR 时只在这里关联，不要在 Issue 下回复或通知作者；是否回复由维护者在确认 PR 值得保留后单独触发。没有关联 Issue 可删除本节。 / Link issues with `Closes #123` / `Fixes #123`; use `Refs #123` for related issues. Linking at PR creation is enough — do not comment on or notify issue authors; the maintainer triggers replies separately after confirming the PR is worth keeping. Delete if none. -->
 
 ## 变更类型 / Type of Change
 
