@@ -543,7 +543,7 @@
       "introWindows": "Mouse left-click actions apply inside the clipboard panel.",
       "autoFavorite": "Favorite After Saving a Note",
       "updateOnReuse": "Update Record on Reuse",
-      "updateOnReuseHint": "When enabled, copying or pasting a history record from EcoPaste updates its usage time and usage count. With Last Used or Most Used sorting, the list reorders immediately.",
+      "updateOnReuseHint": "When enabled, copying or pasting a history record from this app updates its usage time and usage count. With Last Used or Most Used sorting, the list reorders immediately.",
       "showOriginal": "Show Original Content on Hover",
       "clickAction": "Mouse Left-Click Action",
       "disabled": "No Action",
