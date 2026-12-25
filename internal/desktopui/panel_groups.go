@@ -266,11 +266,7 @@ func panelGroupAddButton(cx *core.Scope, state *panelState) core.Node {
 			Disabled:       &core.Style{Opacity: core.Alpha(0.35)},
 		},
 		StyleFunc: buttonStyle,
-		Children: []core.Node{hintedIcon(state.keyHintHeld, keyHintNewGroup, "key-hint-group-add", func() core.Node {
-			return ui.Icon(iconPlus, panelNavIconSize, func() core.Color {
-				return panelSecondaryInk(colors.Now(), cx.Dark())
-			})
-		})},
+		Children:  []core.Node{ui.Icon(iconPlus, panelNavIconSize, func() core.Color { return panelSecondaryInk(colors.Now(), cx.Dark()) })},
 	}
 	return ui.Tooltip{TextFunc: label, Placement: core.PlaceBottom, Trigger: plus}
 }

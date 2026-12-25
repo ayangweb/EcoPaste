@@ -94,7 +94,7 @@ func TestHotKeyRegistrationChangedBindingIgnoresOtherFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("other shortcut's failure rejected the changed binding: %v", err)
 	}
-	if got := keys.store.Snapshot().Shortcuts.OpenClipboard; got != "Command+Shift+K" {
+	if got := keys.store.Snapshot().Shortcuts.OpenClipboard.Keys; got != "Command+Shift+K" {
 		t.Fatalf("shortcut = %q", got)
 	}
 	if got := probeHotKey(t, app, keys, "command+shift+k"); got != desktop.HotKeyTaken {
@@ -115,7 +115,7 @@ func TestHotKeyRegistrationConflictRollsBackWhileRecorderPaused(t *testing.T) {
 	if err == nil {
 		t.Fatal("taken shortcut was accepted")
 	}
-	if got := keys.store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+	if got := keys.store.Snapshot().Shortcuts.OpenClipboard.Keys; got != "Alt+C" {
 		t.Fatalf("shortcut did not roll back: %q", got)
 	}
 	if !keys.suspended || keys.owner != nil {
@@ -171,7 +171,7 @@ func TestHotKeyRegistrationMapsStoredDirectionKeys(t *testing.T) {
 			}); err == nil {
 				t.Fatal("stored key did not reach the configured NSGo key")
 			}
-			if got := keys.store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+			if got := keys.store.Snapshot().Shortcuts.OpenClipboard.Keys; got != "Alt+C" {
 				t.Fatalf("unsupported shortcut did not roll back: %q", got)
 			}
 		})

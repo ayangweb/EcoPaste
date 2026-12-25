@@ -5,6 +5,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -60,11 +61,10 @@ type panelState struct {
 	previewSelectionID string
 	previewReported    core.Size
 	display            *core.Signal[presentation.PanelDisplay]
+	shortcuts          *core.Signal[presentation.PanelShortcuts]
 	hoveredID          *core.Signal[string]
-	keyHintHeld        *core.Signal[bool]
-	keyHintFirst       *core.Signal[int]
-	keyHintPolling     func() bool
 	keyScope           *core.Scope
+	shortcutRemovers   []func()
 	searchDeleteScope  *core.Scope
 	searchDelete       []func()
 	pendingClick       *time.Timer
@@ -111,9 +111,8 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		previewPlacement:  core.NewSignal(cx, core.PlaceRight),
 		previewArrowY:     core.NewSignal(cx, float64(previewCardMinHeight)/2),
 		display:           core.NewSignal(cx, panelDisplay(model)),
+		shortcuts:         core.NewSignal(cx, panelShortcuts(model)),
 		hoveredID:         core.NewSignal(cx, ""),
-		keyHintHeld:       core.NewSignal(cx, false),
-		keyHintFirst:      core.NewSignal(cx, 0),
 	}
 	history.restoreFocus = state.restoreSearchFocus
 	history.closePreview = state.closePreview
@@ -122,36 +121,47 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	return state
 }
 
-// syncSearchDeleteShortcuts keeps Delete and Backspace removing the selected
-// row only while the search field is empty, as macOS does. While a query is
-// being edited those keys must stay with the text field, and a KeyAlways
-// binding would consume them before the field sees the press.
+// syncSearchDeleteShortcuts keeps Delete removing the selected row only while
+// the search field is empty, as macOS does. While a query is being edited the
+// configured keys must stay with the text field, and a KeyAlways binding would
+// consume them before the field sees the press.
 func (s *panelState) syncSearchDeleteShortcuts() {
 	scope := s.keyScope
 	if scope == nil {
 		return
 	}
-	if s.searchDeleteScope != scope {
-		for _, remove := range s.searchDelete {
-			remove()
-		}
-		s.searchDelete = nil
-		s.searchDeleteScope = scope
-	}
+	s.clearSearchDeleteShortcuts()
+	s.searchDeleteScope = scope
 	if s.query.Get() != "" {
-		for _, remove := range s.searchDelete {
-			remove()
-		}
-		s.searchDelete = nil
 		return
 	}
-	if len(s.searchDelete) > 0 {
+	shortcuts := s.shortcuts.Get()
+	if !shortcuts.DeleteEnabled {
 		return
 	}
 	options := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
-	for _, key := range []string{"backspace", "delete"} {
+	for _, key := range reservedShortcutKeys(shortcut.Delete, shortcuts.Delete) {
 		s.searchDelete = append(s.searchDelete, scope.OnKeySequenceWith([]string{key}, options, s.deleteSelectedItem))
 	}
+}
+
+func (s *panelState) clearSearchDeleteShortcuts() {
+	for _, remove := range s.searchDelete {
+		remove()
+	}
+	s.searchDelete = nil
+	s.searchDeleteScope = nil
+}
+
+// panelShortcuts reads the panel's current shortcut configuration from the
+// history model, falling back to defaults when the model does not provide it.
+func panelShortcuts(model Model) presentation.PanelShortcuts {
+	if model.History != nil {
+		if got := model.History.PanelOptions().Shortcuts; !got.IsZero() {
+			return got
+		}
+	}
+	return presentation.DefaultPanelShortcuts()
 }
 
 func (s *panelState) deleteSelectedItem() {
@@ -191,12 +201,17 @@ func (s *panelState) setFilterMenuOpen(open bool) {
 	}
 }
 
-// refreshDisplay keeps row density and note reveal in step with the settings
-// that were applied while the panel was hidden.
+// refreshDisplay keeps row density, note reveal and shortcuts in step with
+// the settings that were applied while the panel was hidden.
 func (s *panelState) refreshDisplay() {
 	next := panelDisplay(s.model)
 	if s.display.Get() != next {
 		s.display.Set(next)
+	}
+	nextShortcuts := panelShortcuts(s.model)
+	if s.shortcuts.Get() != nextShortcuts {
+		s.shortcuts.Set(nextShortcuts)
+		s.rebindShortcuts()
 	}
 }
 
@@ -495,7 +510,6 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 				return
 			}
 			focused = true
-			state.startKeyHintPolling(cx)
 			if state.searchRef != nil {
 				state.searchRef.Focus()
 			}
@@ -506,7 +520,6 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 		}
 		focused = false
 		if model.PanelActive != nil || cx.Env().Lifecycle() == core.LifecycleInactive {
-			state.stopKeyHintPolling()
 			state.closeTransient()
 			if !state.pinned.Get() {
 				state.fadePending = false

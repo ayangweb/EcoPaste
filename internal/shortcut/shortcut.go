@@ -51,10 +51,10 @@ func functionKey(key string) bool {
 	}
 }
 
-// Same reports whether two stored shortcut strings are equal apart from case
-// and surrounding whitespace.
+// Same reports whether two stored shortcut strings are equal apart from case,
+// surrounding whitespace and equivalent key aliases such as Esc and Escape.
 func Same(left, right string) bool {
-	return strings.EqualFold(strings.TrimSpace(left), strings.TrimSpace(right))
+	return NSGoKey(left) == NSGoKey(right)
 }
 
 // NSGoKey formats a stored shortcut for NSGo's RegisterHotKey and OnKey. NSGo
@@ -158,9 +158,16 @@ func (r *Recording) Release(name string) {
 	}
 }
 
-// Complete turns the held keys into a stored shortcut. Incomplete or
+// Complete turns the held keys into a stored global shortcut. Incomplete or
 // disallowed combinations return an empty value and leave the capture running.
 func (r *Recording) Complete() string {
+	return r.CompleteFor(ScopeGlobal)
+}
+
+// CompleteFor turns the held keys into a stored shortcut for scope. Window
+// shortcuts also accept standalone functional keys such as Enter, Space, Delete
+// and the arrow keys.
+func (r *Recording) CompleteFor(scope Scope) string {
 	if r.key == "" {
 		return ""
 	}
@@ -171,14 +178,22 @@ func (r *Recording) Complete() string {
 			break
 		}
 	}
-	if !hasPrimary && !IsStandaloneKey(r.key) {
+	key := strings.ToLower(strings.TrimSpace(r.key))
+	standalone := len(r.modifiers) == 0 && (IsStandaloneKey(key) || (scope == ScopeWindow && IsWindowStandaloneKey(key)))
+	if standalone {
+		// A single function or functional key keeps its own name without a modifier.
+	} else if len(r.modifiers) > 0 {
+		if !hasPrimary && !IsStandaloneKey(key) {
+			return ""
+		}
+	} else {
 		return ""
 	}
 	parts := make([]string, 0, len(r.modifiers)+1)
 	for _, name := range r.modifiers {
 		parts = append(parts, strings.ToUpper(name[:1])+name[1:])
 	}
-	parts = append(parts, storageKey(r.key))
+	parts = append(parts, storageKey(key))
 	return strings.Join(parts, "+")
 }
 
@@ -219,7 +234,7 @@ func storageKey(name string) string {
 		return "Backspace"
 	case "delete":
 		return "Delete"
-	case "esc":
+	case "esc", "escape":
 		return "Esc"
 	case "arrowup":
 		return "ArrowUp"

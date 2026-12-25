@@ -161,7 +161,7 @@ func TestBackupMergeReloadsShortcutsBeforePostingFinish(t *testing.T) {
 		app.Post(func() { close(acknowledged) })
 		select {
 		case <-acknowledged:
-			reloaded <- targetStore.Snapshot().Shortcuts.OpenClipboard
+			reloaded <- targetStore.Snapshot().Shortcuts.OpenClipboard.Keys
 			// The round trip is complete. Cancel before Finish to keep this
 			// regression independent of native login items and notice views.
 			cancel()

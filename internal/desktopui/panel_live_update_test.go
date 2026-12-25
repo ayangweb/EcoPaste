@@ -3,7 +3,6 @@ package desktopui
 import (
 	"fmt"
 	"math"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -108,42 +107,5 @@ func TestPanelNewRowKeepsExistingRowsMounted(t *testing.T) {
 	}
 	if fresh := app.Find("id:history-row-fresh"); fresh == nil {
 		t.Fatal("prepended row was not mounted")
-	}
-}
-
-func TestPanelRowKeyHintsFollowShiftedIndexAfterUpdate(t *testing.T) {
-	history := liveUpdateHistory(20)
-	var held atomic.Bool
-	app := startPanel(t, Model{History: history, ModifierHeld: held.Load})
-	app.WaitFor("text:Entry 001", 2*time.Second)
-	app.Advance(20 * time.Millisecond)
-
-	held.Store(true)
-	app.Advance(20 * time.Millisecond)
-	badge := func(id string) string {
-		view := app.Find("id:" + id)
-		if view == nil {
-			return ""
-		}
-		return view.Text
-	}
-	if got := badge("history-key-hint-entry-001"); got != "1" {
-		t.Fatalf("entry-001 badge = %q, want 1", got)
-	}
-	if got := badge("history-key-hint-entry-002"); got != "2" {
-		t.Fatalf("entry-002 badge = %q, want 2", got)
-	}
-
-	prependLiveItem(t, history, "fresh", "Fresh clip")
-	app.WaitFor("text:Fresh clip", 2*time.Second)
-	app.Advance(20 * time.Millisecond)
-	if got := badge("history-key-hint-fresh"); got != "1" {
-		t.Fatalf("fresh row badge = %q, want 1", got)
-	}
-	if got := badge("history-key-hint-entry-001"); got != "2" {
-		t.Fatalf("shifted entry-001 badge = %q, want 2", got)
-	}
-	if got := badge("history-key-hint-entry-002"); got != "3" {
-		t.Fatalf("shifted entry-002 badge = %q, want 3", got)
 	}
 }

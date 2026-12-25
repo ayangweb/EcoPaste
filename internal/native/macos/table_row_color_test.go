@@ -76,7 +76,7 @@ func TestHistoryRowColorSwatchLayout(t *testing.T) {
 		display := presentation.PanelDisplay{TextMaxLines: 1}
 
 		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", SubKind: "color", Title: "#f7788f"},
-			display, false, false, "", 0, false)
+			display, false, false, "")
 		swatch := rowColorSwatchView(cell)
 		if hidden := send[bool](swatch, sel("isHidden")); hidden {
 			t.Fatal("color swatch is hidden")
@@ -96,7 +96,7 @@ func TestHistoryRowColorSwatchLayout(t *testing.T) {
 		}
 
 		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "plain text"},
-			display, false, false, "", 0, false)
+			display, false, false, "")
 		if hidden := send[bool](swatch, sel("isHidden")); !hidden {
 			t.Error("swatch remains visible on a plain text row")
 		}
@@ -108,13 +108,13 @@ func TestHistoryRowColorSwatchLayout(t *testing.T) {
 		}
 
 		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", SubKind: "color", Title: "hsl(120deg 100% 25%)"},
-			display, false, false, "", 0, false)
+			display, false, false, "")
 		if hidden := send[bool](swatch, sel("isHidden")); hidden {
 			t.Error("HSL color swatch is hidden")
 		}
 
 		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", SubKind: "color", Title: "hwb(120 20% 40%)"},
-			display, false, false, "", 0, false)
+			display, false, false, "")
 		if hidden := send[bool](swatch, sel("isHidden")); hidden {
 			t.Error("HWB color swatch is hidden")
 		}
@@ -122,7 +122,7 @@ func TestHistoryRowColorSwatchLayout(t *testing.T) {
 		// Four-digit hex carries an alpha channel, so #1490 is fully
 		// transparent. The row is still a color and must keep the marker.
 		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", SubKind: "color", Title: "#1490"},
-			display, false, false, "", 0, false)
+			display, false, false, "")
 		if hidden := send[bool](swatch, sel("isHidden")); hidden {
 			t.Error("transparent #1490 swatch is hidden")
 		}
@@ -243,18 +243,18 @@ func TestHistoryRowColorSwatchFollowsNoteReveal(t *testing.T) {
 		display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 1}
 		swatch := rowColorSwatchView(cell)
 
-		fillHistoryRow(cell, row, display, false, false, "", 0, false)
+		fillHistoryRow(cell, row, display, false, false, "")
 		if hidden := send[bool](swatch, sel("isHidden")); !hidden {
 			t.Error("swatch shows while the note replaces the color")
 		}
 
-		fillHistoryRow(cell, row, display, true, false, "", 0, false)
+		fillHistoryRow(cell, row, display, true, false, "")
 		if hidden := send[bool](swatch, sel("isHidden")); hidden {
 			t.Error("swatch stays hidden while hovering reveals the color")
 		}
 
 		display.ShowOriginal = false
-		fillHistoryRow(cell, row, display, false, false, "", 0, false)
+		fillHistoryRow(cell, row, display, false, false, "")
 		if hidden := send[bool](swatch, sel("isHidden")); !hidden {
 			t.Error("swatch shows beside a note when original reveal is disabled")
 		}

@@ -56,8 +56,7 @@ func historyTargetViewForRow(_ objc.ID, _ objc.SEL, table, _ objc.ID, row int64)
 		cell = newHistoryRow()
 	}
 	fillHistoryRow(cell, p.rows[row], p.display, p.originalRow == int(row),
-		send[int64](table, sel("selectedRow")) == row, p.query, int(row)-firstVisibleRow(table), p.commandHeld,
-		p.rowMetricsAt(int(row)))
+		send[int64](table, sel("selectedRow")) == row, p.query, p.rowMetricsAt(int(row)))
 	return cell
 }
 

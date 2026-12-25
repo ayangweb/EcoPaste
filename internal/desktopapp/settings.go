@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/nsgo-dev/nsgo/core"
@@ -37,8 +39,6 @@ var settingPaths = map[string][]string{
 	"window.clearFiltersOnOpen":   {"clipboard", "window", "clearFiltersOnOpen"},
 	"window.scrollToTopOnOpen":    {"clipboard", "window", "scrollToTopOnOpen"},
 	"sensitive.handling":          {"clipboard", "sensitive", "handling"},
-	"shortcuts.openClipboard":     {"shortcuts", "openClipboard"},
-	"shortcuts.openPreference":    {"shortcuts", "openPreference"},
 }
 
 const (
@@ -47,6 +47,7 @@ const (
 )
 
 type desktopSettings struct {
+	shortcutMu            sync.Mutex
 	store                 *settings.Store
 	dataDir               func() string
 	canRestoreDataDir     func() bool
@@ -169,6 +170,9 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	if s.store == nil {
 		return nil
 	}
+	if settings.IsShortcutPath(path) {
+		return s.applyShortcut(path, value)
+	}
 	if path == presentation.SourceAppModePath {
 		selection, ok := value.(presentation.SettingsAppSelection)
 		if !ok || selection.ID == "" || !sourceapp.IsMode(selection.Mode) || s.setAppMode == nil {
@@ -193,17 +197,6 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	value, err := normalizeSettingValue(path, value)
 	if err != nil {
 		return err
-	}
-	shortcutKey := ""
-	if path == "shortcuts.openClipboard" {
-		shortcutKey = "openClipboard"
-	}
-	if path == "shortcuts.openPreference" {
-		shortcutKey = "openPreference"
-	}
-	var previousShortcuts settings.Shortcuts
-	if shortcutKey != "" {
-		previousShortcuts = s.store.Snapshot().Shortcuts
 	}
 	patch := map[string]any{}
 	node := patch
@@ -237,26 +230,38 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	if path == "general.trayIcon" && s.onTrayIcon != nil {
 		s.onTrayIcon(s.store.Snapshot().General.TrayIcon)
 	}
-	if shortcutKey != "" && s.onShortcuts != nil {
-		if err := s.onShortcuts(s.store.Snapshot().Shortcuts, shortcutKey); err != nil {
+	s.notifyChanged()
+	return nil
+}
+
+func (s *desktopSettings) applyShortcut(path string, value any) error {
+	s.shortcutMu.Lock()
+	defer s.shortcutMu.Unlock()
+	snapshot := s.store.Snapshot()
+	change, err := settings.BuildShortcutChange(snapshot, path, value)
+	if err != nil {
+		return shortcut.LocalizeError(err)
+	}
+	if _, err := s.store.Update(change.Patch); err != nil {
+		return fmt.Errorf(i18n.T(i18n.ShortcutSave), err)
+	}
+	if change.Target.Scope == shortcut.ScopeGlobal && s.onShortcuts != nil {
+		action := string(change.Target.Action)
+		if err := s.onShortcuts(s.store.Snapshot().Shortcuts, action); err != nil {
 			latest := s.store.Snapshot().Shortcuts
-			current := latest.OpenClipboard
-			previous := previousShortcuts.OpenClipboard
-			if shortcutKey == "openPreference" {
-				current = latest.OpenPreference
-				previous = previousShortcuts.OpenPreference
-			}
-			combo, _ := value.(string)
 			// A backup or another settings window may have replaced this value
 			// while the platform answered; its newer choice owns the binding.
-			if current != combo {
+			if latest.Binding(change.Target.Action) != change.Next.Binding(change.Target.Action) {
 				return err
 			}
-			restore := map[string]any{"shortcuts": map[string]any{shortcutKey: previous}}
+			restored := snapshot.Shortcuts.Binding(change.Target.Action)
+			restore := map[string]any{"shortcuts": map[string]any{
+				action: map[string]any{"enabled": restored.Enabled, "keys": restored.Keys},
+			}}
 			if _, rollbackErr := s.store.Update(restore); rollbackErr != nil {
 				return fmt.Errorf(i18n.T(i18n.ShortcutRestore), err, rollbackErr)
 			}
-			if rollbackErr := s.onShortcuts(s.store.Snapshot().Shortcuts, shortcutKey); rollbackErr != nil {
+			if rollbackErr := s.onShortcuts(s.store.Snapshot().Shortcuts, action); rollbackErr != nil {
 				return fmt.Errorf(i18n.T(i18n.ShortcutRestoreRegister), err, rollbackErr)
 			}
 			return err
@@ -324,30 +329,29 @@ func parseSettingUint(value any) (uint32, error) {
 func settingsValues(snapshot settings.Settings, dataDir string) presentation.SettingsValues {
 	cfg := snapshot.Clipboard
 	return presentation.SettingsValues{
-		TrayIcon:               snapshot.General.TrayIcon,
-		AutoStart:              snapshot.General.AutoStart,
-		Theme:                  string(snapshot.Appearance.Theme),
-		Language:               string(snapshot.Appearance.Language),
-		DataDir:                dataDir,
-		CopyThenHideWindow:     cfg.Content.CopyThenHideWindow,
-		CopySound:              soundSettingsValues(cfg.Sounds.Copy),
-		PasteSound:             soundSettingsValues(cfg.Sounds.Paste),
-		ShowOriginalPreview:    cfg.Content.ShowOriginalPreview,
-		AutoFavorite:           cfg.Content.AutoFavorite,
-		AutoPaste:              string(cfg.Content.AutoPaste),
-		ConfirmDelete:          cfg.Content.ConfirmDelete,
-		Sort:                   string(cfg.Content.Sort),
-		WindowPosition:         string(cfg.Window.Position),
-		ClearFiltersOnOpen:     cfg.Window.ClearFiltersOnOpen,
-		ScrollToTopOnOpen:      cfg.Window.ScrollToTopOnOpen,
-		Density:                string(cfg.Display.Density),
-		SecretHandling:         string(cfg.Sensitive.Handling),
-		Retention:              settings.FormatRetention(cfg.History.Retention),
-		MaxCount:               cfg.History.MaxCount,
-		MaxStorageMB:           cfg.History.MaxStorageMB,
-		MaxTextMB:              cfg.Capture.MaxTextMB,
-		MaxImageMB:             cfg.Capture.MaxImageMB,
-		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
-		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
+		TrayIcon:            snapshot.General.TrayIcon,
+		AutoStart:           snapshot.General.AutoStart,
+		Theme:               string(snapshot.Appearance.Theme),
+		Language:            string(snapshot.Appearance.Language),
+		DataDir:             dataDir,
+		CopyThenHideWindow:  cfg.Content.CopyThenHideWindow,
+		CopySound:           soundSettingsValues(cfg.Sounds.Copy),
+		PasteSound:          soundSettingsValues(cfg.Sounds.Paste),
+		ShowOriginalPreview: cfg.Content.ShowOriginalPreview,
+		AutoFavorite:        cfg.Content.AutoFavorite,
+		AutoPaste:           string(cfg.Content.AutoPaste),
+		ConfirmDelete:       cfg.Content.ConfirmDelete,
+		Sort:                string(cfg.Content.Sort),
+		WindowPosition:      string(cfg.Window.Position),
+		ClearFiltersOnOpen:  cfg.Window.ClearFiltersOnOpen,
+		ScrollToTopOnOpen:   cfg.Window.ScrollToTopOnOpen,
+		Density:             string(cfg.Display.Density),
+		SecretHandling:      string(cfg.Sensitive.Handling),
+		Retention:           settings.FormatRetention(cfg.History.Retention),
+		MaxCount:            cfg.History.MaxCount,
+		MaxStorageMB:        cfg.History.MaxStorageMB,
+		MaxTextMB:           cfg.Capture.MaxTextMB,
+		MaxImageMB:          cfg.Capture.MaxImageMB,
+		Shortcuts:           presentation.BuildSettingsShortcuts(snapshot.Shortcuts),
 	}
 }

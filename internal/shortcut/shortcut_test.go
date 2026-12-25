@@ -1,6 +1,10 @@
 package shortcut
 
-import "testing"
+import (
+	"errors"
+	"slices"
+	"testing"
+)
 
 func TestNSGoKeyNormalizesStoredNames(t *testing.T) {
 	for input, want := range map[string]string{
@@ -132,5 +136,87 @@ func TestKeyVocabulary(t *testing.T) {
 	}
 	if !Same(" Alt+C ", "alt+c") || Same("Alt+C", "Alt+V") {
 		t.Error("shortcut equality mismatch")
+	}
+}
+
+func TestWindowStandaloneKeysAndRecording(t *testing.T) {
+	for _, key := range []string{"Space", "Enter", "Tab", "Backspace", "Delete", "Esc", "ArrowUp"} {
+		var recording Recording
+		recording.Press(key)
+		if got := recording.CompleteFor(ScopeWindow); got != key {
+			t.Errorf("window standalone %q recorded %q", key, got)
+		}
+		if got := recording.Complete(); got != "" {
+			t.Errorf("global recording accepted standalone %q: %q", key, got)
+		}
+	}
+	var letter Recording
+	letter.Press("C")
+	if got := letter.CompleteFor(ScopeWindow); got != "" {
+		t.Fatalf("window recording accepted bare letter: %q", got)
+	}
+}
+
+func TestCanonicalAndValidationErrors(t *testing.T) {
+	if got, err := Canonical("shift+command+k", ScopeGlobal); err != nil || got != "Command+Shift+K" {
+		t.Fatalf("Canonical = %q, %v", got, err)
+	}
+	if got, err := Canonical("alt+d", ScopeWindow); err != nil || got != "Alt+D" {
+		t.Fatalf("window Canonical = %q, %v", got, err)
+	}
+	if got, err := Canonical("Space", ScopeWindow); err != nil || got != "Space" {
+		t.Fatalf("window standalone Canonical = %q, %v", got, err)
+	}
+	cases := []struct {
+		value string
+		scope Scope
+		want  error
+	}{
+		{value: "", scope: ScopeGlobal, want: ErrMissingKey},
+		{value: "C", scope: ScopeGlobal, want: ErrMissingModifier},
+		{value: "Shift+C", scope: ScopeGlobal, want: ErrNeedsPrimaryMod},
+		{value: "Hyper+C", scope: ScopeGlobal, want: ErrUnsupportedMod},
+		{value: "Alt+Nope", scope: ScopeGlobal, want: ErrUnsupportedKey},
+		{value: "Space", scope: ScopeGlobal, want: ErrMissingModifier},
+		{value: "C", scope: ScopeWindow, want: ErrMissingModifier},
+	}
+	for _, tc := range cases {
+		if _, err := Canonical(tc.value, tc.scope); !errors.Is(err, tc.want) {
+			t.Errorf("Canonical(%q, %v) error = %v, want %v", tc.value, tc.scope, err, tc.want)
+		}
+	}
+}
+
+func TestReservedKeysIncludeDefaultAliasesOnly(t *testing.T) {
+	paste := ReservedKeys(Paste, DefaultKeys(Paste))
+	if !slices.Contains(paste, Primary("V")) {
+		t.Errorf("default paste reserved keys = %v, missing %q", paste, Primary("V"))
+	}
+	custom := ReservedKeys(Paste, "Alt+J")
+	if slices.Contains(custom, Primary("V")) {
+		t.Errorf("custom paste still reserves primary V: %v", custom)
+	}
+	deleteKeys := ReservedKeys(Delete, DefaultKeys(Delete))
+	if !slices.Contains(deleteKeys, "Backspace") || !slices.Contains(deleteKeys, "Delete") {
+		t.Errorf("default delete reserved keys = %v, want Backspace and Delete", deleteKeys)
+	}
+	digits := ReservedKeys(PasteNth, DefaultKeys(PasteNth))
+	if len(digits) != 10 || !slices.Contains(digits, Primary("1")) || !slices.Contains(digits, Primary("0")) {
+		t.Errorf("pasteNth reserved keys = %v, want primary 1..0", digits)
+	}
+}
+
+func TestDefinitionsMarkFixedActions(t *testing.T) {
+	for _, action := range []Action{PasteNth, Preview, Close} {
+		definition, ok := DefinitionFor(action)
+		if !ok || definition.Customizable {
+			t.Errorf("%s should be fixed", action)
+		}
+	}
+	for _, action := range []Action{Paste, Delete, Copy, CopyPlain, Open, Favorite, Pin, Note, Search, PinWindow, NewGroup, ShortcutHelp} {
+		definition, ok := DefinitionFor(action)
+		if !ok || !definition.Customizable || definition.Scope != ScopeWindow {
+			t.Errorf("%s definition = %+v, %v; want customizable window action", action, definition, ok)
+		}
 	}
 }

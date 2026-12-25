@@ -125,3 +125,6 @@ func (r *shortcutRecording) press(name string)             { r.Press(name) }
 func (r *shortcutRecording) holdsKey(name string) bool     { return r.HoldsKey(name) }
 func (r *shortcutRecording) release(name string)           { r.Release(name) }
 func (r *shortcutRecording) complete() string              { return r.Complete() }
+func (r *shortcutRecording) completeFor(scope shortcut.Scope) string {
+	return r.CompleteFor(scope)
+}

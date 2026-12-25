@@ -62,7 +62,8 @@ func (h *linuxHistory) signal() {
 func (h *linuxHistory) Updates() <-chan struct{} { return h.changed }
 
 func (h *linuxHistory) PanelOptions() presentation.HistoryPanelOptions {
-	cfg := h.store.Snapshot().Clipboard
+	snapshot := h.store.Snapshot()
+	cfg := snapshot.Clipboard
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
@@ -70,7 +71,8 @@ func (h *linuxHistory) PanelOptions() presentation.HistoryPanelOptions {
 			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
 			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
 		},
-		Display: historyDisplay(cfg),
+		Display:   historyDisplay(cfg),
+		Shortcuts: presentation.PanelShortcutsFromSettings(snapshot.Shortcuts),
 	}
 }
 

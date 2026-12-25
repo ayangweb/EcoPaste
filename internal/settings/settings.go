@@ -34,11 +34,6 @@ const (
 	LanguageEnUS Language = "en-US"
 )
 
-type Shortcuts struct {
-	OpenClipboard  string `json:"openClipboard"`
-	OpenPreference string `json:"openPreference"`
-}
-
 type Clipboard struct {
 	Capture   Capture   `json:"capture"`
 	Content   Content   `json:"content"`
@@ -193,7 +188,7 @@ func Default() Settings {
 	return Settings{
 		General:    General{TrayIcon: true},
 		Appearance: Appearance{Theme: ThemeAuto, Language: LanguageAuto},
-		Shortcuts:  Shortcuts{OpenClipboard: "Alt+C", OpenPreference: "Alt+X"},
+		Shortcuts:  defaultShortcuts(),
 		Clipboard: Clipboard{
 			Capture: Capture{},
 			Content: Content{

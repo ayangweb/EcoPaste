@@ -149,9 +149,6 @@ func newPlatformRunner() (*runner, error) {
 			return err
 		},
 	}
-	if linux.ModifierHeldSupported() {
-		current.model.ModifierHeld = linux.ControlHeld
-	}
 	current.panelFocusTracking = true
 	current.preparePanelActivation = func() {
 		token := current.panelActivationToken

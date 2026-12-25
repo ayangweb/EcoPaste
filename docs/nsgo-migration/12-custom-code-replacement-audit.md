@@ -47,7 +47,7 @@
 
 **保留。** `settings_shortcut_recorder.go` / `shortcut_session.go` 用 NSEvent 本地监听录制组合键，录制期间暂停全局热键、失焦取消、支持单键和多修饰键展示。NSGo 没有快捷键录制组件；`core.KeyLabel` 的键名顺序、空格和命名与现有 UI 不一致，替换会改变可见样式。
 
-**保留。** `key_hint.go`、`shortcut_keys.go`、`panel_shortcuts.go` 的 Command 按住提示、AppKit key code 映射和面板快捷键属于原生交互，NSGo 无对应 UI 能力。
+**保留。** `shortcut_keys.go`、`panel_shortcuts.go`、`panel_shortcut_keys.go` 及设置页快捷键录制控件负责 AppKit key code 映射、窗口快捷键动态分派与快捷键帮助弹层，属于原生交互，NSGo 无对应 UI 能力；原按住 Command 的 `key_hint.go` 已随 Hints 在 2026-12-25 移除，不再保留。
 
 ### 3. 面板、Popover、表格与通知
 

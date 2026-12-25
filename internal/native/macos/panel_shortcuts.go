@@ -3,7 +3,11 @@
 package macos
 
 import (
+	"strings"
+
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -20,30 +24,51 @@ type shortcutHelpItem struct {
 }
 
 func shortcutHelpItems() []shortcutHelpItem {
-	return []shortcutHelpItem{
-		{i18n.T(i18n.MenuPaste), "↵"},
-		{i18n.T(i18n.PanelShortcutPasteNth), "⌘1–0"},
-		{i18n.T(i18n.PanelShortcutPreview), "Space"},
-		{i18n.T(i18n.MenuCopy), "⌘C"},
-		{i18n.T(i18n.PanelShortcutOpen), "⌘O"},
-		{i18n.T(i18n.PanelShortcutFavorite), "⌘D"},
-		{i18n.T(i18n.MenuPin), "⌘T"},
-		{i18n.T(i18n.PanelShortcutNote), "⌘M"},
-		{i18n.T(i18n.CommonDelete), "⌫"},
-		{i18n.T(i18n.PanelShortcutNavigate), "↑ ↓"},
-		{i18n.T(i18n.PanelShortcutSearch), "⌘F"},
-		{i18n.T(i18n.PanelPinWindow), "⌘P"},
-		{i18n.T(i18n.PanelNewGroup), "⌘N"},
-		{i18n.T(i18n.PanelShortcutClose), "Esc"},
+	return shortcutHelpItemsFor(presentation.DefaultPanelShortcuts())
+}
+
+func shortcutHelpItemsFor(shortcuts presentation.PanelShortcuts) []shortcutHelpItem {
+	items := make([]shortcutHelpItem, 0, 14)
+	add := func(enabled bool, label i18n.Key, keys string) {
+		if !enabled || strings.TrimSpace(keys) == "" {
+			return
+		}
+		items = append(items, shortcutHelpItem{Label: i18n.T(label), Keys: formatShortcutGlyphs(keys)})
 	}
+	add(shortcuts.PasteEnabled, i18n.MenuPaste, shortcuts.Paste)
+	add(shortcuts.PasteNthEnabled, i18n.PanelShortcutPasteNth, numberedShortcutGlyphs())
+	add(shortcuts.PreviewEnabled, i18n.PanelShortcutPreview, shortcut.DefaultKeys(shortcut.Preview))
+	add(shortcuts.CopyEnabled, i18n.MenuCopy, shortcuts.Copy)
+	add(shortcuts.CopyPlainEnabled, i18n.SettingsShortcutCopyPlain, shortcuts.CopyPlain)
+	add(shortcuts.OpenEnabled, i18n.PanelShortcutOpen, shortcuts.Open)
+	add(shortcuts.FavoriteEnabled, i18n.PanelShortcutFavorite, shortcuts.Favorite)
+	add(shortcuts.PinEnabled, i18n.MenuPin, shortcuts.Pin)
+	add(shortcuts.NoteEnabled, i18n.PanelShortcutNote, shortcuts.Note)
+	add(shortcuts.DeleteEnabled, i18n.CommonDelete, shortcuts.Delete)
+	items = append(items, shortcutHelpItem{Label: i18n.T(i18n.PanelShortcutNavigate), Keys: "↑ ↓"})
+	add(shortcuts.SearchEnabled, i18n.PanelShortcutSearch, shortcuts.Search)
+	add(shortcuts.PinWindowEnabled, i18n.PanelPinWindow, shortcuts.PinWindow)
+	add(shortcuts.NewGroupEnabled, i18n.PanelNewGroup, shortcuts.NewGroup)
+	add(shortcuts.CloseEnabled, i18n.PanelShortcutClose, shortcut.DefaultKeys(shortcut.Close))
+	add(shortcuts.ShortcutHelpEnabled, i18n.SettingsShortcutHelpAction, shortcuts.ShortcutHelp)
+	return items
+}
+
+func numberedShortcutGlyphs() string {
+	return shortcutModifierGlyph(strings.ToLower(shortcut.PrimaryModifier())) + "1–0"
+}
+
+func shortcutHelpHeightFor(items []shortcutHelpItem) float64 {
+	return shortcutHelpHeader + shortcutHelpRow*float64(len(items)) + shortcutHelpPadding
 }
 
 func shortcutHelpHeight() float64 {
-	return shortcutHelpHeader + shortcutHelpRow*float64(len(shortcutHelpItems())) + shortcutHelpPadding
+	return shortcutHelpHeightFor(shortcutHelpItems())
 }
 
 // buildShortcutHelp creates the keyboard cheat sheet shown by Command-K
-// and the footer keyboard button.
+// and the footer keyboard button. Labels are allocated for the largest
+// default list; refresh hides rows for disabled shortcuts.
 func (p *Panel) buildShortcutHelp() {
 	// NSPopover owns the content view frame and insets it inside its own
 	// window, so the view is only ever resized through setPopoverContentSize;
@@ -86,18 +111,29 @@ func (p *Panel) buildShortcutHelp() {
 }
 
 func (p *Panel) refreshShortcutHelp() {
-	items := shortcutHelpItems()
+	items := shortcutHelpItemsFor(p.shortcuts)
+	if len(items) == 0 {
+		items = []shortcutHelpItem{{Label: i18n.T(i18n.PanelShortcutNavigate), Keys: "↑ ↓"}}
+	}
 	width := shortcutHelpWidth
-	height := shortcutHelpHeight()
+	height := shortcutHelpHeightFor(items)
 	setFrame(p.shortcutTitle, shortcutHelpPadding, height-shortcutHelpPadding-17,
 		width-2*shortcutHelpPadding, 17)
-	for index, item := range items {
+	for index, label := range p.shortcutLabels {
+		keysLabel := p.shortcutKeys[index]
+		if index >= len(items) {
+			label.Send(sel("setHidden:"), true)
+			keysLabel.Send(sel("setHidden:"), true)
+			continue
+		}
+		item := items[index]
+		label.Send(sel("setHidden:"), false)
+		keysLabel.Send(sel("setHidden:"), false)
 		y := height - shortcutHelpHeader - shortcutHelpRow*float64(index+1)
-		setFrame(p.shortcutLabels[index], shortcutHelpPadding, y,
-			width-2*shortcutHelpPadding-70, 17)
-		setFrame(p.shortcutKeys[index], width-shortcutHelpPadding-70, y, 70, 17)
-		p.shortcutLabels[index].Send(sel("setStringValue:"), nsString(item.Label))
-		p.shortcutKeys[index].Send(sel("setStringValue:"), nsString(item.Keys))
+		setFrame(label, shortcutHelpPadding, y, width-2*shortcutHelpPadding-90, 17)
+		setFrame(keysLabel, width-shortcutHelpPadding-90, y, 90, 17)
+		label.Send(sel("setStringValue:"), nsString(item.Label))
+		keysLabel.Send(sel("setStringValue:"), nsString(item.Keys))
 	}
 	setPopoverContentSize(p.shortcutPopover, p.shortcutView, width, height)
 }

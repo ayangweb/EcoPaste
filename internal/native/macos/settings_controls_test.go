@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -28,7 +30,6 @@ func (f settingsEmitterFunc) Emit(name string, data any) { f(name, data) }
 func settingsControlPaths() map[string]bool {
 	paths := []string{
 		"general.autoStart", "general.trayIcon",
-		"shortcuts.openClipboard", "shortcuts.openPreference",
 		"capture.maxTextMb", "capture.maxImageMb",
 		"appearance.theme", "appearance.language",
 		"content.copyThenHideWindow", "content.sort", "window.position",
@@ -39,6 +40,11 @@ func settingsControlPaths() map[string]bool {
 		"sounds.copy.enabled", "sounds.copy.effect", "sounds.paste.enabled", "sounds.paste.effect",
 		"history.retention", "history.maxCount", "history.maxStorageMb",
 		"sensitive.handling", "content.confirmDelete",
+	}
+	for _, definition := range shortcut.Definitions() {
+		paths = append(paths,
+			settings.ShortcutPath(definition.Scope, definition.Action, false),
+			settings.ShortcutPath(definition.Scope, definition.Action, true))
 	}
 	want := make(map[string]bool, len(paths))
 	for _, path := range paths {
@@ -122,31 +128,32 @@ func testSettingsControlsShowLoadedValues(t *testing.T) {
 	if view == nil {
 		return
 	}
+	shortcuts := settings.Default().Shortcuts
+	shortcuts.SetBinding(shortcut.OpenClipboard, settings.ShortcutBinding{Enabled: true, Keys: "Alt+J"})
 	values := presentation.SettingsValues{
-		AutoStart:              true,
-		TrayIcon:               true,
-		MaxTextMB:              16,
-		MaxImageMB:             200,
-		AutoFavorite:           true,
-		ShowOriginalPreview:    true,
-		Theme:                  "dark",
-		Language:               "en-US",
-		CopyThenHideWindow:     true,
-		CopySound:              presentation.SoundSettings{Enabled: true, Effect: "chime"},
-		PasteSound:             presentation.SoundSettings{Effect: "drop"},
-		AutoPaste:              "singleClickPaste",
-		ConfirmDelete:          false,
-		Sort:                   "useCountDesc",
-		WindowPosition:         "center",
-		ClearFiltersOnOpen:     true,
-		ScrollToTopOnOpen:      true,
-		Density:                "compact",
-		SecretHandling:         "show",
-		Retention:              "7d",
-		MaxCount:               5000,
-		MaxStorageMB:           4096,
-		OpenClipboardShortcut:  "Alt+J",
-		OpenPreferenceShortcut: "Alt+X",
+		AutoStart:           true,
+		TrayIcon:            true,
+		MaxTextMB:           16,
+		MaxImageMB:          200,
+		AutoFavorite:        true,
+		ShowOriginalPreview: true,
+		Theme:               "dark",
+		Language:            "en-US",
+		CopyThenHideWindow:  true,
+		CopySound:           presentation.SoundSettings{Enabled: true, Effect: "chime"},
+		PasteSound:          presentation.SoundSettings{Effect: "drop"},
+		AutoPaste:           "singleClickPaste",
+		ConfirmDelete:       false,
+		Sort:                "useCountDesc",
+		WindowPosition:      "center",
+		ClearFiltersOnOpen:  true,
+		ScrollToTopOnOpen:   true,
+		Density:             "compact",
+		SecretHandling:      "show",
+		Retention:           "7d",
+		MaxCount:            5000,
+		MaxStorageMB:        4096,
+		Shortcuts:           presentation.BuildSettingsShortcuts(shortcuts),
 	}
 	view.SetProp("values", values)
 	for _, field := range view.fields {

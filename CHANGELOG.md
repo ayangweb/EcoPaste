@@ -2,6 +2,12 @@
 
 ## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.2.0...HEAD)
 
+### ✨ Features
+
+* Add a dedicated Shortcuts settings page with Global Shortcuts and Window Shortcuts sections, where each shortcut can be enabled or disabled independently, customizable shortcuts support recording and conflict checks, and fixed shortcuts such as paste by number, preview and close are shown as read-only; Delete can now be disabled or rebound so pressing Backspace in an empty search box no longer has to delete the selected item
+
+* Remove the modifier-key shortcut hints from the clipboard panel; the shortcut help popup now follows the current shortcut settings, hides disabled actions and shows customized keys
+
 ### 🐛 Bug Fixes
 
 * Make confirmation dialogs, the note editor and popups in the Windows clipboard panel respond to clicks when they open over the blank history list background

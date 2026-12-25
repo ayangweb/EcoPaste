@@ -5,19 +5,9 @@ package macos
 import "github.com/ayangweb/EcoPaste/internal/presentation"
 
 // previewKeyAction maps a key press to an action while the preview popover
-// is open. Space and Escape explicitly close it, Return activates the
-// selected row, and every other key reuses the list keyboard contract.
-// Command-C with a text selection is handled before this mapping, in
-// handlePreviewKey, because the selection belongs to the text view rather
-// than to the list.
+// is open using the default window shortcut configuration.
 func previewKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	switch key {
-	case keyEscape, keySpace:
-		return "hide", true
-	case keyReturn, keyEnter:
-		return "activate", true
-	}
-	return historyKeyAction(key, flags, row)
+	return previewKeyActionWith(presentation.DefaultPanelShortcuts(), key, flags, row)
 }
 
 // selectedRow returns the row marked as selected, or an empty row when the
@@ -42,7 +32,7 @@ func (p *Panel) handlePreviewKey(key uint16, flags uint64, repeat bool) bool {
 		return true
 	}
 	row := p.selectedRow()
-	action, handled := previewKeyAction(key, flags, row)
+	action, handled := previewKeyActionWith(p.shortcuts, key, flags, row)
 	if !handled {
 		return false
 	}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
@@ -88,10 +89,7 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		dataDirBusy:         core.NewSignal(cx, false),
 		shortcutTarget:      core.NewSignal(cx, ""),
 		shortcutPreview:     core.NewSignal(cx, ""),
-		shortcutRefs: map[string]*core.Ref{
-			"shortcuts.openClipboard":  new(core.Ref),
-			"shortcuts.openPreference": new(core.Ref),
-		},
+		shortcutRefs:        map[string]*core.Ref{},
 	}
 	initial := presentation.SettingsValues{}
 	if state.model != nil {
@@ -339,18 +337,48 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if s, ok := value.(string); ok {
 			v.SecretHandling = s
 		}
-	case "shortcuts.openClipboard":
-		if s, ok := value.(string); ok {
-			v.OpenClipboardShortcut = s
-		}
-	case "shortcuts.openPreference":
-		if s, ok := value.(string); ok {
-			v.OpenPreferenceShortcut = s
-		}
+	}
+	if target, ok := settings.ParseShortcutPath(path); ok {
+		return applyShortcutSettingValue(v, target, value)
 	}
 	if event, command, ok := presentation.SoundCommand(path); ok {
 		return applySoundSettingValue(v, event, command, value)
 	}
+	return v
+}
+
+func applyShortcutSettingValue(v presentation.SettingsValues, target settings.ShortcutTarget, value any) presentation.SettingsValues {
+	base := settings.ShortcutPath(target.Scope, target.Action, false)
+	items := append([]presentation.SettingsShortcut(nil), v.Shortcuts...)
+	for index := range items {
+		if items[index].Path != base {
+			continue
+		}
+		if target.Enabled {
+			if enabled, ok := value.(bool); ok {
+				items[index].Enabled = enabled
+			}
+			continue
+		}
+		keys, ok := value.(string)
+		if !ok {
+			continue
+		}
+		if keys == "" {
+			items[index].Keys = ""
+			items[index].Enabled = false
+			continue
+		}
+		scope := shortcut.ScopeGlobal
+		if items[index].Window {
+			scope = shortcut.ScopeWindow
+		}
+		if canonical, err := shortcut.Canonical(keys, scope); err == nil {
+			keys = canonical
+		}
+		items[index].Keys = keys
+	}
+	v.Shortcuts = items
 	return v
 }
 
@@ -473,6 +501,8 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 			case "interaction":
 				children = append(children, interactionSettings(cx, values, output, disabled, apply)...)
 				children = append(children, interactionSoundSettings(cx, state, values, output, disabled, apply)...)
+			case "shortcuts":
+				children = append(children, shortcutSettings(cx, state, values, output, dark, disabled)...)
 			case "data":
 				children = append(children, dataSettings(cx, state, values, output, disabled, apply)...)
 			case "about":
