@@ -78,6 +78,7 @@ type runner struct {
 
 // Run starts the desktop application and blocks until it exits.
 func Run() error {
+	desktopui.UseEnglishKeyLabels()
 	if err := storage.ValidateDevelopmentIdentity(core.App()); err != nil {
 		return err
 	}
@@ -339,8 +340,10 @@ func Run() error {
 }
 
 // applyAppLanguage resolves the stored language and keeps NSGo's locale in
-// sync so framework-provided text such as key labels follows EcoPaste's own
-// language setting. Auto clears the override and follows the system locale.
+// sync so framework-provided text such as menus follows EcoPaste's own
+// language setting; shortcut key names stay English as set by
+// desktopui.UseEnglishKeyLabels. Auto clears the override and follows the
+// system locale.
 func applyAppLanguage(app *core.Scope, requested string) i18n.Language {
 	var resolved i18n.Language
 	switch i18n.Language(requested) {
