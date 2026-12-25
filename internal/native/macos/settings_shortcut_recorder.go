@@ -301,6 +301,9 @@ func (r *shortcutRecorder) setFocusTarget(target float64) {
 }
 
 func (r *shortcutRecorder) setHoverTarget(target float64) {
+	if !r.customizable {
+		return
+	}
 	if r.chrome != nil {
 		r.chrome.setHoverTarget(target)
 	}

@@ -191,6 +191,33 @@ func objcState(control objc.ID) int64 {
 	return objc.Send[int64](control, sel("state"))
 }
 
+func TestFixedShortcutRecordersIgnoreHover(t *testing.T) {
+	onMain(func() {
+		view, _ := newTestSettingsView(t)
+		if view == nil {
+			return
+		}
+		var fixed, customizable int
+		for _, recorder := range view.shortcutRecorders {
+			recorder.setHoverTarget(1)
+			if recorder.customizable {
+				customizable++
+				if recorder.chrome.hover.target != 1 {
+					t.Errorf("%s lost its hover highlight", recorder.path)
+				}
+				continue
+			}
+			fixed++
+			if recorder.chrome.hover.target != 0 {
+				t.Errorf("%s hovered while recording is disabled", recorder.path)
+			}
+		}
+		if fixed == 0 || customizable == 0 {
+			t.Fatalf("recorders fixed=%d customizable=%d", fixed, customizable)
+		}
+	})
+}
+
 func TestSettingsUpdateOnReuseHasHint(t *testing.T) {
 	onMain(func() {
 		view, _ := newTestSettingsView(t)
