@@ -27,6 +27,14 @@ func countCalls(history *fakeHistory) (copyCalls, pasteCalls int) {
 	return history.copyCalls, history.pasteCalls
 }
 
+// resetPasted clears the last pasted row so a follow-up waitForPaste proves
+// the next key press pasted again instead of matching the previous action.
+func resetPasted(history *fakeHistory) {
+	history.mu.Lock()
+	history.pastedID = ""
+	history.mu.Unlock()
+}
+
 // TestPanelEnterAfterTabLeavesSearchPastes covers the reported regression:
 // once Tab moves focus from the search field to a toolbar button, Return must
 // still paste the selected row instead of pressing that button.
@@ -200,16 +208,21 @@ func TestPanelSearchFieldKeepsEditingKeys(t *testing.T) {
 }
 
 func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
-	items := make([]presentation.HistoryItem, 20)
-	for index := range items {
-		items[index] = presentation.HistoryItem{
+	items := make([]presentation.HistoryItem, 0, 21)
+	// This row is filtered out by the query below; waiting for it to leave
+	// proves the debounced reload finished before navigation starts, so its
+	// select-first refresh cannot race the Command-Down selection.
+	items = append(items, presentation.HistoryItem{ID: "unmatched", Kind: "text", Title: "Unmatched row"})
+	for index := range 20 {
+		items = append(items, presentation.HistoryItem{
 			ID:    fmt.Sprintf("entry-%02d", index+1),
 			Kind:  "text",
 			Title: fmt.Sprintf("clip %02d", index+1),
-		}
+		})
 	}
 	history := &fakeHistory{items: items, updates: make(chan struct{}, 1)}
 	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:Unmatched row", 2*time.Second)
 	app.WaitFor("text:clip 01", 2*time.Second)
 	waitForSearchFocus(t, app, "panel open")
 	app.Type("id:history-search", "clip")
@@ -221,6 +234,7 @@ func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
 		}
 		return history.queries[len(history.queries)-1].Keyword == "clip"
 	})
+	app.WaitForGone("text:Unmatched row", 2*time.Second)
 	app.Settle()
 
 	// Home and End stay with the search field editor.
@@ -229,16 +243,19 @@ func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
 	waitForPaste(t, history, "entry-01")
 	app.Focus("id:history-search")
 	app.Key("home")
+	resetPasted(history)
 	app.Key("enter")
 	waitForPaste(t, history, "entry-01")
 
 	// Page Down and Command-Down still navigate while typing a query.
 	app.Focus("id:history-search")
 	app.Key("mod+down")
+	resetPasted(history)
 	app.Key("enter")
 	waitForPaste(t, history, "entry-20")
 	app.Focus("id:history-search")
 	app.Key("mod+up")
+	resetPasted(history)
 	app.Key("enter")
 	waitForPaste(t, history, "entry-01")
 	app.Focus("id:history-search")
@@ -246,6 +263,7 @@ func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
 	if searchText(app) != "clip" {
 		t.Fatalf("Page Down changed the query to %q", searchText(app))
 	}
+	resetPasted(history)
 	app.Key("enter")
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()
@@ -261,6 +279,8 @@ func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
 
 	// Numbered paste runs from the search field as from the list.
 	app.Focus("id:history-search")
+	app.Key("mod+up")
+	resetPasted(history)
 	app.Key("mod+2")
 	waitForPaste(t, history, "entry-02")
 
@@ -315,6 +335,7 @@ func TestPanelCustomPasteShortcutWorksFromSearchField(t *testing.T) {
 
 	// The customized key also pastes from a focused toolbar button.
 	app.Focus("id:history-clear")
+	resetPasted(history)
 	app.Key("alt+j")
 	waitForPaste(t, history, "two")
 }
