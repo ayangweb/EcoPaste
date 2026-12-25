@@ -76,7 +76,7 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	always := core.KeyOptions{When: core.KeyAlways}
 	state.keyScope = cx
 
-	cx.OnKeyWith("escape", always, func() {
+	escape := func() {
 		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() || state.groupDeleteOpen.Get() {
 			return
 		}
@@ -97,7 +97,12 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 				state.model.OnHide()
 			}
 		}
-	})
+	}
+	cx.OnKeyWith("escape", always, escape)
+	// A focused view with a tooltip binds Escape itself to hide the tooltip
+	// (core.mountTooltip); like the macOS key monitor the panel handles Escape
+	// first, so it hides the preview or panel instead of only the tooltip.
+	cx.OnKeyWith("escape", core.KeyOptions{When: core.KeyAlways, FocusWithin: state.rootRef}, escape)
 
 	// While the search field owns the keyboard, Up/Down move through the
 	// results the way the macOS panel's field forwards them, and Enter
@@ -115,45 +120,52 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 			state.moveSelection(1)
 		}
 	})
-	// After a row click drops the search field's focus the panel keeps the
-	// macOS table keys without needing a focused control.
-	cx.OnKeyWith("up", core.KeyOptions{Repeat: true}, func() {
+	// The macOS panel's key monitor claims panel keys before any focused
+	// control sees them, whether the search field, a list row or a toolbar
+	// button has focus. KeyNotEditing takes the keys from any focused control
+	// except a text field, so a button that gained focus with Tab cannot turn
+	// Enter or Space into its own press; a focused text field still keeps the
+	// Home/End keys that macOS leaves to its field editor.
+	notEditing := core.KeyOptions{When: core.KeyNotEditing, Repeat: true}
+	cx.OnKeyWith("up", notEditing, func() {
 		if !state.shortcutBlocked() {
 			state.moveSelection(-1)
 		}
 	})
-	cx.OnKeyWith("down", core.KeyOptions{Repeat: true}, func() {
+	cx.OnKeyWith("down", notEditing, func() {
 		if !state.shortcutBlocked() {
 			state.moveSelection(1)
 		}
 	})
-	navigation := core.KeyOptions{Repeat: true}
-	cx.OnKeyWith("home", navigation, func() {
+	cx.OnKeyWith("home", notEditing, func() {
 		if !state.shortcutBlocked() {
 			state.jumpSelection(false)
 		}
 	})
-	cx.OnKeyWith("end", navigation, func() {
+	cx.OnKeyWith("end", notEditing, func() {
 		if !state.shortcutBlocked() {
 			state.jumpSelection(true)
 		}
 	})
-	cx.OnKeyWith("mod+up", navigation, func() {
+	// macOS keeps Page Up/Down and Command-Up/Down navigating the list while
+	// the query is being typed, so these stay active over the search field.
+	alwaysRepeat := core.KeyOptions{When: core.KeyAlways, Repeat: true}
+	cx.OnKeyWith("mod+up", alwaysRepeat, func() {
 		if !state.shortcutBlocked() {
 			state.jumpSelection(false)
 		}
 	})
-	cx.OnKeyWith("mod+down", navigation, func() {
+	cx.OnKeyWith("mod+down", alwaysRepeat, func() {
 		if !state.shortcutBlocked() {
 			state.jumpSelection(true)
 		}
 	})
-	cx.OnKeyWith("pageup", navigation, func() {
+	cx.OnKeyWith("pageup", alwaysRepeat, func() {
 		if !state.shortcutBlocked() {
 			state.pageSelection(-1)
 		}
 	})
-	cx.OnKeyWith("pagedown", navigation, func() {
+	cx.OnKeyWith("pagedown", alwaysRepeat, func() {
 		if !state.shortcutBlocked() {
 			state.pageSelection(1)
 		}
@@ -179,6 +191,8 @@ func (s *panelState) rebindShortcuts() {
 func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 	shortcuts := s.shortcuts.Get()
 	always := core.KeyOptions{When: core.KeyAlways}
+	notEditing := core.KeyOptions{When: core.KeyNotEditing}
+	inSearch := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
 	bind := func(key string, options core.KeyOptions, fn func()) {
 		if key == "" {
 			return
@@ -193,11 +207,29 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 			bind(key, options, fn)
 		}
 	}
+	// windowAction mirrors the macOS panel's key monitor for shortcuts that
+	// run over the list and toolbar: the action takes its key from any focused
+	// control that is not editing text, so a focused toolbar button cannot
+	// keep Enter, Space or an arrow for itself, and while the search field is
+	// editing only keys the field editor does not own still reach the action.
+	windowAction := func(action shortcut.Action, enabled bool, value string, fn func()) {
+		if !enabled {
+			return
+		}
+		for _, key := range reservedShortcutKeys(cx, action, value) {
+			bind(key, notEditing, fn)
+			if !searchEditingKey(key) {
+				bind(key, inSearch, fn)
+			}
+		}
+	}
 
+	// The macOS monitor handles these before it checks whether the search
+	// field is editing, so they stay active while a query is typed.
 	bindAction(shortcut.ShortcutHelp, shortcuts.ShortcutHelpEnabled, shortcuts.ShortcutHelp, always, func() {
 		s.toggleShortcutHelp()
 	})
-	bindAction(shortcut.Search, shortcuts.SearchEnabled, shortcuts.Search, always, func() {
+	windowAction(shortcut.Search, shortcuts.SearchEnabled, shortcuts.Search, func() {
 		if s.shortcutBlocked() {
 			return
 		}
@@ -206,35 +238,35 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 			s.searchRef.Focus()
 		}
 	})
-	bindAction(shortcut.PinWindow, shortcuts.PinWindowEnabled, shortcuts.PinWindow, always, func() {
+	windowAction(shortcut.PinWindow, shortcuts.PinWindowEnabled, shortcuts.PinWindow, func() {
 		if s.shortcutBlocked() {
 			return
 		}
 		s.dismissPreview()
 		s.toggleWindowPinned()
 	})
-	bindAction(shortcut.Favorite, shortcuts.FavoriteEnabled, shortcuts.Favorite, always, func() {
+	windowAction(shortcut.Favorite, shortcuts.FavoriteEnabled, shortcuts.Favorite, func() {
 		if s.shortcutBlocked() || s.model.ReadOnly {
 			return
 		}
 		s.dismissPreview()
 		s.toggle(true)
 	})
-	bindAction(shortcut.Pin, shortcuts.PinEnabled, shortcuts.Pin, always, func() {
+	windowAction(shortcut.Pin, shortcuts.PinEnabled, shortcuts.Pin, func() {
 		if s.shortcutBlocked() || s.model.ReadOnly {
 			return
 		}
 		s.dismissPreview()
 		s.toggle(false)
 	})
-	bindAction(shortcut.Note, shortcuts.NoteEnabled, shortcuts.Note, always, func() {
+	windowAction(shortcut.Note, shortcuts.NoteEnabled, shortcuts.Note, func() {
 		if s.shortcutBlocked() || s.model.ReadOnly {
 			return
 		}
 		s.dismissPreview()
 		s.openNoteEditor()
 	})
-	bindAction(shortcut.Open, shortcuts.OpenEnabled, shortcuts.Open, always, func() {
+	windowAction(shortcut.Open, shortcuts.OpenEnabled, shortcuts.Open, func() {
 		if s.shortcutBlocked() || s.model.ReadOnly || s.model.History == nil {
 			return
 		}
@@ -251,7 +283,7 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 			s.openItem(row.ID)
 		}
 	})
-	bindAction(shortcut.NewGroup, shortcuts.NewGroupEnabled, shortcuts.NewGroup, always, func() {
+	windowAction(shortcut.NewGroup, shortcuts.NewGroupEnabled, shortcuts.NewGroup, func() {
 		if s.shortcutBlocked() || s.model.ReadOnly || s.model.History == nil {
 			return
 		}
@@ -259,7 +291,7 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 		s.openCreateGroup()
 	})
 
-	bindAction(shortcut.Copy, shortcuts.CopyEnabled, shortcuts.Copy, core.KeyOptions{}, func() {
+	windowAction(shortcut.Copy, shortcuts.CopyEnabled, shortcuts.Copy, func() {
 		if s.shortcutBlocked() {
 			return
 		}
@@ -269,7 +301,7 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 		s.dismissPreview()
 		s.copyItem(false)
 	})
-	bindAction(shortcut.CopyPlain, shortcuts.CopyPlainEnabled, shortcuts.CopyPlain, core.KeyOptions{}, func() {
+	windowAction(shortcut.CopyPlain, shortcuts.CopyPlainEnabled, shortcuts.CopyPlain, func() {
 		if s.shortcutBlocked() {
 			return
 		}
@@ -280,14 +312,27 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 		}
 		s.copyItem(plain)
 	})
-	bindAction(shortcut.Paste, shortcuts.PasteEnabled, shortcuts.Paste, core.KeyOptions{}, func() {
+
+	paste := func() {
 		if s.shortcutBlocked() || s.model.ReadOnly {
 			return
 		}
 		s.dismissPreview()
 		s.pasteItem()
-	})
-	bindAction(shortcut.Delete, shortcuts.DeleteEnabled, shortcuts.Delete, core.KeyOptions{}, s.deleteSelectedItem)
+	}
+	if shortcuts.PasteEnabled {
+		defaultPaste := shortcut.Same(shortcuts.Paste, shortcut.DefaultKeys(shortcut.Paste))
+		for _, key := range reservedShortcutKeys(cx, shortcut.Paste, shortcuts.Paste) {
+			bind(key, notEditing, paste)
+			if !defaultPaste {
+				// The macOS search-mode handler activates on a customized paste
+				// key while the query is being edited; only the default binding
+				// leaves Control+V and modified Return to the field.
+				bind(key, inSearch, paste)
+			}
+		}
+	}
+	bindAction(shortcut.Delete, shortcuts.DeleteEnabled, shortcuts.Delete, notEditing, s.deleteSelectedItem)
 
 	preview := func() {
 		if !s.shortcutBlocked() {
@@ -295,7 +340,10 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 		}
 	}
 	if shortcuts.PreviewEnabled {
-		bind("space", core.KeyOptions{}, preview)
+		// Space arrives as typed text while the search field edits an empty
+		// query and toggles the preview through searchChange; everywhere else
+		// the panel claims it before any focused control can press itself.
+		bind("space", notEditing, preview)
 		bind("space", core.KeyOptions{When: core.KeyAlways, FocusWithin: s.listAreaRef}, preview)
 	}
 

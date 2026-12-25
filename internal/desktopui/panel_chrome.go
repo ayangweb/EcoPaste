@@ -120,8 +120,12 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 				Placeholder: i18n.T(i18n.PanelSearchPlaceholder),
 				TestID:      "history-search",
 				AutoFocus:   true,
-				Ref:         state.searchRef,
-				OnSubmit:    submitSearch(state),
+				// Submitting keeps the field focused like the macOS search
+				// field, so Return with paste disabled or customized leaves the
+				// query ready to keep editing instead of dropping focus.
+				SubmitBehavior: core.SubmitBehaviorSubmit,
+				Ref:            state.searchRef,
+				OnSubmit:       submitSearch(state),
 				Style: core.Style{
 					Height:      core.Pt(26),
 					Padding:     core.Edges{Left: 0, Right: 0},

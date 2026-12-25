@@ -5,7 +5,6 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
-	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -47,6 +46,7 @@ type panelState struct {
 	shortcutHelpOpen *core.Signal[bool]
 	pinned           *core.Signal[bool]
 	searchRef        *core.Ref
+	rootRef          *core.Ref
 	listAreaRef      *core.Ref
 	previewRef       *core.Ref
 	previewImage     *core.Signal[previewImageDimensions]
@@ -103,6 +103,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		shortcutHelpOpen:  core.NewSignal(cx, false),
 		pinned:            pinned,
 		searchRef:         new(core.Ref),
+		rootRef:           new(core.Ref),
 		listAreaRef:       new(core.Ref),
 		previewRef:        new(core.Ref),
 		previewImage:      core.NewSignal(cx, previewImageDimensions{}),
@@ -119,38 +120,6 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	history.queryChanged = state.syncSearchDeleteShortcuts
 	history.refreshDisplay = state.refreshDisplay
 	return state
-}
-
-// syncSearchDeleteShortcuts keeps Delete removing the selected row only while
-// the search field is empty, as macOS does. While a query is being edited the
-// configured keys must stay with the text field, and a KeyAlways binding would
-// consume them before the field sees the press.
-func (s *panelState) syncSearchDeleteShortcuts() {
-	scope := s.keyScope
-	if scope == nil {
-		return
-	}
-	s.clearSearchDeleteShortcuts()
-	s.searchDeleteScope = scope
-	if s.query.Get() != "" {
-		return
-	}
-	shortcuts := s.shortcuts.Get()
-	if !shortcuts.DeleteEnabled {
-		return
-	}
-	options := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
-	for _, key := range reservedShortcutKeys(scope, shortcut.Delete, shortcuts.Delete) {
-		s.searchDelete = append(s.searchDelete, scope.OnKeySequenceWith([]string{key}, options, s.deleteSelectedItem))
-	}
-}
-
-func (s *panelState) clearSearchDeleteShortcuts() {
-	for _, remove := range s.searchDelete {
-		remove()
-	}
-	s.searchDelete = nil
-	s.searchDeleteScope = nil
 }
 
 // panelShortcuts reads the panel's current shortcut configuration from the
@@ -595,6 +564,7 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 	}
 	return core.View{
 		TestID: "panel-root",
+		Ref:    state.rootRef,
 		Style: core.Style{
 			Width:     core.Pct(100),
 			Height:    core.Pct(100),

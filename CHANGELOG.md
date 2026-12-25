@@ -12,6 +12,8 @@
 
 ### 🐛 Bug Fixes
 
+* Fix Windows clipboard panel shortcuts stopping after the search box loses focus, so Enter still pastes the selected item from toolbar buttons, list rows or a blurred search field, and Escape consistently dismisses previews, shortcut help and the panel
+
 * Make confirmation dialogs, the note editor and popups in the Windows clipboard panel respond to clicks when they open over the blank history list background
 
 * Fix the Windows clipboard getting stuck after copying images or files, which made copying and pasting stop working until EcoPaste restarted
