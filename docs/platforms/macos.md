@@ -121,7 +121,7 @@
   - `link`：强调色文字、无填充，用于关于页导航和轻量动作。
 - 不再设无边框的 `ghost` 或灰色填充的 `secondary`：中性操作统一使用 `outline`，避免同一窗口出现两种中性按钮轮廓。
 - 状态统一：Hover 使用共享 `transition`；Pressed 读取 `NSButtonCell.isHighlighted`；Disabled 同时降低填充、描边与文字透明度且清除 Hover；Focus 使用系统焦点色绘制胶囊描边。新增变体必须同时补齐这四种状态。
-- 输入框内的清除按钮使用 `newSettingsIconButton`（18pt 图标动作，无边框、无胶囊轮廓）；`settings_info_button` 的 “?” 提示按钮属于行内提示控件。两者不参与胶囊层级。权限状态胶囊属于状态控件，不套用按钮变体，但必须复用 `settingsControlHeight`、字号、图标与内边距等共享度量，保持 24pt 高度并与相邻控件对齐。
+- `settings_info_button` 的 “?” 提示按钮属于行内提示控件，不参与胶囊层级。权限状态胶囊属于状态控件，不套用按钮变体，但必须复用 `settingsControlHeight`、字号、图标与内边距等共享度量，保持 24pt 高度并与相邻控件对齐。
 - `settings_button_test.go` 校验度量、变体分配和点击分发；新增或调整设置页按钮时同步更新该测试的按钮数量与变体统计。
 
 ## 4. 系统能力与平台限制

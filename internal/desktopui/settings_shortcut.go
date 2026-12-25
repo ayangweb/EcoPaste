@@ -173,29 +173,6 @@ func shortcutRecorder(cx *core.Scope, state *settingsState, item presentation.Se
 		field.OnKeyUp = func(event core.KeyEvent) { state.shortcutKeyUp(cx, path, event) }
 	}
 
-	var clear core.Node = core.View{}
-	if item.Customizable && !state.readOnly {
-		clear = core.View{
-			StyleFunc: func() core.Style {
-				if item.Keys == "" || recording() {
-					return core.Style{Display: core.DisplayNone}
-				}
-				return core.Style{Display: core.DisplayFlex}
-			},
-			Children: []core.Node{
-				panelIconButton(cx, iconButtonSpec{
-					icon:       iconCircleX,
-					staticIcon: true,
-					label:      func() string { return i18n.T(i18n.SettingsShortcutClear) },
-					testID:     "settings-shortcut-clear-" + suffix,
-					size:       22,
-					tint:       func() core.Color { return output.Muted() },
-					tooltip:    func() string { return i18n.T(i18n.SettingsShortcutClearHelp) },
-					onPress:    func() { state.submitShortcut(path, "") },
-				}),
-			},
-		}
-	}
 	return core.View{
 		Style: core.Style{
 			Width: core.Pt(shortcutRecorderWidth), Height: core.Pt(shortcutRecorderHeight),
@@ -218,7 +195,7 @@ func shortcutRecorder(cx *core.Scope, state *settingsState, item presentation.Se
 				Background: background, BorderColor: border,
 			}
 		},
-		Children: []core.Node{field, clear},
+		Children: []core.Node{field},
 	}
 }
 

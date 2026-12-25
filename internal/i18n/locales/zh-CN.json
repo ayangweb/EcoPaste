@@ -579,8 +579,6 @@
       "forever": "永久"
     },
     "shortcuts": {
-      "clear": "清除快捷键",
-      "clearHelp": "清除已录入的快捷键",
       "close": "关闭面板",
       "copy": "复制",
       "copyPlain": "复制为纯文本",

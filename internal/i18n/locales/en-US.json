@@ -579,8 +579,6 @@
       "forever": "Forever"
     },
     "shortcuts": {
-      "clear": "Clear Shortcut",
-      "clearHelp": "Remove the recorded shortcut",
       "close": "Close Panel",
       "copy": "Copy",
       "copyPlain": "Copy as Plain Text",

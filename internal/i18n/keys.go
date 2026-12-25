@@ -365,8 +365,6 @@ const (
 	SettingsShortcutHelpWindow        = Key("settings.shortcuts.helpWindow")
 	SettingsRecording                 = Key("settings.shortcuts.recording")
 	SettingsShortcutIdle              = Key("settings.shortcuts.idle")
-	SettingsShortcutClear             = Key("settings.shortcuts.clear")
-	SettingsShortcutClearHelp         = Key("settings.shortcuts.clearHelp")
 
 	SettingsCopied     = Key("settings.diagnostics.copied")
 	SettingsCopyFailed = Key("settings.diagnostics.copyFailed")

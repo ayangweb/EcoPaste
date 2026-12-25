@@ -13,11 +13,9 @@ import (
 )
 
 const (
-	shortcutRecorderWidth    = 120.0
-	shortcutRecorderHeight   = settingsControlHeight
-	shortcutDeleteButtonSize = 18.0
-	shortcutRecorderInset    = 14.0
-	shortcutDeleteRightInset = 7.0
+	shortcutRecorderWidth  = 120.0
+	shortcutRecorderHeight = settingsControlHeight
+	shortcutRecorderInset  = 14.0
 )
 
 type shortcutRecorder struct {
@@ -29,7 +27,6 @@ type shortcutRecorder struct {
 	tab          string
 	title        i18n.Key
 	control      objc.ID
-	delete       objc.ID
 	get          func(presentation.SettingsValues) presentation.SettingsShortcut
 	value        string
 	enabled      bool
@@ -47,7 +44,6 @@ var (
 	registerShortcutRecorderOnce sync.Once
 	shortcutRecorderClass        objc.Class
 	shortcutRecorders            = map[objc.ID]*shortcutRecorder{}
-	shortcutDeleteButtons        = map[objc.ID]*shortcutRecorder{}
 )
 
 func (v *SettingsView) addShortcutRecorder(content objc.ID, y float64, title i18n.Key, definition shortcut.Definition, path string, get func(presentation.SettingsValues) presentation.SettingsShortcut) {
@@ -77,10 +73,6 @@ func (v *SettingsView) addShortcutRecorder(content objc.ID, y float64, title i18
 	}
 	recorder.chrome = newInputChrome(control, 0)
 	shortcutRecorders[control] = recorder
-	if definition.Customizable {
-		recorder.delete = newShortcutDeleteButton(recorder)
-		control.Send(sel("addSubview:"), recorder.delete)
-	}
 	content.Send(sel("addSubview:"), control)
 	control.Send(sel("release"))
 	v.shortcutRecorders = append(v.shortcutRecorders, recorder)
@@ -99,17 +91,6 @@ func settingsShortcutRecorderX() float64 {
 	return switchX - 8 - shortcutRecorderWidth
 }
 
-func newShortcutDeleteButton(recorder *shortcutRecorder) objc.ID {
-	button := newSettingsIconButton("xmark.circle.fill", shortcutDeleteButtonSize, true)
-	button.Send(sel("setTarget:"), settingsTarget)
-	button.Send(sel("setAction:"), sel("shortcutDeletePressed:"))
-	button.Send(sel("setToolTip:"), nsString(i18n.T(i18n.SettingsShortcutClear)))
-	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsShortcutClear)))
-	button.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(i18n.SettingsShortcutClearHelp)))
-	shortcutDeleteButtons[button] = recorder
-	return button
-}
-
 func (v *SettingsView) applyShortcuts(values presentation.SettingsValues) {
 	for _, recorder := range v.shortcutRecorders {
 		if recorder.recording {
@@ -126,35 +107,14 @@ func (v *SettingsView) applyShortcuts(values presentation.SettingsValues) {
 }
 
 func (r *shortcutRecorder) refresh() {
-	if r.delete != 0 {
-		r.layoutDeleteButton()
-	}
 	r.control.Send(sel("setAccessibilityLabel:"),
 		nsString(i18n.Tf(i18n.SettingsShortcutFieldA11y, i18n.T(r.title))))
 	help := recorderHelp(r.customizable)
-	if r.delete != 0 {
-		r.delete.Send(sel("setToolTip:"), nsString(i18n.T(i18n.SettingsShortcutClear)))
-		r.delete.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsShortcutClear)))
-		r.delete.Send(sel("setAccessibilityHelp:"), nsString(i18n.T(i18n.SettingsShortcutClearHelp)))
-		r.delete.Send(sel("setHidden:"), r.recording || r.value == "")
-	}
 	text, _, _ := r.presentation()
 	r.control.Send(sel("setAccessibilityValue:"), nsString(text))
 	r.control.Send(sel("setAccessibilityHelp:"), nsString(help))
 	r.control.Send(sel("setToolTip:"), nsString(help))
 	r.control.Send(sel("setNeedsDisplay:"), true)
-}
-
-func (r *shortcutRecorder) layoutDeleteButton() {
-	rect := bounds(r.control)
-	size := shortcutDeleteButtonSize
-	r.delete.Send(sel("setFrame:"), CGRect{
-		Origin: CGPoint{
-			X: rect.Size.Width - shortcutDeleteRightInset - size,
-			Y: (rect.Size.Height - size) / 2,
-		},
-		Size: CGSize{Width: size, Height: size},
-	})
 }
 
 func (r *shortcutRecorder) presentation() (string, objc.ID, float64) {
@@ -187,9 +147,6 @@ func (r *shortcutRecorder) beginRecording() {
 	r.draft = shortcutRecording{}
 	r.submitting = false
 	r.attempted = false
-	if r.delete != 0 {
-		r.delete.Send(sel("setHidden:"), true)
-	}
 	r.installBlurMonitor()
 	r.owner.cx.Emit("suspendShortcuts", true)
 	r.setFocusTarget(1)
@@ -243,15 +200,6 @@ func (r *shortcutRecorder) rejectRecording() {
 	}
 	r.submitting = false
 	r.refresh()
-}
-
-func (r *shortcutRecorder) clear() {
-	if !r.customizable || r.recording {
-		return
-	}
-	// The empty value is applied through the settings store so a failed
-	// update cannot leave the field out of sync with the registration.
-	r.owner.cx.Emit("change", presentation.SettingsChange{Path: r.path, Value: ""})
 }
 
 func (r *shortcutRecorder) capture(event objc.ID) {
@@ -373,10 +321,6 @@ func (v *SettingsView) closeShortcutRecorders() {
 	for _, recorder := range v.shortcutRecorders {
 		recorder.close()
 		delete(shortcutRecorders, recorder.control)
-		if recorder.delete != 0 {
-			discardSettingsButton(recorder.delete)
-			delete(shortcutDeleteButtons, recorder.delete)
-		}
 	}
 	v.shortcutRecorders = nil
 }
@@ -516,10 +460,6 @@ func drawShortcutRecorder(self objc.ID, _ objc.SEL, _ CGRect) {
 	}
 	left := shortcutRecorderInset
 	right := rect.Size.Width - shortcutRecorderInset
-	if recorder.delete != 0 && !send[bool](recorder.delete, sel("isHidden")) {
-		frame := send[CGRect](recorder.delete, sel("frame"))
-		right = frame.Origin.X - 4
-	}
 	available := right - left
 	if available <= 0 {
 		return

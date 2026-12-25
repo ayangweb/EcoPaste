@@ -46,18 +46,15 @@ func iconButtonStateStyle(text core.Color) core.Style {
 }
 
 type iconButtonSpec struct {
-	icon functionalIcon
-	// Eagerly resolved SVG draws correctly on the first paint of windows
-	// mounted hidden, such as the settings window.
-	staticIcon bool
-	label      func() string
-	testID     string
-	selected   func() bool
-	disabled   func() bool
-	tint       func() core.Color
-	onPress    func()
-	size       core.Points
-	tooltip    func() string
+	icon     functionalIcon
+	label    func() string
+	testID   string
+	selected func() bool
+	disabled func() bool
+	tint     func() core.Color
+	onPress  func()
+	size     core.Points
+	tooltip  func() string
 }
 
 func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
@@ -101,9 +98,6 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 
 func panelIconNode(cx *core.Scope, spec iconButtonSpec, colors ui.Colors) core.Node {
 	tint := func() core.Color { return iconButtonColor(colors, cx.Dark(), spec) }
-	if spec.staticIcon {
-		return ui.Icon(spec.icon, panelToolbarIconSize, tint)
-	}
 	return ui.IconOf(spec.icon, panelToolbarIconSize, tint)
 }
 

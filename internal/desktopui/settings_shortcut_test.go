@@ -135,13 +135,13 @@ func TestSettingsShortcutRecorderCancelsWhenTabChanges(t *testing.T) {
 	waitSuspend(t, settingsModel, false)
 }
 
-func TestSettingsShortcutRecorderAppliesAndClears(t *testing.T) {
+func TestSettingsShortcutRecorderApplies(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 	app.WaitFor("id:settings-shortcut-preference >> text:Alt+X", 2*time.Second)
-	if !app.Exists("id:settings-shortcut-clear-clipboard") {
-		t.Fatal("clear button is missing for a recorded shortcut")
+	if app.Exists("id:settings-shortcut-clear-clipboard") {
+		t.Fatal("customizable shortcut exposes a clear button")
 	}
 
 	app.Press("id:settings-shortcut-clipboard")
@@ -156,12 +156,6 @@ func TestSettingsShortcutRecorderAppliesAndClears(t *testing.T) {
 	}
 	waitSuspend(t, settingsModel, false)
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Ctrl+Shift+K", 2*time.Second)
-
-	app.Press("id:settings-shortcut-clear-clipboard")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "" {
-		t.Fatalf("clear applied %+v, want empty open clipboard shortcut", call)
-	}
-	app.WaitFor("id:settings-shortcut-clipboard >> text:"+i18n.T(i18n.SettingsShortcutIdle), 2*time.Second)
 }
 
 func TestSettingsShortcutRecorderMapsArrowAndClearsWithDelete(t *testing.T) {
@@ -235,8 +229,8 @@ func TestSettingsShortcutTogglesAndFixedRecorderAreIndependent(t *testing.T) {
 	app := startShortcutSettings(t, settingsModel)
 	app.WaitFor("id:settings-shortcut-window-preview", 2*time.Second)
 
-	if app.Exists("id:settings-shortcut-clear-window-preview") {
-		t.Fatal("fixed preview shortcut exposes a clear button")
+	if app.Exists("id:settings-shortcut-clear-window-preview") || app.Exists("id:settings-shortcut-clear-clipboard") {
+		t.Fatal("shortcut rows expose a clear button")
 	}
 	if view := app.Find("id:settings-shortcut-window-preview"); view == nil || view.Events != 0 || !view.Props.Disabled {
 		t.Fatal("fixed preview shortcut does not expose a disabled recorder")

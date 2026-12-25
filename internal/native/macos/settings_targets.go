@@ -42,13 +42,6 @@ func settingsTargetMethods() []objc.MethodDef {
 		{Cmd: sel("updateCheckPressed:"), Fn: settingsUpdateCheckPressed},
 		{Cmd: sel("openSourcePressed:"), Fn: settingsOpenSourcePressed},
 		{Cmd: sel("openIssuesPressed:"), Fn: settingsOpenIssuesPressed},
-		{Cmd: sel("shortcutDeletePressed:"), Fn: settingsShortcutDeletePressed},
-	}
-}
-
-func settingsShortcutDeletePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
-	if recorder := shortcutDeleteButtons[sender]; recorder != nil {
-		recorder.clear()
 	}
 }
 
