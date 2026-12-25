@@ -9,6 +9,7 @@ func TestFormatShortcutGlyphs(t *testing.T) {
 		"Command+C":           "⌘ C",
 		"Control+Alt+Shift+K": "⌃⌥⇧ K",
 		"Alt+ArrowUp":         "⌥ ↑",
+		"Space":               "␣",
 		"F5":                  "F5",
 		"":                    "",
 	}

@@ -32,7 +32,7 @@ func shortcutKeyGlyph(name string) string {
 	case "tab":
 		return "⇥"
 	case "space":
-		return "Space"
+		return "␣"
 	case "backspace":
 		return "⌫"
 	case "delete":
