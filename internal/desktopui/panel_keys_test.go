@@ -2,17 +2,43 @@ package desktopui
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
 func panelTestEnv(lifecycle core.Lifecycle) core.Environment {
 	return core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lifecycle, Locale: "en-US"}
+}
+
+// panelTestSettingsShortcuts aligns default shortcuts with the Windows
+// keyboard platform simulated by panelTestEnv, so Control bindings work on any
+// host running the shared desktop tests.
+func panelTestSettingsShortcuts() settings.Shortcuts {
+	shortcuts := settings.Default().Shortcuts
+	if shortcut.PrimaryModifier() == "Control" {
+		return shortcuts
+	}
+	window := &shortcuts.Window
+	for _, binding := range []*settings.ShortcutBinding{
+		&window.Paste, &window.PasteNth, &window.Preview, &window.Copy, &window.CopyPlain,
+		&window.Open, &window.Favorite, &window.Pin, &window.Note, &window.Delete,
+		&window.Search, &window.PinWindow, &window.NewGroup, &window.ShortcutHelp, &window.Close,
+	} {
+		binding.Keys = strings.Replace(binding.Keys, "Command+", "Control+", 1)
+	}
+	return shortcuts
+}
+
+func panelTestShortcuts() presentation.PanelShortcuts {
+	return presentation.PanelShortcutsFromSettings(panelTestSettingsShortcuts())
 }
 
 func startPanel(t *testing.T, model Model) *nsgotest.App {

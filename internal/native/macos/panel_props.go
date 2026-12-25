@@ -16,6 +16,7 @@ var panelPropertySetters = map[string]func(*Panel, any){
 	"favorite":    setPanelFavorite,
 	"filter":      setPanelFilter,
 	"behavior":    setPanelBehavior,
+	"shortcuts":   setPanelShortcuts,
 	"drag":        setPanelDrag,
 	"display":     setPanelDisplay,
 	"language":    setPanelLanguage,
@@ -186,6 +187,16 @@ func setPanelBehavior(p *Panel, value any) {
 			cancelPendingClick(p.table)
 			p.pendingClick = ""
 		}
+	}
+}
+
+func setPanelShortcuts(p *Panel, value any) {
+	if shortcuts, ok := value.(presentation.PanelShortcuts); ok && !shortcuts.IsZero() {
+		if p.shortcuts == shortcuts {
+			return
+		}
+		p.shortcuts = shortcuts
+		p.refreshShortcutHelp()
 	}
 }
 

@@ -148,6 +148,40 @@ func TestCommandDigitIndex(t *testing.T) {
 	}
 }
 
+func TestNavigationKeyActionsHonorSwitches(t *testing.T) {
+	shortcuts := presentation.DefaultPanelShortcuts()
+	shortcuts.MoveUpEnabled = false
+	shortcuts.MoveDownEnabled = false
+	shortcuts.JumpFirstEnabled = false
+	shortcuts.JumpLastEnabled = false
+	shortcuts.PageUpEnabled = false
+	shortcuts.PageDownEnabled = false
+	nav := functionModifier | numericPadModifier
+	cases := []struct {
+		name  string
+		key   uint16
+		flags uint64
+	}{
+		{name: "up", key: keyUpArrow, flags: nav},
+		{name: "down", key: keyDownArrow, flags: nav},
+		{name: "home", key: keyHome, flags: nav},
+		{name: "end", key: keyEnd, flags: nav},
+		{name: "page up", key: keyPageUp, flags: nav},
+		{name: "page down", key: keyPageDown, flags: nav},
+		{name: "command up", key: keyUpArrow, flags: commandModifier | nav},
+		{name: "command down", key: keyDownArrow, flags: commandModifier | nav},
+	}
+	row := presentation.HistoryRow{Kind: "text"}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			action, handled := historyKeyActionWith(shortcuts, tc.key, tc.flags, row)
+			if action != "suppress" || !handled {
+				t.Errorf("historyKeyActionWith() = %q, %v; want suppress, true", action, handled)
+			}
+		})
+	}
+}
+
 func TestCommandEnterActivates(t *testing.T) {
 	if action, handled := historyKeyAction(keyReturn, commandModifier, presentation.HistoryRow{Kind: "text"}); action != "activate" || !handled {
 		t.Errorf("command return = %q, %v", action, handled)

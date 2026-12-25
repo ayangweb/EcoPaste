@@ -18,8 +18,8 @@ func TestOpenCreatesDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := store.Snapshot()
-	if got.Shortcuts.OpenClipboard != "Alt+C" {
-		t.Errorf("open clipboard = %q", got.Shortcuts.OpenClipboard)
+	if got := got.Shortcuts.OpenClipboard; !got.Enabled || got.Keys != "Alt+C" {
+		t.Errorf("open clipboard = %+v", got)
 	}
 	if got.Clipboard.Display.Density != DensityStandard {
 		t.Errorf("density = %q", got.Clipboard.Display.Density)

@@ -45,6 +45,28 @@ func TestPreviewKeyActionKeepsNavigation(t *testing.T) {
 	}
 }
 
+func TestPreviewSuppressesDisabledNavigation(t *testing.T) {
+	shortcuts := presentation.DefaultPanelShortcuts()
+	shortcuts.JumpFirstEnabled = false
+	shortcuts.JumpLastEnabled = false
+	shortcuts.PageDownEnabled = false
+	nav := functionModifier | numericPadModifier
+	row := presentation.HistoryRow{ID: "a", Kind: "text"}
+	for _, tc := range []struct {
+		key   uint16
+		flags uint64
+	}{
+		{key: keyHome, flags: nav},
+		{key: keyPageDown, flags: nav},
+		{key: keyDownArrow, flags: commandModifier | nav},
+	} {
+		action, handled := previewKeyActionWith(shortcuts, tc.key, tc.flags, row)
+		if action != "suppress" || !handled {
+			t.Errorf("key %d = %q, %v; want suppress, true", tc.key, action, handled)
+		}
+	}
+}
+
 // TestPreviewNavigationIsNotHide guards the specific regression: switching
 // rows with the arrow keys must never dismiss the popover.
 func TestPreviewNavigationIsNotHide(t *testing.T) {

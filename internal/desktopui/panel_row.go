@@ -236,24 +236,7 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 			Children: []core.Node{icon},
 		}
 	}
-	badgeTestID := "history-key-hint-" + item.ID
-	return core.Show{
-		When: func() bool {
-			return state.keyHintHeld.Get() && keyHintDigitForRow(listRow.Index()-state.keyHintFirst.Get()) != ""
-		},
-		Then: func(cx *core.Scope) core.Node {
-			return core.View{
-				Style: core.Style{
-					Width: core.Pt(historyRowIconSize), Height: core.Pt(historyRowIconSize),
-					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
-				},
-				Children: []core.Node{keyHintBadge(cx, rowKeyHint, func() string {
-					return keyHintDigitForRow(listRow.Index() - state.keyHintFirst.Get())
-				}, badgeTestID)},
-			}
-		},
-		Else: func(*core.Scope) core.Node { return source },
-	}
+	return source
 }
 
 func historyRowColumn(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, dark bool) []core.Node {

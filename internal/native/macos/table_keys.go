@@ -4,68 +4,10 @@ package macos
 
 import "github.com/ayangweb/EcoPaste/internal/presentation"
 
-// historyKeyAction maps a key press to a panel action.
+// historyKeyAction maps a key press to a panel action using the default
+// window shortcut configuration.
 func historyKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	if action, handled := activationKeyAction(key); handled {
-		return action, true
-	}
-	if action, handled := itemCommandKeyAction(key, flags, row); handled {
-		return action, true
-	}
-	if action, handled := editKeyAction(key, flags); handled {
-		return action, true
-	}
-	if action, handled := navigationKeyAction(key, flags); handled {
-		return action, true
-	}
-	return clipboardKeyAction(key, flags, row)
-}
-
-func activationKeyAction(key uint16) (string, bool) {
-	if key != keyReturn && key != keyEnter {
-		return "", false
-	}
-	return "activate", true
-}
-
-func itemCommandKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	if !commandShortcut(flags) {
-		return "", false
-	}
-	switch key {
-	case keyP:
-		return "toggleWindowPinned", true
-	case keyT:
-		return "togglePinned", true
-	case keyD:
-		return "toggleFavorite", true
-	case keyM:
-		return "editNote", true
-	case keyN:
-		return "newGroup", true
-	case keyO:
-		if !rowOpenable(row) {
-			return "", false
-		}
-		if row.Kind == "files" || row.SubKind == "path" {
-			return "reveal", true
-		}
-		return "open", true
-	}
-	return "", false
-}
-
-func editKeyAction(key uint16, flags uint64) (string, bool) {
-	unmodified := userModifiers(flags) == 0
-	switch {
-	case key == keySpace && unmodified:
-		return "preview", true
-	case key == keyEscape:
-		return "hide", true
-	case key == keyDelete || key == keyForwardDelete:
-		return "delete", true
-	}
-	return "", false
+	return historyKeyActionWith(presentation.DefaultPanelShortcuts(), key, flags, row)
 }
 
 // navigationKeyAction maps the navigation keys while ignoring the Function
@@ -90,22 +32,6 @@ func navigationKeyAction(key uint16, flags uint64) (string, bool) {
 		return "previousRow", true
 	case key == keyDownArrow && unmodified:
 		return "nextRow", true
-	}
-	return "", false
-}
-
-func clipboardKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	command := flags&commandModifier != 0
-	option := flags&alternateModifier != 0
-	switch {
-	case command && option && key == keyC && row.Kind == "text":
-		return "copyPlain", true
-	case command && key == keyC:
-		return "copy", true
-	case command && key == keyV:
-		return "activate", true
-	case command && key == keyF:
-		return "focusSearch", true
 	}
 	return "", false
 }

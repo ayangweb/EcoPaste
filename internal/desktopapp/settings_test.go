@@ -106,22 +106,22 @@ func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
 	if err := config.Apply("shortcuts.openClipboard", "Control+Shift+K"); err != nil {
 		t.Fatal(err)
 	}
-	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Control+Shift+K" {
-		t.Fatalf("stored openClipboard = %q, want Control+Shift+K", got)
+	if got := store.Snapshot().Shortcuts.OpenClipboard; !got.Enabled || got.Keys != "Control+Shift+K" {
+		t.Fatalf("stored openClipboard = %+v, want Control+Shift+K", got)
 	}
-	if got := config.Load().OpenClipboardShortcut; got != "Control+Shift+K" {
-		t.Fatalf("Load openClipboard = %q", got)
+	if item, ok := presentation.SettingsShortcutByPath(config.Load().Shortcuts, "shortcuts.openClipboard"); !ok || !item.Enabled || item.Keys != "Control+Shift+K" {
+		t.Fatalf("Load openClipboard = %+v", item)
 	}
-	if len(notified) != 1 || notified[0].OpenClipboard != "Control+Shift+K" {
+	if len(notified) != 1 || !notified[0].OpenClipboard.Enabled || notified[0].OpenClipboard.Keys != "Control+Shift+K" {
 		t.Fatalf("shortcut notifications = %+v", notified)
 	}
 	if err := config.Apply("shortcuts.openPreference", ""); err != nil {
 		t.Fatal(err)
 	}
-	if got := store.Snapshot().Shortcuts.OpenPreference; got != "" {
-		t.Fatalf("stored openPreference = %q, want empty", got)
+	if got := store.Snapshot().Shortcuts.OpenPreference; got.Enabled || got.Keys != "" {
+		t.Fatalf("stored openPreference = %+v, want empty", got)
 	}
-	if len(notified) != 2 || notified[1].OpenPreference != "" {
+	if len(notified) != 2 || notified[1].OpenPreference.Enabled || notified[1].OpenPreference.Keys != "" {
 		t.Fatalf("shortcut notifications after clear = %+v", notified)
 	}
 	if err := config.Apply("shortcuts.openPreference", "Control+Shift+K"); err == nil {

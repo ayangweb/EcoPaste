@@ -163,7 +163,7 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 	items := []desktop.MenuItem{
 		{
 			Label:    i18n.T(i18n.TrayOpenClipboard),
-			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenClipboard),
+			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenClipboard.ActiveKey()),
 			OnSelect: s.openClipboardFromMenu,
 		},
 	}
@@ -177,7 +177,7 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 	return append(items,
 		desktop.MenuItem{
 			Label:    i18n.T(i18n.TraySettings),
-			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenPreference),
+			Shortcut: shortcut.NSGoKey(s.shortcuts.OpenPreference.ActiveKey()),
 			OnSelect: func() {
 				if s.navigate != nil {
 					s.navigate(desktopui.PageSettings)
@@ -244,14 +244,18 @@ func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
 func shellHotKeyLabel(bindings settings.Shortcuts, changed string) string {
 	switch changed {
 	case "openClipboard":
-		return bindings.OpenClipboard
+		if key := bindings.OpenClipboard.ActiveKey(); key != "" {
+			return key
+		}
 	case "openPreference":
-		return bindings.OpenPreference
+		if key := bindings.OpenPreference.ActiveKey(); key != "" {
+			return key
+		}
 	}
-	if bindings.OpenClipboard != "" {
-		return bindings.OpenClipboard
+	if key := bindings.OpenClipboard.ActiveKey(); key != "" {
+		return key
 	}
-	return bindings.OpenPreference
+	return bindings.OpenPreference.ActiveKey()
 }
 
 // hotKeyTimeout bounds how long shortcut registration may stay pending before
@@ -324,8 +328,8 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 			handle := desktop.RegisterHotKey(owner, shortcut.NSGoKey(key), actions[id])
 			registered = append(registered, shellHotKey{id: id, key: key, handle: handle})
 		}
-		add("openClipboard", bindings.OpenClipboard)
-		add("openPreference", bindings.OpenPreference)
+		add("openClipboard", bindings.OpenClipboard.ActiveKey())
+		add("openPreference", bindings.OpenPreference.ActiveKey())
 		finished := false
 		var stopEffect func()
 		var stopTimer func() bool

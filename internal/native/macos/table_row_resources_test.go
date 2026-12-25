@@ -47,7 +47,7 @@ func TestHistoryRowReleasesHiddenImage(t *testing.T) {
 			{"note", noteRow, false, false, i18n.T(i18n.NoteDetailPrefix) + "note"},
 			{"original revealed", noteRow, true, true, "image title"},
 		} {
-			fillHistoryRow(cell, step.row, display, step.reveal, false, "", 0, false)
+			fillHistoryRow(cell, step.row, display, step.reveal, false, "")
 			if got := view.Send(sel("image")) != 0; got != step.image {
 				t.Errorf("%s: image present = %t, want %t", step.name, got, step.image)
 			}
@@ -89,7 +89,7 @@ func TestHistoryRowReleasesHiddenFileIcons(t *testing.T) {
 		setFrame(cell, 0, 0, 420, 100)
 		for _, count := range []int{2, 1, 0, 2} {
 			row := presentation.HistoryRow{Kind: "files", Title: "files", Files: files[:count]}
-			fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
+			fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
 			layout := rowLayoutFor(cell)
 			if layout == nil {
 				t.Errorf("%d files: missing row layout", count)

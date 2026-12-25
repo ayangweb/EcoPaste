@@ -35,8 +35,8 @@ func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed str
 		}
 		shortcuts = append(shortcuts, binding)
 	}
-	add("openClipboard", bindings.OpenClipboard, i18n.T(i18n.SettingsOpenClipboard))
-	add("openPreference", bindings.OpenPreference, i18n.T(i18n.SettingsOpenPreference))
+	add("openClipboard", bindings.OpenClipboard.ActiveKey(), i18n.T(i18n.SettingsOpenClipboard))
+	add("openPreference", bindings.OpenPreference.ActiveKey(), i18n.T(i18n.SettingsOpenPreference))
 	if len(shortcuts) == 0 {
 		if done != nil {
 			done(nil)

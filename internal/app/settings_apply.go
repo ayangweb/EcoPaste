@@ -6,18 +6,13 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 // settingsCommands are actions settings controls trigger directly rather
 // than by writing a value into settings.json.
 var settingsCommands = map[string]func(*settingsModel, any) error{
 	presentation.SourceAppModePath: (*settingsModel).applySourceAppMode,
-	"shortcuts.openClipboard": func(m *settingsModel, value any) error {
-		return m.applyShortcut("shortcuts.openClipboard", value)
-	},
-	"shortcuts.openPreference": func(m *settingsModel, value any) error {
-		return m.applyShortcut("shortcuts.openPreference", value)
-	},
 	"backup.export": func(m *settingsModel, _ any) error {
 		if m.exportBackup == nil {
 			return i18n.Error(i18n.ErrorBackupUnavailable)
@@ -134,6 +129,9 @@ func (m *settingsModel) applyCaptureLimit(field string, value any) error {
 }
 
 func (m *settingsModel) Apply(path string, value any) error {
+	if settings.IsShortcutPath(path) {
+		return m.applyShortcut(path, value)
+	}
 	if event, command, ok := presentation.SoundCommand(path); ok {
 		if m.applySound == nil {
 			return clipboardServiceDown()

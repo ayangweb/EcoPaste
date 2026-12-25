@@ -53,10 +53,10 @@ func newHotKeySet(app *core.Scope, store *settings.Store) *hotKeySet {
 func (k *hotKeySet) applyStored() {
 	k.openClipboard, k.openPreference = panelHotKey, "alt+x"
 	if k.store != nil {
-		snapshot := k.store.Snapshot()
-		// An empty setting disables the binding rather than restoring a default.
-		k.openClipboard = strings.ToLower(snapshot.Shortcuts.OpenClipboard)
-		k.openPreference = strings.ToLower(snapshot.Shortcuts.OpenPreference)
+		snapshot := k.store.Snapshot().Shortcuts
+		// A disabled or empty binding disables the hotkey rather than restoring a default.
+		k.openClipboard = strings.ToLower(snapshot.OpenClipboard.ActiveKey())
+		k.openPreference = strings.ToLower(snapshot.OpenPreference.ActiveKey())
 	}
 	if custom := os.Getenv("ECOPASTE_HOTKEY"); custom != "" {
 		k.openClipboard = strings.ToLower(custom)

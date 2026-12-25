@@ -145,6 +145,17 @@ func (s *historyState) activateSelection() {
 	}
 }
 
+// firstVisibleRowIndex returns the list position of the first visible row so
+// numbered paste offsets count from what the panel shows.
+func (s *historyState) firstVisibleRowIndex() int {
+	if s.listRef != nil {
+		if position, ok := s.listRef.ListPosition(); ok && position.Index >= 0 {
+			return position.Index
+		}
+	}
+	return 0
+}
+
 // pasteNth pastes the row at offset from the first visible row, matching the
 // macOS visible-digit shortcuts rather than the first rows of the whole list.
 func (s *historyState) pasteNth(offset int) {

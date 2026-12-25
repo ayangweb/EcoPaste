@@ -46,4 +46,17 @@ func TestHotKeySetHonorsClearedShortcuts(t *testing.T) {
 	if keys.openClipboard != "" || keys.openPreference != "alt+c" {
 		t.Fatalf("after reassigning = %q, %q", keys.openClipboard, keys.openPreference)
 	}
+
+	if _, err := store.Update(map[string]any{
+		"shortcuts": map[string]any{"openPreference": map[string]any{"enabled": false}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	keys.applyStored()
+	if keys.openClipboard != "" || keys.openPreference != "" {
+		t.Fatalf("disabled shortcut still bound = %q, %q", keys.openClipboard, keys.openPreference)
+	}
+	if got := store.Snapshot().Shortcuts.OpenPreference; got.Enabled || got.Keys != "Alt+C" {
+		t.Fatalf("disabled shortcut = %+v, want retained key", got)
+	}
 }

@@ -2,27 +2,47 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
+	"github.com/ebitengine/purego/objc"
+)
 
-// searchModeKeyAction maps a key press to a list action while the search
-// field has focus. It deliberately claims only keys that have no meaning for
-// editing the current query: Up/Down move the selection and Return activates
-// it. Delete removes the selected row only when the query is empty, so it can
-// never steal a backspace the user meant for the search text. Left/Right,
-// Home/End, typing and delete-with-text all stay with the field editor.
 func searchModeKeyAction(key uint16, flags uint64, searchEmpty bool) (string, bool) {
+	return searchModeKeyActionWith(presentation.DefaultPanelShortcuts(), key, flags, searchEmpty)
+}
+
+func searchModeKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, flags uint64, searchEmpty bool) (string, bool) {
 	unmodified := userModifiers(flags) == 0
 	switch {
 	case key == keyUpArrow && unmodified:
+		if !shortcuts.MoveUpEnabled {
+			return "suppress", true
+		}
 		return "previousRow", true
 	case key == keyDownArrow && unmodified:
+		if !shortcuts.MoveDownEnabled {
+			return "suppress", true
+		}
 		return "nextRow", true
-	case (key == keyReturn || key == keyEnter) && unmodified:
+	case panelShortcutMatchesAction(shortcuts, shortcut.Paste, key, flags):
+		// The default paste keeps its Command-Return and Command-V aliases in
+		// the list, but in the search field modified Enter and Command-V stay
+		// with the field editor.
+		if !unmodified && shortcut.Same(shortcuts.Paste, shortcut.DefaultKeys(shortcut.Paste)) {
+			return "", false
+		}
 		return "activate", true
-	case searchEmpty && (key == keyDelete || key == keyForwardDelete):
+	case panelShortcutMatchesAction(shortcuts, shortcut.Delete, key, flags) && (searchEmpty || !isDeletionKey(key)):
 		return "delete", true
+	case panelShortcutMatchesAction(shortcuts, shortcut.Close, key, flags):
+		return "hide", true
 	}
 	return "", false
+}
+
+func isDeletionKey(key uint16) bool {
+	return key == keyDelete || key == keyForwardDelete
 }
 
 // handleSearchKey keeps the list keyboard contract while the search field
@@ -35,7 +55,7 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 	empty := p.searchText() == ""
 	// Space only previews from an empty search so it can never be swallowed
 	// while the user is typing a query that contains spaces.
-	if key == keySpace && userModifiers(flags) == 0 {
+	if panelShortcutMatchesAction(p.shortcuts, shortcut.Preview, key, flags) {
 		if !empty {
 			return false
 		}
@@ -44,7 +64,7 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 		}
 		return true
 	}
-	action, handled := searchModeKeyAction(key, flags, empty)
+	action, handled := searchModeKeyActionWith(p.shortcuts, key, flags, empty)
 	if !handled {
 		return false
 	}
@@ -53,6 +73,7 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 		// Repeats are welcome here: holding an arrow keeps moving the
 		// selection and scrolling the list, matching native list behavior.
 		p.applyNavigation(action)
+	case "suppress":
 	case "activate":
 		if !repeat {
 			p.activateSelection()
@@ -61,6 +82,8 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 		if !repeat {
 			p.deleteCurrentRow()
 		}
+	case "hide":
+		p.cx.Emit("hide", nil)
 	}
 	return true
 }

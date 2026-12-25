@@ -2,7 +2,24 @@
 
 package macos
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+)
+
+func TestSearchModeSuppressesDisabledArrowNavigation(t *testing.T) {
+	shortcuts := presentation.DefaultPanelShortcuts()
+	shortcuts.MoveUpEnabled = false
+	shortcuts.MoveDownEnabled = false
+	nav := functionModifier | numericPadModifier
+	for _, key := range []uint16{keyUpArrow, keyDownArrow} {
+		action, handled := searchModeKeyActionWith(shortcuts, key, nav, true)
+		if action != "suppress" || !handled {
+			t.Errorf("disabled arrow %d = %q, %v; want suppress, true", key, action, handled)
+		}
+	}
+}
 
 func TestSearchModeKeyAction(t *testing.T) {
 	nav := functionModifier | numericPadModifier

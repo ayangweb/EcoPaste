@@ -207,12 +207,18 @@ func TestShellRebindsAndSuspendsHotKeys(t *testing.T) {
 	app.HotKey("alt+c")
 	expectToggle(true)
 
-	desktopShell.updateShortcuts(settings.Shortcuts{OpenClipboard: "Control+Alt+K", OpenPreference: "Alt+X"})
+	desktopShell.updateShortcuts(settings.Shortcuts{
+		OpenClipboard:  settings.ShortcutBinding{Enabled: true, Keys: "Control+Alt+K"},
+		OpenPreference: settings.ShortcutBinding{Enabled: true, Keys: "Alt+X"},
+	})
 	app.HotKey("ctrl+alt+k")
 	expectToggle(true)
 
 	desktopShell.setShortcutsSuspended(true)
-	desktopShell.updateShortcuts(settings.Shortcuts{OpenClipboard: "Control+Alt+J", OpenPreference: "Alt+X"})
+	desktopShell.updateShortcuts(settings.Shortcuts{
+		OpenClipboard:  settings.ShortcutBinding{Enabled: true, Keys: "Control+Alt+J"},
+		OpenPreference: settings.ShortcutBinding{Enabled: true, Keys: "Alt+X"},
+	})
 	desktopShell.setShortcutsSuspended(false)
 	app.HotKey("ctrl+alt+j")
 	expectToggle(true)
@@ -294,10 +300,10 @@ func TestDesktopSettingsRejectsTakenShortcutAndRestoresBinding(t *testing.T) {
 	if err == nil || err.Error() != i18n.Tf(i18n.ShortcutOccupied, "Control+Alt+K") {
 		t.Fatalf("apply error = %v, want occupied message", err)
 	}
-	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+	if got := store.Snapshot().Shortcuts.OpenClipboard.Keys; got != "Alt+C" {
 		t.Fatalf("stored shortcut = %q, want Alt+C", got)
 	}
-	if got := desktopShell.shortcuts.OpenClipboard; got != "Alt+C" {
+	if got := desktopShell.shortcuts.OpenClipboard.Keys; got != "Alt+C" {
 		t.Fatalf("shell shortcut = %q, want Alt+C", got)
 	}
 	app.HotKey("alt+c")
@@ -310,10 +316,10 @@ func TestDesktopSettingsRejectsUnsupportedShortcutAndRestoresBinding(t *testing.
 	if err == nil || err.Error() != i18n.Tf(i18n.ShortcutRegister, "Control+Alt+K") {
 		t.Fatalf("apply error = %v, want register message", err)
 	}
-	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+	if got := store.Snapshot().Shortcuts.OpenClipboard.Keys; got != "Alt+C" {
 		t.Fatalf("stored shortcut = %q, want Alt+C", got)
 	}
-	if got := desktopShell.shortcuts.OpenClipboard; got != "Alt+C" {
+	if got := desktopShell.shortcuts.OpenClipboard.Keys; got != "Alt+C" {
 		t.Fatalf("shell shortcut = %q, want Alt+C", got)
 	}
 	app.HotKey("alt+c")
@@ -325,10 +331,10 @@ func TestDesktopSettingsIgnoresUnchangedShortcutConflict(t *testing.T) {
 	if err := applyDesktopSetting(t, app, config, "shortcuts.openClipboard", "Control+Alt+K"); err != nil {
 		t.Fatalf("changed shortcut was rejected by the other binding: %v", err)
 	}
-	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Control+Alt+K" {
+	if got := store.Snapshot().Shortcuts.OpenClipboard.Keys; got != "Control+Alt+K" {
 		t.Fatalf("stored shortcut = %q, want Control+Alt+K", got)
 	}
-	if got := desktopShell.shortcuts.OpenClipboard; got != "Control+Alt+K" {
+	if got := desktopShell.shortcuts.OpenClipboard.Keys; got != "Control+Alt+K" {
 		t.Fatalf("shell shortcut = %q, want Control+Alt+K", got)
 	}
 	app.HotKey("ctrl+alt+k")
@@ -346,7 +352,7 @@ func TestDesktopSettingsValidatesShortcutWhileRecorderPaused(t *testing.T) {
 	if err == nil || err.Error() != i18n.Tf(i18n.ShortcutOccupied, "Control+Alt+K") {
 		t.Fatalf("apply error = %v, want occupied message", err)
 	}
-	if got := store.Snapshot().Shortcuts.OpenClipboard; got != "Alt+C" {
+	if got := store.Snapshot().Shortcuts.OpenClipboard.Keys; got != "Alt+C" {
 		t.Fatalf("stored shortcut = %q, want Alt+C", got)
 	}
 	if !desktopShell.hotkeysSuspended || desktopShell.hotkeyOwner != nil {

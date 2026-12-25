@@ -86,11 +86,11 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 }
 
 // searchChange keeps Space as the preview toggle while an empty search field
-// has focus, as the macOS search field does, and never swallows a space typed
-// inside a query.
+// has focus and preview is enabled, as the macOS search field does, and never
+// swallows a space typed inside a query.
 func searchChange(state *panelState) func(string) {
 	return func(value string) {
-		if value == " " && state.query.Get() == "" {
+		if value == " " && state.query.Get() == "" && state.shortcuts.Get().PreviewEnabled {
 			if !state.shortcutBlocked() {
 				state.togglePreview()
 			}
@@ -120,8 +120,12 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 				Placeholder: i18n.T(i18n.PanelSearchPlaceholder),
 				TestID:      "history-search",
 				AutoFocus:   true,
-				Ref:         state.searchRef,
-				OnSubmit:    func(string) { state.activateSelection() },
+				// Submitting keeps the field focused like the macOS search
+				// field, so Return with paste disabled or customized leaves the
+				// query ready to keep editing instead of dropping focus.
+				SubmitBehavior: core.SubmitBehaviorSubmit,
+				Ref:            state.searchRef,
+				OnSubmit:       submitSearch(state),
 				Style: core.Style{
 					Height:      core.Pt(26),
 					Padding:     core.Edges{Left: 0, Right: 0},
@@ -198,14 +202,12 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	tools = append(tools, toolbarSlot("filter", filterMenu))
 	if state.model.OpenSettings != nil {
 		tools = append(tools, toolbarSlot("settings", panelIconButton(cx, iconButtonSpec{
-			icon:     iconSettings,
-			label:    func() string { return i18n.T(i18n.SettingsWindowTitle) },
-			tooltip:  func() string { return i18n.T(i18n.SettingsWindowTitle) },
-			testID:   "history-open-settings",
-			size:     panelHeaderIconSize,
-			keyHint:  keyHintSettings,
-			hintHeld: state.keyHintHeld,
-			onPress:  state.model.OpenSettings,
+			icon:    iconSettings,
+			label:   func() string { return i18n.T(i18n.SettingsWindowTitle) },
+			tooltip: func() string { return i18n.T(i18n.SettingsWindowTitle) },
+			testID:  "history-open-settings",
+			size:    panelHeaderIconSize,
+			onPress: state.model.OpenSettings,
 		})))
 	}
 	if !state.model.ReadOnly {
@@ -221,8 +223,6 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 			selected: func() bool { return state.pinned.Get() },
 			testID:   "history-pin-window",
 			size:     panelHeaderIconSize,
-			keyHint:  keyHintPin,
-			hintHeld: state.keyHintHeld,
 			onPress:  func() { state.pinned.Set(!state.pinned.Get()) },
 		})))
 	}

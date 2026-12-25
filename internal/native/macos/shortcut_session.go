@@ -32,7 +32,7 @@ func shortcutKeyGlyph(name string) string {
 	case "tab":
 		return "⇥"
 	case "space":
-		return "Space"
+		return "␣"
 	case "backspace":
 		return "⌫"
 	case "delete":
@@ -48,9 +48,9 @@ func shortcutKeyGlyph(name string) string {
 	case "arrowright", "right":
 		return "→"
 	case "home":
-		return "↖"
+		return "Home"
 	case "end":
-		return "↘"
+		return "End"
 	case "pageup":
 		return "⇞"
 	case "pagedown":
@@ -125,3 +125,6 @@ func (r *shortcutRecording) press(name string)             { r.Press(name) }
 func (r *shortcutRecording) holdsKey(name string) bool     { return r.HoldsKey(name) }
 func (r *shortcutRecording) release(name string)           { r.Release(name) }
 func (r *shortcutRecording) complete() string              { return r.Complete() }
+func (r *shortcutRecording) completeFor(scope shortcut.Scope) string {
+	return r.CompleteFor(scope)
+}

@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -38,11 +40,43 @@ func (s *panelState) toggleWindowPinned() {
 	s.pinned.Set(!s.pinned.Get())
 }
 
+// shortcutPrimaryModifier returns the primary shortcut modifier for the
+// scope's keyboard platform, which shared tests may simulate as Windows on a
+// non-Windows host.
+func shortcutPrimaryModifier(cx *core.Scope) string {
+	if cx != nil && cx.Env().AppleKeys() {
+		return "Command"
+	}
+	return "Control"
+}
+
+// reservedShortcutKeys expands a stored shortcut value into every NSGo key
+// reserved by that action, including the built-in default aliases.
+func reservedShortcutKeys(cx *core.Scope, action shortcut.Action, values ...string) []string {
+	value := ""
+	if len(values) > 0 {
+		value = values[0]
+	}
+	if value == "" {
+		value = shortcut.DefaultKeys(action)
+	}
+	reserved := shortcut.ReservedKeysFor(action, value, shortcutPrimaryModifier(cx))
+	keys := make([]string, 0, len(reserved))
+	for _, key := range reserved {
+		if normalized := shortcut.NSGoKey(key); normalized != "" {
+			keys = append(keys, normalized)
+		}
+	}
+	return keys
+}
+
+// bindPanelShortcuts installs the fixed panel navigation keys, the Escape
+// overlay handling, and the configurable window shortcut set.
 func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	always := core.KeyOptions{When: core.KeyAlways}
+	state.keyScope = cx
 
-	cx.OnKeyWith("mod+k", always, state.toggleShortcutHelp)
-	cx.OnKeyWith("escape", always, func() {
+	escape := func() {
 		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() || state.groupDeleteOpen.Get() {
 			return
 		}
@@ -56,100 +90,19 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 		case state.previewOpen.Get():
 			state.closePreview()
 		default:
+			if !state.shortcuts.Get().CloseEnabled {
+				return
+			}
 			if state.model.OnHide != nil {
 				state.model.OnHide()
 			}
 		}
-	})
-	cx.OnKeyWith("mod+f", always, func() {
-		if state.shortcutBlocked() {
-			return
-		}
-		state.dismissPreview()
-		if state.searchRef != nil {
-			state.searchRef.Focus()
-		}
-	})
-	cx.OnKeyWith("mod+p", always, func() {
-		if state.shortcutBlocked() {
-			return
-		}
-		state.dismissPreview()
-		state.toggleWindowPinned()
-	})
-	cx.OnKeyWith("mod+d", always, func() {
-		if state.shortcutBlocked() || state.model.ReadOnly {
-			return
-		}
-		state.dismissPreview()
-		state.toggle(true)
-	})
-	cx.OnKeyWith("mod+t", always, func() {
-		if state.shortcutBlocked() || state.model.ReadOnly {
-			return
-		}
-		state.dismissPreview()
-		state.toggle(false)
-	})
-	cx.OnKeyWith("mod+m", always, func() {
-		if state.shortcutBlocked() || state.model.ReadOnly {
-			return
-		}
-		state.dismissPreview()
-		state.openNoteEditor()
-	})
-	cx.OnKeyWith("mod+o", always, func() {
-		if state.shortcutBlocked() || state.model.ReadOnly || state.model.History == nil {
-			return
-		}
-		row, ok := state.selectedRow()
-		if !ok {
-			return
-		}
-		switch {
-		case row.Kind == "files" || row.SubKind == "path":
-			state.dismissPreview()
-			state.revealItem(row.ID)
-		case row.Kind == "text" && (row.SubKind == "url" || row.SubKind == "email"):
-			state.dismissPreview()
-			state.openItem(row.ID)
-		}
-	})
-	cx.OnKeyWith("mod+n", always, func() {
-		if state.shortcutBlocked() || state.model.ReadOnly || state.model.History == nil {
-			return
-		}
-		state.dismissPreview()
-		state.openCreateGroup()
-	})
-	cx.OnKeyWith("mod+c", core.KeyOptions{}, func() {
-		if state.shortcutBlocked() {
-			return
-		}
-		if state.copyPreviewSelection() {
-			return
-		}
-		state.dismissPreview()
-		state.copyItem(false)
-	})
-	cx.OnKeyWith("mod+alt+c", core.KeyOptions{}, func() {
-		if state.shortcutBlocked() {
-			return
-		}
-		state.dismissPreview()
-		plain := false
-		if row, ok := state.selectedRow(); ok && row.Kind == "text" {
-			plain = true
-		}
-		state.copyItem(plain)
-	})
-	cx.OnKeyWith("mod+v", core.KeyOptions{}, func() {
-		if state.shortcutBlocked() || state.model.ReadOnly {
-			return
-		}
-		state.dismissPreview()
-		state.pasteItem()
-	})
+	}
+	cx.OnKeyWith("escape", always, escape)
+	// A focused view with a tooltip binds Escape itself to hide the tooltip
+	// (core.mountTooltip); like the macOS key monitor the panel handles Escape
+	// first, so it hides the preview or panel instead of only the tooltip.
+	cx.OnKeyWith("escape", core.KeyOptions{When: core.KeyAlways, FocusWithin: state.rootRef}, escape)
 
 	// While the search field owns the keyboard, Up/Down move through the
 	// results the way the macOS panel's field forwards them, and Enter
@@ -157,92 +110,253 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	inSearch := core.KeyOptions{
 		When: core.KeyAlways, Repeat: true, FocusWithin: state.searchRef,
 	}
-	cx.OnKeyWith("up", inSearch, func() {
-		if !state.shortcutBlocked() {
-			state.moveSelection(-1)
-		}
-	})
-	cx.OnKeyWith("down", inSearch, func() {
-		if !state.shortcutBlocked() {
-			state.moveSelection(1)
-		}
-	})
-	// After a row click drops the search field's focus the panel keeps the
-	// macOS table keys without needing a focused control.
-	cx.OnKeyWith("up", core.KeyOptions{Repeat: true}, func() {
-		if !state.shortcutBlocked() {
-			state.moveSelection(-1)
-		}
-	})
-	cx.OnKeyWith("down", core.KeyOptions{Repeat: true}, func() {
-		if !state.shortcutBlocked() {
-			state.moveSelection(1)
-		}
-	})
-	navigation := core.KeyOptions{Repeat: true}
-	cx.OnKeyWith("home", navigation, func() {
-		if !state.shortcutBlocked() {
-			state.jumpSelection(false)
-		}
-	})
-	cx.OnKeyWith("end", navigation, func() {
-		if !state.shortcutBlocked() {
-			state.jumpSelection(true)
-		}
-	})
-	cx.OnKeyWith("mod+up", navigation, func() {
-		if !state.shortcutBlocked() {
-			state.jumpSelection(false)
-		}
-	})
-	cx.OnKeyWith("mod+down", navigation, func() {
-		if !state.shortcutBlocked() {
-			state.jumpSelection(true)
-		}
-	})
-	cx.OnKeyWith("pageup", navigation, func() {
-		if !state.shortcutBlocked() {
-			state.pageSelection(-1)
-		}
-	})
-	cx.OnKeyWith("pagedown", navigation, func() {
-		if !state.shortcutBlocked() {
-			state.pageSelection(1)
-		}
-	})
-
-	preview := func() {
-		if !state.shortcutBlocked() {
-			state.togglePreview()
-		}
-	}
-	cx.OnKey("space", preview)
-	cx.OnKeyWith("space", core.KeyOptions{When: core.KeyAlways, FocusWithin: state.listAreaRef}, preview)
-	cx.OnKey("enter", func() {
-		if state.shortcutBlocked() || state.model.ReadOnly {
-			return
-		}
-		state.dismissPreview()
-		state.pasteItem()
-	})
-	cx.OnKeyWith("delete", core.KeyOptions{}, state.deleteSelectedItem)
-	cx.OnKeyWith("backspace", core.KeyOptions{}, state.deleteSelectedItem)
-	state.keyScope = cx
-	state.syncSearchDeleteShortcuts()
-
-	for _, digit := range []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"} {
-		digit := digit
-		cx.OnKeyWith("mod+"+digit, always, func() {
-			if state.shortcutBlocked() || state.model.ReadOnly {
+	navigate := func(enabled func(presentation.PanelShortcuts) bool, run func()) func() {
+		return func() {
+			if !enabled(state.shortcuts.Get()) || state.shortcutBlocked() {
 				return
 			}
-			index := int(digit[0] - '1')
-			if digit == "0" {
-				index = 9
+			run()
+		}
+	}
+	moveUp := navigate(func(s presentation.PanelShortcuts) bool { return s.MoveUpEnabled }, func() {
+		state.moveSelection(-1)
+	})
+	moveDown := navigate(func(s presentation.PanelShortcuts) bool { return s.MoveDownEnabled }, func() {
+		state.moveSelection(1)
+	})
+	jumpFirst := navigate(func(s presentation.PanelShortcuts) bool { return s.JumpFirstEnabled }, func() {
+		state.jumpSelection(false)
+	})
+	jumpLast := navigate(func(s presentation.PanelShortcuts) bool { return s.JumpLastEnabled }, func() {
+		state.jumpSelection(true)
+	})
+	pageUp := navigate(func(s presentation.PanelShortcuts) bool { return s.PageUpEnabled }, func() {
+		state.pageSelection(-1)
+	})
+	pageDown := navigate(func(s presentation.PanelShortcuts) bool { return s.PageDownEnabled }, func() {
+		state.pageSelection(1)
+	})
+	cx.OnKeyWith("up", inSearch, moveUp)
+	cx.OnKeyWith("down", inSearch, moveDown)
+	// The macOS panel's key monitor claims panel keys before any focused
+	// control sees them, whether the search field, a list row or a toolbar
+	// button has focus. KeyNotEditing takes the keys from any focused control
+	// except a text field, so a button that gained focus with Tab cannot turn
+	// Enter or Space into its own press; a focused text field still keeps the
+	// Home/End keys that macOS leaves to its field editor.
+	notEditing := core.KeyOptions{When: core.KeyNotEditing, Repeat: true}
+	cx.OnKeyWith("up", notEditing, moveUp)
+	cx.OnKeyWith("down", notEditing, moveDown)
+	cx.OnKeyWith("home", notEditing, jumpFirst)
+	cx.OnKeyWith("end", notEditing, jumpLast)
+	// macOS keeps Page Up/Down and Command-Up/Down navigating the list while
+	// the query is being typed, so these stay active over the search field.
+	alwaysRepeat := core.KeyOptions{When: core.KeyAlways, Repeat: true}
+	cx.OnKeyWith("mod+up", alwaysRepeat, jumpFirst)
+	cx.OnKeyWith("mod+down", alwaysRepeat, jumpLast)
+	cx.OnKeyWith("pageup", alwaysRepeat, pageUp)
+	cx.OnKeyWith("pagedown", alwaysRepeat, pageDown)
+
+	state.rebindShortcuts()
+}
+
+// rebindShortcuts removes the previous window action bindings and installs
+// them for the current shortcut configuration.
+func (s *panelState) rebindShortcuts() {
+	if s.keyScope == nil {
+		return
+	}
+	for _, remove := range s.shortcutRemovers {
+		remove()
+	}
+	s.shortcutRemovers = nil
+	s.bindWindowShortcuts(s.keyScope)
+	s.syncSearchDeleteShortcuts()
+}
+
+func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
+	shortcuts := s.shortcuts.Get()
+	always := core.KeyOptions{When: core.KeyAlways}
+	notEditing := core.KeyOptions{When: core.KeyNotEditing}
+	inSearch := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
+	bind := func(key string, options core.KeyOptions, fn func()) {
+		if key == "" {
+			return
+		}
+		s.shortcutRemovers = append(s.shortcutRemovers, cx.OnKeySequenceWith([]string{key}, options, fn))
+	}
+	bindAction := func(action shortcut.Action, enabled bool, value string, options core.KeyOptions, fn func()) {
+		if !enabled {
+			return
+		}
+		for _, key := range reservedShortcutKeys(cx, action, value) {
+			bind(key, options, fn)
+		}
+	}
+	// windowAction mirrors the macOS panel's key monitor for shortcuts that
+	// run over the list and toolbar: the action takes its key from any focused
+	// control that is not editing text, so a focused toolbar button cannot
+	// keep Enter, Space or an arrow for itself, and while the search field is
+	// editing only keys the field editor does not own still reach the action.
+	windowAction := func(action shortcut.Action, enabled bool, value string, fn func()) {
+		if !enabled {
+			return
+		}
+		for _, key := range reservedShortcutKeys(cx, action, value) {
+			bind(key, notEditing, fn)
+			if !searchEditingKey(key) {
+				bind(key, inSearch, fn)
 			}
-			state.dismissPreview()
-			state.pasteNth(index)
-		})
+		}
+	}
+
+	// The macOS monitor handles these before it checks whether the search
+	// field is editing, so they stay active while a query is typed.
+	bindAction(shortcut.ShortcutHelp, shortcuts.ShortcutHelpEnabled, shortcuts.ShortcutHelp, always, func() {
+		s.toggleShortcutHelp()
+	})
+	windowAction(shortcut.Search, shortcuts.SearchEnabled, shortcuts.Search, func() {
+		if s.shortcutBlocked() {
+			return
+		}
+		s.dismissPreview()
+		if s.searchRef != nil {
+			s.searchRef.Focus()
+		}
+	})
+	windowAction(shortcut.PinWindow, shortcuts.PinWindowEnabled, shortcuts.PinWindow, func() {
+		if s.shortcutBlocked() {
+			return
+		}
+		s.dismissPreview()
+		s.toggleWindowPinned()
+	})
+	windowAction(shortcut.Favorite, shortcuts.FavoriteEnabled, shortcuts.Favorite, func() {
+		if s.shortcutBlocked() || s.model.ReadOnly {
+			return
+		}
+		s.dismissPreview()
+		s.toggle(true)
+	})
+	windowAction(shortcut.Pin, shortcuts.PinEnabled, shortcuts.Pin, func() {
+		if s.shortcutBlocked() || s.model.ReadOnly {
+			return
+		}
+		s.dismissPreview()
+		s.toggle(false)
+	})
+	windowAction(shortcut.Note, shortcuts.NoteEnabled, shortcuts.Note, func() {
+		if s.shortcutBlocked() || s.model.ReadOnly {
+			return
+		}
+		s.dismissPreview()
+		s.openNoteEditor()
+	})
+	windowAction(shortcut.Open, shortcuts.OpenEnabled, shortcuts.Open, func() {
+		if s.shortcutBlocked() || s.model.ReadOnly || s.model.History == nil {
+			return
+		}
+		row, ok := s.selectedRow()
+		if !ok {
+			return
+		}
+		switch {
+		case row.Kind == "files" || row.SubKind == "path":
+			s.dismissPreview()
+			s.revealItem(row.ID)
+		case row.Kind == "text" && (row.SubKind == "url" || row.SubKind == "email"):
+			s.dismissPreview()
+			s.openItem(row.ID)
+		}
+	})
+	windowAction(shortcut.NewGroup, shortcuts.NewGroupEnabled, shortcuts.NewGroup, func() {
+		if s.shortcutBlocked() || s.model.ReadOnly || s.model.History == nil {
+			return
+		}
+		s.dismissPreview()
+		s.openCreateGroup()
+	})
+
+	windowAction(shortcut.Copy, shortcuts.CopyEnabled, shortcuts.Copy, func() {
+		if s.shortcutBlocked() {
+			return
+		}
+		if s.copyPreviewSelection() {
+			return
+		}
+		s.dismissPreview()
+		s.copyItem(false)
+	})
+	windowAction(shortcut.CopyPlain, shortcuts.CopyPlainEnabled, shortcuts.CopyPlain, func() {
+		if s.shortcutBlocked() {
+			return
+		}
+		s.dismissPreview()
+		plain := false
+		if row, ok := s.selectedRow(); ok && row.Kind == "text" {
+			plain = true
+		}
+		s.copyItem(plain)
+	})
+
+	paste := func() {
+		if s.shortcutBlocked() || s.model.ReadOnly {
+			return
+		}
+		s.dismissPreview()
+		s.pasteItem()
+	}
+	if shortcuts.PasteEnabled {
+		defaultPaste := shortcut.Same(shortcuts.Paste, shortcut.DefaultKeys(shortcut.Paste))
+		for _, key := range reservedShortcutKeys(cx, shortcut.Paste, shortcuts.Paste) {
+			bind(key, notEditing, paste)
+			if !defaultPaste {
+				// The macOS search-mode handler activates on a customized paste
+				// key while the query is being edited; only the default binding
+				// leaves Control+V and modified Return to the field.
+				bind(key, inSearch, paste)
+			}
+		}
+	}
+	bindAction(shortcut.Delete, shortcuts.DeleteEnabled, shortcuts.Delete, notEditing, s.deleteSelectedItem)
+
+	preview := func() {
+		if !s.shortcutBlocked() {
+			s.togglePreview()
+		}
+	}
+	if shortcuts.PreviewEnabled {
+		// Space arrives as typed text while the search field edits an empty
+		// query and toggles the preview through searchChange; everywhere else
+		// the panel claims it before any focused control can press itself.
+		bind("space", notEditing, preview)
+		bind("space", core.KeyOptions{When: core.KeyAlways, FocusWithin: s.listAreaRef}, preview)
+	}
+
+	if shortcuts.PasteNthEnabled {
+		keys := reservedShortcutKeys(cx, shortcut.PasteNth)
+		for index := range keys {
+			index := index
+			bind(keys[index], always, func() {
+				if s.shortcutBlocked() || s.model.ReadOnly {
+					return
+				}
+				s.dismissPreview()
+				s.pasteNth(index)
+			})
+		}
+	}
+}
+
+// submitSearch runs when the search field receives Enter. Plain Enter only
+// pastes while the Paste shortcut is enabled with its default Enter key.
+func submitSearch(state *panelState) func(string) {
+	return func(string) {
+		shortcuts := state.shortcuts.Get()
+		if !shortcuts.PasteEnabled || !shortcut.Same(shortcuts.Paste, shortcut.DefaultKeys(shortcut.Paste)) {
+			return
+		}
+		state.activateSelection()
 	}
 }
 
@@ -272,48 +386,75 @@ func (s *panelState) pageSelection(direction int) {
 	s.moveSelection(direction * page)
 }
 
-func shortcutHelpLabel(cx *core.Scope) string {
-	return i18n.T(i18n.PanelShortcutsTitle) + " (" + cx.KeyLabel("mod+k") + ")"
-}
-
-func shortcutHelpItems(cx *core.Scope) []shortcutHelpItem {
-	return []shortcutHelpItem{
-		{i18n.T(i18n.MenuPaste), cx.KeyLabel("enter")},
-		{i18n.T(i18n.PanelShortcutPasteNth), numberRangeLabel(cx)},
-		{i18n.T(i18n.PanelShortcutPreview), cx.KeyLabel("space")},
-		{i18n.T(i18n.MenuCopy), cx.KeyLabel("mod+c")},
-		{i18n.T(i18n.PanelShortcutOpen), cx.KeyLabel("mod+o")},
-		{i18n.T(i18n.PanelShortcutFavorite), cx.KeyLabel("mod+d")},
-		{i18n.T(i18n.MenuPin), cx.KeyLabel("mod+t")},
-		{i18n.T(i18n.PanelShortcutNote), cx.KeyLabel("mod+m")},
-		{i18n.T(i18n.CommonDelete), cx.KeyLabel("delete")},
-		{i18n.T(i18n.PanelShortcutNavigate), cx.KeyLabel("up") + " " + cx.KeyLabel("down")},
-		{i18n.T(i18n.PanelShortcutSearch), cx.KeyLabel("mod+f")},
-		{i18n.T(i18n.PanelPinWindow), cx.KeyLabel("mod+p")},
-		{i18n.T(i18n.PanelNewGroup), cx.KeyLabel("mod+n")},
-		{i18n.T(i18n.PanelShortcutClose), cx.KeyLabel("escape")},
+func shortcutKeyLabel(cx *core.Scope, action shortcut.Action, keys string) string {
+	if action == shortcut.PasteNth {
+		return numberRangeLabel(cx)
 	}
+	return cx.KeyLabel(shortcut.NSGoKey(keys))
 }
 
-func numberRangeLabel(cx *core.Scope) string {
-	first := cx.KeyLabel("mod+1")
-	prefix := strings.TrimSuffix(first, "1")
-	if prefix == first {
-		return first + "–" + cx.KeyLabel("mod+0")
+func shortcutHelpLabel(cx *core.Scope, shortcuts presentation.PanelShortcuts) string {
+	title := i18n.T(i18n.PanelShortcutsTitle)
+	if !shortcuts.ShortcutHelpEnabled || shortcuts.ShortcutHelp == "" {
+		return title
 	}
-	return prefix + "1–0"
+	return title + " (" + shortcutKeyLabel(cx, shortcut.ShortcutHelp, shortcuts.ShortcutHelp) + ")"
 }
 
-// panelShortcutHelp is the footer keyboard button and the cheat sheet it
-// opens, mirroring the macOS panel's shortcut popover.
-func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
+func shortcutHelpItems(cx *core.Scope, shortcuts presentation.PanelShortcuts) []shortcutHelpItem {
+	items := make([]shortcutHelpItem, 0, 22)
+	add := func(enabled bool, label string, action shortcut.Action, keys string) {
+		if !enabled || keys == "" {
+			return
+		}
+		items = append(items, shortcutHelpItem{label: label, keys: shortcutKeyLabel(cx, action, keys)})
+	}
+	addFixed := func(enabled bool, label i18n.Key, action shortcut.Action) {
+		add(enabled, i18n.T(label), action, shortcut.DefaultKeys(action))
+	}
+	add(shortcuts.PasteEnabled, i18n.T(i18n.MenuPaste), shortcut.Paste, shortcuts.Paste)
+	if shortcuts.PasteNthEnabled {
+		items = append(items, shortcutHelpItem{label: i18n.T(i18n.PanelShortcutPasteNth), keys: numberRangeLabel(cx)})
+	}
+	if shortcuts.PreviewEnabled {
+		items = append(items, shortcutHelpItem{label: i18n.T(i18n.PanelShortcutPreview), keys: cx.KeyLabel("space")})
+	}
+	add(shortcuts.CopyEnabled, i18n.T(i18n.MenuCopy), shortcut.Copy, shortcuts.Copy)
+	add(shortcuts.CopyPlainEnabled, i18n.T(i18n.SettingsShortcutCopyPlain), shortcut.CopyPlain, shortcuts.CopyPlain)
+	add(shortcuts.OpenEnabled, i18n.T(i18n.PanelShortcutOpen), shortcut.Open, shortcuts.Open)
+	add(shortcuts.FavoriteEnabled, i18n.T(i18n.PanelShortcutFavorite), shortcut.Favorite, shortcuts.Favorite)
+	add(shortcuts.PinEnabled, i18n.T(i18n.MenuPin), shortcut.Pin, shortcuts.Pin)
+	add(shortcuts.NoteEnabled, i18n.T(i18n.PanelShortcutNote), shortcut.Note, shortcuts.Note)
+	add(shortcuts.DeleteEnabled, i18n.T(i18n.CommonDelete), shortcut.Delete, shortcuts.Delete)
+	addFixed(shortcuts.MoveUpEnabled, i18n.SettingsShortcutMoveUp, shortcut.MoveUp)
+	addFixed(shortcuts.MoveDownEnabled, i18n.SettingsShortcutMoveDown, shortcut.MoveDown)
+	addFixed(shortcuts.JumpFirstEnabled, i18n.SettingsShortcutJumpFirst, shortcut.JumpFirst)
+	addFixed(shortcuts.JumpLastEnabled, i18n.SettingsShortcutJumpLast, shortcut.JumpLast)
+	addFixed(shortcuts.PageUpEnabled, i18n.SettingsShortcutPageUp, shortcut.PageUp)
+	addFixed(shortcuts.PageDownEnabled, i18n.SettingsShortcutPageDown, shortcut.PageDown)
+	add(shortcuts.SearchEnabled, i18n.T(i18n.PanelShortcutSearch), shortcut.Search, shortcuts.Search)
+	add(shortcuts.PinWindowEnabled, i18n.T(i18n.PanelPinWindow), shortcut.PinWindow, shortcuts.PinWindow)
+	add(shortcuts.NewGroupEnabled, i18n.T(i18n.PanelNewGroup), shortcut.NewGroup, shortcuts.NewGroup)
+	add(shortcuts.ShortcutHelpEnabled, i18n.T(i18n.PanelShortcutHelp), shortcut.ShortcutHelp, shortcuts.ShortcutHelp)
+	if shortcuts.CloseEnabled {
+		items = append(items, shortcutHelpItem{
+			label: i18n.T(i18n.PanelShortcutClose),
+			keys:  cx.KeyLabel(shortcut.NSGoKey(shortcut.DefaultKeys(shortcut.Close))),
+		})
+	}
+	return items
+}
+
+func shortcutHelpRows(cx *core.Scope, shortcuts presentation.PanelShortcuts) []core.Node {
 	colors := ui.ColorsOf(cx)
-	items := shortcutHelpItems(cx)
+	items := shortcutHelpItems(cx, shortcuts)
 	rows := make([]core.Node, 0, len(items)+1)
 	rows = append(rows, core.Text{
-		ContentFunc: func() string { return i18n.T(i18n.PanelShortcutsTitle) },
-		Style:       core.Style{FontSize: 13, FontWeight: ui.Semibold, Margin: core.Edges{Bottom: 4}},
-		StyleFunc:   func() core.Style { return core.Style{Color: colors.Text()} },
+		Content: func() string { return i18n.T(i18n.PanelShortcutsTitle) }(),
+		Style:   core.Style{FontSize: 13, FontWeight: ui.Semibold, Margin: core.Edges{Bottom: 4}},
+		StyleFunc: func() core.Style {
+			return core.Style{Color: colors.Text()}
+		},
 	})
 	for _, item := range items {
 		item := item
@@ -338,12 +479,26 @@ func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 			},
 		})
 	}
+	return rows
+}
+
+func numberRangeLabel(cx *core.Scope) string {
+	first := cx.KeyLabel("mod+1")
+	prefix := strings.TrimSuffix(first, "1")
+	if prefix == first {
+		return first + "–" + cx.KeyLabel("mod+0")
+	}
+	return prefix + "1–0"
+}
+
+// panelShortcutHelp is the footer keyboard button and the cheat sheet it
+// opens, mirroring the macOS panel's shortcut popover while reflecting the
+// configured and enabled window shortcuts.
+func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 	trigger := panelMenuFace(cx, iconButtonSpec{
 		icon:     iconKeyboard,
 		selected: func() bool { return state.shortcutHelpOpen.Get() },
 		testID:   "history-shortcuts-icon",
-		keyHint:  keyHintShortcuts,
-		hintHeld: state.keyHintHeld,
 		size:     26,
 	})
 	return base.Popover{
@@ -354,7 +509,7 @@ func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 		Offset:       8,
 		Margin:       8,
 		Trigger:      trigger,
-		LabelFunc:    func() string { return shortcutHelpLabel(cx) },
+		LabelFunc:    func() string { return shortcutHelpLabel(cx, state.shortcuts.Get()) },
 		TestID:       "history-shortcuts",
 		PopupStyleFunc: func() core.Style {
 			return ui.FinOf(cx).Menu().Over(core.Style{
@@ -366,6 +521,14 @@ func panelShortcutHelp(cx *core.Scope, state *panelState) core.Node {
 				Color:        ui.ColorsOf(cx).Text(),
 			})
 		},
-		Children: rows,
+		Children: []core.Node{
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				shortcuts := state.shortcuts.Get()
+				return core.View{
+					Style:    core.Style{Direction: core.Column},
+					Children: shortcutHelpRows(cx, shortcuts),
+				}
+			}),
+		},
 	}
 }

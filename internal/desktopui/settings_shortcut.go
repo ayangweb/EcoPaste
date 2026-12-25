@@ -5,71 +5,158 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
 const (
-	shortcutOpenClipboardPath  = "shortcuts.openClipboard"
-	shortcutOpenPreferencePath = "shortcuts.openPreference"
-	shortcutRecorderWidth      = 128
-	shortcutRecorderHeight     = 28
+	shortcutRecorderWidth  = 128
+	shortcutRecorderHeight = 28
 )
 
 type shortcutsSuspendable interface {
 	SetShortcutsSuspended(bool)
 }
 
-func shortcutSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool) core.Node {
-	rule := settingsHelp{key: i18n.SettingsShortcutRuleWindows}
-	clipboardHelp := rule
-	clipboardHelp.id = "settings-info-shortcut-clipboard"
-	preferenceHelp := rule
-	preferenceHelp.id = "settings-info-shortcut-preference"
-	return settingsSection(cx, output, i18n.T(i18n.SettingsShortcutsGroup), nil,
-		settingsInfoRow(cx, output, i18n.T(i18n.SettingsOpenClipboard), clipboardHelp,
-			shortcutRecorder(cx, state, shortcutOpenClipboardPath, "clipboard", values.OpenClipboardShortcut, output, dark, disabled)),
-		settingsInfoRow(cx, output, i18n.T(i18n.SettingsOpenPreference), preferenceHelp,
-			shortcutRecorder(cx, state, shortcutOpenPreferencePath, "preference", values.OpenPreferenceShortcut, output, dark, disabled)),
-	)
+func desktopShortcutTitleKey(action string) i18n.Key {
+	switch shortcut.Action(action) {
+	case shortcut.OpenClipboard:
+		return i18n.SettingsOpenClipboard
+	case shortcut.OpenPreference:
+		return i18n.SettingsOpenPreference
+	case shortcut.Paste:
+		return i18n.SettingsShortcutPaste
+	case shortcut.PasteNth:
+		return i18n.SettingsShortcutPasteNth
+	case shortcut.Preview:
+		return i18n.SettingsShortcutPreview
+	case shortcut.Copy:
+		return i18n.SettingsShortcutCopy
+	case shortcut.CopyPlain:
+		return i18n.SettingsShortcutCopyPlain
+	case shortcut.Open:
+		return i18n.SettingsShortcutOpen
+	case shortcut.Favorite:
+		return i18n.SettingsShortcutFavorite
+	case shortcut.Pin:
+		return i18n.SettingsShortcutPin
+	case shortcut.Note:
+		return i18n.SettingsShortcutNote
+	case shortcut.Delete:
+		return i18n.SettingsShortcutDelete
+	case shortcut.MoveUp:
+		return i18n.SettingsShortcutMoveUp
+	case shortcut.MoveDown:
+		return i18n.SettingsShortcutMoveDown
+	case shortcut.JumpFirst:
+		return i18n.SettingsShortcutJumpFirst
+	case shortcut.JumpLast:
+		return i18n.SettingsShortcutJumpLast
+	case shortcut.PageUp:
+		return i18n.SettingsShortcutPageUp
+	case shortcut.PageDown:
+		return i18n.SettingsShortcutPageDown
+	case shortcut.Search:
+		return i18n.SettingsShortcutSearch
+	case shortcut.PinWindow:
+		return i18n.SettingsShortcutPinWindow
+	case shortcut.NewGroup:
+		return i18n.SettingsShortcutNewGroup
+	case shortcut.ShortcutHelp:
+		return i18n.SettingsShortcutHelpAction
+	case shortcut.Close:
+		return i18n.SettingsShortcutClose
+	}
+	return ""
 }
 
-func shortcutRecorder(cx *core.Scope, state *settingsState, path, testSuffix, value string, output ui.Colors, dark bool, disabled func() bool) core.Node {
-	ref := state.shortcutRefs[path]
+func desktopShortcutTestSuffix(item presentation.SettingsShortcut) string {
+	switch shortcut.Action(item.Action) {
+	case shortcut.OpenClipboard:
+		return "clipboard"
+	case shortcut.OpenPreference:
+		return "preference"
+	}
+	if item.Window {
+		return "window-" + item.Action
+	}
+	return item.Action
+}
+
+func shortcutSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool) []core.Node {
+	items := values.Shortcuts
+	if len(items) == 0 {
+		items = presentation.BuildSettingsShortcuts(settings.Default().Shortcuts)
+	}
+	var globalRows, windowRows []core.Node
+	for _, item := range items {
+		row := shortcutSettingRow(cx, state, item, output, dark, disabled)
+		if item.Window {
+			windowRows = append(windowRows, row)
+		} else {
+			globalRows = append(globalRows, row)
+		}
+	}
+	return []core.Node{
+		settingsSection(cx, output, i18n.T(i18n.SettingsShortcutsGlobal), &settingsHelp{
+			key: i18n.SettingsShortcutRuleWindows,
+			id:  "settings-info-shortcuts-global",
+		}, globalRows...),
+		settingsSection(cx, output, i18n.T(i18n.SettingsShortcutsWindow), &settingsHelp{
+			key: i18n.SettingsShortcutRuleWindowWindows,
+			id:  "settings-info-shortcuts-window",
+		}, windowRows...),
+	}
+}
+
+func shortcutSettingRow(cx *core.Scope, state *settingsState, item presentation.SettingsShortcut, output ui.Colors, dark bool, disabled func() bool) core.Node {
+	titleKey := desktopShortcutTitleKey(item.Action)
+	suffix := desktopShortcutTestSuffix(item)
+	toggle := ui.Switch{
+		Checked:  func() bool { return item.Enabled },
+		Disabled: disabled,
+		TestID:   "settings-shortcut-enabled-" + suffix,
+		LabelFunc: func() string {
+			return i18n.T(titleKey)
+		},
+		OnChange: func(on bool) { state.apply(item.Path+".enabled", on) },
+	}
+	return ui.FormRow{
+		Title:    i18n.T(titleKey),
+		Disabled: disabled,
+		Control: core.View{
+			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},
+			Children: []core.Node{shortcutRecorder(cx, state, item, output, dark, disabled), toggle},
+		},
+	}
+}
+
+func shortcutRecorder(cx *core.Scope, state *settingsState, item presentation.SettingsShortcut, output ui.Colors, dark bool, disabled func() bool) core.Node {
+	path := item.Path
+	suffix := desktopShortcutTestSuffix(item)
 	recording := func() bool { return state.shortcutTarget.Get() == path }
+
 	field := core.View{
-		Ref:       ref,
-		TestID:    "settings-shortcut-" + testSuffix,
-		Focusable: func() bool { return !disabled() },
-		OnPress: func(core.PressEvent) {
-			if disabled() {
-				return
-			}
-			state.beginShortcut(path)
-			if ref != nil {
-				ref.Focus()
-			}
-		},
-		OnFocus: func() { state.beginShortcut(path) },
-		OnBlur:  func() { state.stopShortcutCapture(path) },
-		OnKeyDown: func(event core.KeyEvent) bool {
-			return state.shortcutKeyDown(cx, path, event)
-		},
-		OnKeyUp: func(event core.KeyEvent) { state.shortcutKeyUp(cx, path, event) },
+		TestID:   "settings-shortcut-" + suffix,
+		Disabled: func() bool { return !item.Customizable || disabled() },
 		Style: core.Style{
 			FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pct(100),
 			Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Symmetric(0, 8),
 		},
 		Children: []core.Node{
 			ui.Textf(
-				func() string { return state.shortcutLabel(cx, path, value) },
+				func() string { return shortcutRecorderLabel(cx, state, item) },
 				13, ui.Regular,
 				func() core.Color {
-					if recording() && state.shortcutPreview.Get() == "" {
-						return output.Muted()
+					if recording() {
+						if state.shortcutPreview.Get() == "" {
+							return output.Muted()
+						}
+						return blueTint(dark)
 					}
-					if recording() || value != "" {
+					if item.Customizable && item.Enabled && item.Keys != "" {
 						return blueTint(dark)
 					}
 					return output.Muted()
@@ -77,31 +164,27 @@ func shortcutRecorder(cx *core.Scope, state *settingsState, path, testSuffix, va
 			),
 		},
 	}
-	var clear core.Node
-	if state.readOnly || disabled() {
-		clear = core.View{}
-	} else {
-		clear = core.View{
-			StyleFunc: func() core.Style {
-				if value == "" || recording() {
-					return core.Style{Display: core.DisplayNone}
-				}
-				return core.Style{Display: core.DisplayFlex}
-			},
-			Children: []core.Node{
-				panelIconButton(cx, iconButtonSpec{
-					icon:       iconCircleX,
-					staticIcon: true,
-					label:      func() string { return i18n.T(i18n.SettingsShortcutClear) },
-					testID:     "settings-shortcut-clear-" + testSuffix,
-					size:       22,
-					tint:       func() core.Color { return output.Muted() },
-					tooltip:    func() string { return i18n.T(i18n.SettingsShortcutClearHelp) },
-					onPress:    func() { state.submitShortcut(path, "") },
-				}),
-			},
+	if item.Customizable {
+		ref := state.shortcutRef(path)
+		field.Ref = ref
+		field.Focusable = func() bool { return !disabled() }
+		field.OnPress = func(core.PressEvent) {
+			if disabled() {
+				return
+			}
+			state.beginShortcut(path)
+			if ref != nil {
+				ref.Focus()
+			}
 		}
+		field.OnFocus = func() { state.beginShortcut(path) }
+		field.OnBlur = func() { state.stopShortcutCapture(path) }
+		field.OnKeyDown = func(event core.KeyEvent) bool {
+			return state.shortcutKeyDown(cx, path, event)
+		}
+		field.OnKeyUp = func(event core.KeyEvent) { state.shortcutKeyUp(cx, path, event) }
 	}
+
 	return core.View{
 		Style: core.Style{
 			Width: core.Pt(shortcutRecorderWidth), Height: core.Pt(shortcutRecorderHeight),
@@ -111,6 +194,9 @@ func shortcutRecorder(cx *core.Scope, state *settingsState, path, testSuffix, va
 		StyleFunc: func() core.Style {
 			background := output.Raised()
 			border := output.Border()
+			if !item.Customizable {
+				background = output.Background()
+			}
 			if recording() {
 				border = blueTint(dark)
 			}
@@ -121,8 +207,33 @@ func shortcutRecorder(cx *core.Scope, state *settingsState, path, testSuffix, va
 				Background: background, BorderColor: border,
 			}
 		},
-		Children: []core.Node{field, clear},
+		Children: []core.Node{field},
 	}
+}
+
+func shortcutRecorderLabel(cx *core.Scope, state *settingsState, item presentation.SettingsShortcut) string {
+	if state.shortcutTarget.Get() == item.Path {
+		if preview := state.shortcutPreview.Get(); preview != "" {
+			return preview
+		}
+		return i18n.T(i18n.SettingsRecording)
+	}
+	if item.Keys == "" {
+		return i18n.T(i18n.SettingsShortcutIdle)
+	}
+	if shortcut.Action(item.Action) == shortcut.PasteNth {
+		return numberRangeLabel(cx)
+	}
+	return cx.KeyLabel(shortcut.NSGoKey(item.Keys))
+}
+
+func (s *settingsState) shortcutRef(path string) *core.Ref {
+	ref, ok := s.shortcutRefs[path]
+	if !ok {
+		ref = new(core.Ref)
+		s.shortcutRefs[path] = ref
+	}
+	return ref
 }
 
 func (s *settingsState) beginShortcut(path string) {
@@ -165,6 +276,25 @@ func (s *settingsState) cancelActiveShortcut() {
 	}
 }
 
+// dismissShortcutOutside ends the active recording when a mouse button goes
+// down outside every shortcut recorder, matching clicking away from a field.
+// Pressing another recorder keeps the session suspended until that recorder
+// takes it over, avoiding a release and re-register of the global shortcuts.
+func (s *settingsState) dismissShortcutOutside(point core.Point) {
+	target := s.shortcutTarget.Get()
+	if target == "" {
+		return
+	}
+	for _, ref := range s.shortcutRefs {
+		if ref != nil {
+			if _, inside := ref.HitTest(point); inside {
+				return
+			}
+		}
+	}
+	s.cancelShortcut(target)
+}
+
 func (s *settingsState) setShortcutSuspended(suspended bool) {
 	if s.shortcutSuspended == suspended {
 		return
@@ -178,21 +308,8 @@ func (s *settingsState) setShortcutSuspended(suspended bool) {
 	}
 }
 
-func (s *settingsState) shortcutValue(path string) string {
-	values := s.values.Get()
-	if path == shortcutOpenClipboardPath {
-		return values.OpenClipboardShortcut
-	}
-	return values.OpenPreferenceShortcut
-}
-
 func (s *settingsState) submitShortcut(path, value string) {
-	otherPath := shortcutOpenPreferencePath
-	if path == shortcutOpenPreferencePath {
-		otherPath = shortcutOpenClipboardPath
-	}
-	other := s.shortcutValue(otherPath)
-	if value != "" && other != "" && shortcut.Same(shortcut.NSGoKey(value), shortcut.NSGoKey(other)) {
+	if value != "" && presentation.ShortcutInUse(s.values.Get().Shortcuts, path, value) {
 		s.shortcutDraft = shortcut.Recording{}
 		s.shortcutPreview.Set("")
 		s.notices.failure(settingsApplyNoticeID, i18n.T(i18n.ShortcutInUse))
@@ -207,24 +324,36 @@ func (s *settingsState) submitShortcut(path, value string) {
 	s.apply(path, value)
 }
 
+func (s *settingsState) shortcutScope(path string) shortcut.Scope {
+	if item, ok := presentation.SettingsShortcutByPath(s.values.Get().Shortcuts, path); ok && item.Window {
+		return shortcut.ScopeWindow
+	}
+	return shortcut.ScopeGlobal
+}
+
 func (s *settingsState) shortcutKeyDown(cx *core.Scope, path string, event core.KeyEvent) bool {
 	if s.shortcutTarget.Get() != path {
 		return false
+	}
+	item, ok := presentation.SettingsShortcutByPath(s.values.Get().Shortcuts, path)
+	if !ok || !item.Customizable {
+		s.cancelShortcut(path)
+		return true
 	}
 	key := strings.ToLower(event.Key)
 	if key == "esc" || key == "escape" {
 		s.cancelShortcut(path)
 		return true
 	}
-	// Delete and Backspace without modifiers clear the recorded shortcut, as
-	// on macOS; with a modifier they are ordinary keys that can be recorded.
-	if (key == "delete" || key == "backspace") && event.Modifiers == (core.Modifiers{}) {
+	// Delete and Backspace without modifiers clear a global shortcut, as on
+	// macOS; window shortcuts can record them as standalone keys.
+	if s.shortcutScope(path) == shortcut.ScopeGlobal && (key == "delete" || key == "backspace") && event.Modifiers == (core.Modifiers{}) {
 		s.submitShortcut(path, "")
 		return true
 	}
 	s.shortcutDraft.UpdateModifiers(shortcutModifiers(event.Modifiers))
 	if isShortcutModifierKey(key) {
-		if value := s.shortcutDraft.Complete(); value != "" {
+		if value := s.shortcutDraft.CompleteFor(s.shortcutScope(path)); value != "" {
 			s.submitShortcut(path, value)
 			return true
 		}
@@ -236,7 +365,7 @@ func (s *settingsState) shortcutKeyDown(cx *core.Scope, path string, event core.
 		return true
 	}
 	s.shortcutDraft.Press(name)
-	if value := s.shortcutDraft.Complete(); value != "" {
+	if value := s.shortcutDraft.CompleteFor(s.shortcutScope(path)); value != "" {
 		s.submitShortcut(path, value)
 		return true
 	}
@@ -256,19 +385,6 @@ func (s *settingsState) shortcutKeyUp(cx *core.Scope, path string, event core.Ke
 	}
 	s.shortcutDraft.UpdateModifiers(shortcutModifiers(event.Modifiers))
 	s.shortcutPreview.Set(s.shortcutPreviewText(cx))
-}
-
-func (s *settingsState) shortcutLabel(cx *core.Scope, path, value string) string {
-	if s.shortcutTarget.Get() == path {
-		if preview := s.shortcutPreview.Get(); preview != "" {
-			return preview
-		}
-		return i18n.T(i18n.SettingsRecording)
-	}
-	if value != "" {
-		return cx.KeyLabel(shortcut.NSGoKey(value))
-	}
-	return i18n.T(i18n.SettingsShortcutIdle)
 }
 
 func (s *settingsState) shortcutPreviewText(cx *core.Scope) string {

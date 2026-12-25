@@ -8,34 +8,33 @@ import (
 
 // SettingsValues is the view state of the settings window.
 type SettingsValues struct {
-	TrayIcon               bool
-	AutoStart              bool
-	Theme                  string
-	Language               string
-	DataDir                string
-	CanRestoreDataDir      bool
-	CopyThenHideWindow     bool
-	UpdateOnReuse          bool
-	CopySound              SoundSettings
-	PasteSound             SoundSettings
-	ShowOriginalPreview    bool
-	AutoFavorite           bool
-	AutoPaste              string
-	ConfirmDelete          bool
-	Sort                   string
-	WindowPosition         string
-	ClearFiltersOnOpen     bool
-	ScrollToTopOnOpen      bool
-	Density                string
-	SecretHandling         string
-	Retention              string
-	MaxCount               uint32
-	MaxStorageMB           uint32
-	MaxTextMB              uint32
-	MaxImageMB             uint32
-	Apps                   []SettingsApp
-	OpenClipboardShortcut  string
-	OpenPreferenceShortcut string
+	TrayIcon            bool
+	AutoStart           bool
+	Theme               string
+	Language            string
+	DataDir             string
+	CanRestoreDataDir   bool
+	CopyThenHideWindow  bool
+	UpdateOnReuse       bool
+	CopySound           SoundSettings
+	PasteSound          SoundSettings
+	ShowOriginalPreview bool
+	AutoFavorite        bool
+	AutoPaste           string
+	ConfirmDelete       bool
+	Sort                string
+	WindowPosition      string
+	ClearFiltersOnOpen  bool
+	ScrollToTopOnOpen   bool
+	Density             string
+	SecretHandling      string
+	Retention           string
+	MaxCount            uint32
+	MaxStorageMB        uint32
+	MaxTextMB           uint32
+	MaxImageMB          uint32
+	Apps                []SettingsApp
+	Shortcuts           []SettingsShortcut
 }
 
 // SoundSettings keeps an imported choice available while a preset is selected.

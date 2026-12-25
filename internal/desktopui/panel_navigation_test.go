@@ -28,16 +28,17 @@ func waitForCopy(t *testing.T, history *fakeHistory, wantID string, wantPlain *b
 func waitForPaste(t *testing.T, history *fakeHistory, wantID string) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
+	var id string
 	for time.Now().Before(deadline) {
 		history.mu.Lock()
-		id := history.pastedID
+		id = history.pastedID
 		history.mu.Unlock()
 		if id == wantID {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("paste did not select %q", wantID)
+	t.Fatalf("paste got %q, want %q", id, wantID)
 }
 
 func TestPanelNavigationKeysJumpAndPage(t *testing.T) {

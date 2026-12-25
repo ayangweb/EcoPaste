@@ -58,7 +58,6 @@ func generalSettings(cx *core.Scope, state *settingsState, values presentation.S
 				boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
 			},
 		},
-		shortcutSettings(cx, state, values, output, dark, disabled),
 	}
 }
 

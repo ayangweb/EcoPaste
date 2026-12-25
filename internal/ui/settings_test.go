@@ -13,7 +13,7 @@ import (
 )
 
 func TestSettingsNavigationHasLocalizedNativePages(t *testing.T) {
-	want := []string{"general", "appearance", "clipboard", "interaction", "data", "about"}
+	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "about"}
 	tabs := settingsTabs()
 	if len(tabs) != len(want) {
 		t.Fatalf("settings navigation has %d tabs; want %d", len(tabs), len(want))
@@ -28,6 +28,53 @@ func TestSettingsNavigationHasLocalizedNativePages(t *testing.T) {
 		if tabs[i].icon == nil {
 			t.Errorf("settings tab %q has no icon", name)
 		}
+	}
+}
+
+type settingsShortcutModel struct {
+	settingsNoticeModel
+	suspended []bool
+}
+
+func (m *settingsShortcutModel) SuspendShortcuts(suspend bool) {
+	m.suspended = append(m.suspended, suspend)
+}
+
+func TestSettingsWindowShortcutChangesAcceptRecording(t *testing.T) {
+	posts := make(chan func(), 8)
+	cx := core.NewRoot(core.RootOptions{Post: func(fn func()) { posts <- fn }})
+	t.Cleanup(cx.Dispose)
+	model := &settingsShortcutModel{}
+	tree := core.NewTree(cx, core.ApproxTextEngine{})
+	var native core.Native
+	window := SettingsWindow(cx, model)
+	tree.Mount(func(scope *core.Scope) core.Node {
+		root := window(scope).(core.View)
+		native = root.Children[1].(core.Native)
+		return root
+	})
+	tree.Commit()
+	for _, change := range []presentation.SettingsChange{
+		{Path: "shortcuts.window.paste", Value: "Alt+J"},
+		{Path: "shortcuts.window.delete.enabled", Value: true},
+	} {
+		native.OnEvent("change", change)
+		runHistoryPost(t, posts)
+		batch := tree.Commit()
+		accepted := false
+		if batch != nil {
+			for _, item := range batch.Items {
+				if item.Value == "shortcutAccepted" {
+					accepted = true
+				}
+			}
+		}
+		if !accepted {
+			t.Fatalf("window shortcut change %q did not accept recording", change.Path)
+		}
+	}
+	if !slices.Equal(model.suspended, []bool{false, false}) {
+		t.Fatalf("shortcut suspension after window edits = %v, want resumed after each edit", model.suspended)
 	}
 }
 

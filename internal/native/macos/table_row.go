@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"unsafe"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -167,27 +166,7 @@ func newHistoryRow() objc.ID {
 		cell.Send(sel("addSubview:"), fileLabel)
 	}
 
-	// Quick-paste digit shown over the app icon while Command is held; added
-	// last so it paints above the icon it replaces.
-	hint := newKeyHintBadge("")
-	setRowHintBadge(cell, hint)
-	cell.Send(sel("addSubview:"), hint)
-	hint.Send(sel("release"))
-
 	return cell.Send(sel("autorelease"))
-}
-
-// associatedRowHintKey links a cell to the digit badge that overlays its app
-// icon. The badge is a plain NSView, so it cannot carry a tag of its own.
-var associatedRowHintKey byte
-
-func setRowHintBadge(cell, badge objc.ID) {
-	objcSetAssociatedObject(uintptr(cell), uintptr(unsafe.Pointer(&associatedRowHintKey)),
-		uintptr(badge), associationRetainNonatomic)
-}
-
-func rowHintBadge(cell objc.ID) objc.ID {
-	return objc.ID(objcGetAssociatedObject(uintptr(cell), uintptr(unsafe.Pointer(&associatedRowHintKey))))
 }
 
 func newRowImageView(tag int64) objc.ID {
@@ -222,7 +201,7 @@ func newRowLabel(tag int64, font, color objc.ID, wrapping bool) objc.ID {
 // block the panel measured while sizing the list; tests and standalone callers
 // omit it and measure inline.
 func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentation.PanelDisplay, revealOriginal, selected bool,
-	query string, offset int, hintsActive bool, measurements ...rowMeasurement) {
+	query string, measurements ...rowMeasurement) {
 	var metrics rowMeasurement
 	if len(measurements) > 0 {
 		metrics = measurements[0]
@@ -325,8 +304,6 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 	applyHistoryRowText(cell, selected)
 	setHistoryRowSelected(cell, selected)
 	applySourceIcon(cell, row)
-	setRowIconHintDigit(cell, keyHintDigitForRow(offset))
-	applyRowIconHint(cell, hintsActive)
 	layoutHistoryRow(cell, bounds(cell).Size)
 }
 

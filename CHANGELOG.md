@@ -4,9 +4,15 @@
 
 ### ✨ Features
 
+* Add a dedicated Shortcuts settings page with Global Shortcuts and Window Shortcuts sections, where each shortcut can be enabled or disabled independently, customizable shortcuts support recording and conflict checks, and fixed shortcuts such as paste by number, preview, close and list navigation are shown as read-only; Delete can now be disabled or rebound so pressing Backspace in an empty search box no longer has to delete the selected item
+
+* Remove the modifier-key shortcut hints from the clipboard panel; the shortcut help popup now follows the current shortcut settings, hides disabled actions and shows customized keys
+
 * Add an Update Record on Reuse option that refreshes a history item's usage time and usage count when copying or pasting it from EcoPaste; it is off by default
 
 ### 🐛 Bug Fixes
+
+* Fix Windows clipboard panel shortcuts stopping after the search box loses focus, so Enter still pastes the selected item from toolbar buttons, list rows or a blurred search field, and Escape consistently dismisses previews, shortcut help and the panel
 
 * Make confirmation dialogs, the note editor and popups in the Windows clipboard panel respond to clicks when they open over the blank history list background
 
