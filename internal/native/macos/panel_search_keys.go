@@ -16,8 +16,14 @@ func searchModeKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, 
 	unmodified := userModifiers(flags) == 0
 	switch {
 	case key == keyUpArrow && unmodified:
+		if !shortcuts.MoveUpEnabled {
+			return "suppress", true
+		}
 		return "previousRow", true
 	case key == keyDownArrow && unmodified:
+		if !shortcuts.MoveDownEnabled {
+			return "suppress", true
+		}
 		return "nextRow", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.Paste, key, flags):
 		// The default paste keeps its Command-Return and Command-V aliases in
@@ -67,6 +73,7 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 		// Repeats are welcome here: holding an arrow keeps moving the
 		// selection and scrolling the list, matching native list behavior.
 		p.applyNavigation(action)
+	case "suppress":
 	case "activate":
 		if !repeat {
 			p.activateSelection()

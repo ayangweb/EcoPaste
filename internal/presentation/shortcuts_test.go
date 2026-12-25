@@ -21,6 +21,11 @@ func TestShortcutInUseScopesFixedKeysAndAliases(t *testing.T) {
 		{path: "shortcuts.window.copy", value: "Delete", want: true},
 		{path: "shortcuts.window.copy", value: "ArrowDown", want: true},
 		{path: "shortcuts.window.copy", value: shortcut.Primary("ArrowDown"), want: true},
+		{path: "shortcuts.window.copy", value: "Home", want: true},
+		{path: "shortcuts.window.copy", value: shortcut.Primary("ArrowUp"), want: true},
+		{path: "shortcuts.window.copy", value: "End", want: true},
+		{path: "shortcuts.window.copy", value: "PageUp", want: true},
+		{path: "shortcuts.window.copy", value: "PageDown", want: true},
 		{path: "shortcuts.window.copy", value: "Space", want: true},
 		{path: "shortcuts.window.copy", value: shortcut.Primary("1"), want: true},
 		{path: "shortcuts.window.copy", value: shortcut.Primary("Shift+1"), want: false},
@@ -45,7 +50,9 @@ func TestShortcutInUseScopesFixedKeysAndAliases(t *testing.T) {
 
 func TestPanelShortcutsFromSettingsReflectsSwitches(t *testing.T) {
 	defaults := DefaultPanelShortcuts()
-	if defaults.IsZero() || !defaults.PasteEnabled || defaults.Paste != "Enter" || !defaults.DeleteEnabled || defaults.Delete != "Backspace" || !defaults.CloseEnabled || !defaults.PreviewEnabled {
+	if defaults.IsZero() || !defaults.PasteEnabled || defaults.Paste != "Enter" || !defaults.DeleteEnabled || defaults.Delete != "Backspace" ||
+		!defaults.CloseEnabled || !defaults.PreviewEnabled || !defaults.MoveUpEnabled || !defaults.MoveDownEnabled ||
+		!defaults.JumpFirstEnabled || !defaults.JumpLastEnabled || !defaults.PageUpEnabled || !defaults.PageDownEnabled {
 		t.Fatalf("defaults = %+v", defaults)
 	}
 
@@ -54,6 +61,8 @@ func TestPanelShortcutsFromSettingsReflectsSwitches(t *testing.T) {
 	custom.Window.Delete = settings.ShortcutBinding{Enabled: true, Keys: "Alt+D"}
 	custom.Window.Copy = settings.ShortcutBinding{Enabled: false, Keys: shortcut.Primary("C")}
 	custom.Window.Close = settings.ShortcutBinding{Enabled: false, Keys: "Esc"}
+	custom.Window.MoveUp.Enabled = false
+	custom.Window.JumpLast.Enabled = false
 	got := PanelShortcutsFromSettings(custom)
 	if got.PasteEnabled || got.Paste != "Enter" {
 		t.Errorf("paste = enabled %v keys %q, want disabled Enter", got.PasteEnabled, got.Paste)
@@ -69,5 +78,11 @@ func TestPanelShortcutsFromSettingsReflectsSwitches(t *testing.T) {
 	}
 	if got.PreviewEnabled != settings.Default().Shortcuts.Window.Preview.Enabled {
 		t.Error("preview switch did not follow settings")
+	}
+	if got.MoveUpEnabled || got.JumpLastEnabled {
+		t.Error("disabled navigation switches did not follow settings")
+	}
+	if !got.MoveDownEnabled || !got.JumpFirstEnabled || !got.PageUpEnabled || !got.PageDownEnabled {
+		t.Error("enabled navigation switches did not stay enabled")
 	}
 }

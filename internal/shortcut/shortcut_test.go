@@ -204,6 +204,14 @@ func TestReservedKeysIncludeDefaultAliasesOnly(t *testing.T) {
 	if len(digits) != 10 || !slices.Contains(digits, Primary("1")) || !slices.Contains(digits, Primary("0")) {
 		t.Errorf("pasteNth reserved keys = %v, want primary 1..0", digits)
 	}
+	first := ReservedKeys(JumpFirst, DefaultKeys(JumpFirst))
+	if !slices.Contains(first, "Home") || !slices.Contains(first, Primary("ArrowUp")) {
+		t.Errorf("default jumpFirst reserved keys = %v, want Home and primary Up", first)
+	}
+	last := ReservedKeys(JumpLast, DefaultKeys(JumpLast))
+	if !slices.Contains(last, "End") || !slices.Contains(last, Primary("ArrowDown")) {
+		t.Errorf("default jumpLast reserved keys = %v, want End and primary Down", last)
+	}
 }
 
 func TestReservedKeysForUsesGivenPrimaryModifier(t *testing.T) {
@@ -215,13 +223,17 @@ func TestReservedKeysForUsesGivenPrimaryModifier(t *testing.T) {
 	if !slices.Contains(paste, "Control+V") {
 		t.Errorf("default paste reserved keys = %v, missing Control+V", paste)
 	}
+	last := ReservedKeysFor(JumpLast, DefaultKeys(JumpLast), "Control")
+	if !slices.Contains(last, "Control+ArrowDown") {
+		t.Errorf("default jumpLast reserved keys = %v, missing Control+ArrowDown", last)
+	}
 }
 
 func TestDefinitionsMarkFixedActions(t *testing.T) {
-	for _, action := range []Action{PasteNth, Preview, Close} {
+	for _, action := range []Action{PasteNth, Preview, Close, MoveUp, MoveDown, JumpFirst, JumpLast, PageUp, PageDown} {
 		definition, ok := DefinitionFor(action)
-		if !ok || definition.Customizable {
-			t.Errorf("%s should be fixed", action)
+		if !ok || definition.Customizable || definition.Scope != ScopeWindow {
+			t.Errorf("%s should be a fixed window action, got %+v, %v", action, definition, ok)
 		}
 	}
 	for _, action := range []Action{Paste, Delete, Copy, CopyPlain, Open, Favorite, Pin, Note, Search, PinWindow, NewGroup, ShortcutHelp} {

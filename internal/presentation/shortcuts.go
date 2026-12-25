@@ -46,20 +46,13 @@ func SettingsShortcutByPath(items []SettingsShortcut, path string) (SettingsShor
 }
 
 // ShortcutInUse reports whether value collides with another binding in the
-// same scope, including reserved default aliases.
+// same scope, including fixed navigation actions and reserved default aliases.
 func ShortcutInUse(items []SettingsShortcut, path, value string) bool {
 	normalized := shortcut.NSGoKey(value)
 	if normalized == "" {
 		return false
 	}
 	window := strings.HasPrefix(path, "shortcuts.window.")
-	if window {
-		for _, fixed := range shortcut.FixedWindowKeys() {
-			if shortcut.NSGoKey(fixed) == normalized {
-				return true
-			}
-		}
-	}
 	for _, item := range items {
 		if item.Path == path || item.Keys == "" || item.Window != window {
 			continue
@@ -94,6 +87,12 @@ type PanelShortcuts struct {
 	Note                string
 	DeleteEnabled       bool
 	Delete              string
+	MoveUpEnabled       bool
+	MoveDownEnabled     bool
+	JumpFirstEnabled    bool
+	JumpLastEnabled     bool
+	PageUpEnabled       bool
+	PageDownEnabled     bool
 	SearchEnabled       bool
 	Search              string
 	PinWindowEnabled    bool
@@ -128,6 +127,12 @@ func PanelShortcutsFromSettings(s settings.Shortcuts) PanelShortcuts {
 	pin := s.Binding(shortcut.Pin)
 	note := s.Binding(shortcut.Note)
 	deleteBinding := s.Binding(shortcut.Delete)
+	moveUp := s.Binding(shortcut.MoveUp)
+	moveDown := s.Binding(shortcut.MoveDown)
+	jumpFirst := s.Binding(shortcut.JumpFirst)
+	jumpLast := s.Binding(shortcut.JumpLast)
+	pageUp := s.Binding(shortcut.PageUp)
+	pageDown := s.Binding(shortcut.PageDown)
 	search := s.Binding(shortcut.Search)
 	pinWindow := s.Binding(shortcut.PinWindow)
 	newGroup := s.Binding(shortcut.NewGroup)
@@ -152,6 +157,12 @@ func PanelShortcutsFromSettings(s settings.Shortcuts) PanelShortcuts {
 		Note:                note.Keys,
 		DeleteEnabled:       deleteBinding.Enabled,
 		Delete:              deleteBinding.Keys,
+		MoveUpEnabled:       moveUp.Enabled,
+		MoveDownEnabled:     moveDown.Enabled,
+		JumpFirstEnabled:    jumpFirst.Enabled,
+		JumpLastEnabled:     jumpLast.Enabled,
+		PageUpEnabled:       pageUp.Enabled,
+		PageDownEnabled:     pageDown.Enabled,
 		SearchEnabled:       search.Enabled,
 		Search:              search.Keys,
 		PinWindowEnabled:    pinWindow.Enabled,

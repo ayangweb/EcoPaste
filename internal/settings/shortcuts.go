@@ -75,6 +75,12 @@ type WindowShortcuts struct {
 	Pin          ShortcutBinding `json:"pin"`
 	Note         ShortcutBinding `json:"note"`
 	Delete       ShortcutBinding `json:"delete"`
+	MoveUp       ShortcutBinding `json:"moveUp"`
+	MoveDown     ShortcutBinding `json:"moveDown"`
+	JumpFirst    ShortcutBinding `json:"jumpFirst"`
+	JumpLast     ShortcutBinding `json:"jumpLast"`
+	PageUp       ShortcutBinding `json:"pageUp"`
+	PageDown     ShortcutBinding `json:"pageDown"`
 	Search       ShortcutBinding `json:"search"`
 	PinWindow    ShortcutBinding `json:"pinWindow"`
 	NewGroup     ShortcutBinding `json:"newGroup"`
@@ -101,6 +107,12 @@ func defaultShortcuts() Shortcuts {
 			Pin:          defaultBinding(shortcut.Pin),
 			Note:         defaultBinding(shortcut.Note),
 			Delete:       defaultBinding(shortcut.Delete),
+			MoveUp:       defaultBinding(shortcut.MoveUp),
+			MoveDown:     defaultBinding(shortcut.MoveDown),
+			JumpFirst:    defaultBinding(shortcut.JumpFirst),
+			JumpLast:     defaultBinding(shortcut.JumpLast),
+			PageUp:       defaultBinding(shortcut.PageUp),
+			PageDown:     defaultBinding(shortcut.PageDown),
 			Search:       defaultBinding(shortcut.Search),
 			PinWindow:    defaultBinding(shortcut.PinWindow),
 			NewGroup:     defaultBinding(shortcut.NewGroup),
@@ -157,6 +169,18 @@ func (w WindowShortcuts) Binding(action shortcut.Action) ShortcutBinding {
 		return w.Note
 	case shortcut.Delete:
 		return w.Delete
+	case shortcut.MoveUp:
+		return w.MoveUp
+	case shortcut.MoveDown:
+		return w.MoveDown
+	case shortcut.JumpFirst:
+		return w.JumpFirst
+	case shortcut.JumpLast:
+		return w.JumpLast
+	case shortcut.PageUp:
+		return w.PageUp
+	case shortcut.PageDown:
+		return w.PageDown
 	case shortcut.Search:
 		return w.Search
 	case shortcut.PinWindow:
@@ -195,6 +219,18 @@ func (w *WindowShortcuts) SetBinding(action shortcut.Action, binding ShortcutBin
 		w.Note = binding
 	case shortcut.Delete:
 		w.Delete = binding
+	case shortcut.MoveUp:
+		w.MoveUp = binding
+	case shortcut.MoveDown:
+		w.MoveDown = binding
+	case shortcut.JumpFirst:
+		w.JumpFirst = binding
+	case shortcut.JumpLast:
+		w.JumpLast = binding
+	case shortcut.PageUp:
+		w.PageUp = binding
+	case shortcut.PageDown:
+		w.PageDown = binding
 	case shortcut.Search:
 		w.Search = binding
 	case shortcut.PinWindow:
@@ -351,11 +387,6 @@ func validateShortcuts(s Settings) error {
 		}
 		if seen[definition.Scope] == nil {
 			seen[definition.Scope] = map[string]shortcut.Action{}
-		}
-		if definition.Scope == shortcut.ScopeWindow {
-			for _, fixed := range shortcut.FixedWindowKeys() {
-				seen[definition.Scope][shortcut.NSGoKey(fixed)] = "navigation"
-			}
 		}
 		for _, key := range shortcut.ReservedKeys(definition.Action, keys) {
 			normalized := shortcut.NSGoKey(key)

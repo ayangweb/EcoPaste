@@ -110,16 +110,34 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	inSearch := core.KeyOptions{
 		When: core.KeyAlways, Repeat: true, FocusWithin: state.searchRef,
 	}
-	cx.OnKeyWith("up", inSearch, func() {
-		if !state.shortcutBlocked() {
-			state.moveSelection(-1)
+	navigate := func(enabled func(presentation.PanelShortcuts) bool, run func()) func() {
+		return func() {
+			if !enabled(state.shortcuts.Get()) || state.shortcutBlocked() {
+				return
+			}
+			run()
 		}
+	}
+	moveUp := navigate(func(s presentation.PanelShortcuts) bool { return s.MoveUpEnabled }, func() {
+		state.moveSelection(-1)
 	})
-	cx.OnKeyWith("down", inSearch, func() {
-		if !state.shortcutBlocked() {
-			state.moveSelection(1)
-		}
+	moveDown := navigate(func(s presentation.PanelShortcuts) bool { return s.MoveDownEnabled }, func() {
+		state.moveSelection(1)
 	})
+	jumpFirst := navigate(func(s presentation.PanelShortcuts) bool { return s.JumpFirstEnabled }, func() {
+		state.jumpSelection(false)
+	})
+	jumpLast := navigate(func(s presentation.PanelShortcuts) bool { return s.JumpLastEnabled }, func() {
+		state.jumpSelection(true)
+	})
+	pageUp := navigate(func(s presentation.PanelShortcuts) bool { return s.PageUpEnabled }, func() {
+		state.pageSelection(-1)
+	})
+	pageDown := navigate(func(s presentation.PanelShortcuts) bool { return s.PageDownEnabled }, func() {
+		state.pageSelection(1)
+	})
+	cx.OnKeyWith("up", inSearch, moveUp)
+	cx.OnKeyWith("down", inSearch, moveDown)
 	// The macOS panel's key monitor claims panel keys before any focused
 	// control sees them, whether the search field, a list row or a toolbar
 	// button has focus. KeyNotEditing takes the keys from any focused control
@@ -127,49 +145,17 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	// Enter or Space into its own press; a focused text field still keeps the
 	// Home/End keys that macOS leaves to its field editor.
 	notEditing := core.KeyOptions{When: core.KeyNotEditing, Repeat: true}
-	cx.OnKeyWith("up", notEditing, func() {
-		if !state.shortcutBlocked() {
-			state.moveSelection(-1)
-		}
-	})
-	cx.OnKeyWith("down", notEditing, func() {
-		if !state.shortcutBlocked() {
-			state.moveSelection(1)
-		}
-	})
-	cx.OnKeyWith("home", notEditing, func() {
-		if !state.shortcutBlocked() {
-			state.jumpSelection(false)
-		}
-	})
-	cx.OnKeyWith("end", notEditing, func() {
-		if !state.shortcutBlocked() {
-			state.jumpSelection(true)
-		}
-	})
+	cx.OnKeyWith("up", notEditing, moveUp)
+	cx.OnKeyWith("down", notEditing, moveDown)
+	cx.OnKeyWith("home", notEditing, jumpFirst)
+	cx.OnKeyWith("end", notEditing, jumpLast)
 	// macOS keeps Page Up/Down and Command-Up/Down navigating the list while
 	// the query is being typed, so these stay active over the search field.
 	alwaysRepeat := core.KeyOptions{When: core.KeyAlways, Repeat: true}
-	cx.OnKeyWith("mod+up", alwaysRepeat, func() {
-		if !state.shortcutBlocked() {
-			state.jumpSelection(false)
-		}
-	})
-	cx.OnKeyWith("mod+down", alwaysRepeat, func() {
-		if !state.shortcutBlocked() {
-			state.jumpSelection(true)
-		}
-	})
-	cx.OnKeyWith("pageup", alwaysRepeat, func() {
-		if !state.shortcutBlocked() {
-			state.pageSelection(-1)
-		}
-	})
-	cx.OnKeyWith("pagedown", alwaysRepeat, func() {
-		if !state.shortcutBlocked() {
-			state.pageSelection(1)
-		}
-	})
+	cx.OnKeyWith("mod+up", alwaysRepeat, jumpFirst)
+	cx.OnKeyWith("mod+down", alwaysRepeat, jumpLast)
+	cx.OnKeyWith("pageup", alwaysRepeat, pageUp)
+	cx.OnKeyWith("pagedown", alwaysRepeat, pageDown)
 
 	state.rebindShortcuts()
 }
@@ -416,12 +402,15 @@ func shortcutHelpLabel(cx *core.Scope, shortcuts presentation.PanelShortcuts) st
 }
 
 func shortcutHelpItems(cx *core.Scope, shortcuts presentation.PanelShortcuts) []shortcutHelpItem {
-	items := make([]shortcutHelpItem, 0, 16)
+	items := make([]shortcutHelpItem, 0, 22)
 	add := func(enabled bool, label string, action shortcut.Action, keys string) {
 		if !enabled || keys == "" {
 			return
 		}
 		items = append(items, shortcutHelpItem{label: label, keys: shortcutKeyLabel(cx, action, keys)})
+	}
+	addFixed := func(enabled bool, label i18n.Key, action shortcut.Action) {
+		add(enabled, i18n.T(label), action, shortcut.DefaultKeys(action))
 	}
 	add(shortcuts.PasteEnabled, i18n.T(i18n.MenuPaste), shortcut.Paste, shortcuts.Paste)
 	if shortcuts.PasteNthEnabled {
@@ -437,13 +426,16 @@ func shortcutHelpItems(cx *core.Scope, shortcuts presentation.PanelShortcuts) []
 	add(shortcuts.PinEnabled, i18n.T(i18n.MenuPin), shortcut.Pin, shortcuts.Pin)
 	add(shortcuts.NoteEnabled, i18n.T(i18n.PanelShortcutNote), shortcut.Note, shortcuts.Note)
 	add(shortcuts.DeleteEnabled, i18n.T(i18n.CommonDelete), shortcut.Delete, shortcuts.Delete)
-	items = append(items, shortcutHelpItem{
-		label: i18n.T(i18n.PanelShortcutNavigate),
-		keys:  cx.KeyLabel("up") + " " + cx.KeyLabel("down"),
-	})
+	addFixed(shortcuts.MoveUpEnabled, i18n.SettingsShortcutMoveUp, shortcut.MoveUp)
+	addFixed(shortcuts.MoveDownEnabled, i18n.SettingsShortcutMoveDown, shortcut.MoveDown)
+	addFixed(shortcuts.JumpFirstEnabled, i18n.SettingsShortcutJumpFirst, shortcut.JumpFirst)
+	addFixed(shortcuts.JumpLastEnabled, i18n.SettingsShortcutJumpLast, shortcut.JumpLast)
+	addFixed(shortcuts.PageUpEnabled, i18n.SettingsShortcutPageUp, shortcut.PageUp)
+	addFixed(shortcuts.PageDownEnabled, i18n.SettingsShortcutPageDown, shortcut.PageDown)
 	add(shortcuts.SearchEnabled, i18n.T(i18n.PanelShortcutSearch), shortcut.Search, shortcuts.Search)
 	add(shortcuts.PinWindowEnabled, i18n.T(i18n.PanelPinWindow), shortcut.PinWindow, shortcuts.PinWindow)
 	add(shortcuts.NewGroupEnabled, i18n.T(i18n.PanelNewGroup), shortcut.NewGroup, shortcuts.NewGroup)
+	add(shortcuts.ShortcutHelpEnabled, i18n.T(i18n.PanelShortcutHelp), shortcut.ShortcutHelp, shortcuts.ShortcutHelp)
 	if shortcuts.CloseEnabled {
 		items = append(items, shortcutHelpItem{
 			label: i18n.T(i18n.PanelShortcutClose),

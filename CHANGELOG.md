@@ -4,7 +4,7 @@
 
 ### ✨ Features
 
-* Add a dedicated Shortcuts settings page with Global Shortcuts and Window Shortcuts sections, where each shortcut can be enabled or disabled independently, customizable shortcuts support recording and conflict checks, and fixed shortcuts such as paste by number, preview and close are shown as read-only; Delete can now be disabled or rebound so pressing Backspace in an empty search box no longer has to delete the selected item
+* Add a dedicated Shortcuts settings page with Global Shortcuts and Window Shortcuts sections, where each shortcut can be enabled or disabled independently, customizable shortcuts support recording and conflict checks, and fixed shortcuts such as paste by number, preview, close and list navigation are shown as read-only; Delete can now be disabled or rebound so pressing Backspace in an empty search box no longer has to delete the selected item
 
 * Remove the modifier-key shortcut hints from the clipboard panel; the shortcut help popup now follows the current shortcut settings, hides disabled actions and shows customized keys
 

@@ -52,6 +52,8 @@ func TestParseShortcutPath(t *testing.T) {
 		{path: "shortcuts.openPreference.enabled", want: ShortcutTarget{Scope: shortcut.ScopeGlobal, Action: shortcut.OpenPreference, Enabled: true}},
 		{path: "shortcuts.window.delete", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.Delete}},
 		{path: "shortcuts.window.preview.enabled", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.Preview, Enabled: true}},
+		{path: "shortcuts.window.moveUp", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.MoveUp}},
+		{path: "shortcuts.window.jumpLast.enabled", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.JumpLast, Enabled: true}},
 	}
 	for _, tc := range valid {
 		got, ok := ParseShortcutPath(tc.path)
@@ -105,6 +107,14 @@ func TestBuildShortcutChangeValidatesBindingsAndConflicts(t *testing.T) {
 	if _, err := BuildShortcutChange(current, "shortcuts.window.preview", "Alt+P"); !errors.Is(err, shortcut.ErrNotCustomizable) {
 		t.Fatalf("fixed preview edit error = %v, want ErrNotCustomizable", err)
 	}
+	if change, err := BuildShortcutChange(current, "shortcuts.window.moveUp.enabled", false); err != nil {
+		t.Fatalf("disable move up: %v", err)
+	} else if change.Next.Window.MoveUp.Enabled {
+		t.Fatalf("disabled move up next = %+v", change.Next.Window.MoveUp)
+	}
+	if _, err := BuildShortcutChange(current, "shortcuts.window.moveUp", "Alt+P"); !errors.Is(err, shortcut.ErrNotCustomizable) {
+		t.Fatalf("fixed navigation edit error = %v, want ErrNotCustomizable", err)
+	}
 	if _, err := BuildShortcutChange(current, "shortcuts.openClipboard", "C"); !errors.Is(err, shortcut.ErrMissingModifier) {
 		t.Fatalf("global bare key error = %v, want ErrMissingModifier", err)
 	}
@@ -114,8 +124,10 @@ func TestBuildShortcutChangeValidatesBindingsAndConflicts(t *testing.T) {
 	if _, err := BuildShortcutChange(custom, "shortcuts.window.copy", "Alt+D"); !errors.Is(err, shortcut.ErrConflict) {
 		t.Fatalf("copy conflict error = %v, want ErrConflict", err)
 	}
-	if _, err := BuildShortcutChange(current, "shortcuts.window.paste", "ArrowDown"); !errors.Is(err, shortcut.ErrConflict) {
-		t.Fatalf("fixed navigation conflict error = %v, want ErrConflict", err)
+	for _, value := range []string{"ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", shortcut.Primary("ArrowUp"), shortcut.Primary("ArrowDown")} {
+		if _, err := BuildShortcutChange(current, "shortcuts.window.copy", value); !errors.Is(err, shortcut.ErrConflict) {
+			t.Errorf("assigning fixed navigation key %q error = %v, want ErrConflict", value, err)
+		}
 	}
 	if _, err := BuildShortcutChange(current, "shortcuts.window.copy", "Delete"); !errors.Is(err, shortcut.ErrConflict) {
 		t.Fatalf("default delete alias conflict error = %v, want ErrConflict", err)
@@ -142,6 +154,13 @@ func TestStorePersistsWindowShortcutChanges(t *testing.T) {
 	if _, err := store.Update(change.Patch); err != nil {
 		t.Fatalf("Update disabled: %v", err)
 	}
+	change, err = BuildShortcutChange(store.Snapshot(), "shortcuts.window.moveUp.enabled", false)
+	if err != nil {
+		t.Fatalf("BuildShortcutChange move up disabled: %v", err)
+	}
+	if _, err := store.Update(change.Patch); err != nil {
+		t.Fatalf("Update move up disabled: %v", err)
+	}
 	reopened, err := Open(path)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
@@ -151,5 +170,8 @@ func TestStorePersistsWindowShortcutChanges(t *testing.T) {
 	}
 	if got := reopened.Snapshot().Shortcuts.Window.Preview; got != (ShortcutBinding{Enabled: true, Keys: "Space"}) {
 		t.Fatalf("unrelated preview changed = %+v", got)
+	}
+	if got := reopened.Snapshot().Shortcuts.Window.MoveUp; got != (ShortcutBinding{Enabled: false, Keys: "ArrowUp"}) {
+		t.Fatalf("persisted move up = %+v, want disabled ArrowUp", got)
 	}
 }

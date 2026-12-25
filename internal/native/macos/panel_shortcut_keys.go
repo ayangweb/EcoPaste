@@ -107,8 +107,31 @@ func panelShortcutMatchesAction(shortcuts presentation.PanelShortcuts, action sh
 	return false
 }
 
+// navigationActionEnabled maps a navigation key action to its independent
+// window shortcut switch.
+func navigationActionEnabled(shortcuts presentation.PanelShortcuts, action string) bool {
+	switch action {
+	case "firstRow":
+		return shortcuts.JumpFirstEnabled
+	case "lastRow":
+		return shortcuts.JumpLastEnabled
+	case "pageUp":
+		return shortcuts.PageUpEnabled
+	case "pageDown":
+		return shortcuts.PageDownEnabled
+	case "previousRow":
+		return shortcuts.MoveUpEnabled
+	case "nextRow":
+		return shortcuts.MoveDownEnabled
+	}
+	return false
+}
+
 func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
 	if action, handled := navigationKeyAction(key, flags); handled {
+		if !navigationActionEnabled(shortcuts, action) {
+			return "suppress", true
+		}
 		return action, true
 	}
 	switch {

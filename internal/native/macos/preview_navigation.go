@@ -37,6 +37,8 @@ func (p *Panel) handlePreviewKey(key uint16, flags uint64, repeat bool) bool {
 		return false
 	}
 	switch action {
+	case "suppress":
+		return true
 	case "hide", "preview":
 		// A held Space auto-repeats; only the first press toggles so the
 		// popover cannot flicker open and shut.

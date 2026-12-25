@@ -28,12 +28,15 @@ func shortcutHelpItems() []shortcutHelpItem {
 }
 
 func shortcutHelpItemsFor(shortcuts presentation.PanelShortcuts) []shortcutHelpItem {
-	items := make([]shortcutHelpItem, 0, 14)
+	items := make([]shortcutHelpItem, 0, 21)
 	add := func(enabled bool, label i18n.Key, keys string) {
 		if !enabled || strings.TrimSpace(keys) == "" {
 			return
 		}
 		items = append(items, shortcutHelpItem{Label: i18n.T(label), Keys: formatShortcutGlyphs(keys)})
+	}
+	addFixed := func(enabled bool, label i18n.Key, action shortcut.Action) {
+		add(enabled, label, shortcut.DefaultKeys(action))
 	}
 	add(shortcuts.PasteEnabled, i18n.MenuPaste, shortcuts.Paste)
 	add(shortcuts.PasteNthEnabled, i18n.PanelShortcutPasteNth, numberedShortcutGlyphs())
@@ -45,12 +48,17 @@ func shortcutHelpItemsFor(shortcuts presentation.PanelShortcuts) []shortcutHelpI
 	add(shortcuts.PinEnabled, i18n.MenuPin, shortcuts.Pin)
 	add(shortcuts.NoteEnabled, i18n.PanelShortcutNote, shortcuts.Note)
 	add(shortcuts.DeleteEnabled, i18n.CommonDelete, shortcuts.Delete)
-	items = append(items, shortcutHelpItem{Label: i18n.T(i18n.PanelShortcutNavigate), Keys: "↑ ↓"})
+	addFixed(shortcuts.MoveUpEnabled, i18n.SettingsShortcutMoveUp, shortcut.MoveUp)
+	addFixed(shortcuts.MoveDownEnabled, i18n.SettingsShortcutMoveDown, shortcut.MoveDown)
+	addFixed(shortcuts.JumpFirstEnabled, i18n.SettingsShortcutJumpFirst, shortcut.JumpFirst)
+	addFixed(shortcuts.JumpLastEnabled, i18n.SettingsShortcutJumpLast, shortcut.JumpLast)
+	addFixed(shortcuts.PageUpEnabled, i18n.SettingsShortcutPageUp, shortcut.PageUp)
+	addFixed(shortcuts.PageDownEnabled, i18n.SettingsShortcutPageDown, shortcut.PageDown)
 	add(shortcuts.SearchEnabled, i18n.PanelShortcutSearch, shortcuts.Search)
 	add(shortcuts.PinWindowEnabled, i18n.PanelPinWindow, shortcuts.PinWindow)
 	add(shortcuts.NewGroupEnabled, i18n.PanelNewGroup, shortcuts.NewGroup)
+	add(shortcuts.ShortcutHelpEnabled, i18n.PanelShortcutHelp, shortcuts.ShortcutHelp)
 	add(shortcuts.CloseEnabled, i18n.PanelShortcutClose, shortcut.DefaultKeys(shortcut.Close))
-	add(shortcuts.ShortcutHelpEnabled, i18n.SettingsShortcutHelpAction, shortcuts.ShortcutHelp)
 	return items
 }
 
@@ -112,9 +120,6 @@ func (p *Panel) buildShortcutHelp() {
 
 func (p *Panel) refreshShortcutHelp() {
 	items := shortcutHelpItemsFor(p.shortcuts)
-	if len(items) == 0 {
-		items = []shortcutHelpItem{{Label: i18n.T(i18n.PanelShortcutNavigate), Keys: "↑ ↓"}}
-	}
 	width := shortcutHelpWidth
 	height := shortcutHelpHeightFor(items)
 	setFrame(p.shortcutTitle, shortcutHelpPadding, height-shortcutHelpPadding-17,

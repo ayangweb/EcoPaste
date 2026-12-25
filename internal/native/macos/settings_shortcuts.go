@@ -36,6 +36,18 @@ func shortcutTitleKey(action shortcut.Action) i18n.Key {
 		return i18n.SettingsShortcutNote
 	case shortcut.Delete:
 		return i18n.SettingsShortcutDelete
+	case shortcut.MoveUp:
+		return i18n.SettingsShortcutMoveUp
+	case shortcut.MoveDown:
+		return i18n.SettingsShortcutMoveDown
+	case shortcut.JumpFirst:
+		return i18n.SettingsShortcutJumpFirst
+	case shortcut.JumpLast:
+		return i18n.SettingsShortcutJumpLast
+	case shortcut.PageUp:
+		return i18n.SettingsShortcutPageUp
+	case shortcut.PageDown:
+		return i18n.SettingsShortcutPageDown
 	case shortcut.Search:
 		return i18n.SettingsShortcutSearch
 	case shortcut.PinWindow:
@@ -58,7 +70,7 @@ func (v *SettingsView) buildShortcutsPage() {
 	document := v.newPage("shortcuts")
 	top := 18.0
 	global := make([]shortcut.Definition, 0, 2)
-	window := make([]shortcut.Definition, 0, 15)
+	window := make([]shortcut.Definition, 0, 21)
 	for _, definition := range shortcut.Definitions() {
 		if definition.Scope == shortcut.ScopeGlobal {
 			global = append(global, definition)

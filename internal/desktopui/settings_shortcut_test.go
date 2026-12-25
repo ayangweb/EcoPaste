@@ -309,6 +309,39 @@ func TestSettingsShortcutTogglesAndFixedRecorderAreIndependent(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-window-paste >> text:F5", 2*time.Second)
 }
 
+func TestSettingsShortcutNavigationRowsAreFixed(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	rows := []struct {
+		id    string
+		label string
+	}{
+		{id: "settings-shortcut-window-moveUp", label: "↑"},
+		{id: "settings-shortcut-window-moveDown", label: "↓"},
+		{id: "settings-shortcut-window-jumpFirst", label: "Home"},
+		{id: "settings-shortcut-window-jumpLast", label: "End"},
+		{id: "settings-shortcut-window-pageUp", label: "PgUp"},
+		{id: "settings-shortcut-window-pageDown", label: "PgDn"},
+	}
+	for _, row := range rows {
+		app.WaitFor("id:"+row.id+" >> text:"+row.label, 2*time.Second)
+		if view := app.Find("id:" + row.id); view == nil || view.Events != 0 || !view.Props.Disabled {
+			t.Errorf("fixed navigation shortcut %q does not expose a disabled recorder", row.id)
+		}
+	}
+	select {
+	case suspended := <-settingsModel.suspend:
+		t.Fatalf("navigation shortcut recorder started recording (suspend=%v)", suspended)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	app.Press("id:settings-shortcut-enabled-window-moveUp")
+	call := waitShortcutApply(t, settingsModel)
+	if call.path != "shortcuts.window.moveUp.enabled" || call.value != false {
+		t.Fatalf("move up switch applied %+v, want disabled move up", call)
+	}
+}
+
 func TestSettingsShortcutRecorderAcceptsStandaloneWindowKey(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)

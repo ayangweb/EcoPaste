@@ -329,6 +329,8 @@ func (p *Panel) handleWindowKey(key uint16, flags uint64, repeat bool) bool {
 
 func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repeat bool) bool {
 	switch action {
+	case "suppress":
+		return true
 	case "firstRow", "lastRow", "pageUp", "pageDown", "previousRow", "nextRow":
 		p.applyNavigation(action)
 		return true

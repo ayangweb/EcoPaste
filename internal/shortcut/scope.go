@@ -35,6 +35,12 @@ const (
 	Pin          Action = "pin"
 	Note         Action = "note"
 	Delete       Action = "delete"
+	MoveUp       Action = "moveUp"
+	MoveDown     Action = "moveDown"
+	JumpFirst    Action = "jumpFirst"
+	JumpLast     Action = "jumpLast"
+	PageUp       Action = "pageUp"
+	PageDown     Action = "pageDown"
 	Search       Action = "search"
 	PinWindow    Action = "pinWindow"
 	NewGroup     Action = "newGroup"
@@ -85,6 +91,12 @@ func Definitions() []Definition {
 		{Action: Pin, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("T")},
 		{Action: Note, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("M")},
 		{Action: Delete, Scope: ScopeWindow, Customizable: true, DefaultKeys: "Backspace"},
+		{Action: MoveUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowUp"},
+		{Action: MoveDown, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowDown"},
+		{Action: JumpFirst, Scope: ScopeWindow, Customizable: false, DefaultKeys: "Home"},
+		{Action: JumpLast, Scope: ScopeWindow, Customizable: false, DefaultKeys: "End"},
+		{Action: PageUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "PageUp"},
+		{Action: PageDown, Scope: ScopeWindow, Customizable: false, DefaultKeys: "PageDown"},
 		{Action: Search, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("F")},
 		{Action: PinWindow, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("P")},
 		{Action: NewGroup, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("N")},
@@ -110,8 +122,8 @@ func DefaultKeys(action Action) string {
 }
 
 // ReservedKeys expands a stored value into every key combination reserved by
-// that binding. Default paste, delete and numbered paste keep a second
-// built-in key as a familiar alias.
+// that binding. Default paste, delete, numbered paste and first/last item
+// navigation keep a second built-in key as a familiar alias.
 func ReservedKeys(action Action, keys string) []string {
 	return ReservedKeysFor(action, keys, PrimaryModifier())
 }
@@ -141,16 +153,13 @@ func ReservedKeysFor(action Action, keys, primary string) []string {
 	if action == Delete && Same(keys, DefaultKeys(Delete)) {
 		reserved = append(reserved, "Delete")
 	}
-	return reserved
-}
-
-// FixedWindowKeys returns the navigation shortcuts that remain fixed inside
-// the clipboard panel and cannot be assigned to another window action.
-func FixedWindowKeys() []string {
-	return []string{
-		"ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown",
-		Primary("ArrowUp"), Primary("ArrowDown"),
+	if action == JumpFirst && Same(keys, DefaultKeys(JumpFirst)) {
+		reserved = append(reserved, primary+"+ArrowUp")
 	}
+	if action == JumpLast && Same(keys, DefaultKeys(JumpLast)) {
+		reserved = append(reserved, primary+"+ArrowDown")
+	}
+	return reserved
 }
 
 var (
