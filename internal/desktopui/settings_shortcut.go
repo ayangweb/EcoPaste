@@ -234,7 +234,7 @@ func shortcutRecorderLabel(cx *core.Scope, state *settingsState, item presentati
 	if shortcut.Action(item.Action) == shortcut.PasteNth {
 		return numberRangeLabel(cx)
 	}
-	return cx.KeyLabel(shortcut.NSGoKey(item.Keys))
+	return shortcutKeysLabel(cx, item.Keys)
 }
 
 func (s *settingsState) shortcutRef(path string) *core.Ref {
@@ -350,32 +350,34 @@ func (s *settingsState) shortcutKeyDown(cx *core.Scope, path string, event core.
 		s.cancelShortcut(path)
 		return true
 	}
+	scope := s.shortcutScope(path)
 	key := strings.ToLower(event.Key)
 	if key == "esc" || key == "escape" {
 		s.cancelShortcut(path)
 		return true
 	}
+	name := shortcutEventKeyName(cx, scope, key, event.Code)
 	// Delete and Backspace without modifiers clear a global shortcut, as on
-	// macOS; window shortcuts can record them as standalone keys.
-	if s.shortcutScope(path) == shortcut.ScopeGlobal && (key == "delete" || key == "backspace") && event.Modifiers == (core.Modifiers{}) {
+	// macOS; window shortcuts can record them as standalone keys. A keypad
+	// Delete/Decimal key is a numpad key, not a clear action.
+	if scope == shortcut.ScopeGlobal && (key == "delete" || key == "backspace") && event.Modifiers == (core.Modifiers{}) && !shortcut.IsNumpadKey(name) {
 		s.submitShortcut(path, "")
 		return true
 	}
 	s.shortcutDraft.UpdateModifiers(shortcutModifiers(event.Modifiers))
 	if isShortcutModifierKey(key) {
-		if value := s.shortcutDraft.CompleteFor(s.shortcutScope(path)); value != "" {
+		if value := s.shortcutDraft.CompleteFor(scope); value != "" {
 			s.submitShortcut(path, value)
 			return true
 		}
 		s.shortcutPreview.Set(s.shortcutPreviewText(cx))
 		return true
 	}
-	name := shortcutEventKeyName(key)
 	if name == "" || !shortcut.IsSupportedKey(name) || event.Repeat {
 		return true
 	}
 	s.shortcutDraft.Press(name)
-	if value := s.shortcutDraft.CompleteFor(s.shortcutScope(path)); value != "" {
+	if value := s.shortcutDraft.CompleteFor(scope); value != "" {
 		s.submitShortcut(path, value)
 		return true
 	}
@@ -389,7 +391,7 @@ func (s *settingsState) shortcutKeyUp(cx *core.Scope, path string, event core.Ke
 	}
 	key := strings.ToLower(event.Key)
 	if !isShortcutModifierKey(key) {
-		if name := shortcutEventKeyName(key); name != "" && shortcut.IsSupportedKey(name) {
+		if name := shortcutEventKeyName(cx, s.shortcutScope(path), key, event.Code); name != "" && shortcut.IsSupportedKey(name) {
 			s.shortcutDraft.Release(name)
 		}
 	}
@@ -404,7 +406,7 @@ func (s *settingsState) shortcutPreviewText(cx *core.Scope) string {
 	}
 	parts := append([]string{}, s.shortcutDraft.Modifiers()...)
 	parts = append(parts, key)
-	return cx.KeyLabel(shortcut.NSGoKey(strings.Join(parts, "+")))
+	return shortcutKeysLabel(cx, strings.Join(parts, "+"))
 }
 
 func shortcutModifiers(modifiers core.Modifiers) []string {
@@ -432,7 +434,12 @@ func isShortcutModifierKey(key string) bool {
 	return false
 }
 
-func shortcutEventKeyName(key string) string {
+func shortcutEventKeyName(cx *core.Scope, scope shortcut.Scope, key, code string) string {
+	if scope == shortcut.ScopeGlobal && cx != nil && cx.Env().OS() == core.OSWindows {
+		if name, ok := shortcut.NumpadCodeKey(code); ok {
+			return name
+		}
+	}
 	switch key {
 	case "up", "arrowup":
 		return "arrowup"
@@ -448,4 +455,36 @@ func shortcutEventKeyName(key string) string {
 		return "enter"
 	}
 	return key
+}
+
+var numpadKeyLabels = map[string]string{
+	"numpad0":        "Num0",
+	"numpad1":        "Num1",
+	"numpad2":        "Num2",
+	"numpad3":        "Num3",
+	"numpad4":        "Num4",
+	"numpad5":        "Num5",
+	"numpad6":        "Num6",
+	"numpad7":        "Num7",
+	"numpad8":        "Num8",
+	"numpad9":        "Num9",
+	"numpadadd":      "Num+",
+	"numpadsubtract": "Num-",
+	"numpadmultiply": "Num*",
+	"numpaddivide":   "Num/",
+	"numpaddecimal":  "Num.",
+}
+
+func shortcutKeysLabel(cx *core.Scope, value string) string {
+	normalized := shortcut.NSGoKey(value)
+	if normalized == "" {
+		return ""
+	}
+	label := cx.KeyLabel(normalized)
+	parts := strings.Split(normalized, "+")
+	key := parts[len(parts)-1]
+	if display, ok := numpadKeyLabels[key]; ok {
+		return strings.Replace(label, strings.ToUpper(key), display, 1)
+	}
+	return label
 }

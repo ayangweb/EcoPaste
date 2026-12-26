@@ -12,6 +12,53 @@ var modifiers = map[string]struct{}{
 	"command": {}, "control": {}, "alt": {}, "shift": {},
 }
 
+// numpadKeys maps recorder key names to stored shortcut key names for numeric
+// keypad keys. They stay distinct from the main-row digits and symbols because
+// Windows registers the keypad as separate virtual keys.
+var numpadKeys = map[string]string{
+	"numpad0":        "Numpad0",
+	"numpad1":        "Numpad1",
+	"numpad2":        "Numpad2",
+	"numpad3":        "Numpad3",
+	"numpad4":        "Numpad4",
+	"numpad5":        "Numpad5",
+	"numpad6":        "Numpad6",
+	"numpad7":        "Numpad7",
+	"numpad8":        "Numpad8",
+	"numpad9":        "Numpad9",
+	"numpadadd":      "NumpadAdd",
+	"numpadsubtract": "NumpadSubtract",
+	"numpadmultiply": "NumpadMultiply",
+	"numpaddivide":   "NumpadDivide",
+	"numpaddecimal":  "NumpadDecimal",
+}
+
+// NumpadCodeKey maps a physical numpad key's KeyboardEvent.code to the
+// lowercase key name recorded by the shortcut recorder.
+func NumpadCodeKey(code string) (string, bool) {
+	key := strings.ToLower(strings.TrimSpace(code))
+	if _, ok := numpadKeys[key]; ok {
+		return key, true
+	}
+	return "", false
+}
+
+// IsNumpadKey reports whether name is a numeric keypad key name.
+func IsNumpadKey(name string) bool {
+	_, ok := numpadKeys[strings.ToLower(strings.TrimSpace(name))]
+	return ok
+}
+
+// UsesNumpadKey reports whether value's non-modifier key is a keypad key.
+func UsesNumpadKey(value string) bool {
+	normalized := NSGoKey(value)
+	if normalized == "" {
+		return false
+	}
+	parts := strings.Split(normalized, "+")
+	return IsNumpadKey(parts[len(parts)-1])
+}
+
 // IsModifier reports whether name is a supported modifier, case-insensitively.
 func IsModifier(name string) bool {
 	_, ok := modifiers[strings.ToLower(name)]
@@ -27,6 +74,9 @@ func IsSupportedKey(key string) bool {
 	switch key {
 	case "space", "tab", "enter", "backspace", "delete", "esc", "escape",
 		"home", "end", "pageup", "pagedown", "arrowup", "arrowdown", "arrowleft", "arrowright":
+		return true
+	}
+	if IsNumpadKey(key) {
 		return true
 	}
 	return functionKey(key)
@@ -223,7 +273,11 @@ func containsName(names []string, target string) bool {
 
 // storageKey maps recorder names to the key names used by stored shortcuts.
 func storageKey(name string) string {
-	switch strings.ToLower(name) {
+	lower := strings.ToLower(name)
+	if stored, ok := numpadKeys[lower]; ok {
+		return stored
+	}
+	switch lower {
 	case "enter":
 		return "Enter"
 	case "tab":

@@ -19,6 +19,10 @@ import (
 // restore after cancelling shortcut recording) as new shortcuts and prompt
 // again. Stable portal IDs keep existing grants across rebinds while leaving
 // X11 and Windows on NSGo's registration path.
+func newNumpadHotKeyRegistrar(*shell) func(string, func()) (shellHotKeyHandle, bool) {
+	return func(string, func()) (shellHotKeyHandle, bool) { return nil, false }
+}
+
 func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed string, temporary bool, done func(error), actions map[string]func(activationToken string)) bool {
 	if !linuxWaylandSession(s.app.Env().DisplayServer(), os.Getenv) {
 		return false
