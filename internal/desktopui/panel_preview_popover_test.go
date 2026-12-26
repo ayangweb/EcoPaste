@@ -27,6 +27,9 @@ func TestPreviewPopoverAnchorsToSelectedRow(t *testing.T) {
 	app.WaitFor("text:First clip", 2*time.Second)
 	app.Press("text:First clip")
 	app.Key("space")
+	// Preview loads asynchronously, so the popover can mount in its loading
+	// state with the fallback label before the title arrives.
+	app.WaitFor("id:history-preview-card >> text:First clip", 2*time.Second)
 	card := app.WaitFor("id:history-preview", 2*time.Second)
 	if card.Props.Role != core.RoleDialog {
 		t.Fatalf("preview popover role = %v, want dialog", card.Props.Role)
