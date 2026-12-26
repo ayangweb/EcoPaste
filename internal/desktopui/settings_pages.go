@@ -45,19 +45,90 @@ func selectRow[T comparable](title, detail, path string, value func() T, options
 }
 
 func generalSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
-	return []core.Node{
+	sections := []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsStartup),
 			Children: []core.Node{
 				boolRow(i18n.T(i18n.SettingsAutoStart), "", "general.autoStart", func() bool { return values.AutoStart }, disabled, apply),
 			},
 		},
-		ui.FormSection{
-			Title: i18n.T(i18n.SettingsTrayGroup),
+	}
+	if values.AdminLaunchSupported {
+		sections = append(sections, ui.FormSection{
+			Title: i18n.T(i18n.SettingsPermissionsSystem),
 			Children: []core.Node{
-				boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
+				runAsAdminRow(state, values, output, disabled),
+			},
+		})
+	}
+	sections = append(sections, ui.FormSection{
+		Title: i18n.T(i18n.SettingsTrayGroup),
+		Children: []core.Node{
+			boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
+		},
+	})
+	return sections
+}
+
+func runAsAdminRow(state *settingsState, values presentation.SettingsValues, output ui.Colors, disabled func() bool) ui.FormRow {
+	busy := func() bool { return disabled() || state.adminBusy.Get() }
+	running, task := adminStatusLines(values)
+	statusChildren := []core.Node{
+		core.Text{
+			Content: running,
+			TestID:  "settings-admin-running",
+			Style:   core.Style{FontSize: 11, LineHeight: 15},
+			StyleFunc: func() core.Style {
+				return core.Style{Color: output.Muted()}
 			},
 		},
+	}
+	if task != "" {
+		statusChildren = append(statusChildren, core.Text{
+			Content: task,
+			TestID:  "settings-admin-task",
+			Style:   core.Style{FontSize: 11, LineHeight: 15},
+			StyleFunc: func() core.Style {
+				return core.Style{Color: output.Muted()}
+			},
+		})
+	}
+	return ui.FormRow{
+		Title:    i18n.T(i18n.SettingsRunAsAdmin),
+		Detail:   i18n.T(i18n.SettingsRunAsAdminDetail),
+		Disabled: busy,
+		Control: ui.Switch{
+			Checked:  func() bool { return values.RunAsAdmin },
+			Disabled: busy,
+			OnChange: func(enabled bool) { state.requestRunAsAdmin(enabled) },
+			TestID:   "settings-general-runAsAdmin",
+		},
+		Below: core.View{
+			TestID:   "settings-admin-status",
+			Style:    core.Style{Gap: 2},
+			Children: statusChildren,
+		},
+		TestID: "settings-general-runAsAdmin-row",
+	}
+}
+
+func adminStatusLines(values presentation.SettingsValues) (running, task string) {
+	running = i18n.T(i18n.SettingsAdminStatusStandard)
+	if values.RunningAsAdmin {
+		running = i18n.T(i18n.SettingsAdminStatusElevated)
+	}
+	if !values.RunAsAdmin {
+		return running, ""
+	}
+	switch {
+	case values.AdminTaskReady && values.AutoStart:
+		return running, i18n.T(i18n.SettingsAdminStatusReadyLogin)
+	case values.AdminTaskReady:
+		return running, i18n.T(i18n.SettingsAdminStatusReady)
+	case values.AutoStart:
+		return running, i18n.T(i18n.SettingsAdminStatusNotReadyLogin)
+	default:
+		return running, i18n.T(i18n.SettingsAdminStatusNotReady)
 	}
 }
 

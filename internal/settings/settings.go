@@ -9,8 +9,9 @@ type Settings struct {
 }
 
 type General struct {
-	AutoStart bool `json:"autoStart"`
-	TrayIcon  bool `json:"trayIcon"`
+	AutoStart  bool `json:"autoStart"`
+	RunAsAdmin bool `json:"runAsAdmin"`
+	TrayIcon   bool `json:"trayIcon"`
 }
 
 type Appearance struct {

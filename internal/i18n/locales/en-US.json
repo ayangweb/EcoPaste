@@ -77,6 +77,11 @@
     "appIdentifier": "Couldn’t read the app’s bundle identifier",
     "appMissing": "Couldn’t access the app: %w",
     "appPackage": "The selected file isn’t a valid app bundle",
+    "adminAutoStartNeedsAdmin": "Run this app as administrator before changing Open at Login.",
+    "adminElevationFailed": "Couldn’t restart EcoPaste as administrator. User Account Control may have been cancelled or the request was denied.",
+    "adminStandardRestartFailed": "Couldn’t restart EcoPaste with standard permissions: %w",
+    "adminSyncRequiresAdmin": "Administrator launch task isn’t ready. Turn Run as Administrator off and on again, and confirm the User Account Control prompt.",
+    "adminTaskSyncFailed": "Couldn’t update the administrator launch task: %w",
     "autostartNotDisabled": "Open at Login is still enabled. Check this app’s login item in System Settings, then try again.",
     "autostartNotEnabled": "Open at Login isn’t enabled. Move this app to Applications, allow its login item in System Settings, then try again.",
     "backup": {
@@ -561,10 +566,21 @@
     "permissions": {
       "accessibility": "Accessibility",
       "accessibilityDetail": "Allows this app to paste into other apps by simulating Command-V.",
+      "adminRestartBody": "EcoPaste needs to restart with administrator privileges for this change to take effect. Windows may show a User Account Control prompt.",
+      "adminRestartConfirm": "Restart",
+      "adminRestartTitle": "Restart required",
+      "adminStatusElevated": "Running with administrator privileges",
+      "adminStatusNotReady": "Administrator launch task isn’t ready. Turn Run as Administrator off and on again to repair it.",
+      "adminStatusNotReadyLogin": "Login startup task isn’t ready. Turn Run as Administrator off and on again to repair it.",
+      "adminStatusReady": "Administrator launch task is ready (Open at Login is off)",
+      "adminStatusReadyLogin": "Administrator launch and login startup tasks are ready; sign-in won’t show a permission prompt",
+      "adminStatusStandard": "Running with standard permissions",
       "authorize": "Authorize",
       "fullDisk": "Full Disk Access",
       "fullDiskDetail": "Allows this app to read files and folders protected by macOS.",
       "openSettingsA11y": "Reset %s permission and open System Settings",
+      "runAsAdmin": "Run as Administrator",
+      "runAsAdminDetail": "Used to restart EcoPaste with administrator privileges and keep future launches elevated when needed.",
       "system": "System Permissions"
     },
     "position": {

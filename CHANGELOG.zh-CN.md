@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+
+### ✨ 新功能
+
+* 在 Windows 上新增管理员权限启动选项：开启后应用以管理员权限运行，登录启动通过每用户计划任务完成且不会弹出 UAC 权限确认，关闭后恢复标准权限运行
+
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
 ### ✨ 新功能

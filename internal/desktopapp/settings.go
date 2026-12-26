@@ -20,6 +20,7 @@ import (
 // settingPaths maps the paths used by desktopui controls to settings.json keys.
 var settingPaths = map[string][]string{
 	"general.autoStart":           {"general", "autoStart"},
+	"general.runAsAdmin":          {"general", "runAsAdmin"},
 	"general.trayIcon":            {"general", "trayIcon"},
 	"appearance.theme":            {"appearance", "theme"},
 	"appearance.language":         {"appearance", "language"},
@@ -65,6 +66,8 @@ type desktopSettings struct {
 	onTrayIcon            func(visible bool)
 	onChanged             func()
 	onAutoStart           func(enabled bool, persist func() error) error
+	onRunAsAdmin          func(enabled bool, persist func() error) error
+	adminStatus           func() (runningAsAdmin, taskReady bool)
 	onShortcuts           func(bindings settings.Shortcuts, changed string) error
 	onShortcutRecording   func(recording bool)
 	sounds                *desktopSounds
@@ -164,6 +167,10 @@ func (s *desktopSettings) Load() presentation.SettingsValues {
 	if s.listApps != nil {
 		values.Apps = s.listApps()
 	}
+	if s.adminStatus != nil {
+		values.AdminLaunchSupported = true
+		values.RunningAsAdmin, values.AdminTaskReady = s.adminStatus()
+	}
 	return values
 }
 
@@ -213,6 +220,20 @@ func (s *desktopSettings) Apply(path string, value any) error {
 			return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), path)
 		}
 		if err := s.onAutoStart(enabled, func() error {
+			_, err := s.store.Update(patch)
+			return err
+		}); err != nil {
+			return err
+		}
+		s.notifyChanged()
+		return nil
+	}
+	if path == "general.runAsAdmin" && s.onRunAsAdmin != nil {
+		enabled, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf(i18n.T(i18n.ErrorUnknownSetting), path)
+		}
+		if err := s.onRunAsAdmin(enabled, func() error {
 			_, err := s.store.Update(patch)
 			return err
 		}); err != nil {
@@ -332,6 +353,7 @@ func settingsValues(snapshot settings.Settings, dataDir string) presentation.Set
 	return presentation.SettingsValues{
 		TrayIcon:            snapshot.General.TrayIcon,
 		AutoStart:           snapshot.General.AutoStart,
+		RunAsAdmin:          snapshot.General.RunAsAdmin,
 		Theme:               string(snapshot.Appearance.Theme),
 		Language:            string(snapshot.Appearance.Language),
 		DataDir:             dataDir,
