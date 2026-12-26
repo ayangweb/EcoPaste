@@ -35,6 +35,8 @@ type SettingsValues struct {
 	MaxImageMB          uint32
 	Apps                []SettingsApp
 	Shortcuts           []SettingsShortcut
+	WinVAvailable       bool
+	WinV                bool
 }
 
 // SoundSettings keeps an imported choice available while a preset is selected.
@@ -47,6 +49,7 @@ type SoundSettings struct {
 const (
 	CopySoundPath  = "sounds.copy"
 	PasteSoundPath = "sounds.paste"
+	WinVPath       = "shortcuts.winV"
 )
 
 func SoundCommand(path string) (event, command string, ok bool) {

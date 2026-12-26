@@ -59,7 +59,9 @@ func (b *ShortcutBinding) UnmarshalJSON(data []byte) error {
 type Shortcuts struct {
 	OpenClipboard  ShortcutBinding `json:"openClipboard"`
 	OpenPreference ShortcutBinding `json:"openPreference"`
-	Window         WindowShortcuts `json:"window"`
+	// WinV overrides the Windows clipboard history shortcut on Windows.
+	WinV   bool            `json:"winV"`
+	Window WindowShortcuts `json:"window"`
 }
 
 // WindowShortcuts holds shortcuts that only apply while the clipboard panel is
@@ -96,6 +98,7 @@ func defaultShortcuts() Shortcuts {
 	return Shortcuts{
 		OpenClipboard:  defaultBinding(shortcut.OpenClipboard),
 		OpenPreference: defaultBinding(shortcut.OpenPreference),
+		WinV:           true,
 		Window: WindowShortcuts{
 			Paste:        defaultBinding(shortcut.Paste),
 			PasteNth:     defaultBinding(shortcut.PasteNth),

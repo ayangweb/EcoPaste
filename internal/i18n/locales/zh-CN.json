@@ -218,6 +218,7 @@
     "shortcutSave": "无法保存快捷键：%w",
     "shortcutUnsupportedKey": "不支持按键 %q",
     "shortcutUnsupportedModifier": "不支持修饰键 %q",
+    "shortcutWinV": "无法更改 Win+V 接管设置",
     "soundDecode": "请选择时长不超过 3 秒的有效音频文件。",
     "soundFile": "无法读取文件或格式不受支持，请选择其他音频文件。",
     "soundMissing": "自定义音效不可用，请重新导入或选择内置音效。",
@@ -614,6 +615,8 @@
       "ruleWindows": "快捷键需包含 Ctrl、Alt 或 Win；F1–F12 可单独使用。",
       "search": "搜索",
       "shortcutHelp": "快捷键帮助",
+      "winV": "接管 Win+V",
+      "winVHelp": "按 Win+V 唤起 EcoPaste，替代 Windows 系统剪贴板历史面板。",
       "window": "窗口快捷键"
     },
     "sort": {

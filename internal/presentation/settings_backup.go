@@ -48,4 +48,5 @@ type BackupImportResult struct {
 	Resources      int64
 	SettingsError  string
 	AutostartError string
+	ShortcutError  string
 }

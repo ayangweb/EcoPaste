@@ -21,6 +21,9 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	if got := got.Shortcuts.OpenClipboard; !got.Enabled || got.Keys != "Alt+C" {
 		t.Errorf("open clipboard = %+v", got)
 	}
+	if !got.Shortcuts.WinV {
+		t.Error("Win+V override default is off")
+	}
 	if got.Clipboard.Display.Density != DensityStandard {
 		t.Errorf("density = %q", got.Clipboard.Display.Density)
 	}
@@ -94,6 +97,9 @@ func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 	if !got.General.AutoStart {
 		t.Error("autoStart not loaded")
 	}
+	if !got.Shortcuts.WinV {
+		t.Error("Win+V override default lost for missing field")
+	}
 	if got.Clipboard.Display.Density != DensityStandard {
 		t.Errorf("density default lost: %q", got.Clipboard.Display.Density)
 	}
@@ -147,6 +153,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 		`"clearFiltersOnOpen"`,
 		`"handling"`,
 		`"maxStorageMb"`,
+		`"winV"`,
 	} {
 		if !strings.Contains(string(data), key) {
 			t.Errorf("encoded settings missing %s", key)
