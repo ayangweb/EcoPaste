@@ -41,17 +41,3 @@ func placeDialogOverPanel(window objc.ID) {
 	}
 	centerDialogOverRect(window, panel)
 }
-
-// elevateDialogAfterModalStarts schedules selector on target once the modal
-// session starts. NSAlert resets its window level when the modal session
-// starts and lays out the final window there, so the alert is raised and
-// centered again once it is on screen.
-func elevateDialogAfterModalStarts(target objc.ID, selector objc.SEL, window objc.ID) {
-	if target == 0 || window == 0 {
-		return
-	}
-	timer := objc.ID(class("NSTimer")).Send(sel("timerWithTimeInterval:target:selector:userInfo:repeats:"),
-		0.05, target, selector, window, false)
-	objc.ID(class("NSRunLoop")).Send(sel("mainRunLoop")).
-		Send(sel("addTimer:forMode:"), timer, nsString("NSModalPanelRunLoopMode"))
-}

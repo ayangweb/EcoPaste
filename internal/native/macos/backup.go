@@ -73,10 +73,10 @@ func PromptPassword(title, text string) (string, bool) {
 		field.Send(sel("setPlaceholderString:"), nsString(i18n.T(i18n.BackupPasswordField)))
 		alert.Send(sel("setAccessoryView:"), field)
 		anchor := visibleSettingsWindow()
-		window := presentSettingsAlert(alert, anchor)
+		window, reapply := presentSettingsAlert(alert, anchor)
 		window.Send(sel("setInitialFirstResponder:"), field)
 		window.Send(sel("makeFirstResponder:"), field)
-		if send[int64](alert, sel("runModal")) == 1000 {
+		if runAlertModal(alert, window, reapply) == 1000 {
 			confirmed = true
 			password = goString(send[objc.ID](field, sel("stringValue")))
 		}

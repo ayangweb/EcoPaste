@@ -16,6 +16,15 @@ const (
 	ClearHistoryAll
 )
 
+const (
+	// alertWindowLevel keeps modal alerts above the clipboard panel
+	// (NSStatusWindowLevel) and the settings window.
+	alertWindowLevel int64 = 1000
+	// modalResponseContinue is NSModalResponseContinue: runModalSession keeps
+	// pumping the modal loop while it returns this value.
+	modalResponseContinue int64 = -1002
+)
+
 // newAlert builds a modal alert with the given message and ordered buttons.
 // The caller owns the returned alert and must release it.
 func newAlert(title, text string, buttons ...string) objc.ID {
@@ -37,47 +46,74 @@ func layoutAlert(alert objc.ID) {
 	}
 }
 
-// presentPanelAlert opens an alert above the clipboard panel: laid out, then
-// centered on the panel's frame and raised over the panel's floating window
-// level. AppKit resets the level when the modal session starts, so the alert
-// is raised again once it is on screen. Callers keep suppressPanelBlur set
-// for the whole modal session so the panel stays visible while the alert owns
-// key focus.
-func presentPanelAlert(alert objc.ID) objc.ID {
+// alertPlacement applies the anchored presentation of an alert window: its
+// window level and its origin above the source window.
+type alertPlacement func(window objc.ID)
+
+// presentAnchoredAlert activates the app, lays out alert, raises it over the
+// source window, centers it with place and orders it front. The returned
+// reapply restores that anchored presentation after the modal session starts.
+func presentAnchoredAlert(alert objc.ID, place alertPlacement) (objc.ID, alertPlacement) {
 	app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
 	app.Send(sel("activateIgnoringOtherApps:"), true)
 	window := send[objc.ID](alert, sel("window"))
 	layoutAlert(alert)
-	window.Send(sel("setLevel:"), int64(1000))
-	placeDialogOverPanel(window)
+	reapply := func(window objc.ID) {
+		window.Send(sel("setLevel:"), alertWindowLevel)
+		place(window)
+	}
+	reapply(window)
 	window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
-	elevateDialogAfterModalStarts(searchTarget, sel("elevateDialog:"), window)
-	return window
+	return window, reapply
+}
+
+// presentPanelAlert opens an alert above the clipboard panel: laid out, then
+// centered on the panel's frame and raised over the panel's floating window
+// level. Callers keep suppressPanelBlur set for the whole modal session so
+// the panel stays visible while the alert owns key focus.
+func presentPanelAlert(alert objc.ID) (objc.ID, alertPlacement) {
+	return presentAnchoredAlert(alert, placeDialogOverPanel)
 }
 
 // presentSettingsAlert opens an alert above the settings window with the same
-// anchored presentation as panel alerts: laid out, centered on the settings
-// window's frame and raised over the app's other windows. AppKit resets the
-// level when the modal session starts, so the alert is raised and centered
-// again once it is on screen. A zero anchor leaves the alert to AppKit's
-// app-modal placement.
-func presentSettingsAlert(alert, anchor objc.ID) objc.ID {
-	window := send[objc.ID](alert, sel("window"))
+// anchored presentation as panel alerts. A zero anchor leaves the alert to
+// AppKit's app-modal placement.
+func presentSettingsAlert(alert, anchor objc.ID) (objc.ID, alertPlacement) {
 	if anchor == 0 {
-		return window
+		return send[objc.ID](alert, sel("window")), nil
 	}
-	// The alert target lives on the settings target class so its modal
-	// elevation timer always has a live target when the settings window
-	// exists, even if the clipboard panel was never created.
-	registerSettingsOnce.Do(registerSettingsTargets)
+	return presentAnchoredAlert(alert, func(window objc.ID) {
+		centerDialogOverWindow(window, anchor)
+	})
+}
+
+// runAlertModal runs alert modally and returns the clicked button response.
+// A nil reapply keeps AppKit's default app-modal presentation.
+//
+// NSAlert's -runModal and -[NSApplication runModalForWindow:] reset the alert
+// window level to NSModalPanelWindowLevel when the modal session starts.
+// Because that happens after the window is already ordered front, the alert
+// would first be composited at the lower level (behind the floating clipboard
+// panel) and only jump above it once a later timer raised it again. Starting
+// the modal session directly lets reapply restore the anchored level and
+// origin synchronously, in the same run-loop turn, so the first displayed
+// frame already has the final level and position.
+func runAlertModal(alert, window objc.ID, reapply alertPlacement) int64 {
+	if reapply == nil {
+		return send[int64](alert, sel("runModal"))
+	}
 	app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-	app.Send(sel("activateIgnoringOtherApps:"), true)
-	layoutAlert(alert)
-	window.Send(sel("setLevel:"), int64(1000))
-	centerDialogOverWindow(window, anchor)
-	window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
-	elevateDialogAfterModalStarts(settingsTarget, sel("elevateSettingsDialog:"), window)
-	return window
+	session := send[objc.ID](app, sel("beginModalSessionForWindow:"), window)
+	reapply(window)
+	for {
+		response := send[int64](app, sel("runModalSession:"), session)
+		if response == modalResponseContinue {
+			continue
+		}
+		app.Send(sel("endModalSession:"), session)
+		window.Send(sel("orderOut:"), objc.ID(0))
+		return response
+	}
 }
 
 // restorePanelFocus hands key focus back to the visible panel after a dialog
@@ -104,8 +140,8 @@ func runPanelAlert(alert objc.ID) int64 {
 	suppressPanelBlur.Store(true)
 	defer suppressPanelBlur.Store(false)
 
-	presentPanelAlert(alert)
-	response := send[int64](alert, sel("runModal"))
+	window, reapply := presentPanelAlert(alert)
+	response := runAlertModal(alert, window, reapply)
 	restorePanelFocus()
 	return response
 }
@@ -116,12 +152,11 @@ func runPanelAlert(alert objc.ID) int64 {
 // window the alert keeps AppKit's default app-modal placement.
 func runSettingsAlert(alert objc.ID) int64 {
 	anchor := visibleSettingsWindow()
-	if anchor == 0 {
-		return send[int64](alert, sel("runModal"))
+	window, reapply := presentSettingsAlert(alert, anchor)
+	response := runAlertModal(alert, window, reapply)
+	if anchor != 0 {
+		anchor.Send(sel("makeKeyWindow"))
 	}
-	presentSettingsAlert(alert, anchor)
-	response := send[int64](alert, sel("runModal"))
-	anchor.Send(sel("makeKeyWindow"))
 	return response
 }
 

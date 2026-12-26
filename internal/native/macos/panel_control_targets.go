@@ -23,7 +23,6 @@ func panelControlMethods() []objc.MethodDef {
 		{Cmd: sel("filterMenuPressed:"), Fn: panelFilterMenuPressed},
 		{Cmd: sel("settingsPressed:"), Fn: panelSettingsPressed},
 		{Cmd: sel("clearPressed:"), Fn: panelClearPressed},
-		{Cmd: sel("elevateDialog:"), Fn: panelElevateDialog},
 		{Cmd: sel("shortcutHelpPressed:"), Fn: panelShortcutHelpPressed},
 		{Cmd: sel("capsulePressed:"), Fn: panelCapsulePressed},
 		{Cmd: sel("navPlusPressed:"), Fn: panelNavPlusPressed},
@@ -81,19 +80,6 @@ func panelClearPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if p := panelsByControl[sender]; p != nil {
 		p.cx.Emit("clearHistory", nil)
 	}
-}
-
-func panelElevateDialog(_ objc.ID, _ objc.SEL, timer objc.ID) {
-	window := send[objc.ID](timer, sel("userInfo"))
-	if window == 0 {
-		return
-	}
-	window.Send(sel("setLevel:"), int64(1000))
-	// The alert's final size is only known once the modal session laid it
-	// out, so center it on the panel again here in case the size changed
-	// after the first placement.
-	placeDialogOverPanel(window)
-	window.Send(sel("orderFront:"), objc.ID(0))
 }
 
 func panelShortcutHelpPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {

@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -10,6 +11,40 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
+
+var (
+	dialogTimerOnce   sync.Once
+	dialogTimerTarget objc.ID
+	dialogTimerFire   func()
+)
+
+// registerDialogTimerTarget builds a target that forwards an NSTimer firing
+// on the modal run loop to the current test callback, so the modal alert loop
+// can be driven and dismissed without a user.
+func registerDialogTimerTarget() objc.ID {
+	dialogTimerOnce.Do(func() {
+		cls, err := objc.RegisterClass("EcoPasteDialogTestTimer", class("NSObject"), nil, nil, []objc.MethodDef{
+			{Cmd: sel("fire:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID) {
+				if dialogTimerFire != nil {
+					dialogTimerFire()
+				}
+			}},
+		})
+		if err != nil {
+			panic(err)
+		}
+		dialogTimerTarget = objc.ID(cls).Send(sel("new"))
+	})
+	return dialogTimerTarget
+}
+
+func scheduleDialogTimer(after float64, fire func()) {
+	dialogTimerFire = fire
+	timer := objc.ID(class("NSTimer")).Send(sel("timerWithTimeInterval:target:selector:userInfo:repeats:"),
+		after, registerDialogTimerTarget(), sel("fire:"), objc.ID(0), false)
+	objc.ID(class("NSRunLoop")).Send(sel("mainRunLoop")).
+		Send(sel("addTimer:forMode:"), timer, nsString("NSModalPanelRunLoopMode"))
+}
 
 // newTestDialogWindow builds a borderless window at frame so dialog
 // placement can be checked without chrome.
@@ -61,13 +96,13 @@ func TestPresentPanelAlertCentersOnPanelWindow(t *testing.T) {
 
 		alert := newAlert("Title", "Text", i18n.T(i18n.CommonDelete), i18n.T(i18n.CommonCancel))
 		defer alert.Send(sel("release"))
-		alertWindow := presentPanelAlert(alert)
+		alertWindow, _ := presentPanelAlert(alert)
 		defer alertWindow.Send(sel("orderOut:"), objc.ID(0))
 
 		check := func(stage string) {
 			t.Helper()
-			if level := send[int64](alertWindow, sel("level")); level != 1000 {
-				t.Errorf("%s: alert level = %d, want 1000", stage, level)
+			if level := send[int64](alertWindow, sel("level")); level != alertWindowLevel {
+				t.Errorf("%s: alert level = %d, want %d", stage, level, alertWindowLevel)
 			}
 			frame := send[CGRect](alertWindow, sel("frame"))
 			want := cgPoint(presentation.DialogOrigin(panelSize(frame.Size), panelRect(panelFrame), screensBounds()))
@@ -76,8 +111,8 @@ func TestPresentPanelAlertCentersOnPanelWindow(t *testing.T) {
 			}
 		}
 		check("presented")
-		waitNoticeRunLoop("NSModalPanelRunLoopMode", 150*time.Millisecond, func() bool { return false })
-		check("elevated")
+		waitNoticeRunLoop("NSModalPanelRunLoopMode", 120*time.Millisecond, func() bool { return false })
+		check("steady")
 	})
 }
 
@@ -105,7 +140,7 @@ func TestPresentSettingsAlertCentersOnSettingsWindow(t *testing.T) {
 
 		alert := newAlert("Title", "Text", i18n.T(i18n.CommonConfirm), i18n.T(i18n.CommonCancel))
 		defer alert.Send(sel("release"))
-		alertWindow := presentSettingsAlert(alert, anchor)
+		alertWindow, _ := presentSettingsAlert(alert, anchor)
 		if alertWindow == 0 {
 			t.Fatal("settings alert has no window")
 		}
@@ -113,8 +148,8 @@ func TestPresentSettingsAlertCentersOnSettingsWindow(t *testing.T) {
 
 		check := func(stage string) {
 			t.Helper()
-			if level := send[int64](alertWindow, sel("level")); level != 1000 {
-				t.Errorf("%s: alert level = %d, want 1000", stage, level)
+			if level := send[int64](alertWindow, sel("level")); level != alertWindowLevel {
+				t.Errorf("%s: alert level = %d, want %d", stage, level, alertWindowLevel)
 			}
 			frame := send[CGRect](alertWindow, sel("frame"))
 			want := cgPoint(presentation.DialogOrigin(panelSize(frame.Size), panelRect(anchorFrame), screensBounds()))
@@ -123,13 +158,103 @@ func TestPresentSettingsAlertCentersOnSettingsWindow(t *testing.T) {
 			}
 		}
 		check("presented")
-
-		// The elevation timer re-raises and re-centers the alert once the
-		// modal session starts; pumping the modal run loop lets it fire here.
-		waitNoticeRunLoop("NSModalPanelRunLoopMode", 150*time.Millisecond, func() bool { return false })
-		check("elevated")
+		waitNoticeRunLoop("NSModalPanelRunLoopMode", 120*time.Millisecond, func() bool { return false })
+		check("steady")
 		if !send[bool](alertWindow, sel("isVisible")) {
 			t.Error("settings alert is not visible")
+		}
+	})
+}
+
+// TestAlertModalRestoresAnchorBeforeModalLoop pins the fix for the first-frame
+// flicker: beginModalSessionForWindow: resets the alert window level to
+// NSModalPanelWindowLevel (behind the floating panel), so the anchored level
+// and origin must be restored synchronously before runModalSession displays
+// the window, not by a delayed timer.
+func TestAlertModalRestoresAnchorBeforeModalLoop(t *testing.T) {
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+
+		panel := NewPanel(nil).(*Panel)
+		panel.cx = previewTestEmitter(func(string, any) {})
+		defer panel.Close()
+		window := newPanelFixtureWindow(t, panel, CGRect{Origin: CGPoint{X: 300, Y: 200}, Size: CGSize{Width: 420, Height: 560}})
+		defer func() {
+			window.Send(sel("orderOut:"), objc.ID(0))
+			window.Send(sel("close"))
+			window.Send(sel("release"))
+		}()
+		showPanelFixtureWindow(window)
+		panelFrame := send[CGRect](window, sel("frame"))
+
+		alert := newAlert("Title", "Text", i18n.T(i18n.CommonDelete), i18n.T(i18n.CommonCancel))
+		defer alert.Send(sel("release"))
+		alertWindow, reapply := presentPanelAlert(alert)
+		defer alertWindow.Send(sel("orderOut:"), objc.ID(0))
+
+		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
+		session := send[objc.ID](app, sel("beginModalSessionForWindow:"), alertWindow)
+		reapply(alertWindow)
+		if level := send[int64](alertWindow, sel("level")); level != alertWindowLevel {
+			t.Errorf("alert level right after modal session start = %d, want %d", level, alertWindowLevel)
+		}
+		frame := send[CGRect](alertWindow, sel("frame"))
+		want := cgPoint(presentation.DialogOrigin(panelSize(frame.Size), panelRect(panelFrame), screensBounds()))
+		if frame.Origin != want {
+			t.Errorf("alert origin right after modal session start = %+v, want %+v", frame.Origin, want)
+		}
+		app.Send(sel("endModalSession:"), session)
+	})
+}
+
+// TestRunPanelAlertPresentsAnchoredAcrossRepeatedOpens checks that every
+// open, starting with the first, already holds the anchored level and position
+// at 20ms into the modal session; waiting for a delayed elevate timer would
+// still read the lower AppKit modal level here.
+func TestRunPanelAlertPresentsAnchoredAcrossRepeatedOpens(t *testing.T) {
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		defer func() { dialogTimerFire = nil }()
+
+		panel := NewPanel(nil).(*Panel)
+		panel.cx = previewTestEmitter(func(string, any) {})
+		defer panel.Close()
+		window := newPanelFixtureWindow(t, panel, CGRect{Origin: CGPoint{X: 300, Y: 200}, Size: CGSize{Width: 420, Height: 560}})
+		defer func() {
+			window.Send(sel("orderOut:"), objc.ID(0))
+			window.Send(sel("close"))
+			window.Send(sel("release"))
+		}()
+		showPanelFixtureWindow(window)
+		panelFrame := send[CGRect](window, sel("frame"))
+
+		for round := 1; round <= 3; round++ {
+			alert := newAlert("Title", "Text", i18n.T(i18n.CommonDelete), i18n.T(i18n.CommonCancel))
+			alertWindow := send[objc.ID](alert, sel("window"))
+			var level int64
+			var origin CGPoint
+			scheduleDialogTimer(0.02, func() {
+				level = send[int64](alertWindow, sel("level"))
+				origin = send[CGRect](alertWindow, sel("frame")).Origin
+				buttons := send[objc.ID](alert, sel("buttons"))
+				cancel := send[objc.ID](buttons, sel("objectAtIndex:"), uint64(1))
+				cancel.Send(sel("performClick:"), objc.ID(0))
+			})
+			response := runPanelAlert(alert)
+			frame := send[CGRect](alertWindow, sel("frame"))
+			alert.Send(sel("release"))
+			if response != 1001 {
+				t.Fatalf("round %d: response = %d, want 1001", round, response)
+			}
+			if level != alertWindowLevel {
+				t.Errorf("round %d: alert level 20ms into modal session = %d, want %d", round, level, alertWindowLevel)
+			}
+			want := cgPoint(presentation.DialogOrigin(panelSize(frame.Size), panelRect(panelFrame), screensBounds()))
+			if origin != want {
+				t.Errorf("round %d: alert origin 20ms into modal session = %+v, want %+v", round, origin, want)
+			}
 		}
 	})
 }

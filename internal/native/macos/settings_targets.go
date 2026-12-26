@@ -42,24 +42,7 @@ func settingsTargetMethods() []objc.MethodDef {
 		{Cmd: sel("updateCheckPressed:"), Fn: settingsUpdateCheckPressed},
 		{Cmd: sel("openSourcePressed:"), Fn: settingsOpenSourcePressed},
 		{Cmd: sel("openIssuesPressed:"), Fn: settingsOpenIssuesPressed},
-		{Cmd: sel("elevateSettingsDialog:"), Fn: settingsElevateDialog},
 	}
-}
-
-// settingsElevateDialog re-raises and re-centers a settings alert once its
-// modal session has started, matching panelElevateDialog for panel alerts.
-func settingsElevateDialog(_ objc.ID, _ objc.SEL, timer objc.ID) {
-	window := send[objc.ID](timer, sel("userInfo"))
-	if window == 0 {
-		return
-	}
-	anchor := visibleSettingsWindow()
-	if anchor == 0 {
-		return
-	}
-	window.Send(sel("setLevel:"), int64(1000))
-	centerDialogOverWindow(window, anchor)
-	window.Send(sel("orderFront:"), objc.ID(0))
 }
 
 func settingsToggleChanged(_ objc.ID, _ objc.SEL, sender objc.ID) {
