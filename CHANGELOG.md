@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+
+### ✨ Features
+
+* Add a Windows Override Win+V setting, enabled by default, so pressing Win+V opens the EcoPaste clipboard panel instead of Windows clipboard history; turn it off in Shortcuts settings to restore the system shortcut
+
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
 ### ✨ Features

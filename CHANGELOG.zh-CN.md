@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+
+### ✨ 新功能
+
+* Windows 新增“接管 Win+V”设置，默认开启：按 Win+V 可唤起 EcoPaste 剪贴板面板，替代 Windows 系统剪贴板历史；可在快捷键设置中关闭以恢复系统快捷键
+
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
 ### ✨ 新功能
