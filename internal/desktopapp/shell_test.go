@@ -224,6 +224,41 @@ func TestShellRebindsAndSuspendsHotKeys(t *testing.T) {
 	expectToggle(true)
 }
 
+func TestShellFunctionKeyAndComboTogglePanel(t *testing.T) {
+	toggles := make(chan struct{}, 8)
+	visible := false
+	cfg := settings.Default()
+	cfg.Shortcuts.OpenClipboard = settings.ShortcutBinding{Enabled: true, Keys: "F1"}
+	cfg.Shortcuts.OpenPreference = settings.ShortcutBinding{Enabled: true, Keys: "Alt+X"}
+	var desktopShell *shell
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		i18n.Bind(app)
+		desktopShell = newShell(app, cfg, nil, func() {
+			visible = !visible
+			toggles <- struct{}{}
+		})
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620))
+
+	press := func(key string, wantVisible bool) {
+		t.Helper()
+		app.HotKey(key)
+		waitToggle(t, toggles)
+		if visible != wantVisible {
+			t.Fatalf("after pressing %s, panel visible = %v, want %v", key, visible, wantVisible)
+		}
+	}
+
+	press("f1", true)
+	press("f1", false)
+
+	desktopShell.updateShortcuts(settings.Shortcuts{
+		OpenClipboard:  settings.ShortcutBinding{Enabled: true, Keys: "Control+Alt+K"},
+		OpenPreference: settings.ShortcutBinding{Enabled: true, Keys: "Alt+X"},
+	})
+	press("ctrl+alt+k", true)
+	press("ctrl+alt+k", false)
+}
+
 func applyDesktopSetting(t *testing.T, app *nsgotest.App, config *desktopSettings, path string, value any) error {
 	t.Helper()
 	done := make(chan error, 1)
