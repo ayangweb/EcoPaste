@@ -64,4 +64,26 @@ func TestRichClipboardRoundTrip(t *testing.T) {
 	if rich.HTML != "" || rich.RTF != rtf {
 		t.Fatalf("rich = %+v, want RTF %q", rich, rtf)
 	}
+
+	rtfAll := `{\rtf1\ansi EcoPaste both}`
+	writer.Close()
+	writer, err = WriteRichClipboard(html, rtfAll, "EcoPaste both")
+	if err != nil {
+		t.Fatalf("WriteRichClipboard both: %v", err)
+	}
+	defer writer.Close()
+	rich, err = ReadRichClipboard(time.Second)
+	if err != nil {
+		t.Fatalf("ReadRichClipboard both: %v", err)
+	}
+	if rich.HTML != html || rich.RTF != "" {
+		t.Fatalf("ReadRichClipboard both = %+v, want only HTML %q", rich, html)
+	}
+	all, err := ReadRichClipboardAll(time.Second)
+	if err != nil {
+		t.Fatalf("ReadRichClipboardAll: %v", err)
+	}
+	if all.HTML != html || all.RTF != rtfAll {
+		t.Fatalf("ReadRichClipboardAll = %+v, want HTML %q and RTF %q", all, html, rtfAll)
+	}
 }

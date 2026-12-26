@@ -72,6 +72,7 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		MaxStorageMB:        cfg.History.MaxStorageMB,
 		MaxTextMB:           cfg.Capture.MaxTextMB,
 		MaxImageMB:          cfg.Capture.MaxImageMB,
+		KeepAllFormats:      cfg.Capture.KeepAllFormats,
 		Apps:                m.loadSourceApps(),
 		Shortcuts:           presentation.BuildSettingsShortcuts(snapshot.Shortcuts),
 	}
@@ -145,6 +146,7 @@ var settingsPaths = map[string][]string{
 	"appearance.language":         {"appearance", "language"},
 	"capture.maxTextMb":           {"clipboard", "capture", "maxTextMb"},
 	"capture.maxImageMb":          {"clipboard", "capture", "maxImageMb"},
+	"capture.keepAllFormats":      {"clipboard", "capture", "keepAllFormats"},
 	"content.copyThenHideWindow":  {"clipboard", "content", "copyThenHideWindow"},
 	"content.updateOnReuse":       {"clipboard", "content", "updateOnReuse"},
 	"content.confirmDelete":       {"clipboard", "content", "confirmDelete"},

@@ -19,6 +19,7 @@ func TestDiagnosticReportIsStructuredAndPathFree(t *testing.T) {
 	config.Appearance.Theme = settings.ThemeDark
 	config.Clipboard.Capture.MaxTextMB = 8
 	config.Clipboard.Capture.MaxImageMB = 64
+	config.Clipboard.Capture.KeepAllFormats = true
 	config.Clipboard.Content.AutoPaste = settings.AutoPasteSingleClickPaste
 	config.Clipboard.Sensitive.Handling = settings.SecretHandlingSkip
 	config.Clipboard.History = settings.History{
@@ -75,7 +76,7 @@ func TestDiagnosticReportIsStructuredAndPathFree(t *testing.T) {
 	if settingsSection["available"] != true || settingsSection["language"] != "auto" || settingsSection["theme"] != "dark" {
 		t.Errorf("settings = %v", settingsSection)
 	}
-	if settingsSection["maxTextMB"] != float64(8) || settingsSection["maxImageMB"] != float64(64) {
+	if settingsSection["maxTextMB"] != float64(8) || settingsSection["maxImageMB"] != float64(64) || settingsSection["keepAllFormats"] != true {
 		t.Errorf("capture limits = %v", settingsSection)
 	}
 	if settingsSection["autoPaste"] != "singleClickPaste" ||

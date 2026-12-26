@@ -68,7 +68,9 @@ func (s *Service) Capture(ctx context.Context, payload Payload, source SourceApp
 	return id, changed, err
 }
 
-// CaptureDetailed also reports whether the snapshot reused an existing row.
+// CaptureDetailed also reports whether every row written for the snapshot
+// reused existing history entries. When several formats are kept, id is the
+// most specific row's ID.
 func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source SourceApp) (id string, changed, deduplicated bool, err error) {
 	var cfg settings.Clipboard
 	if s.Settings != nil {
@@ -76,11 +78,11 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 	} else {
 		cfg = settings.Default().Clipboard
 	}
-	item, files, err := s.buildItemWithFiles(payload, source, cfg)
+	items, files, err := s.buildItems(payload, source, cfg)
 	if err != nil {
 		return "", false, false, err
 	}
-	if item == nil {
+	if len(items) == 0 {
 		return "", false, false, nil
 	}
 	if source.ID != "" {
@@ -88,14 +90,22 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 			return "", false, false, err
 		}
 	}
-	id, deduplicated, err = s.DB.Upsert(ctx, item)
-	if err != nil {
-		return "", false, false, err
+	ids := make([]string, len(items))
+	deduplicated = true
+	// Write the least specific item first so the most specific one carries
+	// the newest timestamp and leads the history list.
+	for index := len(items) - 1; index >= 0; index-- {
+		itemID, repeated, err := s.DB.Upsert(ctx, items[index])
+		if err != nil {
+			return "", false, false, err
+		}
+		ids[index] = itemID
+		deduplicated = deduplicated && repeated
 	}
-	if item.Kind == database.KindFiles && len(files) > 0 && s.CacheFileIcons != nil {
+	if len(files) > 0 && s.CacheFileIcons != nil {
 		s.CacheFileIcons(ctx, files)
 	}
-	return id, true, deduplicated, nil
+	return ids[0], true, deduplicated, nil
 }
 
 // buildItem keeps the most specific representation a snapshot carries. The
@@ -107,6 +117,17 @@ func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clip
 }
 
 func (s *Service) buildItemWithFiles(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, []FileReference, error) {
+	items, files, err := s.buildItems(payload, source, cfg)
+	if err != nil || len(items) == 0 {
+		return nil, files, err
+	}
+	return items[0], files, nil
+}
+
+// buildItems applies the source rules, secret policy and size limits once to
+// the whole snapshot, then returns either the single most specific
+// representation or every representation when KeepAllFormats is enabled.
+func (s *Service) buildItems(payload Payload, source SourceApp, cfg settings.Clipboard) ([]*database.Item, []FileReference, error) {
 	mode := s.SourceApps.ModeFor(source.ID)
 	if mode.Has(sourceapp.ModeBlockCapture) {
 		return nil, nil, nil
@@ -118,6 +139,17 @@ func (s *Service) buildItemWithFiles(payload Payload, source SourceApp, cfg sett
 		return nil, nil, nil
 	}
 	policy := s.capturePolicy(cfg)
+	if !cfg.Capture.KeepAllFormats {
+		item, files, err := s.buildRepresentation(payload, source, mode, plain, collectSecrets, policy)
+		if err != nil || item == nil {
+			return nil, files, err
+		}
+		return []*database.Item{item}, files, nil
+	}
+	return s.buildAllRepresentations(payload, source, mode, plain, collectSecrets, policy)
+}
+
+func (s *Service) buildRepresentation(payload Payload, source SourceApp, mode sourceapp.Mode, plain string, collectSecrets bool, policy capturePolicy) (*database.Item, []FileReference, error) {
 	if len(payload.Files) > 0 {
 		files := inspectFiles(payload.Files)
 		return s.withSource(filesItem(payload.Files, files), source), files, nil
@@ -143,6 +175,56 @@ func (s *Service) buildItemWithFiles(payload Payload, source SourceApp, cfg sett
 		return nil, nil, nil
 	}
 	return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil, nil
+}
+
+// buildAllRepresentations records each available representation independently:
+// files, image, HTML, RTF and plain text. A format over its size limit is
+// skipped without discarding the others.
+func (s *Service) buildAllRepresentations(payload Payload, source SourceApp, mode sourceapp.Mode, plain string, collectSecrets bool, policy capturePolicy) ([]*database.Item, []FileReference, error) {
+	var items []*database.Item
+	var files []FileReference
+	var imageErr error
+	if len(payload.Files) > 0 {
+		files = inspectFiles(payload.Files)
+		items = appendUniqueItem(items, s.withSource(filesItem(payload.Files, files), source))
+	}
+	if len(payload.PNG) > 0 {
+		image, err := s.imageItem(payload, policy.maxImageBytes)
+		if err != nil {
+			// Keep the other usable formats; only surface the image failure
+			// when it leaves the snapshot with nothing to record.
+			imageErr = err
+		} else if image != nil {
+			items = appendUniqueItem(items, s.withSource(image, source))
+		}
+	}
+	if plain != "" && !mode.Has(sourceapp.ModeCopyPlain) {
+		if strings.TrimSpace(payload.HTML) != "" {
+			items = appendUniqueItem(items, s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets))
+		}
+		if strings.TrimSpace(payload.RTF) != "" {
+			items = appendUniqueItem(items, s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets))
+		}
+	}
+	if plain != "" {
+		items = appendUniqueItem(items, s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets))
+	}
+	if len(items) == 0 && imageErr != nil {
+		return nil, files, imageErr
+	}
+	return items, files, nil
+}
+
+func appendUniqueItem(items []*database.Item, item *database.Item) []*database.Item {
+	if item == nil {
+		return items
+	}
+	for _, existing := range items {
+		if existing.Kind == item.Kind && existing.ContentHash == item.ContentHash {
+			return items
+		}
+	}
+	return append(items, item)
 }
 
 func inspectFiles(paths []string) []FileReference {

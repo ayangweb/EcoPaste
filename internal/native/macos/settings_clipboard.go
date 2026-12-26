@@ -13,8 +13,13 @@ func (v *SettingsView) buildClipboardPage() {
 	document := v.newPage("clipboard")
 	top := 18.0
 
-	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsCaptureLimits, i18n.SettingsCaptureHint, 2)
-	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsMaxText, "capture.maxTextMb",
+	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsCaptureTitle, i18n.SettingsCaptureHint, 3)
+	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsKeepAllFormats, "capture.keepAllFormats",
+		func(s presentation.SettingsValues) bool { return s.KeepAllFormats })
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 0)+settingsRowHeight/2, i18n.SettingsKeepAllFormats,
+		systemFont(13), i18n.SettingsKeepAllFormatsHint)
+	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsMaxText, "capture.maxTextMb",
 		[]settingsOption{
 			{Key: i18n.SettingsUnlimited, Value: "0"},
 			{Title: "1 MB", Value: "1"},
@@ -24,7 +29,7 @@ func (v *SettingsView) buildClipboardPage() {
 			{Title: "16 MB", Value: "16"},
 			{Title: "32 MB", Value: "32"},
 		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxTextMB) })
-	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsMaxImage, "capture.maxImageMb",
+	v.addPopup(document, settingsRowTop(cardTop, 2), i18n.SettingsMaxImage, "capture.maxImageMb",
 		[]settingsOption{
 			{Key: i18n.SettingsUnlimited, Value: "0"},
 			{Title: "10 MB", Value: "10"},
@@ -33,7 +38,7 @@ func (v *SettingsView) buildClipboardPage() {
 			{Title: "100 MB", Value: "100"},
 			{Title: "200 MB", Value: "200"},
 		}, func(s presentation.SettingsValues) string { return mbValue(s.MaxImageMB) })
-	top = cardTop + 2*settingsRowHeight + settingsGroupGap
+	top = cardTop + 3*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsHistoryTitle, 4)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsSort, "content.sort",
