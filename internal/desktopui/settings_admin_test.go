@@ -44,18 +44,41 @@ func TestGeneralSettingsShowsAdminStatusStates(t *testing.T) {
 	}}
 	app := startAdminSettings(t, settingsModel)
 	app.WaitFor("text:"+i18n.T(i18n.SettingsRunAsAdmin), 2*time.Second)
-	app.WaitFor("text:"+i18n.T(i18n.SettingsRunAsAdminDetail), 2*time.Second)
-	app.WaitFor("text:"+i18n.T(i18n.SettingsAdminStatusStandard), 2*time.Second)
-	if app.Exists("id:settings-admin-task") {
-		t.Fatal("task status should stay hidden while administrator mode is off")
+	for _, key := range []i18n.Key{
+		i18n.SettingsRunAsAdminDetail,
+		i18n.SettingsAdminStatusStandard,
+		i18n.SettingsAdminStatusElevated,
+	} {
+		if app.Exists("text:" + i18n.T(key)) {
+			t.Fatalf("%s should stay hidden in the ? help card instead of being stacked on the page", i18n.T(key))
+		}
 	}
+	openSettingsInfo(t, app, "settings-info-run-as-admin", i18n.T(i18n.SettingsRunAsAdminDetail))
+	app.WaitFor("text:"+i18n.T(i18n.SettingsAdminStatusStandard), 2*time.Second)
+	for _, key := range []i18n.Key{
+		i18n.SettingsAdminStatusReady,
+		i18n.SettingsAdminStatusReadyLogin,
+		i18n.SettingsAdminStatusNotReady,
+		i18n.SettingsAdminStatusNotReadyLogin,
+	} {
+		if app.Exists("text:" + i18n.T(key)) {
+			t.Fatalf("%s should stay hidden while administrator mode is off", i18n.T(key))
+		}
+	}
+	closeSettingsInfo(t, app, i18n.T(i18n.SettingsRunAsAdminDetail))
 
-	// Opening with the setting on and the task missing shows the repair hint.
+	// Opening with the setting on and the task missing shows the repair hint
+	// inside the same help card.
 	settingsModel.values.RunAsAdmin = true
 	settingsModel.values.RunningAsAdmin = true
 	settingsModel.values.AutoStart = true
 	settingsModel.values.AdminTaskReady = false
 	app = startAdminSettings(t, settingsModel)
+	app.WaitFor("text:"+i18n.T(i18n.SettingsRunAsAdmin), 2*time.Second)
+	if app.Exists("text:" + i18n.T(i18n.SettingsAdminStatusNotReadyLogin)) {
+		t.Fatal("administrator status should not be stacked on the page")
+	}
+	openSettingsInfo(t, app, "settings-info-run-as-admin", i18n.T(i18n.SettingsRunAsAdminDetail))
 	app.WaitFor("text:"+i18n.T(i18n.SettingsAdminStatusNotReadyLogin), 2*time.Second)
 	app.WaitFor("text:"+i18n.T(i18n.SettingsAdminStatusElevated), 2*time.Second)
 }
@@ -96,6 +119,8 @@ func TestRunAsAdminEnableConfirmsAndApplies(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("timed out waiting for runAsAdmin apply")
 	}
+	app.Settle()
+	openSettingsInfo(t, app, "settings-info-run-as-admin", i18n.T(i18n.SettingsRunAsAdminDetail))
 	app.WaitFor("text:"+i18n.T(i18n.SettingsAdminStatusReadyLogin), 2*time.Second)
 	if len(settingsModel.applied) != 1 || settingsModel.applied[0] != "general.runAsAdmin" {
 		t.Fatalf("applied = %v, want [general.runAsAdmin]", settingsModel.applied)
@@ -119,7 +144,10 @@ func TestRunAsAdminDisableAppliesWithoutConfirmation(t *testing.T) {
 		}
 	}
 	app := startAdminSettings(t, settingsModel)
+	app.WaitFor("text:"+i18n.T(i18n.SettingsRunAsAdmin), 2*time.Second)
+	openSettingsInfo(t, app, "settings-info-run-as-admin", i18n.T(i18n.SettingsRunAsAdminDetail))
 	app.WaitFor("text:"+i18n.T(i18n.SettingsAdminStatusReadyLogin), 2*time.Second)
+	closeSettingsInfo(t, app, i18n.T(i18n.SettingsRunAsAdminDetail))
 	app.Press("id:settings-general-runAsAdmin")
 	select {
 	case value := <-applied:
@@ -132,7 +160,12 @@ func TestRunAsAdminDisableAppliesWithoutConfirmation(t *testing.T) {
 	if alerts := app.Alerts(); len(alerts) != 0 {
 		t.Fatalf("disabling should not show a confirmation dialog: %+v", alerts)
 	}
+	app.Settle()
+	openSettingsInfo(t, app, "settings-info-run-as-admin", i18n.T(i18n.SettingsRunAsAdminDetail))
 	app.WaitFor("text:"+i18n.T(i18n.SettingsAdminStatusStandard), 2*time.Second)
+	if app.Exists("text:" + i18n.T(i18n.SettingsAdminStatusReadyLogin)) {
+		t.Fatal("stale task status stayed in the help card after disabling")
+	}
 }
 
 func TestRunAsAdminApplyFailureRollsBackAndShowsError(t *testing.T) {
@@ -189,5 +222,17 @@ func TestAdminStatusLines(t *testing.T) {
 				t.Fatalf("task = %q, want %q", task, i18n.T(tc.task))
 			}
 		})
+	}
+}
+
+func TestAdminStatusDetailStacksRunningAndTaskLines(t *testing.T) {
+	off := presentation.SettingsValues{RunningAsAdmin: true}
+	if got, want := adminStatusDetail(off), i18n.T(i18n.SettingsAdminStatusElevated); got != want {
+		t.Fatalf("off detail = %q, want %q", got, want)
+	}
+	on := presentation.SettingsValues{RunAsAdmin: true, AutoStart: true}
+	want := i18n.T(i18n.SettingsAdminStatusStandard) + "\n" + i18n.T(i18n.SettingsAdminStatusNotReadyLogin)
+	if got := adminStatusDetail(on); got != want {
+		t.Fatalf("on detail = %q, want %q", got, want)
 	}
 }
