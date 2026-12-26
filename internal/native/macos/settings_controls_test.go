@@ -31,7 +31,7 @@ func (f settingsEmitterFunc) Emit(name string, data any) { f(name, data) }
 func settingsControlPaths() map[string]bool {
 	paths := []string{
 		"general.autoStart", "general.trayIcon",
-		"capture.maxTextMb", "capture.maxImageMb",
+		"capture.maxTextMb", "capture.maxImageMb", "capture.keepAllFormats",
 		"appearance.theme", "appearance.language",
 		"content.copyThenHideWindow", "content.updateOnReuse", "content.sort", "window.position",
 		"display.density", "window.clearFiltersOnOpen",
@@ -224,11 +224,14 @@ func TestSettingsUpdateOnReuseHasHint(t *testing.T) {
 		if view == nil {
 			return
 		}
+		seen := map[i18n.Key]bool{}
 		for _, info := range settingsInfos {
-			if info.key == i18n.SettingsUpdateOnReuseHint {
-				return
+			seen[info.key] = true
+		}
+		for _, key := range []i18n.Key{i18n.SettingsUpdateOnReuseHint, i18n.SettingsKeepAllFormatsHint} {
+			if !seen[key] {
+				t.Errorf("%s row is missing its hint button", key)
 			}
 		}
-		t.Fatal("updateOnReuse row is missing its hint button")
 	})
 }

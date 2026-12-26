@@ -463,8 +463,10 @@
       "section": "Source Apps"
     },
     "capture": {
-      "limits": "Size Limits",
-      "hint": "Text or images above these limits aren’t saved to your history.",
+      "title": "Capture",
+      "hint": "Control which clipboard formats are saved and their size limits.",
+      "keepAllFormats": "Keep Multiple Formats",
+      "keepAllFormatsHint": "When enabled, files, images, HTML, RTF, and plain text are each saved as a separate history item when the clipboard contains multiple formats, instead of keeping only the most specific one.",
       "maxText": "Text Limit",
       "maxImage": "Image Limit"
     },

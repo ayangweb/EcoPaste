@@ -13,8 +13,16 @@ import (
 
 // x11ClipboardPayload applies the shared clipboard precedence to data read
 // through the Xwayland clipboard bridge: local files first, then images, then
-// rich text with its plain fallback.
-func x11ClipboardPayload(data linux.X11ClipboardData) clipboard.Payload {
+// rich text with its plain fallback. With keepAll every representation read
+// from the selection is kept together.
+func x11ClipboardPayload(data linux.X11ClipboardData, keepAll bool) clipboard.Payload {
+	if keepAll {
+		payload := clipboard.Payload{Text: data.Text, HTML: data.HTML, RTF: data.RTF, PNG: data.PNG}
+		if data.URIList != "" {
+			payload.Files = localPathsFromURIs(parseWaylandURIList([]byte(data.URIList)))
+		}
+		return payload
+	}
 	if data.URIList != "" {
 		if paths := localPathsFromURIs(parseWaylandURIList([]byte(data.URIList))); len(paths) > 0 {
 			return clipboard.Payload{Files: paths}
@@ -31,7 +39,8 @@ func (r *linuxClipboardRuntime) readXwaylandSnapshot() (clipboard.Payload, clipb
 	if err != nil {
 		return clipboard.Payload{}, clipboard.SourceApp{}, fmt.Errorf("read Xwayland clipboard: %w", err)
 	}
-	payload := x11ClipboardPayload(data)
+	keepAll := r.store != nil && r.store.Snapshot().Clipboard.Capture.KeepAllFormats
+	payload := x11ClipboardPayload(data, keepAll)
 	front := make(chan desktop.FrontmostAppInfo, 1)
 	r.app.Post(func() {
 		front <- desktop.FrontmostApp(r.app)

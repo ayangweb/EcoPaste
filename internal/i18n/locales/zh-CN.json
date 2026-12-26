@@ -463,8 +463,10 @@
       "section": "来源应用"
     },
     "capture": {
-      "limits": "大小限制",
-      "hint": "超过上限的文本或图片不会保存到历史记录。",
+      "title": "采集",
+      "hint": "控制保存的剪贴板格式和大小上限。",
+      "keepAllFormats": "保留多种格式",
+      "keepAllFormatsHint": "开启后，剪贴板同时包含多种格式时，会分别保存文件和文件夹、图片、HTML 内容、RTF 内容和纯文本，而不是只保存最具体的一种。",
       "maxText": "文本上限",
       "maxImage": "图片上限"
     },

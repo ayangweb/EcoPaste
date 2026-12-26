@@ -46,8 +46,9 @@ type Clipboard struct {
 }
 
 type Capture struct {
-	MaxTextMB  uint32 `json:"maxTextMb"`  // 0 disables the limit.
-	MaxImageMB uint32 `json:"maxImageMb"` // 0 disables the limit.
+	MaxTextMB      uint32 `json:"maxTextMb"`  // 0 disables the limit.
+	MaxImageMB     uint32 `json:"maxImageMb"` // 0 disables the limit.
+	KeepAllFormats bool   `json:"keepAllFormats"`
 }
 
 type Content struct {

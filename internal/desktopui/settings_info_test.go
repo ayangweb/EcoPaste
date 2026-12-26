@@ -84,6 +84,7 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			detail string
 		}{
 			{"settings-info-capture", i18n.SettingsCaptureHint, ""},
+			{"settings-info-keep-all-formats", i18n.SettingsKeepAllFormatsHint, ""},
 			{"settings-info-apps", i18n.SettingsAppsIntroWindows, ""},
 		}},
 		{"interaction", []struct {

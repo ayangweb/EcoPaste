@@ -26,6 +26,7 @@ var settingPaths = map[string][]string{
 	"appearance.language":         {"appearance", "language"},
 	"capture.maxTextMb":           {"clipboard", "capture", "maxTextMb"},
 	"capture.maxImageMb":          {"clipboard", "capture", "maxImageMb"},
+	"capture.keepAllFormats":      {"clipboard", "capture", "keepAllFormats"},
 	"history.retention":           {"clipboard", "history", "retention"},
 	"history.maxCount":            {"clipboard", "history", "maxCount"},
 	"history.maxStorageMb":        {"clipboard", "history", "maxStorageMb"},
@@ -376,6 +377,7 @@ func settingsValues(snapshot settings.Settings, dataDir string) presentation.Set
 		MaxStorageMB:        cfg.History.MaxStorageMB,
 		MaxTextMB:           cfg.Capture.MaxTextMB,
 		MaxImageMB:          cfg.Capture.MaxImageMB,
+		KeepAllFormats:      cfg.Capture.KeepAllFormats,
 		Shortcuts:           presentation.BuildSettingsShortcuts(snapshot.Shortcuts),
 	}
 }

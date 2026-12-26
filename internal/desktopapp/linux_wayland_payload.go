@@ -35,12 +35,15 @@ func parseWaylandURIList(data []byte) []string {
 
 // waylandPayloadFromSelection turns the offered MIME types of one selection
 // revision into the clipboard payload precedence used everywhere else: files,
-// image, rich text with a plain fallback, then plain text.
+// image, rich text with a plain fallback, then plain text. With keepAll every
+// offered format is read into the same payload instead of stopping at the
+// first one.
 func waylandPayloadFromSelection(
 	ctx context.Context,
 	revision uint64,
 	offered []string,
 	read func(context.Context, uint64, string) ([]byte, error),
+	keepAll bool,
 ) (clipboard.Payload, error) {
 	byKey := make(map[string]string, len(offered))
 	for _, mime := range offered {
@@ -59,6 +62,9 @@ func waylandPayloadFromSelection(
 			}
 		}
 		return "", false
+	}
+	if keepAll {
+		return waylandPayloadAllFormats(ctx, revision, pick, read)
 	}
 
 	if mime, ok := pick("text/uri-list"); ok {
@@ -93,12 +99,90 @@ func waylandPayloadFromSelection(
 	if payload.Text == "" {
 		return payload, nil
 	}
+	if err := readWaylandRichText(ctx, revision, pick, read, &payload); err != nil {
+		return clipboard.Payload{}, err
+	}
+	return payload, nil
+}
+
+type waylandMIMEPicker func(keys ...string) (string, bool)
+
+// waylandPayloadAllFormats collects local files, PNG, plain text and both rich
+// text formats from the same selection revision. Missing or unreadable
+// optional representations are skipped; a selection change still aborts.
+func waylandPayloadAllFormats(
+	ctx context.Context,
+	revision uint64,
+	pick waylandMIMEPicker,
+	read func(context.Context, uint64, string) ([]byte, error),
+) (clipboard.Payload, error) {
+	var payload clipboard.Payload
+	var optionalErr error
+	if mime, ok := pick("text/uri-list"); ok {
+		data, err := read(ctx, revision, mime)
+		if err != nil {
+			if errors.Is(err, linux.ErrWaylandSelectionChanged) || ctx.Err() != nil {
+				return clipboard.Payload{}, err
+			}
+			slog.Warn("read Wayland clipboard files", "module", "desktopapp.clipboard", "error", err)
+			optionalErr = err
+		} else {
+			payload.Files = localPathsFromURIs(parseWaylandURIList(data))
+		}
+	}
+	if mime, ok := pick("image/png"); ok {
+		data, err := read(ctx, revision, mime)
+		if err != nil {
+			if errors.Is(err, linux.ErrWaylandSelectionChanged) || ctx.Err() != nil {
+				return clipboard.Payload{}, err
+			}
+			slog.Warn("read Wayland clipboard image", "module", "desktopapp.clipboard", "error", err)
+			if optionalErr == nil {
+				optionalErr = err
+			}
+		} else if len(data) > 0 {
+			payload.PNG = data
+		}
+	}
+	textMime, ok := pick("text/plain;charset=utf-8", "utf8_string", "text/plain", "string", "text")
+	if ok {
+		data, err := read(ctx, revision, textMime)
+		if err != nil {
+			if errors.Is(err, linux.ErrWaylandSelectionChanged) || ctx.Err() != nil {
+				return clipboard.Payload{}, err
+			}
+			slog.Warn("read Wayland clipboard text", "module", "desktopapp.clipboard", "error", err)
+			if optionalErr == nil {
+				optionalErr = err
+			}
+		} else {
+			payload.Text = string(data)
+		}
+	}
+	if payload.Text != "" {
+		if err := readWaylandRichText(ctx, revision, pick, read, &payload); err != nil {
+			return clipboard.Payload{}, err
+		}
+	}
+	if len(payload.Files) == 0 && len(payload.PNG) == 0 && payload.Text == "" {
+		return clipboard.Payload{}, optionalErr
+	}
+	return payload, nil
+}
+
+func readWaylandRichText(
+	ctx context.Context,
+	revision uint64,
+	pick waylandMIMEPicker,
+	read func(context.Context, uint64, string) ([]byte, error),
+	payload *clipboard.Payload,
+) error {
 	if mime, ok := pick("text/html"); ok {
 		switch html, err := read(ctx, revision, mime); {
 		case err == nil:
 			payload.HTML = string(html)
 		case errors.Is(err, linux.ErrWaylandSelectionChanged):
-			return clipboard.Payload{}, err
+			return err
 		default:
 			slog.Debug("read Wayland HTML clipboard", "module", "desktopapp.clipboard", "error", err)
 		}
@@ -108,12 +192,12 @@ func waylandPayloadFromSelection(
 		case err == nil:
 			payload.RTF = string(rtf)
 		case errors.Is(err, linux.ErrWaylandSelectionChanged):
-			return clipboard.Payload{}, err
+			return err
 		default:
 			slog.Debug("read Wayland RTF clipboard", "module", "desktopapp.clipboard", "error", err)
 		}
 	}
-	return payload, nil
+	return nil
 }
 
 func (r *linuxClipboardRuntime) readWaylandSnapshot() (clipboard.Payload, clipboard.SourceApp, error) {
@@ -123,8 +207,9 @@ func (r *linuxClipboardRuntime) readWaylandSnapshot() (clipboard.Payload, clipbo
 	r.app.Post(func() {
 		front <- desktop.FrontmostApp(r.app)
 	})
+	keepAll := r.store != nil && r.store.Snapshot().Clipboard.Capture.KeepAllFormats
 	revision, offered := r.wayland.Selection()
-	payload, err := waylandPayloadFromSelection(ctx, revision, offered, r.wayland.ReadMIME)
+	payload, err := waylandPayloadFromSelection(ctx, revision, offered, r.wayland.ReadMIME, keepAll)
 	if err != nil {
 		return clipboard.Payload{}, clipboard.SourceApp{}, err
 	}

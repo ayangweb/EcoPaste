@@ -237,6 +237,7 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 	if !r.display.nativeX11() && r.selection != nil {
 		return r.readXwaylandSnapshot()
 	}
+	keepAll := r.store != nil && r.store.Snapshot().Clipboard.Capture.KeepAllFormats
 	type outcome struct {
 		payload clipboard.Payload
 		front   desktop.FrontmostAppInfo
@@ -249,19 +250,32 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 			results <- outcome{payload: payload, front: front, err: err}
 		}
 		r.app.ReadClipboardFiles(func(uris []string) {
-			if paths := localPathsFromURIs(uris); len(paths) > 0 {
+			paths := localPathsFromURIs(uris)
+			if !keepAll && len(paths) > 0 {
 				respond(clipboard.Payload{Files: paths}, nil)
 				return
+			}
+			var payload clipboard.Payload
+			if len(paths) > 0 {
+				payload.Files = paths
 			}
 			r.app.ReadClipboardImage(func(img core.ClipboardImage, ok bool, err error) {
 				if err != nil {
 					slog.Warn("read clipboard image", "module", "desktopapp.clipboard", "error", err)
 				}
 				if ok && len(img.PNG) > 0 {
-					respond(clipboard.Payload{PNG: img.PNG}, nil)
-					return
+					if !keepAll {
+						respond(clipboard.Payload{PNG: img.PNG}, nil)
+						return
+					}
+					payload.PNG = img.PNG
 				}
 				r.app.ReadClipboard(func(text string) {
+					if keepAll {
+						payload.Text = text
+						respond(payload, nil)
+						return
+					}
 					respond(clipboard.Payload{Text: text}, nil)
 				})
 			})
@@ -275,8 +289,15 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 			return clipboard.Payload{}, clipboard.SourceApp{}, result.err
 		}
 		payload := result.payload
-		if r.display.nativeX11() && len(payload.Files) == 0 && len(payload.PNG) == 0 && payload.Text != "" {
-			rich, err := linux.ReadRichClipboard(linux.RichClipboardTimeout)
+		readRich := payload.Text != "" && (keepAll || (len(payload.Files) == 0 && len(payload.PNG) == 0))
+		if r.display.nativeX11() && readRich {
+			var rich linux.RichText
+			var err error
+			if keepAll {
+				rich, err = linux.ReadRichClipboardAll(linux.RichClipboardTimeout)
+			} else {
+				rich, err = linux.ReadRichClipboard(linux.RichClipboardTimeout)
+			}
 			if err == nil {
 				payload.HTML, payload.RTF = rich.HTML, rich.RTF
 			} else if r.ctx.Err() == nil {

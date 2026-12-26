@@ -129,10 +129,14 @@ func appearanceSettings(cx *core.Scope, values presentation.SettingsValues, outp
 
 func clipboardSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	children := []core.Node{
-		settingsSection(cx, output, i18n.T(i18n.SettingsCaptureLimits), &settingsHelp{
+		settingsSection(cx, output, i18n.T(i18n.SettingsCaptureTitle), &settingsHelp{
 			key: i18n.SettingsCaptureHint,
 			id:  "settings-info-capture",
 		},
+			infoSwitchRow(cx, output, i18n.T(i18n.SettingsKeepAllFormats), settingsHelp{
+				key: i18n.SettingsKeepAllFormatsHint,
+				id:  "settings-info-keep-all-formats",
+			}, "capture.keepAllFormats", func() bool { return values.KeepAllFormats }, disabled, apply),
 			selectRow(i18n.T(i18n.SettingsMaxText), "capture.maxTextMb",
 				func() string { return mbValue(values.MaxTextMB) },
 				[]ui.Option[string]{

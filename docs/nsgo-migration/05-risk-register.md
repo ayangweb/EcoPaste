@@ -127,6 +127,7 @@
 | --- | --- | --- | --- |
 | 1 | 全局快捷键打开/隐藏面板时 `panic: core: the reactive graph belongs to another goroutine` | Carbon 热键回调在 AppKit 主线程直接调用 `Window.Show/Hide`（会 `Signal.Set`），不是 NSGo 反应式图的 goroutine；由 `Scope.Post` 投递即可（提交 `3602ef47`） | R-05 |
 | 2 | 置顶、搜索、点击条目、开关面板等触发列表刷新时偶发 `SIGSEGV`，栈顶为 `setHistoryRowHovered.func1 ← transition.redrawView ← advanceTransitionFrames ← transitionTick` | 行悬停淡入淡出用 `rowHoverStates` 以 `objc.ID` 为键保存 `NSTableCellView` 裸指针。`reloadData`/`reloadDataForRowIndexes` 回收并释放 cell 后，共享 `NSTimer` 下一帧仍对已释放视图调用 `setNeedsDisplay:`，构成 use-after-free | R-04 / R-25 |
+| 3 | macOS 13（含 13.7.6 Intel x86_64）点击菜单栏「设置」后整个进程退出，崩溃报告只有 `kind: "go"` header | 设置页卡片填充 `settingsCardFillColor()` 无条件发送 macOS 14 才新增的 `+[NSColor quaternarySystemFillColor]`，在 macOS 13 抛出 `NSInvalidArgumentException: unrecognized selector` 终止进程；经 SDK 可用性核对与模拟缺失 selector 实测确认调用链。修复为 `respondsToSelector:` 检测，macOS 14+ 保持原语义色，旧系统回退到按 `NSAppearance` 动态解析的黑/白 7/255 透明色 | R-04 / 平台版本兼容 |
 
 ### 6.2 排查中发现的潜在崩溃隐患（同类问题）
 
