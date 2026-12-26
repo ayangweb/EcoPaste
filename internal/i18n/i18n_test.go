@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -223,19 +222,38 @@ func TestTranslationsSupportConcurrentLanguageChanges(t *testing.T) {
 	readers.Wait()
 }
 
-// TestUserFacingCatalogsUseThisAppForSelfReference keeps settings copy and
-// error messages from naming the app brand: those strings refer to the app
-// being configured, so they say 此应用 / this app instead. File extensions
-// such as .ecopastebak are format identifiers, not brand mentions.
-func TestUserFacingCatalogsUseThisAppForSelfReference(t *testing.T) {
-	brand := regexp.MustCompile(`(?i)\becopaste\b`)
-	for _, lang := range []Language{LanguageZhCN, LanguageEnUS} {
-		for key, text := range readCatalog(t, lang) {
-			if !strings.HasPrefix(key, "settings.") && !strings.HasPrefix(key, "error.") {
+// TestUserFacingCatalogsReserveThisAppForAppRules keeps app references
+// unambiguous: copy about EcoPaste itself names EcoPaste, while 此应用 /
+// this app only names the third-party app selected in source app rules, and
+// 当前应用 / current app is never used for either.
+func TestUserFacingCatalogsReserveThisAppForAppRules(t *testing.T) {
+	thisApp := []struct {
+		lang Language
+		term string
+	}{
+		{LanguageZhCN, "此应用"},
+		{LanguageEnUS, "this app"},
+	}
+	for _, check := range thisApp {
+		for key, text := range readCatalog(t, check.lang) {
+			if !strings.Contains(strings.ToLower(text), check.term) {
 				continue
 			}
-			if brand.MatchString(text) {
-				t.Errorf("%s %s should say 此应用/this app instead of the app brand: %q", lang, key, text)
+			if !strings.HasPrefix(key, "settings.apps.") {
+				t.Errorf("%s %s should name EcoPaste instead of %s: %q", check.lang, key, check.term, text)
+			}
+		}
+	}
+	for _, check := range []struct {
+		lang Language
+		term string
+	}{
+		{LanguageZhCN, "当前应用"},
+		{LanguageEnUS, "current app"},
+	} {
+		for key, text := range readCatalog(t, check.lang) {
+			if strings.Contains(strings.ToLower(text), check.term) {
+				t.Errorf("%s %s should not say %s: %q", check.lang, key, check.term, text)
 			}
 		}
 	}
