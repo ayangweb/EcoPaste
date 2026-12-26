@@ -9,6 +9,8 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	nativewindows "github.com/ayangweb/EcoPaste/internal/native/windows"
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
@@ -131,12 +133,41 @@ type windowsPanelFocusHost struct {
 	target         uintptr
 	active         *nativewindows.PanelFocus
 	stopping       *nativewindows.PanelFocus
+	hotKeys        []nativewindows.PanelHotKey
 	fallback       bool
 	fallbackTarget uintptr
 	// hideEpoch advances on every hide; a focus start that was scheduled
 	// before a hide sees the change and does not resurrect focus while the
 	// panel is fading out.
 	hideEpoch uint64
+}
+
+func panelPassThroughHotKeys(bindings settings.Shortcuts) []nativewindows.PanelHotKey {
+	keys := []string{bindings.OpenClipboard.ActiveKey(), bindings.OpenPreference.ActiveKey()}
+	hotKeys := make([]nativewindows.PanelHotKey, 0, len(keys))
+	for _, key := range keys {
+		if key == "" {
+			continue
+		}
+		if hotKey, ok := nativewindows.ParsePanelHotKey(shortcut.NSGoKey(key)); ok {
+			hotKeys = append(hotKeys, hotKey)
+		}
+	}
+	return hotKeys
+}
+
+// setGlobalShortcuts keeps the panel keyboard hook aware of the active global
+// shortcuts so pressing one while the panel is open reaches RegisterHotKey and
+// toggles the panel instead of being forwarded as a panel key.
+func (h *windowsPanelFocusHost) setGlobalShortcuts(bindings settings.Shortcuts) {
+	hotKeys := panelPassThroughHotKeys(bindings)
+	h.mu.Lock()
+	h.hotKeys = hotKeys
+	focus := h.active
+	h.mu.Unlock()
+	if focus != nil {
+		focus.SetPassThroughHotKeys(hotKeys)
+	}
 }
 
 func newWindowsPanelFocusHost() *windowsPanelFocusHost {
@@ -200,6 +231,7 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 	}
 	h.mu.Lock()
 	target := h.target
+	hotKeys := append([]nativewindows.PanelHotKey(nil), h.hotKeys...)
 	stale := h.hideEpoch != epoch
 	h.mu.Unlock()
 	if stale {
@@ -212,6 +244,7 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 		OnEngage: func() {
 			app.Post(func() { active.Set(true) })
 		},
+		PassThroughHotKeys: hotKeys,
 	})
 	if err != nil {
 		slog.Error("start non-activating panel focus", "module", "desktopapp.panel", "error", err)
@@ -238,7 +271,9 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 		return
 	}
 	h.active = focus
+	hotKeys = append([]nativewindows.PanelHotKey(nil), h.hotKeys...)
 	h.mu.Unlock()
+	focus.SetPassThroughHotKeys(hotKeys)
 	app.Post(func() {
 		h.mu.Lock()
 		stale := h.hideEpoch != epoch
