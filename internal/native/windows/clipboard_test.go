@@ -241,6 +241,27 @@ func TestTextClipboardRoundTripWhenClipboardIsTextOnly(t *testing.T) {
 	}
 }
 
+func TestRichTextClipboardRoundTripWhenClipboardIsTextOnly(t *testing.T) {
+	previous, empty := snapshotTextOnlyClipboard(t)
+	defer restoreTextClipboard(t, previous, empty)
+
+	content := WriteContent{
+		Text: "plain fallback",
+		HTML: "<b>plain fallback</b>",
+		RTF:  `{\rtf1\ansi plain fallback}`,
+	}
+	if err := WritePasteboard(content); err != nil {
+		t.Fatalf("write rich text: %v", err)
+	}
+	got, err := ReadPasteboard()
+	if err != nil {
+		t.Fatalf("read rich text: %v", err)
+	}
+	if got.Text != content.Text || got.HTML != content.HTML || got.RTF != content.RTF {
+		t.Fatalf("rich text = %+v, want %+v", got, content)
+	}
+}
+
 func TestImageAndFilesClipboardRoundTripWhenClipboardIsTextOnly(t *testing.T) {
 	previous, empty := snapshotTextOnlyClipboard(t)
 	defer restoreTextClipboard(t, previous, empty)
