@@ -329,6 +329,11 @@ func TestWindowsBackupMergeAppliesDataSettingsAndPermissions(t *testing.T) {
 		applied = append(applied, next)
 		appliedMu.Unlock()
 	}
+	var shortcutCalls atomic.Int32
+	dst.backup.applyShortcuts = func() error {
+		shortcutCalls.Add(1)
+		return nil
+	}
 	drainRuntimeSignal(dst.runtime.changed)
 
 	result, err := dst.backup.Import(ctx, backupPath, "", presentation.BackupImportMerge)
@@ -338,8 +343,8 @@ func TestWindowsBackupMergeAppliesDataSettingsAndPermissions(t *testing.T) {
 	if result.Action != presentation.BackupImportMerge || result.Items != 1 || result.Skipped != 0 || result.Resources != 0 {
 		t.Fatalf("merge result = %+v", result)
 	}
-	if result.SettingsError != "" || result.AutostartError != "" {
-		t.Fatalf("merge errors = %q / %q", result.SettingsError, result.AutostartError)
+	if result.SettingsError != "" || result.AutostartError != "" || result.ShortcutError != "" {
+		t.Fatalf("merge errors = %q / %q / %q", result.SettingsError, result.AutostartError, result.ShortcutError)
 	}
 	if got := backupTexts(t, dst.db); !slices.Equal(got, []string{"from-backup", "local-only"}) {
 		t.Fatalf("merged history = %q", got)
@@ -350,8 +355,8 @@ func TestWindowsBackupMergeAppliesDataSettingsAndPermissions(t *testing.T) {
 	if !dst.policy.BlocksCapture("notepad.exe") {
 		t.Fatal("merged source app permission was not applied")
 	}
-	if syncCalls.Load() != 1 {
-		t.Fatalf("autostart sync calls = %d, want 1", syncCalls.Load())
+	if syncCalls.Load() != 1 || shortcutCalls.Load() != 1 {
+		t.Fatalf("autostart/apply shortcut calls = %d / %d, want 1 each", syncCalls.Load(), shortcutCalls.Load())
 	}
 	appliedMu.Lock()
 	if len(applied) != 1 || applied[0].Appearance.Theme != settings.ThemeLight {
@@ -419,6 +424,8 @@ func TestWindowsBackupMergeReportsSettingsAndAutostartErrors(t *testing.T) {
 
 	var runtimeCalls atomic.Int32
 	dst.backup.applyRuntime = func(settings.Settings) { runtimeCalls.Add(1) }
+	var shortcutCalls atomic.Int32
+	dst.backup.applyShortcuts = func() error { shortcutCalls.Add(1); return nil }
 	var syncCalls atomic.Int32
 	dst.backup.syncAutostart = func(context.Context) error {
 		syncCalls.Add(1)
@@ -432,7 +439,7 @@ func TestWindowsBackupMergeReportsSettingsAndAutostartErrors(t *testing.T) {
 	if result.Items != 1 || result.SettingsError == "" {
 		t.Fatalf("invalid settings merge result = %+v", result)
 	}
-	if runtimeCalls.Load() != 0 || syncCalls.Load() != 0 {
+	if runtimeCalls.Load() != 0 || syncCalls.Load() != 0 || shortcutCalls.Load() != 0 {
 		t.Fatal("invalid settings still applied runtime callbacks")
 	}
 	if dst.store.Snapshot().Appearance.Theme != settings.ThemeAuto {
@@ -451,16 +458,20 @@ func TestWindowsBackupMergeReportsSettingsAndAutostartErrors(t *testing.T) {
 		syncCalls.Add(1)
 		return errors.New("autostart denied")
 	}
+	dst.backup.applyShortcuts = func() error {
+		shortcutCalls.Add(1)
+		return errors.New("shortcut unavailable")
+	}
 	drainRuntimeSignal(dst.runtime.changed)
 	result, err = dst.backup.Import(ctx, autostartPath, "", presentation.BackupImportMerge)
 	if err != nil {
 		t.Fatalf("merge with autostart failure returned error: %v", err)
 	}
-	if result.Items != 1 || result.SettingsError != "" || result.AutostartError != "autostart denied" {
+	if result.Items != 1 || result.SettingsError != "" || result.AutostartError != "autostart denied" || result.ShortcutError != "shortcut unavailable" {
 		t.Fatalf("autostart failure merge result = %+v", result)
 	}
-	if dst.store.Snapshot().Appearance.Theme != settings.ThemeLight || runtimeCalls.Load() != 1 || syncCalls.Load() != 1 {
-		t.Fatal("autostart failure did not apply settings")
+	if dst.store.Snapshot().Appearance.Theme != settings.ThemeLight || runtimeCalls.Load() != 1 || syncCalls.Load() != 1 || shortcutCalls.Load() != 1 {
+		t.Fatalf("runtime callbacks = %d / %d / %d, want 1 / 1 / 1", runtimeCalls.Load(), syncCalls.Load(), shortcutCalls.Load())
 	}
 	requireRuntimeSignal(t, dst.runtime.changed)
 }
@@ -504,13 +515,18 @@ func TestWindowsBackupOverwriteRestoresEverything(t *testing.T) {
 		applied = append(applied, next)
 		appliedMu.Unlock()
 	}
+	var shortcutCalls atomic.Int32
+	dst.backup.applyShortcuts = func() error {
+		shortcutCalls.Add(1)
+		return nil
+	}
 	drainRuntimeSignal(dst.runtime.changed)
 
 	result, err := dst.backup.Import(ctx, backupPath, "s3cret", presentation.BackupImportOverwrite)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Action != presentation.BackupImportOverwrite || result.Items != 1 || result.SettingsError != "" || result.AutostartError != "" {
+	if result.Action != presentation.BackupImportOverwrite || result.Items != 1 || result.SettingsError != "" || result.AutostartError != "" || result.ShortcutError != "" {
 		t.Fatalf("overwrite result = %+v", result)
 	}
 	if got := backupTexts(t, dst.db); !slices.Equal(got, []string{"from-backup"}) {
@@ -531,8 +547,8 @@ func TestWindowsBackupOverwriteRestoresEverything(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dst.paths.State, storage.PendingBackupDir)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("pending import directory survived: %v", err)
 	}
-	if syncCalls.Load() != 1 {
-		t.Fatalf("autostart sync calls = %d, want 1", syncCalls.Load())
+	if syncCalls.Load() != 1 || shortcutCalls.Load() != 1 {
+		t.Fatalf("autostart/apply shortcut calls = %d / %d, want 1 each", syncCalls.Load(), shortcutCalls.Load())
 	}
 	appliedMu.Lock()
 	if len(applied) != 1 || applied[0].Appearance.Theme != settings.ThemeLight {
@@ -560,7 +576,7 @@ func TestWindowsBackupOverwriteRestoresEverything(t *testing.T) {
 	if got := backupTexts(t, dst.db); !slices.Equal(got, []string{"from-backup"}) {
 		t.Fatalf("history after rejected overwrite = %q", got)
 	}
-	if dst.store.Snapshot().Appearance.Theme != settings.ThemeLight || syncCalls.Load() != 1 {
+	if dst.store.Snapshot().Appearance.Theme != settings.ThemeLight || syncCalls.Load() != 1 || shortcutCalls.Load() != 1 {
 		t.Fatal("rejected overwrite changed settings")
 	}
 	if _, err := os.Stat(filepath.Join(dst.paths.Resources, storage.SoundDirectory, "restored-marker.txt")); err != nil {

@@ -4,6 +4,7 @@ package desktopapp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -35,6 +36,7 @@ type shell struct {
 	onRestart             func()
 	wakeBlocked           func() bool
 	panelVisible          func() bool
+	setWinV               func(bool) error
 	menuScope             *core.Scope
 	hotkeyOwner           *core.Scope
 	hotkeyPlatform        any
@@ -210,6 +212,33 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 	)
 }
 
+func (s *shell) togglePanelShortcut() {
+	if s.hotkeysSuspended {
+		return
+	}
+	s.panelAction("")
+}
+
+func (s *shell) panelAction(activationToken string) {
+	// BlockWake only refuses opening a hidden panel; a visible panel
+	// must still close through the same shortcut.
+	visible := s.panelVisible != nil && s.panelVisible()
+	if !visible && s.wakeBlocked != nil && s.wakeBlocked() {
+		return
+	}
+	if s.togglePanelActivated != nil && activationToken != "" {
+		s.togglePanelActivated(activationToken)
+		return
+	}
+	if s.togglePanel != nil {
+		s.togglePanel()
+		return
+	}
+	if s.navigate != nil {
+		s.navigate(desktopui.PageHistory)
+	}
+}
+
 type shellHotKey struct {
 	id     string
 	key    string
@@ -243,6 +272,8 @@ func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
 
 func shellHotKeyLabel(bindings settings.Shortcuts, changed string) string {
 	switch changed {
+	case "winV":
+		return "Win+V"
 	case "openClipboard":
 		if key := bindings.OpenClipboard.ActiveKey(); key != "" {
 			return key
@@ -281,36 +312,17 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		}
 		return
 	}
-	panelAction := func(activationToken string) {
-		// BlockWake only refuses opening a hidden panel; a visible panel
-		// must still close through the same shortcut.
-		visible := s.panelVisible != nil && s.panelVisible()
-		if !visible && s.wakeBlocked != nil && s.wakeBlocked() {
-			return
-		}
-		if s.togglePanelActivated != nil && activationToken != "" {
-			s.togglePanelActivated(activationToken)
-			return
-		}
-		if s.togglePanel != nil {
-			s.togglePanel()
-			return
-		}
-		if s.navigate != nil {
-			s.navigate(desktopui.PageHistory)
-		}
-	}
 	preferenceAction := func() {
 		if s.navigate != nil {
 			s.navigate(desktopui.PageSettings)
 		}
 	}
 	actions := map[string]func(){
-		"openClipboard":  func() { panelAction("") },
+		"openClipboard":  func() { s.panelAction("") },
 		"openPreference": preferenceAction,
 	}
 	activationActions := map[string]func(string){
-		"openClipboard":  panelAction,
+		"openClipboard":  s.panelAction,
 		"openPreference": func(string) { preferenceAction() },
 	}
 	if s.registerPlatformHotKeys(bindings, changed, temporary, done, activationActions) {
@@ -399,8 +411,24 @@ func (s *shell) applyShortcuts(bindings settings.Shortcuts, changed string) erro
 	}
 	done := make(chan error, 1)
 	s.app.Post(func() {
+		// A restore must still register ordinary hotkeys if Win+V fails.
+		// A normal rebind must never replace the live hook's state.
+		var hookErr error
+		if s.setWinV != nil && (changed == "winV" || changed == "") {
+			hookErr = s.setWinV(bindings.WinV)
+			if hookErr == nil {
+				s.shortcuts.WinV = bindings.WinV
+			}
+		}
+		if changed == "winV" {
+			done <- hookErr
+			return
+		}
+		bindings.WinV = s.shortcuts.WinV
 		s.shortcuts = bindings
-		s.registerHotKeys(bindings, changed, true, func(err error) { done <- err })
+		s.registerHotKeys(bindings, changed, true, func(err error) {
+			done <- errors.Join(hookErr, err)
+		})
 	})
 	timer := time.NewTimer(s.hotKeyTimeout())
 	defer timer.Stop()

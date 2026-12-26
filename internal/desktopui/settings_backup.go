@@ -249,6 +249,7 @@ func (s *settingsState) showBackupNotice(notice backupNotice) {
 }
 
 func backupImportNotice(result presentation.BackupImportResult) backupNotice {
+	notice := backupNotice{kind: backupNoticeSuccess}
 	if result.Action == presentation.BackupImportMerge {
 		if result.SettingsError != "" {
 			return backupNotice{
@@ -257,19 +258,21 @@ func backupImportNotice(result presentation.BackupImportResult) backupNotice {
 				message: result.SettingsError,
 			}
 		}
-		message := i18n.Tf(i18n.BackupMergeSummary, result.Items, result.Skipped, result.Resources)
-		kind := backupNoticeSuccess
-		if result.AutostartError != "" {
-			message += "\n" + i18n.T(i18n.BackupAutostartFailed) + result.AutostartError
-			kind = backupNoticeWarning
-		}
-		return backupNotice{kind: kind, title: i18n.T(i18n.BackupMergedDoneTitle), message: message}
+		notice.title = i18n.T(i18n.BackupMergedDoneTitle)
+		notice.message = i18n.Tf(i18n.BackupMergeSummary, result.Items, result.Skipped, result.Resources)
+	} else {
+		notice.title = i18n.T(i18n.BackupOverwrittenTitle)
+		notice.message = i18n.Tf(i18n.BackupOverwrittenBody, result.Items)
 	}
-	return backupNotice{
-		kind:    backupNoticeSuccess,
-		title:   i18n.T(i18n.BackupOverwrittenTitle),
-		message: i18n.Tf(i18n.BackupOverwrittenBody, result.Items),
+	if result.ShortcutError != "" {
+		notice.kind = backupNoticeWarning
+		notice.message += "\n" + i18n.T(i18n.BackupShortcutFailed) + result.ShortcutError
 	}
+	if result.AutostartError != "" {
+		notice.kind = backupNoticeWarning
+		notice.message += "\n" + i18n.T(i18n.BackupAutostartFailed) + result.AutostartError
+	}
+	return notice
 }
 
 func backupSettingsSection(cx *core.Scope, state *settingsState, output ui.Colors, disabled func() bool) core.Node {

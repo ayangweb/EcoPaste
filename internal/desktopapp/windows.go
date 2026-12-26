@@ -112,8 +112,9 @@ func newPlatformRunner() (*runner, error) {
 	}
 	slog.Info("application storage ready", "module", "desktopapp.startup")
 	config := &desktopSettings{
-		store:     store,
-		onChanged: runtime.signal,
+		winVActive: windows.WinVActive,
+		store:      store,
+		onChanged:  runtime.signal,
 		dataDir: func() string {
 			if current := pathBox.Load(); current != nil {
 				return current.Root
@@ -237,6 +238,7 @@ func newPlatformRunner() (*runner, error) {
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
+		desktopShell.bindWinV(windows.SetWinV)
 		config.onShortcuts = desktopShell.applyShortcuts
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
 		desktopShell.applyApplicationMenu(string(i18n.Current()))
@@ -252,10 +254,8 @@ func newPlatformRunner() (*runner, error) {
 			applyRuntime: func(next settings.Settings) {
 				config.onAppearance(string(next.Appearance.Theme), string(next.Appearance.Language))
 				config.onTrayIcon(next.General.TrayIcon)
-				if err := config.onShortcuts(next.Shortcuts, ""); err != nil {
-					slog.Error("apply restored shortcuts", "module", "desktopapp.backup", "error", err)
-				}
 			},
+			applyShortcuts: config.restoreShortcuts,
 		}
 		config.backup = backup
 		config.changeDataDir = backup.ChangeDataDir
@@ -294,4 +294,32 @@ func newPlatformRunner() (*runner, error) {
 		}
 	}
 	return current, nil
+}
+
+func (s *shell) bindWinV(set func(bool, func()) error) {
+	post := func() {
+		s.app.Post(func() {
+			if s.shortcuts.WinV {
+				s.togglePanelShortcut()
+			}
+		})
+	}
+	s.setWinV = func(enabled bool) error {
+		if err := set(enabled, post); err != nil {
+			slog.Error("apply Win+V shortcut", "module", "desktopapp.hotkey", "error", err)
+			return i18n.Error(i18n.ShortcutWinV)
+		}
+		return nil
+	}
+	if err := s.setWinV(s.shortcuts.WinV); err != nil {
+		s.shortcuts.WinV = false
+		if notifyErr := s.app.ShowNotification(core.Notification{
+			ID:    "shortcut-win-v",
+			Title: "EcoPaste",
+			Body:  err.Error(),
+		}, nil); notifyErr != nil {
+			slog.Warn("show shortcut warning", "module", "desktopapp.hotkey", "error", notifyErr)
+		}
+	}
+	s.app.Cleanup(func() { _ = s.setWinV(false) })
 }

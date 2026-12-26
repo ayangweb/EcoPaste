@@ -50,6 +50,7 @@ const (
 type desktopSettings struct {
 	shortcutMu            sync.Mutex
 	store                 *settings.Store
+	winVActive            func() bool
 	dataDir               func() string
 	canRestoreDataDir     func() bool
 	listApps              func() []presentation.SettingsApp
@@ -158,6 +159,10 @@ func (s *desktopSettings) Load() presentation.SettingsValues {
 	} else {
 		values = settingsValues(s.store.Snapshot(), dataDir)
 	}
+	if s.winVActive != nil {
+		values.WinVAvailable = true
+		values.WinV = s.winVActive()
+	}
 	if s.canRestoreDataDir != nil {
 		values.CanRestoreDataDir = s.canRestoreDataDir()
 	}
@@ -170,6 +175,9 @@ func (s *desktopSettings) Load() presentation.SettingsValues {
 func (s *desktopSettings) Apply(path string, value any) error {
 	if s.store == nil {
 		return nil
+	}
+	if path == presentation.WinVPath {
+		return s.applyWinV(value)
 	}
 	if settings.IsShortcutPath(path) {
 		return s.applyShortcut(path, value)
@@ -272,6 +280,60 @@ func (s *desktopSettings) applyShortcut(path string, value any) error {
 	return nil
 }
 
+func (s *desktopSettings) applyWinV(value any) error {
+	enabled, ok := value.(bool)
+	if !ok {
+		return fmt.Errorf("%s must be a bool", presentation.WinVPath)
+	}
+	s.shortcutMu.Lock()
+	defer s.shortcutMu.Unlock()
+	snapshot := s.store.Snapshot()
+	if _, err := s.store.Update(map[string]any{"shortcuts": map[string]any{"winV": enabled}}); err != nil {
+		return fmt.Errorf(i18n.T(i18n.ShortcutSave), err)
+	}
+	if s.onShortcuts != nil {
+		if err := s.onShortcuts(s.store.Snapshot().Shortcuts, "winV"); err != nil {
+			latest := s.store.Snapshot().Shortcuts
+			// A backup or another settings window may have replaced this value
+			// while the platform answered; its newer choice owns the binding.
+			if latest.WinV != enabled {
+				return err
+			}
+			fallback := snapshot.Shortcuts.WinV
+			if s.winVActive != nil {
+				fallback = s.winVActive()
+			}
+			if _, rollbackErr := s.store.Update(map[string]any{"shortcuts": map[string]any{"winV": fallback}}); rollbackErr != nil {
+				return fmt.Errorf(i18n.T(i18n.ShortcutRestore), err, rollbackErr)
+			}
+			return err
+		}
+	}
+	s.notifyChanged()
+	return nil
+}
+
+// restoreShortcuts reapplies the settings snapshot written by a backup import.
+// A settings edit may have finished since the import wrote it, so a failed
+// Win+V install rolls the stored value back to the live hook state.
+func (s *desktopSettings) restoreShortcuts() error {
+	if s.store == nil || s.onShortcuts == nil {
+		return nil
+	}
+	s.shortcutMu.Lock()
+	defer s.shortcutMu.Unlock()
+	bindings := s.store.Snapshot().Shortcuts
+	err := s.onShortcuts(bindings, "")
+	if err != nil && s.winVActive != nil {
+		if active := s.winVActive(); active != bindings.WinV {
+			if _, rollbackErr := s.store.Update(map[string]any{"shortcuts": map[string]any{"winV": active}}); rollbackErr != nil {
+				return fmt.Errorf(i18n.T(i18n.ShortcutRestore), err, rollbackErr)
+			}
+		}
+	}
+	return err
+}
+
 func (s *desktopSettings) notifyChanged() {
 	if s.onChanged != nil {
 		s.onChanged()
@@ -355,5 +417,6 @@ func settingsValues(snapshot settings.Settings, dataDir string) presentation.Set
 		MaxTextMB:           cfg.Capture.MaxTextMB,
 		MaxImageMB:          cfg.Capture.MaxImageMB,
 		Shortcuts:           presentation.BuildSettingsShortcuts(snapshot.Shortcuts),
+		WinV:                snapshot.Shortcuts.WinV,
 	}
 }

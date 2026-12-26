@@ -24,26 +24,27 @@ import (
 // backupService connects the shared backup package to a platform's data root,
 // clipboard runtime and settings callbacks.
 type backupService struct {
-	app           *core.Scope
-	paths         func() *storage.Paths
-	setPaths      func(*storage.Paths)
-	store         *settings.Store
-	db            *database.DB
-	policy        *sourceapp.Policy
-	images        *storage.ImageStore
-	appIcons      *storage.AppIconStore
-	sounds        *desktopSounds
-	windowState   *storage.WindowState
-	logger        *logging.Logger
-	ready         bool
-	pauseCapture  func() func()
-	lockData      func() func()
-	signal        func()
-	clearCaches   func()
-	rebaseExtra   func(*storage.Paths)
-	syncAutostart func(context.Context) error
-	applyRuntime  func(settings.Settings)
-	mu            sync.Mutex
+	app            *core.Scope
+	paths          func() *storage.Paths
+	setPaths       func(*storage.Paths)
+	store          *settings.Store
+	db             *database.DB
+	policy         *sourceapp.Policy
+	images         *storage.ImageStore
+	appIcons       *storage.AppIconStore
+	sounds         *desktopSounds
+	windowState    *storage.WindowState
+	logger         *logging.Logger
+	ready          bool
+	pauseCapture   func() func()
+	lockData       func() func()
+	signal         func()
+	clearCaches    func()
+	rebaseExtra    func(*storage.Paths)
+	syncAutostart  func(context.Context) error
+	applyRuntime   func(settings.Settings)
+	applyShortcuts func() error
+	mu             sync.Mutex
 }
 
 func (s *backupService) currentPaths() *storage.Paths {
@@ -273,7 +274,7 @@ func (s *backupService) merge(ctx context.Context, path, password string) (out p
 		return out, nil
 	}
 	if len(merged.Settings) > 0 {
-		out.AutostartError = s.applyReloadedSettings(ctx, next)
+		out.AutostartError, out.ShortcutError = s.applyReloadedSettings(ctx, next)
 	}
 	s.notify()
 	return out, nil
@@ -313,7 +314,7 @@ func (s *backupService) overwrite(ctx context.Context, path, password string) (o
 			return out, fmt.Errorf("reload after backup import: %w", reloadErr)
 		}
 		out.Items = imported.Items
-		out.AutostartError = s.applyReloadedSettings(ctx, s.store.Snapshot())
+		out.AutostartError, out.ShortcutError = s.applyReloadedSettings(ctx, s.store.Snapshot())
 		s.notify()
 		return out, nil
 	}
@@ -390,8 +391,8 @@ func (s *backupService) reloadSounds(ctx context.Context, previous settings.Soun
 	}
 }
 
-func (s *backupService) applyReloadedSettings(ctx context.Context, next settings.Settings) string {
-	var autostartErr string
+func (s *backupService) applyReloadedSettings(ctx context.Context, next settings.Settings) (string, string) {
+	var autostartErr, shortcutErr string
 	if s.syncAutostart != nil {
 		if err := s.syncAutostart(ctx); err != nil {
 			autostartErr = err.Error()
@@ -400,5 +401,11 @@ func (s *backupService) applyReloadedSettings(ctx context.Context, next settings
 	if s.applyRuntime != nil {
 		s.applyRuntime(next)
 	}
-	return autostartErr
+	if s.applyShortcuts != nil {
+		if err := s.applyShortcuts(); err != nil {
+			slog.Error("apply restored shortcuts", "module", "desktopapp.backup", "error", err)
+			shortcutErr = err.Error()
+		}
+	}
+	return autostartErr, shortcutErr
 }
