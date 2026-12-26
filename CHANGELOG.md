@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.0...HEAD)
 
+### ✨ Features
+
+* Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
+
 ### 🐛 Bug Fixes
 
 * Fix Windows global shortcuts such as a standalone F1–F12 key or a custom key combination not hiding the clipboard panel when pressed again while the panel is open

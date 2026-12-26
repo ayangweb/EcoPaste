@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.0...HEAD)
 
+### ✨ 新功能
+
+* Windows 支持将小键盘数字键和运算符键录制为全局快捷键，例如 Ctrl+Alt+小键盘 0 或 Alt+小键盘加号 可正常唤醒剪贴板面板
+
 ### 🐛 问题修复
 
 * 修复 Windows 上使用单独功能键（如 F1–F12）或自定义组合键作为全局快捷键时，剪贴板面板打开后再次按下无法隐藏面板的问题
