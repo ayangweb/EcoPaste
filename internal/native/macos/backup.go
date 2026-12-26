@@ -33,7 +33,7 @@ func ChooseBackupImport() BackupImportChoice {
 		alert := newAlert(i18n.T(i18n.BackupImportTitle), i18n.T(i18n.BackupImportBody),
 			i18n.T(i18n.BackupImportMerge), i18n.T(i18n.BackupImportOverwrite), i18n.T(i18n.CommonCancel))
 		defer alert.Send(sel("release"))
-		switch alert.Send(sel("runModal")) {
+		switch runSettingsAlert(alert) {
 		case 1000:
 			choice = BackupImportMerge
 		case 1001:
@@ -50,7 +50,7 @@ func ChooseBackupExport() BackupExportChoice {
 		alert := newAlert(i18n.T(i18n.BackupExportTitle), i18n.T(i18n.BackupExportBody),
 			i18n.T(i18n.BackupExportEncrypted), i18n.T(i18n.BackupExportPlain), i18n.T(i18n.CommonCancel))
 		defer alert.Send(sel("release"))
-		switch alert.Send(sel("runModal")) {
+		switch runSettingsAlert(alert) {
 		case 1000:
 			choice = BackupExportEncrypted
 		case 1001:
@@ -72,12 +72,16 @@ func PromptPassword(title, text string) (string, bool) {
 		defer field.Send(sel("release"))
 		field.Send(sel("setPlaceholderString:"), nsString(i18n.T(i18n.BackupPasswordField)))
 		alert.Send(sel("setAccessoryView:"), field)
-		window := send[objc.ID](alert, sel("window"))
+		anchor := visibleSettingsWindow()
+		window := presentSettingsAlert(alert, anchor)
 		window.Send(sel("setInitialFirstResponder:"), field)
 		window.Send(sel("makeFirstResponder:"), field)
-		if alert.Send(sel("runModal")) == 1000 {
+		if send[int64](alert, sel("runModal")) == 1000 {
 			confirmed = true
 			password = goString(send[objc.ID](field, sel("stringValue")))
+		}
+		if anchor != 0 {
+			anchor.Send(sel("makeKeyWindow"))
 		}
 	})
 	return password, confirmed

@@ -11,22 +11,27 @@ import (
 // ConfirmDeleteGroup asks before deleting a group. Clipboard items in
 // the group remain in history.
 func ConfirmDeleteGroup(name string) bool {
-	var confirmed bool
+	confirmed := false
 	onMain(func() {
-		suppressPanelBlur.Store(true)
-		defer suppressPanelBlur.Store(false)
-
-		alert := objc.ID(class("NSAlert")).Send(sel("new"))
+		alert := newAlert(i18n.Tf(i18n.GroupDeleteTitle, name), i18n.T(i18n.GroupDeleteBody),
+			i18n.T(i18n.CommonDelete), i18n.T(i18n.CommonCancel))
 		defer alert.Send(sel("release"))
-		alert.Send(sel("setMessageText:"), nsString(i18n.Tf(i18n.GroupDeleteTitle, name)))
-		alert.Send(sel("setInformativeText:"), nsString(i18n.T(i18n.GroupDeleteBody)))
-		alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonDelete)))
-		alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonCancel)))
-		presentPanelAlert(alert)
-		confirmed = alert.Send(sel("runModal")) == 1000
-		restorePanelFocus()
+		confirmed = runPanelAlert(alert) == 1000
 	})
 	return confirmed
+}
+
+// centerDialogOverRect centers dialog on anchor and keeps it inside the
+// anchor's screen.
+func centerDialogOverRect(dialog objc.ID, anchor presentation.Rect) {
+	frame := send[CGRect](dialog, sel("frame"))
+	frame.Origin = cgPoint(presentation.DialogOrigin(panelSize(frame.Size), anchor, screensBounds()))
+	dialog.Send(sel("setFrameOrigin:"), frame.Origin)
+}
+
+// centerDialogOverWindow centers dialog on the frame of anchor.
+func centerDialogOverWindow(dialog, anchor objc.ID) {
+	centerDialogOverRect(dialog, panelRect(send[CGRect](anchor, sel("frame"))))
 }
 
 func placeDialogOverPanel(window objc.ID) {
@@ -34,17 +39,19 @@ func placeDialogOverPanel(window objc.ID) {
 	if !ok {
 		return
 	}
-	frame := send[CGRect](window, sel("frame"))
-	frame.Origin = cgPoint(presentation.DialogOrigin(panelSize(frame.Size), panel, screensBounds()))
-	window.Send(sel("setFrameOrigin:"), frame.Origin)
+	centerDialogOverRect(window, panel)
 }
 
-// elevateDialogAfterModalStarts re-raises the alert above the floating
-// panel once NSAlert has laid out its final window; setting the level
-// before runModal is reset by AppKit.
-func elevateDialogAfterModalStarts(window objc.ID) {
+// elevateDialogAfterModalStarts schedules selector on target once the modal
+// session starts. NSAlert resets its window level when the modal session
+// starts and lays out the final window there, so the alert is raised and
+// centered again once it is on screen.
+func elevateDialogAfterModalStarts(target objc.ID, selector objc.SEL, window objc.ID) {
+	if target == 0 || window == 0 {
+		return
+	}
 	timer := objc.ID(class("NSTimer")).Send(sel("timerWithTimeInterval:target:selector:userInfo:repeats:"),
-		0.05, searchTarget, sel("elevateDialog:"), window, false)
+		0.05, target, selector, window, false)
 	objc.ID(class("NSRunLoop")).Send(sel("mainRunLoop")).
 		Send(sel("addTimer:forMode:"), timer, nsString("NSModalPanelRunLoopMode"))
 }

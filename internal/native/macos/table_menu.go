@@ -156,11 +156,12 @@ func menuAction(event string) func(objc.ID, objc.SEL, objc.ID) {
 }
 
 func confirmDelete() bool {
-	alert := objc.ID(class("NSAlert")).Send(sel("new"))
-	defer alert.Send(sel("release"))
-	alert.Send(sel("setMessageText:"), nsString(i18n.T(i18n.DeleteItemTitle)))
-	alert.Send(sel("setInformativeText:"), nsString(i18n.T(i18n.DeleteItemDetail)))
-	alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonDelete)))
-	alert.Send(sel("addButtonWithTitle:"), nsString(i18n.T(i18n.CommonCancel)))
-	return alert.Send(sel("runModal")) == 1000
+	confirmed := false
+	onMain(func() {
+		alert := newAlert(i18n.T(i18n.DeleteItemTitle), i18n.T(i18n.DeleteItemDetail),
+			i18n.T(i18n.CommonDelete), i18n.T(i18n.CommonCancel))
+		defer alert.Send(sel("release"))
+		confirmed = runPanelAlert(alert) == 1000
+	})
+	return confirmed
 }

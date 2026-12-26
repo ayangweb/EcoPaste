@@ -28,6 +28,15 @@ func newAlert(title, text string, buttons ...string) objc.ID {
 	return alert
 }
 
+// layoutAlert measures the alert's window so its final size is known before
+// placement. Without it the frame is still the empty default and the alert
+// cannot be centered on its anchor window.
+func layoutAlert(alert objc.ID) {
+	if send[bool](alert, sel("respondsToSelector:"), sel("layout")) {
+		alert.Send(sel("layout"))
+	}
+}
+
 // presentPanelAlert opens an alert above the clipboard panel: laid out, then
 // centered on the panel's frame and raised over the panel's floating window
 // level. AppKit resets the level when the modal session starts, so the alert
@@ -38,15 +47,36 @@ func presentPanelAlert(alert objc.ID) objc.ID {
 	app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
 	app.Send(sel("activateIgnoringOtherApps:"), true)
 	window := send[objc.ID](alert, sel("window"))
-	// Layout sizes the window; without it the frame is still the empty
-	// default and the alert cannot be centered on the panel.
-	if send[bool](alert, sel("respondsToSelector:"), sel("layout")) {
-		alert.Send(sel("layout"))
-	}
+	layoutAlert(alert)
 	window.Send(sel("setLevel:"), int64(1000))
 	placeDialogOverPanel(window)
 	window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
-	elevateDialogAfterModalStarts(window)
+	elevateDialogAfterModalStarts(searchTarget, sel("elevateDialog:"), window)
+	return window
+}
+
+// presentSettingsAlert opens an alert above the settings window with the same
+// anchored presentation as panel alerts: laid out, centered on the settings
+// window's frame and raised over the app's other windows. AppKit resets the
+// level when the modal session starts, so the alert is raised and centered
+// again once it is on screen. A zero anchor leaves the alert to AppKit's
+// app-modal placement.
+func presentSettingsAlert(alert, anchor objc.ID) objc.ID {
+	window := send[objc.ID](alert, sel("window"))
+	if anchor == 0 {
+		return window
+	}
+	// The alert target lives on the settings target class so its modal
+	// elevation timer always has a live target when the settings window
+	// exists, even if the clipboard panel was never created.
+	registerSettingsOnce.Do(registerSettingsTargets)
+	app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
+	app.Send(sel("activateIgnoringOtherApps:"), true)
+	layoutAlert(alert)
+	window.Send(sel("setLevel:"), int64(1000))
+	centerDialogOverWindow(window, anchor)
+	window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
+	elevateDialogAfterModalStarts(settingsTarget, sel("elevateSettingsDialog:"), window)
 	return window
 }
 
@@ -65,27 +95,50 @@ func restorePanelFocus() {
 	}
 }
 
+// runPanelAlert runs alert modally above the clipboard panel and returns the
+// clicked button response. The panel stays visible while the alert owns key
+// focus and gets focus back once the alert closes.
+func runPanelAlert(alert objc.ID) int64 {
+	// The alert takes key focus; without this the panel would treat the
+	// resign as a blur and hide under the dialog the user is answering.
+	suppressPanelBlur.Store(true)
+	defer suppressPanelBlur.Store(false)
+
+	presentPanelAlert(alert)
+	response := send[int64](alert, sel("runModal"))
+	restorePanelFocus()
+	return response
+}
+
+// runSettingsAlert runs alert modally centered above the visible settings
+// window and returns the clicked button response, handing key focus back to
+// the settings window after the alert closes. Without a visible settings
+// window the alert keeps AppKit's default app-modal placement.
+func runSettingsAlert(alert objc.ID) int64 {
+	anchor := visibleSettingsWindow()
+	if anchor == 0 {
+		return send[int64](alert, sel("runModal"))
+	}
+	presentSettingsAlert(alert, anchor)
+	response := send[int64](alert, sel("runModal"))
+	anchor.Send(sel("makeKeyWindow"))
+	return response
+}
+
 // ConfirmClearHistory asks how much history to delete. The protected
 // option keeps favorites and pinned items.
 func ConfirmClearHistory() ClearHistoryChoice {
 	choice := ClearHistoryCancel
 	onMain(func() {
-		// The alert takes key focus; without this the panel would treat the
-		// resign as a blur and hide under the dialog the user is answering.
-		suppressPanelBlur.Store(true)
-		defer suppressPanelBlur.Store(false)
-
 		alert := newAlert(i18n.T(i18n.ClearHistoryTitle), i18n.T(i18n.ClearHistoryBody),
 			i18n.T(i18n.CommonCancel), i18n.T(i18n.ClearHistoryProtected), i18n.T(i18n.ClearHistoryAll))
 		defer alert.Send(sel("release"))
-		presentPanelAlert(alert)
-		switch alert.Send(sel("runModal")) {
+		switch runPanelAlert(alert) {
 		case 1001:
 			choice = ClearHistoryKeepProtected
 		case 1002:
 			choice = ClearHistoryAll
 		}
-		restorePanelFocus()
 	})
 	return choice
 }
@@ -96,7 +149,7 @@ func Confirm(title, text, confirmTitle string) bool {
 	onMain(func() {
 		alert := newAlert(title, text, i18n.T(i18n.CommonCancel), confirmTitle)
 		defer alert.Send(sel("release"))
-		confirmed = alert.Send(sel("runModal")) == 1001
+		confirmed = runSettingsAlert(alert) == 1001
 	})
 	return confirmed
 }
