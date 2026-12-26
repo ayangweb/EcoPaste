@@ -628,7 +628,7 @@
       "search": "搜索",
       "shortcutHelp": "快捷键帮助",
       "winV": "接管 Win+V",
-      "winVHelp": "按 Win+V 唤起此应用，替代 Windows 系统剪贴板历史面板。",
+      "winVHelp": "按 Win+V 唤起 EcoPaste，替代 Windows 系统剪贴板历史面板。",
       "window": "窗口快捷键"
     },
     "sort": {

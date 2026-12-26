@@ -628,7 +628,7 @@
       "search": "Search",
       "shortcutHelp": "Keyboard Shortcuts",
       "winV": "Override Win+V",
-      "winVHelp": "Press Win+V to open this app instead of Windows clipboard history.",
+      "winVHelp": "Press Win+V to open EcoPaste instead of Windows clipboard history.",
       "window": "Window Shortcuts"
     },
     "sort": {
