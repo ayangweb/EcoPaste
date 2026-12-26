@@ -76,6 +76,7 @@
 
 ### 3.5 原生体验
 
+- 最低支持 macOS 13；通过 purego 调用 macOS 14+ 新增的 AppKit/Foundation selector 前必须先用 `respondsToSelector:` 检测并提供等效回退，禁止无条件发送高版本 selector（否则会抛出 `NSInvalidArgumentException` 直接终止进程，见 [风险登记 R-04 / 6.1](../nsgo-migration/05-risk-register.md#61-已确认的崩溃根因)）。
 - 使用系统语义色、系统字体、系统间距和 `NSAppearance`，不要硬编码浅色/深色。
 - 窗口、菜单、弹窗、工具栏、文件选择器、快捷键录入优先使用系统 API。
 - 剪贴板面板使用 `NSPanel`，保持非激活、可成为 key、失焦隐藏等原生行为。

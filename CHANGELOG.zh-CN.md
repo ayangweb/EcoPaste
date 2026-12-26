@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+
+### 🐛 问题修复
+
+* 修复 macOS 13 上打开设置窗口时应用直接退出的问题，在不支持较新系统填充色的系统上恢复设置卡片背景色
+
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
 ### ✨ 新功能
