@@ -3,6 +3,8 @@
 package macos
 
 import (
+	"sync"
+
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
 )
@@ -16,14 +18,9 @@ const (
 	ClearHistoryAll
 )
 
-const (
-	// alertWindowLevel keeps modal alerts above the clipboard panel
-	// (NSStatusWindowLevel) and the settings window.
-	alertWindowLevel int64 = 1000
-	// modalResponseContinue is NSModalResponseContinue: runModalSession keeps
-	// pumping the modal loop while it returns this value.
-	modalResponseContinue int64 = -1002
-)
+// alertWindowLevel keeps modal alerts above the clipboard panel
+// (NSStatusWindowLevel) and the settings window.
+const alertWindowLevel int64 = 1000
 
 // newAlert builds a modal alert with the given message and ordered buttons.
 // The caller owns the returned alert and must release it.
@@ -90,29 +87,72 @@ func presentSettingsAlert(alert, anchor objc.ID) (objc.ID, alertPlacement) {
 // runAlertModal runs alert modally and returns the clicked button response.
 // A nil reapply keeps AppKit's default app-modal presentation.
 //
-// NSAlert's -runModal and -[NSApplication runModalForWindow:] reset the alert
-// window level to NSModalPanelWindowLevel when the modal session starts.
-// Because that happens after the window is already ordered front, the alert
-// would first be composited at the lower level (behind the floating clipboard
-// panel) and only jump above it once a later timer raised it again. Starting
-// the modal session directly lets reapply restore the anchored level and
-// origin synchronously, in the same run-loop turn, so the first displayed
-// frame already has the final level and position.
+// NSAlert's -runModal resets the alert window level to
+// NSModalPanelWindowLevel when the modal session starts. Because that happens
+// after the window is ordered front, the alert would otherwise be composited
+// behind the floating clipboard panel until something raised it again.
+// Observing the window's level restores the anchored level and origin
+// synchronously inside the reset, before the first frame is drawn, while
+// -runModal keeps AppKit's own modal event loop and responder handling.
 func runAlertModal(alert, window objc.ID, reapply alertPlacement) int64 {
 	if reapply == nil {
 		return send[int64](alert, sel("runModal"))
 	}
-	app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-	session := send[objc.ID](app, sel("beginModalSessionForWindow:"), window)
-	reapply(window)
-	for {
-		response := send[int64](app, sel("runModalSession:"), session)
-		if response == modalResponseContinue {
-			continue
+	stopObserving := observeAlertLevel(window, reapply)
+	defer stopObserving()
+	response := send[int64](alert, sel("runModal"))
+	window.Send(sel("orderOut:"), objc.ID(0))
+	return response
+}
+
+// alertLevelObserver watches an alert window while its modal session runs and
+// restores the anchored presentation whenever AppKit changes the level.
+type alertLevelObserver struct {
+	place     alertPlacement
+	restoring bool
+}
+
+var (
+	alertObserverOnce  sync.Once
+	alertObserverClass objc.Class
+	alertObservers     = map[objc.ID]*alertLevelObserver{}
+)
+
+func registerAlertObserver() {
+	alertObserverOnce.Do(func() {
+		cls, err := objc.RegisterClass("EcoPasteAlertLevelObserver", class("NSObject"), nil, nil, []objc.MethodDef{
+			{Cmd: sel("observeValueForKeyPath:ofObject:change:context:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID, object objc.ID, _ objc.ID, _ uintptr) {
+				observer := alertObservers[self]
+				if observer == nil || observer.restoring || object == 0 {
+					return
+				}
+				if send[int64](object, sel("level")) == alertWindowLevel {
+					return
+				}
+				observer.restoring = true
+				object.Send(sel("setLevel:"), alertWindowLevel)
+				observer.place(object)
+				observer.restoring = false
+			}},
+		})
+		if err != nil {
+			panic(err)
 		}
-		app.Send(sel("endModalSession:"), session)
-		window.Send(sel("orderOut:"), objc.ID(0))
-		return response
+		alertObserverClass = cls
+	})
+}
+
+// observeAlertLevel restores window's anchored level and origin whenever
+// AppKit changes its level, and returns a function that stops observing.
+func observeAlertLevel(window objc.ID, place alertPlacement) func() {
+	registerAlertObserver()
+	target := objc.ID(alertObserverClass).Send(sel("new"))
+	alertObservers[target] = &alertLevelObserver{place: place}
+	window.Send(sel("addObserver:forKeyPath:options:context:"), target, nsString("level"), uint64(1), uintptr(0))
+	return func() {
+		window.Send(sel("removeObserver:forKeyPath:"), target, nsString("level"))
+		delete(alertObservers, target)
+		target.Send(sel("release"))
 	}
 }
 

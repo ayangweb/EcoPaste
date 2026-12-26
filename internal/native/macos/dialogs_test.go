@@ -166,12 +166,11 @@ func TestPresentSettingsAlertCentersOnSettingsWindow(t *testing.T) {
 	})
 }
 
-// TestAlertModalRestoresAnchorBeforeModalLoop pins the fix for the first-frame
-// flicker: beginModalSessionForWindow: resets the alert window level to
-// NSModalPanelWindowLevel (behind the floating panel), so the anchored level
-// and origin must be restored synchronously before runModalSession displays
-// the window, not by a delayed timer.
-func TestAlertModalRestoresAnchorBeforeModalLoop(t *testing.T) {
+// TestObserveAlertLevelRestoresAnchorSynchronously pins the fix for AppKit
+// resetting the alert window level during modal startup: the observer must
+// restore the anchored level and origin synchronously inside the level change,
+// before a frame can be displayed at the lower modal panel level.
+func TestObserveAlertLevelRestoresAnchorSynchronously(t *testing.T) {
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 		defer pool.Send(sel("drain"))
@@ -193,18 +192,19 @@ func TestAlertModalRestoresAnchorBeforeModalLoop(t *testing.T) {
 		alertWindow, reapply := presentPanelAlert(alert)
 		defer alertWindow.Send(sel("orderOut:"), objc.ID(0))
 
-		app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
-		session := send[objc.ID](app, sel("beginModalSessionForWindow:"), alertWindow)
-		reapply(alertWindow)
+		stop := observeAlertLevel(alertWindow, reapply)
+		defer stop()
+
+		// NSModalPanelWindowLevel, as AppKit sets when the modal session starts.
+		alertWindow.Send(sel("setLevel:"), int64(8))
 		if level := send[int64](alertWindow, sel("level")); level != alertWindowLevel {
-			t.Errorf("alert level right after modal session start = %d, want %d", level, alertWindowLevel)
+			t.Errorf("alert level after AppKit reset = %d, want %d", level, alertWindowLevel)
 		}
 		frame := send[CGRect](alertWindow, sel("frame"))
 		want := cgPoint(presentation.DialogOrigin(panelSize(frame.Size), panelRect(panelFrame), screensBounds()))
 		if frame.Origin != want {
-			t.Errorf("alert origin right after modal session start = %+v, want %+v", frame.Origin, want)
+			t.Errorf("alert origin after AppKit reset = %+v, want %+v", frame.Origin, want)
 		}
-		app.Send(sel("endModalSession:"), session)
 	})
 }
 
@@ -254,6 +254,11 @@ func TestRunPanelAlertPresentsAnchoredAcrossRepeatedOpens(t *testing.T) {
 			want := cgPoint(presentation.DialogOrigin(panelSize(frame.Size), panelRect(panelFrame), screensBounds()))
 			if origin != want {
 				t.Errorf("round %d: alert origin 20ms into modal session = %+v, want %+v", round, origin, want)
+			}
+			if round == 1 {
+				// Hide and show the anchor again, then reopen on the same panel.
+				window.Send(sel("orderOut:"), objc.ID(0))
+				showPanelFixtureWindow(window)
 			}
 		}
 	})
