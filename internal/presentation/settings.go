@@ -8,35 +8,40 @@ import (
 
 // SettingsValues is the view state of the settings window.
 type SettingsValues struct {
-	TrayIcon            bool
-	AutoStart           bool
-	Theme               string
-	Language            string
-	DataDir             string
-	CanRestoreDataDir   bool
-	CopyThenHideWindow  bool
-	UpdateOnReuse       bool
-	CopySound           SoundSettings
-	PasteSound          SoundSettings
-	ShowOriginalPreview bool
-	AutoFavorite        bool
-	AutoPaste           string
-	ConfirmDelete       bool
-	Sort                string
-	WindowPosition      string
-	ClearFiltersOnOpen  bool
-	ScrollToTopOnOpen   bool
-	Density             string
-	SecretHandling      string
-	Retention           string
-	MaxCount            uint32
-	MaxStorageMB        uint32
-	MaxTextMB           uint32
-	MaxImageMB          uint32
-	Apps                []SettingsApp
-	Shortcuts           []SettingsShortcut
-	WinVAvailable       bool
-	WinV                bool
+	TrayIcon             bool
+	AutoStart            bool
+	RunAsAdmin           bool
+	AdminLaunchSupported bool
+	RunningAsAdmin       bool
+	AdminTaskReady       bool
+	Theme                string
+	Language             string
+	DataDir              string
+	CanRestoreDataDir    bool
+	CopyThenHideWindow   bool
+	UpdateOnReuse        bool
+	CopySound            SoundSettings
+	PasteSound           SoundSettings
+	ShowOriginalPreview  bool
+	AutoFavorite         bool
+	AutoPaste            string
+	ConfirmDelete        bool
+	Sort                 string
+	WindowPosition       string
+	ClearFiltersOnOpen   bool
+	ScrollToTopOnOpen    bool
+	Density              string
+	SecretHandling       string
+	Retention            string
+	MaxCount             uint32
+	MaxStorageMB         uint32
+	MaxTextMB            uint32
+	MaxImageMB           uint32
+	KeepAllFormats       bool
+	Apps                 []SettingsApp
+	Shortcuts            []SettingsShortcut
+	WinVAvailable        bool
+	WinV                 bool
 }
 
 // SoundSettings keeps an imported choice available while a preset is selected.

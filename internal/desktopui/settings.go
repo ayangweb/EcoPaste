@@ -43,9 +43,11 @@ type settingsState struct {
 	backupPasswordAction func(string)
 
 	dataDirBusy *core.Signal[bool]
+	adminBusy   *core.Signal[bool]
 
-	applyQueue   []settingsApplyRequest
-	applyRunning bool
+	applyQueue      []settingsApplyRequest
+	applyRunning    bool
+	adminRestarting bool
 }
 
 type settingsApplyRequest struct {
@@ -87,6 +89,7 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		backupPasswordOpen:  core.NewSignal(cx, false),
 		backupPasswordValue: core.NewSignal(cx, ""),
 		dataDirBusy:         core.NewSignal(cx, false),
+		adminBusy:           core.NewSignal(cx, false),
 		shortcutTarget:      core.NewSignal(cx, ""),
 		shortcutPreview:     core.NewSignal(cx, ""),
 		shortcutRefs:        map[string]*core.Ref{},
@@ -205,8 +208,21 @@ func (s *settingsState) runApplyNext() {
 				slog.Error("apply desktop setting", "module", "desktopui.settings", "setting", request.path, "error", err)
 				s.notices.notify(settingsApplyNoticeID, noticeFailure, i18n.T(i18n.NoticeSettingsFailed), err.Error())
 				request.rollback()
+				if request.path == "general.runAsAdmin" {
+					s.adminRestarting = false
+					s.adminBusy.Set(false)
+				}
 			} else {
 				s.notices.dismiss(settingsApplyNoticeID)
+				switch request.path {
+				case "general.autoStart":
+					s.replaceValues(s.model.Load())
+				case "general.runAsAdmin":
+					if !s.adminRestarting {
+						s.adminBusy.Set(false)
+						s.replaceValues(s.model.Load())
+					}
+				}
 			}
 			s.finishApply()
 		})
@@ -275,6 +291,8 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 	switch path {
 	case "general.autoStart":
 		v.AutoStart = value == true
+	case "general.runAsAdmin":
+		v.RunAsAdmin = value == true
 	case "general.trayIcon":
 		v.TrayIcon = value == true
 	case "appearance.theme":
@@ -303,6 +321,8 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if n, ok := settingUint(value); ok {
 			v.MaxTextMB = n
 		}
+	case "capture.keepAllFormats":
+		v.KeepAllFormats = value == true
 	case "capture.maxImageMb":
 		if n, ok := settingUint(value); ok {
 			v.MaxImageMB = n

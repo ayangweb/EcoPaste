@@ -13,12 +13,13 @@ import (
 
 type applyFunc func(path string, value any)
 
-// boolRow and selectRow mirror the macOS settings rows: title-first on the
-// card with a trailing control and no decorative leading icon.
-func boolRow(title, detail, path string, value func() bool, disabled func() bool, apply applyFunc) ui.FormRow {
+// boolRow, infoSwitchRow and selectRow mirror the macOS settings rows:
+// title-first on the card with a trailing control and no decorative leading
+// icon. Rows never carry inline detail copy; hints belong behind the title's
+// "?" button via settingsInfoRow.
+func boolRow(title, path string, value func() bool, disabled func() bool, apply applyFunc) ui.FormRow {
 	return ui.FormRow{
 		Title:    title,
-		Detail:   detail,
 		Disabled: disabled,
 		Control: ui.Switch{
 			Checked:  value,
@@ -28,10 +29,17 @@ func boolRow(title, detail, path string, value func() bool, disabled func() bool
 	}
 }
 
-func selectRow[T comparable](title, detail, path string, value func() T, options []ui.Option[T], disabled func() bool, apply applyFunc) ui.FormRow {
+func infoSwitchRow(cx *core.Scope, colors ui.Colors, title string, help settingsHelp, path string, value func() bool, disabled func() bool, apply applyFunc) core.Node {
+	return settingsInfoRow(cx, colors, title, help, ui.Switch{
+		Checked:  value,
+		Disabled: disabled,
+		OnChange: func(on bool) { apply(path, on) },
+	})
+}
+
+func selectRow[T comparable](title, path string, value func() T, options []ui.Option[T], disabled func() bool, apply applyFunc) ui.FormRow {
 	return ui.FormRow{
 		Title:    title,
-		Detail:   detail,
 		Disabled: disabled,
 		Control: ui.Select[T]{
 			Value:    value,
@@ -45,20 +53,42 @@ func selectRow[T comparable](title, detail, path string, value func() T, options
 }
 
 func generalSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
-	return []core.Node{
+	sections := []core.Node{
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsStartup),
 			Children: []core.Node{
-				boolRow(i18n.T(i18n.SettingsAutoStart), "", "general.autoStart", func() bool { return values.AutoStart }, disabled, apply),
+				boolRow(i18n.T(i18n.SettingsAutoStart), "general.autoStart", func() bool { return values.AutoStart }, disabled, apply),
 			},
 		},
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsTrayGroup),
 			Children: []core.Node{
-				boolRow(i18n.T(i18n.ShellShowTrayIcon), "", "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
+				boolRow(i18n.T(i18n.ShellShowTrayIcon), "general.trayIcon", func() bool { return values.TrayIcon }, disabled, apply),
 			},
 		},
 	}
+	if values.AdminLaunchSupported {
+		sections = append(sections, ui.FormSection{
+			Title: i18n.T(i18n.SettingsPermissionsSystem),
+			Children: []core.Node{
+				runAsAdminRow(cx, state, values, output, disabled),
+			},
+		})
+	}
+	return sections
+}
+
+func runAsAdminRow(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, disabled func() bool) core.Node {
+	busy := func() bool { return disabled() || state.adminBusy.Get() }
+	return settingsInfoRow(cx, output, i18n.T(i18n.SettingsRunAsAdmin), settingsHelp{
+		key: i18n.SettingsRunAsAdminDetail,
+		id:  "settings-info-run-as-admin",
+	}, ui.Switch{
+		Checked:  func() bool { return values.RunAsAdmin },
+		Disabled: busy,
+		OnChange: func(enabled bool) { state.requestRunAsAdmin(enabled) },
+		TestID:   "settings-general-runAsAdmin",
+	})
 }
 
 func appearanceSettings(cx *core.Scope, values presentation.SettingsValues, output ui.Colors, disabled func() bool, apply applyFunc) []core.Node {
@@ -66,14 +96,14 @@ func appearanceSettings(cx *core.Scope, values presentation.SettingsValues, outp
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsAppearanceGroup),
 			Children: []core.Node{
-				selectRow(i18n.T(i18n.SettingsTheme), "", "appearance.theme",
+				selectRow(i18n.T(i18n.SettingsTheme), "appearance.theme",
 					func() string { return values.Theme },
 					[]ui.Option[string]{
 						{Value: string(settings.ThemeAuto), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeAuto) }},
 						{Value: string(settings.ThemeLight), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeLight) }},
 						{Value: string(settings.ThemeDark), LabelFunc: func() string { return i18n.T(i18n.SettingsThemeDark) }},
 					}, disabled, apply),
-				selectRow(i18n.T(i18n.SettingsLanguage), "", "appearance.language",
+				selectRow(i18n.T(i18n.SettingsLanguage), "appearance.language",
 					func() string { return values.Language },
 					[]ui.Option[string]{
 						{Value: string(settings.LanguageAuto), LabelFunc: func() string { return i18n.T(i18n.SettingsLanguageAuto) }},
@@ -86,7 +116,7 @@ func appearanceSettings(cx *core.Scope, values presentation.SettingsValues, outp
 			key: i18n.SettingsDensityHint,
 			id:  "settings-info-density",
 		},
-			selectRow(i18n.T(i18n.SettingsDensityLevel), "", "display.density",
+			selectRow(i18n.T(i18n.SettingsDensityLevel), "display.density",
 				func() string { return values.Density },
 				[]ui.Option[string]{
 					{Value: "compact", LabelFunc: func() string { return i18n.T(i18n.SettingsDensityCompact) }},
@@ -99,11 +129,15 @@ func appearanceSettings(cx *core.Scope, values presentation.SettingsValues, outp
 
 func clipboardSettings(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, dark bool, disabled func() bool, apply applyFunc) []core.Node {
 	children := []core.Node{
-		settingsSection(cx, output, i18n.T(i18n.SettingsCaptureLimits), &settingsHelp{
+		settingsSection(cx, output, i18n.T(i18n.SettingsCaptureTitle), &settingsHelp{
 			key: i18n.SettingsCaptureHint,
 			id:  "settings-info-capture",
 		},
-			selectRow(i18n.T(i18n.SettingsMaxText), "", "capture.maxTextMb",
+			infoSwitchRow(cx, output, i18n.T(i18n.SettingsKeepAllFormats), settingsHelp{
+				key: i18n.SettingsKeepAllFormatsHint,
+				id:  "settings-info-keep-all-formats",
+			}, "capture.keepAllFormats", func() bool { return values.KeepAllFormats }, disabled, apply),
+			selectRow(i18n.T(i18n.SettingsMaxText), "capture.maxTextMb",
 				func() string { return mbValue(values.MaxTextMB) },
 				[]ui.Option[string]{
 					{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
@@ -114,7 +148,7 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 					{Value: "16", LabelFunc: mbLabel(16)},
 					{Value: "32", LabelFunc: mbLabel(32)},
 				}, disabled, apply),
-			selectRow(i18n.T(i18n.SettingsMaxImage), "", "capture.maxImageMb",
+			selectRow(i18n.T(i18n.SettingsMaxImage), "capture.maxImageMb",
 				func() string { return mbValue(values.MaxImageMB) },
 				[]ui.Option[string]{
 					{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
@@ -128,14 +162,14 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsHistoryTitle),
 			Children: []core.Node{
-				selectRow(i18n.T(i18n.SettingsSort), "", "content.sort",
+				selectRow(i18n.T(i18n.SettingsSort), "content.sort",
 					func() string { return values.Sort },
 					[]ui.Option[string]{
 						{Value: "updatedAtDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortRecent) }},
 						{Value: "createdAtDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortCreated) }},
 						{Value: "useCountDesc", LabelFunc: func() string { return i18n.T(i18n.SettingsSortUseCount) }},
 					}, disabled, apply),
-				selectRow(i18n.T(i18n.SettingsRetention), "", "history.retention",
+				selectRow(i18n.T(i18n.SettingsRetention), "history.retention",
 					func() string { return values.Retention },
 					[]ui.Option[string]{
 						{Value: "forever", LabelFunc: func() string { return i18n.T(i18n.SettingsRetentionForever) }},
@@ -145,7 +179,7 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 						{Value: "3mo", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention3Months) }},
 						{Value: "365d", LabelFunc: func() string { return i18n.T(i18n.SettingsRetention1Year) }},
 					}, disabled, apply),
-				selectRow(i18n.T(i18n.SettingsMaxCount), "", "history.maxCount",
+				selectRow(i18n.T(i18n.SettingsMaxCount), "history.maxCount",
 					func() string { return mbValue(values.MaxCount) },
 					[]ui.Option[string]{
 						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
@@ -155,7 +189,7 @@ func clipboardSettings(cx *core.Scope, state *settingsState, values presentation
 						{Value: "5000", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount5000) }},
 						{Value: "10000", LabelFunc: func() string { return i18n.T(i18n.SettingsMaxCount10000) }},
 					}, disabled, apply),
-				selectRow(i18n.T(i18n.SettingsMaxStorage), "", "history.maxStorageMb",
+				selectRow(i18n.T(i18n.SettingsMaxStorage), "history.maxStorageMb",
 					func() string { return mbValue(values.MaxStorageMB) },
 					[]ui.Option[string]{
 						{Value: "0", LabelFunc: func() string { return i18n.T(i18n.SettingsUnlimited) }},
@@ -206,21 +240,21 @@ func interactionSettings(cx *core.Scope, values presentation.SettingsValues, out
 			key: i18n.SettingsWindowHint,
 			id:  "settings-info-window",
 		},
-			selectRow(i18n.T(i18n.SettingsPosition), "", "window.position",
+			selectRow(i18n.T(i18n.SettingsPosition), "window.position",
 				func() string { return values.WindowPosition },
 				[]ui.Option[string]{
 					{Value: string(settings.PositionFollowCursor), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionFollow) }},
 					{Value: string(settings.PositionCenter), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionCenter) }},
 					{Value: string(settings.PositionRemember), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionKeep) }},
 				}, disabled, apply),
-			boolRow(i18n.T(i18n.SettingsClearFilters), "", "window.clearFiltersOnOpen", func() bool { return values.ClearFiltersOnOpen }, disabled, apply),
-			boolRow(i18n.T(i18n.SettingsScrollTop), "", "window.scrollToTopOnOpen", func() bool { return values.ScrollToTopOnOpen }, disabled, apply),
+			boolRow(i18n.T(i18n.SettingsClearFilters), "window.clearFiltersOnOpen", func() bool { return values.ClearFiltersOnOpen }, disabled, apply),
+			boolRow(i18n.T(i18n.SettingsScrollTop), "window.scrollToTopOnOpen", func() bool { return values.ScrollToTopOnOpen }, disabled, apply),
 		),
 		settingsSection(cx, output, i18n.T(i18n.SettingsInteractionContent), &settingsHelp{
 			key: i18n.SettingsInteractionIntroWindows,
 			id:  "settings-info-interaction",
 		},
-			selectRow(i18n.T(i18n.SettingsClickAction), "", "content.autoPaste",
+			selectRow(i18n.T(i18n.SettingsClickAction), "content.autoPaste",
 				func() string { return values.AutoPaste },
 				[]ui.Option[string]{
 					{Value: "disabled", LabelFunc: func() string { return i18n.T(i18n.SettingsDisabled) }},
@@ -229,10 +263,13 @@ func interactionSettings(cx *core.Scope, values presentation.SettingsValues, out
 					{Value: "singleClickCopy", LabelFunc: func() string { return i18n.T(i18n.SettingsSingleClickCopy) }},
 					{Value: "doubleClickCopy", LabelFunc: func() string { return i18n.T(i18n.SettingsDoubleClickCopy) }},
 				}, disabled, apply),
-			boolRow(i18n.T(i18n.SettingsCopyThenHide), "", "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
-			boolRow(i18n.T(i18n.SettingsUpdateOnReuse), i18n.T(i18n.SettingsUpdateOnReuseHint), "content.updateOnReuse", func() bool { return values.UpdateOnReuse }, disabled, apply),
-			boolRow(i18n.T(i18n.SettingsAutoFavorite), "", "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
-			boolRow(i18n.T(i18n.SettingsShowOriginal), "", "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
+			boolRow(i18n.T(i18n.SettingsCopyThenHide), "content.copyThenHideWindow", func() bool { return values.CopyThenHideWindow }, disabled, apply),
+			infoSwitchRow(cx, output, i18n.T(i18n.SettingsUpdateOnReuse), settingsHelp{
+				key: i18n.SettingsUpdateOnReuseHint,
+				id:  "settings-info-update-on-reuse",
+			}, "content.updateOnReuse", func() bool { return values.UpdateOnReuse }, disabled, apply),
+			boolRow(i18n.T(i18n.SettingsAutoFavorite), "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
+			boolRow(i18n.T(i18n.SettingsShowOriginal), "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
 		),
 	}
 }
@@ -269,7 +306,7 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 			key: i18n.SettingsHistoryHint,
 			id:  "settings-info-sensitive",
 		},
-			selectRow(i18n.T(i18n.SettingsSecretHandling), "", "sensitive.handling",
+			selectRow(i18n.T(i18n.SettingsSecretHandling), "sensitive.handling",
 				func() string { return values.SecretHandling },
 				[]ui.Option[string]{
 					{Value: "mask", LabelFunc: func() string { return i18n.T(i18n.SettingsSecretMask) }},
@@ -281,7 +318,7 @@ func dataSettings(cx *core.Scope, state *settingsState, values presentation.Sett
 			key: i18n.SettingsDeletionIntro,
 			id:  "settings-info-deletion",
 		},
-			boolRow(i18n.T(i18n.SettingsDeleteConfirm), "", "content.confirmDelete", func() bool { return values.ConfirmDelete }, disabled, apply),
+			boolRow(i18n.T(i18n.SettingsDeleteConfirm), "content.confirmDelete", func() bool { return values.ConfirmDelete }, disabled, apply),
 		),
 		ui.FormSection{
 			Title: i18n.T(i18n.SettingsStorage),

@@ -8,6 +8,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
+	"github.com/nsgo-dev/nsgo/apple"
 )
 
 const (
@@ -23,6 +24,7 @@ const (
 	// NSSwitch size other interactive controls align to.
 	settingsControlHeight   = settingsSwitchHeight
 	settingsPageBottomInset = 24.0
+	settingsCardFillAlpha   = 7.0 / 255.0
 )
 
 var (
@@ -33,7 +35,40 @@ var (
 )
 
 func settingsCardFillColor() objc.ID {
-	return objc.ID(classNSColor).Send(sel("quaternarySystemFillColor"))
+	return settingsCardFillColorForAvailability(
+		send[bool](objc.ID(classNSColor), sel("respondsToSelector:"), sel("quaternarySystemFillColor")))
+}
+
+func settingsCardFillColorForAvailability(systemFillAvailable bool) objc.ID {
+	// quaternarySystemFillColor was added in macOS 14. Sending it on macOS 13
+	// raises NSInvalidArgumentException and terminates the process while the
+	// settings window is being built, so fall back to a matching dynamic color.
+	if systemFillAvailable {
+		return objc.ID(classNSColor).Send(sel("quaternarySystemFillColor"))
+	}
+	return settingsCardFillColorFallback()
+}
+
+func settingsCardFillColorFallback() objc.ID {
+	// quaternarySystemFillColor resolves to black (light) or white (dark) at
+	// 7/255 alpha. A colorWithName:dynamicProvider: color keeps that appearance
+	// behavior and is available since macOS 10.15.
+	provider := apple.NewBlock(func(_ objc.Block, appearance objc.ID) objc.ID {
+		channel := 0.0
+		if appearance != 0 {
+			names := objc.ID(class("NSMutableArray")).Send(sel("array"))
+			names.Send(sel("addObject:"), nsString("NSAppearanceNameAqua"))
+			names.Send(sel("addObject:"), nsString("NSAppearanceNameDarkAqua"))
+			best := appearance.Send(sel("bestMatchFromAppearancesWithNames:"), names)
+			if best != 0 && goString(best) == "NSAppearanceNameDarkAqua" {
+				channel = 1.0
+			}
+		}
+		return objc.ID(classNSColor).Send(sel("colorWithSRGBRed:green:blue:alpha:"),
+			channel, channel, channel, settingsCardFillAlpha)
+	})
+	defer provider.Release()
+	return objc.ID(classNSColor).Send(sel("colorWithName:dynamicProvider:"), objc.ID(0), objc.ID(provider))
 }
 
 func settingsSeparatorColor() objc.ID {

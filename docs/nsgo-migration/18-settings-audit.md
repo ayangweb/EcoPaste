@@ -22,6 +22,8 @@
 > 2026-12-15：把“恢复上次筛选”和“清空搜索”合并为“清空上次筛选”，叶子配置项变为 **22 个**，见第 10 节。
 >
 > 2026-12-15：移除全局“复制为纯文本”设置，叶子配置项由 23 个减为 **22 个**，见第 15 节。
+>
+> 2026-12-26：新增“保留多种格式”设置，叶子配置项由 22 个增至 **23 个**，见第 17 节。
 
 ## 2. 优化后的完整配置清单
 
@@ -46,6 +48,7 @@
 
 | 配置 | 形式 | 默认值 | 处理 |
 | --- | --- | --- | --- |
+| 保留多种格式 `capture.keepAllFormats` | 开关 | 关 | 新增（2026-12-26，Issue #1413）。剪贴板同时包含多种格式时分别保存为独立历史记录；默认关闭，保持固定优先级只保留最具体的一种，见第 17 节。 |
 | 文本大小上限 `capture.maxTextMb` | 不限 / 1 MB … 32 MB 预设 | 不限 | 恢复。用户需要控制大段文本占用的历史空间。 |
 | 图片大小上限 `capture.maxImageMb` | 不限 / 10 MB … 200 MB 预设 | 不限 | 恢复。图片是历史体积的主要来源，保留粗粒度上限。 |
 | 排序 `content.sort` | 最近使用 / 创建时间 / 使用次数 | 最近使用 | 保留。历史列表的核心浏览方式。 |
@@ -305,3 +308,12 @@
 ## 16. 2026-12-15 「左键操作」标题改为「鼠标左键操作」
 
 按用户要求，设置“交互 → 内容处理”的「左键操作」标题改为「鼠标左键操作」，卡片说明同步改为“鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。”，英文文案对应改为 “Mouse Left-Click Action” / “Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.”，明确指代鼠标左键。第 2 节配置清单中的名称同步更新。
+
+## 17. 2026-12-26 新增“保留多种格式”设置
+
+Issue #1413 希望在剪贴板同时包含多种格式时，可以保留全部内容，而不是只按固定优先级保留最具体的一种。新增 `clipboard.capture.keepAllFormats`（设置路径 `capture.keepAllFormats`，默认 `false`），叶子配置项由 22 个增至 23 个。
+
+- **设置模型与兼容**：布尔值零值为 `false`；首次安装、已有 `settings.json` 缺少该字段、备份合并、数据目录迁移与 1.x 旧配置导入均保持关闭。关闭时行为与之前一致，同名快照仍按 files → image → HTML → RTF → 纯文本只保留最具体的一种；开启后同一快照按格式拆分为多条独立历史记录，不修改数据库 schema，便于分别搜索、预览和复用。
+- **界面与诊断**：macOS、Windows、Linux 设置“剪贴板”页的采集卡片标题由“大小限制”改为“采集”，首行新增“保留多种格式”开关与问号说明，后接文本/图片大小上限；中英文文案同步，诊断报告的 `settings` 字段新增 `keepAllFormats`。
+- **平台读取**：macOS 与 Windows 原生剪贴板读取原本一次读取全部可用格式，共享 `clipboard.Service` 决定是否拆分；Linux X11 开启后用 `ReadRichClipboardAll` 同时读取 HTML/RTF，Wayland 与 Xwayland 开启后收集同一选区内的本地文件、PNG、纯文本、HTML/RTF 全部可用格式，单个可选格式失败跳过，选区变化仍中止，自写抑制指纹保持按基础表示计算。
+- **验证**：`internal/clipboard/multiformat_test.go` 覆盖默认关闭、五格式拆分、全量/部分重复、同内容去重、来源应用复制为纯文本、敏感跳过/脱敏、超限、坏图跳过与文件图标缓存时机；三端设置读写与布局测试覆盖默认值、持久化、非法类型和控件路径；Linux payload 与 `RichClipboard` 测试覆盖多格式读取与失败跳过；Windows 原生测试覆盖文本/HTML/RTF 一次往返。macOS `CGO_ENABLED=0 task verify`、Linux 全包 `go vet`/`go test`、Windows 全包 `go vet`/`go test` 均通过，详见 `04-feature-parity-checklist.md` 的 Issue #1413 记录。

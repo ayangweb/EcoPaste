@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -220,6 +221,24 @@ func TestTranslationsSupportConcurrentLanguageChanges(t *testing.T) {
 		SetLanguage(string(LanguageZhCN))
 	}
 	readers.Wait()
+}
+
+// TestUserFacingCatalogsUseThisAppForSelfReference keeps settings copy and
+// error messages from naming the app brand: those strings refer to the app
+// being configured, so they say 此应用 / this app instead. File extensions
+// such as .ecopastebak are format identifiers, not brand mentions.
+func TestUserFacingCatalogsUseThisAppForSelfReference(t *testing.T) {
+	brand := regexp.MustCompile(`(?i)\becopaste\b`)
+	for _, lang := range []Language{LanguageZhCN, LanguageEnUS} {
+		for key, text := range readCatalog(t, lang) {
+			if !strings.HasPrefix(key, "settings.") && !strings.HasPrefix(key, "error.") {
+				continue
+			}
+			if brand.MatchString(text) {
+				t.Errorf("%s %s should say 此应用/this app instead of the app brand: %q", lang, key, text)
+			}
+		}
+	}
 }
 
 func TestUnknownKeyReturnsItsName(t *testing.T) {

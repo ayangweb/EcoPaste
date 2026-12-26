@@ -4,7 +4,16 @@
 
 ### ✨ Features
 
+* Add a Run as Administrator option on Windows that restarts the app elevated, keeps login startup working without a UAC prompt through a per-user scheduled task, and restores standard permissions when turned off
+
+* Add a Keep Multiple Formats setting to the Clipboard settings page: when enabled, files, images, HTML, RTF and plain text copied together are saved as separate history items; it is off by default
+
 * Add a Windows Override Win+V setting, enabled by default, so pressing Win+V opens the EcoPaste clipboard panel instead of Windows clipboard history; turn it off in Shortcuts settings to restore the system shortcut
+
+### 🐛 Bug Fixes
+
+* Fix EcoPaste quitting when the Settings window is opened on macOS 13, restoring the card background fill on systems without the newer system fill color API
+* Fix macOS confirmation dialogs for deleting an item, clearing history and backup actions so they appear centered over the clipboard panel or Settings window from the first frame, keep that window visible, and return focus to it after closing
 
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 

@@ -47,6 +47,7 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"general.trayIcon":            "general",
 		"capture.maxTextMb":           "clipboard",
 		"capture.maxImageMb":          "clipboard",
+		"capture.keepAllFormats":      "clipboard",
 		"appearance.theme":            "appearance",
 		"appearance.language":         "appearance",
 		"display.density":             "appearance",

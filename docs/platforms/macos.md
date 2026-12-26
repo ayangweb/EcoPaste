@@ -76,6 +76,7 @@
 
 ### 3.5 原生体验
 
+- 最低支持 macOS 13；通过 purego 调用 macOS 14+ 新增的 AppKit/Foundation selector 前必须先用 `respondsToSelector:` 检测并提供等效回退，禁止无条件发送高版本 selector（否则会抛出 `NSInvalidArgumentException` 直接终止进程，见 [风险登记 R-04 / 6.1](../nsgo-migration/05-risk-register.md#61-已确认的崩溃根因)）。
 - 使用系统语义色、系统字体、系统间距和 `NSAppearance`，不要硬编码浅色/深色。
 - 窗口、菜单、弹窗、工具栏、文件选择器、快捷键录入优先使用系统 API。
 - 剪贴板面板使用 `NSPanel`，保持非激活、可成为 key、失焦隐藏等原生行为。
@@ -128,7 +129,7 @@
 
 以下能力属于 macOS 平台层，共享业务模块不得直接依赖；未来平台应在自己的适配层重新实现，不复制 AppKit 视图：
 
-- 剪贴板同步读写：`NSPasteboard` 多表示读取、文件 URL、写回后立即读取 `changeCount` 再发送 Cmd+V；NSGo 异步剪贴板 API 不替代该时序。
+- 剪贴板同步读写：`NSPasteboard` 多表示读取、文件 URL、写回后立即读取 `changeCount` 再发送 Cmd+V；NSGo 异步剪贴板 API 不替代该时序。保留多种格式开关开启时，同一快照读取到的多表示交给共享 `clipboard.Service` 分别写入独立历史记录；默认关闭时仍按固定优先级只保留最具体的一种。
 - 权限与粘贴：AX 同步探针、完全磁盘访问判定、`tccutil` 重置和 CGEvent 按键注入；即时权限复核与输入注入之间不插入异步查询。
 - 面板与窗口：非激活 `NSPanel`、失焦策略、固定窗口、`NSScreen` 枚举与窗口 frame 读写；打开位置、拖拽落点等纯策略复用 `internal/presentation`。
 - 通知渲染：`NoticeAction` 回调在主线程执行，`NoticeHandle` 持有 host/epoch 生命周期，继续留在 `internal/native/macos`。

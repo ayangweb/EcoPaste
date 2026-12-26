@@ -230,6 +230,17 @@ func setClipboardProperty(conn *xgb.Conn, window xproto.Window, property, proper
 // selection. It returns an empty RichText when the clipboard carries neither.
 // The caller keeps plain text and images on GDK's clipboard path.
 func ReadRichClipboard(timeout time.Duration) (RichText, error) {
+	return readRichClipboard(timeout, false)
+}
+
+// ReadRichClipboardAll reads every rich text target (text/html and text/rtf)
+// offered on the X11 CLIPBOARD selection. It is used when all clipboard
+// formats should be kept instead of stopping at the first one.
+func ReadRichClipboardAll(timeout time.Duration) (RichText, error) {
+	return readRichClipboard(timeout, true)
+}
+
+func readRichClipboard(timeout time.Duration, all bool) (RichText, error) {
 	if timeout <= 0 {
 		timeout = RichClipboardTimeout
 	}
@@ -288,29 +299,65 @@ func ReadRichClipboard(timeout time.Duration) (RichText, error) {
 	for _, atom := range uint32List(offeredData) {
 		offered[xproto.Atom(atom)] = true
 	}
+	if !all {
+		if target := selectRichTarget(offered, htmlAtoms); target != 0 {
+			data, _, ok, err := requestClipboardTarget(conn, window, selection, target, property, deadline)
+			if err != nil {
+				return RichText{}, err
+			}
+			if ok {
+				if html := normalizeRichText(data); strings.TrimSpace(html) != "" {
+					return RichText{HTML: html}, nil
+				}
+			}
+		}
+		if target := selectRichTarget(offered, rtfAtoms); target != 0 {
+			data, _, ok, err := requestClipboardTarget(conn, window, selection, target, property, deadline)
+			if err != nil {
+				return RichText{}, err
+			}
+			if ok {
+				if rtf := normalizeRichText(data); strings.TrimSpace(rtf) != "" {
+					return RichText{RTF: rtf}, nil
+				}
+			}
+		}
+		return RichText{}, nil
+	}
+	var result RichText
+	var firstErr error
 	if target := selectRichTarget(offered, htmlAtoms); target != 0 {
 		data, _, ok, err := requestClipboardTarget(conn, window, selection, target, property, deadline)
-		if err != nil {
-			return RichText{}, err
-		}
-		if ok {
-			if html := normalizeRichText(data); strings.TrimSpace(html) != "" {
-				return RichText{HTML: html}, nil
-			}
+		switch {
+		case err != nil:
+			firstErr = err
+		case ok:
+			result.HTML = trimmedRichText(data)
 		}
 	}
 	if target := selectRichTarget(offered, rtfAtoms); target != 0 {
 		data, _, ok, err := requestClipboardTarget(conn, window, selection, target, property, deadline)
-		if err != nil {
-			return RichText{}, err
-		}
-		if ok {
-			if rtf := normalizeRichText(data); strings.TrimSpace(rtf) != "" {
-				return RichText{RTF: rtf}, nil
+		switch {
+		case err != nil:
+			if firstErr == nil {
+				firstErr = err
 			}
+		case ok:
+			result.RTF = trimmedRichText(data)
 		}
 	}
-	return RichText{}, nil
+	if result.HTML == "" && result.RTF == "" && firstErr != nil {
+		return RichText{}, firstErr
+	}
+	return result, nil
+}
+
+func trimmedRichText(data []byte) string {
+	text := normalizeRichText(data)
+	if strings.TrimSpace(text) == "" {
+		return ""
+	}
+	return text
 }
 
 func internAll(conn *xgb.Conn, names ...string) ([]xproto.Atom, error) {

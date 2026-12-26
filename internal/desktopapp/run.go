@@ -40,16 +40,18 @@ type panelHandles struct {
 }
 
 type runner struct {
-	model           desktopui.Model
-	theme           string
-	language        string
-	startHidden     bool
-	placer          *panelPlacer
-	hidePanel       func()
-	showPanel       func()
-	beforeShowPanel func()
-	beforeView      func(app *core.Scope)
-	onApp           func(app *core.Scope, navigate func(page string), togglePanel func())
+	model                desktopui.Model
+	theme                string
+	language             string
+	startHidden          bool
+	skipRun              bool
+	showSettingsOnLaunch bool
+	placer               *panelPlacer
+	hidePanel            func()
+	showPanel            func()
+	beforeShowPanel      func()
+	beforeView           func(app *core.Scope)
+	onApp                func(app *core.Scope, navigate func(page string), togglePanel func())
 	// onMainScope runs with the main window's scope before its view builds;
 	// Linux attaches the application menu to that window.
 	onMainScope func(scope *core.Scope)
@@ -88,6 +90,9 @@ func Run() error {
 	}
 	if current.closeFunc != nil {
 		defer current.closeFunc()
+	}
+	if current.skipRun {
+		return nil
 	}
 	showSettingsEnv := os.Getenv("ECOPASTE_SHOW_SETTINGS") == "1"
 	showPanelEnv := os.Getenv("ECOPASTE_SHOW_ON_LAUNCH") == "1"
@@ -330,6 +335,8 @@ func Run() error {
 			})
 		})
 		switch {
+		case current.showSettingsOnLaunch:
+			showSettings()
 		case showPanelEnv:
 			showPanel(false)
 		case showSettingsEnv:

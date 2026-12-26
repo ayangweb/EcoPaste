@@ -22,6 +22,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"content.confirmDelete":     false,
 		"content.autoPaste":         "singleClickCopy",
 		"content.updateOnReuse":     true,
+		"capture.keepAllFormats":    true,
 		"display.density":           "compact",
 		"history.maxCount":          "500",
 		"history.maxStorageMb":      "2048",
@@ -36,7 +37,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	if values.Retention != "7d" || values.SecretHandling != "show" ||
 		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
-		!values.UpdateOnReuse || values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
+		!values.UpdateOnReuse || !values.KeepAllFormats || values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
 	}
 	cfg := store.Snapshot().Clipboard
@@ -45,6 +46,9 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	}
 	if cfg.Window.Position != settings.PositionRemember {
 		t.Errorf("window position = %q", cfg.Window.Position)
+	}
+	if !cfg.Capture.KeepAllFormats {
+		t.Error("keepAllFormats was not stored")
 	}
 }
 
@@ -357,6 +361,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"content.updateOnReuse", true},
 		{"capture.maxTextMb", "8"},
 		{"capture.maxImageMb", "200"},
+		{"capture.keepAllFormats", true},
 		{"content.sort", "createdAtDesc"},
 		{"window.position", "center"},
 		{"window.clearFiltersOnOpen", true},
@@ -383,6 +388,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 	if snapshot.General.TrayIcon ||
 		snapshot.Clipboard.Capture.MaxTextMB != 8 ||
 		snapshot.Clipboard.Capture.MaxImageMB != 200 ||
+		!snapshot.Clipboard.Capture.KeepAllFormats ||
 		!snapshot.Clipboard.Content.AutoFavorite ||
 		!snapshot.Clipboard.Content.UpdateOnReuse ||
 		snapshot.Clipboard.Content.ShowOriginalPreview ||

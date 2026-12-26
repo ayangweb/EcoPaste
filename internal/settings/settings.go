@@ -9,8 +9,9 @@ type Settings struct {
 }
 
 type General struct {
-	AutoStart bool `json:"autoStart"`
-	TrayIcon  bool `json:"trayIcon"`
+	AutoStart  bool `json:"autoStart"`
+	RunAsAdmin bool `json:"runAsAdmin"`
+	TrayIcon   bool `json:"trayIcon"`
 }
 
 type Appearance struct {
@@ -45,8 +46,9 @@ type Clipboard struct {
 }
 
 type Capture struct {
-	MaxTextMB  uint32 `json:"maxTextMb"`  // 0 disables the limit.
-	MaxImageMB uint32 `json:"maxImageMb"` // 0 disables the limit.
+	MaxTextMB      uint32 `json:"maxTextMb"`  // 0 disables the limit.
+	MaxImageMB     uint32 `json:"maxImageMb"` // 0 disables the limit.
+	KeepAllFormats bool   `json:"keepAllFormats"`
 }
 
 type Content struct {

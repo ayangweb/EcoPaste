@@ -49,6 +49,10 @@ type windowsHistory struct {
 }
 
 func newPlatformRunner() (*runner, error) {
+	startupArgs := parseWindowsStartupArgs(windows.LaunchArguments())
+	if pid := startupArgs.waitPID(); pid != 0 {
+		windows.WaitForProcessExit(pid, windowsProcessWaitTimeout)
+	}
 	paths, err := storage.Default()
 	if err != nil {
 		return nil, err
@@ -69,6 +73,12 @@ func newPlatformRunner() (*runner, error) {
 	if err != nil {
 		closeLogger()
 		return nil, err
+	}
+	startup := newWindowsStartup(store, core.App().ID, nativeWindowsAdminBackend{})
+	exitAfterSetup, showSettings := startup.Prepare(context.Background(), startupArgs)
+	if exitAfterSetup {
+		closeLogger()
+		return &runner{skipRun: true}, nil
 	}
 	db, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
 	if err != nil {
@@ -133,7 +143,8 @@ func newPlatformRunner() (*runner, error) {
 			}
 			return apps
 		},
-		setAppMode: sourceApps.SetMode,
+		setAppMode:  sourceApps.SetMode,
+		adminStatus: startup.Status,
 		copyDiagnostics: func() error {
 			report := windowsDiagnostics(pathBox.Load(), store, db, time.Now())
 			if report == "" {
@@ -150,10 +161,11 @@ func newPlatformRunner() (*runner, error) {
 			Version:  core.App().Version,
 			AppIcon:  appIconPNG,
 		},
-		theme:           string(snapshot.Appearance.Theme),
-		language:        string(snapshot.Appearance.Language),
-		startHidden:     true,
-		beforeShowPanel: history.rememberPasteTarget,
+		theme:                string(snapshot.Appearance.Theme),
+		language:             string(snapshot.Appearance.Language),
+		startHidden:          true,
+		showSettingsOnLaunch: showSettings,
+		beforeShowPanel:      history.rememberPasteTarget,
 		placer: newPanelPlacer(windowState, func() string {
 			return string(store.Snapshot().Clipboard.Window.Position)
 		}),
@@ -180,8 +192,10 @@ func newPlatformRunner() (*runner, error) {
 		config.sounds = sounds
 		runtime.setSounds(sounds)
 		loginItem := autostart.New(app)
-		loginItem.SyncAsync(store)
-		config.onAutoStart = loginItem.ApplySetting
+		startup.Attach(app.Context(), loginItem, func() { app.Post(app.Quit) })
+		startup.SyncAsync(store)
+		config.onAutoStart = startup.ApplyAutoStart
+		config.onRunAsAdmin = startup.ApplyRunAsAdmin
 		config.openDataDir = func() error { return openFolder(app, pathBox.Load().Root) }
 		config.checkUpdates = func() { checkWindowsUpdates(app) }
 		config.openLogs = func() error {
@@ -249,7 +263,7 @@ func newPlatformRunner() (*runner, error) {
 			fileIcons: fileIcons, fileIconCache: fileIconCache,
 			sounds: sounds, windowState: windowState, logger: logger,
 			syncAutostart: func(ctx context.Context) error {
-				return loginItem.SyncStored(ctx, store)
+				return startup.SyncStored(ctx, store)
 			},
 			applyRuntime: func(next settings.Settings) {
 				config.onAppearance(string(next.Appearance.Theme), string(next.Appearance.Language))

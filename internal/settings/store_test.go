@@ -30,6 +30,9 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	if !got.Clipboard.Content.ConfirmDelete {
 		t.Error("delete confirmation default is off")
 	}
+	if got.General.RunAsAdmin {
+		t.Error("run as administrator default is off")
+	}
 	if got.Clipboard.Content.UpdateOnReuse {
 		t.Error("update on reuse default is on")
 	}
@@ -41,6 +44,9 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	}
 	if got.Clipboard.Capture.MaxTextMB != 0 || got.Clipboard.Capture.MaxImageMB != 0 {
 		t.Errorf("capture limits default = %+v, want unlimited", got.Clipboard.Capture)
+	}
+	if got.Clipboard.Capture.KeepAllFormats {
+		t.Error("keep all formats default is on")
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("settings file missing: %v", err)
@@ -148,6 +154,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 	}
 	for _, key := range []string{
 		`"autoStart"`,
+		`"runAsAdmin"`,
 		`"confirmDelete"`,
 		`"density"`,
 		`"clearFiltersOnOpen"`,
@@ -174,7 +181,7 @@ func TestUpdateDeepMergesObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	next, err := store.Update(map[string]any{
-		"general": map[string]any{"autoStart": true},
+		"general": map[string]any{"autoStart": true, "runAsAdmin": true},
 		"clipboard": map[string]any{
 			"display": map[string]any{"density": "compact"},
 			"sensitive": map[string]any{
@@ -185,7 +192,7 @@ func TestUpdateDeepMergesObjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !next.General.AutoStart || next.Clipboard.Display.Density != DensityCompact ||
+	if !next.General.AutoStart || !next.General.RunAsAdmin || next.Clipboard.Display.Density != DensityCompact ||
 		next.Clipboard.Sensitive.Handling != SecretHandlingShow {
 		t.Errorf("updated settings = %+v", next)
 	}
@@ -251,6 +258,49 @@ func TestUpdateAcceptsUnlimitedCaptureLimits(t *testing.T) {
 	got = store.Snapshot().Clipboard.Capture
 	if got.MaxTextMB != 0 || got.MaxImageMB != 0 {
 		t.Fatalf("unlimited capture limits = %+v", got)
+	}
+}
+
+func TestCaptureKeepAllFormatsPersistsAndDefaultsOff(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Update(map[string]any{
+		"clipboard": map[string]any{"capture": map[string]any{"keepAllFormats": true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !store.Snapshot().Clipboard.Capture.KeepAllFormats {
+		t.Fatal("keepAllFormats was not enabled")
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reopened.Snapshot().Clipboard.Capture.KeepAllFormats {
+		t.Fatal("keepAllFormats did not survive reload")
+	}
+	if _, err := reopened.Update(map[string]any{
+		"clipboard": map[string]any{"capture": map[string]any{"keepAllFormats": false}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if reopened.Snapshot().Clipboard.Capture.KeepAllFormats {
+		t.Fatal("keepAllFormats was not disabled")
+	}
+
+	missing := filepath.Join(t.TempDir(), FileName)
+	if err := os.WriteFile(missing, []byte(`{"clipboard":{"capture":{"maxTextMb":8}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := Open(missing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacy.Snapshot().Clipboard.Capture.KeepAllFormats {
+		t.Fatal("missing keepAllFormats did not default to false")
 	}
 }
 

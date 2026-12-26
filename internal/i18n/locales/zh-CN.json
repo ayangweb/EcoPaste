@@ -77,6 +77,11 @@
     "appIdentifier": "无法读取应用标识",
     "appMissing": "无法访问应用：%w",
     "appPackage": "所选文件不是有效的应用程序包",
+    "adminAutoStartNeedsAdmin": "需要先以管理员权限运行此应用，才能修改登录时启动。",
+    "adminElevationFailed": "无法以管理员权限重启此应用。用户账户控制可能已取消，或系统拒绝了请求。",
+    "adminStandardRestartFailed": "无法以标准权限重新启动此应用：%w",
+    "adminSyncRequiresAdmin": "管理员权限启动任务尚未就绪。请重新开启管理员权限启动，并在用户账户控制窗口中确认。",
+    "adminTaskSyncFailed": "无法更新管理员权限启动任务：%w",
     "autostartNotDisabled": "登录时启动仍处于开启状态。请在系统设置中检查此应用的登录项，然后重试。",
     "autostartNotEnabled": "登录时启动尚未开启。请将此应用移动到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
     "backup": {
@@ -459,8 +464,10 @@
       "section": "来源应用"
     },
     "capture": {
-      "limits": "大小限制",
-      "hint": "超过上限的文本或图片不会保存到历史记录。",
+      "title": "采集",
+      "hint": "控制保存的剪贴板格式和大小上限。",
+      "keepAllFormats": "保留多种格式",
+      "keepAllFormatsHint": "开启后，剪贴板同时包含多种格式时，会分别保存文件和文件夹、图片、HTML 内容、RTF 内容和纯文本，而不是只保存最具体的一种。",
       "maxText": "文本上限",
       "maxImage": "图片上限"
     },
@@ -562,10 +569,15 @@
     "permissions": {
       "accessibility": "辅助功能",
       "accessibilityDetail": "允许此应用模拟 Command-V，将内容粘贴到其他应用。",
+      "adminRestartBody": "此应用需要以管理员权限重启后，此设置才会生效。Windows 可能会弹出用户账户控制确认窗口。",
+      "adminRestartConfirm": "重启",
+      "adminRestartTitle": "需要重启",
       "authorize": "去授权",
       "fullDisk": "完全磁盘访问",
       "fullDiskDetail": "允许此应用读取受 macOS 保护的文件和文件夹。",
       "openSettingsA11y": "重置%s权限并打开系统设置",
+      "runAsAdmin": "管理员权限启动",
+      "runAsAdminDetail": "以管理员权限运行此应用。",
       "system": "系统权限"
     },
     "position": {
@@ -616,7 +628,7 @@
       "search": "搜索",
       "shortcutHelp": "快捷键帮助",
       "winV": "接管 Win+V",
-      "winVHelp": "按 Win+V 唤起 EcoPaste，替代 Windows 系统剪贴板历史面板。",
+      "winVHelp": "按 Win+V 唤起此应用，替代 Windows 系统剪贴板历史面板。",
       "window": "窗口快捷键"
     },
     "sort": {
