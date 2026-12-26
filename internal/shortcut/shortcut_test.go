@@ -110,10 +110,47 @@ func TestModifiersReduced(t *testing.T) {
 	}
 }
 
+func TestNumpadKeysStayDistinctFromMainRowKeys(t *testing.T) {
+	for code, want := range map[string]string{
+		"Numpad0":        "numpad0",
+		"Numpad9":        "numpad9",
+		"NumpadAdd":      "numpadadd",
+		"NumpadSubtract": "numpadsubtract",
+		"NumpadMultiply": "numpadmultiply",
+		"NumpadDivide":   "numpaddivide",
+		"NumpadDecimal":  "numpaddecimal",
+	} {
+		if got, ok := NumpadCodeKey(code); !ok || got != want {
+			t.Errorf("NumpadCodeKey(%q) = %q, %t, want %q", code, got, ok, want)
+		}
+	}
+	for _, code := range []string{"Digit0", "NumpadEnter", ""} {
+		if got, ok := NumpadCodeKey(code); ok || got != "" {
+			t.Errorf("NumpadCodeKey(%q) = %q, %t, want not a numpad key", code, got, ok)
+		}
+	}
+	if !UsesNumpadKey("Control+Alt+Numpad0") || !UsesNumpadKey("Alt+NumpadAdd") {
+		t.Fatal("numpad shortcuts were not recognized")
+	}
+	if UsesNumpadKey("Control+Alt+0") || UsesNumpadKey("Alt+C") || UsesNumpadKey("") {
+		t.Fatal("main-row or empty shortcut was treated as a numpad shortcut")
+	}
+	if Same("Alt+Numpad0", "Alt+0") {
+		t.Fatal("numpad digit must not collide with the main-row digit")
+	}
+	var recording Recording
+	recording.UpdateModifiers([]string{"alt"})
+	recording.Press("numpadadd")
+	if got := recording.Complete(); got != "Alt+NumpadAdd" {
+		t.Fatalf("recorded numpad shortcut = %q, want Alt+NumpadAdd", got)
+	}
+}
+
 func TestKeyVocabulary(t *testing.T) {
 	for _, key := range []string{"a", "0", "space", "tab", "enter", "backspace", "delete", "esc",
 		"home", "end", "pageup", "pagedown", "arrowup", "arrowdown", "arrowleft", "arrowright",
-		"f1", "f12", "f20"} {
+		"f1", "f12", "f20", "numpad0", "numpad9", "numpadadd", "numpadsubtract",
+		"numpadmultiply", "numpaddivide", "numpaddecimal"} {
 		if !IsSupportedKey(key) {
 			t.Errorf("%q should be supported", key)
 		}
@@ -166,6 +203,19 @@ func TestCanonicalAndValidationErrors(t *testing.T) {
 	}
 	if got, err := Canonical("Space", ScopeWindow); err != nil || got != "Space" {
 		t.Fatalf("window standalone Canonical = %q, %v", got, err)
+	}
+	for input, want := range map[string]string{
+		"alt+numpad0":           "Alt+Numpad0",
+		"control+shift+numpad9": "Control+Shift+Numpad9",
+		"control+alt+numpadadd": "Control+Alt+NumpadAdd",
+		"alt+numpadsubtract":    "Alt+NumpadSubtract",
+		"alt+numpadmultiply":    "Alt+NumpadMultiply",
+		"alt+numpaddivide":      "Alt+NumpadDivide",
+		"alt+numpaddecimal":     "Alt+NumpadDecimal",
+	} {
+		if got, err := Canonical(input, ScopeGlobal); err != nil || got != want {
+			t.Fatalf("Canonical(%q) = %q, %v, want %q", input, got, err, want)
+		}
 	}
 	cases := []struct {
 		value string

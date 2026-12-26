@@ -41,6 +41,7 @@ type shell struct {
 	hotkeyOwner           *core.Scope
 	hotkeyPlatform        any
 	hotkeyPlatformRelease func()
+	registerNumpadHotKey  func(key string, onPress func()) (shellHotKeyHandle, bool)
 	hotkeysSuspended      bool
 }
 
@@ -51,6 +52,7 @@ func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string)
 		navigate:    navigate,
 		togglePanel: togglePanel,
 	}
+	s.registerNumpadHotKey = newNumpadHotKeyRegistrar(s)
 	s.setTray(cfg.General.TrayIcon)
 	s.registerHotKeys(cfg.Shortcuts, "", false, nil)
 	return s
@@ -251,6 +253,10 @@ type shellHotKeyHandle interface {
 	State() desktop.HotKeyState
 }
 
+type shellHotKeyReleaser interface {
+	Release()
+}
+
 func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
 	var result error
 	pending := false
@@ -336,6 +342,23 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		add := func(id, key string) {
 			if key == "" {
 				return
+			}
+			if s.registerNumpadHotKey != nil {
+				guarded := func() {
+					owner.Post(func() {
+						if s.hotkeyOwner != owner || s.hotkeysSuspended {
+							return
+						}
+						actions[id]()
+					})
+				}
+				if handle, ok := s.registerNumpadHotKey(key, guarded); ok {
+					if releaser, ok := handle.(shellHotKeyReleaser); ok {
+						owner.Cleanup(releaser.Release)
+					}
+					registered = append(registered, shellHotKey{id: id, key: key, handle: handle})
+					return
+				}
 			}
 			handle := desktop.RegisterHotKey(owner, shortcut.NSGoKey(key), actions[id])
 			registered = append(registered, shellHotKey{id: id, key: key, handle: handle})

@@ -466,3 +466,65 @@ func TestSettingsShortcutRecorderAcceptsStandaloneWindowKey(t *testing.T) {
 	}
 	waitSuspend(t, settingsModel, false)
 }
+
+func TestSettingsShortcutRecorderKeepsNumpadKeysDistinct(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clipboard")
+	waitSuspend(t, settingsModel, true)
+	app.KeyDown("ctrl")
+	app.KeyDown("alt")
+	app.KeyCodeDown("Numpad0")
+	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+Numpad0" {
+		t.Fatalf("numpad digit recording = %+v, want Control+Alt+Numpad0", call)
+	}
+	waitSuspend(t, settingsModel, false)
+	app.KeyCodeUp("Numpad0")
+	app.KeyUp("alt")
+	app.KeyUp("ctrl")
+	app.WaitFor("id:settings-shortcut-clipboard >> text:Ctrl+Alt+Num0", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clipboard")
+	waitSuspend(t, settingsModel, true)
+	app.KeyDown("ctrl")
+	app.KeyDown("alt")
+	app.KeyDown("0")
+	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+0" {
+		t.Fatalf("main-row digit recording = %+v, want Control+Alt+0", call)
+	}
+	waitSuspend(t, settingsModel, false)
+	app.KeyUp("0")
+	app.KeyUp("alt")
+	app.KeyUp("ctrl")
+	app.WaitFor("id:settings-shortcut-clipboard >> text:Ctrl+Alt+0", 2*time.Second)
+
+	app.Press("id:settings-shortcut-clipboard")
+	waitSuspend(t, settingsModel, true)
+	app.KeyDown("alt")
+	app.KeyCodeDown("NumpadAdd")
+	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Alt+NumpadAdd" {
+		t.Fatalf("numpad operator recording = %+v, want Alt+NumpadAdd", call)
+	}
+	waitSuspend(t, settingsModel, false)
+	app.KeyCodeUp("NumpadAdd")
+	app.KeyUp("alt")
+	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+Num+", 2*time.Second)
+
+	// Window shortcuts keep matching NSGo's logical key names, where keypad
+	// digits are already indistinguishable from main-row digits.
+	app.Press("id:settings-shortcut-window-note")
+	waitSuspend(t, settingsModel, true)
+	app.KeyDown("ctrl")
+	app.KeyDown("shift")
+	app.KeyCodeDown("Numpad0")
+	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.window.note" || call.value != "Control+Shift+0" {
+		t.Fatalf("window numpad recording = %+v, want Control+Shift+0", call)
+	}
+	waitSuspend(t, settingsModel, false)
+	app.KeyCodeUp("Numpad0")
+	app.KeyUp("shift")
+	app.KeyUp("ctrl")
+	app.WaitFor("id:settings-shortcut-window-note >> text:Ctrl+Shift+0", 2*time.Second)
+}
