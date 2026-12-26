@@ -156,9 +156,9 @@ internal/native/<platform>/  # 平台原生桥接（macos / windows / linux）�
 ### 2.6 设置页布局与帮助信息
 
 - macOS、Windows 与 Linux 三个平台的设置页在页签划分、设置项分组归属、分组顺序、行顺序、控件位置与信息层级上必须尽可能保持一致，以 macOS 当前设置页实现（`internal/native/macos/settings_*.go`）为参考基准。不得随意调整或重新排列已有分组顺序；确需平台差异时，必须在 `docs/platforms/<platform>.md` 写明原因并保持相同的信息层级，不得把平台差异扩展到其他平台。
-- 设置项或分组的说明性文字（功能描述、补充说明、状态与就绪情况等）统一通过标题旁或分组标题旁的问号帮助按钮展示：macOS 使用既有 `addInfoAfterText` / `addSectionCardInfo`（`NSPopover`），Windows/Linux 共享设置页使用 `internal/desktopui/settings_info.go` 的 `settingsInfoButton`、`settingsSection`、`settingsInfoRow`（`ui.HoverCard`）。禁止把说明文字直接铺在设置页面上，不新增 `ui.FormRow.Detail`、分组 `Footer`、行 `Below` 等内联说明承载方式。
-- 设置行只保留标题（必要时标题旁带问号按钮）与右侧控件，保持与 macOS 一致的标题优先、无装饰性前导图标布局；运行权限、任务就绪情况、路径等补充信息作为问号帮助卡中的次级说明（`settingsHelp.detail`）展示，不要另起状态段落铺在页面上。
-- 新增或修改设置项时必须同时核对 macOS 参考实现与共享 `internal/desktopui` 布局：复用 `settingsSection`、`settingsInfoRow` 等共享封装，补齐中英文文案，并更新 headless 测试，至少断言说明默认不出现在页面上、悬停或聚焦问号按钮后可见。仅让控件可用或只更新业务测试不视为完成。
+- 设置项或分组的说明性文字统一通过标题旁或分组标题旁的问号帮助按钮展示：macOS 使用既有 `addInfoAfterText` / `addSectionCardInfo`（`NSPopover`），Windows/Linux 共享设置页使用 `internal/desktopui/settings_info.go` 的 `settingsInfoButton`、`settingsSection`、`settingsInfoRow`（`ui.HoverCard`）。禁止把说明文字直接铺在设置页面上，不新增 `ui.FormRow.Detail`、分组 `Footer`、行 `Below` 等内联说明承载方式。
+- 设置行只保留标题（必要时标题旁带问号按钮）与右侧控件，保持与 macOS 一致的标题优先、无装饰性前导图标布局。帮助卡文案只说明该设置项或分组是做什么的，用简洁的一句话讲清作用，不堆砌实现细节或修饰语；运行权限、任务就绪情况等冗余状态不要写进帮助卡，也不要另起状态段落铺在页面上。数据目录当前路径等需要用户核对的事实信息仍可作为 `settingsHelp.detail` 次级说明展示，但不得借此把帮助卡变成状态面板。
+- 新增或修改设置项时必须同时核对 macOS 参考实现与共享 `internal/desktopui` 布局：复用 `settingsSection`、`settingsInfoRow` 等共享封装，补齐中英文文案，并更新 headless 测试，至少断言说明默认不出现在页面上、悬停或聚焦问号按钮后可见；仅提供用途说明的帮助卡还应断言卡内只包含该说明，不附带多余状态行。仅让控件可用或只更新业务测试不视为完成。
 - 新增或修改功能前，必须先核对本节、§2.5 与 `docs/platforms/<platform>.md` 中的平台设计规范和文案规范；完成后主动复核布局顺序、问号帮助、应用名称指代与多语言一致性，发现规范未落实时同步修正代码、测试与文档。
 
 ## 3. 平台规则与原生优先

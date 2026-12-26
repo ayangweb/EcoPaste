@@ -81,45 +81,14 @@ func generalSettings(cx *core.Scope, state *settingsState, values presentation.S
 func runAsAdminRow(cx *core.Scope, state *settingsState, values presentation.SettingsValues, output ui.Colors, disabled func() bool) core.Node {
 	busy := func() bool { return disabled() || state.adminBusy.Get() }
 	return settingsInfoRow(cx, output, i18n.T(i18n.SettingsRunAsAdmin), settingsHelp{
-		key:    i18n.SettingsRunAsAdminDetail,
-		detail: func() string { return adminStatusDetail(state.values.Get()) },
-		id:     "settings-info-run-as-admin",
+		key: i18n.SettingsRunAsAdminDetail,
+		id:  "settings-info-run-as-admin",
 	}, ui.Switch{
 		Checked:  func() bool { return values.RunAsAdmin },
 		Disabled: busy,
 		OnChange: func(enabled bool) { state.requestRunAsAdmin(enabled) },
 		TestID:   "settings-general-runAsAdmin",
 	})
-}
-
-func adminStatusLines(values presentation.SettingsValues) (running, task string) {
-	running = i18n.T(i18n.SettingsAdminStatusStandard)
-	if values.RunningAsAdmin {
-		running = i18n.T(i18n.SettingsAdminStatusElevated)
-	}
-	if !values.RunAsAdmin {
-		return running, ""
-	}
-	switch {
-	case values.AdminTaskReady && values.AutoStart:
-		return running, i18n.T(i18n.SettingsAdminStatusReadyLogin)
-	case values.AdminTaskReady:
-		return running, i18n.T(i18n.SettingsAdminStatusReady)
-	case values.AutoStart:
-		return running, i18n.T(i18n.SettingsAdminStatusNotReadyLogin)
-	default:
-		return running, i18n.T(i18n.SettingsAdminStatusNotReady)
-	}
-}
-
-// adminStatusDetail stacks the running mode and task readiness in the title's
-// help card instead of adding status paragraphs below the settings row.
-func adminStatusDetail(values presentation.SettingsValues) string {
-	running, task := adminStatusLines(values)
-	if task == "" {
-		return running
-	}
-	return running + "\n" + task
 }
 
 func appearanceSettings(cx *core.Scope, values presentation.SettingsValues, output ui.Colors, disabled func() bool, apply applyFunc) []core.Node {

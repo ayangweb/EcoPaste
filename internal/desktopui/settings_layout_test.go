@@ -157,7 +157,7 @@ func TestGeneralSettingsFollowsMacOSSectionOrder(t *testing.T) {
 		t.Fatalf("general row order y = autoStart %v, trayIcon %v, runAsAdmin %v; want startup → tray → permissions",
 			autoStartY, trayIconY, runAsAdminY)
 	}
-	for _, key := range []i18n.Key{i18n.SettingsRunAsAdminDetail, i18n.SettingsAdminStatusStandard} {
+	for _, key := range []i18n.Key{i18n.SettingsRunAsAdminDetail} {
 		if app.Exists("text:" + i18n.T(key)) {
 			t.Fatalf("%s should stay hidden behind the ? button instead of being stacked on the page", i18n.T(key))
 		}

@@ -61,7 +61,7 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			hint   i18n.Key
 			detail string
 		}{
-			{"settings-info-run-as-admin", i18n.SettingsRunAsAdminDetail, i18n.T(i18n.SettingsAdminStatusStandard)},
+			{"settings-info-run-as-admin", i18n.SettingsRunAsAdminDetail, ""},
 		}},
 		{"appearance", []struct {
 			id     string
