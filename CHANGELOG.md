@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+
+### 🐛 Bug Fixes
+
+* Fix EcoPaste quitting when the Settings window is opened on macOS 13, restoring the card background fill on systems without the newer system fill color API
+
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
 ### ✨ Features
