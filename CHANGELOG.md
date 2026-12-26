@@ -4,6 +4,8 @@
 
 ### ✨ Features
 
+* Add a Run as Administrator option on Windows that restarts the app elevated, keeps login startup working without a UAC prompt through a per-user scheduled task, and restores standard permissions when turned off
+
 * Add a Keep Multiple Formats setting to the Clipboard settings page: when enabled, files, images, HTML, RTF and plain text copied together are saved as separate history items; it is off by default
 
 ### 🐛 Bug Fixes

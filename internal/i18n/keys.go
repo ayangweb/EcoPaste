@@ -311,6 +311,11 @@ const (
 	SettingsSecretShow       = Key("settings.history.secretShow")
 
 	SettingsPermissionsSystem      = Key("settings.permissions.system")
+	SettingsRunAsAdmin             = Key("settings.permissions.runAsAdmin")
+	SettingsRunAsAdminDetail       = Key("settings.permissions.runAsAdminDetail")
+	SettingsAdminRestartTitle      = Key("settings.permissions.adminRestartTitle")
+	SettingsAdminRestartBody       = Key("settings.permissions.adminRestartBody")
+	SettingsAdminRestartConfirm    = Key("settings.permissions.adminRestartConfirm")
 	SettingsAccessibility          = Key("settings.permissions.accessibility")
 	SettingsAccessibilityDetail    = Key("settings.permissions.accessibilityDetail")
 	SettingsFullDisk               = Key("settings.permissions.fullDisk")
@@ -533,8 +538,13 @@ const (
 	ShortcutRestore         = Key("error.shortcutRestore")
 	ShortcutRestoreRegister = Key("error.shortcutRestoreRegister")
 
-	AutostartEnableFailed = Key("error.autostartNotEnabled")
-	AutostartNotDisabled  = Key("error.autostartNotDisabled")
+	AutostartEnableFailed      = Key("error.autostartNotEnabled")
+	AutostartNotDisabled       = Key("error.autostartNotDisabled")
+	AdminElevationFailed       = Key("error.adminElevationFailed")
+	AdminTaskSyncFailed        = Key("error.adminTaskSyncFailed")
+	AdminAutoStartNeedsAdmin   = Key("error.adminAutoStartNeedsAdmin")
+	AdminStandardRestartFailed = Key("error.adminStandardRestartFailed")
+	AdminSyncRequiresAdmin     = Key("error.adminSyncRequiresAdmin")
 
 	BackupMissingDatabase      = Key("error.backup.missingDatabase")
 	BackupUnknownMode          = Key("error.backup.unknownMode")

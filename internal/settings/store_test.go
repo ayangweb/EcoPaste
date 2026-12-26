@@ -27,6 +27,9 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	if !got.Clipboard.Content.ConfirmDelete {
 		t.Error("delete confirmation default is off")
 	}
+	if got.General.RunAsAdmin {
+		t.Error("run as administrator default is off")
+	}
 	if got.Clipboard.Content.UpdateOnReuse {
 		t.Error("update on reuse default is on")
 	}
@@ -145,6 +148,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 	}
 	for _, key := range []string{
 		`"autoStart"`,
+		`"runAsAdmin"`,
 		`"confirmDelete"`,
 		`"density"`,
 		`"clearFiltersOnOpen"`,
@@ -170,7 +174,7 @@ func TestUpdateDeepMergesObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	next, err := store.Update(map[string]any{
-		"general": map[string]any{"autoStart": true},
+		"general": map[string]any{"autoStart": true, "runAsAdmin": true},
 		"clipboard": map[string]any{
 			"display": map[string]any{"density": "compact"},
 			"sensitive": map[string]any{
@@ -181,7 +185,7 @@ func TestUpdateDeepMergesObjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !next.General.AutoStart || next.Clipboard.Display.Density != DensityCompact ||
+	if !next.General.AutoStart || !next.General.RunAsAdmin || next.Clipboard.Display.Density != DensityCompact ||
 		next.Clipboard.Sensitive.Handling != SecretHandlingShow {
 		t.Errorf("updated settings = %+v", next)
 	}

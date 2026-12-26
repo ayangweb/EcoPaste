@@ -101,7 +101,10 @@ func TestSettingsPagesFollowMacOSLayout(t *testing.T) {
 	} {
 		app.WaitFor("text:"+i18n.T(key)+" >> nth=0", 2*time.Second)
 	}
-	app.WaitFor("text:"+i18n.T(i18n.SettingsKeepAllFormatsHint), 2*time.Second)
+	if app.Exists("text:" + i18n.T(i18n.SettingsKeepAllFormatsHint)) {
+		t.Fatal("keep all formats hint is still stacked on the page instead of hidden behind the ? button")
+	}
+	revealSettingsInfo(t, app, "settings-info-keep-all-formats", i18n.T(i18n.SettingsKeepAllFormatsHint))
 	if app.Exists("text:" + i18n.T(i18n.SettingsSecretHandling)) {
 		t.Fatal("clipboard tab still shows a data setting")
 	}
@@ -113,7 +116,10 @@ func TestSettingsPagesFollowMacOSLayout(t *testing.T) {
 	} {
 		app.WaitFor("text:"+i18n.T(key)+" >> nth=0", 2*time.Second)
 	}
-	app.WaitFor("text:"+i18n.T(i18n.SettingsUpdateOnReuseHint), 2*time.Second)
+	if app.Exists("text:" + i18n.T(i18n.SettingsUpdateOnReuseHint)) {
+		t.Fatal("update on reuse hint is still stacked on the page instead of hidden behind the ? button")
+	}
+	revealSettingsInfo(t, app, "settings-info-update-on-reuse", i18n.T(i18n.SettingsUpdateOnReuseHint))
 
 	app.Press("id:settings-tab-data")
 	for _, key := range []i18n.Key{i18n.SettingsSecretHandling, i18n.SettingsDeleteConfirm} {
@@ -123,6 +129,52 @@ func TestSettingsPagesFollowMacOSLayout(t *testing.T) {
 	if app.Exists("text:" + i18n.T(i18n.SettingsSort)) {
 		t.Fatal("data tab still shows a clipboard setting")
 	}
+}
+
+// TestGeneralSettingsFollowsMacOSSectionOrder keeps the Windows/Linux general
+// page in the macOS section order (Startup → System Tray → System Permissions)
+// and verifies permissions never move ahead of the tray section.
+func TestGeneralSettingsFollowsMacOSSectionOrder(t *testing.T) {
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{
+		Theme: "auto", Language: "en-US", Sort: "updatedAtDesc",
+		AdminLaunchSupported: true,
+	}}
+	model := Model{Settings: settingsModel, Version: "2.0.0"}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+
+	startup := app.WaitFor("text:"+i18n.T(i18n.SettingsStartup), 2*time.Second)
+	tray := app.WaitFor("text:"+i18n.T(i18n.SettingsTrayGroup), 2*time.Second)
+	permissions := app.WaitFor("text:"+i18n.T(i18n.SettingsPermissionsSystem), 2*time.Second)
+	startupY, trayY, permissionsY := absoluteOriginY(startup), absoluteOriginY(tray), absoluteOriginY(permissions)
+	if !(startupY < trayY && trayY < permissionsY) {
+		t.Fatalf("general section order y = startup %v, tray %v, permissions %v; want startup → tray → permissions",
+			startupY, trayY, permissionsY)
+	}
+
+	autoStart := app.WaitFor("text:"+i18n.T(i18n.SettingsAutoStart), 2*time.Second)
+	trayIcon := app.WaitFor("text:"+i18n.T(i18n.ShellShowTrayIcon), 2*time.Second)
+	runAsAdmin := app.WaitFor("text:"+i18n.T(i18n.SettingsRunAsAdmin), 2*time.Second)
+	autoStartY, trayIconY, runAsAdminY := absoluteOriginY(autoStart), absoluteOriginY(trayIcon), absoluteOriginY(runAsAdmin)
+	if !(autoStartY < trayIconY && trayIconY < runAsAdminY) {
+		t.Fatalf("general row order y = autoStart %v, trayIcon %v, runAsAdmin %v; want startup → tray → permissions",
+			autoStartY, trayIconY, runAsAdminY)
+	}
+	for _, key := range []i18n.Key{i18n.SettingsRunAsAdminDetail} {
+		if app.Exists("text:" + i18n.T(key)) {
+			t.Fatalf("%s should stay hidden behind the ? button instead of being stacked on the page", i18n.T(key))
+		}
+	}
+}
+
+// absoluteOriginY walks the relative layout frames up to the window.
+func absoluteOriginY(node *nsgotest.View) float64 {
+	var y float64
+	for view := node; view != nil; view = view.Parent {
+		y += float64(view.Frame.Origin.Y)
+	}
+	return y
 }
 
 func TestClipboardSelectAppliesCaptureAndHistoryLimits(t *testing.T) {

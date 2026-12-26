@@ -166,6 +166,45 @@ func TestDesktopSettingsAutostartGoesThroughNativeServiceBeforePersisting(t *tes
 	}
 }
 
+func TestDesktopSettingsRunAsAdminUsesNativeServiceAndReportsStatus(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := &desktopSettings{store: store}
+	if values := config.Load(); values.AdminLaunchSupported || values.RunAsAdmin || values.RunningAsAdmin || values.AdminTaskReady {
+		t.Fatalf("runAsAdmin without native status = %+v, want supported=false and all false", values)
+	}
+	config.adminStatus = func() (bool, bool) { return true, true }
+	values := config.Load()
+	if !values.AdminLaunchSupported || !values.RunningAsAdmin || !values.AdminTaskReady || values.RunAsAdmin {
+		t.Fatalf("supported admin values = %+v", values)
+	}
+	var applied []bool
+	config.onRunAsAdmin = func(enabled bool, persist func() error) error {
+		applied = append(applied, enabled)
+		if !enabled {
+			return errAutostartUnavailable
+		}
+		return persist()
+	}
+	if err := config.Apply("general.runAsAdmin", true); err != nil {
+		t.Fatal(err)
+	}
+	if !store.Snapshot().General.RunAsAdmin || !config.Load().RunAsAdmin {
+		t.Fatal("runAsAdmin was not persisted through the native service")
+	}
+	if err := config.Apply("general.runAsAdmin", false); err == nil {
+		t.Fatal("native admin failure was ignored")
+	}
+	if !store.Snapshot().General.RunAsAdmin {
+		t.Fatal("runAsAdmin was persisted after the native service failed")
+	}
+	if len(applied) != 2 || !applied[0] || applied[1] {
+		t.Fatalf("runAsAdmin requests = %v, want [true false]", applied)
+	}
+}
+
 func TestDesktopSettingsAppliesCaptureAndHistoryLimits(t *testing.T) {
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {

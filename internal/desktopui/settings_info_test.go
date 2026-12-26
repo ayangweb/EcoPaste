@@ -35,6 +35,7 @@ func infoTestSettings() *fakeSettings {
 	return &fakeSettings{values: presentation.SettingsValues{
 		Theme: "auto", Language: "en-US", Sort: "updatedAtDesc", Retention: "forever",
 		DataDir: `C:\Old\EcoPasteData\dev`, CanRestoreDataDir: true,
+		AdminLaunchSupported: true, AutoStart: true,
 		CopySound: presentation.SoundSettings{Enabled: true, Effect: "tap"},
 		Apps: []presentation.SettingsApp{
 			{ID: `C:\Apps\Notepad.exe`, Name: "Notepad", Mode: sourceapp.ModeAllowed},
@@ -55,6 +56,13 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			detail string
 		}
 	}{
+		{"general", []struct {
+			id     string
+			hint   i18n.Key
+			detail string
+		}{
+			{"settings-info-run-as-admin", i18n.SettingsRunAsAdminDetail, ""},
+		}},
 		{"appearance", []struct {
 			id     string
 			hint   i18n.Key
@@ -76,6 +84,7 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			detail string
 		}{
 			{"settings-info-capture", i18n.SettingsCaptureHint, ""},
+			{"settings-info-keep-all-formats", i18n.SettingsKeepAllFormatsHint, ""},
 			{"settings-info-apps", i18n.SettingsAppsIntroWindows, ""},
 		}},
 		{"interaction", []struct {
@@ -85,6 +94,7 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 		}{
 			{"settings-info-window", i18n.SettingsWindowHint, ""},
 			{"settings-info-interaction", i18n.SettingsInteractionIntroWindows, ""},
+			{"settings-info-update-on-reuse", i18n.SettingsUpdateOnReuseHint, ""},
 			{"settings-info-sounds", i18n.SettingsSoundsHint, ""},
 		}},
 		{"data", []struct {
