@@ -144,6 +144,23 @@ func TestBackupImportNoticeWarnsWhenAutostartFails(t *testing.T) {
 		overwritten.message != i18n.Tf(i18n.BackupOverwrittenBody, int64(4)) {
 		t.Fatalf("overwrite notice = %+v", overwritten)
 	}
+	both := backupImportNotice(presentation.BackupImportResult{
+		Action: presentation.BackupImportMerge, Items: 2, Skipped: 1, Resources: 3,
+		AutostartError: "denied", ShortcutError: "hook denied",
+	})
+	wantBoth := i18n.Tf(i18n.BackupMergeSummary, int64(2), int64(1), int64(3)) +
+		"\n" + i18n.T(i18n.BackupShortcutFailed) + "hook denied" +
+		"\n" + i18n.T(i18n.BackupAutostartFailed) + "denied"
+	if both.kind != backupNoticeWarning || both.message != wantBoth {
+		t.Fatalf("combined failure notice = %+v, want message %q", both, wantBoth)
+	}
+	overwriteShortcut := backupImportNotice(presentation.BackupImportResult{
+		Action: presentation.BackupImportOverwrite, Items: 4, ShortcutError: "hook denied",
+	})
+	wantOverwriteShortcut := i18n.Tf(i18n.BackupOverwrittenBody, int64(4)) + "\n" + i18n.T(i18n.BackupShortcutFailed) + "hook denied"
+	if overwriteShortcut.kind != backupNoticeWarning || overwriteShortcut.message != wantOverwriteShortcut {
+		t.Fatalf("overwrite shortcut failure notice = %+v, want message %q", overwriteShortcut, wantOverwriteShortcut)
+	}
 }
 
 func TestSettingsBackupMatchesMacOSFlow(t *testing.T) {

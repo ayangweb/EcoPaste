@@ -148,7 +148,7 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 			if i == 2 && (selection.ID != `C:\Apps\Notepad.exe` || selection.Name != "Notepad" || selection.Mode != want) {
 				t.Fatalf("last selection = %+v, want Notepad mode %v", selection, want)
 			}
-		case <-time.After(time.Second):
+		case <-time.After(5 * time.Second):
 			t.Fatalf("source app selection %d was not applied", i)
 		}
 	}

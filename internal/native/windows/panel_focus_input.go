@@ -226,6 +226,9 @@ func keyboardHookProc(nCode, wParam, lParam uintptr) uintptr {
 	if !down && !up {
 		return nextHook(nCode, wParam, lParam)
 	}
+	if keyboard.vkCode == vkV && keyboard.flags&llkhfInjected == 0 && trackPanelV(down, p.mods) {
+		return nextHook(nCode, wParam, lParam)
+	}
 	extended := keyboard.flags&llkhfExtended != 0
 	if p.updateModifiers(keyboard.vkCode, down) {
 		if p.engaged.Load() && !p.realActive.Load() {
@@ -531,12 +534,12 @@ func (p *PanelFocus) activateForText(keyboard *kbdLLHookStruct) bool {
 		if p.ended.Load() || !p.realActive.Load() {
 			return
 		}
-		sendTextReplay(vk, scan, extended)
+		sendKeyPair(vk, scan, extended)
 	})
 	return true
 }
 
-func sendTextReplay(vk, scan uint32, extended bool) {
+func sendKeyPair(vk, scan uint32, extended bool) bool {
 	var inputs [2]panelInput
 	flags := uint32(0)
 	if extended {
@@ -552,7 +555,13 @@ func sendTextReplay(vk, scan uint32, extended bool) {
 			key.flags |= 0x0002 // KEYEVENTF_KEYUP
 		}
 	}
-	sendInputPanel.Call(uintptr(len(inputs)), uintptr(unsafe.Pointer(&inputs[0])), unsafe.Sizeof(inputs[0]))
+	count, _, _ := sendInputPanel.Call(uintptr(len(inputs)), uintptr(unsafe.Pointer(&inputs[0])), unsafe.Sizeof(inputs[0]))
+	if count == 1 {
+		// Only the down event made it into the input stream.
+		count, _, _ = sendInputPanel.Call(1, uintptr(unsafe.Pointer(&inputs[1])), unsafe.Sizeof(inputs[1]))
+		return count == 1
+	}
+	return count == 2
 }
 
 func (p *PanelFocus) pointInsidePanel(x, y int32) bool {

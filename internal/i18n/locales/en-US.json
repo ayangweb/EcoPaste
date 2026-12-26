@@ -223,6 +223,7 @@
     "shortcutSave": "Couldn’t save the shortcut: %w",
     "shortcutUnsupportedKey": "Unsupported shortcut key %q",
     "shortcutUnsupportedModifier": "Unsupported modifier key %q",
+    "shortcutWinV": "Couldn’t change the Win+V override",
     "soundDecode": "Choose a valid audio file up to 3 seconds long.",
     "soundFile": "The file is unreadable or its format is unsupported. Choose another audio file.",
     "soundMissing": "The custom sound is unavailable. Import it again or choose a built-in sound.",
@@ -626,6 +627,8 @@
       "ruleWindows": "Include Ctrl, Alt, or Win in the shortcut. F1–F12 can be used alone.",
       "search": "Search",
       "shortcutHelp": "Keyboard Shortcuts",
+      "winV": "Override Win+V",
+      "winVHelp": "Press Win+V to open EcoPaste instead of Windows clipboard history.",
       "window": "Window Shortcuts"
     },
     "sort": {

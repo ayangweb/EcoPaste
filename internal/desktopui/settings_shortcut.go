@@ -99,6 +99,16 @@ func shortcutSettings(cx *core.Scope, state *settingsState, values presentation.
 			globalRows = append(globalRows, row)
 		}
 	}
+	if values.WinVAvailable {
+		globalRows = append(globalRows, settingsInfoRow(cx, output, i18n.T(i18n.SettingsWinV),
+			settingsHelp{key: i18n.SettingsWinVHelp, id: "settings-info-shortcut-win-v"},
+			ui.Switch{
+				Checked:  func() bool { return values.WinV },
+				Disabled: disabled,
+				OnChange: func(on bool) { state.apply(presentation.WinVPath, on) },
+				TestID:   "settings-shortcut-win-v",
+			}))
+	}
 	return []core.Node{
 		settingsSection(cx, output, i18n.T(i18n.SettingsShortcutsGlobal), &settingsHelp{
 			key: i18n.SettingsShortcutRuleWindows,

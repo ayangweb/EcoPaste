@@ -371,6 +371,8 @@ const (
 	SettingsShortcutClose             = Key("settings.shortcuts.close")
 	SettingsShortcutRule              = Key("settings.shortcuts.rule")
 	SettingsShortcutRuleWindows       = Key("settings.shortcuts.ruleWindows")
+	SettingsWinV                      = Key("settings.shortcuts.winV")
+	SettingsWinVHelp                  = Key("settings.shortcuts.winVHelp")
 	SettingsShortcutRuleWindow        = Key("settings.shortcuts.ruleWindow")
 	SettingsShortcutRuleWindowWindows = Key("settings.shortcuts.ruleWindowWindows")
 	SettingsShortcutFieldA11y         = Key("settings.shortcuts.fieldA11y")
@@ -537,6 +539,7 @@ const (
 	ShortcutSave            = Key("error.shortcutSave")
 	ShortcutRestore         = Key("error.shortcutRestore")
 	ShortcutRestoreRegister = Key("error.shortcutRestoreRegister")
+	ShortcutWinV            = Key("error.shortcutWinV")
 
 	AutostartEnableFailed      = Key("error.autostartNotEnabled")
 	AutostartNotDisabled       = Key("error.autostartNotDisabled")

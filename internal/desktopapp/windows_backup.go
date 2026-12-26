@@ -18,23 +18,24 @@ import (
 // windowsBackup connects the shared backup service to the Windows data root,
 // clipboard runtime and settings callbacks.
 type windowsBackup struct {
-	app           *core.Scope
-	paths         *storage.Paths
-	pathBox       *windowsPathBox
-	store         *settings.Store
-	db            *database.DB
-	runtime       *windowsClipboardRuntime
-	policy        *sourceapp.Policy
-	images        *storage.ImageStore
-	appIcons      *storage.AppIconStore
-	iconCache     *windowsAppIconCache
-	fileIcons     *storage.FileIconStore
-	fileIconCache *windowsFileIconCache
-	sounds        *desktopSounds
-	windowState   *storage.WindowState
-	logger        *logging.Logger
-	syncAutostart func(context.Context) error
-	applyRuntime  func(settings.Settings)
+	app            *core.Scope
+	paths          *storage.Paths
+	pathBox        *windowsPathBox
+	store          *settings.Store
+	db             *database.DB
+	runtime        *windowsClipboardRuntime
+	policy         *sourceapp.Policy
+	images         *storage.ImageStore
+	appIcons       *storage.AppIconStore
+	iconCache      *windowsAppIconCache
+	fileIcons      *storage.FileIconStore
+	fileIconCache  *windowsFileIconCache
+	sounds         *desktopSounds
+	windowState    *storage.WindowState
+	logger         *logging.Logger
+	syncAutostart  func(context.Context) error
+	applyRuntime   func(settings.Settings)
+	applyShortcuts func() error
 }
 
 func (b *windowsBackup) currentPaths() *storage.Paths {
@@ -78,6 +79,12 @@ func (b *windowsBackup) service() *backupService {
 			if b.applyRuntime != nil {
 				b.applyRuntime(next)
 			}
+		},
+		applyShortcuts: func() error {
+			if b.applyShortcuts != nil {
+				return b.applyShortcuts()
+			}
+			return nil
 		},
 	}
 	if b.runtime == nil {

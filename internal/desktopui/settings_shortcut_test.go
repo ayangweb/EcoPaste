@@ -18,10 +18,11 @@ type shortcutApplyCall struct {
 }
 
 type shortcutTestSettings struct {
-	values   presentation.SettingsValues
-	applied  chan shortcutApplyCall
-	suspend  chan bool
-	applyErr error
+	values    presentation.SettingsValues
+	applied   chan shortcutApplyCall
+	suspend   chan bool
+	applyErr  error
+	applyGate chan struct{}
 }
 
 func newShortcutTestSettings() *shortcutTestSettings {
@@ -41,6 +42,9 @@ func (f *shortcutTestSettings) Load() presentation.SettingsValues { return f.val
 
 func (f *shortcutTestSettings) Apply(path string, value any) error {
 	f.applied <- shortcutApplyCall{path: path, value: value}
+	if f.applyGate != nil {
+		<-f.applyGate
+	}
 	return f.applyErr
 }
 
@@ -98,6 +102,112 @@ func waitShortcutApply(t *testing.T, settingsModel *shortcutTestSettings) shortc
 	case <-time.After(2 * time.Second):
 		t.Fatal("shortcut setting was not applied")
 		return shortcutApplyCall{}
+	}
+}
+
+func waitWinVChecked(t *testing.T, app *nsgotest.App, want bool) {
+	t.Helper()
+	app.WaitUntil(2*time.Second, func() bool {
+		view := app.Find("id:settings-shortcut-win-v")
+		return view != nil && view.Props.Checked == want
+	})
+	if view := app.Find("id:settings-shortcut-win-v"); view == nil || view.Props.Checked != want {
+		t.Fatalf("Win+V switch checked = %v, want %v", view != nil && view.Props.Checked, want)
+	}
+}
+
+func TestSettingsWinVHiddenWhenUnavailable(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	app.WaitFor("id:settings-shortcut-clipboard", 2*time.Second)
+	if app.Exists("id:settings-shortcut-win-v") || app.Exists("id:settings-info-shortcut-win-v") {
+		t.Fatal("Win+V row shown on a platform without hook support")
+	}
+}
+
+func TestSettingsWinVTogglesAndExplains(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	settingsModel.values.WinVAvailable = true
+	settingsModel.values.WinV = true
+	app := startShortcutSettings(t, settingsModel)
+	waitWinVChecked(t, app, true)
+	waitText(t, app, i18n.T(i18n.SettingsWinV))
+	revealSettingsInfo(t, app, "settings-info-shortcut-win-v", i18n.T(i18n.SettingsWinVHelp))
+
+	app.Press("id:settings-shortcut-win-v")
+	if call := waitShortcutApply(t, settingsModel); call.path != presentation.WinVPath || call.value != false {
+		t.Fatalf("Win+V switch applied %+v, want disabled", call)
+	}
+	waitWinVChecked(t, app, false)
+
+	app.Press("id:settings-shortcut-win-v")
+	if call := waitShortcutApply(t, settingsModel); call.path != presentation.WinVPath || call.value != true {
+		t.Fatalf("Win+V switch applied %+v, want enabled", call)
+	}
+	waitWinVChecked(t, app, true)
+}
+
+func TestSettingsWinVFailureRollsBackAndWarns(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	settingsModel.values.WinVAvailable = true
+	settingsModel.values.WinV = true
+	settingsModel.applyErr = errors.New("hook unavailable")
+	app := startShortcutSettings(t, settingsModel)
+	waitWinVChecked(t, app, true)
+
+	app.Press("id:settings-shortcut-win-v")
+	if call := waitShortcutApply(t, settingsModel); call.path != presentation.WinVPath || call.value != false {
+		t.Fatalf("Win+V switch applied %+v, want disabled", call)
+	}
+	waitWinVChecked(t, app, true)
+	waitText(t, app, i18n.T(i18n.NoticeSettingsFailed))
+	waitText(t, app, "hook unavailable")
+	if toast := app.Find("id:" + settingsApplyNoticeID); toast.Props.Role != core.RoleAlert {
+		t.Fatalf("Win+V failure toast role = %v, want alert", toast.Props.Role)
+	}
+}
+
+func TestSettingsWinVRapidTogglesApplyInOrder(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	settingsModel.values.WinVAvailable = true
+	settingsModel.values.WinV = true
+	settingsModel.applyGate = make(chan struct{}, 3)
+	app := startShortcutSettings(t, settingsModel)
+	waitWinVChecked(t, app, true)
+
+	app.Press("id:settings-shortcut-win-v")
+	waitWinVChecked(t, app, false)
+	if call := waitShortcutApply(t, settingsModel); call.path != presentation.WinVPath || call.value != false {
+		t.Fatalf("first Win+V apply = %+v, want false", call)
+	}
+	// The first write is still pending. Two more toggles must queue behind it
+	// and finish with the switch and the store agreeing on the final value.
+	app.Press("id:settings-shortcut-win-v")
+	waitWinVChecked(t, app, true)
+	app.Press("id:settings-shortcut-win-v")
+	waitWinVChecked(t, app, false)
+	for range 3 {
+		settingsModel.applyGate <- struct{}{}
+	}
+	// Later writes start from the UI completion post, so pump the app loop
+	// while waiting for their backend calls.
+	for _, want := range []bool{true, false} {
+		var call shortcutApplyCall
+		app.WaitUntil(2*time.Second, func() bool {
+			select {
+			case call = <-settingsModel.applied:
+				return true
+			default:
+				return false
+			}
+		})
+		if call.path != presentation.WinVPath || call.value != want {
+			t.Fatalf("queued Win+V apply = %+v, want %v", call, want)
+		}
+	}
+	waitWinVChecked(t, app, false)
+	if app.Exists("id:" + settingsApplyNoticeID) {
+		t.Fatal("successful Win+V toggles showed a failure notice")
 	}
 }
 
