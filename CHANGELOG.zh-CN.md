@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.0...HEAD)
+
+### ✨ 新功能
+
+* Windows 支持将小键盘数字键和运算符键录制为全局快捷键，例如 Ctrl+Alt+小键盘 0 或 Alt+小键盘加号 可正常唤醒剪贴板面板
+
 ## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
 
 ### ✨ 新功能
@@ -9,8 +15,6 @@
 * 新增“保留多种格式”设置（默认关闭）：开启后，同一份剪贴板内容同时包含文件和文件夹、图片、HTML、RTF 与纯文本时，会分别保存为独立的历史记录 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1559 ([24704f7](https://github.com/ayangweb/EcoPaste/commit/24704f71760a87e243fcaf54a930482c0c57a605))
 
 * Windows 新增“接管 Win+V”设置，默认开启：按 Win+V 可唤起 EcoPaste 剪贴板面板，替代 Windows 系统剪贴板历史；可在快捷键设置中关闭以恢复系统快捷键 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1562 ([93c411d](https://github.com/ayangweb/EcoPaste/commit/93c411dc3665e4e47e78be1cf4d312d4976f4c85))
-
-* Windows 支持将小键盘数字键和运算符键录制为全局快捷键，例如 Ctrl+Alt+小键盘 0 或 Alt+小键盘加号 可正常唤醒剪贴板面板
 
 ### 🐛 问题修复
 

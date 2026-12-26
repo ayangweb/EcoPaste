@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.0...HEAD)
+
+### ✨ Features
+
+* Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
+
 ## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
 
 ### ✨ Features
@@ -9,8 +15,6 @@
 * Add a Keep Multiple Formats setting to the Clipboard settings page: when enabled, files, images, HTML, RTF and plain text copied together are saved as separate history items; it is off by default - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1559 ([24704f7](https://github.com/ayangweb/EcoPaste/commit/24704f71760a87e243fcaf54a930482c0c57a605))
 
 * Add a Windows Override Win+V setting, enabled by default, so pressing Win+V opens the EcoPaste clipboard panel instead of Windows clipboard history; turn it off in Shortcuts settings to restore the system shortcut - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1562 ([93c411d](https://github.com/ayangweb/EcoPaste/commit/93c411dc3665e4e47e78be1cf4d312d4976f4c85))
-
-* Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
 
 ### 🐛 Bug Fixes
 
