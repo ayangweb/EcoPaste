@@ -98,3 +98,17 @@ NSGo v0.7.0 把更新界面与更新核心拆开：界面可以自绘，但**验
 2. **清单双签**：`NSGO_UPDATES_KEY` 支持空格分隔多个私钥，`nsgo build`/`nsgo sign updates` 会用其中每个密钥给 `nsgo-update.yaml` 签名（其中一个必须是当前 `updates.key` 对应的私钥），`signatures` 会累加；旧 appcast 仍由旧 Ed25519 私钥签。
 3. **保留 legacy 过渡期**：在过渡版本发布后至少再发布一个由新钥签名 `nsgo-update.yaml`、旧钥继续签 legacy appcast 的版本，让老客户端先经旧 appcast 升到信任双公钥的过渡版，再升到新钥版本；随后切 `updates.key` 为新公钥并保持 `legacy_appcasts: true` 直到 Sparkle 用户清零。
 4. **最后才关闭 legacy appcasts** 并停止使用旧钥；切勿生成、轮换或替换密钥作为普通依赖升级的一部分（本次已禁止）。
+## 8. NSGo v0.7.0 macOS 清单读取缺少 HTTP 客户端与临时传输（2026-12-26）
+
+- **现象**：macOS 版 2.1.0–2.3.0（均依赖 NSGo v0.7.0）点击“检查更新”立即弹出“无法检查更新 / 检查更新时出错，请稍后再试。”，日志固定为 `updater: updates: https://github.com/ayangweb/EcoPaste/releases/latest/download/nsgo-update.yaml: updater: no HTTP client`；同一版本 Windows 不受影响。
+- **根因（NSGo v0.7.0 源码）**：
+  - `internal/platform/updatedownload/http.go` 的 `Get` 读取清单时要求 `driver.UpdateHTTP()`、`imageload.HTTPNoRedirect` 或 `imageload.HTTP` 至少有一个非空，否则返回 `updater: no HTTP client`。
+  - `internal/platform/macos/updates.go` 的 `startUpdater` 在可检查更新时只调用 `apple.EnableHTTPToFile()`，它只设置下载包用的 `imageload.HTTPToFile*`，不设置读清单用的 `imageload.HTTP`/`HTTPNoRedirect`；后者只由 `apple.EnableHTTP` 安装，而 `EnableHTTP` 仅在启用 NSGo 图像、音频、通知、画布等媒体服务时被调用（`internal/platform/macos/services_enabled.go`）。
+  - EcoPaste macOS 使用纯 AppKit 工具栏/托盘与自建剪贴板，没有启用上述任何 NSGo 媒体服务，因此 `imageload.HTTP` 始终为 nil，检查更新必然失败。
+- **上游状态**：NSGo 已将 `EnableHTTPToFile` 替换为 `EnableUpdateHTTP`（内部调用 `enableHTTP()` 一并安装两种客户端），在 v0.7.1-nightly.20261223 及之后可用；截至 2026-12-26 最新正式版仍为 v0.7.0。`AGENTS.md` §4 与平台规则禁止依赖 nightly/伪版本，因此不升级依赖。
+- **EcoPaste 临时方案**（仅 darwin，Windows/Linux 不变）：
+  - `internal/native/macos/updater_http.go`：用 NSURLSession 实现 `core.SetUpdaterHTTP` 要求的 GET 契约——发 `header`、不跟随重定向（3xx 返回状态与 `Location`，由 NSGo 的 `FollowHTTPSRedirects` 校验并逐跳重试）、200/206 写 body 并按块回报 progress，其他状态只返回状态/头；响应完成或失败后释放任务，`ctx` 取消时 `cancel` 任务并等回调结束后返回 `ctx.Err()`。使用 ephemeral 会话（禁缓存、禁 Cookie、请求超时 30s、走系统代理），`NSURLSessionDataDelegate` 方法通过 `purego` 注册并在 `willPerformHTTPRedirection` 中取消重定向。
+  - `internal/update/updater_http_darwin.go` 的 `ConfigureUpdaterHTTP()` 调用 `core.SetUpdaterHTTP(macos.UpdaterHTTP)`；`cmd/ecopaste/main_darwin.go` 在 `nsgo.Run` 之前调用，确保早于 `nsgo.Run` 启动的自动检查。
+- **验证**：`internal/native/macos/updater_http_test.go` 覆盖 200 状态/头/body/进度、302 不跟随、404 不写 body、`ctx` 超时取消；另以真实 GitHub 清单实测 `releases/latest/download/nsgo-update.yaml` 的 302→302→200 链路并经系统代理读回完整清单。用 `nsgo build -id com.ayangweb.eco-paste.dev` 构建的开发版点击托盘“检查更新…”返回“已是最新版本（EcoPaste 2.3.0）”，日志无 `updater:` 报错，`nsgo.updater` 的 `checked`/`last-check`/`accepted` 同步更新。
+- **移除条件**：`go.mod` 升级到包含 `EnableUpdateHTTP` 的 NSGo 正式版（≥ v0.7.1）后，删除 `internal/native/macos/updater_http.go`、`updater_http_test.go`、`internal/update/updater_http_darwin.go` 及 `main_darwin.go` 中的调用与 `docs/platforms/macos.md` 对应说明，并回归检查更新。
+- **用户影响**：已发布的 macOS 2.1.0–2.3.0 自带旧更新器，无法通过自动更新拿到本修复；需手动下载安装首个包含修复的版本一次，之后内置更新恢复正常（已写入 Changelog 升级说明）。

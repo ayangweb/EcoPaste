@@ -71,6 +71,7 @@
 | R-51 | 预览生命周期 | 动画关闭后立即重开，旧 `popoverDidClose` 清除新内容并发出 `hidePreview` | 中 | 中 | 2026-12-08：通过 `popoverWillClose` / `popoverDidClose` 仲裁关闭阶段，延后重开并合并为最新请求，期间再次关闭则取消重开；保留原生动画与离屏会话。回归与验证见 11 全项目优化记录；历史升级前 521fc86c / 076c7ba9 / e8fe4334 的 CI 失败保留为依据 | 运行循环或 CI 回归失败，或真实快速关闭/重开仍丢失内容 |
 | R-52 | 退出生命周期 | 既有 OnQuit 同步等待 AppKit 主线程导致退出清理超时 | 中 | 中 | 2026-12-08：原生消息、权限观察与热键按原顺序移至 `nsgo.Run` 返回后的 main 清理；权限协调器仍由图 OnQuit / owner 取消。热键只在主线程内部持锁，最终 Close 阻止迟到 Set 恢复注册。合成回归、全项目 Go / race、静态检查及 NSGo 检查 / 开发构建通过；独立开发实例完成菜单退出、临时数据目录迁移后重启及再次退出，未记录 OnQuit 超时。详见 11 全项目优化记录；历史超时日志保留为依据，慢 IO 与完整人工验收仍按原清单跟踪 | 退出日志仍出现超时，或迟到请求恢复已关闭资源 |
 | R-53 | 权限重置 | 重置目标过宽、失败后继续或旧任务晚完成影响新授权 | 中 | 高 | 仅允许 `Accessibility` / `SystemPolicyAllFiles`，使用当前 Bundle ID 并拒绝空白/非法身份；固定 `/usr/bin/tccutil`、10 秒与 context 取消、串行执行。每次前往授权重置已有授权是用户明确行为；失败停止，替换/退出取消旧任务且忽略晚回调。自动测试不改真实 TCC，开发版真机验证另记权限文档 | 影响其它应用权限、重置失败仍打开设置，或新授权被旧任务撤销 |
+| R-54 | 更新 | NSGo v0.7.0 macOS 更新器只装入包下载用的 URLSession，不装读清单用的 imageload.HTTP | 高 | 中 | 已在 `internal/native/macos/updater_http.go` 用 NSURLSession 实现 `core.SetUpdaterHTTP` GET 契约，`main_darwin.go` 在 `nsgo.Run` 前调用 `update.ConfigureUpdaterHTTP()`；单测覆盖 200/302/404/取消，真实 GitHub 清单 302→302→200 验证通过；详见 25 文档 §8 | macOS 检查更新报 “updater: no HTTP client”；升级到含 `EnableUpdateHTTP` 的 NSGo 正式版（≥ v0.7.1）后删除临时传输并回归 |
 
 ## 3. 重点风险的处理方案
 

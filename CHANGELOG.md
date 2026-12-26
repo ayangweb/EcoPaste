@@ -10,8 +10,13 @@
 
 ### 🐛 Bug Fixes
 
+* Fix Check for Updates always failing on macOS with an error, so EcoPaste can find and install new versions again
 * Fix EcoPaste quitting when the Settings window is opened on macOS 13, restoring the card background fill on systems without the newer system fill color API
 * Fix macOS confirmation dialogs for deleting an item, clearing history and backup actions so they appear centered over the clipboard panel or Settings window from the first frame, keep that window visible, and return focus to it after closing
+
+### ⚠️ Upgrade Notice
+
+* macOS versions 2.1.0 to 2.3.0 could not check for updates; download and install this version manually once to restore update checks
 
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
