@@ -1,21 +1,24 @@
 # 更新日志
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
 
 ### ✨ 新功能
 
-* 在 Windows 上新增管理员权限启动选项：开启后应用以管理员权限运行，登录启动通过每用户计划任务完成且不会弹出 UAC 权限确认，关闭后恢复标准权限运行
+* 在 Windows 上新增管理员权限启动选项：开启后应用以管理员权限运行，登录启动通过每用户计划任务完成且不会弹出 UAC 权限确认，关闭后恢复标准权限运行 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1561 ([459c537](https://github.com/ayangweb/EcoPaste/commit/459c53725bdf042c22897ff20dcc53f4cb442e39))
 
-* 新增“保留多种格式”设置（默认关闭）：开启后，同一份剪贴板内容同时包含文件和文件夹、图片、HTML、RTF 与纯文本时，会分别保存为独立的历史记录
+* 新增“保留多种格式”设置（默认关闭）：开启后，同一份剪贴板内容同时包含文件和文件夹、图片、HTML、RTF 与纯文本时，会分别保存为独立的历史记录 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1559 ([24704f7](https://github.com/ayangweb/EcoPaste/commit/24704f71760a87e243fcaf54a930482c0c57a605))
 
-* Windows 新增“接管 Win+V”设置，默认开启：按 Win+V 可唤起 EcoPaste 剪贴板面板，替代 Windows 系统剪贴板历史；可在快捷键设置中关闭以恢复系统快捷键
+* Windows 新增“接管 Win+V”设置，默认开启：按 Win+V 可唤起 EcoPaste 剪贴板面板，替代 Windows 系统剪贴板历史；可在快捷键设置中关闭以恢复系统快捷键 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1562 ([93c411d](https://github.com/ayangweb/EcoPaste/commit/93c411dc3665e4e47e78be1cf4d312d4976f4c85))
 
 * Windows 支持将小键盘数字键和运算符键录制为全局快捷键，例如 Ctrl+Alt+小键盘 0 或 Alt+小键盘加号 可正常唤醒剪贴板面板
 
 ### 🐛 问题修复
 
-* 修复 macOS 13 上打开设置窗口时应用直接退出的问题，在不支持较新系统填充色的系统上恢复设置卡片背景色
-* 修复 macOS 上删除条目、清空历史和备份相关确认框：现从首次显示起即居中显示在剪贴板面板或设置窗口上方，来源窗口保持可见，关闭后恢复焦点
+* 修复 macOS 13 上打开设置窗口时应用直接退出的问题，在不支持较新系统填充色的系统上恢复设置卡片背景色 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1560 ([a32ce6f](https://github.com/ayangweb/EcoPaste/commit/a32ce6f4ac24fdeca740977f8d42fd1f29489231))
+
+* 修复 macOS 上删除条目、清空历史和备份相关确认框：现从首次显示起即居中显示在剪贴板面板或设置窗口上方，来源窗口保持可见，关闭后恢复焦点 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1564 ([f5b5818](https://github.com/ayangweb/EcoPaste/commit/f5b5818fe41ffc87291b4a98052dd82fe060f54c))
+
+* 修复权限提示、错误提示与设置文案中指代 EcoPaste 自身时不够明确的问题：相关文案现直接写明 EcoPaste，“此应用”仅用于来源应用规则中配置的第三方应用 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1565 ([c177063](https://github.com/ayangweb/EcoPaste/commit/c177063db1a6d19cc859d3f3aaa62e93c371af3e))
 
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 

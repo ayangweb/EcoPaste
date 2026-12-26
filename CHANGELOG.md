@@ -1,21 +1,24 @@
 # Changelog
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.3.0...HEAD)
+## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
 
 ### ✨ Features
 
-* Add a Run as Administrator option on Windows that restarts the app elevated, keeps login startup working without a UAC prompt through a per-user scheduled task, and restores standard permissions when turned off
+* Add a Run as Administrator option on Windows that restarts the app elevated, keeps login startup working without a UAC prompt through a per-user scheduled task, and restores standard permissions when turned off - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1561 ([459c537](https://github.com/ayangweb/EcoPaste/commit/459c53725bdf042c22897ff20dcc53f4cb442e39))
 
-* Add a Keep Multiple Formats setting to the Clipboard settings page: when enabled, files, images, HTML, RTF and plain text copied together are saved as separate history items; it is off by default
+* Add a Keep Multiple Formats setting to the Clipboard settings page: when enabled, files, images, HTML, RTF and plain text copied together are saved as separate history items; it is off by default - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1559 ([24704f7](https://github.com/ayangweb/EcoPaste/commit/24704f71760a87e243fcaf54a930482c0c57a605))
 
-* Add a Windows Override Win+V setting, enabled by default, so pressing Win+V opens the EcoPaste clipboard panel instead of Windows clipboard history; turn it off in Shortcuts settings to restore the system shortcut
+* Add a Windows Override Win+V setting, enabled by default, so pressing Win+V opens the EcoPaste clipboard panel instead of Windows clipboard history; turn it off in Shortcuts settings to restore the system shortcut - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1562 ([93c411d](https://github.com/ayangweb/EcoPaste/commit/93c411dc3665e4e47e78be1cf4d312d4976f4c85))
 
 * Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
 
 ### 🐛 Bug Fixes
 
-* Fix EcoPaste quitting when the Settings window is opened on macOS 13, restoring the card background fill on systems without the newer system fill color API
-* Fix macOS confirmation dialogs for deleting an item, clearing history and backup actions so they appear centered over the clipboard panel or Settings window from the first frame, keep that window visible, and return focus to it after closing
+* Fix EcoPaste quitting when the Settings window is opened on macOS 13, restoring the card background fill on systems without the newer system fill color API - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1560 ([a32ce6f](https://github.com/ayangweb/EcoPaste/commit/a32ce6f4ac24fdeca740977f8d42fd1f29489231))
+
+* Fix macOS confirmation dialogs for deleting an item, clearing history and backup actions so they appear centered over the clipboard panel or Settings window from the first frame, keep that window visible, and return focus to it after closing - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1564 ([f5b5818](https://github.com/ayangweb/EcoPaste/commit/f5b5818fe41ffc87291b4a98052dd82fe060f54c))
+
+* Make permission prompts, error messages and settings copy name EcoPaste when referring to the app itself, leaving “this app” only for the third-party app configured in source app rules - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1565 ([c177063](https://github.com/ayangweb/EcoPaste/commit/c177063db1a6d19cc859d3f3aaa62e93c371af3e))
 
 ## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
 
