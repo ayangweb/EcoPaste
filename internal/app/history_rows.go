@@ -32,6 +32,7 @@ func (m *historyModel) historyItemBase(item database.Item) presentation.HistoryI
 		CreatedAt: item.CreatedAt,
 		Favorite:  item.IsFavorite,
 		Pinned:    item.IsPinned,
+		Shortcut:  item.Shortcut,
 	}
 	if item.GroupID != nil {
 		row.GroupID = *item.GroupID

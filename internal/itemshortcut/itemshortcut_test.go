@@ -107,3 +107,19 @@ func TestSetValidatesPersistsAndRegistrationErrorsRollBack(t *testing.T) {
 		t.Fatalf("cleared item = %+v, %v", item, err)
 	}
 }
+
+func TestSetRejectsUnknownItemAndPreservesOtherBindings(t *testing.T) {
+	ctx := context.Background()
+	db, store := newTestStores(t)
+	called := false
+	register := func(context.Context, string) error {
+		called = true
+		return nil
+	}
+	if _, err := Set(ctx, db, store, register, "missing", "Alt+1"); err == nil {
+		t.Fatal("saving a shortcut for a missing item succeeded")
+	}
+	if called {
+		t.Fatal("missing item triggered shortcut registration")
+	}
+}

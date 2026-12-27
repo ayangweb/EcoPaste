@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/database"
+
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
@@ -75,6 +77,13 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.appIconPath = w.appIconPath
 	model.onShortcutsChanged = w.onShortcutsChanged
 	model.onShortcutsSuspended = w.onShortcutsSuspended
+	model.itemShortcuts = func(ctx context.Context) ([]database.ItemShortcut, error) {
+		runtime := w.runtime()
+		if runtime == nil || runtime.db == nil {
+			return nil, nil
+		}
+		return runtime.db.ItemShortcuts(ctx)
+	}
 	model.onChanged = w.signalHistory
 	model.setLanguage = w.setLanguage
 	model.setAppearance = w.setAppearance

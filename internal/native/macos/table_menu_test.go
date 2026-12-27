@@ -34,3 +34,27 @@ func TestContextMenuAccelerators(t *testing.T) {
 		}
 	}
 }
+
+func TestItemShortcutMenuAccelerator(t *testing.T) {
+	cases := []struct {
+		value     string
+		key       string
+		modifiers uint64
+	}{
+		{"Control+Alt+K", "k", controlModifier | alternateModifier},
+		{"Command+Shift+1", "1", commandModifier | shiftModifier},
+		{"Command+Enter", "\r", commandModifier},
+		{"Control+Space", " ", controlModifier},
+		{"Alt+F5", "\uF708", alternateModifier},
+		{"Control+Alt", "", 0},
+		{"Control+Unknown", "", 0},
+		{"", "", 0},
+	}
+	for _, c := range cases {
+		key, modifiers := itemShortcutMenuAccelerator(c.value)
+		if key != c.key || modifiers != c.modifiers {
+			t.Errorf("itemShortcutMenuAccelerator(%q) = (%q, %d), want (%q, %d)",
+				c.value, key, modifiers, c.key, c.modifiers)
+		}
+	}
+}

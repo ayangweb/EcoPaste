@@ -128,7 +128,8 @@ func historyRowsEqual(a, b presentation.HistoryRow) bool {
 		a.Favorite == b.Favorite &&
 		a.Pinned == b.Pinned &&
 		a.CanDelete == b.CanDelete &&
-		a.DeleteConfirm == b.DeleteConfirm
+		a.DeleteConfirm == b.DeleteConfirm &&
+		a.Shortcut == b.Shortcut
 }
 
 func panelList(cx *core.Scope, state *panelState) core.Node {

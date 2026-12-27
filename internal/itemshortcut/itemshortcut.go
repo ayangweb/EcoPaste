@@ -21,6 +21,9 @@ import (
 // empty when every binding should be reconciled.
 type Registrar func(ctx context.Context, changedID string) error
 
+// BindingID returns the stable hotkey binding identifier for an item.
+func BindingID(id string) string { return "item:" + id }
+
 // Conflicts reports whether candidate collides with an application global
 // shortcut or another item's shortcut.
 func Conflicts(shortcuts settings.Shortcuts, items []database.ItemShortcut, id, candidate string) bool {
@@ -69,6 +72,30 @@ func WindowsWinVConflict(shortcuts settings.Shortcuts, candidate string) bool {
 		return false
 	}
 	return shortcut.Same(candidate, "Command+V")
+}
+
+// ReconcileConflicts clears item shortcuts that collide with the supplied
+// application shortcuts, such as after a backup restore combined two data
+// sets. It returns the IDs whose shortcuts were cleared.
+func ReconcileConflicts(ctx context.Context, db *database.DB, shortcuts settings.Shortcuts) ([]string, error) {
+	if db == nil {
+		return nil, nil
+	}
+	items, err := db.ItemShortcuts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var cleared []string
+	for _, candidate := range items {
+		if !Conflicts(shortcuts, items, candidate.ID, candidate.Shortcut) {
+			continue
+		}
+		if err := db.SetItemShortcut(ctx, candidate.ID, ""); err != nil {
+			return cleared, err
+		}
+		cleared = append(cleared, candidate.ID)
+	}
+	return cleared, nil
 }
 
 // Set validates value, stores it on item id and rebinds the platform. When

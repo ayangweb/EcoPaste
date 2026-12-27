@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
 
+	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -26,6 +28,7 @@ type settingsModel struct {
 	appIconPath          func(string) string
 	onShortcutsChanged   func(string) error
 	onShortcutsSuspended func(bool)
+	itemShortcuts        func(context.Context) ([]database.ItemShortcut, error)
 	onChanged            func()
 	dataDir              func() string
 	changeDataDir        func(string) error

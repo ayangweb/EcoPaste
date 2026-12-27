@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -23,6 +24,8 @@ type hotKeySet struct {
 	openPreference string
 	togglePanel    func()
 	openSettings   func()
+	db             *database.DB
+	onItem         func(id string)
 
 	owner     *core.Scope
 	pending   *hotKeyRequest
@@ -65,6 +68,13 @@ func (k *hotKeySet) applyStored() {
 
 // reload waits on a worker; graph callers use reloadAsync so platform replies
 // can reach the graph while a registration is pending.
+// setItemSource connects per-item shortcuts once the clipboard database and
+// item paste action exist.
+func (k *hotKeySet) setItemSource(db *database.DB, onItem func(id string)) {
+	k.db = db
+	k.onItem = onItem
+}
+
 func (k *hotKeySet) reload() error { return k.reloadChanged("") }
 
 func (k *hotKeySet) reloadChanged(changed string) error {

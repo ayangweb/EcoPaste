@@ -19,7 +19,7 @@ func panelAlertCancel(testID string, onPress func()) ui.AlertAction {
 	}
 }
 
-func panelDialogs(cx *core.Scope, state *panelState) core.Node {
+func panelDialogs(cx *core.Scope, state *panelState, colors ui.Colors, dark bool) core.Node {
 	confirmClear := ui.AlertDialog{
 		Open: func() bool { return state.clearOpen.Get() },
 		OnOpenChange: func(open bool, _ base.Reason) {
@@ -135,8 +135,50 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 			}),
 		},
 	}
+	shortcutEditor := ui.Dialog{
+		Open: func() bool { return state.shortcutOpen.Get() },
+		OnOpenChange: func(open bool, _ base.Reason) {
+			if !open {
+				state.closeItemShortcutEditor()
+				return
+			}
+			state.shortcutOpen.Set(true)
+		},
+		OnClose:         state.restoreSearchFocus,
+		TitleFunc:       func() string { return i18n.T(i18n.ItemShortcutTitle) },
+		DescriptionFunc: func() string { return i18n.T(i18n.ItemShortcutDescription) },
+		TestID:          "item-shortcut-editor",
+		Children: []core.Node{
+			itemShortcutRecorderField(cx, state.historyState, colors, dark),
+			ui.Textf(
+				func() string { return state.shortcutError.Get() },
+				12, ui.Regular,
+				func() core.Color {
+					if state.shortcutError.Get() == "" {
+						return core.Transparent
+					}
+					return colors.Danger()
+				},
+			),
+		},
+		Footer: []core.Node{
+			pillButton(cx, pillButtonSpec{
+				text:    func() string { return i18n.T(i18n.ItemShortcutClose) },
+				testID:  "item-shortcut-cancel",
+				variant: pillBordered,
+				onPress: state.closeItemShortcutEditor,
+			}),
+			pillButton(cx, pillButtonSpec{
+				text:     func() string { return i18n.T(i18n.ItemShortcutClear) },
+				testID:   "item-shortcut-clear",
+				variant:  pillDanger,
+				disabled: func() bool { return state.shortcutValue.Get() == "" || state.shortcutSubmitting.Get() },
+				onPress:  state.clearItemShortcut,
+			}),
+		},
+	}
 	return core.View{
 		Style:    core.Style{Position: core.Absolute, Width: core.Pt(0), Height: core.Pt(0)},
-		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup, noteEditor},
+		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup, noteEditor, shortcutEditor},
 	}
 }

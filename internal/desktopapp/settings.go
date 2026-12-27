@@ -8,7 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
@@ -72,6 +74,7 @@ type desktopSettings struct {
 	adminStatus           func() (runningAsAdmin, taskReady bool)
 	onShortcuts           func(bindings settings.Shortcuts, changed string) error
 	onShortcutRecording   func(recording bool)
+	itemShortcuts         func(context.Context) ([]database.ItemShortcut, error)
 	sounds                *desktopSounds
 	backup                settingsBackup
 	settingsScope         *core.Scope
@@ -272,6 +275,20 @@ func (s *desktopSettings) applyShortcut(path string, value any) error {
 	change, err := settings.BuildShortcutChange(snapshot, path, value)
 	if err != nil {
 		return shortcut.LocalizeError(err)
+	}
+	if change.Target.Scope == shortcut.ScopeGlobal && !change.Target.Enabled && s.itemShortcuts != nil {
+		candidate := change.Next.Binding(change.Target.Action).Keys
+		if candidate != "" {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			items, queryErr := s.itemShortcuts(ctx)
+			cancel()
+			if queryErr != nil {
+				return queryErr
+			}
+			if itemshortcut.ConflictsAnyItem(items, candidate) {
+				return shortcut.LocalizeError(shortcut.ErrConflict)
+			}
+		}
 	}
 	if _, err := s.store.Update(change.Patch); err != nil {
 		return fmt.Errorf(i18n.T(i18n.ShortcutSave), err)

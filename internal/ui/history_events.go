@@ -18,6 +18,7 @@ var historyRowEvents = map[string]func(*historyPanel, any){
 	"reveal":           revealRow,
 	"saveImage":        saveRowImage,
 	"saveNote":         saveRowNote,
+	"setItemShortcut":  changeRowShortcut,
 	"moveGroup":        moveRowGroup,
 }
 
@@ -104,6 +105,35 @@ func saveRowNote(p *historyPanel, data any) {
 		p.reload()
 		p.notices.success(i18n.NoticeNoteSaved)
 	})
+}
+
+func changeRowShortcut(p *historyPanel, data any) {
+	change, ok := data.(presentation.ItemShortcutChange)
+	if !ok || change.ID == "" || p.model == nil {
+		return
+	}
+	ctx := p.ctx
+	go func() {
+		value, err := p.model.SetShortcut(ctx, change.ID, change.Value)
+		p.cx.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				logHistoryFailure("set item shortcut", err)
+				p.ref.Command("itemShortcutRejected", presentation.ItemShortcutResult{ID: change.ID, Error: err.Error()})
+				p.notices.failure(i18n.NoticeShortcutFailed, err)
+				return
+			}
+			p.ref.Command("itemShortcutAccepted", presentation.ItemShortcutResult{ID: change.ID, Value: value})
+			if value == "" {
+				p.notices.success(i18n.NoticeShortcutCleared)
+			} else {
+				p.notices.success(i18n.NoticeShortcutSaved)
+			}
+			p.reload()
+		})
+	}()
 }
 
 func moveRowGroup(p *historyPanel, data any) {

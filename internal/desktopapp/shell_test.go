@@ -5,11 +5,14 @@ package desktopapp
 import (
 	"context"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo"
@@ -560,6 +563,10 @@ func (*fakeShellHistory) SaveNote(context.Context, string, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) SetShortcut(context.Context, string, string) (string, error) {
+	return "", i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) Open(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
@@ -617,3 +624,137 @@ func (*fakeShellHistory) OpenBehavior() presentation.HistoryOpenBehavior {
 }
 
 func (*fakeShellHistory) Updates() <-chan struct{} { return nil }
+
+type itemPasteCall struct {
+	id     string
+	marked bool
+}
+
+func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
+	ctx := context.Background()
+	db, err := database.Open(filepath.Join(t.TempDir(), "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	itemID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "first item"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pastes := make(chan itemPasteCall, 8)
+	toggles := make(chan struct{}, 8)
+	events := make(chan string, 16)
+	before := make(chan struct{}, 8)
+	var visible atomic.Bool
+	var desktopShell *shell
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		i18n.Bind(app)
+		desktopShell = newShell(app, settings.Default(), nil, func() {
+			events <- "toggle"
+			toggles <- struct{}{}
+		})
+		desktopShell.panelVisible = visible.Load
+		desktopShell.beforeItemPaste = func() { before <- struct{}{} }
+		desktopShell.setItemSource(db.ItemShortcuts, func(ctx context.Context, id string) error {
+			call := itemPasteCall{id: id, marked: isItemShortcutPaste(ctx)}
+			events <- "paste:" + id
+			pastes <- call
+			return nil
+		})
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620), nsgotest.HotKeyTaken("ctrl+alt+k"))
+
+	waitPaste := func(wantID string) itemPasteCall {
+		t.Helper()
+		select {
+		case call := <-pastes:
+			if call.id != wantID || !call.marked {
+				t.Fatalf("item paste = %+v, want id %q with shortcut context", call, wantID)
+			}
+			return call
+		case <-time.After(2 * time.Second):
+			t.Fatalf("item %q was not pasted", wantID)
+			return itemPasteCall{}
+		}
+	}
+	requireNoPaste := func() {
+		t.Helper()
+		select {
+		case call := <-pastes:
+			t.Fatalf("unexpected item paste: %+v", call)
+		case <-time.After(120 * time.Millisecond):
+		}
+	}
+	requireNoBefore := func() {
+		t.Helper()
+		select {
+		case <-before:
+			t.Fatal("hidden-only paste target hook ran while the panel was visible")
+		default:
+		}
+	}
+
+	// A shortcut already owned by the platform is rejected and the stored value
+	// stays empty.
+	if _, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, "Control+Alt+K"); err == nil || err.Error() != i18n.Tf(i18n.ShortcutOccupied, "Control+Alt+K") {
+		t.Fatalf("occupied item shortcut error = %v", err)
+	}
+	item, err := db.FindByID(ctx, itemID)
+	if err != nil || item.Shortcut != "" {
+		t.Fatalf("item after rejected binding = %+v, %v", item, err)
+	}
+	app.HotKey("ctrl+alt+k")
+	requireNoPaste()
+
+	if _, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, "Control+Alt+J"); err != nil {
+		t.Fatalf("bind item shortcut: %v", err)
+	}
+	app.HotKey("ctrl+alt+j")
+	waitPaste(itemID)
+	select {
+	case <-before:
+	default:
+		t.Fatal("hidden panel did not receive the pre-paste target hook")
+	}
+
+	visible.Store(true)
+	app.HotKey("ctrl+alt+j")
+	waitPaste(itemID)
+	requireNoBefore()
+	visible.Store(false)
+
+	if _, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, "Control+Alt+L"); err != nil {
+		t.Fatalf("rebind item shortcut: %v", err)
+	}
+	app.HotKey("ctrl+alt+j")
+	requireNoPaste()
+	app.HotKey("ctrl+alt+l")
+	waitPaste(itemID)
+	select {
+	case <-before:
+	default:
+		t.Fatal("hidden panel did not receive the pre-paste target hook after rebind")
+	}
+
+	if _, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, ""); err != nil {
+		t.Fatalf("clear item shortcut: %v", err)
+	}
+	app.HotKey("ctrl+alt+l")
+	requireNoPaste()
+
+	// App-wide shortcuts keep working alongside item shortcuts.
+	app.HotKey("alt+c")
+	select {
+	case event := <-events:
+		if event != "toggle" {
+			t.Fatalf("event = %q, want toggle", event)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("application shortcut stopped triggering after item shortcut changes")
+	}
+	select {
+	case <-toggles:
+	default:
+		t.Fatal("application shortcut callback did not run")
+	}
+}

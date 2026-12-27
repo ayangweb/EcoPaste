@@ -38,6 +38,7 @@ type historyPanel struct {
 	favoriteOnly           bool
 	selectedID             string
 	pinned                 bool
+	shortcutRecording      bool
 	scrollTop              atomic.Bool
 	pageSize               int
 	request                atomic.Int64
@@ -398,6 +399,7 @@ func (p *historyPanel) setVisible(visible bool) {
 	}
 	p.visible = visible
 	if !visible {
+		p.setShortcutRecording(false)
 		p.fullDiskAccessNotified = false
 		p.cancelPendingSearch()
 		p.cancelLoad()
@@ -444,6 +446,12 @@ func (p *historyPanel) handleWindowEvent(name string, data any) bool {
 		}
 	case "pinChanged":
 		p.pinned, _ = data.(bool)
+		if observer, ok := p.model.(interface{ PanelPinnedChanged(bool) }); ok {
+			observer.PanelPinnedChanged(p.pinned)
+		}
+	case "shortcutRecording":
+		suspended, _ := data.(bool)
+		p.setShortcutRecording(suspended)
 	case "toggleWindowPinned":
 		if p.ref != nil {
 			p.ref.Command("toggleWindowPinned", nil)
@@ -460,6 +468,16 @@ func (p *historyPanel) handleWindowEvent(name string, data any) bool {
 		return false
 	}
 	return true
+}
+
+func (p *historyPanel) setShortcutRecording(suspended bool) {
+	if p.shortcutRecording == suspended {
+		return
+	}
+	p.shortcutRecording = suspended
+	if observer, ok := p.model.(interface{ SuspendShortcuts(bool) }); ok {
+		observer.SuspendShortcuts(suspended)
+	}
 }
 
 func (p *historyPanel) handleCopyEvent(name string, data any) bool {

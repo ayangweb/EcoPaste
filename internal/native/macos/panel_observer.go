@@ -49,6 +49,10 @@ func panelWindowBecameKey(self objc.ID, _ objc.SEL, note objc.ID) {
 		p.focusNoteArea()
 		return
 	}
+	if p.itemShortcutPopoverActive() {
+		p.focusItemShortcutRecorder()
+		return
+	}
 	if p.groupPopoverActive() {
 		p.focusGroupInput()
 		return
@@ -67,7 +71,7 @@ func panelWindowResignedKey(self objc.ID, _ objc.SEL, note objc.ID) {
 		return
 	}
 	if suppressPanelBlur.Load() || p.pinned || p.dragging || p.previewing ||
-		p.groupPopoverActive() || p.notePopoverActive() {
+		p.groupPopoverActive() || p.notePopoverActive() || p.itemShortcutPopoverActive() {
 		return
 	}
 	p, window := panelForWindow(self, note)
@@ -95,6 +99,9 @@ func panelWindowDidOrderOffScreen(self objc.ID, _ objc.SEL, note objc.ID) {
 	if p.notePopoverActive() {
 		p.noteClosing = true
 		p.notePopover.Send(sel("close"))
+	}
+	if p.itemShortcutPopoverActive() {
+		p.dismissItemShortcutPopover(true)
 	}
 }
 

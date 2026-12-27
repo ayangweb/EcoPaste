@@ -7,10 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/menu"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
@@ -43,6 +46,9 @@ type shell struct {
 	hotkeyPlatformRelease func()
 	registerNumpadHotKey  func(key string, onPress func()) (shellHotKeyHandle, bool)
 	hotkeysSuspended      bool
+	itemShortcuts         func(context.Context) ([]database.ItemShortcut, error)
+	pasteItem             func(context.Context, string) error
+	beforeItemPaste       func()
 }
 
 func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string), togglePanel func()) *shell {
@@ -257,12 +263,31 @@ type shellHotKeyReleaser interface {
 	Release()
 }
 
+const itemHotKeyIDPrefix = "item:"
+
+type itemShortcutPasteKey struct{}
+
+// withItemShortcutPaste marks a paste requested by a global item shortcut so
+// platform paste handlers can skip panel hide/focus restoration when the
+// panel is already closed.
+func withItemShortcutPaste(ctx context.Context) context.Context {
+	return context.WithValue(ctx, itemShortcutPasteKey{}, true)
+}
+
+func isItemShortcutPaste(ctx context.Context) bool {
+	marked, _ := ctx.Value(itemShortcutPasteKey{}).(bool)
+	return marked
+}
+
 func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
 	var result error
 	pending := false
 	for _, binding := range bindings {
 		state := binding.handle.State()
 		pending = pending || state == desktop.HotKeyPending
+		if changed == "" && strings.HasPrefix(binding.id, itemHotKeyIDPrefix) {
+			continue
+		}
 		if result != nil || (changed != "" && binding.id != changed) {
 			continue
 		}
@@ -274,6 +299,34 @@ func shellHotKeyResult(bindings []shellHotKey, changed string) (error, bool) {
 		}
 	}
 	return result, pending
+}
+
+// logShellItemHotKeyErrors records item shortcuts that could not be registered
+// without failing the surrounding settings or item update.
+func logShellItemHotKeyErrors(bindings []shellHotKey, changed string) {
+	if changed != "" {
+		return
+	}
+	for _, binding := range bindings {
+		if !strings.HasPrefix(binding.id, itemHotKeyIDPrefix) {
+			continue
+		}
+		switch binding.handle.State() {
+		case desktop.HotKeyTaken:
+			slog.Warn("item shortcut occupied", "module", "desktopapp.hotkey", "binding", binding.id, "key", binding.key)
+		case desktop.HotKeyUnsupported:
+			slog.Warn("item shortcut unsupported", "module", "desktopapp.hotkey", "binding", binding.id, "key", binding.key)
+		}
+	}
+}
+
+func shellHotKeyLabelFor(bindings settings.Shortcuts, registered []shellHotKey, changed string) string {
+	for _, binding := range registered {
+		if binding.id == changed {
+			return binding.key
+		}
+	}
+	return shellHotKeyLabel(bindings, changed)
 }
 
 func shellHotKeyLabel(bindings settings.Shortcuts, changed string) string {
@@ -331,6 +384,20 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		"openClipboard":  s.panelAction,
 		"openPreference": func(string) { preferenceAction() },
 	}
+	var items []database.ItemShortcut
+	if s.itemShortcuts != nil && s.pasteItem != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		items, _ = s.itemShortcuts(ctx)
+		cancel()
+		for _, item := range items {
+			if item.Shortcut == "" {
+				continue
+			}
+			action := "item-" + item.ID
+			id := item.ID
+			activationActions[action] = func(string) { s.triggerItemPaste(id) }
+		}
+	}
 	if s.registerPlatformHotKeys(bindings, changed, temporary, done, activationActions) {
 		return
 	}
@@ -338,7 +405,7 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 	s.app.Run(func() { owner = s.app.Child() })
 	s.hotkeyOwner = owner
 	owner.Run(func() {
-		registered := make([]shellHotKey, 0, 2)
+		registered := make([]shellHotKey, 0, 2+len(items))
 		add := func(id, key string) {
 			if key == "" {
 				return
@@ -365,6 +432,15 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		}
 		add("openClipboard", bindings.OpenClipboard.ActiveKey())
 		add("openPreference", bindings.OpenPreference.ActiveKey())
+		for _, item := range items {
+			if item.Shortcut == "" {
+				continue
+			}
+			bindingID := itemshortcut.BindingID(item.ID)
+			id := item.ID
+			actions[bindingID] = func() { s.triggerItemPaste(id) }
+			add(bindingID, item.Shortcut)
+		}
 		finished := false
 		var stopEffect func()
 		var stopTimer func() bool
@@ -385,6 +461,7 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 				}
 				return
 			}
+			logShellItemHotKeyErrors(registered, changed)
 			if temporary && s.hotkeysSuspended {
 				s.releaseHotKeys()
 			}
@@ -405,10 +482,112 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		})
 		if len(registered) > 0 {
 			stopTimer = owner.AfterFunc(s.hotKeyTimeout(), func() {
-				complete(fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabel(bindings, changed)))
+				complete(fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabelFor(bindings, registered, changed)))
 			})
 		}
 	})
+}
+
+// loadItemShortcuts reads the persisted item shortcuts outside the hotkey
+// registration pass while keeping failures non-fatal for app-level shortcuts.
+func (s *shell) loadItemShortcuts() []database.ItemShortcut {
+	if s == nil || s.itemShortcuts == nil || s.pasteItem == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	items, err := s.itemShortcuts(ctx)
+	if err != nil {
+		slog.Error("load item shortcuts", "module", "desktopapp.hotkey", "error", err)
+		return nil
+	}
+	return items
+}
+
+func itemShortcutPortalAction(id string) string { return "item-" + id }
+
+func itemShortcutPortalID(action string) string {
+	if strings.HasPrefix(action, "item-") {
+		return itemshortcut.BindingID(strings.TrimPrefix(action, "item-"))
+	}
+	return action
+}
+
+// setItemSource installs the item shortcut source and registers all current
+// item shortcuts without disturbing the existing app-wide bindings.
+func (s *shell) setItemSource(source func(context.Context) ([]database.ItemShortcut, error), paste func(context.Context, string) error) {
+	s.itemShortcuts = source
+	s.pasteItem = paste
+	s.reloadHotKeys()
+}
+
+func (s *shell) reloadHotKeys() {
+	if s == nil || s.app == nil || s.hotkeysSuspended {
+		return
+	}
+	s.registerHotKeys(s.shortcuts, "", false, nil)
+}
+
+func (s *shell) triggerItemPaste(id string) {
+	if s.hotkeysSuspended || s.pasteItem == nil {
+		return
+	}
+	if s.panelVisible == nil || !s.panelVisible() {
+		if s.beforeItemPaste != nil {
+			s.beforeItemPaste()
+		}
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(withItemShortcutPaste(s.app.Context()), 10*time.Second)
+		defer cancel()
+		if err := s.pasteItem(ctx, id); err != nil {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			slog.Error("paste item shortcut", "module", "desktopapp.hotkey", "item", id, "error", err)
+			s.notifyItemShortcutError(err)
+		}
+	}()
+}
+
+func (s *shell) notifyItemShortcutError(err error) {
+	if s.app == nil || err == nil {
+		return
+	}
+	s.app.Post(func() {
+		if notifyErr := s.app.ShowNotification(core.Notification{
+			ID:    "item-shortcut-error",
+			Title: "EcoPaste",
+			Body:  err.Error(),
+		}, nil); notifyErr != nil {
+			slog.Warn("show item shortcut warning", "module", "desktopapp.hotkey", "error", notifyErr)
+		}
+	})
+}
+
+// applyItemShortcut re-registers all shortcuts and reports the result for one
+// item binding so callers can roll back failed changes.
+func (s *shell) applyItemShortcut(ctx context.Context, id string) error {
+	if s.app == nil {
+		return nil
+	}
+	changed := itemshortcut.BindingID(id)
+	done := make(chan error, 1)
+	s.app.Post(func() {
+		if s.hotkeysSuspended {
+			done <- nil
+			return
+		}
+		s.registerHotKeys(s.shortcuts, changed, true, func(err error) {
+			done <- err
+		})
+	})
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (s *shell) releaseHotKeys() {

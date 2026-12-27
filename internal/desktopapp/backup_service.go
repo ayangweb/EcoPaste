@@ -13,6 +13,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -44,6 +45,7 @@ type backupService struct {
 	syncAutostart  func(context.Context) error
 	applyRuntime   func(settings.Settings)
 	applyShortcuts func() error
+	reloadHotKeys  func() error
 	mu             sync.Mutex
 }
 
@@ -104,6 +106,9 @@ func (s *backupService) ChangeDataDir(ctx context.Context, parent string) error 
 		func(ctx context.Context, next *storage.Paths) error {
 			return s.reloadPaths(ctx, next)
 		})
+	if err == nil {
+		s.reloadShortcutsBestEffort("change data directory")
+	}
 	return err
 }
 
@@ -127,6 +132,9 @@ func (s *backupService) RestoreDefaultDataDir(ctx context.Context) error {
 		func(ctx context.Context, next *storage.Paths) error {
 			return s.reloadPaths(ctx, next)
 		})
+	if err == nil {
+		s.reloadShortcutsBestEffort("restore default data directory")
+	}
 	return err
 }
 
@@ -265,19 +273,46 @@ func (s *backupService) merge(ctx context.Context, path, password string) (out p
 			s.reloadSounds(ctx, previous)
 		}
 	}
+	s.reconcileItemShortcuts(ctx)
 	unlock()
 
 	if settingsErr != nil {
 		slog.Error("apply imported settings", "module", "desktopapp.backup", "error", settingsErr)
 		out.SettingsError = settingsErr.Error()
+		s.reloadShortcutsBestEffort("merge backup")
 		s.notify()
 		return out, nil
 	}
 	if len(merged.Settings) > 0 {
 		out.AutostartError, out.ShortcutError = s.applyReloadedSettings(ctx, next)
+	} else {
+		s.reloadShortcutsBestEffort("merge backup")
 	}
 	s.notify()
 	return out, nil
+}
+
+func (s *backupService) reconcileItemShortcuts(ctx context.Context) {
+	if s.db == nil || s.store == nil {
+		return
+	}
+	cleared, err := itemshortcut.ReconcileConflicts(ctx, s.db, s.store.Snapshot().Shortcuts)
+	if err != nil {
+		slog.Error("reconcile item shortcuts", "module", "desktopapp.backup", "error", err)
+		return
+	}
+	if len(cleared) > 0 {
+		slog.Info("cleared conflicting item shortcuts", "module", "desktopapp.backup", "count", len(cleared))
+	}
+}
+
+func (s *backupService) reloadShortcutsBestEffort(reason string) {
+	if s.reloadHotKeys == nil {
+		return
+	}
+	if err := s.reloadHotKeys(); err != nil {
+		slog.Error("reload shortcuts", "module", "desktopapp.backup", "reason", reason, "error", err)
+	}
 }
 
 func (s *backupService) overwrite(ctx context.Context, path, password string) (out presentation.BackupImportResult, err error) {
@@ -375,6 +410,7 @@ func (s *backupService) reloadPaths(ctx context.Context, paths *storage.Paths) e
 		}
 		s.policy.Replace(permissions)
 	}
+	s.reconcileItemShortcuts(ctx)
 	if s.sounds != nil {
 		s.sounds.Rebase(ctx, paths.Resources, previousSounds)
 	}

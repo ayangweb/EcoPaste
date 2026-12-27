@@ -5,11 +5,13 @@ package desktopapp
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/native/windows"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -179,6 +181,11 @@ func (h *windowsHistory) Clear(ctx context.Context, all bool) error {
 	case h.runtime.changed <- struct{}{}:
 	default:
 	}
+	if h.applyItemShortcut != nil {
+		if err := h.applyItemShortcut(ctx, ""); err != nil {
+			slog.Warn("reload item shortcuts after clearing history", "module", "desktopapp.hotkey", "error", err)
+		}
+	}
 	return nil
 }
 
@@ -199,12 +206,28 @@ func (h *windowsHistory) Delete(ctx context.Context, id string) error {
 	if err := h.db.Delete(ctx, id); err != nil {
 		return err
 	}
+	if h.applyItemShortcut != nil {
+		if err := h.applyItemShortcut(ctx, ""); err != nil {
+			slog.Warn("reload item shortcuts after deleting item", "module", "desktopapp.hotkey", "error", err)
+		}
+	}
 	if entry.Kind == database.KindImage {
 		if err := h.images.Remove(entry.Content); err != nil {
 			return fmt.Errorf(i18n.T(i18n.ErrorDeleteImage), err)
 		}
 	}
 	return nil
+}
+
+func (h *windowsHistory) SetShortcut(ctx context.Context, id, value string) (string, error) {
+	saved, err := itemshortcut.Set(ctx, h.db, h.store, h.applyItemShortcut, id, value)
+	if err != nil {
+		return "", err
+	}
+	if h.runtime != nil {
+		h.runtime.signal()
+	}
+	return saved, nil
 }
 
 func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {

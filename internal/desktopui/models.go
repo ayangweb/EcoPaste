@@ -19,6 +19,7 @@ type HistoryModel interface {
 	Reveal(context.Context, string) error
 	SaveImage(context.Context, string) error
 	SaveNote(context.Context, string, string) error
+	SetShortcut(context.Context, string, string) (string, error)
 	ToggleFavorite(context.Context, string) (bool, error)
 	TogglePinned(context.Context, string) (bool, error)
 	Delete(context.Context, string) error

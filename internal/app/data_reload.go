@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -57,10 +59,20 @@ func (r *clipboardRuntime) reloadDataStateLocked(ctx context.Context, paths *sto
 	}
 	r.clearDataCaches()
 	r.paths = paths
+	shortcuts := settings.Default().Shortcuts
+	if r.store != nil {
+		shortcuts = r.store.Snapshot().Shortcuts
+	}
+	if cleared, err := itemshortcut.ReconcileConflicts(ctx, r.db, shortcuts); err != nil {
+		slog.Error("reconcile item shortcuts", "module", "app.data", "error", err)
+	} else if len(cleared) > 0 {
+		slog.Info("cleared conflicting item shortcuts", "module", "app.data", "count", len(cleared))
+	}
 	r.Signal()
 	if r.apps != nil {
 		r.apps.signalChanged()
 	}
+	r.notifyDataReloaded()
 	return nil
 }
 

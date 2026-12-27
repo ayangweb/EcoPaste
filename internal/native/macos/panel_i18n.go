@@ -29,6 +29,7 @@ func (p *Panel) applyLanguage(language string) {
 	}
 	p.refreshGroupPopoverText()
 	p.refreshNotePopoverText()
+	p.refreshItemShortcutPopoverText()
 	p.updateEmptyState()
 	p.updateFooter()
 }

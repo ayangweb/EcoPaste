@@ -40,7 +40,43 @@ type clipboardRuntime struct {
 
 	dataMu sync.Mutex
 
+	pruneMu        sync.Mutex
+	onPrune        func()
+	onDataReloaded func()
+
 	backupOverwritePending atomic.Bool
+}
+
+// setOnPrune installs the callback that reconciles item shortcuts after the
+// cleanup loop removes history rows.
+func (r *clipboardRuntime) setOnPrune(fn func()) {
+	r.pruneMu.Lock()
+	r.onPrune = fn
+	r.pruneMu.Unlock()
+}
+
+func (r *clipboardRuntime) notifyPrune() {
+	r.pruneMu.Lock()
+	fn := r.onPrune
+	r.pruneMu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+func (r *clipboardRuntime) setOnDataReloaded(fn func()) {
+	r.pruneMu.Lock()
+	r.onDataReloaded = fn
+	r.pruneMu.Unlock()
+}
+
+func (r *clipboardRuntime) notifyDataReloaded() {
+	r.pruneMu.Lock()
+	fn := r.onDataReloaded
+	r.pruneMu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func (r *clipboardRuntime) Signal() {

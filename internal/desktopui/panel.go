@@ -327,6 +327,7 @@ func (s *panelState) closeTransient() {
 	s.pendingID.Set("")
 	s.clearOpen.Set(false)
 	s.closeNoteEditor()
+	s.closeItemShortcutEditor()
 	s.notices.dismiss(panelNoticeID)
 }
 
@@ -524,7 +525,7 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			panelHeader(cx, state),
 			panelListArea(cx, state),
 			panelFooter(cx, state),
-			panelDialogs(cx, state),
+			panelDialogs(cx, state, colors, cx.Dark()),
 		},
 	}
 	// Each panel window is a transparent surface sized exactly to its rounded

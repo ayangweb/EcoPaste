@@ -36,6 +36,7 @@ type windowsBackup struct {
 	syncAutostart  func(context.Context) error
 	applyRuntime   func(settings.Settings)
 	applyShortcuts func() error
+	reloadHotKeys  func() error
 }
 
 func (b *windowsBackup) currentPaths() *storage.Paths {
@@ -86,6 +87,7 @@ func (b *windowsBackup) service() *backupService {
 			}
 			return nil
 		},
+		reloadHotKeys: b.reloadHotKeys,
 	}
 	if b.runtime == nil {
 		return service

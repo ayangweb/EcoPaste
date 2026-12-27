@@ -70,6 +70,8 @@ type linuxClipboardRuntime struct {
 	policy        *sourceapp.Policy
 	notify        func()
 	sounds        *desktopSounds
+	hooksMu       sync.Mutex
+	onCleanup     func()
 
 	ctx       context.Context
 	cancel    context.CancelFunc
@@ -121,7 +123,7 @@ func newLinuxClipboardRuntime(
 		service.CacheFileIcons = fileIconCache.Files
 	}
 	runtime.service = service
-	runtime.cleanup = clipboard.StartCleanupLoop(childCtx, service, store, historyCleanupInterval, time.Now, notify, func(run func()) {
+	runtime.cleanup = clipboard.StartCleanupLoop(childCtx, service, store, historyCleanupInterval, time.Now, runtime.cleanupNotify, func(run func()) {
 		runtime.dataMu.Lock()
 		defer runtime.dataMu.Unlock()
 		run()
@@ -129,6 +131,24 @@ func newLinuxClipboardRuntime(
 	go runtime.run()
 	go runtime.runCacheCleanup()
 	return runtime
+}
+
+func (r *linuxClipboardRuntime) setOnCleanup(fn func()) {
+	r.hooksMu.Lock()
+	r.onCleanup = fn
+	r.hooksMu.Unlock()
+}
+
+func (r *linuxClipboardRuntime) cleanupNotify() {
+	if r.notify != nil {
+		r.notify()
+	}
+	r.hooksMu.Lock()
+	fn := r.onCleanup
+	r.hooksMu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func (r *linuxClipboardRuntime) setSounds(sounds *desktopSounds) {

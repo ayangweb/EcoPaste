@@ -1,9 +1,12 @@
 package app
 
 import (
+	"context"
 	"fmt"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
@@ -18,6 +21,20 @@ func (m *settingsModel) applyShortcut(path string, value any) error {
 	change, err := settings.BuildShortcutChange(snapshot, path, value)
 	if err != nil {
 		return shortcut.LocalizeError(err)
+	}
+	if change.Target.Scope == shortcut.ScopeGlobal && !change.Target.Enabled && m.itemShortcuts != nil {
+		candidate := change.Next.Binding(change.Target.Action).Keys
+		if candidate != "" {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			items, err := m.itemShortcuts(ctx)
+			cancel()
+			if err != nil {
+				return err
+			}
+			if itemshortcut.ConflictsAnyItem(items, candidate) {
+				return shortcut.LocalizeError(shortcut.ErrConflict)
+			}
+		}
 	}
 	if _, err := m.store.Update(change.Patch); err != nil {
 		return fmt.Errorf(i18n.T(i18n.ShortcutSave), err)

@@ -267,6 +267,8 @@
   },
   "menu": {
     "addNote": "Add Note…",
+    "changeShortcut": "Change Shortcut…",
+    "clearShortcut": "Clear Shortcut",
     "copy": "Copy",
     "copyPlain": "Copy as Plain Text",
     "editNote": "Edit Note…",
@@ -279,6 +281,7 @@
     "revealWindows": "Show in File Explorer",
     "saveImage": "Save Image…",
     "sendEmail": "Compose Email",
+    "setShortcut": "Set Shortcut…",
     "unfavorite": "Remove from Favorites",
     "ungrouped": "Ungrouped",
     "unpin": "Unpin"
@@ -331,6 +334,9 @@
     "revealFailed": "Couldn’t show item in Finder",
     "revealFailedWindows": "Couldn’t show item in File Explorer",
     "settingsFailed": "Couldn’t save settings",
+    "shortcutCleared": "Shortcut cleared",
+    "shortcutFailed": "Couldn’t save shortcut",
+    "shortcutSaved": "Shortcut saved",
     "soundImportFailed": "Couldn’t import sound",
     "soundPreviewFailed": "Couldn’t preview sound",
     "stack": "Notifications",
@@ -717,5 +723,12 @@
     "readOnlyNote": "Preview mode. Editing is not available in this build.",
     "showTrayIcon": "Show Tray Icon",
     "openDataFolder": "Open Data Folder"
+  },
+  "itemShortcut": {
+    "clear": "Clear Shortcut",
+    "close": "Close",
+    "description": "Press a shortcut to paste this item from anywhere. Press Delete to clear.",
+    "portalDescription": "Paste “%s”",
+    "title": "Item Shortcut"
   }
 }

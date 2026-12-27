@@ -3,8 +3,11 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -47,6 +50,25 @@ func (k *hotKeySet) register(request *hotKeyRequest) {
 			handle := desktop.RegisterHotKey(owner, registrationShortcut(binding.key), k.action(owner, binding.action))
 			bindings = append(bindings, hotKeyBinding{id: binding.id, key: binding.key, handle: handle})
 		}
+		if k.db != nil && k.onItem != nil {
+			if items, err := k.db.ItemShortcuts(request.ctx); err != nil {
+				slog.Error("load item shortcuts", "module", "app.hotkey", "error", err)
+			} else {
+				for _, item := range items {
+					if item.Shortcut == "" {
+						continue
+					}
+					id := item.ID
+					action := func() {
+						if k.onItem != nil {
+							k.onItem(id)
+						}
+					}
+					handle := desktop.RegisterHotKey(owner, registrationShortcut(item.Shortcut), k.action(owner, action))
+					bindings = append(bindings, hotKeyBinding{id: itemshortcut.BindingID(id), key: item.Shortcut, handle: handle})
+				}
+			}
+		}
 		owner.Effect(func() {
 			if _, pending := hotKeyResult(bindings, request.changed); pending {
 				return
@@ -76,6 +98,7 @@ func (k *hotKeySet) registrationFinished(owner *core.Scope, request *hotKeyReque
 	if pending {
 		return
 	}
+	logItemHotKeyErrors(bindings, request.changed)
 	if canceled := request.ctx.Err(); canceled != nil {
 		err = canceled
 		k.release()
@@ -93,7 +116,17 @@ func hotKeyResult(bindings []hotKeyBinding, changed string) (error, bool) {
 	for _, binding := range bindings {
 		state := binding.handle.State()
 		pending = pending || state == desktop.HotKeyPending
-		if result != nil || changed != "" && binding.id != changed {
+		if result != nil {
+			continue
+		}
+		if changed == "" {
+			// A full reload checks the application shortcuts. Per-item
+			// shortcuts are independent; their failures are logged below and
+			// never block saving unrelated settings.
+			if strings.HasPrefix(binding.id, "item:") {
+				continue
+			}
+		} else if binding.id != changed {
 			continue
 		}
 		switch state {
@@ -104,6 +137,22 @@ func hotKeyResult(bindings []hotKeyBinding, changed string) (error, bool) {
 		}
 	}
 	return result, pending
+}
+
+func logItemHotKeyErrors(bindings []hotKeyBinding, changed string) {
+	if changed != "" {
+		return
+	}
+	for _, binding := range bindings {
+		if !strings.HasPrefix(binding.id, "item:") {
+			continue
+		}
+		switch binding.handle.State() {
+		case desktop.HotKeyTaken, desktop.HotKeyUnsupported:
+			slog.Warn("register item shortcut", "module", "app.hotkey",
+				"id", binding.id, "key", binding.key, "state", binding.handle.State())
+		}
+	}
 }
 
 // NSGo already normalizes modifiers; its key vocabulary uses direction names

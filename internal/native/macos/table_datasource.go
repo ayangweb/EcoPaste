@@ -28,6 +28,8 @@ func historyTargetMethods() []objc.MethodDef {
 		{Cmd: sel("menuReveal:"), Fn: menuAction("reveal")},
 		{Cmd: sel("menuSaveImage:"), Fn: menuAction("saveImage")},
 		{Cmd: sel("menuNote:"), Fn: historyTargetMenuNote},
+		{Cmd: sel("menuShortcut:"), Fn: historyTargetMenuShortcut},
+		{Cmd: sel("menuClearShortcut:"), Fn: historyTargetMenuClearShortcut},
 		{Cmd: sel("menuMoveGroup:"), Fn: historyTargetMoveGroup},
 		{Cmd: sel("menuDelete:"), Fn: historyTargetDelete},
 	}
@@ -36,6 +38,18 @@ func historyTargetMethods() []objc.MethodDef {
 func historyTargetMenuNote(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if p := menuPanel(sender); p != nil {
 		p.showNotePopover(p.selection)
+	}
+}
+
+func historyTargetMenuShortcut(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	if p := menuPanel(sender); p != nil {
+		p.showItemShortcutPopover(p.selection)
+	}
+}
+
+func historyTargetMenuClearShortcut(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	if p := menuPanel(sender); p != nil && p.selection != "" {
+		p.cx.Emit("setItemShortcut", presentation.ItemShortcutChange{ID: p.selection, Value: ""})
 	}
 }
 

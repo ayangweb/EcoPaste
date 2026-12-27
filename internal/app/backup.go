@@ -10,6 +10,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -201,6 +202,15 @@ func (r *clipboardRuntime) mergeBackup(ctx context.Context, path, password strin
 		}
 	}
 	r.clearDataCaches()
+	shortcuts := settings.Default().Shortcuts
+	if r.store != nil {
+		shortcuts = r.store.Snapshot().Shortcuts
+	}
+	if cleared, err := itemshortcut.ReconcileConflicts(ctx, r.db, shortcuts); err != nil {
+		slog.Error("reconcile merged item shortcuts", "module", "app.backup", "error", err)
+	} else if len(cleared) > 0 {
+		slog.Info("cleared conflicting merged item shortcuts", "module", "app.backup", "count", len(cleared))
+	}
 	outcome := backupMergeOutcome{result: result}
 	if store == nil || len(result.Settings) == 0 {
 		return outcome, nil
@@ -210,6 +220,11 @@ func (r *clipboardRuntime) mergeBackup(ctx context.Context, path, password strin
 	if outcome.settingsErr != nil {
 		slog.Error("apply imported settings", "module", "app.backup", "error", outcome.settingsErr)
 		return outcome, nil
+	}
+	if cleared, err := itemshortcut.ReconcileConflicts(ctx, r.db, outcome.next.Shortcuts); err != nil {
+		slog.Error("reconcile imported settings with item shortcuts", "module", "app.backup", "error", err)
+	} else if len(cleared) > 0 {
+		slog.Info("cleared conflicting item shortcuts after settings import", "module", "app.backup", "count", len(cleared))
 	}
 	updated := outcome.next.Clipboard.Sounds
 	r.sounds.configure(updated, r.paths.Resources, true)
@@ -232,13 +247,11 @@ func runBackupMerge(app *core.Scope, runtime *clipboardRuntime, path, password s
 				return backupMergeOutcome{}, err
 			}
 			result := outcome.result
-			if store != nil && len(result.Settings) > 0 && outcome.settingsErr == nil {
-				if autostart != nil {
-					outcome.autostartErr = autostart.syncStored(ctx, store)
-				}
-				if reloadHotkeys != nil {
-					outcome.hotKeysErr = reloadHotkeys()
-				}
+			if store != nil && len(result.Settings) > 0 && outcome.settingsErr == nil && autostart != nil {
+				outcome.autostartErr = autostart.syncStored(ctx, store)
+			}
+			if reloadHotkeys != nil {
+				outcome.hotKeysErr = reloadHotkeys()
 			}
 			slog.Info("merged backup", "module", "app.backup", "items", result.Items, "skipped", result.Skipped,
 				"resources", result.Resources)

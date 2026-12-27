@@ -267,6 +267,8 @@
   },
   "menu": {
     "addNote": "添加备注…",
+    "changeShortcut": "更改快捷键…",
+    "clearShortcut": "清除快捷键",
     "copy": "复制",
     "copyPlain": "复制为纯文本",
     "editNote": "编辑备注…",
@@ -279,6 +281,7 @@
     "revealWindows": "在文件夹中显示",
     "saveImage": "存储图片…",
     "sendEmail": "撰写邮件",
+    "setShortcut": "设置快捷键…",
     "unfavorite": "取消收藏",
     "ungrouped": "未分组",
     "unpin": "取消置顶"
@@ -331,6 +334,9 @@
     "revealFailed": "在 Finder 中显示失败",
     "revealFailedWindows": "在文件夹中显示失败",
     "settingsFailed": "保存设置失败",
+    "shortcutCleared": "快捷键已清除",
+    "shortcutFailed": "保存快捷键失败",
+    "shortcutSaved": "快捷键已保存",
     "soundImportFailed": "导入音效失败",
     "soundPreviewFailed": "试听音效失败",
     "stack": "提示消息",
@@ -717,5 +723,12 @@
     "readOnlyNote": "当前为只读预览，暂不支持修改设置。",
     "showTrayIcon": "显示托盘图标",
     "openDataFolder": "打开数据目录"
+  },
+  "itemShortcut": {
+    "clear": "清除快捷键",
+    "close": "关闭",
+    "description": "按下快捷键即可在任意位置直接粘贴该条目。按 Delete 清除快捷键。",
+    "portalDescription": "粘贴“%s”",
+    "title": "条目快捷键"
   }
 }

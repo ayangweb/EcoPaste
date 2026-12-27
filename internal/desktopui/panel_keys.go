@@ -18,7 +18,8 @@ type shortcutHelpItem struct {
 
 func (s *panelState) shortcutBlocked() bool {
 	return s.shortcutHelpOpen.Get() || s.filterMenuOpen.Get() || s.groupPromptOpen.Get() ||
-		s.groupDeleteOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get() || s.noteOpen.Get()
+		s.groupDeleteOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get() || s.noteOpen.Get() ||
+		s.shortcutOpen.Get()
 }
 
 func (s *panelState) setShortcutHelpOpen(open bool) {
@@ -77,7 +78,8 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	state.keyScope = cx
 
 	escape := func() {
-		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() || state.groupDeleteOpen.Get() {
+		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() ||
+			state.groupDeleteOpen.Get() || state.shortcutOpen.Get() {
 			return
 		}
 		switch {

@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"log/slog"
+	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -50,6 +52,62 @@ func (h *panelHost) open() {
 		// layer draws its rounded card and shadow.
 		Transparent: true,
 	}, h.content)
+}
+
+// pasteItemShortcut handles a global per-item shortcut without opening the
+// panel: it writes the item to the clipboard, moves the panel out of the way,
+// and injects the paste into the frontmost application.
+func (h *panelHost) pasteItemShortcut(model *historyModel, id string) {
+	if h == nil || model == nil || model.runtime == nil {
+		return
+	}
+	ctx := model.runtime.ctx
+	go func() {
+		if err := model.PasteShortcut(ctx, id); err != nil {
+			slog.Error("paste item shortcut", "module", "app.panel", "error", err)
+			h.app.Post(func() {
+				if ctx.Err() == nil {
+					h.notifyShortcutError(err)
+				}
+			})
+			return
+		}
+		h.app.Post(func() { h.sendShortcutPaste(model) })
+	}()
+}
+
+func (h *panelHost) sendShortcutPaste(model *historyModel) {
+	visible := h.window != nil && h.window.Visible()
+	pinned := model.panelPinned.Load()
+	if visible {
+		h.Hide()
+	}
+	h.app.AfterFunc(70*time.Millisecond, func() {
+		if err := model.SendPaste(); err != nil {
+			slog.Error("send shortcut paste", "module", "app.panel", "error", err)
+			if visible && pinned {
+				h.Show()
+			}
+			h.notifyShortcutError(err)
+			return
+		}
+		if visible && pinned {
+			h.app.AfterFunc(50*time.Millisecond, func() { h.Show() })
+		}
+	})
+}
+
+func (h *panelHost) notifyShortcutError(err error) {
+	if err == nil || err == context.Canceled {
+		return
+	}
+	if notifyErr := h.app.ShowNotification(core.Notification{
+		ID:    "item-shortcut-error",
+		Title: "EcoPaste",
+		Body:  err.Error(),
+	}, nil); notifyErr != nil {
+		slog.Warn("show item shortcut warning", "module", "app.panel", "error", notifyErr)
+	}
 }
 
 func (h *panelHost) Show() {
