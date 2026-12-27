@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -66,7 +67,7 @@ func TestStoredSoundRepairsCorruptionAndHandlesRemoval(t *testing.T) {
 	}
 	path := filepath.Join(resources, "sounds", hash)
 	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("stored file = %v, err = %v", info, err)
 	}
 	if err := os.WriteFile(path, []byte("bad"), 0o600); err != nil {

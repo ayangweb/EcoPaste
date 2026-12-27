@@ -222,6 +222,43 @@ func TestTranslationsSupportConcurrentLanguageChanges(t *testing.T) {
 	readers.Wait()
 }
 
+// TestUserFacingCatalogsReserveThisAppForAppRules keeps app references
+// unambiguous: copy about EcoPaste itself names EcoPaste, while 此应用 /
+// this app only names the third-party app selected in source app rules, and
+// 当前应用 / current app is never used for either.
+func TestUserFacingCatalogsReserveThisAppForAppRules(t *testing.T) {
+	thisApp := []struct {
+		lang Language
+		term string
+	}{
+		{LanguageZhCN, "此应用"},
+		{LanguageEnUS, "this app"},
+	}
+	for _, check := range thisApp {
+		for key, text := range readCatalog(t, check.lang) {
+			if !strings.Contains(strings.ToLower(text), check.term) {
+				continue
+			}
+			if !strings.HasPrefix(key, "settings.apps.") {
+				t.Errorf("%s %s should name EcoPaste instead of %s: %q", check.lang, key, check.term, text)
+			}
+		}
+	}
+	for _, check := range []struct {
+		lang Language
+		term string
+	}{
+		{LanguageZhCN, "当前应用"},
+		{LanguageEnUS, "current app"},
+	} {
+		for key, text := range readCatalog(t, check.lang) {
+			if strings.Contains(strings.ToLower(text), check.term) {
+				t.Errorf("%s %s should not say %s: %q", check.lang, key, check.term, text)
+			}
+		}
+	}
+}
+
 func TestUnknownKeyReturnsItsName(t *testing.T) {
 	if got := T(Key("missing.key")); got != "missing.key" {
 		t.Fatalf("unknown key = %q", got)

@@ -56,20 +56,28 @@ func (s *pngIconStore) StorePNG(data []byte) (string, error) {
 // Path returns the absolute path for an icon file name. Invalid names are
 // rejected so imported data cannot escape the icon directory.
 func (s *pngIconStore) Path(name string) string {
-	if name == "" || filepath.Base(name) != name {
+	if name == "" || name == "." || name == ".." || filepath.Base(name) != name {
 		return ""
 	}
 	return filepath.Join(s.rootDir(), name)
 }
 
-// Exists reports whether the icon file is still present.
-func (s *pngIconStore) Exists(name string) bool {
+// ExistingPath returns the absolute path for an icon file name when the file
+// is still present, combining Path and Exists into one lookup.
+func (s *pngIconStore) ExistingPath(name string) string {
 	path := s.Path(name)
 	if path == "" {
-		return false
+		return ""
 	}
-	_, err := os.Stat(path)
-	return err == nil
+	if _, err := os.Stat(path); err != nil {
+		return ""
+	}
+	return path
+}
+
+// Exists reports whether the icon file is still present.
+func (s *pngIconStore) Exists(name string) bool {
+	return s.ExistingPath(name) != ""
 }
 
 // RemoveUnreferenced deletes PNG icons not present in the referenced set.
@@ -90,7 +98,8 @@ func (s *pngIconStore) removeUnreferenced(ctx context.Context, referenced map[st
 	if err := ctx.Err(); err != nil {
 		return 0, 0, err
 	}
-	entries, err := os.ReadDir(s.rootDir())
+	root := s.rootDir()
+	entries, err := os.ReadDir(root)
 	if os.IsNotExist(err) {
 		return 0, 0, nil
 	}
@@ -119,7 +128,7 @@ func (s *pngIconStore) removeUnreferenced(ctx context.Context, referenced map[st
 		if !cutoff.IsZero() && !info.ModTime().Before(cutoff) {
 			continue
 		}
-		if err := os.Remove(filepath.Join(s.rootDir(), name)); err != nil && !os.IsNotExist(err) {
+		if err := os.Remove(filepath.Join(root, name)); err != nil && !os.IsNotExist(err) {
 			return removed, bytes, fmt.Errorf("remove %s %s: %w", s.kind, name, err)
 		}
 		removed++

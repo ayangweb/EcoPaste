@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -69,7 +70,7 @@ func TestExtractPayloadPreservesResources(t *testing.T) {
 				if err != nil || !bytes.Equal(data, file.data) {
 					t.Fatalf("%s content changed: %v", file.name, err)
 				}
-				if info, err := os.Stat(path); err != nil || info.Mode().Perm() != controlInfo.Mode().Perm() {
+				if info, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != controlInfo.Mode().Perm()) {
 					t.Fatalf("%s permissions changed: %v", file.name, err)
 				}
 			}
@@ -126,14 +127,14 @@ func TestMergeResourcesPreservesFiles(t *testing.T) {
 		if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, file.data) {
 			t.Fatalf("%s content changed: %v", file.name, err)
 		}
-		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o644 {
+		if info, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o644) {
 			t.Fatalf("%s permissions changed: %v", file.name, err)
 		}
 	}
 	if data, err := os.ReadFile(existing); err != nil || string(data) != "local" {
 		t.Fatalf("existing resource changed: %v", err)
 	}
-	if info, err := os.Stat(existing); err != nil || info.Mode().Perm() != 0o600 {
+	if info, err := os.Stat(existing); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("existing resource permissions changed: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(target, "ignored.tmp")); !os.IsNotExist(err) {

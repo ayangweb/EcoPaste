@@ -160,6 +160,38 @@ func TestHistoryStorageBytesCountsHistoryIndexesAndFTS(t *testing.T) {
 	}
 }
 
+func TestHistoryStorageBytesIgnoresUnrelatedTables(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	before, err := db.HistoryStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.conn().ExecContext(ctx, `CREATE TABLE unrelated (id INTEGER PRIMARY KEY, data BLOB)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.conn().ExecContext(ctx, `INSERT INTO unrelated(data) VALUES (zeroblob(200000))`); err != nil {
+		t.Fatal(err)
+	}
+	withUnrelated, err := db.HistoryStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withUnrelated != before {
+		t.Fatalf("history bytes changed from %d to %d after unrelated table write", before, withUnrelated)
+	}
+	for index := range 50 {
+		insertAt(t, db, strings.Repeat("x", 500)+strconv.Itoa(index), time.Now().UTC())
+	}
+	after, err := db.HistoryStorageBytes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after <= withUnrelated {
+		t.Fatalf("history bytes = %d, want increase from %d", after, withUnrelated)
+	}
+}
+
 func TestCleanupCandidatesAreOldestUnprotectedFirst(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()

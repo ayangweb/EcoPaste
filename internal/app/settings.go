@@ -1,9 +1,8 @@
 package app
 
 import (
+	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -58,35 +57,36 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 	snapshot := m.store.Snapshot()
 	cfg := snapshot.Clipboard
 	return presentation.SettingsValues{
-		TrayIcon:               snapshot.General.TrayIcon,
-		AutoStart:              snapshot.General.AutoStart,
-		Theme:                  string(snapshot.Appearance.Theme),
-		Language:               string(snapshot.Appearance.Language),
-		DataDir:                m.currentDataDir(),
-		CanRestoreDataDir:      m.canRestoreDataDir != nil && m.canRestoreDataDir(),
-		CopyThenHideWindow:     cfg.Content.CopyThenHideWindow,
-		CopySound:              soundValues(cfg.Sounds.Copy),
-		PasteSound:             soundValues(cfg.Sounds.Paste),
-		ShowOriginalPreview:    cfg.Content.ShowOriginalPreview,
-		AutoFavorite:           cfg.Content.AutoFavorite,
-		AutoPaste:              string(cfg.Content.AutoPaste),
-		ConfirmDelete:          cfg.Content.ConfirmDelete,
-		Sort:                   string(cfg.Content.Sort),
-		WindowPosition:         string(cfg.Window.Position),
-		ClearFiltersOnOpen:     cfg.Window.ClearFiltersOnOpen,
-		ScrollToTopOnOpen:      cfg.Window.ScrollToTopOnOpen,
-		Density:                string(cfg.Display.Density),
-		SecretHandling:         string(cfg.Sensitive.Handling),
-		Retention:              encodeRetention(cfg.History.Retention),
-		MaxCount:               cfg.History.MaxCount,
-		MaxStorageMB:           cfg.History.MaxStorageMB,
-		MaxTextMB:              cfg.Capture.MaxTextMB,
-		MaxImageMB:             cfg.Capture.MaxImageMB,
-		Apps:                   m.loadSourceApps(),
-		OpenClipboardShortcut:  snapshot.Shortcuts.OpenClipboard,
-		OpenPreferenceShortcut: snapshot.Shortcuts.OpenPreference,
-		Plugins:                m.loadPlugins(),
-		PluginCatalog:          m.loadPluginCatalog(),
+		TrayIcon:            snapshot.General.TrayIcon,
+		AutoStart:           snapshot.General.AutoStart,
+		Theme:               string(snapshot.Appearance.Theme),
+		Language:            string(snapshot.Appearance.Language),
+		DataDir:             m.currentDataDir(),
+		CanRestoreDataDir:   m.canRestoreDataDir != nil && m.canRestoreDataDir(),
+		CopyThenHideWindow:  cfg.Content.CopyThenHideWindow,
+		UpdateOnReuse:       cfg.Content.UpdateOnReuse,
+		CopySound:           soundValues(cfg.Sounds.Copy),
+		PasteSound:          soundValues(cfg.Sounds.Paste),
+		ShowOriginalPreview: cfg.Content.ShowOriginalPreview,
+		AutoFavorite:        cfg.Content.AutoFavorite,
+		AutoPaste:           string(cfg.Content.AutoPaste),
+		ConfirmDelete:       cfg.Content.ConfirmDelete,
+		Sort:                string(cfg.Content.Sort),
+		WindowPosition:      string(cfg.Window.Position),
+		ClearFiltersOnOpen:  cfg.Window.ClearFiltersOnOpen,
+		ScrollToTopOnOpen:   cfg.Window.ScrollToTopOnOpen,
+		Density:             string(cfg.Display.Density),
+		SecretHandling:      string(cfg.Sensitive.Handling),
+		Retention:           encodeRetention(cfg.History.Retention),
+		MaxCount:            cfg.History.MaxCount,
+		MaxStorageMB:        cfg.History.MaxStorageMB,
+		MaxTextMB:           cfg.Capture.MaxTextMB,
+		MaxImageMB:          cfg.Capture.MaxImageMB,
+		KeepAllFormats:      cfg.Capture.KeepAllFormats,
+		Apps:                m.loadSourceApps(),
+		Shortcuts:           presentation.BuildSettingsShortcuts(snapshot.Shortcuts),
+		Plugins:             m.loadPlugins(),
+		PluginCatalog:       m.loadPluginCatalog(),
 	}
 }
 
@@ -180,7 +180,9 @@ var settingsPaths = map[string][]string{
 	"appearance.language":         {"appearance", "language"},
 	"capture.maxTextMb":           {"clipboard", "capture", "maxTextMb"},
 	"capture.maxImageMb":          {"clipboard", "capture", "maxImageMb"},
+	"capture.keepAllFormats":      {"clipboard", "capture", "keepAllFormats"},
 	"content.copyThenHideWindow":  {"clipboard", "content", "copyThenHideWindow"},
+	"content.updateOnReuse":       {"clipboard", "content", "updateOnReuse"},
 	"content.confirmDelete":       {"clipboard", "content", "confirmDelete"},
 	"content.autoPaste":           {"clipboard", "content", "autoPaste"},
 	"content.autoFavorite":        {"clipboard", "content", "autoFavorite"},
@@ -194,51 +196,18 @@ var settingsPaths = map[string][]string{
 }
 
 func encodeRetention(r settings.Retention) string {
-	if r.Unit == settings.RetentionForever || r.Value == 0 {
-		return "forever"
-	}
-	unit := "d"
-	switch r.Unit {
-	case settings.RetentionHours:
-		unit = "h"
-	case settings.RetentionWeeks:
-		unit = "w"
-	case settings.RetentionMonths:
-		unit = "mo"
-	}
-	return strconv.FormatUint(uint64(r.Value), 10) + unit
+	return settings.FormatRetention(r)
 }
 
 func decodeRetention(text string) (settings.Retention, error) {
-	if text == "forever" {
-		return settings.Retention{Unit: settings.RetentionForever}, nil
-	}
-	if strings.HasSuffix(text, "mo") {
-		value, err := strconv.ParseUint(strings.TrimSuffix(text, "mo"), 10, 32)
-		if err != nil {
-			return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetention), text)
-		}
-		return settings.Retention{Value: uint32(value), Unit: settings.RetentionMonths}, nil
-	}
-	if len(text) < 2 {
-		return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetention), text)
-	}
-	value, err := strconv.ParseUint(text[:len(text)-1], 10, 32)
+	retention, err := settings.ParseRetention(text)
 	if err != nil {
+		if errors.Is(err, settings.ErrInvalidRetentionUnit) {
+			return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetentionUnit), text)
+		}
 		return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetention), text)
 	}
-	var unit settings.RetentionUnit
-	switch text[len(text)-1:] {
-	case "h":
-		unit = settings.RetentionHours
-	case "d":
-		unit = settings.RetentionDays
-	case "w":
-		unit = settings.RetentionWeeks
-	default:
-		return settings.Retention{}, fmt.Errorf(i18n.T(i18n.ErrorInvalidRetentionUnit), text)
-	}
-	return settings.Retention{Value: uint32(value), Unit: unit}, nil
+	return retention, nil
 }
 
 func (m *settingsModel) storePluginCommandResult(path, result string) {

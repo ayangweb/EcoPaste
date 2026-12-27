@@ -5,7 +5,6 @@
 package shortcut
 
 import (
-	"strconv"
 	"strings"
 )
 
@@ -13,7 +12,52 @@ var modifiers = map[string]struct{}{
 	"command": {}, "control": {}, "alt": {}, "shift": {},
 }
 
-var captureModifiers = []string{"command", "control", "alt", "shift"}
+// numpadKeys maps recorder key names to stored shortcut key names for numeric
+// keypad keys. They stay distinct from the main-row digits and symbols because
+// Windows registers the keypad as separate virtual keys.
+var numpadKeys = map[string]string{
+	"numpad0":        "Numpad0",
+	"numpad1":        "Numpad1",
+	"numpad2":        "Numpad2",
+	"numpad3":        "Numpad3",
+	"numpad4":        "Numpad4",
+	"numpad5":        "Numpad5",
+	"numpad6":        "Numpad6",
+	"numpad7":        "Numpad7",
+	"numpad8":        "Numpad8",
+	"numpad9":        "Numpad9",
+	"numpadadd":      "NumpadAdd",
+	"numpadsubtract": "NumpadSubtract",
+	"numpadmultiply": "NumpadMultiply",
+	"numpaddivide":   "NumpadDivide",
+	"numpaddecimal":  "NumpadDecimal",
+}
+
+// NumpadCodeKey maps a physical numpad key's KeyboardEvent.code to the
+// lowercase key name recorded by the shortcut recorder.
+func NumpadCodeKey(code string) (string, bool) {
+	key := strings.ToLower(strings.TrimSpace(code))
+	if _, ok := numpadKeys[key]; ok {
+		return key, true
+	}
+	return "", false
+}
+
+// IsNumpadKey reports whether name is a numeric keypad key name.
+func IsNumpadKey(name string) bool {
+	_, ok := numpadKeys[strings.ToLower(strings.TrimSpace(name))]
+	return ok
+}
+
+// UsesNumpadKey reports whether value's non-modifier key is a keypad key.
+func UsesNumpadKey(value string) bool {
+	normalized := NSGoKey(value)
+	if normalized == "" {
+		return false
+	}
+	parts := strings.Split(normalized, "+")
+	return IsNumpadKey(parts[len(parts)-1])
+}
 
 // IsModifier reports whether name is a supported modifier, case-insensitively.
 func IsModifier(name string) bool {
@@ -32,6 +76,9 @@ func IsSupportedKey(key string) bool {
 		"home", "end", "pageup", "pagedown", "arrowup", "arrowdown", "arrowleft", "arrowright":
 		return true
 	}
+	if IsNumpadKey(key) {
+		return true
+	}
 	return functionKey(key)
 }
 
@@ -45,21 +92,44 @@ func IsStandaloneKey(key string) bool {
 }
 
 func functionKey(key string) bool {
-	if len(key) < 2 || key[0] != 'f' {
+	switch key {
+	case "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10",
+		"f11", "f12", "f13", "f14", "f15", "f16", "f17", "f18", "f19", "f20":
+		return true
+	default:
 		return false
 	}
-	for i := 1; i <= 20; i++ {
-		if key == "f"+strconv.Itoa(i) {
-			return true
-		}
-	}
-	return false
 }
 
-// Same reports whether two stored shortcut strings are equal apart from case
-// and surrounding whitespace.
+// Same reports whether two stored shortcut strings are equal apart from case,
+// surrounding whitespace and equivalent key aliases such as Esc and Escape.
 func Same(left, right string) bool {
-	return strings.EqualFold(strings.TrimSpace(left), strings.TrimSpace(right))
+	return NSGoKey(left) == NSGoKey(right)
+}
+
+// NSGoKey formats a stored shortcut for NSGo's RegisterHotKey and OnKey. NSGo
+// already normalizes modifiers; its key vocabulary uses direction names while
+// the settings contract uses Arrow names, and Escape instead of Esc.
+func NSGoKey(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	parts := strings.Split(strings.ToLower(strings.ReplaceAll(value, " ", "")), "+")
+	last := len(parts) - 1
+	switch parts[last] {
+	case "arrowup":
+		parts[last] = "up"
+	case "arrowdown":
+		parts[last] = "down"
+	case "arrowleft":
+		parts[last] = "left"
+	case "arrowright":
+		parts[last] = "right"
+	case "esc":
+		parts[last] = "escape"
+	}
+	return strings.Join(parts, "+")
 }
 
 // Recording is one shortcut capture in progress. It is independent of any
@@ -79,15 +149,31 @@ func (r *Recording) Modifiers() []string {
 // so modifiers can be pressed after the key and still form the same
 // combination.
 func (r *Recording) UpdateModifiers(held []string) {
-	next := make([]string, 0, len(held))
-	set := map[string]bool{}
+	var command, control, alt, shift bool
 	for _, name := range held {
-		set[strings.ToLower(name)] = true
-	}
-	for _, name := range captureModifiers {
-		if set[name] {
-			next = append(next, name)
+		switch strings.ToLower(name) {
+		case "command":
+			command = true
+		case "control":
+			control = true
+		case "alt":
+			alt = true
+		case "shift":
+			shift = true
 		}
+	}
+	next := make([]string, 0, 4)
+	if command {
+		next = append(next, "command")
+	}
+	if control {
+		next = append(next, "control")
+	}
+	if alt {
+		next = append(next, "alt")
+	}
+	if shift {
+		next = append(next, "shift")
 	}
 	r.modifiers = next
 }
@@ -122,9 +208,16 @@ func (r *Recording) Release(name string) {
 	}
 }
 
-// Complete turns the held keys into a stored shortcut. Incomplete or
+// Complete turns the held keys into a stored global shortcut. Incomplete or
 // disallowed combinations return an empty value and leave the capture running.
 func (r *Recording) Complete() string {
+	return r.CompleteFor(ScopeGlobal)
+}
+
+// CompleteFor turns the held keys into a stored shortcut for scope. Window
+// shortcuts also accept standalone functional keys such as Enter, Space, Delete
+// and the arrow keys.
+func (r *Recording) CompleteFor(scope Scope) string {
 	if r.key == "" {
 		return ""
 	}
@@ -135,14 +228,22 @@ func (r *Recording) Complete() string {
 			break
 		}
 	}
-	if !hasPrimary && !IsStandaloneKey(r.key) {
+	key := strings.ToLower(strings.TrimSpace(r.key))
+	standalone := len(r.modifiers) == 0 && (IsStandaloneKey(key) || (scope == ScopeWindow && IsWindowStandaloneKey(key)))
+	if standalone {
+		// A single function or functional key keeps its own name without a modifier.
+	} else if len(r.modifiers) > 0 {
+		if !hasPrimary && !IsStandaloneKey(key) {
+			return ""
+		}
+	} else {
 		return ""
 	}
 	parts := make([]string, 0, len(r.modifiers)+1)
 	for _, name := range r.modifiers {
 		parts = append(parts, strings.ToUpper(name[:1])+name[1:])
 	}
-	parts = append(parts, storageKey(r.key))
+	parts = append(parts, storageKey(key))
 	return strings.Join(parts, "+")
 }
 
@@ -153,12 +254,17 @@ func ModifiersReduced(before, after []string) bool {
 	if len(after) >= len(before) {
 		return false
 	}
-	set := map[string]bool{}
-	for _, name := range after {
-		set[name] = true
-	}
 	for _, name := range before {
-		if !set[name] {
+		if !containsName(after, name) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsName(names []string, target string) bool {
+	for _, name := range names {
+		if name == target {
 			return true
 		}
 	}
@@ -167,7 +273,11 @@ func ModifiersReduced(before, after []string) bool {
 
 // storageKey maps recorder names to the key names used by stored shortcuts.
 func storageKey(name string) string {
-	switch strings.ToLower(name) {
+	lower := strings.ToLower(name)
+	if stored, ok := numpadKeys[lower]; ok {
+		return stored
+	}
+	switch lower {
 	case "enter":
 		return "Enter"
 	case "tab":
@@ -178,7 +288,7 @@ func storageKey(name string) string {
 		return "Backspace"
 	case "delete":
 		return "Delete"
-	case "esc":
+	case "esc", "escape":
 		return "Esc"
 	case "arrowup":
 		return "ArrowUp"

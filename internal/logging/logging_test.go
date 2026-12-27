@@ -5,8 +5,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestOpenWritesRedactedLogFile(t *testing.T) {
@@ -50,6 +52,7 @@ func TestRotatingWriterStartsNewFileAtSizeLimit(t *testing.T) {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
+	waitForRotationCompression(t, dir)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +73,38 @@ func TestRotatingWriterStartsNewFileAtSizeLimit(t *testing.T) {
 	}
 	if got := info.Size(); got != 2<<20 {
 		t.Errorf("active log size = %d, want %d", got, 2<<20)
+	}
+}
+
+// waitForRotationCompression waits for lumberjack's background compression to
+// finish writing its archive so TempDir cleanup cannot race the writer.
+func waitForRotationCompression(t *testing.T, dir string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		compressed, pending := false, false
+		for _, entry := range entries {
+			name := entry.Name()
+			if !isRotatedLog(name) {
+				continue
+			}
+			if strings.HasSuffix(name, ".log.gz") {
+				compressed = true
+			} else {
+				pending = true
+			}
+		}
+		if compressed && !pending {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("rotated log compression did not finish: compressed=%t pending=%t", compressed, pending)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -112,7 +147,7 @@ func TestOpenRestrictsLogDirectoryPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := info.Mode().Perm(); got != 0o700 {
+	if got := info.Mode().Perm(); runtime.GOOS != "windows" && got != 0o700 {
 		t.Errorf("log directory permissions = %04o, want 0700", got)
 	}
 	entries, err := os.ReadDir(dir)
@@ -133,7 +168,7 @@ func TestOpenRestrictsLogDirectoryPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := crashInfo.Mode().Perm(); got != 0o600 {
+	if got := crashInfo.Mode().Perm(); runtime.GOOS != "windows" && got != 0o600 {
 		t.Errorf("crash output permissions = %04o, want 0600", got)
 	}
 }

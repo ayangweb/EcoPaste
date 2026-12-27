@@ -136,7 +136,8 @@ func (m *historyModel) copyItem(ctx context.Context, id string, forcePlain bool)
 func (m *historyModel) Updates() <-chan struct{} { return m.runtime.changed }
 
 func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
-	cfg := m.clipboardConfig()
+	snapshot := m.snapshot()
+	cfg := snapshot.Clipboard
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
@@ -144,7 +145,8 @@ func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
 			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
 			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
 		},
-		Display: displayOf(cfg),
+		Display:   displayOf(cfg),
+		Shortcuts: presentation.PanelShortcutsFromSettings(snapshot.Shortcuts),
 	}
 }
 
@@ -382,12 +384,19 @@ func (m *historyModel) ClearHistory(ctx context.Context) error {
 }
 
 func (m *historyModel) write(ctx context.Context, item *database.Item, plain bool) error {
-	return m.runtime.service.WriteItem(ctx, item, plain)
+	updated, err := m.runtime.service.WriteItem(ctx, item, plain)
+	if err != nil {
+		return err
+	}
+	if updated && m.clipboardConfig().Content.Sort.RefreshesOnReuse() {
+		m.runtime.Signal()
+	}
+	return nil
 }
 
 func shouldRefreshHistory(sort settings.Sort, deduplicated bool) bool {
 	if !deduplicated {
 		return true
 	}
-	return sort == settings.SortUpdatedAt || sort == settings.SortUseCount
+	return sort.RefreshesOnReuse()
 }

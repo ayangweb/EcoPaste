@@ -1,0 +1,27 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.22745,0.63922,0.94118,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "glyph.png",
+          "name": "glyph"
+        }
+      ],
+      "name": "glyph",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

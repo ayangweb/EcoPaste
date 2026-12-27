@@ -182,14 +182,16 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	cacheCleanupDone := startCacheCleanup(ctx, runtime)
 	app.OnQuit(func(context.Context) {
 		cancel()
+		timer := time.NewTimer(150 * time.Millisecond)
 		select {
 		case <-runtime.ocr.done:
 		case <-time.After(time.Second):
 		}
 		select {
 		case <-done:
-		case <-time.After(150 * time.Millisecond):
+		case <-timer.C:
 		}
+		timer.Stop()
 		<-cleanupDone
 		<-cacheCleanupDone
 		db.Close()

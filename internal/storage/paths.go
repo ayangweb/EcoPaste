@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -63,11 +64,15 @@ type identity struct {
 // Mode reports the data environment of this build: dev builds keep their
 // data apart from a release install.
 func Mode() string {
-	bundled := false
-	if exe, err := os.Executable(); err == nil {
-		bundled = strings.Contains(exe, ".app/Contents/MacOS/")
+	info := core.App()
+	bundled := !info.Development
+	if runtime.GOOS == "darwin" {
+		bundled = false
+		if exe, err := os.Executable(); err == nil {
+			bundled = strings.Contains(filepath.ToSlash(exe), ".app/Contents/MacOS/")
+		}
 	}
-	return resolveMode(core.App().ID, isDevBuild, os.Getenv("ECOPASTE_MODE"), bundled)
+	return resolveMode(info.ID, isDevBuild, os.Getenv("ECOPASTE_MODE"), bundled)
 }
 
 func resolveMode(bundleID string, devBuild bool, override string, bundled bool) string {
@@ -93,11 +98,7 @@ func DefaultBase() (string, error) {
 	if base := os.Getenv("ECOPASTE_HOME"); base != "" {
 		return filepath.Abs(base)
 	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("resolve application support: %w", err)
-	}
-	return filepath.Join(dir, "com.ayangweb.eco-paste"), nil
+	return platformBaseDir()
 }
 
 // Default resolves the paths of the current build.
@@ -203,7 +204,7 @@ func CommitRoot(base, environment, dir string) error {
 	if err != nil {
 		return fmt.Errorf("encode storage identity: %w", err)
 	}
-	if err := renameio.WriteFile(filepath.Join(dir, identityName), data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(filepath.Join(dir, identityName), data, 0o644); err != nil {
 		return fmt.Errorf("write storage identity: %w", err)
 	}
 	bootstrap := filepath.Join(base, environment)
@@ -245,7 +246,7 @@ func writeManifest(bootstrap string, m manifest) error {
 		return fmt.Errorf("encode storage manifest: %w", err)
 	}
 	path := filepath.Join(bootstrap, manifestName)
-	if err := renameio.WriteFile(path, data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, data, 0o644); err != nil {
 		return fmt.Errorf("write storage manifest: %w", err)
 	}
 	return nil

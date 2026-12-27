@@ -5,6 +5,7 @@ package macos
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -60,6 +61,7 @@ const (
 	keyM             uint16 = 46
 	keyN             uint16 = 45
 	keyReturn        uint16 = 36
+	keyTab           uint16 = 48
 	keySpace         uint16 = 49
 	keyDelete        uint16 = 51
 	keyEscape        uint16 = 53
@@ -278,37 +280,63 @@ func loadImage(path string) objc.ID {
 	return image.Send(sel("autorelease"))
 }
 
-// handleCommandKey claims the item shortcuts before the Window menu or
-// the focused text field can take them. Menu key equivalents win over
-// the table's keyDown, so Command-M would otherwise become Minimize.
-// The search field keeps native editing keys; only item commands are routed here.
-func (p *Panel) handleCommandKey(key uint16, flags uint64) bool {
-	if p.previewing || !commandShortcut(flags) {
+// handleWindowKey claims panel shortcuts before the Window menu or the
+// focused text field can take them. While the search field is editing a
+// query, keys that belong to text editing are left to the field editor.
+func (p *Panel) handleWindowKey(key uint16, flags uint64, repeat bool) bool {
+	if p.previewing {
 		return false
 	}
 	window := p.view.Send(sel("window"))
 	if window == 0 || !send[bool](window, sel("isKeyWindow")) {
 		return false
 	}
-	if key == keyK {
-		p.toggleShortcutHelp()
+	event := shortcutEventName(key, flags)
+	if event == "" {
+		return false
+	}
+	if panelShortcutMatchesAction(p.shortcuts, shortcut.ShortcutHelp, key, flags) {
+		if !repeat {
+			p.toggleShortcutHelp()
+		}
 		return true
 	}
-	row := presentation.HistoryRow{}
-	if index := p.activeIndex(); index >= 0 {
-		row = p.rows[index]
-	}
-	if _, ok := commandDigitIndex(key); ok {
+	if panelShortcutMatchesAction(p.shortcuts, shortcut.PasteNth, key, flags) {
 		if index, ok := visibleDigitIndex(key, firstVisibleRow(p.table), len(p.rows)); ok {
 			p.cx.Emit("activate", p.rows[index].ID)
 		}
 		return true
 	}
-	action, handled := historyKeyAction(key, flags, row)
+	if p.searchFieldFocused() {
+		// Standard text editing keys and Command-C belong to the field editor.
+		if userModifiers(flags) == 0 && isSearchEditingKey(key) {
+			return false
+		}
+		if userModifiers(flags)&commandModifier != 0 && key == keyC {
+			return false
+		}
+	}
+	row := presentation.HistoryRow{}
+	if index := p.activeIndex(); index >= 0 {
+		row = p.rows[index]
+	}
+	action, handled := historyKeyActionWith(p.shortcuts, key, flags, row)
 	if !handled {
 		return false
 	}
+	return p.runPanelAction(action, row, repeat)
+}
+
+func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repeat bool) bool {
 	switch action {
+	case "suppress":
+		return true
+	case "firstRow", "lastRow", "pageUp", "pageDown", "previousRow", "nextRow":
+		p.applyNavigation(action)
+		return true
+	case "focusSearch":
+		p.focusSearch()
+		return true
 	case "toggleWindowPinned":
 		// Window pin is not tied to a row, so it works even on an empty list.
 		p.cx.Emit("toggleWindowPinned", nil)
@@ -322,15 +350,38 @@ func (p *Panel) handleCommandKey(key uint16, flags uint64) bool {
 		}
 		p.showNotePopover(row.ID)
 		return true
-	case "toggleFavorite", "togglePinned", "open", "reveal", "activate":
-		if row.ID == "" {
-			return false
-		}
-		p.cx.Emit(action, row.ID)
+	case "hide":
+		p.cx.Emit("hide", nil)
 		return true
-	default:
-		return false
+	case "delete":
+		if repeat || p.selection == "" {
+			return true
+		}
+		p.deleteRow(row)
+		return true
+	case "preview":
+		if repeat {
+			return true
+		}
+		target := p.selection
+		if target == "" {
+			target = row.ID
+		}
+		if target != "" {
+			p.cx.Emit("preview", target)
+		}
+		return true
+	case "toggleFavorite", "togglePinned", "open", "reveal", "activate", "copy", "copyPlain":
+		target := p.selection
+		if target == "" {
+			target = row.ID
+		}
+		if target != "" {
+			p.cx.Emit(action, target)
+		}
+		return true
 	}
+	return false
 }
 
 // activeIndex prefers the selected row and falls back to the first one.

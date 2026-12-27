@@ -2,7 +2,7 @@
 
 > 适用范围：所有 macOS 相关代码、UI、系统集成、打包与验收。
 > 全局架构、代码、Git、依赖、数据安全与协作规范见根目录 [`AGENTS.md`](../../AGENTS.md)；本文件只补充 macOS 专属约束，不重复全局规则。
-> 当前状态：**唯一在研与验收平台**，支持 Apple Silicon 与 Intel。Windows/Linux 尚未启动。
+> 当前状态：**现有构建与验收基线**，支持 Apple Silicon 与 Intel；Windows 平台见 [`windows.md`](./windows.md)，Linux 平台见 [`linux.md`](./linux.md)，跨平台改动不得改变 macOS 现有功能和行为。
 
 ## 1. 技术选型
 
@@ -76,6 +76,7 @@
 
 ### 3.5 原生体验
 
+- 最低支持 macOS 13；通过 purego 调用 macOS 14+ 新增的 AppKit/Foundation selector 前必须先用 `respondsToSelector:` 检测并提供等效回退，禁止无条件发送高版本 selector（否则会抛出 `NSInvalidArgumentException` 直接终止进程，见 [风险登记 R-04 / 6.1](../nsgo-migration/05-risk-register.md#61-已确认的崩溃根因)）。
 - 使用系统语义色、系统字体、系统间距和 `NSAppearance`，不要硬编码浅色/深色。
 - 窗口、菜单、弹窗、工具栏、文件选择器、快捷键录入优先使用系统 API。
 - 剪贴板面板使用 `NSPanel`，保持非激活、可成为 key、失焦隐藏等原生行为。
@@ -121,14 +122,14 @@
   - `link`：强调色文字、无填充，用于关于页导航和轻量动作。
 - 不再设无边框的 `ghost` 或灰色填充的 `secondary`：中性操作统一使用 `outline`，避免同一窗口出现两种中性按钮轮廓。
 - 状态统一：Hover 使用共享 `transition`；Pressed 读取 `NSButtonCell.isHighlighted`；Disabled 同时降低填充、描边与文字透明度且清除 Hover；Focus 使用系统焦点色绘制胶囊描边。新增变体必须同时补齐这四种状态。
-- 输入框内的清除按钮使用 `newSettingsIconButton`（18pt 图标动作，无边框、无胶囊轮廓）；`settings_info_button` 的 “?” 提示按钮属于行内提示控件。两者不参与胶囊层级。权限状态胶囊属于状态控件，不套用按钮变体，但必须复用 `settingsControlHeight`、字号、图标与内边距等共享度量，保持 24pt 高度并与相邻控件对齐。
+- `settings_info_button` 的 “?” 提示按钮属于行内提示控件，不参与胶囊层级。权限状态胶囊属于状态控件，不套用按钮变体，但必须复用 `settingsControlHeight`、字号、图标与内边距等共享度量，保持 24pt 高度并与相邻控件对齐。
 - `settings_button_test.go` 校验度量、变体分配和点击分发；新增或调整设置页按钮时同步更新该测试的按钮数量与变体统计。
 
 ## 4. 系统能力与平台限制
 
 以下能力属于 macOS 平台层，共享业务模块不得直接依赖；未来平台应在自己的适配层重新实现，不复制 AppKit 视图：
 
-- 剪贴板同步读写：`NSPasteboard` 多表示读取、文件 URL、写回后立即读取 `changeCount` 再发送 Cmd+V；NSGo 异步剪贴板 API 不替代该时序。
+- 剪贴板同步读写：`NSPasteboard` 多表示读取、文件 URL、写回后立即读取 `changeCount` 再发送 Cmd+V；NSGo 异步剪贴板 API 不替代该时序。保留多种格式开关开启时，同一快照读取到的多表示交给共享 `clipboard.Service` 分别写入独立历史记录；默认关闭时仍按固定优先级只保留最具体的一种。
 - 权限与粘贴：AX 同步探针、完全磁盘访问判定、`tccutil` 重置和 CGEvent 按键注入；即时权限复核与输入注入之间不插入异步查询。
 - 面板与窗口：非激活 `NSPanel`、失焦策略、固定窗口、`NSScreen` 枚举与窗口 frame 读写；打开位置、拖拽落点等纯策略复用 `internal/presentation`。
 - 通知渲染：`NoticeAction` 回调在主线程执行，`NoticeHandle` 持有 host/epoch 生命周期，继续留在 `internal/native/macos`。
@@ -144,7 +145,7 @@
 - 开发版必须使用独立 bundle ID 和独立数据目录；正式版 bundle ID 为 `com.ayangweb.eco-paste`，开发版为 `com.ayangweb.eco-paste.dev`。
 - `storage.Mode` 由 `.app/Contents/MacOS`、bundle ID 和开发构建标记决定；不要绕过或硬编码环境判断。
 - 文件关联：`.ecopastebak`，UTI `com.ayangweb.eco-paste.backup`，role `editor`，conforms `public.data`。
-- 构建与打包配置在 `cmd/ecopaste/nsgo.yaml`；`LSUIElement`、`CFBundleAllowMixedLocalizations` 等 Apple 配置保持现有注释说明的语义。
+- 构建与打包配置在 `cmd/ecopaste/nsgo.yaml`；`LSUIElement`、`CFBundleAllowMixedLocalizations` 等 Apple 配置保持现有注释说明的语义。图标资源使用 NSGo 约定文件名，`nsgo.yaml` 不写 `icon` 配置：`cmd/ecopaste/assets/AppIcon.icon` 是 Icon Composer 文档（macOS 与未来 iOS/watchOS 共用；`icon.json` 定义蓝色底色与 `Assets/glyph.png` 白色字形图层），`cmd/ecopaste/assets/AppIcon.icns` 由 `.icon` 编译生成，作为旧版 Xcode `actool` 不支持 `.icon` 时的回退并配置为 `macos.dmg_icon`（DMG 卷图标）；Windows 使用 `assets/IconWindows.png`，Linux 使用 `assets/IconLinux.png`。未来接入 Android 时在 `nsgo.yaml` 增加 `icon.android`（自适应前景/背景或独立 PNG），不新增通用 `icon.png`。
 - 更新由 NSGo v0.7.0 内置更新器负责：读取签名的 `nsgo-update.yaml` 清单，下载 DMG 并校验大小、SHA-256、`codesign --verify --deep --strict`、Bundle ID/Team ID 与更高 build，退出时替换应用。`scripts/release-notes.sh --mode appcast` 生成的双语 Changelog（不含下载区）作为 `nsgo build -release-notes` 的输入，长说明会写入 `nsgo-update-notes-*.md`。
 - **历史兼容**：`v2.0.0`（NSGo v0.6.0 + Sparkle）用户仍通过同路径的 `appcast-macos_<arch>.xml` 和 `SUPublicEDKey` 升级。保持 `updates.key`、`NSGO_UPDATES_KEY` 不变与 `legacy_appcasts: true`，直到旧版用户迁移完成；不得在依赖升级中生成或替换密钥。核实结论见 [25-updater-signing-migration.md](../nsgo-migration/25-updater-signing-migration.md)。
 - 更新签名私钥（`NSGO_UPDATES_KEY`）、签名证书与备份密码不得进入仓库或 CI 日志；CI 在发布前运行 `nsgo publish preflight updates cmd/ecopaste` 校验清单签名、包摘要和 legacy appcast。
@@ -157,7 +158,7 @@
 ```bash
 task check
 nsgo test cmd/ecopaste
-nsgo build cmd/ecopaste
+nsgo build -target macos_arm64,macos_x64 cmd/ecopaste
 ```
 
 `task check` 等价于 `nsgo check -target macos_arm64,macos_x64 cmd/ecopaste`。
@@ -181,6 +182,7 @@ task size       # 统计双架构应用与 DMG 体积
 
 - 冷启动、热启动、退出、重启。
 - 全局快捷键唤起/隐藏、托盘、菜单。
+- 快捷键设置与动态帮助：独立“快捷键”页的全局/窗口两区、逐项启用与自定义、序号粘贴/预览/关闭及列表导航（上下选择、首尾跳转、翻页，含 Home/End、PageUp/PageDown 与 Command+↑/↓ 别名）固定不可录制、删除快捷键禁用与自定义；底部快捷键帮助弹层随当前配置过滤禁用项并显示自定义键位；按住修饰键不再显示 Hints 徽标。
 - 文本/HTML/RTF/图片/文件复制与粘贴。
 - 重复复制去重、点击粘贴无回环。
 - 搜索长词/短词、收藏/置顶/备注/分组、清理。

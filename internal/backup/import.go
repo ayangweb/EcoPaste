@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -292,6 +292,7 @@ func parseManifest(data []byte) (backupManifest, error) {
 
 func extractPayload(ctx context.Context, reader *zip.Reader, root string) error {
 	buffer := make([]byte, 32*1024)
+	createdDir := ""
 	for _, entry := range reader.File {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -309,8 +310,12 @@ func extractPayload(ctx context.Context, reader *zip.Reader, root string) error 
 			continue
 		}
 		path := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return fmt.Errorf(i18n.T(i18n.BackupCreateImportDir), err)
+		dir := filepath.Dir(path)
+		if dir != createdDir {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return fmt.Errorf(i18n.T(i18n.BackupCreateImportDir), err)
+			}
+			createdDir = dir
 		}
 		if err := extractEntry(ctx, entry, path, buffer); err != nil {
 			return err
@@ -387,9 +392,6 @@ func mergeResources(ctx context.Context, src, dst string) (int, error) {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
-		}
 		if buffer == nil {
 			buffer = make([]byte, 32*1024)
 		}
@@ -411,7 +413,7 @@ func copyMissingFile(ctx context.Context, src, dst string, buffer []byte) error 
 		return err
 	}
 	defer input.Close()
-	temp, err := renameio.TempFile(filepath.Dir(dst), dst)
+	temp, err := atomicfile.TempFile(filepath.Dir(dst), dst)
 	if err != nil {
 		return err
 	}

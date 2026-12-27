@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -12,7 +11,7 @@ import (
 
 var deleteGroup = macos.ConfirmDeleteGroup
 
-const groupNameMaxChars = 32
+const groupNameMaxChars = presentation.GroupNameMaxChars
 
 func (m *historyModel) Groups(ctx context.Context) ([]presentation.GroupOption, error) {
 	groups, err := m.runtime.db.ListGroups(ctx)
@@ -117,12 +116,5 @@ func (m *historyModel) ensureUniqueGroupName(ctx context.Context, name, exceptID
 }
 
 func normalizeGroupName(value string) (string, error) {
-	name := strings.TrimSpace(value)
-	if name == "" {
-		return "", i18n.Error(i18n.ErrorGroupNameEmpty)
-	}
-	if runes := []rune(name); len(runes) > groupNameMaxChars {
-		return "", fmt.Errorf(i18n.T(i18n.ErrorGroupNameLong), groupNameMaxChars)
-	}
-	return name, nil
+	return presentation.NormalizeGroupName(value)
 }

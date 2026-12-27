@@ -10,11 +10,16 @@ import (
 type SettingsValues struct {
 	TrayIcon               bool
 	AutoStart              bool
+	RunAsAdmin             bool
+	AdminLaunchSupported   bool
+	RunningAsAdmin         bool
+	AdminTaskReady         bool
 	Theme                  string
 	Language               string
 	DataDir                string
 	CanRestoreDataDir      bool
 	CopyThenHideWindow     bool
+	UpdateOnReuse          bool
 	CopySound              SoundSettings
 	PasteSound             SoundSettings
 	ShowOriginalPreview    bool
@@ -32,7 +37,11 @@ type SettingsValues struct {
 	MaxStorageMB           uint32
 	MaxTextMB              uint32
 	MaxImageMB             uint32
+	KeepAllFormats         bool
 	Apps                   []SettingsApp
+	Shortcuts              []SettingsShortcut
+	WinVAvailable          bool
+	WinV                   bool
 	OpenClipboardShortcut  string
 	OpenPreferenceShortcut string
 	Plugins                []SettingsPlugin
@@ -163,6 +172,7 @@ type SoundSettings struct {
 const (
 	CopySoundPath  = "sounds.copy"
 	PasteSoundPath = "sounds.paste"
+	WinVPath       = "shortcuts.winV"
 )
 
 func SoundCommand(path string) (event, command string, ok bool) {

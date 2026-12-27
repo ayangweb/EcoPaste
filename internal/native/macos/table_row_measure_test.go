@@ -45,7 +45,7 @@ func TestFillHistoryRowReusesPanelMeasurements(t *testing.T) {
 
 				frames := func(cell objc.ID) map[int64]CGRect {
 					setFrame(cell, 0, 0, 420, 120)
-					fillHistoryRow(cell, test.row, display, test.reve, false, "", 0, false, metrics)
+					fillHistoryRow(cell, test.row, display, test.reve, false, "", metrics)
 					result := map[int64]CGRect{}
 					for _, tag := range []int64{rowTitleTag, rowPreviewTag, rowDetailTag} {
 						result[tag] = objc.Send[CGRect](viewWithTag(cell, tag), sel("frame"))

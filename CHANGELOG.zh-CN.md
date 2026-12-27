@@ -1,16 +1,81 @@
 # 更新日志
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD)
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.0...HEAD)
 
 ### ✨ 新功能
 
-* 新增插件系统：提供进程外插件运行时与 SDK，并在设置中新增「插件」页，支持搜索与筛选、已安装列表与插件目录，以及集中查看配置、命令和管理的插件详情页 ([f23f3ce7](https://github.com/ayangweb/EcoPaste/commit/f23f3ce79de45baff4059947dfdd963a8e6531b5), [690b72f9](https://github.com/ayangweb/EcoPaste/commit/690b72f9620f449c5493baa78e6e579bf4e7e587), [321a99c9](https://github.com/ayangweb/EcoPaste/commit/321a99c970b7d8b7f42de3281a8cae5fca7f47f1), [b3d8c10b](https://github.com/ayangweb/EcoPaste/commit/b3d8c10b9ee3759801e442816e36068a0275c000), [f30a0692](https://github.com/ayangweb/EcoPaste/commit/f30a0692668605c4f2029c169d9ad8a898b274a7), [ac4eda34](https://github.com/ayangweb/EcoPaste/commit/ac4eda34fec6ab4bb7ad4ab25defd2353e10a23e), [a3cd342d](https://github.com/ayangweb/EcoPaste/commit/a3cd342d5ba015cfe0dd6f83ad29dc612b130e0d), [e9748a0a](https://github.com/ayangweb/EcoPaste/commit/e9748a0afe0f3786ce6945a6d3164c1d9304de78))
-* 新增图片文字识别插件：支持识别历史图片中的文字、按识别内容搜索图片，并在后台为已有图片建立识别索引 ([8b790c09](https://github.com/ayangweb/EcoPaste/commit/8b790c0933425e0af81d5c3b1c5b2409365eb72e), [7d4987e5](https://github.com/ayangweb/EcoPaste/commit/7d4987e5d12932e707b146d7c9eae31265269ca5), [160902ac](https://github.com/ayangweb/EcoPaste/commit/160902ac12b9be9de67c7068d8c0def136f2b99c), [51b9865e](https://github.com/ayangweb/EcoPaste/commit/51b9865ed8ae0f3636714bc06f991e5a627ce42e))
-* 新增微信输入法同步插件 ([53fedfd3](https://github.com/ayangweb/EcoPaste/commit/53fedfd3bedbf625321be4bf2f0805f458d2b291))
+* Windows 支持将小键盘数字键和运算符键录制为全局快捷键，例如 Ctrl+Alt+小键盘 0 或 Alt+小键盘加号 可正常唤醒剪贴板面板
+* 新增插件系统：提供进程外插件运行时与 SDK，并在设置中新增「插件」页，支持搜索与筛选、已安装列表与插件目录，以及集中查看配置、命令和管理的插件详情页
+* 新增图片文字识别插件：支持识别历史图片中的文字、按识别内容搜索图片，并在后台为已有图片建立识别索引
+* 新增微信输入法同步插件
 
 ### 🐛 问题修复
 
-* 修复打开插件配置表单时可能崩溃的问题 ([1f1fcd6e](https://github.com/ayangweb/EcoPaste/commit/1f1fcd6e23265541aca61412eb11f416650806da))
+* 修复 Windows 上使用单独功能键（如 F1–F12）或自定义组合键作为全局快捷键时，剪贴板面板打开后再次按下无法隐藏面板的问题
+
+## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
+
+### ✨ 新功能
+
+* 在 Windows 上新增管理员权限启动选项：开启后应用以管理员权限运行，登录启动通过每用户计划任务完成且不会弹出 UAC 权限确认，关闭后恢复标准权限运行 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1561 ([459c537](https://github.com/ayangweb/EcoPaste/commit/459c53725bdf042c22897ff20dcc53f4cb442e39))
+
+* 新增“保留多种格式”设置（默认关闭）：开启后，同一份剪贴板内容同时包含文件和文件夹、图片、HTML、RTF 与纯文本时，会分别保存为独立的历史记录 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1559 ([24704f7](https://github.com/ayangweb/EcoPaste/commit/24704f71760a87e243fcaf54a930482c0c57a605))
+
+* Windows 新增“接管 Win+V”设置，默认开启：按 Win+V 可唤起 EcoPaste 剪贴板面板，替代 Windows 系统剪贴板历史；可在快捷键设置中关闭以恢复系统快捷键 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1562 ([93c411d](https://github.com/ayangweb/EcoPaste/commit/93c411dc3665e4e47e78be1cf4d312d4976f4c85))
+
+### 🐛 问题修复
+
+* 修复 macOS 13 上打开设置窗口时应用直接退出的问题，在不支持较新系统填充色的系统上恢复设置卡片背景色 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1560 ([a32ce6f](https://github.com/ayangweb/EcoPaste/commit/a32ce6f4ac24fdeca740977f8d42fd1f29489231))
+
+* 修复 macOS 上删除条目、清空历史和备份相关确认框：现从首次显示起即居中显示在剪贴板面板或设置窗口上方，来源窗口保持可见，关闭后恢复焦点 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1564 ([f5b5818](https://github.com/ayangweb/EcoPaste/commit/f5b5818fe41ffc87291b4a98052dd82fe060f54c))
+
+* 修复权限提示、错误提示与设置文案中指代 EcoPaste 自身时不够明确的问题：相关文案现直接写明 EcoPaste，“此应用”仅用于来源应用规则中配置的第三方应用 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1565 ([c177063](https://github.com/ayangweb/EcoPaste/commit/c177063db1a6d19cc859d3f3aaa62e93c371af3e))
+
+## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
+
+### ✨ 新功能
+
+* 新增独立的快捷键设置页，分为“全局快捷键”与“窗口快捷键”两区：每条快捷键可独立启用或禁用，可自定义的快捷键支持录制与冲突提示，序号粘贴、预览、关闭、列表导航等固定快捷键以只读形式展示；删除快捷键现可单独禁用或改键，搜索框为空时按 Backspace 不再必须删除选中条目 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
+
+* 移除剪贴板面板中按住修饰键显示的快捷键提示；快捷键帮助弹层现随当前快捷键设置动态更新，隐藏已禁用的动作并显示自定义键位 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
+
+* 新增复用时更新记录选项，开启后从 EcoPaste 复制或粘贴历史记录会刷新其使用时间和使用次数，默认关闭 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1553 ([3b783d9](https://github.com/ayangweb/EcoPaste/commit/3b783d9acd7f7c0f5ed941e17a60ce0bb5ba9f0c))
+
+### 🐛 问题修复
+
+* 修复 Windows 剪贴板面板在搜索框失焦后键盘快捷键失效的问题，搜索框失焦、工具栏按钮或列表获得焦点时按 Enter 仍可粘贴选中条目，Escape 可稳定关闭预览、快捷键帮助与面板 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
+
+* 修复 Windows 剪贴板面板的确认框、备注编辑框和弹出菜单在覆盖历史列表空白区域时点击无响应的问题 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1541 ([9975cf4](https://github.com/ayangweb/EcoPaste/commit/9975cf483a6dd76a2b321383f046c1d703e31669))
+
+* 修复 Windows 上复制图片或文件后剪贴板被占用、复制粘贴失效且需要重启应用的问题 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1542 ([5fdbc6b](https://github.com/ayangweb/EcoPaste/commit/5fdbc6b88407491d2f1b8edd58a7e33cc536311f))
+
+* 修复剪贴板面板在单击复制或粘贴模式下需要等待双击间隔才执行动作的问题 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1549 ([6a9d24d](https://github.com/ayangweb/EcoPaste/commit/6a9d24d0a6f17ec0c58fe09d33682adf92421409))
+
+## [2.2.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.2.0) (2026-12-24)
+
+### ✨ 新功能
+
+* 新增 Linux 平台支持：EcoPaste 现已在 Linux 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复、更新检查，以及 DEB、Arch 与 AppImage 安装包 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([9334eec](https://github.com/ayangweb/EcoPaste/commit/9334eec7b79b83b9de0fb7b43093099a026d320a))
+
+### ⚠️ 升级说明
+
+* Linux 版本提供 x64 与 ARM64 架构的 DEB、Arch 安装包与 AppImage，要求 GTK 4.14 或更高版本（例如 Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux；Ubuntu 22.04 与 Debian 12 版本过低）。AppImage 需要 FUSE，或使用 `--appimage-extract-and-run` 运行。音效需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。
+* 在 Wayland 下，全局快捷键通过 XDG GlobalShortcuts portal 注册，首次设置或修改时可能会弹出确认框；可选安装 GTK 4 layer-shell 包（Ubuntu 25.04+ 或 Debian 13+ 为 `libgtk4-layer-shell0`，Arch 为 `gtk4-layer-shell`）可让面板停靠在主屏顶部。合成器提供 data-control 协议时直接后台捕获剪贴板；GNOME 无 data-control 时改用 Xwayland 剪贴板桥（需要 Xwayland 与 XAUTHORITY）；两者都不可用时，其他应用中新复制的内容不会被记录，富文本写回退回纯文本。Wayland 下也无法识别前台应用或注入粘贴按键，来源应用规则仅在可识别应用时生效，按 Return 或双击会复制条目并隐藏面板。
+
+## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
+
+### ✨ 新功能
+
+* 新增 Windows 平台支持：EcoPaste 现已在 Windows 上原生运行，提供剪贴板面板、设置、历史分组与搜索、富文本预览、备注、来源应用规则、音效、备份恢复与更新检查 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1497 ([bc42e06](https://github.com/ayangweb/EcoPaste/commit/bc42e06289ba2ea40c21c88213a524b1c660952c))
+
+### 🐛 问题修复
+
+* 保留纯空白剪贴板内容 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1510 ([e13f462](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
+
+### ⚠️ 升级说明
+
+* 本次更新在继续支持 macOS 13 Ventura 或更高版本的同时，新增对 Windows 10/11 的支持，分别提供 x64 与 ARM64 构建。
+* Windows 安装包尚未进行代码签名。打开安装包时如果出现 Microsoft Defender SmartScreen 提示，请选择**更多信息 → 仍要运行**。
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
@@ -18,13 +83,13 @@ EcoPaste 2.0.0 是一次彻底重写：应用现在是使用 Go、NSGo 与 AppKi
 
 ### ✨ 新功能
 
-* 使用 Go、NSGo 与 AppKit 重写应用，不再依赖 WebView 与 Web 前端技术栈 ([d7e3113](https://github.com/ayangweb/EcoPaste/commit/d7e3113d1502419919e6e8bcb567dd59e2c8e3a9))
-* 以原生面板取代 Web 界面：半透明材质、卡片式历史列表、独立分类栏展示「全部」「收藏」与分组，内容类型则收进筛选菜单 ([ef10a84](https://github.com/ayangweb/EcoPaste/commit/ef10a844a2cd1d396432dc73e265ad564a9a6bf5))
-* 新增锚定所选行的原生预览浮层，纯文本、富文本、图片与文件都能在面板内直接预览，无需离开当前界面 ([753010c](https://github.com/ayangweb/EcoPaste/commit/753010c1545379c900328c070875c675aac80d4f))
-* 新增原生设置窗口，以侧栏组织通用、外观、剪贴板、交互、数据与关于六个页面 ([ff500ab](https://github.com/ayangweb/EcoPaste/commit/ff500ab9de93593dd7fbb4744760493735adc622))
-* 将成功、警告、错误与加载反馈统一为原生提示卡片，可堆叠并在悬停时展开 ([b9506ebc](https://github.com/ayangweb/EcoPaste/commit/b9506ebc019cdf2bb4c70c845529698d954c2fa7))
-* 为每个应用分别设置剪贴板规则，可组合「不记录」「复制为纯文本」「粘贴为纯文本」「跳过敏感内容」与「禁用面板快捷键」等选项 ([c51a163](https://github.com/ayangweb/EcoPaste/commit/c51a163372485f0cb1c4f2a64939bea6dc56e5a2))
-* 将更新检查交给 Sparkle，使用 EdDSA 签名的 appcast 与 macOS 标准更新流程 ([f7b96ad](https://github.com/ayangweb/EcoPaste/commit/f7b96ad1db04ce0802d115138d8fc47a738d9bf0))
+* 使用 Go、NSGo 与 AppKit 重写应用，不再依赖 WebView 与 Web 前端技术栈 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([d7e3113](https://github.com/ayangweb/EcoPaste/commit/d7e3113d1502419919e6e8bcb567dd59e2c8e3a9))
+* 以原生面板取代 Web 界面：半透明材质、卡片式历史列表、独立分类栏展示「全部」「收藏」与分组，内容类型则收进筛选菜单 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([ef10a84](https://github.com/ayangweb/EcoPaste/commit/ef10a844a2cd1d396432dc73e265ad564a9a6bf5))
+* 新增锚定所选行的原生预览浮层，纯文本、富文本、图片与文件都能在面板内直接预览，无需离开当前界面 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([753010c](https://github.com/ayangweb/EcoPaste/commit/753010c1545379c900328c070875c675aac80d4f))
+* 新增原生设置窗口，以侧栏组织通用、外观、剪贴板、交互、数据与关于六个页面 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([ff500ab](https://github.com/ayangweb/EcoPaste/commit/ff500ab9de93593dd7fbb4744760493735adc622))
+* 将成功、警告、错误与加载反馈统一为原生提示卡片，可堆叠并在悬停时展开 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([b9506eb](https://github.com/ayangweb/EcoPaste/commit/b9506ebc019cdf2bb4c70c845529698d954c2fa7))
+* 为每个应用分别设置剪贴板规则，可组合「不记录」「复制为纯文本」「粘贴为纯文本」「跳过敏感内容」与「禁用面板快捷键」等选项 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([c51a163](https://github.com/ayangweb/EcoPaste/commit/c51a163372485f0cb1c4f2a64939bea6dc56e5a2))
+* 将更新检查交给 Sparkle，使用 EdDSA 签名的 appcast 与 macOS 标准更新流程 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([f7b96ad](https://github.com/ayangweb/EcoPaste/commit/f7b96ad1db04ce0802d115138d8fc47a738d9bf0))
 
 ### ⚠️ 升级说明
 

@@ -1,16 +1,81 @@
 # Changelog
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.0.0...HEAD)
+## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.0...HEAD)
 
 ### ✨ Features
 
-* Add a plugin system with an out-of-process runtime and SDK, including a Plugins settings page with search, filters, an installed list, a catalog and a detail view for configuration, commands and management ([f23f3ce7](https://github.com/ayangweb/EcoPaste/commit/f23f3ce79de45baff4059947dfdd963a8e6531b5), [690b72f9](https://github.com/ayangweb/EcoPaste/commit/690b72f9620f449c5493baa78e6e579bf4e7e587), [321a99c9](https://github.com/ayangweb/EcoPaste/commit/321a99c970b7d8b7f42de3281a8cae5fca7f47f1), [b3d8c10b](https://github.com/ayangweb/EcoPaste/commit/b3d8c10b9ee3759801e442816e36068a0275c000), [f30a0692](https://github.com/ayangweb/EcoPaste/commit/f30a0692668605c4f2029c169d9ad8a898b274a7), [ac4eda34](https://github.com/ayangweb/EcoPaste/commit/ac4eda34fec6ab4bb7ad4ab25defd2353e10a23e), [a3cd342d](https://github.com/ayangweb/EcoPaste/commit/a3cd342d5ba015cfe0dd6f83ad29dc612b130e0d), [e9748a0a](https://github.com/ayangweb/EcoPaste/commit/e9748a0afe0f3786ce6945a6d3164c1d9304de78))
-* Add the Image OCR plugin: recognize text from history images, search images by their recognized text, and index existing images in the background ([8b790c09](https://github.com/ayangweb/EcoPaste/commit/8b790c0933425e0af81d5c3b1c5b2409365eb72e), [7d4987e5](https://github.com/ayangweb/EcoPaste/commit/7d4987e5d12932e707b146d7c9eae31265269ca5), [160902ac](https://github.com/ayangweb/EcoPaste/commit/160902ac12b9be9de67c7068d8c0def136f2b99c), [51b9865e](https://github.com/ayangweb/EcoPaste/commit/51b9865ed8ae0f3636714bc06f991e5a627ce42e))
-* Add the WeChat IME Sync plugin ([53fedfd3](https://github.com/ayangweb/EcoPaste/commit/53fedfd3bedbf625321be4bf2f0805f458d2b291))
+* Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
+* Add a plugin system with an out-of-process runtime and SDK, including a Plugins settings page with search, filters, an installed list, a catalog and a detail view for configuration, commands and management
+* Add the Image OCR plugin: recognize text from history images, search images by their recognized text, and index existing images in the background
+* Add the WeChat IME Sync plugin
 
 ### 🐛 Bug Fixes
 
-* Fix a crash when opening the plugin configuration form ([1f1fcd6e](https://github.com/ayangweb/EcoPaste/commit/1f1fcd6e23265541aca61412eb11f416650806da))
+* Fix Windows global shortcuts such as a standalone F1–F12 key or a custom key combination not hiding the clipboard panel when pressed again while the panel is open
+
+## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
+
+### ✨ Features
+
+* Add a Run as Administrator option on Windows that restarts the app elevated, keeps login startup working without a UAC prompt through a per-user scheduled task, and restores standard permissions when turned off - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1561 ([459c537](https://github.com/ayangweb/EcoPaste/commit/459c53725bdf042c22897ff20dcc53f4cb442e39))
+
+* Add a Keep Multiple Formats setting to the Clipboard settings page: when enabled, files, images, HTML, RTF and plain text copied together are saved as separate history items; it is off by default - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1559 ([24704f7](https://github.com/ayangweb/EcoPaste/commit/24704f71760a87e243fcaf54a930482c0c57a605))
+
+* Add a Windows Override Win+V setting, enabled by default, so pressing Win+V opens the EcoPaste clipboard panel instead of Windows clipboard history; turn it off in Shortcuts settings to restore the system shortcut - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1562 ([93c411d](https://github.com/ayangweb/EcoPaste/commit/93c411dc3665e4e47e78be1cf4d312d4976f4c85))
+
+### 🐛 Bug Fixes
+
+* Fix EcoPaste quitting when the Settings window is opened on macOS 13, restoring the card background fill on systems without the newer system fill color API - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1560 ([a32ce6f](https://github.com/ayangweb/EcoPaste/commit/a32ce6f4ac24fdeca740977f8d42fd1f29489231))
+
+* Fix macOS confirmation dialogs for deleting an item, clearing history and backup actions so they appear centered over the clipboard panel or Settings window from the first frame, keep that window visible, and return focus to it after closing - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1564 ([f5b5818](https://github.com/ayangweb/EcoPaste/commit/f5b5818fe41ffc87291b4a98052dd82fe060f54c))
+
+* Make permission prompts, error messages and settings copy name EcoPaste when referring to the app itself, leaving “this app” only for the third-party app configured in source app rules - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1565 ([c177063](https://github.com/ayangweb/EcoPaste/commit/c177063db1a6d19cc859d3f3aaa62e93c371af3e))
+
+## [2.3.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.3.0) (2026-12-26)
+
+### ✨ Features
+
+* Add a dedicated Shortcuts settings page with Global Shortcuts and Window Shortcuts sections, where each shortcut can be enabled or disabled independently, customizable shortcuts support recording and conflict checks, and fixed shortcuts such as paste by number, preview, close and list navigation are shown as read-only; Delete can now be disabled or rebound so pressing Backspace in an empty search box no longer has to delete the selected item - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
+
+* Remove the modifier-key shortcut hints from the clipboard panel; the shortcut help popup now follows the current shortcut settings, hides disabled actions and shows customized keys - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
+
+* Add an Update Record on Reuse option that refreshes a history item's usage time and usage count when copying or pasting it from EcoPaste; it is off by default - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1553 ([3b783d9](https://github.com/ayangweb/EcoPaste/commit/3b783d9acd7f7c0f5ed941e17a60ce0bb5ba9f0c))
+
+### 🐛 Bug Fixes
+
+* Fix Windows clipboard panel shortcuts stopping after the search box loses focus, so Enter still pastes the selected item from toolbar buttons, list rows or a blurred search field, and Escape consistently dismisses previews, shortcut help and the panel - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1554 ([3b9b4c4](https://github.com/ayangweb/EcoPaste/commit/3b9b4c4331923faf3488f744d786b70d8eb44c36))
+
+* Make confirmation dialogs, the note editor and popups in the Windows clipboard panel respond to clicks when they open over the blank history list background - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1541 ([9975cf4](https://github.com/ayangweb/EcoPaste/commit/9975cf483a6dd76a2b321383f046c1d703e31669))
+
+* Fix the Windows clipboard getting stuck after copying images or files, which made copying and pasting stop working until EcoPaste restarted - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1542 ([5fdbc6b](https://github.com/ayangweb/EcoPaste/commit/5fdbc6b88407491d2f1b8edd58a7e33cc536311f))
+
+* Make single-click copy and paste in the clipboard panel run immediately instead of waiting for the double-click interval - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1549 ([6a9d24d](https://github.com/ayangweb/EcoPaste/commit/6a9d24d0a6f17ec0c58fe09d33682adf92421409))
+
+## [2.2.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.2.0) (2026-12-24)
+
+### ✨ Features
+
+* Add Linux platform support: EcoPaste now runs natively on Linux with its clipboard panel, settings, history groups and search, rich previews, notes, source app rules, sounds, backup and restore, update checks, and DEB, Arch and AppImage packages - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1521 ([9334eec](https://github.com/ayangweb/EcoPaste/commit/9334eec7b79b83b9de0fb7b43093099a026d320a))
+
+### ⚠️ Upgrade Notice
+
+* Linux builds are available for x64 and ARM64 as DEB, Arch package and AppImage and require GTK 4.14 or later (for example Ubuntu 24.04 LTS+, Debian 13+, or Arch Linux; Ubuntu 22.04 and Debian 12 are too old). The AppImage requires FUSE, or run it with `--appimage-extract-and-run`. Sound effects require GStreamer (`gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good` on Debian/Ubuntu, `gst-plugins-base` and `gst-plugins-good` on Arch).
+* On Wayland, global shortcuts are registered through the XDG GlobalShortcuts portal, which may ask for confirmation the first time they are set or changed. Installing the optional GTK 4 layer-shell package (`libgtk4-layer-shell0` on Ubuntu 25.04+ or Debian 13+, `gtk4-layer-shell` on Arch) docks the panel at the top of the main screen. Background clipboard capture uses the data-control protocol when the compositor provides it, and GNOME without data-control falls back to the Xwayland clipboard bridge (requires Xwayland and XAUTHORITY); without either, new copies made in other apps are not recorded and rich text is written as plain text. Wayland also cannot identify the foreground app or inject paste keystrokes, so source app rules apply only where the app can be identified and Return or double-click copies the entry and hides the panel.
+
+## [2.1.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.1.0) (2026-12-21)
+
+### ✨ Features
+
+* Add Windows platform support: EcoPaste now runs natively on Windows with its clipboard panel, settings, history groups and search, rich previews, notes, source app rules, sounds, backup and restore, and update checks - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1497 ([bc42e06](https://github.com/ayangweb/EcoPaste/commit/bc42e06289ba2ea40c21c88213a524b1c660952c))
+
+### 🐛 Bug Fixes
+
+* Preserve whitespace-only clipboard content - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1510 ([e13f462](https://github.com/ayangweb/EcoPaste/commit/e13f4629183427b7d7dd87e764300035913d1a94))
+
+### ⚠️ Upgrade Notice
+
+* This release adds Windows 10/11 support alongside macOS 13 Ventura or later, with separate x64 and ARM64 builds.
+* The Windows installer is not code-signed yet. If Microsoft Defender SmartScreen warns when you open it, choose **More info → Run anyway**.
 
 ## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)
 
@@ -18,13 +83,13 @@ EcoPaste 2.0.0 is a ground-up rewrite as a native macOS app built with Go, NSGo 
 
 ### ✨ Features
 
-* Rebuild the app with Go, NSGo and AppKit, dropping the WebView and web UI stack ([d7e3113](https://github.com/ayangweb/EcoPaste/commit/d7e3113d1502419919e6e8bcb567dd59e2c8e3a9))
-* Replace the web interface with a native panel: translucent materials, card-based history rows, a separate category bar holding All, Favorites and groups, and a filter menu for content types ([ef10a84](https://github.com/ayangweb/EcoPaste/commit/ef10a844a2cd1d396432dc73e265ad564a9a6bf5))
-* Add a native preview popover anchored to the selected row, so plain text, rich text, images and files can be previewed without leaving the panel ([753010c](https://github.com/ayangweb/EcoPaste/commit/753010c1545379c900328c070875c675aac80d4f))
-* Add a native settings window with sidebar navigation and six pages: General, Appearance, Clipboard, Interaction, Data and About ([ff500ab](https://github.com/ayangweb/EcoPaste/commit/ff500ab9de93593dd7fbb4744760493735adc622))
-* Unify success, warning, error and loading feedback in native notice cards that stack and expand on hover ([b9506ebc](https://github.com/ayangweb/EcoPaste/commit/b9506ebc019cdf2bb4c70c845529698d954c2fa7))
-* Give each app its own clipboard rules, combining options such as Don't Capture, Copy as Plain Text, Paste as Plain Text, Skip Sensitive Content and Disable Panel Shortcut ([c51a163](https://github.com/ayangweb/EcoPaste/commit/c51a163372485f0cb1c4f2a64939bea6dc56e5a2))
-* Hand update checks to Sparkle, with EdDSA-signed appcasts and the standard macOS update flow ([f7b96ad](https://github.com/ayangweb/EcoPaste/commit/f7b96ad1db04ce0802d115138d8fc47a738d9bf0))
+* Rebuild the app with Go, NSGo and AppKit, dropping the WebView and web UI stack - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([d7e3113](https://github.com/ayangweb/EcoPaste/commit/d7e3113d1502419919e6e8bcb567dd59e2c8e3a9))
+* Replace the web interface with a native panel: translucent materials, card-based history rows, a separate category bar holding All, Favorites and groups, and a filter menu for content types - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([ef10a84](https://github.com/ayangweb/EcoPaste/commit/ef10a844a2cd1d396432dc73e265ad564a9a6bf5))
+* Add a native preview popover anchored to the selected row, so plain text, rich text, images and files can be previewed without leaving the panel - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([753010c](https://github.com/ayangweb/EcoPaste/commit/753010c1545379c900328c070875c675aac80d4f))
+* Add a native settings window with sidebar navigation and six pages: General, Appearance, Clipboard, Interaction, Data and About - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([ff500ab](https://github.com/ayangweb/EcoPaste/commit/ff500ab9de93593dd7fbb4744760493735adc622))
+* Unify success, warning, error and loading feedback in native notice cards that stack and expand on hover - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([b9506eb](https://github.com/ayangweb/EcoPaste/commit/b9506ebc019cdf2bb4c70c845529698d954c2fa7))
+* Give each app its own clipboard rules, combining options such as Don't Capture, Copy as Plain Text, Paste as Plain Text, Skip Sensitive Content and Disable Panel Shortcut - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([c51a163](https://github.com/ayangweb/EcoPaste/commit/c51a163372485f0cb1c4f2a64939bea6dc56e5a2))
+* Hand update checks to Sparkle, with EdDSA-signed appcasts and the standard macOS update flow - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1478 ([f7b96ad](https://github.com/ayangweb/EcoPaste/commit/f7b96ad1db04ce0802d115138d8fc47a738d9bf0))
 
 ### ⚠️ Upgrade Notice
 

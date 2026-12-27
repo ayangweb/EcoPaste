@@ -19,7 +19,7 @@ type entry[K comparable, V any] struct {
 // calling Put, so a slow lookup never blocks another caller of the same
 // cache.
 type Cache[K comparable, V any] struct {
-	mu    sync.Mutex
+	mu    sync.RWMutex
 	limit int
 	evict func(K, V)
 	items map[K]*list.Element
@@ -41,8 +41,8 @@ func New[K comparable, V any](limit int, evict func(K, V)) *Cache[K, V] {
 
 // Get returns the stored value and whether the key was present.
 func (c *Cache[K, V]) Get(key K) (V, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	element, ok := c.items[key]
 	if !ok {
 		var zero V
@@ -82,8 +82,8 @@ func (c *Cache[K, V]) Remove(key K) bool {
 
 // Len returns how many entries the cache holds.
 func (c *Cache[K, V]) Len() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	return c.order.Len()
 }
 

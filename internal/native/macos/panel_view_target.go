@@ -101,7 +101,7 @@ func panelViewCancelOperation(self objc.ID, _ objc.SEL, _ objc.ID) {
 		p.cx.Emit("hidePreview", nil)
 		return
 	}
-	if p != nil {
+	if p != nil && p.shortcuts.CloseEnabled {
 		p.cx.Emit("hide", nil)
 	}
 }

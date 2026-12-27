@@ -26,7 +26,7 @@ func BenchmarkFillAndLayoutRow(b *testing.B) {
 		_, measurement := historyRowMeasurement(row, display, 360)
 		b.ResetTimer()
 		for b.Loop() {
-			fillHistoryRow(cell, row, display, false, false, "", 0, false, measurement)
+			fillHistoryRow(cell, row, display, false, false, "", measurement)
 			layoutHistoryRow(cell, CGSize{Width: 360, Height: measurement.height})
 		}
 	})

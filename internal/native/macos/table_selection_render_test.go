@@ -142,7 +142,7 @@ func TestHistoryRowRefillRefreshesUnchangedSelection(t *testing.T) {
 		assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
 
 		cell = selectionTestCell(panel, 0)
-		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused", 0, false)
+		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused")
 		if got := goString(viewWithTag(cell, rowTitleTag).Send(sel("stringValue"))); got != "reused row" ||
 			rowTextAttribute(cell, "NSBackgroundColor", 0) == 0 || !historyRowSelected(cell) {
 			t.Errorf("reused selected cell did not refresh its content and highlight: %q", got)
@@ -162,7 +162,7 @@ func TestHistoryRowAppearanceRefreshesHighlight(t *testing.T) {
 			cell := newHistoryRow()
 			cell.Send(sel("setAppearance:"), namedAppearance("NSAppearanceNameAqua"))
 			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "match row"}, presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 1},
-				false, selected, "match", 0, false)
+				false, selected, "match")
 			for _, appearance := range []string{"NSAppearanceNameDarkAqua", "NSAppearanceNameAqua"} {
 				cell.Send(sel("setAppearance:"), namedAppearance(appearance))
 				cell.Send(sel("viewDidChangeEffectiveAppearance"))

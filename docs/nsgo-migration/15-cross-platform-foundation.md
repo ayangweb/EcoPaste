@@ -1,5 +1,7 @@
 # 15 · 跨平台架构准备
 
+> 历史快照：本文记录 2026-12-09 的跨平台架构准备，文中“当前只支持 macOS”等表述仅代表当时状态；Windows/Linux 适配的实际进展见 [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md)。
+
 ## 目标与检查基线
 
 2026-12-09 从 `27bcc947` 检查当前全部 Go 包、入口、构建配置和两轮自定义代码审计。当前仍只构建、运行和验收 macOS；准备跨平台意味着减少可避免的平台耦合，不代表 Windows/Linux 已可构建或功能通过。

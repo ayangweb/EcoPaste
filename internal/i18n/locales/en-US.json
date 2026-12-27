@@ -19,14 +19,14 @@
       "title": "Backup merged"
     },
     "mergedNoSettings": "Backup merged, settings not applied",
-    "overwritten": {
-      "body": "%d items imported.",
-      "title": "Backup imported"
-    },
     "overwrite": {
       "body": "Clipboard history, settings, and resources will be replaced by the backup.",
       "confirm": "Replace",
       "title": "Replace current data with this backup?"
+    },
+    "overwritten": {
+      "body": "%d items imported.",
+      "title": "Backup imported"
     },
     "password": {
       "body": "Enter the backup password.",
@@ -74,11 +74,16 @@
     }
   },
   "error": {
+    "adminAutoStartNeedsAdmin": "Run EcoPaste as administrator before changing Open at Login.",
+    "adminElevationFailed": "Couldn’t restart EcoPaste as administrator. User Account Control may have been cancelled or the request was denied.",
+    "adminStandardRestartFailed": "Couldn’t restart EcoPaste with standard permissions: %w",
+    "adminSyncRequiresAdmin": "Administrator launch task isn’t ready. Turn Run as Administrator off and on again, and confirm the User Account Control prompt.",
+    "adminTaskSyncFailed": "Couldn’t update the administrator launch task: %w",
     "appIdentifier": "Couldn’t read the app’s bundle identifier",
     "appMissing": "Couldn’t access the app: %w",
     "appPackage": "The selected file isn’t a valid app bundle",
-    "autostartNotDisabled": "Open at Login is still enabled. Check the app’s login item in System Settings, then try again.",
-    "autostartNotEnabled": "Open at Login isn’t enabled. Move the app to Applications, allow its login item in System Settings, then try again.",
+    "autostartNotDisabled": "Open at Login is still enabled. Check EcoPaste’s login item in System Settings, then try again.",
+    "autostartNotEnabled": "Open at Login isn’t enabled. Move EcoPaste to Applications, allow its login item in System Settings, then try again.",
     "backup": {
       "choosePath": "Choose a location for the backup file",
       "cleanImport": "Couldn’t remove the import folder: %w",
@@ -174,26 +179,32 @@
     "deletePinned": "Unpin this item before deleting it",
     "fileMissing": "Couldn’t access the file: %w",
     "filesMissing": "No accessible files found",
-    "fullDiskAccessPermission": "Enable Full Disk Access for the app in System Settings to preview image files.",
+    "fullDiskAccessPermission": "Enable Full Disk Access for EcoPaste in System Settings to preview image files.",
     "groupMissing": "Group not found",
     "groupNameDuplicate": "A group with this name already exists",
     "groupNameEmpty": "Enter a group name",
     "groupNameLong": "Group name must be %d characters or fewer",
     "historyItemMissing": "Clipboard item not found",
+    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB",
+    "invalidHistoryCount": "Unrecognized history item count %q",
+    "invalidHistoryStorage": "Unrecognized history storage limit %q",
     "invalidRetention": "Unrecognized retention period %q",
     "invalidRetentionUnit": "Unrecognized retention unit %q",
     "invalidSourceApp": "The source app setting is invalid",
     "notImage": "This item isn’t an image",
+    "ocrCopy": "Couldn’t copy the recognized text to the clipboard",
+    "ocrNoText": "No text was recognized",
+    "ocrUnavailable": "Enable an OCR plugin to recognize text",
     "openFile": "Couldn’t open the file",
     "openLink": "Couldn’t open the link",
     "openLinkParse": "Couldn’t parse the link",
     "openUnsupported": "This item can’t be opened",
     "pasteEvent": "Couldn’t create the paste key event",
-    "pastePermission": "Enable Accessibility for the app in System Settings to paste automatically.",
+    "pastePermission": "Enable Accessibility for EcoPaste in System Settings to paste automatically.",
     "pasteRelease": "Couldn’t create the paste key release event",
     "pasteboardFilesWrite": "Couldn’t write files to the clipboard",
     "pasteboardTextWrite": "Couldn’t write text to the clipboard",
-    "permissionReset": "Couldn’t reset the app’s permission. Try again later.",
+    "permissionReset": "Couldn’t reset EcoPaste’s permission. Try again later.",
     "permissionSettings": "Couldn’t open the permission settings. Try again later.",
     "permissionUnavailable": "This permission is unavailable. Try again later.",
     "readApp": "Couldn’t read the source app: %w",
@@ -202,9 +213,11 @@
     "readImage": "Couldn’t read the image: %w",
     "restoreDefaultDir": "Couldn’t restore the default data folder: %w",
     "revealUnsupported": "This item can’t be shown in Finder",
+    "revealUnsupportedWindows": "This item can’t be shown in File Explorer",
     "saveApp": "Couldn’t save the source app: %w",
     "saveImage": "Couldn’t save the image: %w",
     "selectBundle": "Select a macOS app (.app)",
+    "shortcutFixed": "This shortcut cannot be customized",
     "shortcutInUse": "This shortcut is already used by another action",
     "shortcutMissingKey": "The shortcut is missing a key",
     "shortcutMissingModifier": "The shortcut needs a modifier key",
@@ -216,6 +229,7 @@
     "shortcutSave": "Couldn’t save the shortcut: %w",
     "shortcutUnsupportedKey": "Unsupported shortcut key %q",
     "shortcutUnsupportedModifier": "Unsupported modifier key %q",
+    "shortcutWinV": "Couldn’t change the Win+V override",
     "soundDecode": "Choose a valid audio file up to 3 seconds long.",
     "soundFile": "The file is unreadable or its format is unsupported. Choose another audio file.",
     "soundMissing": "The custom sound is unavailable. Import it again or choose a built-in sound.",
@@ -224,13 +238,7 @@
     "soundSize": "Choose an audio file of 2 MB or less.",
     "trayNotReady": "The menu bar icon isn’t ready",
     "unknownSetting": "Unknown setting %q",
-    "writeDataFile": "Couldn’t write the data file %s: %w",
-    "invalidHistoryCount": "Unrecognized history item count %q",
-    "invalidHistoryStorage": "Unrecognized history storage limit %q",
-    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB",
-    "ocrUnavailable": "Enable an OCR plugin to recognize text",
-    "ocrNoText": "No text was recognized",
-    "ocrCopy": "Couldn’t copy the recognized text to the clipboard"
+    "writeDataFile": "Couldn’t write the data file %s: %w"
   },
   "file": {
     "folder": "Folder",
@@ -267,16 +275,17 @@
     "editNote": "Edit Note…",
     "favorite": "Add to Favorites",
     "moveToGroup": "Move to Group",
+    "ocr": "Recognize Text",
     "openLink": "Open Link",
     "paste": "Paste",
     "pin": "Pin",
     "reveal": "Show in Finder",
+    "revealWindows": "Show in File Explorer",
     "saveImage": "Save Image…",
     "sendEmail": "Compose Email",
     "unfavorite": "Remove from Favorites",
     "ungrouped": "Ungrouped",
-    "unpin": "Unpin",
-    "ocr": "Recognize Text"
+    "unpin": "Unpin"
   },
   "note": {
     "detailPrefix": "Note: ",
@@ -291,8 +300,10 @@
     "copied": "Copied to clipboard",
     "copyFailed": "Couldn’t copy",
     "dataDirMoveFailed": "Couldn’t change data folder",
+    "dataDirMoved": "Data folder changed",
     "dataDirMoving": "Changing data folder…",
     "dataDirRestoreFailed": "Couldn’t restore default data folder",
+    "dataDirRestored": "Default data folder restored",
     "dataDirRestoring": "Restoring default data folder…",
     "deleteFailed": "Couldn’t delete item",
     "dragFailed": "Couldn’t drag item",
@@ -315,32 +326,33 @@
     "loadingHelp": "This message will update when the task finishes.",
     "noteSaveFailed": "Couldn’t save note",
     "noteSaved": "Note saved",
+    "ocrCopied": "Recognized text copied to clipboard",
+    "ocrFailed": "Text recognition failed",
     "openFailed": "Couldn’t open item",
     "operationFailed": "Action failed",
     "pasteFailed": "Couldn’t paste",
     "permissionFailed": "Couldn’t open permission settings",
     "pinFailed": "Couldn’t update pinned status",
+    "pluginActionFailed": "Plugin action failed",
+    "pluginCommandDone": "Command completed",
+    "pluginCommandFailed": "Plugin command failed",
+    "pluginInstallDone": "Installed %s v%s. Enable it and confirm permissions in the plugin list.",
+    "pluginLocalPackageMissing": "No local plugin package found. Run task plugins in the repository root first.",
+    "pluginOnlineUnavailable": "Online plugin distribution is not available yet. This build only supports local development packages.",
+    "pluginReinstalled": "Reinstalled %s v%s",
+    "pluginUninstalled": "Uninstalled %s",
+    "pluginUpToDate": "Already up to date (v%s)",
+    "pluginUpdateDone": "%s updated to v%s",
     "previewFailed": "Couldn’t preview item",
     "revealFailed": "Couldn’t show item in Finder",
+    "revealFailedWindows": "Couldn’t show item in File Explorer",
     "settingsFailed": "Couldn’t save settings",
     "soundImportFailed": "Couldn’t import sound",
     "soundPreviewFailed": "Couldn’t preview sound",
     "stack": "Notifications",
     "stackHelp": "Hover to expand, move away to collapse. Auto-dismissal pauses while expanded or using the keyboard. Activate to toggle.",
     "success": "Success",
-    "warning": "Warning",
-    "ocrFailed": "Text recognition failed",
-    "ocrCopied": "Recognized text copied to clipboard",
-    "pluginCommandDone": "Command completed",
-    "pluginCommandFailed": "Plugin command failed",
-    "pluginActionFailed": "Plugin action failed",
-    "pluginInstallDone": "Installed %s v%s. Enable it and confirm permissions in the plugin list.",
-    "pluginUpdateDone": "%s updated to v%s",
-    "pluginUpToDate": "Already up to date (v%s)",
-    "pluginUninstalled": "Uninstalled %s",
-    "pluginReinstalled": "Reinstalled %s v%s",
-    "pluginLocalPackageMissing": "No local plugin package found. Run task plugins in the repository root first.",
-    "pluginOnlineUnavailable": "Online plugin distribution is not available yet. This build only supports local development packages."
+    "warning": "Warning"
   },
   "openDataDir": {
     "failed": "Couldn’t open data folder"
@@ -359,17 +371,10 @@
     "emptyDetail": "Copied items appear here.",
     "emptyEmail": "No email addresses yet",
     "emptyEmailDetail": "Copied email addresses appear here.",
-    "emptyFavorites": "No favorites yet",
-    "emptyFavoritesDetail": "Favorite items appear here.",
     "emptyFavoriteFilter": "No %s in favorites yet",
     "emptyFavoriteFilterDetail": "Favorites matching this filter appear here.",
-    "emptyTypeText": "text",
-    "emptyTypeImage": "images",
-    "emptyTypeFiles": "files",
-    "emptyTypeLink": "links",
-    "emptyTypeEmail": "email addresses",
-    "emptyTypeColor": "colors",
-    "emptyTypePath": "paths",
+    "emptyFavorites": "No favorites yet",
+    "emptyFavoritesDetail": "Favorite items appear here.",
     "emptyFiles": "No files yet",
     "emptyFilesDetail": "Copied files appear here.",
     "emptyGroup": "This group is empty",
@@ -384,12 +389,20 @@
     "emptyPathDetail": "Copied paths appear here.",
     "emptyText": "No text yet",
     "emptyTextDetail": "Copied text appears here.",
+    "emptyTypeColor": "colors",
+    "emptyTypeEmail": "email addresses",
+    "emptyTypeFiles": "files",
+    "emptyTypeImage": "images",
+    "emptyTypeLink": "links",
+    "emptyTypePath": "paths",
+    "emptyTypeText": "text",
     "favorites": "Favorites",
     "files": "Files",
     "filter": "Filter",
     "historyLabel": "Clipboard history",
     "image": "Images",
     "loading": "Loading…",
+    "moreGroups": "More Groups",
     "newGroup": "New Group",
     "noMatches": "No matching items",
     "noMatchesDetail": "Try a different search or filter.",
@@ -400,12 +413,12 @@
       "action": "Keyboard shortcuts (⌘K)",
       "close": "Close panel or preview",
       "favorite": "Toggle favorite",
-      "navigate": "Select the previous or next item",
       "note": "Edit note",
       "open": "Open link, email, or file location",
       "pasteNth": "Paste by number",
       "preview": "Preview selected item",
       "search": "Focus search field",
+      "shortcutHelp": "Show Shortcut Help",
       "title": "Keyboard Shortcuts"
     },
     "text": "Text",
@@ -413,13 +426,25 @@
   },
   "permission": {
     "granted": "Granted",
-    "notGranted": "Not Granted",
-    "openSettings": "Open System Settings",
     "limited": "Limited",
     "notAsked": "Not Requested",
     "notGated": "Not Required",
+    "notGranted": "Not Granted",
+    "openSettings": "Open System Settings",
     "unavailable": "Unavailable",
     "unknown": "Unknown"
+  },
+  "plugin": {
+    "catalog": {
+      "ocr": {
+        "description": "Automatically extract text from copied images in the background and search image history by recognized text. Supports macOS Vision and any third-party HTTP OCR service.",
+        "name": "Image OCR"
+      },
+      "wechat-ime": {
+        "description": "Sync clipboard text and images across devices with WeChat IME (wx-ime-sdk). Install and enable to use.",
+        "name": "WeChat IME Sync"
+      }
+    }
   },
   "preview": {
     "imageLabel": "Clipboard image preview",
@@ -431,16 +456,19 @@
     "about": {
       "diagnostics": "Diagnostics",
       "diagnosticsHelp": "Includes version, system, permissions, and runtime status for troubleshooting.",
+      "diagnosticsHelpWindows": "Includes version, system, capture and storage status for troubleshooting.",
       "feedback": "Feedback",
       "feedbackA11y": "Open GitHub Issues in your browser",
       "logs": "Log Folder",
       "logsHelp": "Show the log folder in Finder",
+      "logsHelpWindows": "Show the log folder in File Explorer",
       "source": "Source Code",
       "sourceA11y": "Open the GitHub repository in your browser",
       "version": "Version"
     },
     "apps": {
       "intro": "Click the button next to an app to choose its rules. Clear all selections to allow everything. Capture is off by default for Passwords and Keychain Access.",
+      "introWindows": "Click the rule button next to an app to combine rules. Clear all selections to allow everything.",
       "mode": {
         "allowed": "Unrestricted",
         "blockCapture": "Don’t Capture",
@@ -450,10 +478,9 @@
         "skipSensitive": "Skip Sensitive Content"
       },
       "modeA11y": "Clipboard rules for %s",
-      "ruleCount": "%d rules",
-      "rulePopoverHelp": "Copy rules control how items are saved. Paste rules control how items are pasted into this app from the panel.",
-      "ruleGlobalSkip": "Global settings already skip sensitive content. Check this rule to keep doing so if those settings change.",
       "ruleCaptureConflict": "Turn off “Don’t Capture” to set the copy format and sensitive content rules.",
+      "ruleCount": "%d rules",
+      "ruleGlobalSkip": "Global settings already skip sensitive content. Check this rule to keep doing so if those settings change.",
       "ruleHelp": {
         "blockCapture": "Don’t save anything copied from this app.",
         "blockWake": "The panel shortcut is disabled while this app is in front.",
@@ -461,19 +488,22 @@
         "pastePlain": "Remove formatting when pasting rich text into this app from the panel.",
         "skipSensitive": "Skip sensitive content from this app even if global settings allow it."
       },
+      "rulePopoverHelp": "Copy rules control how items are saved. Paste rules control how items are pasted into this app from the panel.",
       "section": "Source Apps"
     },
     "capture": {
-      "limits": "Size Limits",
-      "hint": "Text or images above these limits aren’t saved to your history.",
+      "hint": "Control which clipboard formats are saved and their size limits.",
+      "keepAllFormats": "Keep Multiple Formats",
+      "keepAllFormatsHint": "When enabled, files, images, HTML, RTF, and plain text are each saved as a separate history item when the clipboard contains multiple formats, instead of keeping only the most specific one.",
+      "maxImage": "Image Limit",
       "maxText": "Text Limit",
-      "maxImage": "Image Limit"
+      "title": "Capture"
     },
     "data": {
       "backupIntro": "Backup & Restore",
       "export": "Export Backup",
       "exportAction": "Export…",
-      "exportHint": "Package clipboard history, resources, and settings into an .ecopastebak file, optionally encrypted, to back up or move to another Mac.",
+      "exportHint": "Package clipboard history, resources, and settings into an .ecopastebak file, optionally encrypted, to back up or move to another device.",
       "import": "Import Backup",
       "importAction": "Import…",
       "importHint": "Restore clipboard history, resources, and settings from an .ecopastebak file, either merged into or overwriting the current data.",
@@ -503,12 +533,12 @@
       "devBuild": "Development Build"
     },
     "display": {
-      "density": "List Layout",
-      "level": "Density",
-      "hint": "Controls text lines, image height, and the number of file names shown.",
+      "comfortable": "Comfortable",
       "compact": "Compact",
-      "standard": "Standard",
-      "comfortable": "Comfortable"
+      "density": "List Layout",
+      "hint": "Controls text lines, image height, and the number of file names shown.",
+      "level": "Density",
+      "standard": "Standard"
     },
     "general": {
       "appearanceGroup": "Appearance",
@@ -518,43 +548,46 @@
       "language": "Language",
       "menuBar": "Menu Bar",
       "position": "Panel Position",
-      "shortcuts": "Keyboard Shortcuts",
       "sort": "Sort By",
       "startup": "Startup",
       "theme": "Theme",
+      "trayGroup": "System Tray",
       "trayIcon": "Show Menu Bar Icon"
     },
     "history": {
-      "title": "History",
-      "retention": "Keep History For",
       "maxCount": "Maximum Items",
-      "maxCount500": "500 items",
       "maxCount1000": "1,000 items",
-      "maxCount2000": "2,000 items",
-      "maxCount5000": "5,000 items",
       "maxCount10000": "10,000 items",
+      "maxCount2000": "2,000 items",
+      "maxCount500": "500 items",
+      "maxCount5000": "5,000 items",
       "maxStorage": "Storage Limit",
-      "sensitive": "Sensitive Content",
+      "retention": "Keep History For",
       "secretHandling": "Handling",
-      "secretSkip": "Don’t Capture",
       "secretMask": "Capture and Mask",
       "secretShow": "Capture and Show",
-      "sensitiveHint": "“Don’t Capture” keeps detected passwords and keys out of history. “Capture and Mask” only changes how they appear in the list and preview, not the saved content."
+      "secretSkip": "Don’t Capture",
+      "sensitive": "Sensitive Content",
+      "sensitiveHint": "“Don’t Capture” keeps detected passwords and keys out of history. “Capture and Mask” only changes how they appear in the list and preview, not the saved content.",
+      "title": "History"
     },
     "info": {
       "a11y": "Show help"
     },
     "interaction": {
-      "intro": "Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
       "autoFavorite": "Favorite After Saving a Note",
-      "showOriginal": "Show Original Content on Hover",
       "clickAction": "Mouse Left-Click Action",
+      "content": "Content Handling",
       "disabled": "No Action",
-      "singleClickPaste": "Single-click to Paste",
-      "doubleClickPaste": "Double-click to Paste",
-      "singleClickCopy": "Single-click to Copy",
       "doubleClickCopy": "Double-click to Copy",
-      "content": "Content Handling"
+      "doubleClickPaste": "Double-click to Paste",
+      "intro": "Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
+      "introWindows": "Mouse left-click actions apply inside the clipboard panel.",
+      "showOriginal": "Show Original Content on Hover",
+      "singleClickCopy": "Single-click to Copy",
+      "singleClickPaste": "Single-click to Paste",
+      "updateOnReuse": "Update Record on Reuse",
+      "updateOnReuseHint": "When enabled, copying or pasting a history record from the panel updates its usage time and usage count. With Last Used or Most Used sorting, the list reorders immediately."
     },
     "language": {
       "auto": "System",
@@ -563,12 +596,80 @@
     },
     "permissions": {
       "accessibility": "Accessibility",
-      "accessibilityDetail": "Allows the app to paste into other apps by simulating Command-V.",
+      "accessibilityDetail": "Allows EcoPaste to paste into other apps by simulating Command-V.",
+      "adminRestartBody": "EcoPaste needs to restart with administrator privileges for this change to take effect. Windows may show a User Account Control prompt.",
+      "adminRestartConfirm": "Restart",
+      "adminRestartTitle": "Restart required",
       "authorize": "Authorize",
       "fullDisk": "Full Disk Access",
-      "fullDiskDetail": "Allows the app to read files and folders protected by macOS.",
+      "fullDiskDetail": "Allows EcoPaste to read files and folders protected by macOS.",
       "openSettingsA11y": "Reset %s permission and open System Settings",
+      "runAsAdmin": "Run as Administrator",
+      "runAsAdminDetail": "Run EcoPaste with administrator privileges.",
       "system": "System Permissions"
+    },
+    "plugins": {
+      "back": "Back",
+      "catalog": "Plugin Catalog",
+      "catalogAllInstalled": "All plugins are installed",
+      "catalogEmptyLocal": "No local plugin packages found. Run task plugins in the repository root first.",
+      "commands": "Commands",
+      "configuration": "Configuration",
+      "confirmAction": "Enable",
+      "confirmTitle": "Enable plugin",
+      "detailsA11y": "View details for %s",
+      "empty": "No plugins found",
+      "enable": "Enabled",
+      "filter": {
+        "a11y": "Filter plugins",
+        "all": "All",
+        "available": "Available",
+        "help": "Use the left and right arrow keys to switch filters",
+        "installed": "Installed"
+      },
+      "install": "Install",
+      "installed": "Installed",
+      "installedEmpty": "No plugins installed yet",
+      "installedEmptyHint": "Install a plugin from the catalog to enable, configure, and run it here.",
+      "localPackageDetail": "Installed v%s, local package v%s",
+      "manage": "Manage",
+      "noPermissions": "None",
+      "noResults": "No matching plugins",
+      "noResultsHint": "Try a different search or filter.",
+      "permission": {
+        "clipboard": {
+          "read": "Read clipboard",
+          "write": "Write clipboard"
+        },
+        "network": "Network access",
+        "notifications": "Notifications",
+        "storage": "Plugin storage"
+      },
+      "permissions": "Permissions",
+      "reinstall": "Reinstall",
+      "reinstallRowTitle": "Reinstall Plugin",
+      "run": "Run",
+      "runA11y": "Run %s",
+      "runDisabledHint": "Enable the plugin to run commands",
+      "search": "Search plugins",
+      "state": {
+        "backoff": "Restart backoff",
+        "disabled": "Disabled",
+        "failed": "Failed to start",
+        "invalid": "Invalid plugin",
+        "running": "Running",
+        "starting": "Starting",
+        "stopping": "Stopping"
+      },
+      "status": "Status",
+      "uninstall": "Uninstall…",
+      "uninstallConfirmAction": "Uninstall",
+      "uninstallConfirmTitle": "Uninstall plugin",
+      "uninstallDetail": "Remove the plugin, its configuration, and its data",
+      "uninstallTitle": "Uninstall Plugin",
+      "update": "Update",
+      "updateAvailable": "Update to v%s available",
+      "updateRowTitle": "Update to v%s"
     },
     "position": {
       "center": "Center of Screen",
@@ -584,15 +685,42 @@
       "forever": "Forever"
     },
     "shortcuts": {
-      "clear": "Clear Shortcut",
-      "clearHelp": "Remove the recorded shortcut",
+      "close": "Close Panel",
+      "copy": "Copy",
+      "copyPlain": "Copy as Plain Text",
+      "delete": "Delete Item",
+      "favorite": "Favorite / Unfavorite",
       "fieldA11y": "%s shortcut",
+      "global": "Global Shortcuts",
       "help": "Press a shortcut to record, Delete to clear, or Esc to cancel",
+      "helpWindow": "Press a shortcut to record, or Esc to cancel",
       "idle": "Click to Record",
+      "jumpFirst": "Jump to First Item",
+      "jumpLast": "Jump to Last Item",
+      "moveDown": "Select Next Item",
+      "moveUp": "Select Previous Item",
+      "newGroup": "New Group",
+      "note": "Edit Note",
+      "open": "Open Link or File Location",
       "openClipboard": "Open Clipboard",
       "openPreference": "Open Settings",
+      "pageDown": "Page Down",
+      "pageUp": "Page Up",
+      "paste": "Paste",
+      "pasteNth": "Paste by Number",
+      "pin": "Pin Item",
+      "pinWindow": "Pin Panel",
+      "preview": "Preview",
       "recording": "Press Shortcut",
-      "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone."
+      "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone.",
+      "ruleWindow": "Window shortcuts can use Enter, Space, Delete, arrow keys, or F1–F12 alone; other keys need Command, Option, or Control.",
+      "ruleWindowWindows": "Window shortcuts can use Enter, Space, Delete, arrow keys, or F1–F12 alone; other keys need Ctrl, Alt, or Win.",
+      "ruleWindows": "Include Ctrl, Alt, or Win in the shortcut. F1–F12 can be used alone.",
+      "search": "Search",
+      "shortcutHelp": "Keyboard Shortcuts",
+      "winV": "Override Win+V",
+      "winVHelp": "Press Win+V to open EcoPaste instead of Windows clipboard history.",
+      "window": "Window Shortcuts"
     },
     "sort": {
       "created": "Date Created",
@@ -600,29 +728,30 @@
       "useCount": "Most Used"
     },
     "sounds": {
-      "title": "Sound Effects",
-      "hint": "The copy sound plays when EcoPaste records clipboard content or you copy from the panel. The paste sound plays when you paste from the panel.\n\nImport one WAV, AIFF, M4A, MP3, or FLAC file per action, up to 3 seconds and 2 MB each.",
-      "copy": "Copy Sound",
-      "paste": "Paste Sound",
-      "tap": "Tap",
-      "drop": "Water Drop",
       "chime": "Chime",
+      "choose": "Choose an Audio File",
+      "copy": "Copy Sound",
+      "drop": "Water Drop",
+      "hint": "The copy sound plays when EcoPaste records clipboard content or you copy from the panel. The paste sound plays when you paste from the panel.\n\nImport one WAV, AIFF, M4A, MP3, or FLAC file per action, up to 3 seconds and 2 MB each.",
+      "import": "Import Sound…",
+      "paste": "Paste Sound",
       "preview": "Preview",
       "previewCopy": "Preview Copy Sound",
       "previewPaste": "Preview Paste Sound",
-      "import": "Import Sound…",
-      "replace": "Replace Custom Sound…",
       "remove": "Remove Custom Sound",
-      "choose": "Choose an Audio File"
+      "replace": "Replace Custom Sound…",
+      "tap": "Tap",
+      "title": "Sound Effects"
     },
     "tab": {
       "about": "About",
-      "general": "General",
       "appearance": "Appearance",
       "clipboard": "Clipboard",
-      "interaction": "Interaction",
       "data": "Data",
-      "plugins": "Plugins"
+      "general": "General",
+      "interaction": "Interaction",
+      "plugins": "Plugins",
+      "shortcuts": "Shortcuts"
     },
     "theme": {
       "auto": "System",
@@ -635,75 +764,22 @@
       "intro": "Checks for updates and verifies signatures before installing."
     },
     "window": {
-      "openBehavior": "When Opening the Panel",
       "clearFilters": "Clear Previous Filters",
       "hint": "The panel keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top.",
+      "openBehavior": "When Opening the Panel",
       "scrollTop": "Scroll to Top"
     },
-    "windowTitle": "Settings",
-    "plugins": {
-      "empty": "No plugins found",
-      "enable": "Enabled",
-      "status": "Status",
-      "permissions": "Permissions",
-      "noPermissions": "None",
-      "state": {
-        "disabled": "Disabled",
-        "starting": "Starting",
-        "running": "Running",
-        "stopping": "Stopping",
-        "backoff": "Restart backoff",
-        "failed": "Failed to start",
-        "invalid": "Invalid plugin"
-      },
-      "permission": {
-        "clipboard": {
-          "read": "Read clipboard",
-          "write": "Write clipboard"
-        },
-        "storage": "Plugin storage",
-        "notifications": "Notifications",
-        "network": "Network access"
-      },
-      "confirmTitle": "Enable plugin",
-      "confirmAction": "Enable",
-      "installed": "Installed",
-      "catalog": "Plugin Catalog",
-      "install": "Install",
-      "update": "Update",
-      "uninstall": "Uninstall…",
-      "uninstallConfirmTitle": "Uninstall plugin",
-      "uninstallConfirmAction": "Uninstall",
-      "reinstall": "Reinstall",
-      "catalogEmptyLocal": "No local plugin packages found. Run task plugins in the repository root first.",
-      "search": "Search plugins",
-      "filter": {
-        "all": "All",
-        "installed": "Installed",
-        "available": "Available",
-        "a11y": "Filter plugins",
-        "help": "Use the left and right arrow keys to switch filters"
-      },
-      "installedEmpty": "No plugins installed yet",
-      "installedEmptyHint": "Install a plugin from the catalog to enable, configure, and run it here.",
-      "catalogAllInstalled": "All plugins are installed",
-      "noResults": "No matching plugins",
-      "noResultsHint": "Try a different search or filter.",
-      "back": "Back",
-      "configuration": "Configuration",
-      "commands": "Commands",
-      "run": "Run",
-      "runDisabledHint": "Enable the plugin to run commands",
-      "manage": "Manage",
-      "updateAvailable": "Update to v%s available",
-      "updateRowTitle": "Update to v%s",
-      "reinstallRowTitle": "Reinstall Plugin",
-      "localPackageDetail": "Installed v%s, local package v%s",
-      "uninstallTitle": "Uninstall Plugin",
-      "uninstallDetail": "Remove the plugin, its configuration, and its data",
-      "detailsA11y": "View details for %s",
-      "runA11y": "Run %s"
-    }
+    "windowTitle": "Settings"
+  },
+  "shell": {
+    "intro": "Windows and Linux share this NSGo interface.",
+    "openDataFolder": "Open Data Folder",
+    "placeholder": "Interface shell only — features are coming soon.",
+    "readOnly": "Read-only preview",
+    "readOnlyNote": "Preview mode. Editing is not available in this build.",
+    "selectHint": "Select an item to preview its contents.",
+    "showTrayIcon": "Show Tray Icon",
+    "unavailable": "This feature isn't available yet."
   },
   "subKind": {
     "color": "Color",
@@ -732,18 +808,6 @@
     "checkFailed": {
       "body": "Try again later.",
       "title": "Couldn’t check for updates"
-    }
-  },
-  "plugin": {
-    "catalog": {
-      "wechat-ime": {
-        "name": "WeChat IME Sync",
-        "description": "Sync clipboard text and images across devices with WeChat IME (wx-ime-sdk). Install and enable to use."
-      },
-      "ocr": {
-        "name": "Image OCR",
-        "description": "Automatically extract text from copied images in the background and search image history by recognized text. Supports macOS Vision and any third-party HTTP OCR service."
-      }
     }
   }
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -31,7 +32,7 @@ func newSoundTestApp(t *testing.T) (*nsgotest.App, *clipboardRuntime, *settingsM
 	}
 	durations := make(map[string]time.Duration)
 	for _, effect := range []string{"tap", "drop", "chime"} {
-		data, err := builtInSounds.ReadFile("assets/sounds/" + effect + ".wav")
+		data, err := sound.BuiltIn.ReadFile("assets/sounds/" + effect + ".wav")
 		if err != nil {
 			t.Fatal(err)
 		}

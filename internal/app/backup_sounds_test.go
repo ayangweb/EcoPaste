@@ -8,6 +8,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/backup"
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/storage"
 )
 
@@ -20,7 +21,7 @@ func TestBackupMergeRestoresCustomSound(t *testing.T) {
 	}
 	defer db.Close()
 	rt.db = db
-	data, err := builtInSounds.ReadFile("assets/sounds/chime.wav")
+	data, err := sound.BuiltIn.ReadFile("assets/sounds/chime.wav")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,13 +65,13 @@ func TestBackupMergeRestoresCustomSound(t *testing.T) {
 		t.Fatal(err)
 	}
 	mergeAndPreview()
-	before := rt.sounds.copy.Load()
+	before := rt.sounds.Copy.Load()
 	moved, err := rt.changeDataDir(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	applySoundSetting(t, app, model, "sounds.copy.preview", nil)
-	if rt.sounds.copy.Load() == before {
+	if rt.sounds.Copy.Load() == before {
 		t.Fatal("moving directories kept the previous sound loader")
 	}
 	info, err := os.Stat(filepath.Join(moved.Resources, storage.SoundDirectory, want.Copy.CustomHash))

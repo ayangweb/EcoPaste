@@ -9,6 +9,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -42,6 +43,7 @@ func settingsTabs() []settingsTab {
 		{id: "appearance", icon: kubai.Palette},
 		{id: "clipboard", icon: kubai.Clipboard},
 		{id: "interaction", icon: kubai.Mouse},
+		{id: "shortcuts", icon: kubai.Keyboard},
 		{id: "data", icon: kubai.Database},
 		{id: "plugins", icon: kubai.Puzzle},
 		{id: "about", icon: kubai.Info},
@@ -157,7 +159,7 @@ func SettingsWindow(app *core.Scope, model SettingsModel) func(*core.Scope) core
 					if ctx.Err() != nil {
 						return
 					}
-					shortcutChange := isShortcutPath(change.Path)
+					shortcutChange := settings.IsShortcutPath(change.Path)
 					if err != nil {
 						nativeRef.Command("settingsRejected", nil)
 						notices.failure(settingsFailureTitle(change.Path), err)
@@ -247,10 +249,6 @@ func watchSettingsChanges(cx *core.Scope, refresh func(), changes func() <-chan 
 			}
 		}()
 	})
-}
-
-func isShortcutPath(path string) bool {
-	return path == "shortcuts.openClipboard" || path == "shortcuts.openPreference"
 }
 
 // writeDiagnostics writes the report to the system pasteboard; tests replace

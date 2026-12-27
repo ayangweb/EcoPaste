@@ -75,13 +75,26 @@ func historyTableMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 		cancelPendingClick(self)
 		p.pendingClick = ""
 		p.selectRow(row)
-		if !p.behavior.SingleClick {
-			return
-		}
-		p.pendingClick = p.rows[row].ID
-		self.Send(sel("performSelector:withObject:afterDelay:"),
-			sel("activatePendingClick:"), objc.ID(0), doubleClickDelay())
+		p.handleSingleClick(self, row)
 	}
+}
+
+// handleSingleClick runs or queues the single-click action for a row. The
+// click action settings choose one click action at a time, so a single click
+// only waits through the double-click window when a double-click action could
+// still replace it.
+func (p *Panel) handleSingleClick(table objc.ID, row int) {
+	if !p.behavior.SingleClick || row < 0 || row >= len(p.rows) {
+		return
+	}
+	id := p.rows[row].ID
+	if !p.behavior.DoubleClick {
+		p.cx.Emit("activateSingleClick", id)
+		return
+	}
+	p.pendingClick = id
+	table.Send(sel("performSelector:withObject:afterDelay:"),
+		sel("activatePendingClick:"), objc.ID(0), doubleClickDelay())
 }
 
 func historyTableActivatePendingClick(self objc.ID, _ objc.SEL, _ objc.ID) {
@@ -107,27 +120,10 @@ func historyTableKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	if index >= 0 && index < len(p.rows) {
 		row = p.rows[index]
 	}
-	action, handled := historyKeyAction(key, flags, row)
-	target := p.selection
-	if target == "" {
-		target = row.ID
-	}
-	switch {
-	case !handled:
+	repeat := send[bool](event, sel("isARepeat"))
+	action, handled := historyKeyActionWith(p.shortcuts, key, flags, row)
+	if !handled || !p.runPanelAction(action, row, repeat) {
 		sendSuper[objc.ID](self, historyTableClass, sel("keyDown:"), event)
-	case action == "focusSearch":
-		p.focusSearch()
-	case action == "firstRow", action == "lastRow", action == "pageUp",
-		action == "pageDown", action == "previousRow", action == "nextRow":
-		p.applyNavigation(action)
-	case action == "delete":
-		// Deletion stays tied to an explicit selection so an empty list
-		// focus never removes the first item by accident.
-		if p.selection != "" {
-			p.deleteRow(row)
-		}
-	default:
-		p.cx.Emit(action, target)
 	}
 }
 

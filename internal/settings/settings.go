@@ -9,8 +9,9 @@ type Settings struct {
 }
 
 type General struct {
-	AutoStart bool `json:"autoStart"`
-	TrayIcon  bool `json:"trayIcon"`
+	AutoStart  bool `json:"autoStart"`
+	RunAsAdmin bool `json:"runAsAdmin"`
+	TrayIcon   bool `json:"trayIcon"`
 }
 
 type Appearance struct {
@@ -34,11 +35,6 @@ const (
 	LanguageEnUS Language = "en-US"
 )
 
-type Shortcuts struct {
-	OpenClipboard  string `json:"openClipboard"`
-	OpenPreference string `json:"openPreference"`
-}
-
 type Clipboard struct {
 	Capture   Capture   `json:"capture"`
 	Content   Content   `json:"content"`
@@ -50,13 +46,15 @@ type Clipboard struct {
 }
 
 type Capture struct {
-	MaxTextMB  uint32 `json:"maxTextMb"`  // 0 disables the limit.
-	MaxImageMB uint32 `json:"maxImageMb"` // 0 disables the limit.
+	MaxTextMB      uint32 `json:"maxTextMb"`  // 0 disables the limit.
+	MaxImageMB     uint32 `json:"maxImageMb"` // 0 disables the limit.
+	KeepAllFormats bool   `json:"keepAllFormats"`
 }
 
 type Content struct {
 	AutoPaste           AutoPaste `json:"autoPaste"`
 	CopyThenHideWindow  bool      `json:"copyThenHideWindow"`
+	UpdateOnReuse       bool      `json:"updateOnReuse"`
 	ShowOriginalPreview bool      `json:"showOriginalPreview"`
 	AutoFavorite        bool      `json:"autoFavorite"`
 	ConfirmDelete       bool      `json:"confirmDelete"`
@@ -80,6 +78,11 @@ const (
 	SortUpdatedAt Sort = "updatedAtDesc"
 	SortUseCount  Sort = "useCountDesc"
 )
+
+// RefreshesOnReuse reports whether reusing an item changes the visible order.
+func (s Sort) RefreshesOnReuse() bool {
+	return s == SortUpdatedAt || s == SortUseCount
+}
 
 type Sounds struct {
 	Copy  Sound `json:"copy"`
@@ -193,7 +196,7 @@ func Default() Settings {
 	return Settings{
 		General:    General{TrayIcon: true},
 		Appearance: Appearance{Theme: ThemeAuto, Language: LanguageAuto},
-		Shortcuts:  Shortcuts{OpenClipboard: "Alt+C", OpenPreference: "Alt+X"},
+		Shortcuts:  defaultShortcuts(),
 		Clipboard: Clipboard{
 			Capture: Capture{},
 			Content: Content{

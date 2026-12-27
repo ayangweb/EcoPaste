@@ -19,6 +19,8 @@ var (
 	colorFunctionPattern = regexp.MustCompile(`(?i)^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(.+\)$`)
 
 	gradientPattern = regexp.MustCompile(`(?i)^(repeating-)?(linear|radial|conic)-gradient\(.+\)$`)
+
+	unsafeCSSFragments = [...]string{"url(", "expression(", "javascript:", "@import"}
 )
 
 // DetectTextSubKind classifies a trimmed plain-text value. The order is
@@ -29,22 +31,51 @@ func DetectTextSubKind(text string) (database.SubKind, bool) {
 		return "", false
 	}
 	switch {
-	case urlPattern.MatchString(value):
+	case hasURLPrefix(value) && !strings.ContainsAny(value, " \t\n\f\r") && urlPattern.MatchString(value):
 		return database.SubURL, true
-	case emailPattern.MatchString(value):
+	case strings.IndexByte(value, '@') >= 0 && !strings.ContainsAny(value, " \t\n\f\r") && emailPattern.MatchString(value):
 		return database.SubEmail, true
 	case isColor(value):
 		return database.SubColor, true
 	case isExistingAbsolutePath(value):
+		return database.SubPath, true
+	case isExistingQuotedPathPlatform(value):
 		return database.SubPath, true
 	default:
 		return "", false
 	}
 }
 
+// hasURLPrefix checks the literal schemes accepted by urlPattern before
+// invoking the regexp on long clipboard text.
+func hasURLPrefix(value string) bool {
+	return foldPrefixAt(value, "http://") ||
+		foldPrefixAt(value, "https://") ||
+		foldPrefixAt(value, "ftp://") ||
+		foldPrefixAt(value, "file://") ||
+		foldPrefixAt(value, "www.")
+}
+
+func startsWithASCIIFold(value, letters string) bool {
+	if value == "" {
+		return false
+	}
+	first := value[0]
+	if 'A' <= first && first <= 'Z' {
+		first += 'a' - 'A'
+	}
+	return strings.IndexByte(letters, first) >= 0
+}
+
 func isColor(value string) bool {
-	if hexColorPattern.MatchString(value) {
-		return true
+	if value == "" {
+		return false
+	}
+	if value[0] == '#' {
+		return hexColorPattern.MatchString(value)
+	}
+	if len(value) < 3 || value[len(value)-1] != ')' || !startsWithASCIIFold(value, "hrclo") {
+		return false
 	}
 	if !colorFunctionPattern.MatchString(value) && !gradientPattern.MatchString(value) {
 		return false
@@ -57,7 +88,7 @@ func isSafeCSSValue(value string) bool {
 		return false
 	}
 	lower := strings.ToLower(value)
-	for _, token := range []string{"url(", "expression(", "javascript:", "@import"} {
+	for _, token := range unsafeCSSFragments {
 		if strings.Contains(lower, token) {
 			return false
 		}

@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -339,11 +338,16 @@ func TestCaptureCachesIconsOnlyForAcceptedFileRepresentation(t *testing.T) {
 			}
 			ctx := context.Background()
 			paths := []string{filepath.Join(t.TempDir(), "note.txt")}
+			if test.files {
+				if err := os.WriteFile(paths[0], []byte("note"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
 			calls := 0
-			svc.CacheFileIcons = func(gotCtx context.Context, got []string) {
+			svc.CacheFileIcons = func(gotCtx context.Context, got []FileReference) {
 				calls++
-				if gotCtx != ctx || !slices.Equal(got, paths) {
-					t.Errorf("cache received context=%v, paths=%q", gotCtx, got)
+				if gotCtx != ctx || len(got) != len(paths) || got[0] != (FileReference{Path: paths[0], Exists: true}) {
+					t.Errorf("cache received context=%v, files=%+v", gotCtx, got)
 				}
 				page, err := db.Page(ctx, database.Query{})
 				if err != nil || len(page.Items) != 1 || page.Items[0].Kind != database.KindFiles {
@@ -379,7 +383,7 @@ func TestCaptureDoesNotCacheIconsWhenPersistenceFails(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	svc.CacheFileIcons = func(context.Context, []string) {
+	svc.CacheFileIcons = func(context.Context, []FileReference) {
 		t.Error("icon cache ran for failed capture")
 	}
 	if _, captured, err := svc.Capture(context.Background(), Payload{Files: []string{"/tmp/note.txt"}}, SourceApp{}); err == nil || captured {
@@ -451,11 +455,15 @@ type fakeWriter struct {
 	payload     WritePayload
 	calls       int
 	changeCount int
+	err         error
 }
 
 func (f *fakeWriter) Write(p WritePayload) (int, bool, error) {
 	f.calls++
 	f.payload = p
+	if f.err != nil {
+		return 0, false, f.err
+	}
 	f.changeCount++
 	return f.changeCount, true, nil
 }
@@ -540,7 +548,7 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 			if read, err := watcher.Poll(ctx); err != nil || read {
 				t.Fatalf("initial poll = %t, %v", read, err)
 			}
-			if err := svc.WriteItem(ctx, item, false); err != nil {
+			if _, err := svc.WriteItem(ctx, item, false); err != nil {
 				t.Fatal(err)
 			}
 			source.count = writer.changeCount
@@ -554,6 +562,11 @@ func TestWriteItemsSuppressTheirOwnEventsAndAllowExternalRepeats(t *testing.T) {
 			}
 			if afterWrite.UseCount != before.UseCount || !afterWrite.CreatedAt.Equal(before.CreatedAt) || !afterWrite.UpdatedAt.Equal(before.UpdatedAt) {
 				t.Fatalf("internal write changed row: before=%+v after=%+v", before, afterWrite)
+			}
+			// Windows wall time advances on a coarse tick; wait so the repeat
+			// can record a strictly later updated_at.
+			for !time.Now().UTC().After(before.UpdatedAt) {
+				time.Sleep(time.Millisecond)
 			}
 			source.count++
 			if read, err := watcher.Poll(ctx); err != nil || !read {
@@ -576,7 +589,7 @@ func TestWriteItemHonorsCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := svc.WriteItem(ctx, &database.Item{Kind: database.KindText, Content: "text"}, false)
+	_, err := svc.WriteItem(ctx, &database.Item{Kind: database.KindText, Content: "text"}, false)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("WriteItem error = %v, want context.Canceled", err)
 	}

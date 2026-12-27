@@ -65,6 +65,7 @@ type diagnosticSettings struct {
 	Theme          string `json:"theme"`
 	MaxTextMB      uint32 `json:"maxTextMB"`
 	MaxImageMB     uint32 `json:"maxImageMB"`
+	KeepAllFormats bool   `json:"keepAllFormats"`
 	AutoPaste      string `json:"autoPaste"`
 	SecretHandling string `json:"secretHandling"`
 	Retention      string `json:"retention"`
@@ -191,6 +192,7 @@ func newDiagnosticReport(input diagnosticInput) string {
 			Theme:          string(input.config.Appearance.Theme),
 			MaxTextMB:      clipboard.Capture.MaxTextMB,
 			MaxImageMB:     clipboard.Capture.MaxImageMB,
+			KeepAllFormats: clipboard.Capture.KeepAllFormats,
 			AutoPaste:      string(clipboard.Content.AutoPaste),
 			SecretHandling: string(clipboard.Sensitive.Handling),
 			Retention:      encodeRetention(clipboard.History.Retention),

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 )
 
 const FileName = "settings.json"
@@ -99,6 +99,9 @@ func (s *Store) Update(patch map[string]any) (Settings, error) {
 	if err := validate(merged); err != nil {
 		return Settings{}, err
 	}
+	if merged == s.current {
+		return s.current, nil
+	}
 	if err := s.write(merged); err != nil {
 		return Settings{}, err
 	}
@@ -173,7 +176,7 @@ func (s *Store) write(next Settings) error {
 	if err != nil {
 		return fmt.Errorf("encode settings: %w", err)
 	}
-	if err := renameio.WriteFile(s.path, data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(s.path, data, 0o644); err != nil {
 		return fmt.Errorf("write settings: %w", err)
 	}
 	return nil
@@ -236,15 +239,7 @@ func deepMerge(base, patch map[string]any) {
 }
 
 func validate(s Settings) error {
-	if err := validateDecoded(s); err != nil {
-		return err
-	}
-	clipboard := normalizeShortcut(s.Shortcuts.OpenClipboard)
-	preference := normalizeShortcut(s.Shortcuts.OpenPreference)
-	if clipboard != "" && preference != "" && clipboard == preference {
-		return errors.New("global shortcuts must be unique")
-	}
-	return nil
+	return validateDecoded(s)
 }
 
 func validateDecoded(s Settings) error {
@@ -257,6 +252,7 @@ func validateDecoded(s Settings) error {
 		validateSensitive,
 		validateHistory,
 		validateWindow,
+		validateShortcuts,
 	} {
 		if err := validate(s); err != nil {
 			return err
@@ -352,15 +348,4 @@ func validateOneOf[T comparable](field string, value T, allowed ...T) error {
 		return nil
 	}
 	return fmt.Errorf("%s is invalid: %v", field, value)
-}
-
-func normalizeShortcut(value string) string {
-	parts := strings.Split(value, "+")
-	keys := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if part = strings.TrimSpace(part); part != "" {
-			keys = append(keys, strings.ToLower(part))
-		}
-	}
-	return strings.Join(keys, "+")
 }

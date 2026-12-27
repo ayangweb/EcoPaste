@@ -17,6 +17,7 @@ import (
 // the plugin's stderr into a per-plugin log file.
 type pluginProcess struct {
 	cmd     *exec.Cmd
+	handle  *processHandle
 	stdin   io.WriteCloser
 	stdout  io.ReadCloser
 	logFile *lumberjack.Logger
@@ -31,7 +32,7 @@ func startPluginProcess(entryPath, dir string, env []string, logDir, logName str
 	cmd := exec.Command(entryPath)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
-	configureProcessAttributes(cmd)
+	handle := prepareProcess(cmd)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -64,10 +65,13 @@ func startPluginProcess(entryPath, dir string, env []string, logDir, logName str
 		if logFile != nil {
 			_ = logFile.Close()
 		}
+		handle.close()
 		return nil, fmt.Errorf("start plugin executable: %w", err)
 	}
+	handle.attach(cmd.Process)
 	proc := &pluginProcess{
 		cmd:     cmd,
+		handle:  handle,
 		stdin:   stdin,
 		stdout:  stdout,
 		logFile: logFile,
@@ -117,11 +121,11 @@ func (p *pluginProcess) Terminate(grace time.Duration) {
 		if p.Exited() || p.cmd.Process == nil {
 			return
 		}
-		_ = signalProcess(p.cmd.Process, false)
+		_ = p.handle.signal(p.cmd.Process, false)
 		if exited, _ := p.WaitTimeout(grace); exited {
 			return
 		}
-		_ = signalProcess(p.cmd.Process, true)
+		_ = p.handle.signal(p.cmd.Process, true)
 		_, _ = p.WaitTimeout(2 * time.Second)
 	})
 }
@@ -129,7 +133,7 @@ func (p *pluginProcess) Terminate(grace time.Duration) {
 // Kill terminates the process immediately.
 func (p *pluginProcess) Kill() {
 	if p.cmd.Process != nil {
-		_ = signalProcess(p.cmd.Process, true)
+		_ = p.handle.signal(p.cmd.Process, true)
 	}
 }
 
@@ -140,4 +144,5 @@ func (p *pluginProcess) Close() {
 	if p.logFile != nil {
 		_ = p.logFile.Close()
 	}
+	p.handle.close()
 }

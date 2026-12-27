@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 
 	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 )
@@ -298,7 +298,7 @@ func (s *configStore) saveConfig(id string, values map[string]any) error {
 		return fmt.Errorf("encode config: %w", err)
 	}
 	data = append(data, '\n')
-	if err := renameio.WriteFile(s.configPath(id), data, 0o600); err != nil {
+	if err := atomicfile.WriteFile(s.configPath(id), data, 0o600); err != nil {
 		return fmt.Errorf("write config: %w", err)
 	}
 	return nil
@@ -341,7 +341,7 @@ func (s *configStore) saveState(document stateDocument) error {
 		return fmt.Errorf("encode plugin state: %w", err)
 	}
 	data = append(data, '\n')
-	if err := renameio.WriteFile(s.statePath(), data, 0o600); err != nil {
+	if err := atomicfile.WriteFile(s.statePath(), data, 0o600); err != nil {
 		return fmt.Errorf("write plugin state: %w", err)
 	}
 	return nil
@@ -406,7 +406,7 @@ func (s *configStore) saveStorage(id string, values map[string]json.RawMessage) 
 		return fmt.Errorf("encode plugin storage: %w", err)
 	}
 	data = append(data, '\n')
-	if err := renameio.WriteFile(s.storagePath(id), data, 0o600); err != nil {
+	if err := atomicfile.WriteFile(s.storagePath(id), data, 0o600); err != nil {
 		return fmt.Errorf("write plugin storage: %w", err)
 	}
 	return nil

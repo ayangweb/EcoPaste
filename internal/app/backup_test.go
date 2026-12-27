@@ -161,7 +161,7 @@ func TestBackupMergeReloadsShortcutsBeforePostingFinish(t *testing.T) {
 		app.Post(func() { close(acknowledged) })
 		select {
 		case <-acknowledged:
-			reloaded <- targetStore.Snapshot().Shortcuts.OpenClipboard
+			reloaded <- targetStore.Snapshot().Shortcuts.OpenClipboard.Keys
 			// The round trip is complete. Cancel before Finish to keep this
 			// regression independent of native login items and notice views.
 			cancel()
@@ -240,7 +240,7 @@ func TestBackupMergeSyncsLatestAutostartFromWorker(t *testing.T) {
 	runtime := &clipboardRuntime{ctx: ctx, db: target, paths: &storage.Paths{
 		Resources: filepath.Join(root, "resources"),
 	}}
-	f.service.gate <- struct{}{}
+	f.service.Gate <- struct{}{}
 	changes, unsubscribe := store.Changes()
 	defer unsubscribe()
 	reloaded := make(chan error, 1)
@@ -262,7 +262,7 @@ func TestBackupMergeSyncsLatestAutostartFromWorker(t *testing.T) {
 	if _, err := store.Update(map[string]any{"general": map[string]any{"autoStart": false}}); err != nil {
 		t.Fatal(err)
 	}
-	<-f.service.gate
+	<-f.service.Gate
 	if err := f.wait(t, reloaded); err != nil {
 		t.Fatal(err)
 	}

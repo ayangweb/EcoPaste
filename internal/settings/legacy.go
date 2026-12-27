@@ -10,7 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 )
 
 // LegacyMigration reports what MigrateLegacyFile changed.
@@ -63,7 +64,7 @@ func MigrateLegacyFile(path string) (LegacyMigration, error) {
 	if err != nil {
 		return result, fmt.Errorf("encode migrated settings: %w", err)
 	}
-	if err := renameio.WriteFile(path, encoded, 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, encoded, 0o644); err != nil {
 		return result, fmt.Errorf("write migrated settings: %w", err)
 	}
 	result.Migrated = true
@@ -229,6 +230,7 @@ type legacySettings struct {
 			AutoPaste           string `json:"autoPaste"`
 			CopyPlain           *bool  `json:"copyPlain"`
 			CopyThenHideWindow  *bool  `json:"copyThenHideWindow"`
+			UpdateOnReuse       *bool  `json:"updateOnReuse"`
 			ShowOriginalPreview *bool  `json:"showOriginalPreview"`
 			AutoFavorite        *bool  `json:"autoFavorite"`
 			DeleteConfirm       *bool  `json:"deleteConfirm"`
@@ -277,11 +279,19 @@ func (old legacySettings) toSettings() (Settings, []string) {
 	if language := Language(old.Appearance.Language); validLanguage(language) {
 		next.Appearance.Language = language
 	}
-	if old.Shortcuts.OpenClipboard != "" {
-		next.Shortcuts.OpenClipboard = old.Shortcuts.OpenClipboard
+	if keys, ok := convertLegacyShortcut(old.Shortcuts.OpenClipboard); ok {
+		next.Shortcuts.OpenClipboard = ShortcutBinding{Enabled: true, Keys: keys}
+	} else if strings.TrimSpace(old.Shortcuts.OpenClipboard) != "" {
+		warnings = append(warnings, fmt.Sprintf("legacy Open Clipboard shortcut %q is no longer supported; using the default", old.Shortcuts.OpenClipboard))
 	}
-	if old.Shortcuts.OpenPreference != "" {
-		next.Shortcuts.OpenPreference = old.Shortcuts.OpenPreference
+	if keys, ok := convertLegacyShortcut(old.Shortcuts.OpenPreference); ok {
+		next.Shortcuts.OpenPreference = ShortcutBinding{Enabled: true, Keys: keys}
+	} else if strings.TrimSpace(old.Shortcuts.OpenPreference) != "" {
+		warnings = append(warnings, fmt.Sprintf("legacy Open Settings shortcut %q is no longer supported; using the default", old.Shortcuts.OpenPreference))
+	}
+	if shortcut.Same(next.Shortcuts.OpenClipboard.Keys, next.Shortcuts.OpenPreference.Keys) {
+		next.Shortcuts.OpenPreference = defaultBinding(shortcut.OpenPreference)
+		warnings = append(warnings, "legacy shortcuts used the same combination; Open Settings restored to the default")
 	}
 
 	// 2.0 always records the most specific representation, so per-type filters
@@ -310,6 +320,9 @@ func (old legacySettings) toSettings() (Settings, []string) {
 	}
 	if old.Clipboard.Content.CopyThenHideWindow != nil {
 		next.Clipboard.Content.CopyThenHideWindow = *old.Clipboard.Content.CopyThenHideWindow
+	}
+	if old.Clipboard.Content.UpdateOnReuse != nil {
+		next.Clipboard.Content.UpdateOnReuse = *old.Clipboard.Content.UpdateOnReuse
 	}
 	if old.Clipboard.Content.ShowOriginalPreview != nil {
 		next.Clipboard.Content.ShowOriginalPreview = *old.Clipboard.Content.ShowOriginalPreview
@@ -454,4 +467,35 @@ func validWindowPosition(value WindowPosition) bool {
 		return true
 	}
 	return false
+}
+
+// convertLegacyShortcut maps 1.x Tauri accelerator names to the current stored
+// shortcut form. Unsupported legacy values fall back to the default binding.
+func convertLegacyShortcut(value string) (string, bool) {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return "", false
+	}
+	parts := strings.Split(trimmed, "+")
+	for index := 0; index < len(parts)-1; index++ {
+		switch strings.ToLower(strings.TrimSpace(parts[index])) {
+		case "cmd", "command":
+			parts[index] = "Command"
+		case "ctrl", "control":
+			parts[index] = "Control"
+		case "cmdorctrl", "commandorcontrol", "commandorctrl":
+			parts[index] = shortcut.PrimaryModifier()
+		case "option", "alt":
+			parts[index] = "Alt"
+		case "shift":
+			parts[index] = "Shift"
+		default:
+			return "", false
+		}
+	}
+	canonical, err := shortcut.Canonical(strings.Join(parts, "+"), shortcut.ScopeGlobal)
+	if err != nil {
+		return "", false
+	}
+	return canonical, true
 }

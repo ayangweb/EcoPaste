@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/google/renameio/v2"
+	"github.com/ayangweb/EcoPaste/internal/atomicfile"
 )
 
 // DragStore stages the files non-file clipboard items are dragged as.
@@ -48,7 +48,7 @@ func (s *DragStore) Write(name string, data []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := renameio.WriteFile(path, data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, data, 0o644); err != nil {
 		return "", fmt.Errorf("write drag file: %w", err)
 	}
 	return path, nil

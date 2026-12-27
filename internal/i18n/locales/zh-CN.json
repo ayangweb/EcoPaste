@@ -19,14 +19,14 @@
       "title": "备份已合并"
     },
     "mergedNoSettings": "备份已合并，设置未应用",
-    "overwritten": {
-      "body": "已导入 %d 条记录。",
-      "title": "备份已导入"
-    },
     "overwrite": {
       "body": "剪贴板历史、设置和资源将被备份覆盖。",
       "confirm": "覆盖",
       "title": "用备份覆盖当前数据？"
+    },
+    "overwritten": {
+      "body": "已导入 %d 条记录。",
+      "title": "备份已导入"
     },
     "password": {
       "body": "输入备份密码。",
@@ -74,11 +74,16 @@
     }
   },
   "error": {
+    "adminAutoStartNeedsAdmin": "需要先以管理员权限运行 EcoPaste，才能修改登录时启动。",
+    "adminElevationFailed": "无法以管理员权限重启 EcoPaste。用户账户控制可能已取消，或系统拒绝了请求。",
+    "adminStandardRestartFailed": "无法以标准权限重新启动 EcoPaste：%w",
+    "adminSyncRequiresAdmin": "管理员权限启动任务尚未就绪。请重新开启管理员权限启动，并在用户账户控制窗口中确认。",
+    "adminTaskSyncFailed": "无法更新管理员权限启动任务：%w",
     "appIdentifier": "无法读取应用标识",
     "appMissing": "无法访问应用：%w",
     "appPackage": "所选文件不是有效的应用程序包",
-    "autostartNotDisabled": "登录时启动仍处于开启状态。请在系统设置中检查应用的登录项，然后重试。",
-    "autostartNotEnabled": "登录时启动尚未开启。请将应用移动到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
+    "autostartNotDisabled": "登录时启动仍处于开启状态。请在系统设置中检查 EcoPaste 的登录项，然后重试。",
+    "autostartNotEnabled": "登录时启动尚未开启。请将 EcoPaste 移动到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
     "backup": {
       "choosePath": "请选择备份文件的保存位置",
       "cleanImport": "无法清理导入目录：%w",
@@ -174,26 +179,32 @@
     "deletePinned": "请先取消置顶再删除",
     "fileMissing": "无法访问文件：%w",
     "filesMissing": "找不到可访问的文件",
-    "fullDiskAccessPermission": "请在系统设置中为应用开启“完全磁盘访问”，才能预览图片。",
+    "fullDiskAccessPermission": "请在系统设置中为 EcoPaste 开启“完全磁盘访问”，才能预览图片。",
     "groupMissing": "找不到该分组",
     "groupNameDuplicate": "已存在同名分组",
     "groupNameEmpty": "分组名称不能为空",
     "groupNameLong": "分组名称最多 %d 个字符",
     "historyItemMissing": "找不到该记录",
+    "invalidCaptureSize": "采集大小上限必须在 0 MB（不限）到 1 GB 之间",
+    "invalidHistoryCount": "无法识别记录数量 %q",
+    "invalidHistoryStorage": "无法识别历史存储空间上限 %q",
     "invalidRetention": "无法识别保留时长 %q",
     "invalidRetentionUnit": "无法识别保留时长单位 %q",
     "invalidSourceApp": "来源应用的设置无效",
     "notImage": "该记录不是图片",
+    "ocrCopy": "无法将识别文字写入剪贴板",
+    "ocrNoText": "未识别到文字",
+    "ocrUnavailable": "未启用支持文字识别的插件",
     "openFile": "无法打开文件",
     "openLink": "无法打开链接",
     "openLinkParse": "无法解析链接",
     "openUnsupported": "该记录不支持打开",
     "pasteEvent": "无法创建粘贴按键事件",
-    "pastePermission": "请在系统设置中为应用开启“辅助功能”权限，才能使用自动粘贴。",
+    "pastePermission": "请在系统设置中为 EcoPaste 开启“辅助功能”权限，才能使用自动粘贴。",
     "pasteRelease": "无法创建粘贴按键释放事件",
     "pasteboardFilesWrite": "无法将文件写入剪贴板",
     "pasteboardTextWrite": "无法将文本写入剪贴板",
-    "permissionReset": "无法重置应用的权限，请稍后重试。",
+    "permissionReset": "无法重置 EcoPaste 的权限，请稍后重试。",
     "permissionSettings": "无法打开系统权限设置，请稍后重试。",
     "permissionUnavailable": "此权限暂不可用，请稍后重试。",
     "readApp": "无法读取来源应用：%w",
@@ -202,9 +213,11 @@
     "readImage": "无法读取图片：%w",
     "restoreDefaultDir": "无法恢复默认数据目录：%w",
     "revealUnsupported": "该记录不支持在 Finder 中显示",
+    "revealUnsupportedWindows": "该记录不支持在文件夹中显示",
     "saveApp": "无法保存来源应用：%w",
     "saveImage": "无法存储图片：%w",
     "selectBundle": "请选择 macOS 应用（.app）",
+    "shortcutFixed": "该快捷键不支持自定义",
     "shortcutInUse": "该快捷键已被其他操作使用",
     "shortcutMissingKey": "快捷键缺少按键",
     "shortcutMissingModifier": "快捷键需搭配修饰键",
@@ -216,6 +229,7 @@
     "shortcutSave": "无法保存快捷键：%w",
     "shortcutUnsupportedKey": "不支持按键 %q",
     "shortcutUnsupportedModifier": "不支持修饰键 %q",
+    "shortcutWinV": "无法更改 Win+V 接管设置",
     "soundDecode": "请选择时长不超过 3 秒的有效音频文件。",
     "soundFile": "无法读取文件或格式不受支持，请选择其他音频文件。",
     "soundMissing": "自定义音效不可用，请重新导入或选择内置音效。",
@@ -224,13 +238,7 @@
     "soundSize": "请选择不超过 2 MB 的音频文件。",
     "trayNotReady": "菜单栏图标尚未就绪",
     "unknownSetting": "未知设置项 %q",
-    "writeDataFile": "无法写入数据文件 %s：%w",
-    "invalidHistoryCount": "无法识别记录数量 %q",
-    "invalidHistoryStorage": "无法识别历史存储空间上限 %q",
-    "invalidCaptureSize": "采集大小上限必须在 0 MB（不限）到 1 GB 之间",
-    "ocrUnavailable": "未启用支持文字识别的插件",
-    "ocrNoText": "未识别到文字",
-    "ocrCopy": "无法将识别文字写入剪贴板"
+    "writeDataFile": "无法写入数据文件 %s：%w"
   },
   "file": {
     "folder": "文件夹",
@@ -267,16 +275,17 @@
     "editNote": "编辑备注…",
     "favorite": "收藏",
     "moveToGroup": "移动到分组",
+    "ocr": "识别图片文字",
     "openLink": "打开链接",
     "paste": "粘贴",
     "pin": "置顶",
     "reveal": "在 Finder 中显示",
+    "revealWindows": "在文件夹中显示",
     "saveImage": "存储图片…",
     "sendEmail": "撰写邮件",
     "unfavorite": "取消收藏",
     "ungrouped": "未分组",
-    "unpin": "取消置顶",
-    "ocr": "识别图片文字"
+    "unpin": "取消置顶"
   },
   "note": {
     "detailPrefix": "备注：",
@@ -291,8 +300,10 @@
     "copied": "已复制到剪贴板",
     "copyFailed": "复制失败",
     "dataDirMoveFailed": "更改数据目录失败",
+    "dataDirMoved": "数据目录已更改",
     "dataDirMoving": "正在更改数据目录…",
     "dataDirRestoreFailed": "恢复默认数据目录失败",
+    "dataDirRestored": "已恢复默认数据目录",
     "dataDirRestoring": "正在恢复默认数据目录…",
     "deleteFailed": "删除记录失败",
     "dragFailed": "拖拽失败",
@@ -315,32 +326,33 @@
     "loadingHelp": "完成后会显示结果。",
     "noteSaveFailed": "保存备注失败",
     "noteSaved": "备注已保存",
+    "ocrCopied": "已识别文字并复制到剪贴板",
+    "ocrFailed": "文字识别失败",
     "openFailed": "打开失败",
     "operationFailed": "操作失败",
     "pasteFailed": "粘贴失败",
     "permissionFailed": "打开权限设置失败",
     "pinFailed": "更改置顶状态失败",
+    "pluginActionFailed": "插件操作失败",
+    "pluginCommandDone": "命令已执行",
+    "pluginCommandFailed": "插件命令执行失败",
+    "pluginInstallDone": "已安装 %s v%s，请在插件列表中开启并确认权限",
+    "pluginLocalPackageMissing": "未找到本地插件包，请先在项目根目录运行 task plugins",
+    "pluginOnlineUnavailable": "线上插件分发尚未开放，当前版本仅支持本地开发插件包",
+    "pluginReinstalled": "已重新安装 %s v%s",
+    "pluginUninstalled": "已卸载 %s",
+    "pluginUpToDate": "已是最新版本 v%s",
+    "pluginUpdateDone": "%s 已更新到 v%s",
     "previewFailed": "预览失败",
     "revealFailed": "在 Finder 中显示失败",
+    "revealFailedWindows": "在文件夹中显示失败",
     "settingsFailed": "保存设置失败",
     "soundImportFailed": "导入音效失败",
     "soundPreviewFailed": "试听音效失败",
     "stack": "提示消息",
     "stackHelp": "悬停展开，移开收起；展开或使用键盘操作时暂停自动关闭。激活可切换展开状态。",
     "success": "成功",
-    "warning": "警告",
-    "ocrFailed": "文字识别失败",
-    "ocrCopied": "已识别文字并复制到剪贴板",
-    "pluginCommandDone": "命令已执行",
-    "pluginCommandFailed": "插件命令执行失败",
-    "pluginActionFailed": "插件操作失败",
-    "pluginInstallDone": "已安装 %s v%s，请在插件列表中开启并确认权限",
-    "pluginUpdateDone": "%s 已更新到 v%s",
-    "pluginUpToDate": "已是最新版本 v%s",
-    "pluginUninstalled": "已卸载 %s",
-    "pluginReinstalled": "已重新安装 %s v%s",
-    "pluginLocalPackageMissing": "未找到本地插件包，请先在项目根目录运行 task plugins",
-    "pluginOnlineUnavailable": "线上插件分发尚未开放，当前版本仅支持本地开发插件包"
+    "warning": "警告"
   },
   "openDataDir": {
     "failed": "打开数据目录失败"
@@ -359,17 +371,10 @@
     "emptyDetail": "复制的内容会显示在这里。",
     "emptyEmail": "暂无邮箱记录",
     "emptyEmailDetail": "复制的邮箱地址会显示在这里。",
-    "emptyFavorites": "暂无收藏记录",
-    "emptyFavoritesDetail": "收藏的记录会显示在这里。",
     "emptyFavoriteFilter": "收藏中没有%s记录",
     "emptyFavoriteFilterDetail": "收藏中匹配当前筛选的记录会显示在这里。",
-    "emptyTypeText": "文本",
-    "emptyTypeImage": "图片",
-    "emptyTypeFiles": "文件",
-    "emptyTypeLink": "链接",
-    "emptyTypeEmail": "邮箱地址",
-    "emptyTypeColor": "颜色",
-    "emptyTypePath": "路径",
+    "emptyFavorites": "暂无收藏记录",
+    "emptyFavoritesDetail": "收藏的记录会显示在这里。",
     "emptyFiles": "暂无文件记录",
     "emptyFilesDetail": "复制的文件会显示在这里。",
     "emptyGroup": "此分组暂无记录",
@@ -384,12 +389,20 @@
     "emptyPathDetail": "复制的路径会显示在这里。",
     "emptyText": "暂无文本记录",
     "emptyTextDetail": "复制的文本会显示在这里。",
+    "emptyTypeColor": "颜色",
+    "emptyTypeEmail": "邮箱地址",
+    "emptyTypeFiles": "文件",
+    "emptyTypeImage": "图片",
+    "emptyTypeLink": "链接",
+    "emptyTypePath": "路径",
+    "emptyTypeText": "文本",
     "favorites": "收藏",
     "files": "文件",
     "filter": "筛选",
     "historyLabel": "剪贴板历史",
     "image": "图片",
     "loading": "正在加载…",
+    "moreGroups": "更多分组",
     "newGroup": "新建分组",
     "noMatches": "没有匹配结果",
     "noMatchesDetail": "尝试其他关键词或调整筛选条件。",
@@ -400,12 +413,12 @@
       "action": "快捷键（⌘K）",
       "close": "关闭面板或预览",
       "favorite": "切换收藏",
-      "navigate": "选择上一项或下一项",
       "note": "编辑备注",
       "open": "打开链接、邮件或文件位置",
       "pasteNth": "按序号粘贴",
       "preview": "预览选中项",
       "search": "聚焦搜索框",
+      "shortcutHelp": "显示快捷键帮助",
       "title": "快捷键"
     },
     "text": "文本",
@@ -413,13 +426,25 @@
   },
   "permission": {
     "granted": "已授权",
-    "notGranted": "未授权",
-    "openSettings": "打开系统设置",
     "limited": "部分授权",
     "notAsked": "未请求",
     "notGated": "无需授权",
+    "notGranted": "未授权",
+    "openSettings": "打开系统设置",
     "unavailable": "不可用",
     "unknown": "无法确认"
+  },
+  "plugin": {
+    "catalog": {
+      "ocr": {
+        "description": "复制图片后自动在后台识别文字，并可通过识别内容搜索历史图片。支持 macOS 原生 Vision 与任意第三方 HTTP OCR 服务。",
+        "name": "图片文字识别"
+      },
+      "wechat-ime": {
+        "description": "通过微信输入法跨设备同步文本与图片（基于 wx-ime-sdk）。安装并开启后使用。",
+        "name": "微信输入法同步"
+      }
+    }
   },
   "preview": {
     "imageLabel": "剪贴板图片预览",
@@ -431,16 +456,19 @@
     "about": {
       "diagnostics": "诊断信息",
       "diagnosticsHelp": "包含版本、系统、权限和运行状态，便于排查问题",
+      "diagnosticsHelpWindows": "包含版本、系统、采集与存储状态，便于排查问题",
       "feedback": "问题反馈",
       "feedbackA11y": "在浏览器中打开 GitHub Issues",
       "logs": "日志目录",
       "logsHelp": "在 Finder 中显示日志目录",
+      "logsHelpWindows": "在文件资源管理器中显示日志目录",
       "source": "源代码",
       "sourceA11y": "在浏览器中打开 GitHub 仓库",
       "version": "版本"
     },
     "apps": {
       "intro": "点按应用右侧的按钮可选择多项规则；全部取消勾选则为“不限制”。“密码”和“钥匙串访问”默认不记录。",
+      "introWindows": "点按应用右侧的规则按钮，可组合多项规则；全部取消勾选即为“不限制”。",
       "mode": {
         "allowed": "不限制",
         "blockCapture": "不记录",
@@ -450,10 +478,9 @@
         "skipSensitive": "跳过敏感内容"
       },
       "modeA11y": "%s 的剪贴板规则",
-      "ruleCount": "%d 项规则",
-      "rulePopoverHelp": "复制规则决定如何保存记录；粘贴规则决定从面板粘贴到此应用时的行为。",
-      "ruleGlobalSkip": "全局已跳过敏感内容；勾选此规则后，即使更改全局设置也会继续生效。",
       "ruleCaptureConflict": "关闭“不记录”后，可设置复制格式和敏感内容规则。",
+      "ruleCount": "%d 项规则",
+      "ruleGlobalSkip": "全局已跳过敏感内容；勾选此规则后，即使更改全局设置也会继续生效。",
       "ruleHelp": {
         "blockCapture": "不保存此应用复制的任何内容。",
         "blockWake": "此应用处于前台时，面板快捷键不生效。",
@@ -461,13 +488,16 @@
         "pastePlain": "从面板向此应用粘贴富文本时，移除格式。",
         "skipSensitive": "即使全局允许记录，也跳过此应用复制的敏感内容。"
       },
+      "rulePopoverHelp": "复制规则决定如何保存记录；粘贴规则决定从面板粘贴到此应用时的行为。",
       "section": "来源应用"
     },
     "capture": {
-      "limits": "大小限制",
-      "hint": "超过上限的文本或图片不会保存到历史记录。",
+      "hint": "控制保存的剪贴板格式和大小上限。",
+      "keepAllFormats": "保留多种格式",
+      "keepAllFormatsHint": "开启后，剪贴板同时包含多种格式时，会分别保存文件和文件夹、图片、HTML 内容、RTF 内容和纯文本，而不是只保存最具体的一种。",
+      "maxImage": "图片上限",
       "maxText": "文本上限",
-      "maxImage": "图片上限"
+      "title": "采集"
     },
     "data": {
       "backupIntro": "备份与恢复",
@@ -503,12 +533,12 @@
       "devBuild": "开发版"
     },
     "display": {
-      "density": "列表显示",
-      "level": "密度",
-      "hint": "控制文字行数、图片高度和显示的文件名数量。",
+      "comfortable": "宽松",
       "compact": "紧凑",
-      "standard": "标准",
-      "comfortable": "宽松"
+      "density": "列表显示",
+      "hint": "控制文字行数、图片高度和显示的文件名数量。",
+      "level": "密度",
+      "standard": "标准"
     },
     "general": {
       "appearanceGroup": "外观",
@@ -518,43 +548,46 @@
       "language": "语言",
       "menuBar": "菜单栏",
       "position": "面板位置",
-      "shortcuts": "快捷键",
       "sort": "排序方式",
       "startup": "启动",
       "theme": "主题",
+      "trayGroup": "系统托盘",
       "trayIcon": "显示菜单栏图标"
     },
     "history": {
-      "title": "历史记录",
-      "retention": "保留时长",
       "maxCount": "最大记录数",
-      "maxCount500": "500 条",
       "maxCount1000": "1,000 条",
-      "maxCount2000": "2,000 条",
-      "maxCount5000": "5,000 条",
       "maxCount10000": "10,000 条",
+      "maxCount2000": "2,000 条",
+      "maxCount500": "500 条",
+      "maxCount5000": "5,000 条",
       "maxStorage": "存储空间上限",
-      "sensitive": "敏感内容",
+      "retention": "保留时长",
       "secretHandling": "处理方式",
-      "secretSkip": "不记录",
       "secretMask": "记录并遮盖",
       "secretShow": "记录并显示",
-      "sensitiveHint": "选择“不记录”后，检测到的密码和密钥不会存入历史；“记录并遮盖”只改变列表和预览中的显示，不影响实际内容。"
+      "secretSkip": "不记录",
+      "sensitive": "敏感内容",
+      "sensitiveHint": "选择“不记录”后，检测到的密码和密钥不会存入历史；“记录并遮盖”只改变列表和预览中的显示，不影响实际内容。",
+      "title": "历史记录"
     },
     "info": {
       "a11y": "显示说明"
     },
     "interaction": {
-      "intro": "鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。",
       "autoFavorite": "保存备注后自动收藏",
-      "showOriginal": "悬停显示原内容",
       "clickAction": "鼠标左键操作",
+      "content": "内容处理",
       "disabled": "无操作",
-      "singleClickPaste": "单击粘贴",
-      "doubleClickPaste": "双击粘贴",
-      "singleClickCopy": "单击复制",
       "doubleClickCopy": "双击复制",
-      "content": "内容处理"
+      "doubleClickPaste": "双击粘贴",
+      "intro": "鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。",
+      "introWindows": "鼠标左键操作只在剪贴板面板内生效。",
+      "showOriginal": "悬停显示原内容",
+      "singleClickCopy": "单击复制",
+      "singleClickPaste": "单击粘贴",
+      "updateOnReuse": "复用时更新记录",
+      "updateOnReuseHint": "开启后，从面板复制或粘贴历史记录会更新它的使用时间和使用次数；按“最近使用”或“使用次数”排序时，列表会立即重新排序。"
     },
     "language": {
       "auto": "跟随系统",
@@ -563,12 +596,80 @@
     },
     "permissions": {
       "accessibility": "辅助功能",
-      "accessibilityDetail": "允许应用模拟 Command-V，将内容粘贴到其他应用。",
+      "accessibilityDetail": "允许 EcoPaste 模拟 Command-V，将内容粘贴到其他应用。",
+      "adminRestartBody": "EcoPaste 需要以管理员权限重启后，此设置才会生效。Windows 可能会弹出用户账户控制确认窗口。",
+      "adminRestartConfirm": "重启",
+      "adminRestartTitle": "需要重启",
       "authorize": "去授权",
       "fullDisk": "完全磁盘访问",
-      "fullDiskDetail": "允许应用读取受 macOS 保护的文件和文件夹。",
+      "fullDiskDetail": "允许 EcoPaste 读取受 macOS 保护的文件和文件夹。",
       "openSettingsA11y": "重置%s权限并打开系统设置",
+      "runAsAdmin": "管理员权限启动",
+      "runAsAdminDetail": "以管理员权限运行 EcoPaste。",
       "system": "系统权限"
+    },
+    "plugins": {
+      "back": "返回",
+      "catalog": "插件目录",
+      "catalogAllInstalled": "所有插件都已安装",
+      "catalogEmptyLocal": "未发现本地插件包，请先在项目根目录运行 task plugins 构建",
+      "commands": "命令",
+      "configuration": "配置",
+      "confirmAction": "启用",
+      "confirmTitle": "启用插件",
+      "detailsA11y": "查看%s详情",
+      "empty": "未发现插件",
+      "enable": "启用",
+      "filter": {
+        "a11y": "筛选插件",
+        "all": "全部",
+        "available": "可安装",
+        "help": "使用左右方向键切换筛选",
+        "installed": "已安装"
+      },
+      "install": "安装",
+      "installed": "已安装",
+      "installedEmpty": "还没有安装插件",
+      "installedEmptyHint": "从插件目录安装后，可在这里启用、配置和运行命令。",
+      "localPackageDetail": "当前版本 v%s，本地插件包版本 v%s",
+      "manage": "管理",
+      "noPermissions": "无",
+      "noResults": "没有找到匹配的插件",
+      "noResultsHint": "试试其他关键词或筛选条件。",
+      "permission": {
+        "clipboard": {
+          "read": "读取剪贴板",
+          "write": "写入剪贴板"
+        },
+        "network": "网络访问",
+        "notifications": "系统通知",
+        "storage": "插件存储"
+      },
+      "permissions": "权限",
+      "reinstall": "重新安装",
+      "reinstallRowTitle": "重新安装插件",
+      "run": "运行",
+      "runA11y": "运行%s",
+      "runDisabledHint": "启用插件后可运行命令",
+      "search": "搜索插件",
+      "state": {
+        "backoff": "重启等待中",
+        "disabled": "已停用",
+        "failed": "启动失败",
+        "invalid": "插件无效",
+        "running": "运行中",
+        "starting": "启动中",
+        "stopping": "停止中"
+      },
+      "status": "状态",
+      "uninstall": "卸载…",
+      "uninstallConfirmAction": "卸载",
+      "uninstallConfirmTitle": "卸载插件",
+      "uninstallDetail": "移除插件及其配置和数据",
+      "uninstallTitle": "卸载插件",
+      "update": "更新",
+      "updateAvailable": "可更新至 v%s",
+      "updateRowTitle": "更新到 v%s"
     },
     "position": {
       "center": "屏幕居中",
@@ -584,15 +685,42 @@
       "forever": "永久"
     },
     "shortcuts": {
-      "clear": "清除快捷键",
-      "clearHelp": "清除已录入的快捷键",
+      "close": "关闭面板",
+      "copy": "复制",
+      "copyPlain": "复制为纯文本",
+      "delete": "删除条目",
+      "favorite": "收藏 / 取消收藏",
       "fieldA11y": "%s快捷键",
+      "global": "全局快捷键",
       "help": "按下快捷键录制，按 Delete 清除，按 Esc 取消",
+      "helpWindow": "按下快捷键录制，按 Esc 取消",
       "idle": "点按录制快捷键",
+      "jumpFirst": "跳到首项",
+      "jumpLast": "跳到末项",
+      "moveDown": "选择下一项",
+      "moveUp": "选择上一项",
+      "newGroup": "新建分组",
+      "note": "编辑备注",
+      "open": "打开链接或文件位置",
       "openClipboard": "打开剪贴板",
       "openPreference": "打开设置",
+      "pageDown": "下一页",
+      "pageUp": "上一页",
+      "paste": "粘贴",
+      "pasteNth": "按序号粘贴",
+      "pin": "置顶条目",
+      "pinWindow": "固定面板",
+      "preview": "预览",
       "recording": "请按下快捷键",
-      "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。"
+      "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。",
+      "ruleWindow": "窗口快捷键可单独使用 Enter、Space、Delete、方向键或 F1–F12；其余按键需搭配 Command、Option 或 Control。",
+      "ruleWindowWindows": "窗口快捷键可单独使用 Enter、Space、Delete、方向键或 F1–F12；其余按键需搭配 Ctrl、Alt 或 Win。",
+      "ruleWindows": "快捷键需包含 Ctrl、Alt 或 Win；F1–F12 可单独使用。",
+      "search": "搜索",
+      "shortcutHelp": "快捷键帮助",
+      "winV": "接管 Win+V",
+      "winVHelp": "按 Win+V 唤起 EcoPaste，替代 Windows 系统剪贴板历史面板。",
+      "window": "窗口快捷键"
     },
     "sort": {
       "created": "创建时间",
@@ -600,29 +728,30 @@
       "useCount": "使用次数"
     },
     "sounds": {
-      "title": "音效",
-      "hint": "记录剪贴板内容或从面板复制时播放复制音效。从面板粘贴时播放粘贴音效。\n\n每项可导入一个 WAV、AIFF、M4A、MP3 或 FLAC 文件，时长不超过 3 秒，大小不超过 2 MB。",
-      "copy": "复制音效",
-      "paste": "粘贴音效",
-      "tap": "轻触",
-      "drop": "水滴",
       "chime": "轻铃",
+      "choose": "选择音频文件",
+      "copy": "复制音效",
+      "drop": "水滴",
+      "hint": "记录剪贴板内容或从面板复制时播放复制音效。从面板粘贴时播放粘贴音效。\n\n每项可导入一个 WAV、AIFF、M4A、MP3 或 FLAC 文件，时长不超过 3 秒，大小不超过 2 MB。",
+      "import": "导入音效…",
+      "paste": "粘贴音效",
       "preview": "试听",
       "previewCopy": "试听复制音效",
       "previewPaste": "试听粘贴音效",
-      "import": "导入音效…",
-      "replace": "替换自定义音效…",
       "remove": "移除自定义音效",
-      "choose": "选择音频文件"
+      "replace": "替换自定义音效…",
+      "tap": "轻触",
+      "title": "音效"
     },
     "tab": {
       "about": "关于",
-      "general": "通用",
       "appearance": "外观",
       "clipboard": "剪贴板",
-      "interaction": "交互",
       "data": "数据",
-      "plugins": "插件"
+      "general": "通用",
+      "interaction": "交互",
+      "plugins": "插件",
+      "shortcuts": "快捷键"
     },
     "theme": {
       "auto": "跟随系统",
@@ -635,75 +764,22 @@
       "intro": "检查并安装更新，安装前验证签名。"
     },
     "window": {
-      "openBehavior": "打开面板时",
       "clearFilters": "清空上次筛选",
       "hint": "重新打开面板时保留上次的筛选、分组和搜索词；开启“清空上次筛选”后从“全部”和列表顶部开始。",
+      "openBehavior": "打开面板时",
       "scrollTop": "滚动到顶部"
     },
-    "windowTitle": "设置",
-    "plugins": {
-      "empty": "未发现插件",
-      "enable": "启用",
-      "status": "状态",
-      "permissions": "权限",
-      "noPermissions": "无",
-      "state": {
-        "disabled": "已停用",
-        "starting": "启动中",
-        "running": "运行中",
-        "stopping": "停止中",
-        "backoff": "重启等待中",
-        "failed": "启动失败",
-        "invalid": "插件无效"
-      },
-      "permission": {
-        "clipboard": {
-          "read": "读取剪贴板",
-          "write": "写入剪贴板"
-        },
-        "storage": "插件存储",
-        "notifications": "系统通知",
-        "network": "网络访问"
-      },
-      "confirmTitle": "启用插件",
-      "confirmAction": "启用",
-      "installed": "已安装",
-      "catalog": "插件目录",
-      "install": "安装",
-      "update": "更新",
-      "uninstall": "卸载…",
-      "uninstallConfirmTitle": "卸载插件",
-      "uninstallConfirmAction": "卸载",
-      "reinstall": "重新安装",
-      "catalogEmptyLocal": "未发现本地插件包，请先在项目根目录运行 task plugins 构建",
-      "search": "搜索插件",
-      "filter": {
-        "all": "全部",
-        "installed": "已安装",
-        "available": "可安装",
-        "a11y": "筛选插件",
-        "help": "使用左右方向键切换筛选"
-      },
-      "installedEmpty": "还没有安装插件",
-      "installedEmptyHint": "从插件目录安装后，可在这里启用、配置和运行命令。",
-      "catalogAllInstalled": "所有插件都已安装",
-      "noResults": "没有找到匹配的插件",
-      "noResultsHint": "试试其他关键词或筛选条件。",
-      "back": "返回",
-      "configuration": "配置",
-      "commands": "命令",
-      "run": "运行",
-      "runDisabledHint": "启用插件后可运行命令",
-      "manage": "管理",
-      "updateAvailable": "可更新至 v%s",
-      "updateRowTitle": "更新到 v%s",
-      "reinstallRowTitle": "重新安装插件",
-      "localPackageDetail": "当前版本 v%s，本地插件包版本 v%s",
-      "uninstallTitle": "卸载插件",
-      "uninstallDetail": "移除插件及其配置和数据",
-      "detailsA11y": "查看%s详情",
-      "runA11y": "运行%s"
-    }
+    "windowTitle": "设置"
+  },
+  "shell": {
+    "intro": "Windows 与 Linux 共用这套 NSGo 界面。",
+    "openDataFolder": "打开数据目录",
+    "placeholder": "当前仅为界面壳子，功能正在适配中。",
+    "readOnly": "只读预览",
+    "readOnlyNote": "当前为只读预览，暂不支持修改设置。",
+    "selectHint": "选择一条记录查看内容。",
+    "showTrayIcon": "显示托盘图标",
+    "unavailable": "该功能暂未可用。"
   },
   "subKind": {
     "color": "颜色",
@@ -732,18 +808,6 @@
     "checkFailed": {
       "body": "请稍后重试。",
       "title": "检查更新失败"
-    }
-  },
-  "plugin": {
-    "catalog": {
-      "wechat-ime": {
-        "name": "微信输入法同步",
-        "description": "通过微信输入法跨设备同步文本与图片（基于 wx-ime-sdk）。安装并开启后使用。"
-      },
-      "ocr": {
-        "name": "图片文字识别",
-        "description": "复制图片后自动在后台识别文字，并可通过识别内容搜索历史图片。支持 macOS 原生 Vision 与任意第三方 HTTP OCR 服务。"
-      }
     }
   }
 }

@@ -26,7 +26,7 @@ func TestHistoryImageFileDisappearsAfterModelRead(t *testing.T) {
 		setFrame(cell, 0, 0, 420, 100)
 		row := presentation.HistoryRow{Kind: "files", ImagePath: image, ImageWidth: 8, ImageHeight: 6,
 			Files: []presentation.HistoryFile{{Name: "source.png", IconPath: cached, IsImage: true}}}
-		fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
+		fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
 		if layout := rowLayoutFor(cell); layout == nil || !layout.showImage {
 			t.Error("readable file did not show its image")
 			return
@@ -35,7 +35,7 @@ func TestHistoryImageFileDisappearsAfterModelRead(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
+		fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
 		layout := rowLayoutFor(cell)
 		if layout == nil || layout.showImage || len(layout.files) != 1 || !layout.files[0].Missing || layout.files[0].IconPath != cached {
 			t.Errorf("deleted image fallback = %+v, want missing file with original icon", layout)
@@ -71,7 +71,7 @@ func TestHistoryMissingFileNameFollowsSelectionAppearanceAndRecovery(t *testing.
 			{Name: "报告📎.txt", IconPath: cached},
 		}
 		row := presentation.HistoryRow{Kind: "files", Files: files}
-		fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "报告", 0, false)
+		fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "报告")
 		for _, appearance := range []string{"NSAppearanceNameAqua", "NSAppearanceNameDarkAqua"} {
 			cell.Send(sel("setAppearance:"), namedAppearance(appearance))
 			for _, selected := range []bool{false, true, false} {
@@ -115,7 +115,7 @@ func TestHistoryMissingFileNameFollowsSelectionAppearanceAndRecovery(t *testing.
 				}
 			}
 		}
-		fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
+		fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
 		label := viewWithTag(cell, fileRowLabelTag(0))
 		attr := label.Send(sel("attributedStringValue"))
 		var strikeRange NSRange
@@ -127,7 +127,7 @@ func TestHistoryMissingFileNameFollowsSelectionAppearanceAndRecovery(t *testing.
 		// Reusing a struck label for a restored file must clear both the line and AX state.
 		files[0].Missing = false
 		for _, query := range []string{"报告", ""} {
-			fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, true, query, 0, false)
+			fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, true, query)
 			label := viewWithTag(cell, fileRowLabelTag(0))
 			attr := label.Send(sel("attributedStringValue"))
 			style := attr.Send(sel("attribute:atIndex:effectiveRange:"), nsString("NSStrikethrough"), uint64(0), objc.ID(0))

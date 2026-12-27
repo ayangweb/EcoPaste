@@ -42,15 +42,37 @@ func (w *Watcher) pauseNotifications() chan struct{} {
 	return w.pauseChanges
 }
 
+// Start records the current pasteboard counter as the baseline and runs the
+// watcher in a new goroutine, returning a channel closed when watching stops.
+// The baseline is captured before Start returns so changes made immediately
+// afterwards are not lost.
+func (w *Watcher) Start(ctx context.Context) <-chan struct{} {
+	w.recordBaseline()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.watch(ctx)
+	}()
+	return done
+}
+
 // Run watches until ctx ends.
 func (w *Watcher) Run(ctx context.Context) {
+	w.recordBaseline()
+	w.watch(ctx)
+}
+
+func (w *Watcher) recordBaseline() {
+	w.mu.Lock()
+	w.last = w.Source.ChangeCount()
+	w.mu.Unlock()
+}
+
+func (w *Watcher) watch(ctx context.Context) {
 	interval := w.Interval
 	if interval <= 0 {
 		interval = 120 * time.Millisecond
 	}
-	w.mu.Lock()
-	w.last = w.Source.ChangeCount()
-	w.mu.Unlock()
 	changes := w.pauseNotifications()
 	var ticker *time.Ticker
 	var ticks <-chan time.Time

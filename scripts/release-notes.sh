@@ -85,9 +85,10 @@ slug="$(awk '/^name:/{print $2; exit}' cmd/ecopaste/nsgo.yaml | tr '[:upper:]' '
 [[ -n "$slug" ]] || fail "cannot resolve the application slug from cmd/ecopaste/nsgo.yaml"
 
 changelog_version="$version"
-if [[ "$allow_unreleased" == true ]] &&
-  ! grep -qE "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.md &&
+if ! grep -qE "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.md &&
   grep -qE "^##[[:space:]]+\\[?Unreleased\\]?" CHANGELOG.md; then
+  [[ "$allow_unreleased" == true ]] || fail \
+    "${version} is still under the Unreleased heading; rename it to the release version and date in both changelogs before publishing"
   changelog_version="Unreleased"
 fi
 
@@ -131,7 +132,7 @@ extract_section CHANGELOG.zh-CN.md >"$zh_notes"
 
 en_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${changelog_version}\\]?" CHANGELOG.md || true)"
 zh_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${changelog_version}\\]?" CHANGELOG.zh-CN.md || true)"
-if [[ "$en_heading" == *"[Unreleased]"* || "$en_heading" == *"(Unreleased)"* || "$zh_heading" == *"(未发布)"* ]]; then
+if [[ "$en_heading" == *"[Unreleased]"* || "$zh_heading" == *"[Unreleased]"* ]]; then
   [[ "$allow_unreleased" == true ]] || fail \
     "${changelog_version} is still marked as unreleased; set the release date in both changelogs before publishing"
 fi
@@ -157,14 +158,11 @@ download_table() {
   [[ -n "$assets_dir" ]] || fail "--assets-dir is required for --mode github"
   [[ -d "$assets_dir" ]] || fail "assets directory does not exist: $assets_dir"
 
-  local found=false
+  local mac_badges=""
+  local windows_badges=""
+  local linux_badges=""
   local asset base rest arch arch_label badge
 
-  printf '%s\n\n' "$title"
-  printf '| %s | %s |\n' "$header_os" "$header_download"
-  printf '| --- | --- |\n'
-
-  local badges=""
   for asset in "$assets_dir"/*.dmg; do
     [[ -f "$asset" ]] || continue
     base="$(basename "$asset")"
@@ -182,13 +180,59 @@ download_table() {
     esac
 
     badge="https://img.shields.io/badge/DMG-${arch_label// /%20}-000000?logo=apple&logoColor=white"
-    badges="${badges}${badges:+<br>}[![DMG ${arch_label}](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
-    found=true
+    mac_badges="${mac_badges}${mac_badges:+<br>}[![DMG ${arch_label}](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
   done
 
-  [[ "$found" == true ]] || fail "no ${slug}-${version}-*.dmg installer found in $assets_dir"
-  local homebrew_badge="[![Homebrew](https://img.shields.io/badge/Homebrew-Install-FBB040?logo=homebrew&logoColor=white)](https://github.com/ayangweb/Homebrew-EcoPaste)"
-  printf '| macOS 13+ | %s<br>%s |\n' "$badges" "$homebrew_badge"
+  # Simple Icons no longer ships the Windows logo, so embed the same white SVG used in the README.
+  local windows_logo="data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg=="
+
+  # Keep the common x64 build before the ARM64 build in the table.
+  local windows_arch
+  for windows_arch in x64 amd64 arm64; do
+    base="${slug}-${version}-windows-${windows_arch}-setup.exe"
+    asset="$assets_dir/$base"
+    [[ -f "$asset" ]] || continue
+    case "$windows_arch" in
+      x64 | amd64) arch_label="x64" ;;
+      arm64) arch_label="ARM64" ;;
+    esac
+    badge="https://img.shields.io/badge/Setup-${arch_label}-0078D6?logo=${windows_logo}"
+    windows_badges="${windows_badges}${windows_badges:+<br>}[![Windows ${arch_label} Setup](${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
+  done
+
+  local linux_arch
+  for linux_arch in x64 arm64; do
+    case "$linux_arch" in
+      x64) arch_label="x64" ;;
+      arm64) arch_label="ARM64" ;;
+    esac
+    for entry in \
+      "AppImage:${slug}-${version}-linux-${linux_arch}.AppImage:AppImage-${arch_label}-E95420?logo=appimage&logoColor=white" \
+      "DEB:${slug}-${version}-linux-${linux_arch}.deb:DEB-${arch_label}-A81D33?logo=debian&logoColor=white" \
+      "Arch:${slug}-${version}-linux-${linux_arch}.pkg.tar.gz:Arch-${arch_label}-1793D1?logo=archlinux&logoColor=white"; do
+      IFS=: read -r kind base badge <<<"$entry"
+      [[ -f "$assets_dir/$base" ]] || continue
+      linux_badges="${linux_badges}${linux_badges:+<br>}[![Linux ${arch_label} ${kind}](https://img.shields.io/badge/${badge})](https://github.com/${repo}/releases/download/${tag}/${base})"
+    done
+  done
+
+  [[ -n "$mac_badges" || -n "$windows_badges" || -n "$linux_badges" ]] || fail \
+    "no ${slug}-${version}-* installer found in $assets_dir"
+
+  printf '%s\n\n' "$title"
+  printf '| %s | %s |\n' "$header_os" "$header_download"
+  printf '| --- | --- |\n'
+
+  if [[ -n "$mac_badges" ]]; then
+    local homebrew_badge="[![Homebrew](https://img.shields.io/badge/Homebrew-Install-FBB040?logo=homebrew&logoColor=white)](https://github.com/ayangweb/Homebrew-EcoPaste)"
+    printf '| macOS 13+ | %s<br>%s |\n' "$mac_badges" "$homebrew_badge"
+  fi
+  if [[ -n "$windows_badges" ]]; then
+    printf '| Windows 10+ | %s |\n' "$windows_badges"
+  fi
+  if [[ -n "$linux_badges" ]]; then
+    printf '| Linux<br>Ubuntu 24.04+<br>GTK 4.14+ | %s |\n' "$linux_badges"
+  fi
 }
 
 if [[ -z "$output" ]]; then

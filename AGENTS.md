@@ -9,8 +9,8 @@
 
 EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React 项目仅作功能与实现参考。
 
-- 当前唯一在研与验收平台是 **macOS（Apple Silicon 与 Intel）**，平台规则见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)。
-- Windows/Linux 只做架构准备：不新增平台代码、依赖、构建目标或兼容承诺；启动时按 [`docs/platforms/README.md`](./docs/platforms/README.md) 建立对应平台规则。
+- 当前支持平台：**macOS（Apple Silicon 与 Intel）**、**Windows（x64 与 ARM64）** 与 **Linux（x64 与 ARM64）**，平台规则分别见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)、[`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。
+- Linux 已接入真实核心功能、打包与发布链路，并于 2026-12-22 通过发版前审计、具备正式发版条件；当前在独立分支 `feat/linux-support` 的跟踪 PR 内收尾。Linux 以 X11 为完整验收基线，Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)，开发与验收环境见 [`docs/nsgo-migration/26-linux-development-environment.md`](./docs/nsgo-migration/26-linux-development-environment.md)。
 - 仓库不保留旧栈源码；参考旧实现查 [pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2)。不恢复 `legacy/`、`src/`、`src-tauri/` 或 Cargo/Tauri 配置。
 - 旧行为只作参考，不构成兼容要求；2.0.0 仅对已发布 1.x 做一次性导入（见 §5）。
 - 按垂直切片推进，一次只做一个模块或一项独立功能，不做一次性大重写。
@@ -43,7 +43,8 @@ EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React �
 
 - 默认只修改工作区，**不执行 `git commit`，也不执行 `git push`**。
 - 只有用户明确确认功能完成并要求推送时才提交并推送；用户说“提交”不代表“推送”。
-- 在主项目仓库开发时，用户明确说“推送代码”或“推送”即视为提交、创建分支、推送并创建 PR 的完整授权：通过对应检查后直接提交当前改动；若当前位于 `master`，创建新的工作分支（按 `feat/<scope>`、`fix/<scope>` 或 `docs/<scope>` 命名）；将当前分支推送到 `origin` 后，使用 `gh pr create` 创建指向 `master` 的 PR（已存在则沿用并更新），无需再次确认。
+- 在主项目仓库开发时，用户明确说“推送代码”或“推送”即视为提交、创建分支、推送并创建 PR 的完整授权：通过对应检查后直接提交当前改动；若当前位于 `master`，创建新的工作分支（按 `feat/<scope>`、`fix/<scope>` 或 `docs/<scope>` 命名）；将当前分支推送到 `origin` 后，使用 `gh pr create` 创建指向 `master` 的 PR，无需再次确认。
+- 当前位于已有开放 PR 的分支时，不要不加判断地直接推送到当前分支：先判断本次改动是否属于该 PR 的主题。属于同一主题就直接推送更新当前 PR；属于独立主题或与当前 PR 无关，则从最新 `master` 创建新的工作分支单独提交（已提交可 cherry-pick），推送并创建新的 PR，同时把原分支重置回不包含本次改动的提交并用 `--force-with-lease` 推送，避免把无关改动混入原 PR。
 - 修改次数、完成度或“看起来已经没问题”都不构成提交或推送授权。
 - 不推送 `master`、不打 tag、不触发 release，除非用户明确要求。
 - 用户一开始明确要求“每改完一个功能就提交/推送”时，授权只覆盖该明确范围，不扩展到后续无关改动。
@@ -63,6 +64,19 @@ EcoPaste 2.0.0 是用 **Go + NSGo** 重写的新架构，旧 Tauri/Rust/React �
 feat(clipboard): add native pasteboard watcher
 fix(history): preserve updated_at on metadata updates
 ```
+
+### 1.4 Pull Request 规范
+
+- 创建 PR 时按 [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md) 的结构填写正文；无论人工还是 AI Agent，都不得只写一句话或跳过模板字段。通过 `gh pr create` 创建时用 `--template .github/PULL_REQUEST_TEMPLATE.md` 载入模板（或手动套用相同结构），并填入实际内容、删除不适用的提示与占位文字，不要把 HTML 注释或空模板原样贴进 PR 描述。
+- PR 标题遵循 Conventional Commits，例如 `fix(clipboard): ...`、`feat(settings): ...`；正文如实填写改动概述、修改动机、具体变更、关联 Issue、变更类型、涉及平台、测试与验证和审查重点。不适用的小节、字段或检查项直接删除，不保留空标题、占位文字或无意义内容。
+- 可视化证据：涉及 UI 或界面调整必须附修改后的截图；涉及交互逻辑或动态效果尽量附 GIF 或视频；Bug 修复尽量附修复前后对比截图。非 UI 改动在“测试与验证”中给出必要的测试结果或验证说明即可。
+- 测试说明必须真实：列出测试环境（平台、系统版本与架构）、测试方式、实际执行过的命令与结果、手工验证路径及未验证项。新增功能和 Bug 修复应补充对应测试，无法补充时说明原因；不得把未运行的检查写成通过。
+- 检查清单只勾选实际完成的项目；文档按 §8、Changelog 按 §9、界面文案与设置项按 `CONTRIBUTING.md` 的对应规范同步，确实无需更新时在 PR 中说明原因。
+- 需要维护者重点关注的内容、潜在风险、新依赖（原因、替代方案与移除条件）及后续工作写在“审查重点与风险”中。
+- Issue 关联关键词按实际解决情况选择：只有当前 PR 已完整解决某 Issue 提出的全部问题时，才使用 `Closes #123`、`Fixes #123` 或 `Resolves #123`；Issue 中仍有未解决的问题、当前 PR 只处理其中一部分，或仅需建立引用关系时，一律使用 `Refs #123`。不得为了关联 Issue 而错误地使用会关闭 Issue 的关键词；一个 PR 关联多个 Issue 时逐个判断，不要求统一关键词。
+- 关联 Issue 与回复 Issue 作者是两个独立动作：创建或更新 PR 时只在 PR 描述的“关联 Issue”一节填写关键词，不向 Issue 发表评论，也不通知 Issue 作者；PR 后续调整或放弃时无需撤回回复。
+- 回复 Issue 作者必须延后，并由维护者手动触发：只有维护者在 PR 经检查确认改动符合预期、值得保留后明确要求回复时才执行（例如“确认保留，回复 Issue 作者”或“回复关联 Issue”）。PR 创建、PR 描述或代码更新、推送提交、CI 通过、PR 合并或关闭，以及仅要求“关联 Issue”时都不自动触发回复；已关闭且未合并的 PR 不回复。
+- 触发回复时，先核对 PR 的最终关联 Issue 和改动范围（范围有变化时先更新 PR 描述中的关联关键词），再对每个最终关联且尚未收到当前 PR 回复的 Issue 回复作者一次：感谢作者提交 Issue 和反馈问题，按最终改动如实说明该问题已由哪个 PR 处理（只处理部分内容时说明已处理范围），并附上对应的 PR 链接。回复使用该 Issue 的撰写语言，自然、简洁、礼貌，避免机械化的模板措辞；同一 PR 已回复过同一 Issue 时不重复评论，回复需要更正时直接编辑原评论。
 
 ## 2. 代码规范
 
@@ -85,8 +99,10 @@ fix(history): preserve updated_at on metadata updates
 docs/platforms/              # 各平台专属规则
 docs/nsgo-migration/         # 迁移分析、计划与验收文档
 cmd/ecopaste/                # 入口与 wiring
-internal/app/                # 应用编排、窗口生命周期、服务组装
-internal/ui/                 # UI 状态、视图绑定与事件转发
+internal/app/                # macOS 应用编排、窗口生命周期、服务组装
+internal/ui/                 # macOS AppKit 视图、UI 状态与事件转发
+internal/desktopapp/         # Windows/Linux 共享桌面装配：生命周期、服务与窗口路由
+internal/desktopui/          # Windows/Linux 共享 NSGo UI 视图
 internal/presentation/       # 跨层共享的纯数据契约与展示规则
 internal/clipboard/          # 采集、表示选取、写回、去重、敏感内容
 internal/database/           # SQLite、migration、仓储
@@ -102,7 +118,7 @@ internal/sourceapp/          # 来源应用识别与策略
 internal/i18n/               # 文案目录
 internal/logging/            # 日志、脱敏与保留
 internal/boundedcache/       # 有界缓存
-internal/native/<platform>/  # 平台原生桥接，叶子层
+internal/native/<platform>/  # 平台原生桥接（macos / windows / linux），叶子层
 ```
 
 - 依赖方向必须单向：`cmd` → `app` → 业务模块；`native` 是叶子层，不读数据库、不写设置、不依赖 UI。
@@ -128,12 +144,20 @@ internal/native/<platform>/  # 平台原生桥接，叶子层
 - 旧前端仅用于对照页面、组件、文案、样式和交互；不要恢复 WebView/Tauri 构建。
 - 新功能与修复使用 Go/NSGo；数据契约以当前实现和迁移文档为准。
 
+### 2.5 设置页布局与帮助信息
+
+- macOS、Windows 与 Linux 三个平台的设置页在页签划分、设置项分组归属、分组顺序、行顺序、控件位置与信息层级上必须尽可能保持一致，以 macOS 当前设置页实现（`internal/native/macos/settings_*.go`）为参考基准。不得随意调整或重新排列已有分组顺序；确需平台差异时，必须在 `docs/platforms/<platform>.md` 写明原因并保持相同的信息层级，不得把平台差异扩展到其他平台。
+- 设置项或分组的说明性文字统一通过标题旁或分组标题旁的问号帮助按钮展示：macOS 使用既有 `addInfoAfterText` / `addSectionCardInfo`（`NSPopover`），Windows/Linux 共享设置页使用 `internal/desktopui/settings_info.go` 的 `settingsInfoButton`、`settingsSection`、`settingsInfoRow`（`ui.HoverCard`）。禁止把说明文字直接铺在设置页面上，不新增 `ui.FormRow.Detail`、分组 `Footer`、行 `Below` 等内联说明承载方式。
+- 设置行只保留标题（必要时标题旁带问号按钮）与右侧控件，保持与 macOS 一致的标题优先、无装饰性前导图标布局。帮助卡文案只说明该设置项或分组是做什么的，用简洁的一句话讲清作用，不堆砌实现细节或修饰语；运行权限、任务就绪情况等冗余状态不要写进帮助卡，也不要另起状态段落铺在页面上。数据目录当前路径等需要用户核对的事实信息仍可作为 `settingsHelp.detail` 次级说明展示，但不得借此把帮助卡变成状态面板。
+- 新增或修改设置项时必须同时核对 macOS 参考实现与共享 `internal/desktopui` 布局：复用 `settingsSection`、`settingsInfoRow` 等共享封装，补齐中英文文案，并更新 headless 测试，至少断言说明默认不出现在页面上、悬停或聚焦问号按钮后可见；仅提供用途说明的帮助卡还应断言卡内只包含该说明，不附带多余状态行。仅让控件可用或只更新业务测试不视为完成。
+- 新增或修改功能前，必须先核对本节与 `docs/platforms/<platform>.md` 中的平台设计规范和文案规范；完成后主动复核布局顺序、问号帮助、应用名称指代与多语言一致性，发现规范未落实时同步修正代码、测试与文档。
+
 ## 3. 平台规则与原生优先
 
 ### 3.1 平台规则索引
 
 - 平台专属规则统一放在 [`docs/platforms/`](./docs/platforms/)；索引、平台状态与新增流程见 [`docs/platforms/README.md`](./docs/platforms/README.md)。
-- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）。Windows/Linux 规则文件只记录边界与待决策，未启动前不得据此实施。
+- 当前平台：macOS（[`docs/platforms/macos.md`](./docs/platforms/macos.md)）、Windows（[`docs/platforms/windows.md`](./docs/platforms/windows.md)）与 Linux（[`docs/platforms/linux.md`](./docs/platforms/linux.md)；x64 与 ARM64，X11 为完整基线，Wayland 支持与限制见平台规则）。
 - 修改平台代码、UI、原生 API、构建、打包或验收前，必须完整阅读对应平台规则。
 
 ### 3.2 原生优先（全局原则）
@@ -143,6 +167,7 @@ internal/native/<platform>/  # 平台原生桥接，叶子层
 - 能用系统控件表达时不自定义绘制；自定义视图只用于系统控件无法满足的卡片、预览等场景。
 - 平台能力通过消费方定义的窄接口注入；共享业务模块不得直接依赖任何平台的 UI 框架或系统 API。
 - 已有明确复用价值的业务规则和数据契约（如 `presentation`、`capture`）移出平台层；平台层只保留系统事实、原生渲染与交互实现，只有出现实际消费者时才定义接口。
+- 跨平台设置页的页签、分组与行顺序、信息层级和问号帮助交互遵循 §2.5，统一以 macOS 当前实现为参考基准；平台规则只补充平台专属差异，不得放宽全局一致性要求。
 - 平台规则只能约束该平台；不得把某平台限制提升为全局规则，也不得让其他平台继承无关约束。
 
 ## 4. 第三方库规范
@@ -241,14 +266,14 @@ go test ./...
 go test -race ./...
 ```
 
-平台构建、窗口、打包检查按平台规则执行；macOS 见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“构建与验证”章节。
+平台构建、窗口、打包检查按平台规则执行；macOS、Windows 与 Linux 分别见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)、[`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md) 的“构建、测试与手工验收”或“构建与验证”章节。
 
 旧栈不参与自动检查；不要为了跑旧检查而恢复旧前端或 Tauri 工程。跨平台任务定义在 `Taskfile.yml`（Task / go-task v3.55.0），`task --list` 查看全部任务；提交前可运行 `task verify`（changelog + fmt + vet + test）。
 
 ### 6.2 手工验收
 
-- 自动检查不能替代目标平台真机验收；各平台验收清单由平台规则维护。
-- 当前 macOS 清单见 [`docs/platforms/macos.md`](./docs/platforms/macos.md) 的“手工验收”章节。
+- 自动检查不能替代目标平台真机验收；各平台验收清单由平台规则维护，入口见 [`docs/platforms/macos.md`](./docs/platforms/macos.md)、[`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md) 的“手工验收”章节。
+- Linux 的 X11/Wayland 支持矩阵与已知限制以 `docs/platforms/linux.md` 为准；不得以交叉编译通过代替 Linux 桌面手工验收。
 
 ### 6.3 完成定义
 
@@ -280,23 +305,38 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 
 ### 9.1 编写原则与适用范围
 
-- **面向用户，而非记录开发过程**：只记录对最终用户有实际意义的重要功能、新增能力和重大改进；条目从用户视角描述可感知的变化与价值，不照搬内部实现术语，不罗列开发过程。
-- **过滤无意义的修复记录**：普通 Bug 修复、内部重构、UI 微调、代码优化及开发过程中产生的临时性问题，原则上不单独写入 Changelog。仅当修复对用户有显著影响（如崩溃、数据丢失、安全或兼容性问题）时，才合并为面向用户影响的说明，不按提交逐条罗列。
+- **面向用户，而非记录开发过程**：只记录对最终用户有实际意义的重要功能、新增能力和重大改进；条目只描述用户能感知到的最终变化（新增了什么能力、体验/性能/兼容性有什么改善），而不是项目内部做了哪些改动。判断标准：只关心使用体验的用户应能直接看懂“我能做什么了/哪里变好了”；如果需要知道提交历史或平台对齐背景才能理解，就是写法不合格。
+- **按用户可见能力归并，不按提交或 PR 拆条**：一个对用户可见的功能、能力或改进只写一条（复杂功能可按用户可理解的主要方面拆成少量条目）；同一功能的实现、重构、对齐、尺寸/文案微调、边界修复、测试与文档提交都归并进该条目，不单独成条。新增平台支持只写一条总说明，发布前为补齐该平台体验所做的内部修复不进入 `Bug Fixes` / `问题修复`。例如为新增平台补齐面板尺寸、来源应用名称、设置页高度、快捷键提示与窗口焦点，都属于该平台支持的一部分，不另列多条问题修复。
+- **过滤无意义的修复记录**：`Bug Fixes` / `问题修复` 只记录已发布版本中用户实际遇到并感知到的问题；普通 Bug 修复、内部重构、UI 微调、代码优化、平台对齐以及开发过程中产生并当轮解决或未发布新功能的调优修复，原则上不单独写入 Changelog。仅当修复对用户有显著影响（如崩溃、数据丢失、安全或兼容性问题）时，才合并为面向用户影响的说明，不按提交逐条罗列。
+- **禁止内部流水账写法**：不得按 commit、PR 或验收轮次逐条罗列改动，不得写“对齐 macOS/Windows 的某某行为”、内部函数名/类型名/模块名、实现机制（用户需要了解的兼容性要求除外）、提交数量、测试环境或验收步骤。署名只用于追溯条目来源，不构成按提交拆条目的理由。
 - **保持更新日志简洁**：只保留有必要让用户了解的更新内容，避免过度细分和堆砌修复条目；同一功能或同一问题的多个提交合并为一条说明。
-- **统一所有分支的规范**：以上标准适用于项目的所有开发分支，不因平台或分支类型不同而改变；规则统一维护在 `master` 的 `AGENTS.md`，各开发分支通过新建或同步自 `master` 继承，不在分支内单独修改。平台规则不得放宽本节要求。
+- **统一所有分支的规范**：以上标准以及 §9.3 的条目格式与署名要求适用于项目的所有开发分支，不因平台或分支类型不同而改变；无论在哪个分支执行版本发布或更新 Changelog，都必须遵循本套规范。规则统一维护在 `master` 的 `AGENTS.md`，各开发分支通过新建或同步自 `master` 继承，不在分支内单独修改。平台规则不得放宽本节要求。
 
 ### 9.2 文件与版本状态
 
 - `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者必须逐版本、逐章节、逐条目对应。
-- **PR 按需同步更新 Changelog**：只有 PR 包含符合 §9.1 的用户可见重要变更时，才必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `Unreleased` / `未发布` 下的对应章节补充条目并通过 `task changelog`；不得等合并后再补或拆到单独的文档 PR。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写条目。
-- 版本标题统一为 `## [<version>](<url>) (<status>)`：英文状态使用 `Unreleased` 或 `YYYY-MM-DD`，中文使用 `未发布` 或同一日期。
-- 2.0.0 在正式打 tag 前必须保持 `Unreleased` / `未发布`；发布时只把该版本状态改成实际日期，不改动条目内容。
+- **PR 按需同步更新 Changelog**：只有 PR 包含符合 §9.1 的用户可见重要变更时，才必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `[Unreleased]` 标题下的对应章节补充条目并通过 `task changelog`；不得等合并后再补或拆到单独的文档 PR。同一未发布功能的后续打磨或修复直接改写已有条目或并入该条目，不追加新的问题修复条目。PR 未合并前，`[Unreleased]` 下的条目只写用户可感知的变更描述，整段不写署名，不得引用仅存在于 PR 分支的提交哈希或链接；PR 合并进 `master` 后、发布新版本前，再从 `master` 上已合并的 Commit 与对应 PR 记录补齐并核对署名。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写条目。
+- **每次发布都必须同步检查并更新 Changelog**：每次发布新版本时，都必须先同步检查并更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，对照已合并进 `master` 的 PR 与 Commit 记录确认没有遗漏用户可见的重要变更，为每个已收录条目补齐并核对贡献者、PR 与 Commit 信息，再把 `[Unreleased]` 标题改为版本号与发布日期；提交记录只用于查漏和核对署名，不按提交数量拆条，也不把内部修复补成条目；不得跳过检查，不得把 PR 阶段暂缺的署名留到发布时仍不补，也不得带着信息不完整或未核对的条目发布。
+- 待发布内容统一放在 `## [Unreleased](<compare-url>)` 标题下（例如 `compare/v2.0.0...HEAD`），中英文标题与链接保持一致，标题不附加状态；下一版本号确定前不得写死版本号。
+- 已发布版本标题统一为 `## [<version>](<release-url>) (YYYY-MM-DD)`，中英文日期保持一致；发布时直接把 `Unreleased` 标题改写为版本号与发布日期，不改动条目内容。
 - 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
 - 不再维护 `docs/releases/*.md`；发布说明与平台更新说明统一从两个 Changelog 生成。
 
 ### 9.3 条目来源与顺序
 
-- 新条目必须来自实际存在的 Git 提交或 PR，不得凭空编造：英文使用面向用户的简洁表述概括该变更（可改写提交标题以突出用户可感知的结果，不照搬内部实现术语），中文做对应翻译，并保留短哈希及指向对应提交的完整链接；PR 尚未合并时使用 PR 分支中的实际提交哈希，Changelog 自身的提交不单独写入。
+- 新条目必须来自实际存在的 Git 提交或 PR，不得凭空编造：英文使用面向用户的简洁表述概括该变更的最终结果（可改写提交标题以突出用户可感知的结果，不照搬提交标题或内部实现术语），中文做对应翻译；一个条目可概括同一用户可见变更的多个提交；署名引用的 Commit 必须是 `master` 历史中已存在的提交（PR 合并后的提交或 `master` 上的既有提交），不得引用仅存在于 PR 分支的提交，找不到可核对的主分支 Commit 时保持留空；Changelog 自身的提交不单独写入。
+- 条目不使用 Conventional Commits 前缀（如 `feat(clipboard):`、`fix(clipboard):`、`docs:`）：前缀只属于提交信息，更新日志直接从用户可感知的变更写起，不得照搬提交标题。
+- 署名只标注代表性来源：一个归并后的条目引用该变更的代表性 PR 与 Commit（主要实现提交或合并提交）即可，不要求覆盖同一功能的所有提交，也不得为了覆盖每个提交而拆条。
+- 每条变更条目（`✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts` 下的列表项）最终都必须附带贡献者、PR 与 Commit 信息，统一写作：
+
+  ```text
+  描述 - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([短哈希](https://github.com/ayangweb/EcoPaste/commit/<完整哈希>))
+  ```
+
+  其中 `@username` 直接写 GitHub 用户名（GitHub 会自动识别并链接到个人主页），PR 直接写完整 URL（GitHub 会自动识别为链接），这两处不要额外用 Markdown 包裹；短哈希是完整哈希的前缀（至少 5 位）并链接到完整 Commit；中英文条目的贡献者、PR 与 Commit 署名必须完全一致。
+- **PR 阶段留空，发布前必须补齐**：PR 尚未合并时，`[Unreleased]` 下的条目只写面向用户的变更描述，整段不写署名；PR 分支上的提交不会随合并进入 `master`，不得用它们填写 Commit 或 PR 链接，也不得猜测或伪造链接。PR 合并进 `master` 后、发布新版本前，所有待发布条目都必须从 `master` 上已合并的 Commit 与 PR 记录补齐并核对完整署名；找不到对应主分支 Commit 时保持留空，不要用分支提交填充。不能因为 PR 阶段没写，发布时也就不写；已发布版本中的变更条目必须带完整署名。
+- 贡献者、PR 与 Commit 必须经过核实，不得根据提交内容猜测：贡献者以 Git 提交作者在 GitHub 上的账号为准（例如 `gh api repos/ayangweb/EcoPaste/commits/<sha>` 返回的 `.author.login`，必要时参考 PR 作者）；PR 以 GitHub 的提交关联为准（例如 `gh api repos/ayangweb/EcoPaste/commits/<sha>/pulls`）；PR 编号与 Commit 哈希必须实际存在。可用 `scripts/changelog-attribution.sh <commit>` 按 GitHub 元数据输出署名片段。
+- 填写署名时，无法确定关联 PR 则省略 ` in https://github.com/ayangweb/EcoPaste/pull/PR` 片段，只保留 ` - by @username` 与 Commit 链接；无法确认 GitHub 账号则省略 ` - by ...` 片段，不得生成猜测或错误的 GitHub 链接；只要填写署名，就必须保留有效的 Commit 短哈希与链接（PR 未合并时整段省略，待合并后从 `master` 的 Commit 补齐）。`⚠️ Upgrade Notice` 下的说明性条目不属于变更条目，不套用该署名格式。
 - 条目按 §9.1 筛选：只记录对用户有实际意义的重要功能、新增能力和重大改进；`docs`、`chore`、`test`、内部重构与普通 Bug 修复不进入 Changelog。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文标题按既有映射翻译。
 - 不得新增、删除、改写或总结 Release Notes 中的条目；Release Notes 必须与对应 Changelog 版本完全一致。
@@ -308,16 +348,16 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 task changelog
 ```
 
-校验覆盖版本顺序、发布状态、章节数量与顺序、条目数量与类型、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。
+校验覆盖版本顺序、标题格式与发布状态（`Unreleased` 标题不得附加状态，已发布版本必须带 `YYYY-MM-DD` 日期）、章节数量与顺序、条目数量与类型、条目不得使用 Conventional Commits 前缀、变更条目的署名格式（贡献者 GitHub 用户名、PR URL、Commit 短哈希与完整链接的一致性）、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。已发布版本的变更条目必须带完整署名；`[Unreleased]` 下的待发布条目在 PR 阶段允许暂缺署名，但已填写的署名仍会校验格式及中英文一致性，发布前必须补齐，否则无法通过发布校验。校验不检查 Commit 是否位于 `master` 历史中，填写署名时需自行确认（例如 `git merge-base --is-ancestor <sha> origin/master`）；仅存在于 PR 分支的提交不得写入。
 
 ### 9.5 Release Notes 生成
 
 - 发布说明由 `scripts/release-notes.sh` 生成，不手写、不另建发布说明文件。
 - GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。
-- 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，macOS 行固定标注 `macOS 13+`；每行只列实际构建出的安装包，同一 OS 的多个架构在同一行用 `<br>` 并列，并追加链接到 Homebrew tap（`https://github.com/ayangweb/Homebrew-EcoPaste`）的安装徽标；不虚构未构建的架构。
+- 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，macOS 行固定标注 `macOS 13+` 并追加链接到 Homebrew tap（`https://github.com/ayangweb/Homebrew-EcoPaste`）的安装徽标，Windows 行标注 `Windows 10+`，Linux 行以 `<br>` 分三行标注 `Linux`、`Ubuntu 24.04+` 与 `GTK 4.14+`；每行只列实际构建出的安装包，同一 OS 的多个架构在同一行用 `<br>` 并列，不虚构未构建的架构。
 - 安装包 badge 必须链接到 `https://github.com/<repo>/releases/download/v<version>/<asset>`；不得虚构不存在的安装包、架构或下载链接。
-- 平台更新清单（如 macOS appcast）使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为平台构建的更新说明输入；具体接入见平台规则。
-- 发布工作流在打 tag 后调用脚本；脚本会拒绝仍标记为 `Unreleased` / `未发布` 的版本，必须先更新 Changelog 状态。
+- 平台更新清单（如 macOS/Windows/Linux appcast）使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为平台构建的更新说明输入；具体接入见平台规则。
+- 发布工作流在打 tag 后调用脚本；脚本会拒绝仍处于 `[Unreleased]` 状态的版本，必须先把标题改为发布版本号与日期；本地可用 `--allow-unreleased` 生成预览。
 
 ## 10. 通用协作
 

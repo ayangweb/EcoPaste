@@ -4,11 +4,13 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/cachecleanup"
 )
 
 const (
-	cacheCleanupInterval    = 24 * time.Hour
-	cacheCleanupGracePeriod = time.Hour
+	cacheCleanupInterval    = cachecleanup.Interval
+	cacheCleanupGracePeriod = cachecleanup.GracePeriod
 )
 
 // startCacheCleanup sweeps unreferenced clipboard cache in the background.

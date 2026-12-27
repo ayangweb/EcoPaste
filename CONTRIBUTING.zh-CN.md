@@ -2,18 +2,17 @@
 
 [English](./CONTRIBUTING.md) | 简体中文
 
-感谢你愿意改进 EcoPaste。这是一个使用 Go、NSGo 和 AppKit 编写的原生 macOS 剪贴板管理器。下面的约定用于保持代码库精简、原生且可预测，任何改动（包括小修复）都请遵守。
+感谢你愿意改进 EcoPaste。这是一个使用 Go 和 NSGo 编写的原生剪贴板管理器：macOS 使用 AppKit 视图和系统能力，Windows 与 Linux 共用 `internal/desktopui` 下的 NSGo 官方 UI 组件。下面的约定用于保持代码库精简、原生且可预测，任何改动（包括小修复）都请遵守。
 
 ## 范围
 
-- **只支持 macOS**：Apple Silicon 与 Intel。不新增 Windows/Linux 代码、构建目标或兼容承诺。
-- **只做原生 UI**：使用 AppKit 控件和系统能力。不要引入 WebView、React、CSS UI 或跨平台控件层。
+- **支持 macOS、Windows 与 Linux**：macOS 13 Ventura 或更高版本（Apple Silicon 与 Intel）、Windows 10/11（x64 与 ARM64）以及需要 GTK 4.14 或更高版本的 Linux（x64 与 ARM64；Ubuntu 24.04 LTS+/Debian 13+ `.deb`、Arch `.pkg.tar.gz`、`.AppImage`）。Linux 以 X11 为完整验收基线；Wayland 支持范围与限制见 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。ARM64 安装包已接入 CI 构建、包元数据与 ELF 架构校验，ARM64 真机或模拟环境的桌面运行验收仍待补。改动不要超出这些平台边界。
+- **只做原生 UI**：macOS 使用 AppKit 控件；Windows/Linux 共用 UI 使用 NSGo 官方 `ui`/`desktop` 组件。不要引入 WebView、React、CSS UI 或第三方跨平台控件层，也不要把 AppKit 视图复制进共享 UI。
 - **一次只做一件事**：每次改动交付一个完整、可验证的功能，不要留下只接一半的实现。
 
 ## 环境准备
 
-- macOS 13 Ventura 或更高版本。
-- Xcode Command Line Tools（`xcode-select --install`）。
+- macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64），或安装了 GTK 4.14+（Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux）与 X11 运行库 `libx11`、`libxfixes`、`libxtst` 的 Linux（x64 或 ARM64）桌面；音效还需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。Ubuntu 24.04 CI 安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` 并运行无头 GTK/X11 剪贴板冒烟测试，桌面完整验收在 Ubuntu 26.04 LTS（x64）上进行。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
 - 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.7.0**。
 - Task（go-task），当前为 **v3.55.0**。
@@ -30,12 +29,12 @@ go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
 task help        # 查看全部任务
 task dev         # 以开发身份运行
-task build-dev   # 构建 build/dev/EcoPaste.app
+task build-dev   # 在 build/dev/ 下构建开发应用
 ```
 
-项目任务定义在 `Taskfile.yml`，由 Task（go-task）执行，不需要安装 `make`，macOS、Linux 与 Windows 使用同一组 `task <任务名>` 命令；`task --list` 中标注 macOS 的任务仍需要 macOS 工具链与 NSGo CLI。如果 `go install` 后找不到 `task`，把 Go 的 bin 目录（`go env GOPATH` 下的 `bin`）加入 `PATH`；也可以使用 Homebrew（`brew install go-task`）或 winget（`winget install Task.Task`）。
+项目任务定义在 `Taskfile.yml`，由 Task（go-task）执行，不需要安装 `make`，macOS、Linux 与 Windows 使用同一组 `task <任务名>` 命令；`task --list` 中标注 macOS 的任务（例如安装包体积统计）仍需要 macOS 工具链与 NSGo CLI。如果 `go install` 后找不到 `task`，把 Go 的 bin 目录（`go env GOPATH` 下的 `bin`）加入 `PATH`；也可以使用 Homebrew（`brew install go-task`）或 winget（`winget install Task.Task`）。
 
-开发运行使用 bundle ID `com.ayangweb.eco-paste.dev`，数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`。开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
+开发运行使用应用 ID `com.ayangweb.eco-paste.dev`，macOS 数据只写入 `~/Library/Application Support/com.ayangweb.eco-paste/dev`，Windows 数据只写入 `%LocalAppData%\com.ayangweb.eco-paste\dev`，Linux 数据只写入 `$XDG_DATA_HOME/com.ayangweb.eco-paste/dev`（默认 `~/.local/share/com.ayangweb.eco-paste/dev`）。macOS 开发二进制误用正式 bundle ID 时会拒绝启动，因此本地检出不会与已安装的正式版共享 LaunchServices 状态、登录项或剪贴板历史。需要进一步隔离时，用 `ECOPASTE_HOME=/path/to/scratch` 指定目录。
 
 `task build` 构建正式身份，仅用于发布验收；日常开发请使用 `task dev` 或 `task build-dev`。
 
@@ -44,24 +43,28 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 | 路径 | 职责 |
 | --- | --- |
 | `cmd/ecopaste/` | 入口与 `nsgo.yaml` 打包配置 |
-| `internal/app/` | 应用编排、窗口生命周期、服务组装 |
-| `internal/ui/` | NSGo 视图：布局、状态、事件转发 |
-| `internal/presentation/` | app、UI 与 AppKit 视图共享的纯数据契约 |
+| `internal/app/` | macOS 应用编排、窗口生命周期、服务组装 |
+| `internal/ui/` | macOS AppKit 视图与事件转发 |
+| `internal/desktopapp/` | Windows/Linux 共享桌面装配：生命周期、服务注入与窗口路由 |
+| `internal/desktopui/` | Windows/Linux 共享 NSGo UI 视图 |
+| `internal/presentation/` | 所有平台共享的纯数据契约 |
 | `internal/native/macos/` | AppKit/CoreGraphics 桥接，叶子层 |
+| `internal/native/windows/` | Win32 剪贴板、粘贴注入与图标桥接，叶子层 |
+| `internal/native/linux/` | X11 剪贴板、富文本与 XTEST 桥接，以及 Wayland data-control 与 XDG portal 集成，叶子层 |
 | `internal/clipboard/` | 监听、表示选取、写回、去重、敏感内容 |
 | `internal/database/` | SQLite schema 初始化、版本校验与仓储 |
 | `internal/settings/` | 设置模型、patch 合并与持久化 |
 | `internal/sourceapp/` | 来源应用识别与按应用规则 |
 | `internal/backup/` | `.ecopastebak` 导出与导入 |
 | `internal/storage/` | 数据根、图片与图标存储 |
-| `internal/keystroke/` | 粘贴注入 |
+| `internal/keystroke/` | 粘贴注入（各平台实现） |
 | `internal/menu/`、`internal/tray/`、`internal/shortcut/` | 菜单、状态栏菜单项、全局快捷键 |
 | `internal/update/` | NSGo 内置更新入口 |
 | `internal/i18n/` | 中英文文案目录 |
 | `internal/boundedcache/` | 内存有界缓存 |
 | `internal/logging/`、`internal/permission/` | 日志与隐私权限 |
 
-依赖方向单向：`cmd` → `app` → 业务模块。`native` 不读数据库、不写设置、不驱动 UI；`ui` 不直接访问 SQLite、文件系统或 AppKit 原始指针。
+依赖方向单向：`cmd` → `app`/`desktopapp` → 业务模块。`native` 不读数据库、不写设置、不驱动 UI；`ui`/`desktopui` 不直接访问 SQLite、文件系统或平台原始指针。
 
 ## Go 规范
 
@@ -70,13 +73,15 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 - IO、数据库、网络和外部命令接收 `context.Context` 并响应取消。
 - 可预期错误不要 `panic`，返回错误并在入口处理。
 - 共享状态用 channel 或显式锁保护；每个 goroutine 都要有明确的负责人和退出路径。
-- 数据库写入走单写 worker 或受控连接；不要在 AppKit 主线程执行长事务。
+- 数据库写入走单写 worker 或受控连接；不要在 UI 主线程（macOS 为 AppKit 主线程）执行长事务。
 - 优先使用明确的 struct、枚举和 `time.Time`，避免无约束 `any` 和字符串魔法值。
 - 单个文件以 300–500 行为参考上限，超过 600 行必须拆分；生成代码、数据表和 schema 升级定义除外。
 - 注释只解释“为什么”，不复述代码；不保留阶段编号、工单号或过期引用。
 - 不为当前需求之外的场景提前抽象、做兼容垫片或优化。
 
 ## 原生 UI 规范
+
+### macOS（AppKit）
 
 - **AppKit 优先。** 使用 `NSSearchField`、`NSSegmentedControl`、`NSPopUpButton`、`NSSwitch`、`NSButton`、`NSTableView`、`NSImageView`、`NSMenu`、`NSStatusItem`、`NSVisualEffectView` 以及 `NSColor.labelColor` 等语义色。不要硬编码浅色/深色。
 - **不使用 WebView、React、Ant Design、UnoCSS 或 CSS。**
@@ -90,13 +95,20 @@ task build-dev   # 构建 build/dev/EcoPaste.app
   - 不要手写图标路径或把 SVG 内联进业务代码，也不要引入其他第三方图标库。
 - **交互状态**必须有平滑过渡；请在真机上核对 Hover、Focus、Pressed，不能只看编译通过。
 
+### Windows 与 Linux（共享 NSGo UI）
+
+- 使用 NSGo 官方 `ui`、`desktop` 组件与 `internal/desktopui` 现有代码；不要把 AppKit 视图复制进共享 UI，也不要引入第三方控件层。
+- 保持共享 UI 平台中立：平台能力通过 `internal/desktopui/models.go` 的窄接口注入，平台专属行为放在各自的 `internal/desktopapp` 实现或 `internal/native/<platform>`（`windows` 或 `linux`）。
+- 共享设置布局、交互状态、图标规则与平台差异见 [`docs/platforms/windows.md`](./docs/platforms/windows.md) 与 [`docs/platforms/linux.md`](./docs/platforms/linux.md)。展示图标使用 `nsgo-icons-kubai`，剪贴板功能图标与 macOS 一样复用 `nsgo-iconify`（Tabler 与 Lets Icons）。
+- 请在目标平台上核对 Hover、Focus、Pressed、键盘导航、高 DPI 与浅色/深色状态，不能只看编译通过。
+
 ## 设置与本地化
 
 新增一个设置项需要打通每一层：
 
 1. `internal/settings/settings.go`：camelCase 字段、`Default()` 默认值、`Update` 校验。
-2. 设置窗口：一个控件绑定自己的路径，并且只归入六个分类中的一个（通用、外观、剪贴板、交互、数据、关于）。
-3. `TestSettingsModelAcceptsEveryVisiblePath`、`TestSettingsControlsEmitTheirOwnPath`、`TestEveryScalarSettingBelongsToOneCategory` 必须继续通过。
+2. 设置窗口：macOS 设置窗口与 Windows/Linux 共享设置页（`internal/desktopui/settings_pages.go`）各有一个控件绑定自己的路径，并且只归入六个分类中的一个（通用、外观、剪贴板、交互、数据、关于）。
+3. `TestSettingsModelAcceptsEveryVisiblePath`、`TestSettingsControlsEmitTheirOwnPath`、`TestEveryScalarSettingBelongsToOneCategory` 必须继续通过，`internal/desktopui/settings_layout_test.go` 的共享设置布局测试也需通过。
 4. 两份文案目录：`internal/i18n/locales/zh-CN.json` 与 `en-US.json`。
 
 约束：
@@ -126,21 +138,22 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 | NSGo 视图、窗口、打包 | `task check`、`nsgo test cmd/ecopaste`、`task build-dev` |
 | 设置、i18n、Changelog | `task verify`、`task changelog` |
 
-`task verify` 是标准提交门禁：双语 Changelog、`gofmt`、`go vet`、`go test`。CI 还会运行 `nsgo check` 和开发构建。
+`task verify` 是标准提交门禁：双语 Changelog、`gofmt`、`go vet`、`go test`。CI 在 macOS、Windows 与 Linux（Ubuntu 24.04）上运行相同检查，并追加 `nsgo check` 和开发构建。Windows 与 Linux 上 `task race` 需要可用的 C 工具链，不可用时跳过并在 PR 中说明。
 
 格式化没有例外：`gofmt -l` 必须没有输出。
 
 ### 手工验收
 
-自动化测试不能替代真机使用。根据改动覆盖相关子集：
+自动化测试不能替代在目标平台真机上使用应用。根据改动覆盖相关子集：
 
 - 冷启动、热启动、退出与重启。
-- 全局快捷键唤起/隐藏、菜单栏菜单、登录启动。
+- 全局快捷键唤起/隐藏、菜单栏（macOS）或托盘菜单（Windows 与 Linux）、登录启动。
 - 文本、HTML、RTF、图片、文件复制与粘贴；重复复制去重；粘贴不产生采集回环。
 - 搜索（单字与长短语）、收藏、置顶、备注、分组、清理。
 - 空格预览、拖出、备注编辑、面板固定与失焦隐藏。
-- 权限允许/拒绝、自定义数据目录、备份导出与导入。
-- 浅色/深色、中文/英文、基本 VoiceOver 使用。
+- 自定义数据目录、备份导出与导入。
+- 平台权限与限制：macOS 覆盖辅助功能权限（以及预览磁盘图片的完全磁盘访问权限）；Windows 无需权限弹窗；Linux 无需辅助功能权限，但需注意 Wayland 合成器会要求确认全局快捷键，以及 [`docs/platforms/linux.md`](./docs/platforms/linux.md) 中记录的 Wayland 前台应用识别与粘贴注入限制。
+- 浅色/深色、中文/英文、基本 VoiceOver（macOS）或讲述人（Windows）使用。
 
 在 PR 中写明你实际验证了什么、还有哪些没有验证。
 
@@ -160,38 +173,51 @@ task build-dev   # 构建 build/dev/EcoPaste.app
 `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像。两者必须逐版本、逐章节、逐条目对应。
 
 - Changelog 面向最终用户，只记录对用户有实际意义的重要功能、新增能力和重大改进；普通 Bug 修复、内部重构、UI 微调、代码优化和临时性问题不写入，仅崩溃、数据丢失、安全或兼容性等显著影响的修复合并为一条面向用户的说明。完整规范见 `AGENTS.md` §9。
-- 条目必须来自真实提交或 PR：英文用面向用户的简洁表述概括该变更（可改写提交标题），中文做对应翻译，两边都保留短哈希与完整链接；同一功能或同一问题的多个提交合并为一条。
+- 条目必须来自真实提交或 PR：英文用面向用户的简洁表述概括该变更（可改写提交标题），中文做对应翻译，两边最终使用相同的贡献者、PR 与 Commit 链接，格式为 `描述 - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([短哈希](https://github.com/ayangweb/EcoPaste/commit/<完整哈希>))`（GitHub 会自动识别 @用户名与裸 PR URL）。贡献者与 PR 必须根据 Git 和 GitHub 信息核实，可用 `scripts/changelog-attribution.sh <commit>` 输出署名片段。PR 未合并时，`[Unreleased]` 条目只写变更描述并整段省略署名；不得引用仅存在于 PR 分支的提交，因为 PR 分支上的提交不会进入 `master` 历史。PR 合并进 `master` 后、发布新版本前，必须从已进入 `master` 的 Commit 及其关联 PR 为所有条目补齐并核对署名；无法核对对应主分支 Commit 时保持留空，不要用分支提交填充，也不能让已发布版本缺少署名。填写署名时，无法确定对应信息就省略 PR 或贡献者片段而不是猜测，但必须保留在 `master` 中有效的 Commit 链接；同一功能或同一问题的多个提交合并为一条。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 - 打完标签前，待发布内容统一放在 `[Unreleased]` 标题下；发布时在两边同时改为 `## [<version>](<release-url>) (YYYY-MM-DD)`。
 - 改完任一文件后运行 `task changelog`。
 
 ## 发布流程（维护者）
 
+当前自动发布流水线构建并发布 macOS DMG、Windows x64/ARM64 安装包，以及 Linux x64/ARM64 安装包（`.deb`、Arch `.pkg.tar.gz`、带 `.zsync` 的 `.AppImage` 与 `install.sh`）。
+
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
-2. 更新两份 Changelog，把 `Unreleased` 标题改为发布版本号与发布日期。
+2. 更新两份 Changelog，从已合并进 `master` 的 Commit 与 PR 为 PR 阶段暂缺的署名补齐并核对每条变更的贡献者、PR 与 Commit 链接后，把 `Unreleased` 标题改为发布版本号与发布日期。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
-   - 构建 Apple Silicon 与 Intel 两个架构的 DMG；
-   - 用 `NSGO_UPDATES_KEY` 签名 `nsgo-update.yaml` 与旧版 Sparkle appcast，由两份 Changelog 生成发布说明并运行更新预检；
-   - 创建 GitHub Release，下载区只列出实际构建的架构。
+   - 构建 Apple Silicon 与 Intel 两个架构的 DMG、Windows x64 与 ARM64 安装包，以及 Linux x64 与 ARM64 的 DEB、Arch、AppImage 安装包与 `install.sh`；
+   - 合并并用 `NSGO_UPDATES_KEY` 签名 macOS、Windows 与 Linux 三端更新清单，由两份 Changelog 生成发布说明并运行更新预检；
+   - 创建 GitHub Release，下载区只列出实际构建的平台与架构（Windows 行标注 `Windows 10+`，Linux 行分三行标注 `Linux`、`Ubuntu 24.04+`、`GTK 4.14+`，仅 macOS 行附 Homebrew 徽标）。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
 
 `NSGO_UPDATES_KEY` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。
 
+## Pull Request 规范
+
+在 GitHub 上新建 PR 时会自动加载 [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md)，它是 PR 描述的规范格式。PR 标题遵循 Conventional Commits，例如 `fix(clipboard): ...`、`feat(settings): ...`。
+
+- 如实填写改动概述、修改动机、具体变更、关联 Issue、变更类型、涉及平台、测试与验证及审查重点等内容。不适用的小节或检查项直接删除，不要保留空标题或占位文字。
+- 关联 Issue 与回复 Issue 作者分开处理：创建 PR 时只在“关联 Issue”中填写关联关键词，不要在 Issue 下评论或通知作者；回复由维护者在确认 PR 值得保留后单独处理。
+- 涉及可视化变化时提供对应证据：UI 或界面调整必须附修改后的截图；交互逻辑或动态效果尽量提供 GIF 或视频；Bug 修复尽量提供修复前后的对比截图。非 UI 改动在“测试与验证”中给出实际结果即可。
+- 测试说明必须真实：写明测试环境的平台、系统版本与架构、执行过的命令与结果、手工验证覆盖的路径以及未验证的项。新增功能和 Bug 修复请补充对应测试，无法补充时说明原因。
+- 需要维护者重点关注的内容、潜在风险、新依赖或后续工作写在“审查重点与风险”中；新依赖需说明引入原因、考虑过的替代方案与移除条件。
+- 使用 `gh pr create` 创建 PR 时，用 `--template .github/PULL_REQUEST_TEMPLATE.md` 载入模板（或手动套用相同结构），再填写实际内容并删除不适用的提示与占位文字，不要把原始模板原样留在描述中。
+
 ## PR 检查清单
 
-- [ ] 改动聚焦于一个功能或修复，并遵守“只支持 macOS、只做原生 UI”的边界。
-- [ ] `task verify` 通过；涉及并发、监听或数据库时补跑 `task race`。
-- [ ] 涉及视图、窗口或打包时，`task check` 与 `task build-dev` 通过。
-- [ ] 新增或修改的文案同时存在于 `zh-CN.json` 与 `en-US.json`。
-- [ ] 新增设置字段已端到端接通：模型、默认值、校验、UI 控件、分类与测试。
-- [ ] 受影响的路径已在真机手动验证，未覆盖的路径已明确说明。
-- [ ] 用户可见改动同步更新两份 Changelog，且同步脚本通过。
+- [ ] 已自查 diff，改动聚焦单一目的，未混入无关修改，并遵守受支持平台（macOS、Windows 与 Linux x64/ARM64；Linux 限制见 `docs/platforms/linux.md`）与原生 UI 边界。
+- [ ] 相关检查已通过：`task verify`；涉及并发、监听或数据库时补跑 `task race`；涉及视图、窗口或打包时 `task check` 与 `task build-dev` 通过。
+- [ ] 新增功能和 Bug 修复已补充对应测试，或在 PR 中说明未补充的原因。
+- [ ] 受影响的文档已同步（`docs/`、平台规则、README、CONTRIBUTING 等）。
+- [ ] 用户可见改动已同步更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md` 并通过 `task changelog`；无需更新时已在 PR 中说明原因。
+- [ ] 涉及界面文案或设置项时，已同时更新 `zh-CN.json` 与 `en-US.json`，并端到端接通设置模型、默认值、校验、UI 控件、分类与测试（不适用可删除）。
 - [ ] diff 中没有剪贴板正文、密钥、构建产物、日志或本地数据。
+- [ ] 新依赖已完成许可证、受支持平台、CGO 与体积评估，并在 PR 中说明理由（无新依赖可删除）。
 
 ## 许可证与第三方资源
 
-贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持 Apple Silicon 与 Intel 且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
+贡献按 [Apache License 2.0](./LICENSE) 接受。新依赖必须许可证兼容、支持受支持目标（macOS Apple Silicon/Intel、Windows x64/ARM64 与 Linux x64/ARM64）且不依赖 CGO，并锁定到确切版本。引入前评估维护活跃度、安全记录与包体积，并在 PR 中记录原因。
 
 展示图标可使用 `nsgo-icons-kubai`，剪贴板功能图标使用 `nsgo-iconify`。CC-BY 图标集必须同步更新 `NOTICE`，新增署名需打包进应用内的 `THIRD_PARTY_NOTICES.txt`。

@@ -26,7 +26,7 @@ func TestHistoryFileRowKeepsCachedIconAfterFileDisappears(t *testing.T) {
 		for _, missing := range []bool{false, true, false} {
 			entry := presentation.HistoryFile{Name: "notes.txt", IconPath: path, Missing: missing}
 			fillHistoryRow(cell, presentation.HistoryRow{Kind: "files", Files: []presentation.HistoryFile{entry}},
-				presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
+				presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
 			if image := icon.Send(sel("image")); image == 0 {
 				t.Errorf("missing=%t: cached image was discarded", missing)
 			} else if size := objc.Send[CGSize](image, sel("size")); size != (CGSize{Width: 8, Height: 6}) {
@@ -66,7 +66,7 @@ func TestHistoryFileRowUsesKubaiWhenCachedIconIsUnavailable(t *testing.T) {
 				IconPath: corrupt}, "folder"},
 		} {
 			fillHistoryRow(cell, presentation.HistoryRow{Kind: "files", Files: []presentation.HistoryFile{test.entry}},
-				presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
+				presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
 			fallback, ok := fileKindIcons[icon]
 			if !ok || fallback.symbol.Name() != test.kind {
 				t.Errorf("%s: fallback = %+v, want Kubai %s", test.name, fallback, test.kind)
@@ -103,7 +103,7 @@ func TestHistoryFileRowReusesAndReleasesKubaiFallbacks(t *testing.T) {
 		icon := viewWithTag(cell, fileRowIconTag(0))
 		fill := func(files []presentation.HistoryFile) {
 			fillHistoryRow(cell, presentation.HistoryRow{Kind: "files", Files: files},
-				presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
+				presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
 		}
 		fill([]presentation.HistoryFile{{Name: "notes.txt", Missing: true}})
 		first, ok := fileKindIcons[icon]
@@ -157,7 +157,7 @@ func TestHistoryFileRowClosesKubaiFallbackWhenCellDeallocates(t *testing.T) {
 		setFrame(cell, 0, 0, 420, 100)
 		icon := viewWithTag(cell, fileRowIconTag(0))
 		fillHistoryRow(cell, presentation.HistoryRow{Kind: "files", Files: []presentation.HistoryFile{{Name: "gone.txt", Missing: true}}},
-			presentation.PanelDisplay{ShowOriginal: true}, false, false, "", 0, false)
+			presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
 		fallback, ok := fileKindIcons[icon]
 		pool.Send(sel("drain"))
 		if !ok {

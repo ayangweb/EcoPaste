@@ -45,8 +45,8 @@ func PanelOrigin(mode string, size Size, mouse Point, screens []Screen, saved *P
 	}
 }
 
-// DialogOrigin centers a dialog over the clipboard panel and keeps it inside
-// the panel's screen.
+// DialogOrigin centers a dialog over an anchor window, such as the clipboard
+// panel or the settings window, and keeps it inside the anchor's screen.
 func DialogOrigin(size Size, panel Rect, screens []Screen) Point {
 	origin := Point{
 		X: panel.X + (panel.Width-size.Width)/2,

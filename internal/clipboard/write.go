@@ -3,6 +3,7 @@ package clipboard
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -57,25 +58,41 @@ func (s *Service) BuildWrite(item *database.Item, plainText bool) (WritePayload,
 	return WritePayload{}, fmt.Errorf("unknown clipboard kind %q", item.Kind)
 }
 
-// WriteItem puts an item back on the pasteboard and suppresses the
-// watcher's own capture of that write.
-func (s *Service) WriteItem(ctx context.Context, item *database.Item, plainText bool) error {
+// WriteItem puts an item back on the pasteboard and suppresses the watcher's
+// own capture of that write. It reports whether the reuse updated the item's
+// usage; when clipboard.content.updateOnReuse is enabled, a successful write
+// increments use_count and refreshes updated_at.
+func (s *Service) WriteItem(ctx context.Context, item *database.Item, plainText bool) (bool, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return false, err
 	}
 	payload, err := s.BuildWrite(item, plainText)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if s.Writer == nil {
-		return fmt.Errorf("no pasteboard writer")
+		return false, fmt.Errorf("no pasteboard writer")
 	}
 	write := func() (int, bool, error) { return s.Writer.Write(payload) }
 	if s.Guard != nil {
-		return s.Guard.Write(write)
+		if err := s.Guard.Write(write); err != nil {
+			return false, err
+		}
+	} else if _, _, err := write(); err != nil {
+		return false, err
 	}
-	if _, _, err := write(); err != nil {
-		return err
+	return s.recordReuse(ctx, item), nil
+}
+
+func (s *Service) recordReuse(ctx context.Context, item *database.Item) bool {
+	if item == nil || item.ID == "" || s.DB == nil || s.Settings == nil || !s.Settings().Content.UpdateOnReuse {
+		return false
 	}
-	return nil
+	if err := s.DB.IncrementUseCount(ctx, item.ID); err != nil {
+		if ctx.Err() == nil {
+			slog.Error("update reused clipboard item", "module", "clipboard.write", "error", err)
+		}
+		return false
+	}
+	return true
 }

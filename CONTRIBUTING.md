@@ -2,18 +2,17 @@
 
 English | [简体中文](./CONTRIBUTING.zh-CN.md)
 
-Thanks for taking the time to improve EcoPaste. It is a native macOS clipboard manager written in Go on top of NSGo and AppKit. The notes below keep the codebase small, native and predictable — please follow them for any change, including small fixes.
+Thanks for taking the time to improve EcoPaste. It is a native clipboard manager written in Go on top of NSGo: macOS uses AppKit views and system services, while Windows and Linux share NSGo's official UI components under `internal/desktopui`. The notes below keep the codebase small, native and predictable — please follow them for any change, including small fixes.
 
 ## Scope
 
-- **macOS only**: Apple Silicon and Intel. Windows/Linux code, build targets and compatibility promises are out of scope.
-- **Native UI only**: AppKit controls and system services. Do not introduce WebViews, React, CSS-based UI, or a cross-platform widget layer.
+- **macOS, Windows and Linux**: macOS 13 Ventura or later (Apple Silicon and Intel), Windows 10/11 (x64 and ARM64), and Linux (x64 and ARM64) with GTK 4.14 or later (Ubuntu 24.04 LTS+/Debian 13+ `.deb`, Arch `.pkg.tar.gz`, `.AppImage`). X11 is the complete Linux baseline; Wayland capability and limitations are documented in [`docs/platforms/linux.md`](./docs/platforms/linux.md). ARM64 packages are built and verified for package metadata and ELF architecture in CI, while desktop runtime acceptance on ARM64 hardware or an emulated environment is still pending. Keep changes within these platform boundaries.
+- **Native UI only**: AppKit controls on macOS; NSGo's official `ui`/`desktop` components for the shared Windows/Linux UI. Do not introduce WebViews, React, CSS-based UI, or third-party cross-platform widget layers, and do not copy AppKit views into the shared UI.
 - **One complete unit per change**: ship a complete, testable capability instead of a partially wired feature.
 
 ## Prerequisites
 
-- macOS 13 Ventura or later.
-- Xcode Command Line Tools (`xcode-select --install`).
+- macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), Windows 10/11 (x64 or ARM64), or a Linux (x64 or ARM64) desktop with GTK 4.14 or later (Ubuntu 24.04 LTS+, Debian 13+, or Arch Linux) and the X11 libraries `libx11`, `libxfixes` and `libxtst`; sound effects additionally need GStreamer (`gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good` on Debian/Ubuntu, `gst-plugins-base` and `gst-plugins-good` on Arch). Ubuntu 24.04 CI installs `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` and runs a headless GTK/X11 clipboard smoke test; full desktop acceptance is performed on Ubuntu 26.04 LTS (x64).
 - Go matching `go.mod` — currently **1.27.5 or newer**.
 - NSGo CLI pinned to the same version as `go.mod` — currently **v0.7.0**.
 - Task (go-task) — currently **v3.55.0**.
@@ -30,12 +29,12 @@ go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
 task help        # list every task
 task dev         # run the app with the development identity
-task build-dev   # build build/dev/EcoPaste.app
+task build-dev   # build the development app under build/dev/
 ```
 
-Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` installation is required and the same commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` still need macOS tooling and the NSGo CLI. If `task` is not found after `go install`, add the Go bin directory (`go env GOPATH` + `/bin`) to `PATH`; Homebrew (`brew install go-task`) and winget (`winget install Task.Task`) are alternatives.
+Tasks are defined in `Taskfile.yml` and run with Task (go-task), so no `make` installation is required and the same commands work on macOS, Linux and Windows. Tasks marked as macOS in `task --list` (for example package size reporting) still need macOS tooling and the NSGo CLI. If `task` is not found after `go install`, add the Go bin directory (`go env GOPATH` + `/bin`) to `PATH`; Homebrew (`brew install go-task`) and winget (`winget install Task.Task`) are alternatives.
 
-A development run uses bundle ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev`. It refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
+A development run uses app ID `com.ayangweb.eco-paste.dev` and writes only to `~/Library/Application Support/com.ayangweb.eco-paste/dev` on macOS, `%LocalAppData%\com.ayangweb.eco-paste\dev` on Windows, or `$XDG_DATA_HOME/com.ayangweb.eco-paste/dev` (default `~/.local/share/com.ayangweb.eco-paste/dev`) on Linux. On macOS it refuses to start with the release bundle ID, so a checkout never shares LaunchServices state, a login item or clipboard history with an installed release. Use `ECOPASTE_HOME=/path/to/scratch` to isolate a run even further.
 
 `task build` builds the release identity. Keep it for release verification; daily work belongs on `task dev` or `task build-dev`.
 
@@ -44,24 +43,28 @@ A development run uses bundle ID `com.ayangweb.eco-paste.dev` and writes only to
 | Path | Responsibility |
 | --- | --- |
 | `cmd/ecopaste/` | Entry point, `nsgo.yaml` packaging configuration |
-| `internal/app/` | Application wiring, window lifecycle, service assembly |
-| `internal/ui/` | NSGo views: layout, state, event forwarding |
-| `internal/presentation/` | Pure data contracts shared by app, UI and AppKit views |
+| `internal/app/` | macOS application wiring, window lifecycle, service assembly |
+| `internal/ui/` | macOS AppKit views and event forwarding |
+| `internal/desktopapp/` | Windows/Linux shared desktop assembly: lifecycle, services and window routing |
+| `internal/desktopui/` | Windows/Linux shared NSGo UI views |
+| `internal/presentation/` | Pure data contracts shared by all platforms |
 | `internal/native/macos/` | AppKit/CoreGraphics bridge — a leaf layer |
+| `internal/native/windows/` | Win32 clipboard, paste injection and icon bridge — a leaf layer |
+| `internal/native/linux/` | X11 clipboard, rich text and XTEST bridge, plus Wayland data-control and XDG portal integration — a leaf layer |
 | `internal/clipboard/` | Watcher, representation choice, write-back, deduplication, sensitive content |
 | `internal/database/` | SQLite schema initialization, validation and repositories |
 | `internal/settings/` | Settings model, patch merging, persistence |
 | `internal/sourceapp/` | Source application identification and per-app policies |
 | `internal/backup/` | `.ecopastebak` export and import |
 | `internal/storage/` | Data roots, image and icon storage |
-| `internal/keystroke/` | Paste injection |
+| `internal/keystroke/` | Paste injection (platform implementations) |
 | `internal/menu/`, `internal/tray/`, `internal/shortcut/` | Menus, status item, global hotkeys |
 | `internal/update/` | Built-in NSGo updater entry |
 | `internal/i18n/` | Chinese and English catalogs |
 | `internal/boundedcache/` | In-memory bounded cache |
 | `internal/logging/`, `internal/permission/` | Logging and privacy permissions |
 
-Dependency direction is one-way: `cmd` → `app` → domain modules. `native` never reads the database, writes settings or drives UI; `ui` never touches SQLite, the filesystem or raw AppKit pointers.
+Dependency direction is one-way: `cmd` → `app`/`desktopapp` → domain modules. `native` never reads the database, writes settings or drives UI; `ui`/`desktopui` never touch SQLite, the filesystem or raw platform pointers.
 
 ## Go conventions
 
@@ -70,13 +73,15 @@ Dependency direction is one-way: `cmd` → `app` → domain modules. `native` ne
 - IO, database, network and external commands take a `context.Context` and respect cancellation.
 - Do not `panic` on expected errors; return them and handle them at the entry point.
 - Shared state is protected by a channel or an explicit lock. Every goroutine needs an owner and a shutdown path.
-- Database writes go through a single writer or a controlled connection; never run long transactions on the AppKit main thread.
+- Database writes go through a single writer or a controlled connection; never run long transactions on the UI main thread (the AppKit main thread on macOS).
 - Prefer explicit structs, enums and `time.Time` over untyped `any` and stringly-typed values.
 - Files are 300–500 lines as a working target and must be split past 600 lines, except generated code, data tables and schema upgrade definitions.
 - Write comments that explain *why*, never comments that restate the code. No stage numbers, ticket IDs or stale references.
 - Do not add abstractions, compatibility shims or optimizations that the current change does not need.
 
 ## Native UI conventions
+
+### macOS (AppKit)
 
 - **AppKit first.** Use `NSSearchField`, `NSSegmentedControl`, `NSPopUpButton`, `NSSwitch`, `NSButton`, `NSTableView`, `NSImageView`, `NSMenu`, `NSStatusItem`, `NSVisualEffectView` and semantic colors such as `NSColor.labelColor`. No hardcoded light/dark values.
 - **No WebView, React, Ant Design, UnoCSS or CSS.**
@@ -90,13 +95,20 @@ Dependency direction is one-way: `cmd` → `app` → domain modules. `native` ne
   - Never hand-draw icon paths or inline SVG into business code, and never add another third-party icon library.
 - **Interaction states** must transition smoothly; verify the real hover, focus and pressed states on a Mac, not only via compilation.
 
+### Windows and Linux (shared NSGo UI)
+
+- Use NSGo's official `ui` and `desktop` components in `internal/desktopui`; do not copy AppKit views into the shared UI or add a third-party widget layer.
+- Keep the shared UI platform-neutral: platform services are injected through the narrow interfaces in `internal/desktopui/models.go`; platform-specific behavior lives in each platform's `internal/desktopapp` implementation or `internal/native/<platform>` (`windows` or `linux`).
+- Follow [`docs/platforms/windows.md`](./docs/platforms/windows.md) and [`docs/platforms/linux.md`](./docs/platforms/linux.md) for the shared settings layout, interaction states, icon rules and platform-specific expectations. Display icons use `nsgo-icons-kubai`; clipboard functional icons reuse `nsgo-iconify` (Tabler and Lets Icons) the same way as macOS.
+- Verify hover, focus, pressed, keyboard navigation, high-DPI and light/dark states on the target platform, not only via compilation.
+
 ## Settings and localization
 
 Adding a setting means touching every layer:
 
 1. `internal/settings/settings.go` — camelCase field, default in `Default()`, validation in `Update`.
-2. The settings window — one control, bound to its own path, placed in exactly one of the six categories (General, Appearance, Clipboard, Interaction, Data, About).
-3. `TestSettingsModelAcceptsEveryVisiblePath`, `TestSettingsControlsEmitTheirOwnPath` and `TestEveryScalarSettingBelongsToOneCategory` must still pass.
+2. The settings window — one control in the macOS settings window and the shared Windows/Linux settings pages (`internal/desktopui/settings_pages.go`), bound to its own path and placed in exactly one of the six categories (General, Appearance, Clipboard, Interaction, Data, About).
+3. `TestSettingsModelAcceptsEveryVisiblePath`, `TestSettingsControlsEmitTheirOwnPath` and `TestEveryScalarSettingBelongsToOneCategory` must still pass, along with the shared settings layout tests in `internal/desktopui/settings_layout_test.go`.
 4. Both locale catalogs: `internal/i18n/locales/zh-CN.json` and `en-US.json`.
 
 Rules:
@@ -126,21 +138,22 @@ Run the checks that match your change before asking for review.
 | NSGo views, windows, packaging | `task check`, `nsgo test cmd/ecopaste`, `task build-dev` |
 | Settings, i18n, Changelog | `task verify`, `task changelog` |
 
-`task verify` is the standard pre-commit gate: bilingual Changelog, `gofmt`, `go vet`, `go test`. CI runs the same checks plus `nsgo check` and a development build.
+`task verify` is the standard pre-commit gate: bilingual Changelog, `gofmt`, `go vet`, `go test`. CI runs the same checks on macOS, Windows and Linux (Ubuntu 24.04), plus `nsgo check` and a development build. On Windows and Linux, `task race` requires a working C toolchain; skip it when unavailable and say so in the pull request.
 
 Formatting is not negotiable — `gofmt -l` must print nothing.
 
 ### Manual acceptance
 
-Automated tests do not replace using the app on a real Mac. Depending on your change, cover the relevant subset:
+Automated tests do not replace using the app on real hardware for the affected platform. Depending on your change, cover the relevant subset:
 
 - Cold start, hot start, quit and relaunch.
-- Global shortcut show/hide, menu bar menu, login item.
+- Global shortcut show/hide, menu bar (macOS) or tray menu (Windows and Linux), login item.
 - Copy and paste of text, HTML, RTF, images and files; duplicate copies dedupe; pasting creates no capture loop.
 - Search (single characters and long phrases), favorites, pins, notes, groups, cleanup.
 - Space preview, drag-out, note editing, panel pinning and hide-on-blur.
-- Permission allow/deny, custom data directory, backup export and import.
-- Light/dark appearance, Chinese/English, basic VoiceOver use.
+- Custom data directory and backup export and import.
+- Platform permissions and limits: Accessibility (and Full Disk Access for disk image previews) on macOS; no permission prompt on Windows; no Accessibility permission on Linux, with Wayland compositor confirmation for global shortcuts and the Wayland foreground-app and paste-injection limits documented in [`docs/platforms/linux.md`](./docs/platforms/linux.md).
+- Light/dark appearance, Chinese/English, basic VoiceOver (macOS) or Narrator (Windows).
 
 State what you actually verified, and what you did not, in the pull request.
 
@@ -160,38 +173,52 @@ State what you actually verified, and what you did not, in the pull request.
 `CHANGELOG.md` is the English source and `CHANGELOG.zh-CN.md` is the Chinese mirror. They must match version by version, section by section and entry by entry.
 
 - Changelogs are user-facing and record only important features, new capabilities and major improvements that matter to end users. Ordinary bug fixes, internal refactors, UI tweaks, code optimizations and temporary issues stay out; only fixes with significant user impact (crash, data loss, security or compatibility) are merged into one user-facing entry. See `AGENTS.md` §9 for the full guidelines.
-- Entries must come from real commits or PRs: the English entry summarizes the change in user-facing terms (the commit subject may be rewritten), the Chinese entry translates it, and both keep the short hash and full link. Merge multiple commits of the same feature or fix into one entry.
+- Entries must come from real commits or PRs: the English entry summarizes the change in user-facing terms (the commit subject may be rewritten), the Chinese entry translates it, and both ultimately use the same contributor, PR and commit links in the format `Description - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([short](https://github.com/ayangweb/EcoPaste/commit/<full>))`, where GitHub auto-links the @mention and the bare PR URL. Verify contributors and PRs from Git and GitHub data; `scripts/changelog-attribution.sh <commit>` prints the suffix from GitHub metadata. During a PR before merge, write `[Unreleased]` entries as description only and omit the whole attribution; never cite a commit that exists only on the PR branch, because PR branch commits do not become part of `master` history. After the PR is merged into `master` and before releasing, complete and verify every entry's attribution from commits already in `master` and their associated PRs; if no corresponding `master` commit can be verified, leave the attribution empty rather than filling in a branch commit, and never ship a release with missing attribution. When attribution is present, omit the PR or contributor part rather than guessing, but keep a valid commit link that exists in `master`. Merge multiple commits of the same feature or fix into one entry.
 - Section order is fixed: `✨ Features`, `🐛 Bug Fixes`, `⚡️ Performance`, `⏪ Reverts`, `⚠️ Upgrade Notice`. Chinese uses the existing mapped titles (`✨ 新功能`, `🐛 问题修复`, `⚡️ 性能优化`, `⏪ 回退`, `⚠️ 升级说明`).
 - Keep pending changes under the `[Unreleased]` heading until the release is tagged; when releasing, rename it to `## [<version>](<release-url>) (YYYY-MM-DD)` in both files.
 - Run `task changelog` after editing either file.
 
 ## Release process (maintainers)
 
+The automated release workflow builds and publishes macOS DMGs, Windows x64 and ARM64 setup installers, and Linux x64 and ARM64 packages (`.deb`, Arch `.pkg.tar.gz`, `.AppImage` with `.zsync` and `install.sh`).
+
 1. Set `version` and `build_number` together in `cmd/ecopaste/nsgo.yaml`.
-2. Update both Changelogs: rename the `Unreleased` heading to the release version and date.
+2. Update both Changelogs: fill in any attribution omitted during PR work from commits already merged into `master` and verify every entry's contributor, PR and commit links, then rename the `Unreleased` heading to the release version and date.
 3. Run `task verify`.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
-   - builds Apple Silicon and Intel DMGs,
-   - signs `nsgo-update.yaml` and the legacy Sparkle appcasts with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
-   - publishes the GitHub Release with a bilingual download table for the architectures actually built.
+   - builds Apple Silicon and Intel DMGs, Windows x64 and ARM64 setup installers, and Linux x64 and ARM64 DEB, Arch and AppImage packages plus `install.sh`,
+   - merges and signs the macOS, Windows and Linux update manifests with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
+   - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built (`Windows 10+` label, `Linux`, `Ubuntu 24.04+` and `GTK 4.14+` on separate lines, Homebrew badge on the macOS row).
 5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
 
 `NSGO_UPDATES_KEY` exists only as a GitHub Actions secret. Never print it, commit it or paste it into an issue.
 
+## Pull requests
+
+[`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md) loads automatically for new pull requests on GitHub and is the canonical PR description format. PR titles follow Conventional Commits, for example `fix(clipboard): ...` or `feat(settings): ...`.
+
+- Fill in the summary, motivation, concrete changes, related issues, change type, affected platforms, testing and review notes with real content. Delete sections or checklist items that do not apply instead of leaving empty headings or placeholders.
+- Linking an issue and replying to its author are separate steps: link related issues in the PR description only and do not comment on or notify issue authors when opening a PR; the maintainer handles replies after confirming the PR is worth keeping.
+- Provide visual evidence when it matters: UI or layout changes must include after screenshots; interaction or motion changes should include a GIF or video; bug fixes should include before/after screenshots. Non-UI changes can rely on test results and verification notes instead.
+- Testing notes must be factual: state the platform, OS version and architecture, the commands you ran and their results, and what you verified manually — including paths you did not test. Add tests for new features and bug fixes, or explain why none were added.
+- Put review focus, potential risks, new dependencies and follow-up work under "Review Notes". New dependencies must explain why they are needed, the alternatives considered and when they can be removed.
+- When opening a PR with `gh pr create`, load the template with `--template .github/PULL_REQUEST_TEMPLATE.md` (or fill in the same sections manually), then replace the prompts and delete unused sections; do not leave raw template text in the description.
+
 ## Pull request checklist
 
-- [ ] The change is scoped to one feature or fix and respects the macOS-only, native-UI boundaries.
-- [ ] `task verify` passes; `task race` added for concurrency, watcher or database changes.
-- [ ] `task check` and `task build-dev` pass for view, window or packaging changes.
-- [ ] New or changed strings exist in both `zh-CN.json` and `en-US.json`.
-- [ ] New settings fields are wired end to end: model, default, validation, UI control, category and tests.
-- [ ] The affected paths were exercised manually on a real Mac, and untested paths are called out.
-- [ ] User-visible changes update both Changelogs, with the sync script passing.
+- [ ] The diff is self-reviewed, scoped to a single purpose, and respects the supported-platform (macOS, Windows and Linux x64/ARM64; Linux limits in `docs/platforms/linux.md`) and native-UI boundaries.
+- [ ] `task verify` passes; `task race` passes for concurrency, watcher or database changes; `task check` and `task build-dev` pass for view, window or packaging changes.
+- [ ] New features and bug fixes include tests, or the PR explains why none were added.
+- [ ] Affected documentation is updated (`docs/`, platform rules, README, CONTRIBUTING, ...).
+- [ ] User-visible changes update both `CHANGELOG.md` and `CHANGELOG.zh-CN.md` and `task changelog` passes; otherwise the PR explains why no entry is needed.
+- [ ] When UI strings or settings are involved, both `zh-CN.json` and `en-US.json` are updated and new settings fields are wired end to end: model, default, validation, UI control, category and tests (delete if not applicable).
+- [ ] The affected paths were exercised manually on real hardware for the affected platform(s), and untested paths are called out.
 - [ ] No clipboard contents, secrets, build artifacts, logs or local data appear in the diff.
+- [ ] New dependencies were evaluated for license, supported platforms, CGO and size, and justified in the PR (delete if none).
 
 ## License and third-party assets
 
-Contributions are accepted under the [Apache License 2.0](./LICENSE). New dependencies must be license-compatible, support Apple Silicon and Intel without CGO, and be pinned to an exact version. Evaluate maintenance activity, security record and bundled size before adding one, and record the reason in the pull request.
+Contributions are accepted under the [Apache License 2.0](./LICENSE). New dependencies must be license-compatible, support the supported targets (macOS Apple Silicon/Intel, Windows x64/ARM64 and Linux x64/ARM64) without requiring CGO, and be pinned to an exact version. Evaluate maintenance activity, security record and bundled size before adding one, and record the reason in the pull request.
 
 Display icons may come from `nsgo-icons-kubai`; functional clipboard icons come from `nsgo-iconify`. CC-BY icon sets require updating `NOTICE`, and any new attribution must be packaged into `THIRD_PARTY_NOTICES.txt` in the built app.

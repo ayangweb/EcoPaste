@@ -29,6 +29,14 @@ func capturePolicyFor(cfg settings.Clipboard) capturePolicy {
 	}
 }
 
+// FileReference is one captured file path with the metadata read while
+// classifying the snapshot, so icon caching does not need to stat it again.
+type FileReference struct {
+	Path   string
+	IsDir  bool
+	Exists bool
+}
+
 // Service turns pasteboard snapshots into history rows.
 type Service struct {
 	DB             *database.DB
@@ -37,7 +45,7 @@ type Service struct {
 	SourceApps     *sourceapp.Policy
 	Guard          *Guard
 	Writer         Writer
-	CacheFileIcons func(context.Context, []string)
+	CacheFileIcons func(context.Context, []FileReference)
 
 	policy capturePolicy
 }
@@ -60,17 +68,21 @@ func (s *Service) Capture(ctx context.Context, payload Payload, source SourceApp
 	return id, changed, err
 }
 
-// CaptureDetailed also reports whether the snapshot reused an existing row.
+// CaptureDetailed also reports whether every row written for the snapshot
+// reused existing history entries. When several formats are kept, id is the
+// most specific row's ID.
 func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source SourceApp) (id string, changed, deduplicated bool, err error) {
-	cfg := settings.Default().Clipboard
+	var cfg settings.Clipboard
 	if s.Settings != nil {
 		cfg = s.Settings()
+	} else {
+		cfg = settings.Default().Clipboard
 	}
-	item, err := s.buildItem(payload, source, cfg)
+	items, files, err := s.buildItems(payload, source, cfg)
 	if err != nil {
 		return "", false, false, err
 	}
-	if item == nil {
+	if len(items) == 0 {
 		return "", false, false, nil
 	}
 	if source.ID != "" {
@@ -78,67 +90,163 @@ func (s *Service) CaptureDetailed(ctx context.Context, payload Payload, source S
 			return "", false, false, err
 		}
 	}
-	id, deduplicated, err = s.DB.Upsert(ctx, item)
-	if err != nil {
-		return "", false, false, err
+	ids := make([]string, len(items))
+	deduplicated = true
+	// Write the least specific item first so the most specific one carries
+	// the newest timestamp and leads the history list.
+	for index := len(items) - 1; index >= 0; index-- {
+		itemID, repeated, err := s.DB.Upsert(ctx, items[index])
+		if err != nil {
+			return "", false, false, err
+		}
+		ids[index] = itemID
+		deduplicated = deduplicated && repeated
 	}
-	if item.Kind == database.KindFiles && s.CacheFileIcons != nil {
-		s.CacheFileIcons(ctx, DecodeFiles(item.Content))
+	if len(files) > 0 && s.CacheFileIcons != nil {
+		s.CacheFileIcons(ctx, files)
 	}
-	return id, true, deduplicated, nil
+	return ids[0], true, deduplicated, nil
 }
 
 // buildItem keeps the most specific representation a snapshot carries. The
 // precedence is fixed: files, image, HTML, RTF, then plain text. A source rule
 // that copies as plain text drops the rich-text steps.
 func (s *Service) buildItem(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, error) {
+	item, _, err := s.buildItemWithFiles(payload, source, cfg)
+	return item, err
+}
+
+func (s *Service) buildItemWithFiles(payload Payload, source SourceApp, cfg settings.Clipboard) (*database.Item, []FileReference, error) {
+	items, files, err := s.buildItems(payload, source, cfg)
+	if err != nil || len(items) == 0 {
+		return nil, files, err
+	}
+	return items[0], files, nil
+}
+
+// buildItems applies the source rules, secret policy and size limits once to
+// the whole snapshot, then returns either the single most specific
+// representation or every representation when KeepAllFormats is enabled.
+func (s *Service) buildItems(payload Payload, source SourceApp, cfg settings.Clipboard) ([]*database.Item, []FileReference, error) {
 	mode := s.SourceApps.ModeFor(source.ID)
 	if mode.Has(sourceapp.ModeBlockCapture) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	collectSecrets := cfg.Sensitive.CollectsSecrets() && !mode.Has(sourceapp.ModeSkipSensitive)
 	plain := payload.Text
 	// Block the whole snapshot before writing images or choosing a representation.
 	if !collectSecrets && ContainsSecret(plain) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	policy := s.capturePolicy(cfg)
-	if item := filesItem(payload); item != nil {
-		return s.withSource(item, source), nil
+	if !cfg.Capture.KeepAllFormats {
+		item, files, err := s.buildRepresentation(payload, source, mode, plain, collectSecrets, policy)
+		if err != nil || item == nil {
+			return nil, files, err
+		}
+		return []*database.Item{item}, files, nil
+	}
+	return s.buildAllRepresentations(payload, source, mode, plain, collectSecrets, policy)
+}
+
+func (s *Service) buildRepresentation(payload Payload, source SourceApp, mode sourceapp.Mode, plain string, collectSecrets bool, policy capturePolicy) (*database.Item, []FileReference, error) {
+	if len(payload.Files) > 0 {
+		files := inspectFiles(payload.Files)
+		return s.withSource(filesItem(payload.Files, files), source), files, nil
 	}
 	item, err := s.imageItem(payload, policy.maxImageBytes)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if item != nil {
-		return s.withSource(item, source), nil
+		return s.withSource(item, source), nil, nil
 	}
 	// Applications that copy as plain text still record attachments above;
 	// formatted text falls through to the plain representation.
 	if plain != "" && !mode.Has(sourceapp.ModeCopyPlain) {
 		if strings.TrimSpace(payload.HTML) != "" {
-			return s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets), nil
+			return s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets), nil, nil
 		}
 		if strings.TrimSpace(payload.RTF) != "" {
-			return s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets), nil
+			return s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets), nil, nil
 		}
 	}
 	if plain == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
-	return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil
+	return s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets), nil, nil
 }
 
-func filesItem(payload Payload) *database.Item {
-	if len(payload.Files) == 0 {
-		return nil
+// buildAllRepresentations records each available representation independently:
+// files, image, HTML, RTF and plain text. A format over its size limit is
+// skipped without discarding the others.
+func (s *Service) buildAllRepresentations(payload Payload, source SourceApp, mode sourceapp.Mode, plain string, collectSecrets bool, policy capturePolicy) ([]*database.Item, []FileReference, error) {
+	var items []*database.Item
+	var files []FileReference
+	var imageErr error
+	if len(payload.Files) > 0 {
+		files = inspectFiles(payload.Files)
+		items = appendUniqueItem(items, s.withSource(filesItem(payload.Files, files), source))
 	}
-	content := strings.Join(payload.Files, "\n")
+	if len(payload.PNG) > 0 {
+		image, err := s.imageItem(payload, policy.maxImageBytes)
+		if err != nil {
+			// Keep the other usable formats; only surface the image failure
+			// when it leaves the snapshot with nothing to record.
+			imageErr = err
+		} else if image != nil {
+			items = appendUniqueItem(items, s.withSource(image, source))
+		}
+	}
+	if plain != "" && !mode.Has(sourceapp.ModeCopyPlain) {
+		if strings.TrimSpace(payload.HTML) != "" {
+			items = appendUniqueItem(items, s.textItem(payload.HTML, plain, database.SubHTML, policy.maxTextBytes, source, collectSecrets))
+		}
+		if strings.TrimSpace(payload.RTF) != "" {
+			items = appendUniqueItem(items, s.textItem(payload.RTF, plain, database.SubRTF, policy.maxTextBytes, source, collectSecrets))
+		}
+	}
+	if plain != "" {
+		items = appendUniqueItem(items, s.textItem(plain, plain, "", policy.maxTextBytes, source, collectSecrets))
+	}
+	if len(items) == 0 && imageErr != nil {
+		return nil, files, imageErr
+	}
+	return items, files, nil
+}
+
+func appendUniqueItem(items []*database.Item, item *database.Item) []*database.Item {
+	if item == nil {
+		return items
+	}
+	for _, existing := range items {
+		if existing.Kind == item.Kind && existing.ContentHash == item.ContentHash {
+			return items
+		}
+	}
+	return append(items, item)
+}
+
+func inspectFiles(paths []string) []FileReference {
+	files := make([]FileReference, len(paths))
+	for index, path := range paths {
+		info, err := os.Stat(path)
+		files[index] = FileReference{
+			Path:   path,
+			IsDir:  err == nil && info.IsDir(),
+			Exists: err == nil,
+		}
+	}
+	return files
+}
+
+func filesItem(paths []string, files []FileReference) *database.Item {
+	content := strings.Join(paths, "\n")
 	return &database.Item{
 		Kind:        database.KindFiles,
 		Content:     content,
 		ContentHash: database.Hash(database.KindFiles, content),
-		FileTypes:   fileTypes(payload.Files),
+		FileTypes:   fileTypes(files),
 	}
 }
 
@@ -205,10 +313,11 @@ func summarize(plain string) *string {
 		trimmed = plain
 	}
 	characters := 0
-	for offset := range trimmed {
+	invalid := false
+	for offset, character := range trimmed {
 		if characters == SummaryMaxChars {
 			prefix := trimmed[:offset]
-			if utf8.ValidString(prefix) {
+			if !invalid || utf8.ValidString(prefix) {
 				trimmed = strings.Clone(prefix)
 			} else {
 				// Keep one replacement rune per malformed byte when truncating.
@@ -216,26 +325,31 @@ func summarize(plain string) *string {
 			}
 			break
 		}
+		if character == utf8.RuneError {
+			invalid = true
+		}
 		characters++
 	}
 	return &trimmed
 }
 
-func fileTypes(paths []string) *string {
-	types := make([]string, 0, len(paths))
-	for _, path := range paths {
-		info, err := os.Stat(path)
-		switch {
-		case err == nil && info.IsDir():
-			types = append(types, "d")
-		default:
-			types = append(types, "f")
-		}
-	}
-	if len(types) == 0 {
+func fileTypes(files []FileReference) *string {
+	if len(files) == 0 {
 		return nil
 	}
-	value := strings.Join(types, ",")
+	var types strings.Builder
+	types.Grow(len(files)*2 - 1)
+	for index, file := range files {
+		if index > 0 {
+			types.WriteByte(',')
+		}
+		if file.IsDir {
+			types.WriteByte('d')
+		} else {
+			types.WriteByte('f')
+		}
+	}
+	value := types.String()
 	return &value
 }
 

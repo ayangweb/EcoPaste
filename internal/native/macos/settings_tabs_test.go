@@ -2,10 +2,15 @@
 
 package macos
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
+)
 
 func TestSettingsTabsHaveMetadata(t *testing.T) {
-	want := []string{"general", "appearance", "clipboard", "interaction", "data", "plugins", "about"}
+	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "plugins", "about"}
 	if len(settingsTabs) != len(want) {
 		t.Fatalf("settings tabs = %d; want %d", len(settingsTabs), len(want))
 	}
@@ -21,7 +26,7 @@ func TestSettingsTabsHaveMetadata(t *testing.T) {
 }
 
 func TestSettingsPagesMatchNavigation(t *testing.T) {
-	want := []string{"general", "appearance", "clipboard", "interaction", "data", "plugins", "about"}
+	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "plugins", "about"}
 	onMain(func() {
 		view := newSettings(settingsEmitterFunc(func(string, any) {}))
 		defer view.Close()
@@ -40,10 +45,9 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 	want := map[string]string{
 		"general.autoStart":           "general",
 		"general.trayIcon":            "general",
-		"shortcuts.openClipboard":     "general",
-		"shortcuts.openPreference":    "general",
 		"capture.maxTextMb":           "clipboard",
 		"capture.maxImageMb":          "clipboard",
+		"capture.keepAllFormats":      "clipboard",
 		"appearance.theme":            "appearance",
 		"appearance.language":         "appearance",
 		"display.density":             "appearance",
@@ -60,10 +64,15 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"content.autoFavorite":        "interaction",
 		"content.showOriginalPreview": "interaction",
 		"content.copyThenHideWindow":  "interaction",
+		"content.updateOnReuse":       "interaction",
 		"sounds.copy.enabled":         "interaction",
 		"sounds.copy.effect":          "interaction",
 		"sounds.paste.enabled":        "interaction",
 		"sounds.paste.effect":         "interaction",
+	}
+	for _, definition := range shortcut.Definitions() {
+		want[settings.ShortcutPath(definition.Scope, definition.Action, false)] = "shortcuts"
+		want[settings.ShortcutPath(definition.Scope, definition.Action, true)] = "shortcuts"
 	}
 
 	onMain(func() {

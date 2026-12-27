@@ -49,6 +49,12 @@ func TestPanelOptionsReadSettings(t *testing.T) {
 			},
 			"display": map[string]any{"density": string(settings.DensityCompact)},
 		},
+		"shortcuts": map[string]any{
+			"window": map[string]any{
+				"paste":  map[string]any{"enabled": true, "keys": "Alt+J"},
+				"delete": map[string]any{"enabled": false, "keys": "Backspace"},
+			},
+		},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +67,12 @@ func TestPanelOptionsReadSettings(t *testing.T) {
 		TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, ShowOriginal: false,
 	}) {
 		t.Errorf("panel display options = %+v", options.Display)
+	}
+	if !options.Shortcuts.PasteEnabled || options.Shortcuts.Paste != "Alt+J" {
+		t.Errorf("panel paste shortcut = enabled %v keys %q", options.Shortcuts.PasteEnabled, options.Shortcuts.Paste)
+	}
+	if options.Shortcuts.DeleteEnabled || options.Shortcuts.Delete != "Backspace" {
+		t.Errorf("panel delete shortcut = enabled %v keys %q", options.Shortcuts.DeleteEnabled, options.Shortcuts.Delete)
 	}
 }
 

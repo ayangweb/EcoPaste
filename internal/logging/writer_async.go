@@ -29,8 +29,8 @@ func newAsyncWriter(capacity int, output *redactingWriter) *asyncWriter {
 
 func (w *asyncWriter) Write(data []byte) (int, error) {
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	if w.closed {
+		w.mu.Unlock()
 		return len(data), nil
 	}
 	// Producers hold mu; the worker can only free buffered queue slots.
@@ -45,12 +45,16 @@ func (w *asyncWriter) Write(data []byte) (int, error) {
 				default:
 				}
 			}
+			w.mu.Unlock()
 			return len(data), nil
 		default:
 		}
 	}
 	w.dropped++
-	if bytes.Contains(data, []byte(`"level":"ERROR"`)) || bytes.Contains(data, []byte(`"level":"WARN"`)) {
+	urgent := bytes.Contains(data, []byte(`"level":"ERROR"`)) || bytes.Contains(data, []byte(`"level":"WARN"`))
+	w.mu.Unlock()
+	if urgent {
+		// Write outside the producer lock so slow disks do not stall other loggers.
 		_, _ = w.output.Write(data)
 	}
 	return len(data), nil

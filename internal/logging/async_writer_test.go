@@ -138,6 +138,68 @@ func (o *blockingLogOutput) Write(data []byte) (int, error) {
 	return o.buffer.Write(data)
 }
 
+type gatedLogOutput struct {
+	mu      sync.Mutex
+	buffer  bytes.Buffer
+	calls   chan struct{}
+	release chan struct{}
+}
+
+func (o *gatedLogOutput) Write(data []byte) (int, error) {
+	select {
+	case o.calls <- struct{}{}:
+	default:
+	}
+	<-o.release
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.buffer.Write(data)
+}
+
+func TestAsyncWriterUrgentFallbackDoesNotHoldProducerLock(t *testing.T) {
+	output := &gatedLogOutput{calls: make(chan struct{}, 8), release: make(chan struct{})}
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(output.release) }) }
+	writer := newAsyncWriter(1, &redactingWriter{dst: output})
+	t.Cleanup(func() {
+		release()
+		_ = writer.close()
+	})
+	writer.Write([]byte(`{"level":"INFO","msg":"first"}`))
+	select {
+	case <-output.calls:
+	case <-time.After(time.Second):
+		t.Fatal("worker did not reach output")
+	}
+	writer.Write([]byte(`{"level":"INFO","msg":"second"}`))
+	urgentDone := make(chan struct{})
+	go func() {
+		writer.Write([]byte(`{"level":"WARN","msg":"urgent"}`))
+		close(urgentDone)
+	}()
+	select {
+	case <-output.calls:
+	case <-time.After(time.Second):
+		t.Fatal("urgent record did not reach output")
+	}
+	producerDone := make(chan struct{})
+	go func() {
+		writer.Write([]byte(`{"level":"INFO","msg":"dropped"}`))
+		close(producerDone)
+	}()
+	select {
+	case <-producerDone:
+	case <-time.After(time.Second):
+		t.Fatal("producer blocked behind synchronous fallback write")
+	}
+	release()
+	select {
+	case <-urgentDone:
+	case <-time.After(time.Second):
+		t.Fatal("urgent record did not finish")
+	}
+}
+
 func TestAsyncWriterCloseDrainsAndReportsDrops(t *testing.T) {
 	output := &blockingLogOutput{started: make(chan struct{}), release: make(chan struct{})}
 	var releaseOnce sync.Once

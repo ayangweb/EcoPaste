@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -345,7 +346,7 @@ func (env *testEnv) install(root, dirName string, manifest, behavior map[string]
 		"name":       "Test Plugin",
 		"version":    "1.0.0",
 		"apiVersion": "1",
-		"entry":      "plugin-bin",
+		"entry":      testPluginEntry(),
 	}
 	for key, value := range manifest {
 		if value == nil {
@@ -379,7 +380,7 @@ func (env *testEnv) install(root, dirName string, manifest, behavior map[string]
 	if err != nil {
 		env.t.Fatal(err)
 	}
-	binary := filepath.Join(dir, "plugin-bin")
+	binary := filepath.Join(dir, testPluginEntry())
 	if err := os.Symlink(exe, binary); err != nil {
 		copyExecutable(env.t, exe, binary)
 	}
@@ -391,7 +392,7 @@ func (env *testEnv) install(root, dirName string, manifest, behavior map[string]
 func (env *testEnv) writeManifest(dir, id string, manifest map[string]any) {
 	env.t.Helper()
 	full := simpleManifest(map[string]any{
-		"id": id, "name": "Test Plugin", "version": "1.0.0", "apiVersion": "1", "entry": "plugin-bin",
+		"id": id, "name": "Test Plugin", "version": "1.0.0", "apiVersion": "1", "entry": testPluginEntry(),
 		"commands": testCommands(), "permissions": []string{},
 	})
 	for key, value := range manifest {
@@ -408,6 +409,13 @@ func (env *testEnv) writeManifest(dir, id string, manifest map[string]any) {
 	if err := os.WriteFile(filepath.Join(dir, ManifestFileName), data, 0o644); err != nil {
 		env.t.Fatal(err)
 	}
+}
+
+func testPluginEntry() string {
+	if runtime.GOOS == "windows" {
+		return "plugin-bin.exe"
+	}
+	return "plugin-bin"
 }
 
 func copyExecutable(t *testing.T, source, target string) {

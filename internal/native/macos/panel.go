@@ -27,6 +27,7 @@ type panelEmitter interface {
 type Panel struct {
 	cx                 panelEmitter
 	behavior           presentation.PanelBehavior
+	shortcuts          presentation.PanelShortcuts
 	view               objc.ID
 	search             objc.ID
 	pin                objc.ID
@@ -76,9 +77,6 @@ type Panel struct {
 	hoverMonitor       objc.ID
 	viewTracking       objc.ID
 	monitor            objc.ID
-	flagsMonitor       objc.ID
-	commandHeld        bool
-	keyHints           []*keyHintRef
 	previewTitle       objc.ID
 	previewMeta        objc.ID
 	previewText        objc.ID
@@ -142,6 +140,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p := &Panel{
 		cx:          cx,
 		view:        objc.ID(panelViewClass).Send(sel("new")),
+		shortcuts:   presentation.DefaultPanelShortcuts(),
 		display:     presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 32, FileMaxCount: 3},
 		originalRow: -1,
 		hoverRow:    -1,
@@ -179,10 +178,6 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.settingsButton = newToolbarButton(clipboardIconSettings, "settingsPressed:", i18n.SettingsWindowTitle, true)
 	p.clearButton = newToolbarButton(clipboardIconTrash, "clearPressed:", i18n.PanelClearHistory, true)
 	p.shortcutButton = newToolbarButton(clipboardIconKeyboard, "shortcutHelpPressed:", i18n.PanelShortcutsAction, true)
-
-	p.addKeyHint(p.pin, keyHintPinKey)
-	p.addKeyHint(p.settingsButton, keyHintSettingsKey)
-	p.addKeyHint(p.shortcutButton, keyHintShortcutKey)
 
 	p.empty = objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(i18n.T(i18n.PanelEmpty)))
 	p.empty.Send(sel("setFont:"), systemFont(13))
@@ -250,7 +245,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 		if p.handleSearchKey(key, flags, repeat) {
 			return 0
 		}
-		if p.handleCommandKey(key, flags) {
+		if p.handleWindowKey(key, flags, repeat) {
 			return 0
 		}
 		return event
@@ -270,18 +265,6 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.hoverMonitor = objc.ID(class("NSEvent")).Send(sel("addLocalMonitorForEventsMatchingMask:handler:"),
 		uint64(1<<5), objc.ID(hoverBlock))
 	hoverBlock.Release()
-
-	// Holding Command reveals the panel's shortcut hints. The flag change is
-	// observed before AppKit routes it so the hints appear the moment the key
-	// goes down and vanish the moment it is released.
-	flagsBlock := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
-		flags := uint64(send[uint](event, sel("modifierFlags")))
-		p.setCommandHeld(flags&commandModifier != 0)
-		return event
-	})
-	p.flagsMonitor = objc.ID(class("NSEvent")).Send(sel("addLocalMonitorForEventsMatchingMask:handler:"),
-		uint64(eventMaskFlagsChanged), objc.ID(flagsBlock))
-	flagsBlock.Release()
 
 	p.notices = newNoticeHostWithIcons(p.view, panelFooterHeight+noticeGap, true)
 	return p
@@ -343,7 +326,6 @@ func (p *Panel) Close() {
 	center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
 	center.Send(sel("removeObserver:"), p.observer)
 	cancelPendingClick(p.table)
-	p.clearKeyHints()
 	if p.viewTracking != 0 {
 		p.view.Send(sel("removeTrackingArea:"), p.viewTracking)
 		p.viewTracking = 0
@@ -355,10 +337,6 @@ func (p *Panel) Close() {
 	if p.hoverMonitor != 0 {
 		objc.ID(class("NSEvent")).Send(sel("removeMonitor:"), p.hoverMonitor)
 		p.hoverMonitor = 0
-	}
-	if p.flagsMonitor != 0 {
-		objc.ID(class("NSEvent")).Send(sel("removeMonitor:"), p.flagsMonitor)
-		p.flagsMonitor = 0
 	}
 	delete(panelsByObserver, p.observer)
 	delete(panelsBySearch, p.search)

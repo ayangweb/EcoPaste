@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -122,7 +123,7 @@ func TestInstallerInstallAndReinstallLocalPackage(t *testing.T) {
 	}
 	entry := filepath.Join(root, "demo", "bin", "darwin", "arm64", "demo")
 	info, err := os.Stat(entry)
-	if err != nil || info.Mode().Perm()&0o111 == 0 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0) {
 		t.Fatalf("installed entry = %v, %v", info, err)
 	}
 	data, _ := os.ReadFile(entry)

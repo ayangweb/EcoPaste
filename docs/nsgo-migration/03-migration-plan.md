@@ -1,6 +1,6 @@
 # 03 · 渐进式迁移计划
 
-> 2026-12-18 注：本文是迁移计划的历史记录；第 8 节的 Sparkle/更新窗口安排已被 NSGo v0.7.0 内置更新器取代，现状见 [07](./07-nsgo-upgrade-log.md)、[25](./25-updater-signing-migration.md)。
+> 2026-12-18 注：本文是迁移计划的历史记录；第 8 节的 Sparkle/更新窗口安排已被 NSGo v0.7.0 内置更新器取代，现状见 [07](./07-nsgo-upgrade-log.md)、[25](./25-updater-signing-migration.md)。跨平台实施进展见 [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md)，下文“仅 macOS”范围仅代表当时计划。
 
 > 目标：以 Go + NSGo + AppKit 实现 EcoPaste 2.0.0。旧工程仅供参考；2.0.0 是兼容性基线。
 > 当前范围：macOS。Windows/Linux 不进入新架构的实现与验收。
