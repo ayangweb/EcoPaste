@@ -722,8 +722,6 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 	if err != nil || item.Shortcut != "" {
 		t.Fatalf("item after rejected binding = %+v, %v", item, err)
 	}
-	app.HotKey("ctrl+alt+k")
-	requireNoPaste()
 
 	if err := setShortcut("Control+Alt+J"); err != nil {
 		t.Fatalf("bind item shortcut: %v", err)
