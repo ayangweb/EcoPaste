@@ -378,6 +378,9 @@ type fakeSettings struct {
 	restoreCalls   int
 	restoreErr     error
 	restoreFn      func()
+
+	pluginChanges chan struct{}
+	pluginResults map[string]string
 }
 
 type backupExportCall struct {
@@ -394,6 +397,14 @@ type backupImportCall struct {
 func (f *fakeSettings) Load() presentation.SettingsValues {
 	f.loadCalls.Add(1)
 	return f.values
+}
+
+func (f *fakeSettings) PluginChanges() <-chan struct{} {
+	return f.pluginChanges
+}
+
+func (f *fakeSettings) PluginCommandResult(path string) string {
+	return f.pluginResults[path]
 }
 
 func (f *fakeSettings) Apply(path string, value any) error {

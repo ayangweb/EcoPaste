@@ -45,6 +45,8 @@ type settingsState struct {
 	dataDirBusy *core.Signal[bool]
 	adminBusy   *core.Signal[bool]
 
+	plugins *pluginPageState
+
 	applyQueue      []settingsApplyRequest
 	applyRunning    bool
 	adminRestarting bool
@@ -93,6 +95,7 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 		shortcutTarget:      core.NewSignal(cx, ""),
 		shortcutPreview:     core.NewSignal(cx, ""),
 		shortcutRefs:        map[string]*core.Ref{},
+		plugins:             newPluginPageState(cx),
 	}
 	initial := presentation.SettingsValues{}
 	if state.model != nil {
@@ -118,6 +121,24 @@ func newSettingsState(cx *core.Scope, model Model) *settingsState {
 				}
 			}
 		}()
+	}
+	if watcher, ok := state.model.(interface{ PluginChanges() <-chan struct{} }); ok && post != nil {
+		if changes := watcher.PluginChanges(); changes != nil {
+			ctx := cx.Context()
+			go func() {
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case _, open := <-changes:
+						if !open {
+							return
+						}
+						post(func() { state.refresh() })
+					}
+				}
+			}()
+		}
 	}
 	return state
 }
@@ -204,9 +225,11 @@ func (s *settingsState) runApplyNext() {
 	go func() {
 		err := s.model.Apply(request.path, request.value)
 		s.post(func() {
+			_, _, pluginCommand := presentation.ParsePluginCommandPath(request.path)
+			_, _, pluginAction := presentation.ParsePluginActionPath(request.path)
 			if err != nil {
 				slog.Error("apply desktop setting", "module", "desktopui.settings", "setting", request.path, "error", err)
-				s.notices.notify(settingsApplyNoticeID, noticeFailure, i18n.T(i18n.NoticeSettingsFailed), err.Error())
+				s.notices.notify(settingsApplyNoticeID, noticeFailure, i18n.T(pluginSettingsPrimaryKey(request.path)), err.Error())
 				request.rollback()
 				if request.path == "general.runAsAdmin" {
 					s.adminRestarting = false
@@ -214,6 +237,13 @@ func (s *settingsState) runApplyNext() {
 				}
 			} else {
 				s.notices.dismiss(settingsApplyNoticeID)
+				if pluginCommand || pluginAction {
+					result := ""
+					if provider, ok := s.model.(interface{ PluginCommandResult(string) string }); ok {
+						result = provider.PluginCommandResult(request.path)
+					}
+					s.notices.notify(settingsApplyNoticeID, noticeSuccess, i18n.T(i18n.NoticePluginCommandDone), result)
+				}
 				switch request.path {
 				case "general.autoStart":
 					s.replaceValues(s.model.Load())
@@ -222,6 +252,11 @@ func (s *settingsState) runApplyNext() {
 						s.adminBusy.Set(false)
 						s.replaceValues(s.model.Load())
 					}
+				}
+				if pluginAction {
+					s.refresh()
+				} else if _, enabled := presentation.ParsePluginEnabledPath(request.path); enabled {
+					s.refresh()
 				}
 			}
 			s.finishApply()
@@ -272,6 +307,11 @@ func (s *settingsState) replaceValues(values presentation.SettingsValues) {
 		}
 	}
 	s.values.Set(values)
+	if id := s.plugins.detailID.Get(); id != "" {
+		if _, ok := pluginInList(values.Plugins, id); !ok {
+			s.plugins.closeDetail()
+		}
+	}
 }
 
 func (s *settingsState) restoreSourceAppMode(appID string, fallback sourceapp.Mode) {
@@ -369,6 +409,33 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 	}
 	if event, command, ok := presentation.SoundCommand(path); ok {
 		return applySoundSettingValue(v, event, command, value)
+	}
+	if id, ok := presentation.ParsePluginEnabledPath(path); ok {
+		plugins := append([]presentation.SettingsPlugin(nil), v.Plugins...)
+		for index := range plugins {
+			if plugins[index].ID == id {
+				plugins[index].Enabled = value == true
+			}
+		}
+		v.Plugins = plugins
+		return v
+	}
+	if id, key, ok := presentation.ParsePluginConfigPath(path); ok {
+		plugins := append([]presentation.SettingsPlugin(nil), v.Plugins...)
+		for index := range plugins {
+			if plugins[index].ID != id {
+				continue
+			}
+			config := append([]presentation.SettingsPluginField(nil), plugins[index].Config...)
+			for field := range config {
+				if config[field].Key == key {
+					config[field].Value = value
+				}
+			}
+			plugins[index].Config = config
+		}
+		v.Plugins = plugins
+		return v
 	}
 	return v
 }
@@ -531,6 +598,8 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 				children = append(children, shortcutSettings(cx, state, values, output, dark, disabled)...)
 			case "data":
 				children = append(children, dataSettings(cx, state, values, output, disabled, apply)...)
+			case "plugins":
+				children = append(children, pluginsSettings(cx, state, output, dark, disabled)...)
 			case "about":
 				children = append(children, aboutSettings(cx, state, model, output, dark, disabled))
 			}
@@ -560,7 +629,7 @@ func SettingsWindow(model Model) func(*core.Scope) core.Node {
 					if id != "about" {
 						state.notices.dismiss(settingsAboutNoticeID)
 					}
-					if id == "clipboard" {
+					if id == "clipboard" || id == "plugins" {
 						state.refresh()
 					}
 				}),

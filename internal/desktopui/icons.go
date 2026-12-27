@@ -26,6 +26,7 @@ func settingsTabs() []settingsTab {
 		{id: "interaction", icon: kubai.Mouse, title: i18n.SettingsTabInteraction},
 		{id: "shortcuts", icon: kubai.Keyboard, title: i18n.SettingsTabShortcuts},
 		{id: "data", icon: kubai.Database, title: i18n.SettingsTabData},
+		{id: "plugins", icon: kubai.Puzzle, title: i18n.SettingsTabPlugins},
 		{id: "about", icon: kubai.Info, title: i18n.SettingsTabAbout},
 	}
 }
