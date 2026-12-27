@@ -10,6 +10,8 @@
 
 * Fix Windows global shortcuts such as a standalone F1–F12 key or a custom key combination not hiding the clipboard panel when pressed again while the panel is open
 
+* Fix mouse wheel scrolling not working when hovering over the inactive clipboard panel on Windows with the "Scroll inactive windows when I hover over them" option disabled or while focus remains in the foreground app
+
 ## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
 
 ### ✨ Features

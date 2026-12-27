@@ -327,10 +327,16 @@ func mouseHookProc(nCode, wParam, lParam uintptr) uintptr {
 	if mouse == nil {
 		return nextHook(nCode, wParam, lParam)
 	}
-	if wParam != wmLButtonDown && wParam != wmRButtonDown && wParam != wmMButtonDown {
+	if wParam != wmLButtonDown && wParam != wmRButtonDown && wParam != wmMButtonDown && wParam != wmMouseWheel {
 		return nextHook(nCode, wParam, lParam)
 	}
 	if visible, _, _ := isWindowVisiblePanel.Call(p.hwnd); visible == 0 {
+		return nextHook(nCode, wParam, lParam)
+	}
+	if wParam == wmMouseWheel {
+		if p.routeInactiveWheel(mouse) {
+			return 1
+		}
 		return nextHook(nCode, wParam, lParam)
 	}
 	inside := p.pointInsidePanel(mouse.pt.x, mouse.pt.y)
@@ -592,14 +598,7 @@ func (p *PanelFocus) pointInsidePanel(x, y int32) bool {
 			return true
 		}
 	}
-	var argument uintptr
-	if unsafe.Sizeof(uintptr(0)) == 8 {
-		argument = uintptr(uint64(uint32(x))) | uintptr(uint64(uint32(y)))<<32
-	} else {
-		pt := panelFocusPoint{x: x, y: y}
-		argument = uintptr(unsafe.Pointer(&pt))
-	}
-	window, _, _ := windowFromPointPanel.Call(argument)
+	window := windowAtPoint(x, y)
 	if window == 0 {
 		return false
 	}
