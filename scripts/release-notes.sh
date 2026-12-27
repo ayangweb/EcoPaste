@@ -228,7 +228,8 @@ download_table() {
     printf '| macOS 13+ | %s<br>%s |\n' "$mac_badges" "$homebrew_badge"
   fi
   if [[ -n "$windows_badges" ]]; then
-    printf '| Windows 10+ | %s |\n' "$windows_badges"
+    local scoop_badge="[![Scoop](https://img.shields.io/badge/Scoop-Install-26B0D7)](https://github.com/ayangweb/Scoop-EcoPaste)"
+    printf '| Windows 10+ | %s<br>%s |\n' "$windows_badges" "$scoop_badge"
   fi
   if [[ -n "$linux_badges" ]]; then
     printf '| Linux<br>Ubuntu 24.04+<br>GTK 4.14+ | %s |\n' "$linux_badges"
