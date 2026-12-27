@@ -253,7 +253,12 @@ func newPlatformRunner() (*runner, error) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
 		desktopShell.bindWinV(windows.SetWinV)
-		config.onShortcuts = desktopShell.applyShortcuts
+		config.onShortcuts = func(bindings settings.Shortcuts, changed string) error {
+			err := desktopShell.applyShortcuts(bindings, changed)
+			focusHost.setGlobalShortcuts(desktopShell.shortcuts)
+			return err
+		}
+		focusHost.setGlobalShortcuts(desktopShell.shortcuts)
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
 		desktopShell.applyApplicationMenu(string(i18n.Current()))
 		desktopShell.applyDockMenu(string(i18n.Current()))

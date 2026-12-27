@@ -189,6 +189,19 @@ func (p *PanelFocus) updateModifiers(vk uint32, down bool) bool {
 	return true
 }
 
+func (p *PanelFocus) passesThroughHotKey(vk uint32) bool {
+	hotkeys := p.passThrough.Load()
+	if hotkeys == nil {
+		return false
+	}
+	for _, hotkey := range *hotkeys {
+		if hotkey.VirtualKey == vk && hotkey.Modifiers == p.mods {
+			return true
+		}
+	}
+	return false
+}
+
 // hookPointer passes the OS-owned hook payload pointer through without a
 // direct uintptr-to-unsafe.Pointer conversion, which go vet flags as unsafe.
 func hookPointer(p uintptr) unsafe.Pointer {
@@ -248,6 +261,11 @@ func keyboardHookProc(nCode, wParam, lParam uintptr) uintptr {
 		return nextHook(nCode, wParam, lParam)
 	}
 	if visible, _, _ := isWindowVisiblePanel.Call(p.hwnd); visible == 0 {
+		return nextHook(nCode, wParam, lParam)
+	}
+	if p.passesThroughHotKey(keyboard.vkCode) {
+		// RegisterHotKey cannot see a key after this hook returns 1; let active
+		// global shortcuts reach the system so they can toggle the panel.
 		return nextHook(nCode, wParam, lParam)
 	}
 	ctrlDown := p.mods&panelModCtrl != 0
