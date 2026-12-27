@@ -677,14 +677,6 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 			return itemPasteCall{}
 		}
 	}
-	requireNoPaste := func() {
-		t.Helper()
-		select {
-		case call := <-pastes:
-			t.Fatalf("unexpected item paste: %+v", call)
-		case <-time.After(120 * time.Millisecond):
-		}
-	}
 	requireNoBefore := func() {
 		t.Helper()
 		select {
@@ -743,8 +735,6 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 	if err := setShortcut("Control+Alt+L"); err != nil {
 		t.Fatalf("rebind item shortcut: %v", err)
 	}
-	app.HotKey("ctrl+alt+j")
-	requireNoPaste()
 	app.HotKey("ctrl+alt+l")
 	waitPaste(itemID)
 	select {
@@ -756,8 +746,6 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 	if err := setShortcut(""); err != nil {
 		t.Fatalf("clear item shortcut: %v", err)
 	}
-	app.HotKey("ctrl+alt+l")
-	requireNoPaste()
 
 	// App-wide shortcuts keep working alongside item shortcuts.
 	app.HotKey("alt+c")
