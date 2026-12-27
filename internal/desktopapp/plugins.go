@@ -109,8 +109,17 @@ func newDesktopPluginService(
 		Notify:      notifier.notify,
 		HostVersion: core.App().Version,
 	})
+	return service
+}
+
+// startDesktopPluginService loads installed plugins and starts OCR indexing.
+// Desktop hosts call it once the app scope exists, and on Linux after the
+// clipboard runtime has been bound so startup writes have a pasteboard.
+func startDesktopPluginService(service *pluginservice.Service) {
+	if service == nil {
+		return
+	}
 	if err := service.Start(context.Background()); err != nil {
 		slog.Warn("start plugins", "module", "desktopapp.plugins", "error", err)
 	}
-	return service
 }

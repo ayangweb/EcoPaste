@@ -196,6 +196,7 @@ func newPlatformRunner() (*runner, error) {
 	current.afterPanelHide = focusHost.afterHide
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
 		notifier.setScope(app)
+		startDesktopPluginService(pluginService)
 		sounds := newDesktopSounds(app, store, pathBox.Load().Resources)
 		config.sounds = sounds
 		runtime.setSounds(sounds)

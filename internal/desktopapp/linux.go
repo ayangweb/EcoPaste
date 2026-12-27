@@ -235,6 +235,7 @@ func newPlatformRunner() (*runner, error) {
 			history.runtime = runtime
 			pluginService.SetClipboard(runtime.service)
 		}
+		startDesktopPluginService(pluginService)
 		history.onPaste = func(ctx context.Context) error {
 			if !display.nativeX11() {
 				// Wayland has no desktop-wide key injection; the item is already

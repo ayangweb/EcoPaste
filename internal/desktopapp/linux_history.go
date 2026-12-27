@@ -169,31 +169,13 @@ func (h *linuxHistory) Copy(ctx context.Context, id string, plain bool) error {
 // OCR recognizes text in an image item through the enabled OCR plugin and
 // copies the result to the clipboard as a self-write.
 func (h *linuxHistory) OCR(ctx context.Context, id string) error {
-	entry, err := h.findEntry(ctx, id)
-	if err != nil {
-		return err
+	var recognize func(context.Context, []byte) (string, error)
+	if h.plugins != nil {
+		recognize = h.plugins.RecognizeImageText
 	}
-	if entry.Kind != database.KindImage {
-		return i18n.Error(i18n.ErrorNotImage)
-	}
-	if h.images == nil || h.plugins == nil {
-		return i18n.Error(i18n.ErrorOCRUnavailable)
-	}
-	data, err := h.images.Read(entry.Content)
-	if err != nil {
-		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
-	}
-	text, err := h.plugins.RecognizeImageText(ctx, data)
-	if err != nil {
-		return err
-	}
-	if text == "" {
-		return i18n.Error(i18n.ErrorOCRNoText)
-	}
-	if err := h.CopyText(ctx, text); err != nil {
-		return i18n.Error(i18n.ErrorOCRCopy)
-	}
-	return nil
+	return recognizeHistoryImage(ctx, h.findEntry, h.images, id, recognize, func(text string) error {
+		return h.CopyText(ctx, text)
+	})
 }
 
 // CopyText writes plain text to the pasteboard as a self-write so the watcher
