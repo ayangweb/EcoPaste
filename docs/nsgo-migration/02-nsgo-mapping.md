@@ -222,8 +222,8 @@ NSGo 是一个 **Go 原生 UI 引擎**，不是 Tauri 的前端替代品：
 
 ### 5.4 数据基线
 
-- 新库从 Go 的 `schema.sql` 初始化，用 SQLite `user_version` 标识当前 schema。
-- 不识别旧 migration 元数据，也不转换旧数据库、资源或配置。
+- 新库从 `internal/database/migrations/` 的嵌入式 SQL 迁移链初始化，用 `schema_migrations` 记录版本/校验和，并同步维护 SQLite `user_version`；已发布 2.x 库从 baseline 继续前向迁移（详见 [27-sqlite-migrations.md](./27-sqlite-migrations.md)）。
+- 不识别 1.x 的 SQLx 迁移元数据，也不转换 1.x 之外的旧数据库、资源或配置。
 
 ### 5.5 FTS5
 

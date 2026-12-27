@@ -13,6 +13,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/legacyimport"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/windows"
@@ -26,26 +27,34 @@ import (
 )
 
 type windowsHistory struct {
-	db             *database.DB
-	store          *settings.Store
-	images         *storage.ImageStore
-	appIcons       *storage.AppIconStore
-	fileIcons      *windowsFileIconCache
-	runtime        *windowsClipboardRuntime
-	changed        <-chan struct{}
-	policy         *sourceapp.Policy
-	excluded       func(string) bool
-	pasteMu        sync.Mutex
-	pasteTarget    string
-	drag           dragState
-	imageSizesOnce sync.Once
-	imageSizes     *fileImageSizeCache
-	onPaste        func(context.Context) error
-	onHide         func()
-	openURL        func(string) error
-	openPath       func(string) error
-	revealPath     func(string) error
-	saveFile       func(context.Context, core.SaveOptions) (bool, error)
+	db                *database.DB
+	store             *settings.Store
+	images            *storage.ImageStore
+	appIcons          *storage.AppIconStore
+	fileIcons         *windowsFileIconCache
+	runtime           *windowsClipboardRuntime
+	changed           <-chan struct{}
+	policy            *sourceapp.Policy
+	excluded          func(string) bool
+	pasteMu           sync.Mutex
+	pasteTarget       string
+	drag              dragState
+	imageSizesOnce    sync.Once
+	imageSizes        *fileImageSizeCache
+	onPaste           func(context.Context) error
+	onHide            func()
+	openURL           func(string) error
+	openPath          func(string) error
+	revealPath        func(string) error
+	saveFile          func(context.Context, core.SaveOptions) (bool, error)
+	applyItemShortcut itemshortcut.Registrar
+	suspendShortcuts  func(bool)
+}
+
+func (h *windowsHistory) SetShortcutsSuspended(suspended bool) {
+	if h.suspendShortcuts != nil {
+		h.suspendShortcuts(suspended)
+	}
 }
 
 func newPlatformRunner() (*runner, error) {
@@ -253,10 +262,22 @@ func newPlatformRunner() (*runner, error) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
 		desktopShell.bindWinV(windows.SetWinV)
+		config.itemShortcuts = func(ctx context.Context) ([]database.ItemShortcut, error) {
+			return db.ItemShortcuts(ctx)
+		}
 		config.onShortcuts = func(bindings settings.Shortcuts, changed string) error {
 			err := desktopShell.applyShortcuts(bindings, changed)
 			focusHost.setGlobalShortcuts(desktopShell.shortcuts)
 			return err
+		}
+		history.applyItemShortcut = desktopShell.applyItemShortcut
+		history.suspendShortcuts = desktopShell.setShortcutsSuspended
+		desktopShell.beforeItemPaste = history.rememberPasteTarget
+		desktopShell.setItemSource(func(ctx context.Context) ([]database.ItemShortcut, error) {
+			return db.ItemShortcuts(ctx)
+		}, history.Paste)
+		if runtime != nil {
+			runtime.setOnCleanup(func() { app.Post(desktopShell.reloadHotKeys) })
 		}
 		focusHost.setGlobalShortcuts(desktopShell.shortcuts)
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
@@ -275,6 +296,7 @@ func newPlatformRunner() (*runner, error) {
 				config.onTrayIcon(next.General.TrayIcon)
 			},
 			applyShortcuts: config.restoreShortcuts,
+			reloadHotKeys:  config.restoreShortcuts,
 		}
 		config.backup = backup
 		config.changeDataDir = backup.ChangeDataDir
@@ -289,7 +311,11 @@ func newPlatformRunner() (*runner, error) {
 			})
 		}
 		history.onPaste = func(ctx context.Context) error {
+			panelVisible := current.model.PanelVisible != nil && current.model.PanelVisible.Get()
 			return pasteIntoForeground(ctx, app, func() func(bool) {
+				if isItemShortcutPaste(ctx) && !panelVisible {
+					return nil
+				}
 				return preparePanelPaste(
 					current.model.Pinned.Get(),
 					func() {

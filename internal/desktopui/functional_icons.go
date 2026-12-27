@@ -38,6 +38,7 @@ var (
 	iconPencil       functionalIcon = tabler.Pencil
 	iconHelp         functionalIcon = tabler.HelpCircle
 	iconArrowRight   functionalIcon = tabler.ArrowRight
+	iconX            functionalIcon = tabler.X
 	iconChevronDown  functionalIcon = tabler.ChevronDown
 
 	// The group overflow menu is an NSGo control without an AppKit equivalent,

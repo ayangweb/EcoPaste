@@ -8,10 +8,12 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/keystroke"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
@@ -23,10 +25,13 @@ import (
 const dragFileLifetime = time.Hour
 
 type historyModel struct {
-	permissions  *permissionManager
-	runtime      *clipboardRuntime
-	store        *settings.Store
-	openSettings func(string)
+	permissions       *permissionManager
+	runtime           *clipboardRuntime
+	store             *settings.Store
+	openSettings      func(string)
+	applyItemShortcut itemshortcut.Registrar
+	suspendShortcuts  func(bool)
+	panelPinned       atomic.Bool
 }
 
 var (
@@ -237,6 +242,49 @@ func (m *historyModel) pastePlainText() bool {
 	return m.runtime.sourceApps.PastePlain(frontmostApp().BundleID)
 }
 
+// SuspendShortcuts releases global shortcuts while the panel's item shortcut
+// recorder is capturing keys.
+func (m *historyModel) SuspendShortcuts(suspend bool) {
+	if m.suspendShortcuts != nil {
+		m.suspendShortcuts(suspend)
+	}
+}
+
+// PanelPinnedChanged records whether the open panel is pinned, so a global
+// item shortcut can keep a pinned panel visible while pasting.
+func (m *historyModel) PanelPinnedChanged(pinned bool) {
+	m.panelPinned.Store(pinned)
+}
+
+// PasteShortcut writes item id to the clipboard for a global item shortcut.
+// The caller injects the paste after closing or suspending the panel.
+func (m *historyModel) PasteShortcut(ctx context.Context, id string) error {
+	if _, _, err := m.activateItem(ctx, id, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+// SetShortcut validates and persists one item's global shortcut, rebinding
+// the platform and rolling back when registration fails.
+func (m *historyModel) SetShortcut(ctx context.Context, id, value string) (string, error) {
+	canonical, err := itemshortcut.Set(ctx, m.runtime.db, m.store, m.applyItemShortcut, id, value)
+	if err != nil {
+		return "", err
+	}
+	m.runtime.Signal()
+	return canonical, nil
+}
+
+func (m *historyModel) reconcileItemShortcuts(ctx context.Context) {
+	if m.applyItemShortcut == nil {
+		return
+	}
+	if err := m.applyItemShortcut(ctx, ""); err != nil {
+		slog.Error("reload item shortcuts", "module", "app.hotkey", "error", err)
+	}
+}
+
 func (m *historyModel) SendPaste() error {
 	if !inputTrusted() {
 		return keystroke.ErrPermission
@@ -370,6 +418,7 @@ func (m *historyModel) Delete(ctx context.Context, id string) error {
 			return fmt.Errorf(i18n.T(i18n.ErrorDeleteImage), err)
 		}
 	}
+	m.reconcileItemShortcuts(ctx)
 	return nil
 }
 
@@ -380,7 +429,11 @@ func (m *historyModel) ClearHistory(ctx context.Context) error {
 		return nil
 	}
 	all := choice == macos.ClearHistoryAll
-	return m.runtime.clearHistory(ctx, all)
+	if err := m.runtime.clearHistory(ctx, all); err != nil {
+		return err
+	}
+	m.reconcileItemShortcuts(ctx)
+	return nil
 }
 
 func (m *historyModel) write(ctx context.Context, item *database.Item, plain bool) error {

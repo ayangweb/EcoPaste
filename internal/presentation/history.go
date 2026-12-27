@@ -39,6 +39,7 @@ type HistoryRow struct {
 	Pinned         bool
 	CanDelete      bool
 	DeleteConfirm  bool
+	Shortcut       string
 }
 
 // DragPayload contains the representations offered when a history row is dragged.
@@ -124,7 +125,22 @@ type HistoryItem struct {
 	Pinned              bool
 	CanDelete           bool
 	DeleteConfirm       bool
+	Shortcut            string
 	NeedsFullDiskAccess bool
+}
+
+// ItemShortcutChange is an edit requested from the item shortcut UI.
+type ItemShortcutChange struct {
+	ID    string
+	Value string
+}
+
+// ItemShortcutResult reports the outcome of an item shortcut edit back to
+// native panels that show a recorder popover.
+type ItemShortcutResult struct {
+	ID    string
+	Value string
+	Error string
 }
 
 // HistoryPage is one page of history rows.

@@ -80,6 +80,7 @@ func historyRow(
 		Pinned:        entry.IsPinned,
 		CanDelete:     !entry.IsFavorite && !entry.IsPinned,
 		DeleteConfirm: cfg.Content.ConfirmDelete,
+		Shortcut:      entry.Shortcut,
 	}
 	if entry.GroupID != nil {
 		row.GroupID = *entry.GroupID

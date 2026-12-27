@@ -25,97 +25,111 @@ type panelEmitter interface {
 // Panel is the AppKit content view of the clipboard panel: search, the
 // native history list and a compact footer.
 type Panel struct {
-	cx                 panelEmitter
-	behavior           presentation.PanelBehavior
-	shortcuts          presentation.PanelShortcuts
-	view               objc.ID
-	search             objc.ID
-	pin                objc.ID
-	filterButton       objc.ID
-	settingsButton     objc.ID
-	clearButton        objc.ID
-	shortcutButton     objc.ID
-	shortcutPopover    objc.ID
-	shortcutView       objc.ID
-	shortcutController objc.ID
-	shortcutTitle      objc.ID
-	shortcutLabels     []objc.ID
-	shortcutKeys       []objc.ID
-	groupPopover       objc.ID
-	groupPopoverView   objc.ID
-	groupController    objc.ID
-	groupTitle         objc.ID
-	groupInput         *textInput
-	groupMode          groupPopoverMode
-	groupTargetID      string
-	groupClosing       bool
-	groupSubmitted     bool
-	groupFocusDone     bool
-	notePopover        objc.ID
-	notePopoverView    objc.ID
-	noteController     objc.ID
-	noteTitle          objc.ID
-	noteHint           objc.ID
-	noteArea           *textArea
-	noteSave           objc.ID
-	noteCancel         objc.ID
-	noteClosing        bool
-	noteTargetID       string
-	noteFocusDone      bool
-	scroll             objc.ID
-	table              objc.ID
-	empty              objc.ID
-	emptyIcons         map[emptyStateKind]emptyIconView
-	emptyDetail        objc.ID
-	footer             objc.ID
-	notices            *noticeHost
-	preview            objc.ID
-	previewPopover     objc.ID
-	previewController  objc.ID
-	previewDelegate    objc.ID
-	observer           objc.ID
-	hoverMonitor       objc.ID
-	viewTracking       objc.ID
-	monitor            objc.ID
-	previewTitle       objc.ID
-	previewMeta        objc.ID
-	previewText        objc.ID
-	previewScroll      objc.ID
-	previewImage       objc.ID
-	previewImageSize   CGSize
-	previewFileList    objc.ID
-	previewFileNote    objc.ID
-	previewFileRows    []previewFileRow
-	previewAnchorHide  bool
-	previewClosing     bool
-	previewPending     presentation.PreviewContent
-	drag               func(string) (presentation.DragPayload, bool)
-	hoverRow           int
-	hoveredRow         int
-	originalRow        int
-	query              string
-	rows               []presentation.HistoryRow
-	rowHeights         []float64
-	rowMetrics         []rowMeasurement
-	rowHeightsWidth    float64
-	rowHeightCache     map[rowHeightKey]rowMeasurement
-	total              int64
-	loading            bool
-	selection          string
-	selectionIntent    selectionIntent
-	pendingClick       string
-	previewing         bool
-	filterValue        string
-	favoriteOnly       bool
-	groupID            string
-	groups             []presentation.GroupOption
-	display            presentation.PanelDisplay
-	pinned             bool
-	dragging           bool
-	dragMonitor        objc.ID
-	nav                *panelNav
-	background         objc.ID
-	language           string
+	cx                     panelEmitter
+	behavior               presentation.PanelBehavior
+	shortcuts              presentation.PanelShortcuts
+	view                   objc.ID
+	search                 objc.ID
+	pin                    objc.ID
+	filterButton           objc.ID
+	settingsButton         objc.ID
+	clearButton            objc.ID
+	shortcutButton         objc.ID
+	shortcutPopover        objc.ID
+	shortcutView           objc.ID
+	shortcutController     objc.ID
+	shortcutTitle          objc.ID
+	shortcutLabels         []objc.ID
+	shortcutKeys           []objc.ID
+	groupPopover           objc.ID
+	groupPopoverView       objc.ID
+	groupController        objc.ID
+	groupTitle             objc.ID
+	groupInput             *textInput
+	groupMode              groupPopoverMode
+	groupTargetID          string
+	groupClosing           bool
+	groupSubmitted         bool
+	groupFocusDone         bool
+	notePopover            objc.ID
+	notePopoverView        objc.ID
+	noteController         objc.ID
+	noteTitle              objc.ID
+	noteHint               objc.ID
+	noteArea               *textArea
+	noteSave               objc.ID
+	noteCancel             objc.ID
+	noteClosing            bool
+	noteTargetID           string
+	noteFocusDone          bool
+	itemShortcutPopover    objc.ID
+	itemShortcutView       objc.ID
+	itemShortcutController objc.ID
+	itemShortcutTitle      objc.ID
+	itemShortcutHint       objc.ID
+	itemShortcutErrorLabel objc.ID
+	itemShortcutField      objc.ID
+	itemShortcutClose      objc.ID
+	itemShortcutClosing    bool
+	itemShortcutTargetID   string
+	itemShortcutValue      string
+	itemShortcutErrorText  string
+	itemShortcutSubmitting bool
+	itemShortcutFocusDone  bool
+	scroll                 objc.ID
+	table                  objc.ID
+	empty                  objc.ID
+	emptyIcons             map[emptyStateKind]emptyIconView
+	emptyDetail            objc.ID
+	footer                 objc.ID
+	notices                *noticeHost
+	preview                objc.ID
+	previewPopover         objc.ID
+	previewController      objc.ID
+	previewDelegate        objc.ID
+	observer               objc.ID
+	hoverMonitor           objc.ID
+	viewTracking           objc.ID
+	monitor                objc.ID
+	previewTitle           objc.ID
+	previewMeta            objc.ID
+	previewText            objc.ID
+	previewScroll          objc.ID
+	previewImage           objc.ID
+	previewImageSize       CGSize
+	previewFileList        objc.ID
+	previewFileNote        objc.ID
+	previewFileRows        []previewFileRow
+	previewAnchorHide      bool
+	previewClosing         bool
+	previewPending         presentation.PreviewContent
+	drag                   func(string) (presentation.DragPayload, bool)
+	hoverRow               int
+	hoveredRow             int
+	originalRow            int
+	query                  string
+	rows                   []presentation.HistoryRow
+	rowHeights             []float64
+	rowMetrics             []rowMeasurement
+	rowHeightsWidth        float64
+	rowHeightCache         map[rowHeightKey]rowMeasurement
+	total                  int64
+	loading                bool
+	selection              string
+	selectionIntent        selectionIntent
+	pendingClick           string
+	previewing             bool
+	filterValue            string
+	favoriteOnly           bool
+	groupID                string
+	groups                 []presentation.GroupOption
+	display                presentation.PanelDisplay
+	pinned                 bool
+	dragging               bool
+	dragMonitor            objc.ID
+	nav                    *panelNav
+	background             objc.ID
+	language               string
 }
 
 var (
@@ -207,6 +221,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.buildShortcutHelp()
 	p.buildGroupPopover()
 	p.buildNotePopover()
+	p.buildItemShortcutPopover()
 
 	panelsBySearch[p.search] = p
 	panelsByControl[p.pin] = p
@@ -285,6 +300,14 @@ func (p *Panel) Command(name string, args any) {
 		if notice, ok := args.(Notice); ok {
 			p.notices.show(notice, time.Now())
 		}
+		return
+	}
+	if name == "itemShortcutAccepted" {
+		p.acceptItemShortcut(args)
+		return
+	}
+	if name == "itemShortcutRejected" {
+		p.rejectItemShortcut(args)
 		return
 	}
 	if run, ok := panelCommands[name]; ok {
@@ -398,6 +421,25 @@ func (p *Panel) Close() {
 	}
 	if p.notePopoverView != 0 {
 		p.notePopoverView.Send(sel("release"))
+	}
+	if p.itemShortcutPopover != 0 {
+		delete(panelsByItemShortcutPopover, p.itemShortcutPopover)
+		p.itemShortcutPopover.Send(sel("close"))
+		p.itemShortcutPopover.Send(sel("release"))
+	}
+	if p.itemShortcutController != 0 {
+		delete(panelsByItemShortcutController, p.itemShortcutController)
+		p.itemShortcutController.Send(sel("release"))
+	}
+	if recorder := p.itemShortcutRecorder(); recorder != nil {
+		recorder.close()
+		delete(itemShortcutRecorders, recorder.control)
+	}
+	if p.itemShortcutField != 0 {
+		p.itemShortcutField.Send(sel("release"))
+	}
+	if p.itemShortcutView != 0 {
+		p.itemShortcutView.Send(sel("release"))
 	}
 	if p.previewPopover != 0 {
 		p.previewPopover.Send(sel("release"))

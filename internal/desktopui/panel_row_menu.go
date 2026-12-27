@@ -91,6 +91,24 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 		TestID:   "row-menu-note",
 		OnSelect: func() { state.openNoteEditorFor(item.ID) },
 	})
+	shortcutTitle := i18n.MenuSetShortcut
+	if item.Shortcut != "" {
+		shortcutTitle = i18n.MenuChangeShortcut
+	}
+	children = append(children, ui.MenuItem{
+		TextFunc: func() string { return i18n.T(shortcutTitle) },
+		Icon:     iconKeyboard,
+		TestID:   "row-menu-shortcut",
+		OnSelect: func() { state.openItemShortcutEditorFor(item.ID) },
+	})
+	if item.Shortcut != "" {
+		children = append(children, ui.MenuItem{
+			TextFunc: func() string { return i18n.T(i18n.MenuClearShortcut) },
+			Icon:     iconX,
+			TestID:   "row-menu-clear-shortcut",
+			OnSelect: func() { state.clearItemShortcutFor(item.ID) },
+		})
+	}
 	children = append(children,
 		ui.MenuSeparator{},
 		ui.MenuItem{

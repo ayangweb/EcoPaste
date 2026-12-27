@@ -177,7 +177,13 @@ func Merge(ctx context.Context, path, password string, target *database.DB, reso
 }
 
 func openSnapshot(ctx context.Context, root string) (*database.DB, error) {
-	db, err := database.OpenSnapshot(ctx, filepath.Join(root, "db", "clipboard.db"))
+	dbPath := filepath.Join(root, "db", "clipboard.db")
+	// The extracted copy is disposable; upgrade it in place so backups made
+	// by earlier releases open without touching the user's original archive.
+	if err := database.Migrate(ctx, dbPath); err != nil {
+		return nil, fmt.Errorf(i18n.T(i18n.BackupOpenDatabase), err)
+	}
+	db, err := database.OpenSnapshot(ctx, dbPath)
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T(i18n.BackupOpenDatabase), err)
 	}

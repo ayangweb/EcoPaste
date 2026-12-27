@@ -75,6 +75,7 @@ func HistoryRowAt(item HistoryItem, now time.Time) HistoryRow {
 		Pinned:         item.Pinned,
 		CanDelete:      item.CanDelete,
 		DeleteConfirm:  item.DeleteConfirm,
+		Shortcut:       item.Shortcut,
 	}
 }
 

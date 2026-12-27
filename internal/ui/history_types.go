@@ -26,6 +26,7 @@ type HistoryModel interface {
 	SaveImage(context.Context, string) error
 	Drag(context.Context, string) (presentation.DragPayload, error)
 	SaveNote(context.Context, string, string) error
+	SetShortcut(context.Context, string, string) (string, error)
 	Preview(context.Context, string) (presentation.HistoryPreview, error)
 	Groups(context.Context) ([]presentation.GroupOption, error)
 	CreateGroup(context.Context, string) (*presentation.GroupOption, error)

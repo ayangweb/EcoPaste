@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
@@ -41,6 +42,18 @@ func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed str
 	}
 	add("openClipboard", bindings.OpenClipboard.ActiveKey(), i18n.T(i18n.SettingsOpenClipboard))
 	add("openPreference", bindings.OpenPreference.ActiveKey(), i18n.T(i18n.SettingsOpenPreference))
+	for _, item := range s.loadItemShortcuts() {
+		if item.Shortcut == "" {
+			continue
+		}
+		label := presentation.TruncateRunes(item.Label, 48)
+		if label == "" {
+			label = i18n.T(i18n.PanelHistoryLabel)
+		}
+		action := itemShortcutPortalAction(item.ID)
+		add(action, item.Shortcut, i18n.Tf(i18n.ItemShortcutPortalDescription, label))
+		actions[action] = func(string) { s.triggerItemPaste(item.ID) }
+	}
 	if len(shortcuts) == 0 {
 		if done != nil {
 			done(nil)
@@ -50,7 +63,7 @@ func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed str
 	reg := linuxPortalHotKeysClient.newRegistration(s.app, shortcuts, actions)
 	registered := make([]shellHotKey, 0, len(reg.entries))
 	for _, entry := range reg.entries {
-		registered = append(registered, shellHotKey{id: entry.binding.Action, key: entry.binding.Key, handle: entry.handle})
+		registered = append(registered, shellHotKey{id: itemShortcutPortalID(entry.binding.Action), key: entry.binding.Key, handle: entry.handle})
 	}
 	s.hotkeyPlatform = reg
 	s.hotkeyPlatformRelease = reg.release
@@ -71,6 +84,7 @@ func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed str
 			}
 			return
 		}
+		logShellItemHotKeyErrors(registered, changed)
 		if temporary && s.hotkeysSuspended {
 			s.releaseHotKeys()
 		}
@@ -95,7 +109,7 @@ func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed str
 	reg.onChange = func() { s.app.Post(check) }
 	timer = time.AfterFunc(s.hotKeyTimeout(), func() {
 		s.app.Post(func() {
-			complete(fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabel(bindings, changed)))
+			complete(fmt.Errorf(i18n.T(i18n.ShortcutRegister), shellHotKeyLabelFor(bindings, registered, changed)))
 		})
 	})
 	reg.start()

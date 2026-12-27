@@ -142,8 +142,8 @@ func mergeItems(ctx context.Context, tx *sql.Tx, backup *DB, result *MergeResult
 	statement, err := tx.PrepareContext(ctx, `INSERT INTO clipboard_items
 		(id, kind, sub_kind, group_id, source_app_id, content, content_hash, search_text,
 		 summary, file_types, size, width, height, use_count, is_favorite, is_pinned,
-		 is_sensitive, note, created_at, updated_at)
-		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+		 is_sensitive, note, shortcut, created_at, updated_at)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?
 		WHERE NOT EXISTS (
 			SELECT 1 FROM clipboard_items WHERE kind = ? AND content_hash = ?
 		)`)
@@ -151,12 +151,37 @@ func mergeItems(ctx context.Context, tx *sql.Tx, backup *DB, result *MergeResult
 		return fmt.Errorf("prepare backup item merge: %w", err)
 	}
 	defer statement.Close()
+	usedShortcuts := map[string]struct{}{}
+	existing, err := tx.QueryContext(ctx,
+		"SELECT shortcut FROM clipboard_items WHERE shortcut IS NOT NULL AND shortcut <> ''")
+	if err != nil {
+		return fmt.Errorf("read existing item shortcuts: %w", err)
+	}
+	for existing.Next() {
+		var shortcut string
+		if err := existing.Scan(&shortcut); err != nil {
+			existing.Close()
+			return fmt.Errorf("scan existing item shortcut: %w", err)
+		}
+		usedShortcuts[shortcut] = struct{}{}
+	}
+	if err := existing.Err(); err != nil {
+		existing.Close()
+		return fmt.Errorf("read existing item shortcuts: %w", err)
+	}
+	existing.Close()
+
 	for rows.Next() {
 		item, err := scanItem(rows)
 		if err != nil {
 			return fmt.Errorf("scan backup item: %w", err)
 		}
-		args := appendItemArgs(make([]any, 0, 22), item)
+		if _, taken := usedShortcuts[item.Shortcut]; item.Shortcut != "" && taken {
+			// A shortcut already owned by the live history stays there; the
+			// merged row keeps its content without stealing the binding.
+			item.Shortcut = ""
+		}
+		args := appendItemArgs(make([]any, 0, 23), item)
 		args = append(args, item.Kind, item.ContentHash)
 		inserted, err := statement.ExecContext(ctx, args...)
 		if err != nil {
@@ -170,6 +195,9 @@ func mergeItems(ctx context.Context, tx *sql.Tx, backup *DB, result *MergeResult
 			result.Skipped++
 		} else {
 			result.Items++
+			if item.Shortcut != "" {
+				usedShortcuts[item.Shortcut] = struct{}{}
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {

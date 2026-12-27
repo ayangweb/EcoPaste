@@ -4,6 +4,8 @@
 
 ### ✨ Features
 
+* Add per-item global shortcuts: right-click a clipboard item to assign a global shortcut that pastes that item directly from anywhere, with conflict checks, rebinding and clearing
+
 * Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
 
 ### 🐛 Bug Fixes

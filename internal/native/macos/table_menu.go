@@ -42,6 +42,18 @@ func (p *Panel) populateMenu(menu objc.ID, row presentation.HistoryRow) {
 		note = i18n.T(i18n.MenuEditNote)
 	}
 	addMenuItem(menu, p.table, note, "menuNote:", clipboardIconNote)
+	shortcutTitle := i18n.T(i18n.MenuSetShortcut)
+	if row.Shortcut != "" {
+		shortcutTitle = i18n.T(i18n.MenuChangeShortcut)
+	}
+	shortcutItem := addMenuItem(menu, p.table, shortcutTitle, "menuShortcut:", clipboardIconKeyboard)
+	if row.Shortcut != "" {
+		if key, modifiers := itemShortcutMenuAccelerator(row.Shortcut); key != "" {
+			shortcutItem.Send(sel("setKeyEquivalent:"), nsString(key))
+			shortcutItem.Send(sel("setKeyEquivalentModifierMask:"), modifiers)
+		}
+		addMenuItem(menu, p.table, i18n.T(i18n.MenuClearShortcut), "menuClearShortcut:", clipboardIconX)
+	}
 	menu.Send(sel("addItem:"), objc.ID(class("NSMenuItem")).Send(sel("separatorItem")))
 
 	favorite := i18n.T(i18n.MenuFavorite)
@@ -138,6 +150,78 @@ func contextMenuAccelerator(action string) (key string, modifiers uint64) {
 		return "t", commandModifier
 	case "menuDelete:":
 		return keyEquivalentBackspace, 0
+	}
+	return "", 0
+}
+
+// itemShortcutMenuAccelerator converts a stored global shortcut into the
+// key equivalent AppKit displays on the right side of the menu item.
+func itemShortcutMenuAccelerator(value string) (string, uint64) {
+	parts := strings.Split(value, "+")
+	if len(parts) == 0 {
+		return "", 0
+	}
+	rawKey := strings.TrimSpace(parts[len(parts)-1])
+	var modifiers uint64
+	for _, part := range parts[:len(parts)-1] {
+		switch strings.ToLower(strings.TrimSpace(part)) {
+		case "command":
+			modifiers |= commandModifier
+		case "control":
+			modifiers |= controlModifier
+		case "alt":
+			modifiers |= alternateModifier
+		case "shift":
+			modifiers |= shiftModifier
+		default:
+			return "", 0
+		}
+	}
+	lower := strings.ToLower(rawKey)
+	if len([]rune(lower)) == 1 {
+		return strings.ToLower(lower), modifiers
+	}
+	switch lower {
+	case "enter":
+		return "\r", modifiers
+	case "tab":
+		return "\t", modifiers
+	case "space":
+		return " ", modifiers
+	case "backspace":
+		return keyEquivalentBackspace, modifiers
+	case "delete":
+		return "\uF728", modifiers
+	case "esc", "escape":
+		return "\u001b", modifiers
+	case "up", "arrowup":
+		return "\uF700", modifiers
+	case "down", "arrowdown":
+		return "\uF701", modifiers
+	case "left", "arrowleft":
+		return "\uF702", modifiers
+	case "right", "arrowright":
+		return "\uF703", modifiers
+	case "home":
+		return "\uF729", modifiers
+	case "end":
+		return "\uF72B", modifiers
+	case "pageup":
+		return "\uF72C", modifiers
+	case "pagedown":
+		return "\uF72D", modifiers
+	}
+	if len(lower) >= 2 && lower[0] == 'f' {
+		n := 0
+		for _, r := range lower[1:] {
+			if r < '0' || r > '9' {
+				return "", 0
+			}
+			n = n*10 + int(r-'0')
+		}
+		if n >= 1 && n <= 12 {
+			return string(rune(0xF704 + n - 1)), modifiers
+		}
 	}
 	return "", 0
 }

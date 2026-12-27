@@ -39,6 +39,7 @@
 | [25-updater-signing-migration.md](./25-updater-signing-migration.md) | NSGo v0.7.0 内置更新器、自定义更新界面、签名密钥兼容、历史升级与跨平台证书核实 |
 | [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md) | Windows 与 Linux 跨平台适配的方案、实施进度、验证记录与决策 |
 | [26-linux-development-environment.md](./26-linux-development-environment.md) | Linux 开发与测试环境的方案评估、落地配置、AI 调试与验收操作手册（第 6 节，新会话接手必读）与实施记录 |
+| [27-sqlite-migrations.md](./27-sqlite-migrations.md) | Tauri 历史迁移实现调研、主流 Go 迁移方案对比、嵌入式 SQL 迁移链落地、异常回滚与验证记录 |
 
 ## 证据来源
 

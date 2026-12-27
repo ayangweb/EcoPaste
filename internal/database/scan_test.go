@@ -91,6 +91,7 @@ func insertScanFixture(t testing.TB, db *DB, name string, populated bool) Item {
 		item.SearchText, item.Summary, item.FileTypes, item.Note = &search, &summary, &fileTypes, &note
 		item.Size, item.Width, item.Height = &size, &width, &height
 		item.IsFavorite, item.IsPinned, item.IsSensitive = true, true, true
+		item.Shortcut = "Alt+" + name
 		item.UseCount = 7
 	}
 	item.CreatedAt = time.Date(2026, time.November, 30, 0, 0, 0, 0, time.UTC)

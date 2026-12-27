@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"database/sql"
-	_ "embed"
 	"fmt"
 	"net/url"
 	"os"
@@ -16,9 +15,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-//go:embed schema.sql
-var schema string
-
 // DB owns the SQLite connection. One connection serializes writes, which
 // keeps the watcher, cleanup and UI on a single writer without lock
 // contention.
@@ -27,18 +23,13 @@ type DB struct {
 	sql *sql.DB
 }
 
-// schemaVersion is the 2.0.0 baseline. A released 1.x database is imported
-// into a fresh 2.0.0 database at startup; Open itself only accepts an empty
-// database or the current schema.
-const schemaVersion = 2
-
 // Open opens the clipboard database, initializing a new database when empty.
 func Open(path string) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("create database dir: %w", err)
 	}
 	dsn := databaseURI(path) +
-		"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
+		"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
@@ -59,6 +50,28 @@ func Open(path string) (*DB, error) {
 		return nil, fmt.Errorf("enable database WAL: %w", err)
 	}
 	return d, nil
+}
+
+// Migrate upgrades a database snapshot to the current schema in place. It is
+// only for extracted backup copies; live databases migrate through Open.
+func Migrate(ctx context.Context, path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("inspect database snapshot: %w", err)
+	}
+	db, err := sql.Open("sqlite", databaseURI(path)+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+	if err != nil {
+		return fmt.Errorf("open database snapshot: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		return fmt.Errorf("ping database snapshot: %w", err)
+	}
+	d := &DB{sql: db}
+	if err := d.ensureSchema(ctx); err != nil {
+		return err
+	}
+	return nil
 }
 
 // OpenSnapshot opens an existing backup database without changing its schema or contents.
@@ -139,40 +152,6 @@ func (d *DB) queryStringSet(ctx context.Context, query string, args ...any) (map
 		return nil, err
 	}
 	return values, nil
-}
-
-func (d *DB) ensureSchema(ctx context.Context) error {
-	tx, err := d.conn().BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin database initialization: %w", err)
-	}
-	defer tx.Rollback()
-	var version int
-	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return fmt.Errorf("read database schema version: %w", err)
-	}
-	if version != 0 && version != schemaVersion {
-		return fmt.Errorf("unsupported database schema version: %d", version)
-	}
-	if version == 0 {
-		var hasSchema bool
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_schema)").Scan(&hasSchema); err != nil {
-			return fmt.Errorf("inspect database schema: %w", err)
-		}
-		if hasSchema {
-			return fmt.Errorf("database schema has no version")
-		}
-		if _, err := tx.ExecContext(ctx, schema); err != nil {
-			return fmt.Errorf("create database schema: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
-			return fmt.Errorf("set database schema version: %w", err)
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit database schema: %w", err)
-	}
-	return nil
 }
 
 // Fixed-width UTC timestamps keep SQLite's text ordering chronological.

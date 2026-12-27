@@ -64,12 +64,14 @@ func (windowsClipboardWriter) Write(payload clipboard.WritePayload) (int, bool, 
 }
 
 type windowsClipboardRuntime struct {
-	service *clipboard.Service
-	watcher *clipboard.Watcher
-	store   *settings.Store
-	changed chan struct{}
-	sounds  atomic.Pointer[desktopSounds]
-	dataMu  sync.Mutex
+	service   *clipboard.Service
+	watcher   *clipboard.Watcher
+	store     *settings.Store
+	changed   chan struct{}
+	sounds    atomic.Pointer[desktopSounds]
+	dataMu    sync.Mutex
+	hooksMu   sync.Mutex
+	onCleanup func()
 
 	appIcons  *storage.AppIconStore
 	fileIcons *storage.FileIconStore
@@ -125,7 +127,7 @@ func newWindowsClipboardRuntime(
 		Capture:  runtime.capture,
 	}
 	runtime.done = runtime.watcher.Start(ctx)
-	runtime.cleanupDone = clipboard.StartCleanupLoop(ctx, service, store, cleanupInterval, time.Now, runtime.signal, func(run func()) {
+	runtime.cleanupDone = clipboard.StartCleanupLoop(ctx, service, store, cleanupInterval, time.Now, runtime.cleanupNotify, func(run func()) {
 		runtime.dataMu.Lock()
 		defer runtime.dataMu.Unlock()
 		run()
@@ -183,6 +185,22 @@ func (r *windowsClipboardRuntime) signal() {
 	select {
 	case r.changed <- struct{}{}:
 	default:
+	}
+}
+
+func (r *windowsClipboardRuntime) setOnCleanup(fn func()) {
+	r.hooksMu.Lock()
+	r.onCleanup = fn
+	r.hooksMu.Unlock()
+}
+
+func (r *windowsClipboardRuntime) cleanupNotify() {
+	r.signal()
+	r.hooksMu.Lock()
+	fn := r.onCleanup
+	r.hooksMu.Unlock()
+	if fn != nil {
+		fn()
 	}
 }
 

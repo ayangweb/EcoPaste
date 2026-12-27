@@ -10,6 +10,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -52,6 +53,17 @@ type historyState struct {
 	noteOpen            *core.Signal[bool]
 	noteTargetID        *core.Signal[string]
 	noteText            *core.Signal[string]
+	shortcutOpen        *core.Signal[bool]
+	shortcutRecording   *core.Signal[bool]
+	shortcutTargetID    *core.Signal[string]
+	shortcutValue       *core.Signal[string]
+	shortcutPending     *core.Signal[string]
+	shortcutPreview     *core.Signal[string]
+	shortcutError       *core.Signal[string]
+	shortcutSubmitting  *core.Signal[bool]
+	shortcutRef         *core.Ref
+	shortcutDraft       shortcut.Recording
+	shortcutSuspended   bool
 	notices             *noticeCenter
 	selected            *ui.Selection
 	listRef             *core.Ref
@@ -147,6 +159,15 @@ func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bo
 		noteOpen:            core.NewSignal(cx, false),
 		noteTargetID:        core.NewSignal(cx, ""),
 		noteText:            core.NewSignal(cx, ""),
+		shortcutOpen:        core.NewSignal(cx, false),
+		shortcutRecording:   core.NewSignal(cx, false),
+		shortcutTargetID:    core.NewSignal(cx, ""),
+		shortcutValue:       core.NewSignal(cx, ""),
+		shortcutPending:     core.NewSignal(cx, ""),
+		shortcutPreview:     core.NewSignal(cx, ""),
+		shortcutError:       core.NewSignal(cx, ""),
+		shortcutSubmitting:  core.NewSignal(cx, false),
+		shortcutRef:         new(core.Ref),
 		notices:             newNoticeCenter(cx),
 		selected:            ui.NewSelection(cx, false),
 		listRef:             new(core.Ref),

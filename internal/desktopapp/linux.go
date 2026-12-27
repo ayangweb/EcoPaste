@@ -238,7 +238,11 @@ func newPlatformRunner() (*runner, error) {
 				}
 				return nil
 			}
+			panelVisible := current.model.PanelVisible != nil && current.model.PanelVisible.Get()
 			return pasteIntoForeground(ctx, app, func() func(bool) {
+				if isItemShortcutPaste(ctx) && !panelVisible {
+					return nil
+				}
 				return preparePanelPaste(
 					current.model.Pinned.Get(),
 					func() {
@@ -321,6 +325,18 @@ func newPlatformRunner() (*runner, error) {
 		}
 		config.onShortcuts = desktopShell.applyShortcuts
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
+		config.itemShortcuts = func(ctx context.Context) ([]database.ItemShortcut, error) {
+			return db.ItemShortcuts(ctx)
+		}
+		history.applyItemShortcut = desktopShell.applyItemShortcut
+		history.suspendShortcuts = desktopShell.setShortcutsSuspended
+		desktopShell.beforeItemPaste = history.rememberPasteTarget
+		desktopShell.setItemSource(func(ctx context.Context) ([]database.ItemShortcut, error) {
+			return db.ItemShortcuts(ctx)
+		}, history.Paste)
+		if runtime != nil {
+			runtime.setOnCleanup(func() { app.Post(desktopShell.reloadHotKeys) })
+		}
 		desktopShell.onCheckUpdates = func() { checkLinuxUpdates(app) }
 		desktopShell.applyApplicationMenu(string(i18n.Current()))
 		desktopShell.applyDockMenu(string(i18n.Current()))
@@ -349,6 +365,9 @@ func newPlatformRunner() (*runner, error) {
 				if err := config.onShortcuts(next.Shortcuts, ""); err != nil {
 					slog.Error("apply restored shortcuts", "module", "desktopapp.backup", "error", err)
 				}
+			},
+			reloadHotKeys: func() error {
+				return config.onShortcuts(store.Snapshot().Shortcuts, "")
 			},
 		}
 		config.backup = backup

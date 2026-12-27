@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/menu"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -92,6 +93,22 @@ func (application *Application) Run(app *core.Scope) {
 	}
 	panelHost := newPanelHost(app, store, sourceApps, windowState, history)
 	hotKeys.togglePanel = panelHost.Toggle
+	if runtime != nil {
+		runtime.setOnPrune(func() { app.Post(hotKeys.reloadAsync) })
+		runtime.setOnDataReloaded(func() { app.Post(hotKeys.reloadAsync) })
+		if model, ok := history.(*historyModel); ok {
+			model.applyItemShortcut = func(_ context.Context, id string) error {
+				if id == "" {
+					return hotKeys.reload()
+				}
+				return hotKeys.reloadChanged(itemshortcut.BindingID(id))
+			}
+			model.suspendShortcuts = hotKeys.suspend
+			hotKeys.setItemSource(runtime.db, func(id string) {
+				panelHost.pasteItemShortcut(model, id)
+			})
+		}
+	}
 
 	showPanel := panelHost.Show
 

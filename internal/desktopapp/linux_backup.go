@@ -35,6 +35,7 @@ type linuxBackup struct {
 	notify        func()
 	syncAutostart func(context.Context) error
 	applyRuntime  func(settings.Settings)
+	reloadHotKeys func() error
 }
 
 func (b *linuxBackup) service() *backupService {
@@ -66,6 +67,7 @@ func (b *linuxBackup) service() *backupService {
 			b.applyRuntime(next)
 		}
 	}
+	service.reloadHotKeys = b.reloadHotKeys
 	if b.runtime == nil {
 		return service
 	}

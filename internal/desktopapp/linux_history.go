@@ -5,12 +5,14 @@ package desktopapp
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/itemshortcut"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
@@ -37,12 +39,14 @@ type linuxHistory struct {
 	pasteMu      sync.Mutex
 	pasteTarget  string
 
-	onHide     func()
-	onPaste    func(context.Context) error
-	openURL    func(string) error
-	openPath   func(string) error
-	revealPath func(string) error
-	saveFile   func(context.Context, core.SaveOptions) (bool, error)
+	onHide            func()
+	onPaste           func(context.Context) error
+	openURL           func(string) error
+	openPath          func(string) error
+	revealPath        func(string) error
+	saveFile          func(context.Context, core.SaveOptions) (bool, error)
+	applyItemShortcut itemshortcut.Registrar
+	suspendShortcuts  func(bool)
 }
 
 func newLinuxHistory(db *database.DB, store *settings.Store, images *storage.ImageStore, appIcons *storage.AppIconStore, fileIcons *linuxFileIconCache) *linuxHistory {
@@ -60,6 +64,12 @@ func (h *linuxHistory) signal() {
 }
 
 func (h *linuxHistory) Updates() <-chan struct{} { return h.changed }
+
+func (h *linuxHistory) SetShortcutsSuspended(suspended bool) {
+	if h.suspendShortcuts != nil {
+		h.suspendShortcuts(suspended)
+	}
+}
 
 func (h *linuxHistory) PanelOptions() presentation.HistoryPanelOptions {
 	snapshot := h.store.Snapshot()
@@ -346,6 +356,11 @@ func (h *linuxHistory) Delete(ctx context.Context, id string) error {
 	if err := h.db.Delete(ctx, id); err != nil {
 		return err
 	}
+	if h.applyItemShortcut != nil {
+		if err := h.applyItemShortcut(ctx, ""); err != nil {
+			slog.Warn("reload item shortcuts after deleting item", "module", "desktopapp.hotkey", "error", err)
+		}
+	}
 	if entry.Kind == database.KindImage {
 		if err := h.images.Remove(entry.Content); err != nil {
 			return fmt.Errorf(i18n.T(i18n.ErrorDeleteImage), err)
@@ -355,10 +370,24 @@ func (h *linuxHistory) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
+func (h *linuxHistory) SetShortcut(ctx context.Context, id, value string) (string, error) {
+	saved, err := itemshortcut.Set(ctx, h.db, h.store, h.applyItemShortcut, id, value)
+	if err != nil {
+		return "", err
+	}
+	h.signal()
+	return saved, nil
+}
+
 func (h *linuxHistory) Clear(ctx context.Context, all bool) error {
 	if h.runtime != nil && h.runtime.service != nil {
 		if _, err := h.runtime.service.Clear(ctx, all, all); err != nil {
 			return err
+		}
+		if h.applyItemShortcut != nil {
+			if err := h.applyItemShortcut(ctx, ""); err != nil {
+				slog.Warn("reload item shortcuts after clearing history", "module", "desktopapp.hotkey", "error", err)
+			}
 		}
 		h.signal()
 		return nil
@@ -366,6 +395,11 @@ func (h *linuxHistory) Clear(ctx context.Context, all bool) error {
 	result, err := h.db.ClearHistory(ctx, all, all)
 	if err != nil {
 		return err
+	}
+	if h.applyItemShortcut != nil {
+		if err := h.applyItemShortcut(ctx, ""); err != nil {
+			slog.Warn("reload item shortcuts after clearing history", "module", "desktopapp.hotkey", "error", err)
+		}
 	}
 	for _, file := range result.ImageFiles {
 		if err := h.images.Remove(file); err != nil {
