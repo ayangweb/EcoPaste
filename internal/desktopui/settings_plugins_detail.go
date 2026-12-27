@@ -367,32 +367,33 @@ func pluginCommandBlock(cx *core.Scope, state *settingsState, plugin presentatio
 	}
 	for _, item := range command.Inputs {
 		input := item
-		children = append(children, core.View{
-			Style: core.Style{Gap: 4, Margin: core.Edges{Top: 4}},
-			Children: []core.Node{
-				core.Text{
-					Content: input.Title,
-					Style:   core.Style{FontSize: 12, FontWeight: ui.Medium, Color: output.Text()},
-				},
-				core.Text{
-					Content: input.Description,
-					Style:   core.Style{FontSize: 11, LineHeight: 15, Color: output.Muted()},
-				},
-				ui.Input{
-					Value: func() string {
-						return state.commandInputSignal(plugin.ID, command.ID, input.Key, input.Value).Get()
-					},
-					OnChange: func(value string) {
-						state.commandInputSignal(plugin.ID, command.ID, input.Key, input.Value).Set(value)
-					},
-					Placeholder: input.Placeholder,
-					Masked:      input.Type == "password",
-					Disabled:    disabled,
-					Label:       input.Title,
-					TestID:      blockID + "-" + input.Key,
-					Style:       core.Style{Width: core.Pct(100)},
-				},
+		inputChildren := []core.Node{core.Text{
+			Content: input.Title,
+			Style:   core.Style{FontSize: 12, FontWeight: ui.Medium, Color: output.Text()},
+		}}
+		if input.Description != "" {
+			inputChildren = append(inputChildren, core.Text{
+				Content: input.Description,
+				Style:   core.Style{FontSize: 11, LineHeight: 15, Color: output.Muted()},
+			})
+		}
+		inputChildren = append(inputChildren, ui.Input{
+			Value: func() string {
+				return state.commandInputSignal(plugin.ID, command.ID, input.Key, input.Value).Get()
 			},
+			OnChange: func(value string) {
+				state.commandInputSignal(plugin.ID, command.ID, input.Key, input.Value).Set(value)
+			},
+			Placeholder: input.Placeholder,
+			Masked:      input.Type == "password",
+			Disabled:    disabled,
+			Label:       input.Title,
+			TestID:      blockID + "-" + input.Key,
+			Style:       core.Style{Width: core.Pct(100)},
+		})
+		children = append(children, core.View{
+			Style:    core.Style{Gap: 4, Margin: core.Edges{Top: 4}},
+			Children: inputChildren,
 		})
 	}
 	children = append(children, core.View{

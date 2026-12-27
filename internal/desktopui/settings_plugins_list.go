@@ -350,10 +350,6 @@ func pluginDetailButton(cx *core.Scope, state *settingsState, id, name string) c
 
 func pluginCatalogRow(cx *core.Scope, state *settingsState, item presentation.SettingsPluginCatalogItem, output ui.Colors, disabled func() bool) core.Node {
 	name := pluginDisplayName(item.Name, item.ID)
-	version := ""
-	if item.AvailableVersion != "" {
-		version = "v" + item.AvailableVersion
-	}
 	return core.View{
 		TestID: "settings-plugin-catalog-" + item.ID,
 		Style: core.Style{
@@ -362,7 +358,7 @@ func pluginCatalogRow(cx *core.Scope, state *settingsState, item presentation.Se
 		},
 		Children: []core.Node{
 			pluginIconTile(cx, item.ID, pluginIconSize, kubai.Puzzle, true),
-			pluginRowTextColumn(name, version, item.Description, nil, output),
+			pluginRowTextColumn(name, item.AvailableVersion, item.Description, nil, output),
 			pluginButton(pluginButtonSpec{
 				text:     pluginTextFunc(i18n.SettingsPluginsInstall),
 				testID:   "settings-plugin-install-" + item.ID,

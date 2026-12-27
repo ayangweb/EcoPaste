@@ -95,6 +95,7 @@ func TestSettingsPluginsTabListFilterAndSearch(t *testing.T) {
 	app.WaitFor("id:settings-plugins-filter-available", 2*time.Second)
 	app.WaitFor("id:settings-plugin-row-ocr", 2*time.Second)
 	app.WaitFor("id:settings-plugin-catalog-notes", 2*time.Second)
+	waitText(t, app, "Notes  v1.2.0")
 	if app.Exists("id:settings-plugin-catalog-ocr") {
 		t.Fatal("installed plugin also shows in the available catalog")
 	}
