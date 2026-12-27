@@ -138,8 +138,6 @@ func (v *SettingsView) newPermissionPill(name, detail i18n.Key, action string, r
 	button := objc.ID(permissionPillClass).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{})
 	button.Send(sel("setBordered:"), false)
 	button.Send(sel("setTitle:"), nsString(""))
-	button.Send(sel("setFocusRingType:"), int64(1))
-	button.Send(sel("setRefusesFirstResponder:"), true)
 	container.Send(sel("addSubview:"), button)
 	button.Send(sel("release"))
 	if action != "" {

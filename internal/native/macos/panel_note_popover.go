@@ -146,7 +146,6 @@ func noteButton(title, action string, primary bool) objc.ID {
 	button.Send(sel("setBezelStyle:"), int64(1))
 	button.Send(sel("setControlSize:"), int64(0))
 	button.Send(sel("setFont:"), systemFont(13))
-	button.Send(sel("setFocusRingType:"), int64(1))
 	if primary {
 		button.Send(sel("setBezelColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
 	}

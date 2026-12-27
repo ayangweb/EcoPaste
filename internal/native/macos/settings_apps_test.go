@@ -48,8 +48,8 @@ func TestSettingsSourceAppRulesCombineAndEnforceCapturePriority(t *testing.T) {
 			return
 		}
 		for rule, check := range editor.checks {
-			if got := send[int64](check, sel("focusRingType")); got != 1 {
-				t.Errorf("%s checkbox focus ring = %d, want NSFocusRingTypeNone", rule, got)
+			if got := send[int64](check, sel("focusRingType")); got != 0 {
+				t.Errorf("%s checkbox focus ring = %d, want NSFocusRingTypeDefault", rule, got)
 			}
 		}
 		if got := goString(row.control.Send(sel("title"))); got != i18n.T(i18n.SettingsAppModeBlockWake) {

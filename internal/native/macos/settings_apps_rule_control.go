@@ -52,7 +52,6 @@ func newSettingsAppRuleControl(text string) objc.ID {
 		Size: CGSize{Width: settingsPopupWidth(text), Height: settingsPopupHeight},
 	})
 	control.Send(sel("setBordered:"), false)
-	control.Send(sel("setFocusRingType:"), int64(1))
 	control.Send(sel("setTitle:"), nsString(text))
 	control.Send(sel("setAccessibilityRole:"), nsString("AXButton"))
 	settingsPopupHovers[control] = newViewTransition(control)

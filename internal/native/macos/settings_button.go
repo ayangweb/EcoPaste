@@ -207,7 +207,6 @@ func newSettingsButton(text string, variant settingsButtonVariant, height, minWi
 		Size: CGSize{Width: settingsButtonMeasuredWidth(variant, text, minWidth, 0), Height: height},
 	})
 	button.Send(sel("setBordered:"), false)
-	button.Send(sel("setFocusRingType:"), int64(0))
 	button.Send(sel("setFont:"), settingsButtonFont(variant))
 	button.Send(sel("setTitle:"), nsString(text))
 	button.Send(sel("setAccessibilityRole:"), nsString("AXButton"))
