@@ -134,3 +134,23 @@ func TestLoadMoreAppendsPagesAndStopsAtEnd(t *testing.T) {
 		t.Fatalf("queries after reaching the end = %d, want 3", queryCount)
 	}
 }
+
+func TestHistoryScrollBeforeClick(t *testing.T) {
+	items := make([]presentation.HistoryItem, 40)
+	for i := range items {
+		items[i] = presentation.HistoryItem{ID: fmt.Sprint(i), Kind: "text", Title: fmt.Sprintf("Wheel %d", i)}
+	}
+	app := startPanel(t, Model{History: &fakeHistory{items: items}})
+	y := func() core.Points { return app.WaitFor("text:Wheel 2", 2*time.Second).WindowFrame().Origin.Y }
+	before := y()
+	app.Scroll("id:history-list", 48)
+	app.Settle()
+	if y() >= before {
+		t.Fatal("scroll did not advance list before click")
+	}
+	app.Scroll("id:history-list", -48)
+	app.Settle()
+	if y() != before {
+		t.Fatal("reverse scroll did not restore start")
+	}
+}
