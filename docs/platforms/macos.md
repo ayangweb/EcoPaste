@@ -136,6 +136,7 @@
 - 原生对话框与文件面板：`NSAlert` accessory、`NSSecureTextField`、复用 `NSOpenPanel`/`NSSavePanel` 实例并以 sheet 附着到触发窗口（无可用窗口时回退 app-modal），工作线程通过主线程桥接等待结果，主线程调用使用异步 completion。
 - 应用发现与图标：`NSWorkspace`/`NSRunningApplication` 枚举、bundle 解析和图标栅格化；公共数据契约是 `sourceapp.AppInfo`。
 - 单实例与窗口状态：`flock` + `SIGUSR1`、AppKit screen points；开发/正式数据根由 `.app/Contents/MacOS`、bundle ID 与开发构建标记决定。
+- 登录启动与设置窗口：普通首次启动（含 SMAppService 登录项）默认隐藏并驻留菜单栏；只有显式第二次启动（reopen）、SIGUSR1、菜单或快捷键等主动操作才显示设置窗口。正式版启动时移除 1.x 遗留的 `~/Library/LaunchAgents/EcoPaste.plist`（仅 Label 为 `EcoPaste` 且 ProgramArguments 含 `--auto-launch`），1.x `--auto-launch` 启动经 NSGo `LaunchData` 交接保持静默，避免与 SMAppService 登录项重复启动时弹出设置窗口。
 - 托盘、菜单、主题和更新：使用 NSGo desktop/core 服务；NSGo v0.7.0 内置更新器接管检查、签名验证、下载、安装与重启，平台层只保留菜单角色。
 - 文件图片元数据：`storage.ImagePixelSize` 使用标准解码器，不依赖 AppKit，可继续作为共享能力复用。
 

@@ -24,6 +24,9 @@ const (
 	panelHeight = desktopui.PanelMainHeight
 
 	sharedFileTimeout = 5 * time.Second
+
+	loginLaunchArgument = "--ecopaste-login-launch"
+	loginLaunchPayload  = "login"
 )
 
 type panelHandles struct {
@@ -46,12 +49,16 @@ type runner struct {
 	startHidden          bool
 	skipRun              bool
 	showSettingsOnLaunch bool
-	placer               *panelPlacer
-	hidePanel            func()
-	showPanel            func()
-	beforeShowPanel      func()
-	beforeView           func(app *core.Scope)
-	onApp                func(app *core.Scope, navigate func(page string), togglePanel func())
+	// loginLaunch marks a process started by a system login entry. Its launch
+	// handoff carries a payload so a duplicate login copy stays silent instead
+	// of dispatching EventReopen and opening settings.
+	loginLaunch     bool
+	placer          *panelPlacer
+	hidePanel       func()
+	showPanel       func()
+	beforeShowPanel func()
+	beforeView      func(app *core.Scope)
+	onApp           func(app *core.Scope, navigate func(page string), togglePanel func())
 	// onMainScope runs with the main window's scope before its view builds;
 	// Linux attaches the application menu to that window.
 	onMainScope func(scope *core.Scope)
@@ -104,6 +111,10 @@ func Run() error {
 	}
 	if current.startHidden {
 		options = append(options, nsgo.StartHidden())
+	}
+	if current.loginLaunch {
+		current.restoreLoginLaunchArgument()
+		options = append(options, current.loginLaunchOption())
 	}
 	backupRequests := make(chan string, 4)
 	current.model.BackupRequests = backupRequests
@@ -326,6 +337,7 @@ func Run() error {
 			current.onApp(app, navigate, togglePanel)
 		}
 		desktop.OnReopen(app, showSettings)
+		desktop.OnLaunchData(app, func([]byte) {})
 		desktop.OnOpenFiles(app, func(paths []string) {
 			handleOpenFiles(paths, showSettings, func(path string) {
 				select {
@@ -344,6 +356,27 @@ func Run() error {
 		}
 	}, options...)
 	return nil
+}
+
+// restoreLoginLaunchArgument makes a login launch visible to NSGo's launch
+// parser. NSGo strips its own login marker from os.Args before Run, and
+// parseLaunch only invokes the app data parser when arguments remain.
+func (r *runner) restoreLoginLaunchArgument() {
+	if !r.loginLaunch || len(os.Args) > 1 {
+		return
+	}
+	os.Args = append(os.Args, loginLaunchArgument)
+}
+
+func (r *runner) loginLaunchOption() nsgo.Option {
+	return nsgo.LaunchData(r.parseLoginLaunchData)
+}
+
+func (r *runner) parseLoginLaunchData([]string) ([]byte, error) {
+	if !r.loginLaunch {
+		return nil, nil
+	}
+	return []byte(loginLaunchPayload), nil
 }
 
 // applyAppLanguage resolves the stored language and keeps NSGo's locale in

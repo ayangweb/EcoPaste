@@ -32,6 +32,7 @@ type windowsAdminBackend interface {
 	DeleteTask(ctx context.Context, name string) error
 	RunTask(ctx context.Context, name string) error
 	DeleteLegacyTask(ctx context.Context, executable string) error
+	DeleteLegacyRunEntries(executable string) error
 	LaunchElevated(ctx context.Context, executable string, args []string) error
 	LaunchStandardFromElevated(ctx context.Context, executable string, args []string) error
 	RemoveRunEntry(appID string) error
@@ -75,6 +76,10 @@ func (nativeWindowsAdminBackend) RunTask(ctx context.Context, name string) error
 
 func (nativeWindowsAdminBackend) DeleteLegacyTask(ctx context.Context, executable string) error {
 	return win.DeleteLegacyAdminTask(ctx, executable)
+}
+
+func (nativeWindowsAdminBackend) DeleteLegacyRunEntries(executable string) error {
+	return win.DeleteLegacyRunEntries(executable)
 }
 
 func (nativeWindowsAdminBackend) LaunchElevated(ctx context.Context, executable string, args []string) error {
@@ -152,6 +157,18 @@ func (s *windowsStartup) cleanupLegacyTask(ctx context.Context, executable strin
 	}
 }
 
+func (s *windowsStartup) cleanupLegacyRunEntries(executable string) {
+	// A 1.x Run value starts a second copy at sign-in beside the 2.x entry.
+	// Only the release app owns those values; dev builds must leave the
+	// installed app's login entries alone.
+	if s.appID != storage.ReleaseBundleID {
+		return
+	}
+	if err := s.backend.DeleteLegacyRunEntries(executable); err != nil {
+		slog.Warn("delete legacy login entries", "module", "desktopapp.startup", "error", err)
+	}
+}
+
 // Prepare runs before the database and NSGo single-instance lock are opened.
 // It reconciles the task and Run key, persists a handoff-enabled setting, or
 // hands off to an elevated instance. Returning exit=true closes settings and
@@ -171,6 +188,9 @@ func (s *windowsStartup) Prepare(ctx context.Context, options windowsStartupOpti
 	general := s.store.Snapshot().General
 	executable, executableErr := s.backend.Executable()
 	userSID, userSIDErr := s.backend.UserSID()
+	if executableErr == nil {
+		s.cleanupLegacyRunEntries(executable)
+	}
 	if general.RunAsAdmin {
 		if err := s.backend.RemoveRunEntry(s.appID); err != nil {
 			slog.Warn("remove standard login entry for administrator launch", "module", "desktopapp.startup", "error", err)
@@ -225,6 +245,12 @@ func (s *windowsStartup) launchAdminFromStandardLocked(
 		if err != nil {
 			slog.Warn("check administrator launch task at startup", "module", "desktopapp.startup", "error", err)
 		} else if ready {
+			if options.LoginLaunch {
+				// The logon trigger already starts the elevated task at sign-in.
+				// A standard copy from a stale Run entry must exit instead of
+				// starting a second elevated instance, which would reopen settings.
+				return true
+			}
 			if err := s.backend.RunTask(ctx, spec.Name); err == nil {
 				return true
 			} else {

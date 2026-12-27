@@ -32,6 +32,7 @@ type fakeAdminBackend struct {
 	ensureCalls         []win.AdminTaskSpec
 	deleteCalls         []string
 	legacyCalls         []string
+	legacyRunCalls      []string
 	launchElevatedCalls []adminLaunchCall
 	launchStandardCalls []adminLaunchCall
 	removeRunCalls      []string
@@ -99,6 +100,11 @@ func (f *fakeAdminBackend) RunTask(ctx context.Context, name string) error {
 
 func (f *fakeAdminBackend) DeleteLegacyTask(ctx context.Context, executable string) error {
 	f.legacyCalls = append(f.legacyCalls, executable)
+	return f.legacyErr
+}
+
+func (f *fakeAdminBackend) DeleteLegacyRunEntries(executable string) error {
+	f.legacyRunCalls = append(f.legacyRunCalls, executable)
 	return f.legacyErr
 }
 
@@ -178,6 +184,13 @@ func TestParseWindowsStartupArgs(t *testing.T) {
 	if options.EnableAdminFromPID != 42 || options.StandardRestartedFromPID != 0 ||
 		!options.ShowSettings || !options.LoginLaunch || !options.AdminTaskLaunch || !options.AdminRestartLaunch {
 		t.Fatalf("options = %+v", options)
+	}
+	legacy := parseWindowsStartupArgs([]string{`C:\Apps\EcoPaste.exe`, "--auto-launch"})
+	if !legacy.LoginLaunch || legacy.ShowSettings {
+		t.Fatalf("legacy launch options = %+v, want login launch", legacy)
+	}
+	if !parseWindowsStartupArgs([]string{"-auto-launch"}).LoginLaunch {
+		t.Fatal("single-dash legacy launch should count as login launch")
 	}
 	if pid := options.waitPID(); pid != 42 {
 		t.Fatalf("waitPID = %d, want 42", pid)
@@ -272,12 +285,43 @@ func TestPrepareFallsBackToRunAsAndGuardsLoops(t *testing.T) {
 		t.Fatalf("login fallback: exit=%v runs=%v launches=%+v", exit, loginBackend.runCalls, loginBackend.launchElevatedCalls)
 	}
 
+	// A login copy must leave a ready administrator task to its logon trigger
+	// instead of starting a second elevated instance that reopens settings.
+	readyStore := newAdminTestStore(t, settings.General{RunAsAdmin: true, AutoStart: true})
+	readyBackend := &fakeAdminBackend{sid: "S-1-5-21-1", exe: `C:\Apps\EcoPaste.exe`, taskReady: true}
+	readyStartup := newWindowsStartup(readyStore, "com.ayangweb.eco-paste.dev", readyBackend)
+	exit, show = readyStartup.Prepare(context.Background(), windowsStartupOptions{LoginLaunch: true})
+	if !exit || show || len(readyBackend.runCalls) != 0 || len(readyBackend.launchElevatedCalls) != 0 {
+		t.Fatalf("login task handoff: exit=%v show=%v runs=%v launches=%+v", exit, show, readyBackend.runCalls, readyBackend.launchElevatedCalls)
+	}
+
 	// A process that already came from an admin marker must not re-prompt forever.
 	loopBackend := &fakeAdminBackend{sid: "S-1-5-21-1", exe: `C:\Apps\EcoPaste.exe`}
 	loopStartup := newWindowsStartup(store, "com.ayangweb.eco-paste.dev", loopBackend)
 	exit, _ = loopStartup.Prepare(context.Background(), windowsStartupOptions{AdminRestartLaunch: true})
 	if exit || len(loopBackend.runCalls) != 0 || len(loopBackend.launchElevatedCalls) != 0 {
 		t.Fatalf("loop guard: exit=%v runs=%v launches=%+v", exit, loopBackend.runCalls, loopBackend.launchElevatedCalls)
+	}
+}
+
+// A release build removes old fixed-name login entries even without admin mode.
+func TestPrepareCleansLegacyRunEntriesForReleaseOnly(t *testing.T) {
+	store := newAdminTestStore(t, settings.General{RunAsAdmin: false, AutoStart: true})
+	releaseBackend := &fakeAdminBackend{sid: "S-1-5-21-1", exe: `C:\Apps\EcoPaste.exe`}
+	releaseStartup := newWindowsStartup(store, storage.ReleaseBundleID, releaseBackend)
+	exit, show := releaseStartup.Prepare(context.Background(), windowsStartupOptions{LoginLaunch: true})
+	if exit || show {
+		t.Fatalf("release standard Prepare exit=%v show=%v, want false/false", exit, show)
+	}
+	if !reflect.DeepEqual(releaseBackend.legacyRunCalls, []string{releaseBackend.exe}) {
+		t.Fatalf("release legacyRunCalls = %v, want [%s]", releaseBackend.legacyRunCalls, releaseBackend.exe)
+	}
+
+	devBackend := &fakeAdminBackend{sid: "S-1-5-21-1", exe: `C:\Apps\EcoPaste.exe`}
+	devStartup := newWindowsStartup(store, "com.ayangweb.eco-paste.dev", devBackend)
+	devStartup.Prepare(context.Background(), windowsStartupOptions{})
+	if len(devBackend.legacyRunCalls) != 0 {
+		t.Fatalf("dev legacyRunCalls = %v, want none", devBackend.legacyRunCalls)
 	}
 }
 
@@ -295,8 +339,8 @@ func TestPrepareElevatedAdminEnsuresTaskAndCleansStandardState(t *testing.T) {
 	if !reflect.DeepEqual(backend.removeRunCalls, []string{"com.ayangweb.eco-paste.dev"}) {
 		t.Fatalf("removeRunCalls = %v", backend.removeRunCalls)
 	}
-	if len(backend.legacyCalls) != 0 {
-		t.Fatalf("dev build should not remove the installed app's legacy task: %v", backend.legacyCalls)
+	if len(backend.legacyCalls) != 0 || len(backend.legacyRunCalls) != 0 {
+		t.Fatalf("dev build should not remove the installed app's legacy startup entries: tasks=%v runs=%v", backend.legacyCalls, backend.legacyRunCalls)
 	}
 	running, ready := startup.Status()
 	if !running || !ready {
@@ -310,6 +354,9 @@ func TestPrepareElevatedAdminEnsuresTaskAndCleansStandardState(t *testing.T) {
 	prodStartup.Prepare(context.Background(), windowsStartupOptions{})
 	if !reflect.DeepEqual(prodBackend.legacyCalls, []string{prodBackend.exe}) {
 		t.Fatalf("release legacyCalls = %v, want [%s]", prodBackend.legacyCalls, prodBackend.exe)
+	}
+	if !reflect.DeepEqual(prodBackend.legacyRunCalls, []string{prodBackend.exe}) {
+		t.Fatalf("release legacyRunCalls = %v, want [%s]", prodBackend.legacyRunCalls, prodBackend.exe)
 	}
 
 	// A manual elevated launch with the setting off removes stale admin tasks.

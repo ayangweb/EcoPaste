@@ -165,6 +165,7 @@ func newPlatformRunner() (*runner, error) {
 		language:             string(snapshot.Appearance.Language),
 		startHidden:          true,
 		showSettingsOnLaunch: showSettings,
+		loginLaunch:          startupArgs.LoginLaunch && !showSettings,
 		beforeShowPanel:      history.rememberPasteTarget,
 		placer: newPanelPlacer(windowState, func() string {
 			return string(store.Snapshot().Clipboard.Window.Position)

@@ -9,6 +9,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/menu"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
+	"github.com/ayangweb/EcoPaste/internal/storage"
 	"github.com/ayangweb/EcoPaste/internal/ui"
 	"github.com/ayangweb/EcoPaste/internal/update"
 	"github.com/nsgo-dev/nsgo/core"
@@ -23,6 +24,13 @@ func (application *Application) Run(app *core.Scope) {
 	if err := developmentIdentityError(core.App()); err != nil {
 		slog.Error("invalid application identity", "module", "app", "error", err)
 		os.Exit(1)
+	}
+	if core.App().ID == storage.ReleaseBundleID {
+		if removed, err := macos.RemoveLegacyLoginAgent(); err != nil {
+			slog.Warn("remove legacy login agent", "module", "app.startup", "error", err)
+		} else if removed {
+			slog.Info("removed legacy login agent", "module", "app.startup")
+		}
 	}
 	i18n.Bind(app)
 	application.nativeCleanup = []func(){macos.CloseNotices}
@@ -114,6 +122,7 @@ func (application *Application) Run(app *core.Scope) {
 			openSettings()
 		}
 	})
+	desktop.OnLaunchData(app, func([]byte) {})
 	desktop.OnOpenFiles(app, func(paths []string) {
 		if path, ok := firstBackupPath(paths); ok {
 			runBackupImport(app, runtime, path, store, hotKeys.reload, autostart)

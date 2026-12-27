@@ -14,6 +14,7 @@ const (
 	enableAdminArgPrefix     = "--ecopaste-enable-admin="
 	standardRestartArgPrefix = "--ecopaste-standard-restarted="
 	nsgoLoginArgument        = "--nsgo-launched-at-login"
+	legacyLoginArgument      = "--auto-launch"
 )
 
 type windowsStartupOptions struct {
@@ -35,7 +36,8 @@ func parseWindowsStartupArgs(args []string) windowsStartupOptions {
 			options.AdminRestartLaunch = true
 		case arg == showSettingsArgument:
 			options.ShowSettings = true
-		case arg == nsgoLoginArgument || arg == strings.TrimPrefix(nsgoLoginArgument, "-"):
+		case arg == nsgoLoginArgument || arg == strings.TrimPrefix(nsgoLoginArgument, "-"),
+			arg == legacyLoginArgument || arg == strings.TrimPrefix(legacyLoginArgument, "-"):
 			options.LoginLaunch = true
 		case strings.HasPrefix(arg, enableAdminArgPrefix):
 			if pid, ok := parseWindowsPID(strings.TrimPrefix(arg, enableAdminArgPrefix)); ok {

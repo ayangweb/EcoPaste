@@ -8,6 +8,7 @@
 
 ### 🐛 Bug Fixes
 
+* Fix EcoPaste opening the Settings window unexpectedly when starting at login or when a duplicate login instance starts on Windows and macOS, while a normal second launch still opens Settings
 * Fix Windows global shortcuts such as a standalone F1–F12 key or a custom key combination not hiding the clipboard panel when pressed again while the panel is open
 
 * Fix mouse wheel scrolling not working when hovering over the inactive clipboard panel on Windows with the "Scroll inactive windows when I hover over them" option disabled or while focus remains in the foreground app
