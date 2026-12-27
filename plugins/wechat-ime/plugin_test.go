@@ -154,6 +154,18 @@ func TestManifestDeclaresPluginContract(t *testing.T) {
 	if manifest.ID != pluginID || manifest.Version != pluginVersion || manifest.APIVersion != pluginapi.ProtocolVersion || !validManifestEntry(manifest.Entry) {
 		t.Fatalf("manifest identity = %+v", manifest)
 	}
+	entry, ok := manifest.Entry.(map[string]any)
+	if !ok {
+		t.Fatalf("manifest entry = %#v, want platform map", manifest.Entry)
+	}
+	for _, platform := range []string{"darwin/arm64", "darwin/amd64", "linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64"} {
+		target, ok := entry[platform].(string)
+		if !ok || target == "" {
+			t.Errorf("manifest missing entry for %s", platform)
+		} else if strings.HasPrefix(platform, "windows/") && !strings.HasSuffix(target, ".exe") {
+			t.Errorf("manifest entry for %s = %q, want .exe", platform, target)
+		}
+	}
 	required := map[string]bool{
 		pluginapi.PermissionClipboardRead: true, pluginapi.PermissionClipboardWrite: true,
 		pluginapi.PermissionStorage: true, pluginapi.PermissionNotifications: true, pluginapi.PermissionNetwork: true,

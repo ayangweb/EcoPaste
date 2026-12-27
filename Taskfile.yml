@@ -84,7 +84,7 @@ tasks:
       - go run ./scripts/pluginbuild build
 
   plugins-test:
-    desc: 运行宿主平台支持的内置插件测试（macOS 启用 cgo；微信输入法插件需要 OpenSSL）
+    desc: 运行宿主平台支持的内置插件测试（macOS 启用 cgo 以支持原生 OCR，其他平台使用 CGO_ENABLED=0）
     cmds:
       - go run ./scripts/pluginbuild test
 

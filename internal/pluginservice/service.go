@@ -260,13 +260,10 @@ func (s *Service) installer() (*plugin.Installer, error) {
 }
 
 // officialPluginIDs lists the official plugins offered in production builds
-// for the target platform. wechat-ime is macOS-only because its SDK requires
-// darwin cgo and its manifest declares only a darwin entry.
-func officialPluginIDs(goos string) []string {
-	if goos == "darwin" {
-		return []string{"wechat-ime", "ocr"}
-	}
-	return []string{"ocr"}
+// for the target platform. Both official plugins ship entries for macOS,
+// Windows and Linux.
+func officialPluginIDs(string) []string {
+	return []string{"wechat-ime", "ocr"}
 }
 
 // PluginCatalog returns installable plugins for the current distribution mode.

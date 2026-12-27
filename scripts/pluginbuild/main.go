@@ -196,17 +196,12 @@ func validateEntryPath(rel string) error {
 	return nil
 }
 
-func buildEnv(goos, goarch, cgo string, openssl bool) []string {
+func buildEnv(goos, goarch, cgo string) []string {
 	env := os.Environ()
 	overrides := map[string]string{
 		"CGO_ENABLED": cgo,
 		"GOOS":        goos,
 		"GOARCH":      goarch,
-	}
-	if openssl {
-		if prefix := opensslPrefix(); prefix != "" && os.Getenv("PKG_CONFIG_PATH") == "" {
-			overrides["PKG_CONFIG_PATH"] = filepath.Join(prefix, "lib", "pkgconfig")
-		}
 	}
 	filtered := make([]string, 0, len(env)+len(overrides))
 	for _, item := range env {
@@ -220,20 +215,6 @@ func buildEnv(goos, goarch, cgo string, openssl bool) []string {
 		filtered = append(filtered, key+"="+value)
 	}
 	return filtered
-}
-
-func opensslPrefix() string {
-	for _, name := range []string{"openssl@4", "openssl"} {
-		output, err := exec.Command("brew", "--prefix", name).Output()
-		if err != nil {
-			continue
-		}
-		prefix := strings.TrimSpace(string(output))
-		if prefix != "" {
-			return prefix
-		}
-	}
-	return ""
 }
 
 func buildPlugin(ctx context.Context, plugin pluginInfo, goos, goarch, cgo, outDir string, stdout io.Writer) (string, error) {
@@ -250,7 +231,7 @@ func buildPlugin(ctx context.Context, plugin pluginInfo, goos, goarch, cgo, outD
 	}
 	cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-buildvcs=false", "-o", target, ".")
 	cmd.Dir = plugin.Dir
-	cmd.Env = buildEnv(goos, goarch, cgo, goos == "darwin" && plugin.ID == "wechat-ime")
+	cmd.Env = buildEnv(goos, goarch, cgo)
 	cmd.Stdout = stdout
 	cmd.Stderr = stdout
 	if err := cmd.Run(); err != nil {
@@ -331,7 +312,7 @@ func runTests(ctx context.Context, root, goos, goarch string, stdout io.Writer) 
 		fmt.Fprintf(stdout, "==> test %s\n", filepath.ToSlash(filepath.Join(pluginRootDir, plugin.ID)))
 		cmd := exec.CommandContext(ctx, "go", "test", "./...")
 		cmd.Dir = plugin.Dir
-		cmd.Env = buildEnv(goos, goarch, cgo, goos == "darwin" && plugin.ID == "wechat-ime")
+		cmd.Env = buildEnv(goos, goarch, cgo)
 		cmd.Stdout = stdout
 		cmd.Stderr = stdout
 		if err := cmd.Run(); err != nil {

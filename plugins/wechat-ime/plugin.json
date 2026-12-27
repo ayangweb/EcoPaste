@@ -13,7 +13,11 @@
   "minHostVersion": ">=2.0.0",
   "entry": {
     "darwin/arm64": "bin/darwin/arm64/wechat-ime",
-    "darwin/amd64": "bin/darwin/amd64/wechat-ime"
+    "darwin/amd64": "bin/darwin/amd64/wechat-ime",
+    "linux/amd64": "bin/linux/amd64/wechat-ime",
+    "linux/arm64": "bin/linux/arm64/wechat-ime",
+    "windows/amd64": "bin/windows/amd64/wechat-ime.exe",
+    "windows/arm64": "bin/windows/arm64/wechat-ime.exe"
   },
   "author": "EcoPaste",
   "license": "Apache-2.0",

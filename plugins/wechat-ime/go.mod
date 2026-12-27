@@ -22,3 +22,8 @@ require (
 )
 
 replace github.com/ayangweb/EcoPaste/pkg/pluginapi => ../../pkg/pluginapi
+
+// Local copy of github.com/mkdir700/wx-ime-sdk/go at
+// v0.0.0-20261113084629-48f55c99a8fa with the cgo/OpenSSL secp128r1 identity
+// implementation replaced by pure Go. See third_party/wx-ime-sdk/PATCHES.md.
+replace github.com/mkdir700/wx-ime-sdk/go => ./third_party/wx-ime-sdk

@@ -7,7 +7,7 @@
 * Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
 * Add a plugin system with an out-of-process runtime and SDK on macOS, Windows and Linux, including a Plugins settings page with search, filters, an installed list, a catalog and a detail view for installing, updating, reconfiguring, running commands and uninstalling plugins, plus permission confirmation, plugin notifications, clipboard events and writing clipboard items back to history
 * Add the Image OCR plugin: recognize text from history images, search images by their recognized text, and index existing images in the background; macOS uses native OCR while Windows and Linux use a configurable third-party OCR service
-* Add the WeChat IME Sync plugin
+* Add the WeChat IME Sync plugin for macOS, Windows and Linux
 
 ### 🐛 Bug Fixes
 

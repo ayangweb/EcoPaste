@@ -20,7 +20,7 @@
 
 - 进程隔离天然满足“单个插件崩溃/卡死不影响主程序”，并可跨语言实现（插件不要求用 Go 编写）。
 - stdio 通信在所有桌面平台行为一致，无需开放网络端口或处理防火墙；stderr 直接重定向到独立日志文件。
-- Go 主程序保持 `CGO_ENABLED=0`，需要 cgo 或系统框架（如 macOS Vision、OpenSSL）的插件各自独立构建。
+- Go 主程序保持 `CGO_ENABLED=0`，需要 cgo 或系统框架（如 macOS Vision）的插件各自独立构建；`wechat-ime` 使用本地纯 Go 补丁的 wx-ime-sdk 实现 secp128r1 身份与 ECDH，不再依赖 cgo/OpenSSL，三端共用同一纯 Go 实现（macOS 宿主插件构建仍因 `ocr` 原生 Vision 启用 cgo）。
 - 相比 WASM/脚本嵌入，进程模型对依赖、语言、系统 API 的兼容面最广，架构复杂度可控。
 
 ## 2. 模块与边界
@@ -135,7 +135,7 @@ manifest 用 `capabilities` 声明扩展能力，宿主用 `Manager.HasCapabilit
 - 进程创建、管道与信号处理分为 `process_unix.go`（`//go:build unix`，独立进程组 + 组信号）与 `process_windows.go`（Windows Job Object 管理器，插件进程隐藏窗口并随 Job 回收子进程树；`process_other.go` 为非 Windows 非 Unix 平台回退）。
 - 路径统一 `filepath`，manifest 的 `entry` 使用正斜杠并在解析时 `filepath.FromSlash`。
 - 日志、配置、状态目录由宿主注入，符合各平台数据目录约定。
-- 插件按 `GOOS/GOARCH` 分发入口，内置插件可同时携带多平台二进制；官方目录按宿主 OS 过滤：macOS 提供 `wechat-ime`（仅 darwin cgo）与 `ocr`，Windows/Linux 仅提供 `ocr`（使用第三方 HTTP OCR 服务，原生 Vision 仅 macOS）。
+- 插件按 `GOOS/GOARCH` 分发入口，内置官方插件均声明 macOS、Windows、Linux 入口；官方目录在三端均提供 `wechat-ime`（纯 Go 实现，不依赖 cgo/OpenSSL）与 `ocr`（原生 Vision 仅 macOS，Windows/Linux 使用第三方 HTTP OCR 服务）。
 - macOS `internal/app`、Windows/Linux `internal/desktopapp` 通过共享 `internal/pluginservice` 接入插件目录、安装/卸载、启用/禁用、配置、命令执行、插件通知、剪贴板事件桥接、插件写剪贴板（自写入抑制）与 OCR 历史索引/回填；Windows/Linux 共享设置页 `internal/desktopui/settings_plugins*.go` 提供与 macOS 一致的插件列表、筛选搜索、详情、配置表单、命令运行与管理操作。
 
 ## 10. 验证（第二阶段）
@@ -152,7 +152,7 @@ manifest 用 `capabilities` 声明扩展能力，宿主用 `Manager.HasCapabilit
 - 发现与安装：隐藏目录跳过；本地包归档限制 128 MiB、展开后 256 MiB、最多 2000 个条目，拒绝重复路径，SHA-256 流式计算；卸载后清理持久化配置目录与插件数据目录。
 - RPC 与宿主 API：调用取消通过 `context.Context` 传递，初始化完成前插件发起的宿主请求返回 `CodeUnavailable`，插件配置读取使用初始化快照。
 - OCR 插件：识别遵循调用取消；模板占位符单次替换（支持未知占位符报错、未闭合 `{{` 原样保留）；base64 只编码一次；远程请求不跟随重定向；图片文件限流读取；Vision 异常被捕获为错误返回。
-- 微信输入法插件：确认失败时保留已投递标记，只重试确认而不重复写剪贴板；未配对时拒绝 `send` 命令；关闭时等待配对协程结束。
+- 微信输入法插件：确认失败时保留已投递标记，只重试确认而不重复写剪贴板；未配对时拒绝 `send` 命令；关闭时等待配对协程结束；本地 wx-ime-sdk 的纯 Go secp128r1 实现用 OpenSSL 生成的 PKCS#8 密钥与 ECDH 共享密钥向量校验兼容性（并验证 OpenSSL 能读取生成的私钥）。
 - 宿主集成：插件目录以 semver 比较本地包与已安装版本，仅在本地版本更高时标记更新；OCR 回填轮询单飞；设置页重建时从字段列表移除插件字段。
 - 跨平台适配：`internal/pluginservice` 服务与 OCR 索引/识别测试；`internal/desktopapp` 覆盖插件通知排队与投递、服务显式启动时序、设置插件路径（真实服务集成/无服务错误）与桌面 OCR 流程校验；`internal/desktopui/settings_plugins_test.go` 覆盖插件 tab、筛选与搜索、空态、详情配置/命令/管理、启用确认与取消复位、卸载确认、插件变化刷新、禁用运行提示与失败 Toast；`scripts/pluginbuild` 覆盖入口解析、打包校验与校验和；`plugins/ocr` 测试适配非 macOS 平台在 `auto` 下回退远程服务的预期。
 
@@ -171,8 +171,8 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 第一阶段：调研、`pkg/pluginapi` SDK、`internal/plugin` 运行时（发现、生命周期、RPC、权限、配置、依赖/冲突、能力扩展、跨平台进程处理）。
 - [x] 第二阶段：核心与 SDK 自动测试（含 race）通过；待接入 app 层与设置 UI 后补充端到端验证。
 - [x] 接入 `internal/app`：用户插件目录、剪贴板写入与事件发布（含图片存储路径 `imagePath`）、通知桥接、退出关闭（`internal/app/plugins.go`）；设置窗口新增「插件」页，提供插件列表、状态与权限展示及启用/停用开关（`internal/native/macos/settings_plugins.go`）。
-- [x] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（`plugins/wechat-ime` 独立模块与 cgo 构建，配对/轮询/收发/重试/确认封装在插件内；通过本地插件包在开发环境安装后启用）。
-- [ ] 第四阶段：Windows 平台完善后再做跨设备同步联调（暂不开始）。
+- [x] 第三阶段：基于 [wx-ime-sdk](https://github.com/mkdir700/wx-ime-sdk) 的微信输入法插件（`plugins/wechat-ime` 独立模块，`third_party/wx-ime-sdk` 保存固定提交的本地补丁副本并将 cgo/OpenSSL 的 secp128r1 身份实现替换为纯 Go；配对/轮询/收发/重试/确认封装在插件内；通过本地插件包在开发环境安装后启用，manifest 声明 macOS、Windows、Linux 入口）。
+- [ ] 第四阶段：与真实微信输入法账号的跨设备同步联调（Windows/Linux 插件适配与纯 Go 构建已完成，真实账号配对/收发仍待手工验证）。
 - [x] 第五阶段（插件本体）：`plugins/ocr` 独立模块，macOS 原生 OCR 直接调用 Vision（`vision_darwin.m` + cgo，其他平台回退 stub），第三方 OCR 采用声明式 HTTP 适配器（`provider`/`endpoint`/`method`/`bodyFormat`/`headers`/`query`/`bodyTemplate`/`responseTextPath`/`responseErrorPath`/`apiKey`/`timeoutSec`，支持 json/form/multipart 与 `{{imageBase64}}` 等占位符、路径通配提取与错误路径）。
 - [x] 历史记录图片项右键菜单新增「识别图片文字」，调用 `ocr` 能力（`ocr.recognize`）并将识别文字复制到剪贴板，带中英文 i18n 与失败提示。
 - [x] 设置窗口新增「插件」页（列表、状态、权限展示、启用/停用开关、中英文文案）。
@@ -184,14 +184,14 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 插件安装（开发环境本地包）：`task plugins` 生成宿主平台本地插件包，`internal/plugin/install.go` 只做本地扫描/校验/解压/回滚/卸载，应用按开发/生产模式隔离目录与安装入口；设置页插件目录支持安装、同版本重装、更新与卸载，安装后由 `Manager.Refresh` 热重载。
 - [ ] 线上插件分发与 Release 工作流：后续单独规划；当前生产模式只保留官方目录占位与“线上分发未开放”提示，不接入线上资源。
 - [x] 插件系统巡检与维护：拆分 `internal/plugin/manager.go` 职责（发现、生命周期、`supervisor`、`api`）；加固隐藏目录发现、本地包安装校验、RPC 调用取消与初始化门禁、卸载持久化数据清理；加固 OCR 上下文与远程请求、微信输入法收据确认与关闭生命周期；收敛宿主 OCR 能力常量、更新标记与设置页字段清理；新增 schema v3 的 `ocr_indexed` 标记与 2.0.0 → 2.0.1 原地迁移，空 OCR 结果不再重复识别。
-- [x] 跨平台完整适配：抽出共享 `internal/pluginservice`（macOS `internal/app` 与 Windows/Linux `internal/desktopapp` 共用）；Windows/Linux 接入插件服务、剪贴板事件与 OCR 入队/回填、插件写剪贴板、系统通知、设置页完整「插件」tab（列表、搜索、筛选、详情、配置表单、命令运行、更新/重装/卸载、启用与卸载确认）；Windows/Linux 图片右键菜单新增「识别文字」；`task plugins` / `task plugins-test` 通过 `scripts/pluginbuild` 跨平台构建、打包并测试宿主支持的官方插件；Windows/Linux 仅提供官方 `ocr`（第三方 HTTP OCR），`wechat-ime` 仅 macOS。
+- [x] 跨平台完整适配：抽出共享 `internal/pluginservice`（macOS `internal/app` 与 Windows/Linux `internal/desktopapp` 共用）；Windows/Linux 接入插件服务、剪贴板事件与 OCR 入队/回填、插件写剪贴板、系统通知、设置页完整「插件」tab（列表、搜索、筛选、详情、配置表单、命令运行、更新/重装/卸载、启用与卸载确认）；Windows/Linux 图片右键菜单新增「识别文字」；`task plugins` / `task plugins-test` 通过 `scripts/pluginbuild` 跨平台构建、打包并测试宿主支持的官方插件；三端均提供官方 `wechat-ime` 与 `ocr`，`wechat-ime` 改用本地纯 Go secp128r1 实现并在 Windows/Linux 以 `CGO_ENABLED=0` 构建，`scripts/pluginbuild` 不再注入 OpenSSL 构建环境。
 
 ### 已知限制
 
 - 插件配置 `text` 类型在设置页按单行文本输入渲染；当前官方插件用于 JSON 片段与短参数，后续有多行编辑需求时再切换为多行文本控件。
-- `wechat-ime` 仅支持 macOS（darwin cgo + wx-ime-sdk + OpenSSL），Windows/Linux 不可安装；`ocr` 的原生识别仅在 macOS 可用，Windows/Linux 通过第三方 HTTP OCR 服务配置使用。
+- `wechat-ime` 已支持 macOS、Windows、Linux（插件业务代码与本地 wx-ime-sdk 纯 Go secp128r1 实现三端共用）；与真实微信输入法账号的跨设备配对/收发尚未在自动测试中验证。`ocr` 的原生识别仅在 macOS 可用，Windows/Linux 通过第三方 HTTP OCR 服务配置使用。
 - 生产模式尚未开放线上插件分发，目录中安装仍返回“线上分发未开放”；本地包安装仅开发环境可用。
-- Windows/Linux 插件设置页、系统通知与 OCR 动作的自动测试与交叉编译已通过，真机 GUI 手工验收待补充。
+- Windows/Linux 插件设置页、系统通知、OCR 动作与微信输入法插件的构建/自动测试已通过，真机 GUI 与真实微信输入法账号联调待补充。
 
 ## 12. 插件分发与安装：开发/生产隔离（本地包优先，线上分发预留）
 
@@ -201,14 +201,14 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 
 - 环境判断统一基于 `storage.Mode()`（开发版与正式版本身使用不同应用身份和数据目录）。
 - **开发环境（`storage.Dev`）**：插件目录只来自本机 `build/plugins/packages/` 的本地插件包；`ECOPASTE_LOCAL_PLUGIN_DIR` 可覆盖目录。应用按当前 `GOOS/GOARCH` 安装到 `<数据根>/plugins/<id>/`。完全不发起网络请求。
-- **生产环境（`storage.Prod`）**：不读取本地包目录，也不提供本地包回退。插件目录只展示当前平台官方插件占位（macOS 为 `wechat-ime`、`ocr`；Windows/Linux 仅 `ocr`）；点击安装返回明确的“线上插件分发尚未开放”错误；卸载已存在的用户插件仍按用户目录工作。
+- **生产环境（`storage.Prod`）**：不读取本地包目录，也不提供本地包回退。插件目录只展示当前平台官方插件占位（三端均为 `wechat-ime`、`ocr`）；点击安装返回明确的“线上插件分发尚未开放”错误；卸载已存在的用户插件仍按用户目录工作。
 - 后续线上分发只需在 `internal/plugin` 增加线上获取实现，并在 `internal/app/plugins.go` 的生产分支接入同一套 `SettingsPluginCatalogItem` → 安装 → `Manager.Refresh` 流程；设置页、权限、配置与启停逻辑不需要改。未确定下载源、签名清单或更新策略前，不提前写死 GitHub API 或 Release 命名。
 
 ### 12.2 本地构建与打包
 
 - **平台入口与跨平台构建**：manifest 的 `entry` 是 `GOOS/GOARCH` 到二进制相对路径的映射；`scripts/pluginbuild` 统一实现入口解析、`go build -trimpath -buildvcs=false` 输出 `<outdir>/<entry>` 与打包校验。`scripts/build-plugin-target.sh <id> <goos> <goarch> <cgo> <outdir>` 与 `scripts/package-plugin.sh <id> <version> <stage> <dist> [platform]` 保留为薄封装，委托 `go run ./scripts/pluginbuild`；Windows 不依赖 bash/python3/zip 也可直接使用任务入口。
-- **一键构建**：`task plugins`（`go run ./scripts/pluginbuild build`）遍历 `plugins/*/plugin.json`，读取宿主 `go env GOOS/GOARCH`，只构建并打包声明了宿主入口的平台插件到 `build/plugins/packages/`（暂存于 `build/plugins/.stage/<id>/`）：macOS 启用 cgo 构建 `wechat-ime` 与 `ocr`，Windows/Linux 自动跳过无宿主入口的 `wechat-ime` 并以 `CGO_ENABLED=0` 构建 `ocr`；旧的内置目录 `cmd/ecopaste/resources/plugins/` 不再生成，也不参与打包或发现。
-- **插件测试**：`task plugins-test`（`go run ./scripts/pluginbuild test`）遍历 `plugins/*/plugin.json`，跳过当前宿主无入口的插件（`wechat-ime` 仅 macOS），macOS 以 `CGO_ENABLED=1` 运行插件测试并为微信输入法注入 OpenSSL `PKG_CONFIG_PATH`，Windows/Linux 以 `CGO_ENABLED=0` 运行 `ocr` 测试。
+- **一键构建**：`task plugins`（`go run ./scripts/pluginbuild build`）遍历 `plugins/*/plugin.json`，读取宿主 `go env GOOS/GOARCH`，只构建并打包声明了宿主入口的平台插件到 `build/plugins/packages/`（暂存于 `build/plugins/.stage/<id>/`）：三端均构建 `wechat-ime` 与 `ocr`；macOS 因 `ocr` 原生 Vision 启用 cgo，Windows/Linux 以 `CGO_ENABLED=0` 构建（`wechat-ime` 已无 cgo/OpenSSL 依赖）；旧的内置目录 `cmd/ecopaste/resources/plugins/` 不再生成，也不参与打包或发现。
+- **插件测试**：`task plugins-test`（`go run ./scripts/pluginbuild test`）遍历 `plugins/*/plugin.json` 并测试当前宿主有入口的全部内置插件（包括 `wechat-ime`）；macOS 以 `CGO_ENABLED=1` 运行插件测试（供 OCR Vision），Windows/Linux 以 `CGO_ENABLED=0` 运行，不再需要 OpenSSL `PKG_CONFIG_PATH`。
 - **打包校验**：`scripts/pluginbuild package` 复制 `plugin.json`、校验 manifest 的 `id` 与 `version` 一致、校验当前平台对应入口存在且非空；允许 manifest 声明其他平台但不要求本地同时产出。产物为 `plugin-<id>-<version>.zip` 与同名 `.zip.sha256`；zip 根目录是 `plugin.json` 与按平台分目录的入口文件（Go `archive/zip` 生成，跨平台一致且保持可执行权限）。
 - **开发启动**：`task dev` 会设置 `ECOPASTE_LOCAL_PLUGIN_DIR=<仓库绝对路径>/build/plugins/packages`。未设置时应用会从当前工作目录或可执行文件向上查找 `<祖先>/build/plugins/packages`，适配 `cmd/ecopaste/build/dev` 下启动的开发构建。
 

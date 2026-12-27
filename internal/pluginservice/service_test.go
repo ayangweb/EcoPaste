@@ -287,22 +287,16 @@ func TestProductionCatalogNeverUsesLocalPackages(t *testing.T) {
 }
 
 func TestOfficialPluginCatalogFiltersByPlatform(t *testing.T) {
-	for _, test := range []struct {
-		goos string
-		want []string
-	}{
-		{goos: "darwin", want: []string{"wechat-ime", "ocr"}},
-		{goos: "windows", want: []string{"ocr"}},
-		{goos: "linux", want: []string{"ocr"}},
-	} {
-		service := New(Options{OS: test.goos, Arch: "amd64", Mode: func() string { return storage.Prod }})
+	for _, goos := range []string{"darwin", "windows", "linux"} {
+		want := []string{"wechat-ime", "ocr"}
+		service := New(Options{OS: goos, Arch: "amd64", Mode: func() string { return storage.Prod }})
 		catalog := service.PluginCatalog()
-		if len(catalog) != len(test.want) {
-			t.Fatalf("%s catalog = %+v, want ids %v", test.goos, catalog, test.want)
+		if len(catalog) != len(want) {
+			t.Fatalf("%s catalog = %+v, want ids %v", goos, catalog, want)
 		}
-		for index, id := range test.want {
+		for index, id := range want {
 			if catalog[index].ID != id {
-				t.Fatalf("%s catalog[%d] = %q, want %q", test.goos, index, catalog[index].ID, id)
+				t.Fatalf("%s catalog[%d] = %q, want %q", goos, index, catalog[index].ID, id)
 			}
 		}
 	}
