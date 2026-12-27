@@ -65,6 +65,7 @@ type Item struct {
 	IsPinned      bool      `json:"isPinned"`
 	IsSensitive   bool      `json:"isSensitive"`
 	Note          *string   `json:"note,omitempty"`
+	Shortcut      string    `json:"shortcut,omitempty"`
 	CreatedAt     time.Time `json:"createdAt"`
 	UpdatedAt     time.Time `json:"updatedAt"`
 	SourceAppName *string   `json:"sourceAppName,omitempty"`
@@ -74,8 +75,8 @@ type Item struct {
 const insertItemSQL = `INSERT INTO clipboard_items
 	(id, kind, sub_kind, group_id, source_app_id, content, content_hash, search_text,
 	 summary, file_types, size, width, height, use_count, is_favorite, is_pinned,
-	 is_sensitive, note, created_at, updated_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	 is_sensitive, note, shortcut, created_at, updated_at)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?)`
 
 // Sort selects the history order. Pinned items always come first.
 type Sort string
@@ -170,10 +171,10 @@ func (d *DB) IncrementUseCount(ctx context.Context, id string) error {
 
 const itemColumns = `id, kind, sub_kind, group_id, source_app_id, content, content_hash,
 	search_text, summary, file_types, size, width, height, use_count, is_favorite,
-	is_pinned, is_sensitive, note, created_at, updated_at`
+	is_pinned, is_sensitive, note, shortcut, created_at, updated_at`
 
 func itemArgs(item *Item) []any {
-	return appendItemArgs(make([]any, 0, 20), item)
+	return appendItemArgs(make([]any, 0, 21), item)
 }
 
 func appendItemArgs(args []any, item *Item) []any {
@@ -181,7 +182,7 @@ func appendItemArgs(args []any, item *Item) []any {
 		item.ID, item.Kind, item.SubKind, item.GroupID, item.SourceAppID, item.Content,
 		item.ContentHash, item.SearchText, item.Summary, item.FileTypes, item.Size,
 		item.Width, item.Height, item.UseCount, item.IsFavorite, item.IsPinned,
-		item.IsSensitive, item.Note, formatTime(item.CreatedAt), formatTime(item.UpdatedAt),
+		item.IsSensitive, item.Note, item.Shortcut, formatTime(item.CreatedAt), formatTime(item.UpdatedAt),
 	)
 }
 
@@ -193,7 +194,7 @@ const listColumns = `clipboard_items.id, clipboard_items.kind, clipboard_items.s
 	clipboard_items.summary, clipboard_items.file_types, clipboard_items.size,
 	clipboard_items.width, clipboard_items.height, clipboard_items.use_count,
 	clipboard_items.is_favorite, clipboard_items.is_pinned, clipboard_items.is_sensitive,
-	clipboard_items.note, clipboard_items.created_at,
+	clipboard_items.note, clipboard_items.shortcut, clipboard_items.created_at,
 	clipboard_items.updated_at`
 
 // FindByID returns the complete row, including content and search text.
@@ -410,11 +411,11 @@ func scanListItem(row scanner) (*Item, error) {
 }
 
 type itemScanValues struct {
-	subKind, groupID, sourceAppID  sql.NullString
-	searchText, summary, fileTypes sql.NullString
-	size, width, height            sql.NullInt64
-	note, appName, appIcon         sql.NullString
-	createdAt, updatedAt           string
+	subKind, groupID, sourceAppID    sql.NullString
+	searchText, summary, fileTypes   sql.NullString
+	size, width, height              sql.NullInt64
+	note, shortcut, appName, appIcon sql.NullString
+	createdAt, updatedAt             string
 }
 
 // itemNullValues owns the copied nullable values for one scanned item so
@@ -431,7 +432,7 @@ type itemNullValues struct {
 // reusable across rows of one query.
 type itemScanState struct {
 	values itemScanValues
-	dest   [22]any
+	dest   [23]any
 }
 
 func newItemScanState() *itemScanState {
@@ -440,7 +441,7 @@ func newItemScanState() *itemScanState {
 		nil, nil, &state.values.subKind, &state.values.groupID, &state.values.sourceAppID, nil,
 		nil, &state.values.searchText, &state.values.summary, &state.values.fileTypes, &state.values.size, &state.values.width,
 		&state.values.height, nil, nil, nil, nil,
-		&state.values.note, &state.values.createdAt, &state.values.updatedAt,
+		&state.values.note, &state.values.shortcut, &state.values.createdAt, &state.values.updatedAt,
 		&state.values.appName, &state.values.appIcon,
 	}
 	return state
@@ -509,6 +510,9 @@ func (v *itemScanValues) assign(item *Item, withAppName bool) {
 		storage := ensureNullValues(&box)
 		storage.note = v.note.String
 		item.Note = &storage.note
+	}
+	if v.shortcut.Valid {
+		item.Shortcut = v.shortcut.String
 	}
 	if withAppName {
 		if v.appName.Valid {

@@ -155,3 +155,53 @@ func openBenchmarkDB(b *testing.B, name string) *DB {
 	b.Cleanup(func() { _ = db.Close() })
 	return db
 }
+
+func TestMergeBackupKeepsAvailableShortcutsAndDropsConflicts(t *testing.T) {
+	current := openTestDB(t)
+	backup := openTestDB(t)
+	ctx := context.Background()
+	localID, _, err := current.Upsert(ctx, testItem(KindText, "local", "local"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := current.SetItemShortcut(ctx, localID, "Alt+1"); err != nil {
+		t.Fatal(err)
+	}
+	conflictID, _, err := backup.Upsert(ctx, testItem(KindText, "imported conflict", "conflict"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := backup.SetItemShortcut(ctx, conflictID, "Alt+1"); err != nil {
+		t.Fatal(err)
+	}
+	freeID, _, err := backup.Upsert(ctx, testItem(KindText, "imported free", "free"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := backup.SetItemShortcut(ctx, freeID, "Alt+2"); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := current.MergeBackup(ctx, backup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Items != 2 {
+		t.Fatalf("merge result = %+v", result)
+	}
+	local, err := current.FindByID(ctx, localID)
+	if err != nil || local == nil || local.Shortcut != "Alt+1" {
+		t.Fatalf("local shortcut = %+v, %v", local, err)
+	}
+	conflict, err := current.FindByID(ctx, conflictID)
+	if err != nil || conflict == nil {
+		t.Fatalf("merged conflict item = %+v, %v", conflict, err)
+	}
+	if conflict.Shortcut != "" {
+		t.Errorf("conflicting merged shortcut = %q, want cleared", conflict.Shortcut)
+	}
+	free, err := current.FindByID(ctx, freeID)
+	if err != nil || free == nil || free.Shortcut != "Alt+2" {
+		t.Fatalf("merged free shortcut = %+v, %v", free, err)
+	}
+}

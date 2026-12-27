@@ -369,3 +369,52 @@ func testImportPaths(t *testing.T) *storage.Paths {
 	}
 	return paths
 }
+
+func TestImportUpgradesBackupCreatedBeforeItemShortcuts(t *testing.T) {
+	ctx := context.Background()
+	src, sourceRoot := testSource(t)
+	raw, err := sql.Open("sqlite", filepath.Join(sourceRoot, "db", "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`DROP INDEX idx_clipboard_items_shortcut`,
+		`ALTER TABLE clipboard_items DROP COLUMN shortcut`,
+		`PRAGMA user_version = 2`,
+	} {
+		if _, err := raw.Exec(statement); err != nil {
+			raw.Close()
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	raw.Close()
+	archive := filepath.Join(sourceRoot, "old.ecopastebak")
+	if _, err := Export(ctx, src, archive, ExportOptions{Mode: ModePlain}); err != nil {
+		t.Fatal(err)
+	}
+	// The original archive stays untouched: its database remains unversioned
+	// only in the temporary extraction copy.
+	paths := testImportPaths(t)
+	if _, err := StageImport(ctx, archive, "", paths.State); err != nil {
+		t.Fatal(err)
+	}
+	result, applied, err := ApplyPendingImport(ctx, paths)
+	if err != nil || !applied || result.Items != 3 {
+		t.Fatalf("applied=%t result=%+v err=%v", applied, result, err)
+	}
+	db, err := database.Open(filepath.Join(paths.DB, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	page, err := db.Page(ctx, database.Query{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) == 0 {
+		t.Fatal("imported items missing")
+	}
+	if err := db.SetItemShortcut(ctx, page.Items[0].ID, "Alt+1"); err != nil {
+		t.Fatalf("upgraded database does not accept item shortcuts: %v", err)
+	}
+}
