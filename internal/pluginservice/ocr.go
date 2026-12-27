@@ -1,13 +1,16 @@
-package app
+package pluginservice
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 )
 
@@ -24,7 +27,7 @@ const (
 // inside the already-running OCR plugin process rather than spawning new
 // processes for each image.
 type ocrIndexer struct {
-	runtime  *clipboardRuntime
+	service  *Service
 	queue    chan string
 	backfill chan struct{}
 	done     chan struct{}
@@ -33,9 +36,9 @@ type ocrIndexer struct {
 	pending map[string]struct{}
 }
 
-func startOCRIndexer(ctx context.Context, runtime *clipboardRuntime) *ocrIndexer {
+func newOCRIndexer(ctx context.Context, service *Service) *ocrIndexer {
 	indexer := &ocrIndexer{
-		runtime:  runtime,
+		service:  service,
 		queue:    make(chan string, ocrQueueSize),
 		backfill: make(chan struct{}, 1),
 		done:     make(chan struct{}),
@@ -65,7 +68,7 @@ func (i *ocrIndexer) Enqueue(id string) {
 		i.mu.Lock()
 		delete(i.pending, id)
 		i.mu.Unlock()
-		slog.Warn("OCR queue full; skipping image", "module", "app.ocr", "item", id)
+		slogWarn("OCR queue full; skipping image", "item", id)
 	}
 }
 
@@ -109,15 +112,15 @@ func (i *ocrIndexer) run(ctx context.Context) {
 		default:
 		}
 		if active {
-			if i.runtime == nil || i.runtime.db == nil {
+			if i.service == nil || i.service.opts.DB == nil {
 				active = false
 				continue
 			}
 			if len(page) == 0 {
-				next, err := i.runtime.db.UnindexedImages(ctx, cursor, ocrBackfillBatch)
+				next, err := i.service.opts.DB.UnindexedImages(ctx, cursor, ocrBackfillBatch)
 				if err != nil {
 					if ctx.Err() == nil {
-						slog.Warn("query unindexed history images", "module", "app.ocr", "error", err)
+						slogWarn("query unindexed history images", "error", err)
 					}
 					active = false
 					continue
@@ -147,47 +150,47 @@ func (i *ocrIndexer) run(ctx context.Context) {
 }
 
 func (i *ocrIndexer) process(ctx context.Context, id string) {
-	runtime := i.runtime
-	if runtime == nil || runtime.db == nil || runtime.images == nil {
+	service := i.service
+	if service == nil || service.opts.DB == nil || service.opts.Images == nil {
 		return
 	}
-	plugins := runtime.pluginManager()
+	plugins := service.Manager()
 	if plugins == nil || !plugins.HasCapability(pluginapi.CapabilityOCR) {
 		return
 	}
-	item, err := runtime.db.FindByID(ctx, id)
+	item, err := service.opts.DB.FindByID(ctx, id)
 	if err != nil {
 		if ctx.Err() == nil {
-			slog.Warn("load image for background OCR", "module", "app.ocr", "item", id, "error", err)
+			slogWarn("load image for background OCR", "item", id, "error", err)
 		}
 		return
 	}
 	if item == nil || item.Kind != database.KindImage || item.Content == "" {
 		return
 	}
-	indexed, err := runtime.db.ImageOCRIndexed(ctx, id)
+	indexed, err := service.opts.DB.ImageOCRIndexed(ctx, id)
 	if err != nil {
 		if ctx.Err() == nil {
-			slog.Warn("read image OCR state", "module", "app.ocr", "item", id, "error", err)
+			slogWarn("read image OCR state", "item", id, "error", err)
 		}
 		return
 	}
 	if indexed || (item.SearchText != nil && strings.TrimSpace(*item.SearchText) != "") {
 		return
 	}
-	data, err := runtime.images.Read(item.Content)
+	data, err := service.opts.Images.Read(item.Content)
 	if err != nil {
 		if ctx.Err() == nil {
-			slog.Warn("read image for background OCR", "module", "app.ocr", "item", id, "error", err)
+			slogWarn("read image for background OCR", "item", id, "error", err)
 		}
 		return
 	}
 	callCtx, cancel := context.WithTimeout(ctx, ocrRecognizeTimeout)
-	text, err := recognizeImageText(callCtx, runtime, data)
+	text, err := service.RecognizeImageText(callCtx, data)
 	cancel()
 	if err != nil {
 		if ctx.Err() == nil {
-			slog.Debug("background OCR failed", "module", "app.ocr", "item", id, "error", err)
+			slogWarn("background OCR failed", "item", id, "error", err)
 		}
 		return
 	}
@@ -198,8 +201,8 @@ func (i *ocrIndexer) process(ctx context.Context, id string) {
 // indexed so later backfills skip them; only failed OCR attempts remain
 // eligible for retry.
 func (i *ocrIndexer) storeResult(ctx context.Context, id, text string) {
-	runtime := i.runtime
-	if runtime == nil || runtime.db == nil {
+	service := i.service
+	if service == nil || service.opts.DB == nil {
 		return
 	}
 	normalized := normalizeOCRSearchText(text)
@@ -207,15 +210,19 @@ func (i *ocrIndexer) storeResult(ctx context.Context, id, text string) {
 	if normalized != "" {
 		stored = &normalized
 	}
-	if err := runtime.db.SetImageSearchText(ctx, id, stored); err != nil {
+	if err := service.opts.DB.SetImageSearchText(ctx, id, stored); err != nil {
 		if ctx.Err() == nil {
-			slog.Warn("store OCR search text", "module", "app.ocr", "item", id, "error", err)
+			slogWarn("store OCR search text", "item", id, "error", err)
 		}
 		return
 	}
-	if stored != nil {
-		runtime.Signal()
+	if stored != nil && service.opts.Signal != nil {
+		service.opts.Signal()
 	}
+}
+
+func slogWarn(message string, args ...any) {
+	slog.Warn(message, append([]any{"module", "plugins.ocr"}, args...)...)
 }
 
 // normalizeOCRSearchText bounds the indexed text and trims surrounding
@@ -232,30 +239,47 @@ func normalizeOCRSearchText(text string) string {
 	return text
 }
 
-// triggerOCRBackfillWhenReady starts a one-shot backfill once an OCR-capable
+// EnqueueOCR schedules an image history item for background OCR.
+func (s *Service) EnqueueOCR(id string) {
+	if s == nil || id == "" {
+		return
+	}
+	s.mu.Lock()
+	indexer := s.ocr
+	s.mu.Unlock()
+	indexer.Enqueue(id)
+}
+
+// TriggerOCRBackfillWhenReady starts a one-shot backfill once an OCR-capable
 // plugin is running. Enabling a plugin starts its process asynchronously, so
 // poll briefly for the capability instead of dropping the request.
-func (r *clipboardRuntime) triggerOCRBackfillWhenReady() {
-	if r == nil || r.ocr == nil {
+func (s *Service) TriggerOCRBackfillWhenReady() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	indexer := s.ocr
+	ctx := s.ctx
+	s.mu.Unlock()
+	if indexer == nil {
 		return
 	}
 	ready := func() bool {
-		plugins := r.pluginManager()
+		plugins := s.Manager()
 		return plugins != nil && plugins.HasCapability(pluginapi.CapabilityOCR)
 	}
 	if ready() {
-		r.ocr.TriggerBackfill()
+		indexer.TriggerBackfill()
 		return
 	}
-	if !r.ocrReadyPending.CompareAndSwap(false, true) {
+	if !s.ocrReadyPending.CompareAndSwap(false, true) {
 		return
 	}
-	ctx := r.ctx
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	go func() {
-		defer r.ocrReadyPending.Store(false)
+		defer s.ocrReadyPending.Store(false)
 		ticker := time.NewTicker(200 * time.Millisecond)
 		defer ticker.Stop()
 		deadline := time.NewTimer(15 * time.Second)
@@ -268,10 +292,62 @@ func (r *clipboardRuntime) triggerOCRBackfillWhenReady() {
 				return
 			case <-ticker.C:
 				if ready() {
-					r.ocr.TriggerBackfill()
+					indexer.TriggerBackfill()
 					return
 				}
 			}
 		}
 	}()
+}
+
+// RecognizeImageText runs the enabled OCR plugin against image bytes and
+// returns trimmed recognized text. It reports ErrorOCRUnavailable when no
+// plugin provides the ocr capability.
+func (s *Service) RecognizeImageText(ctx context.Context, data []byte) (string, error) {
+	if s == nil {
+		return "", i18n.Error(i18n.ErrorOCRUnavailable)
+	}
+	plugins := s.Manager()
+	if plugins == nil || !plugins.HasCapability(pluginapi.CapabilityOCR) {
+		return "", i18n.Error(i18n.ErrorOCRUnavailable)
+	}
+	path, cleanup, err := writeOCRImage(data)
+	if err != nil {
+		return "", err
+	}
+	defer cleanup()
+	var result struct {
+		Text string `json:"text"`
+	}
+	if _, err := plugins.CallCapability(ctx, pluginapi.CapabilityOCR, pluginapi.MethodOCRRecognize,
+		map[string]any{"imagePath": path}, &result); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(result.Text), nil
+}
+
+// writeOCRImage stages the image in a private temporary file for the OCR
+// plugin process, which receives only a filesystem path.
+func writeOCRImage(data []byte) (string, func(), error) {
+	file, err := os.CreateTemp("", "ecopaste-ocr-*.png")
+	if err != nil {
+		return "", nil, fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
+	}
+	path := file.Name()
+	cleanup := func() { _ = os.Remove(path) }
+	if err := file.Chmod(0o600); err != nil {
+		_ = file.Close()
+		cleanup()
+		return "", nil, fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
+	}
+	if _, err := file.Write(data); err != nil {
+		_ = file.Close()
+		cleanup()
+		return "", nil, fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
+	}
+	if err := file.Close(); err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
+	}
+	return path, cleanup, nil
 }

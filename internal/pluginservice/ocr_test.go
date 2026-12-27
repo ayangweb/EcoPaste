@@ -1,8 +1,10 @@
-package app
+package pluginservice
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -25,7 +27,7 @@ func TestNormalizeOCRSearchTextTrimsAndBounds(t *testing.T) {
 
 func TestOCRIndexerEnqueueDeduplicatesAndStops(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	indexer := startOCRIndexer(ctx, &clipboardRuntime{})
+	indexer := newOCRIndexer(ctx, &Service{})
 	indexer.Enqueue("")
 	indexer.Enqueue("item-1")
 	indexer.Enqueue("item-1")
@@ -54,8 +56,17 @@ func TestOCRIndexerMarksEmptySuccessAndKeepsFailuresRetryable(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	ctx := context.Background()
-	runtime := &clipboardRuntime{db: db, changed: make(chan struct{}, 1)}
-	indexer := &ocrIndexer{runtime: runtime}
+	changed := make(chan struct{}, 1)
+	service := &Service{opts: Options{
+		DB: db,
+		Signal: func() {
+			select {
+			case changed <- struct{}{}:
+			default:
+			}
+		},
+	}}
+	indexer := &ocrIndexer{service: service}
 
 	failedID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindImage, Content: "failed.png"})
 	if err != nil {
@@ -83,7 +94,7 @@ func TestOCRIndexerMarksEmptySuccessAndKeepsFailuresRetryable(t *testing.T) {
 		t.Fatalf("empty OCR search text = %v, err=%v", item.SearchText, err)
 	}
 	select {
-	case <-runtime.changed:
+	case <-changed:
 		t.Fatal("empty OCR result signaled a search refresh")
 	default:
 	}
@@ -105,8 +116,30 @@ func TestOCRIndexerMarksEmptySuccessAndKeepsFailuresRetryable(t *testing.T) {
 		t.Fatalf("OCR search text = %v, err=%v", item.SearchText, err)
 	}
 	select {
-	case <-runtime.changed:
+	case <-changed:
 	default:
 		t.Fatal("non-empty OCR result did not signal a search refresh")
+	}
+}
+
+func TestWriteOCRImageStagesPrivateFileAndCleansUp(t *testing.T) {
+	path, cleanup, err := writeOCRImage([]byte("png-bytes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("temp file mode = %v, want 0600", info.Mode().Perm())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != "png-bytes" {
+		t.Fatalf("temp file = %q, err=%v", data, err)
+	}
+	cleanup()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("cleanup left temp file: %v", err)
 	}
 }

@@ -273,25 +273,3 @@ func TestOCRRejectsNonImageAndMissingPlugin(t *testing.T) {
 		t.Fatal("OCR without a plugin succeeded")
 	}
 }
-
-func TestWriteOCRImageStagesPrivateFileAndCleansUp(t *testing.T) {
-	path, cleanup, err := writeOCRImage([]byte("png-bytes"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != 0o600 {
-		t.Errorf("mode = %v, want 0600", info.Mode().Perm())
-	}
-	data, err := os.ReadFile(path)
-	if err != nil || string(data) != "png-bytes" {
-		t.Fatalf("staged data = %q, %v", data, err)
-	}
-	cleanup()
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Errorf("staged file still exists after cleanup: %v", err)
-	}
-}

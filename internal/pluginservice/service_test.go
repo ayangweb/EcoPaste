@@ -1,4 +1,4 @@
-package app
+package pluginservice
 
 import (
 	"archive/zip"
@@ -17,7 +17,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/plugin"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -154,7 +153,7 @@ func writeLocalTestPluginPackage(t *testing.T, dir, id, version, content string)
 	return archivePath
 }
 
-func testPluginRuntime(t *testing.T) (*clipboardRuntime, *plugin.Manager, *storage.Paths) {
+func testPluginService(t *testing.T, mode string) (*Service, *plugin.Manager, *storage.Paths) {
 	t.Helper()
 	root := t.TempDir()
 	paths := &storage.Paths{
@@ -168,39 +167,36 @@ func testPluginRuntime(t *testing.T) (*clipboardRuntime, *plugin.Manager, *stora
 			t.Fatal(err)
 		}
 	}
-	rt := &clipboardRuntime{paths: paths}
-	manager := plugin.NewManager(plugin.Options{
-		Roots:       []plugin.Root{{Dir: filepath.Join(root, "plugins"), Source: plugin.SourceUser}},
-		ConfigDir:   filepath.Join(paths.Config, "plugins"),
-		StateDir:    filepath.Join(paths.State, "plugins"),
-		LogDir:      filepath.Join(paths.Logs, "plugins"),
+	service := New(Options{
+		Paths:       paths,
 		HostVersion: "2.0.0",
-		Host:        &pluginHost{runtime: rt},
 		Locale:      func() string { return "zh-CN" },
+		Mode:        func() string { return mode },
 	})
-	if err := manager.Load(context.Background()); err != nil {
+	if err := service.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	rt.setPluginManager(manager)
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = manager.Close(ctx)
+		_ = service.Close()
 	})
-	return rt, manager, paths
+	manager := service.Manager()
+	if manager == nil {
+		t.Fatal("plugin manager did not start")
+	}
+	return service, manager, paths
 }
 
 func TestLocalPluginCatalogAndInstallFlow(t *testing.T) {
 	packages := filepath.Join(t.TempDir(), "packages")
 	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "binary-one")
 	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", packages)
-	rt, manager, paths := testPluginRuntime(t)
+	service, manager, paths := testPluginService(t, storage.Dev)
 
-	catalog := rt.pluginCatalog()
+	catalog := service.PluginCatalog()
 	if len(catalog) != 1 || catalog[0].ID != "demo" || catalog[0].Installed || catalog[0].AvailableVersion != "1.0.0" {
 		t.Fatalf("initial local catalog = %+v", catalog)
 	}
-	result, err := rt.installOfficialPlugin(context.Background(), "demo")
+	result, err := service.Install(context.Background(), "demo")
 	if err != nil || !strings.Contains(result, "1.0.0") {
 		t.Fatalf("install result = %q, err=%v", result, err)
 	}
@@ -212,14 +208,14 @@ func TestLocalPluginCatalogAndInstallFlow(t *testing.T) {
 	if data, err := os.ReadFile(entryPath); err != nil || string(data) != "binary-one" {
 		t.Fatalf("installed entry = %q, err=%v", data, err)
 	}
-	catalog = rt.pluginCatalog()
+	catalog = service.PluginCatalog()
 	if len(catalog) != 1 || !catalog[0].Installed || catalog[0].InstalledVersion != "1.0.0" {
 		t.Fatalf("installed catalog = %+v", catalog)
 	}
 
 	// Rebuilding the same version locally must reinstall the new binary.
 	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "binary-two")
-	if result, err := rt.installOfficialPlugin(context.Background(), "demo"); err != nil || !strings.Contains(result, "1.0.0") {
+	if result, err := service.Install(context.Background(), "demo"); err != nil || !strings.Contains(result, "1.0.0") {
 		t.Fatalf("reinstall result = %q, err=%v", result, err)
 	}
 	if data, err := os.ReadFile(entryPath); err != nil || string(data) != "binary-two" {
@@ -230,7 +226,7 @@ func TestLocalPluginCatalogAndInstallFlow(t *testing.T) {
 	if err := os.Remove(filepath.Join(packages, plugin.PackageArchiveName("demo", "1.0.0"))); err != nil {
 		t.Fatal(err)
 	}
-	catalog = rt.pluginCatalog()
+	catalog = service.PluginCatalog()
 	if len(catalog) != 1 || !catalog[0].Installed || catalog[0].AvailableVersion != "" {
 		t.Fatalf("catalog after removing package = %+v", catalog)
 	}
@@ -249,7 +245,7 @@ func TestLocalPluginCatalogAndInstallFlow(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(pluginDataDir, "storage.json"), []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rt.uninstallOfficialPlugin(context.Background(), "demo"); err != nil {
+	if _, err := service.Uninstall(context.Background(), "demo"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := manager.Get("demo"); ok {
@@ -267,22 +263,48 @@ func TestProductionCatalogNeverUsesLocalPackages(t *testing.T) {
 	packages := filepath.Join(t.TempDir(), "packages")
 	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "binary")
 	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", packages)
-	previous := pluginStorageMode
-	pluginStorageMode = func() string { return storage.Prod }
-	t.Cleanup(func() { pluginStorageMode = previous })
-	rt := &clipboardRuntime{paths: &storage.Paths{Root: t.TempDir()}}
+	service := New(Options{
+		Paths:  &storage.Paths{Root: t.TempDir()},
+		Mode:   func() string { return storage.Prod },
+		Locale: func() string { return "zh-CN" },
+		OS:     runtime.GOOS,
+		Arch:   runtime.GOARCH,
+	})
 
-	catalog := rt.pluginCatalog()
-	if len(catalog) != 2 {
-		t.Fatalf("production catalog = %+v", catalog)
+	catalog := service.PluginCatalog()
+	want := officialPluginIDs(runtime.GOOS)
+	if len(catalog) != len(want) {
+		t.Fatalf("production catalog = %+v, want %d entries", catalog, len(want))
 	}
 	for _, item := range catalog {
 		if item.ID == "demo" || item.AvailableVersion != "" {
 			t.Fatalf("production catalog leaked local package: %+v", item)
 		}
 	}
-	if _, err := rt.installOfficialPlugin(context.Background(), "ocr"); err == nil || !strings.Contains(err.Error(), "线上") {
+	if _, err := service.Install(context.Background(), "ocr"); err == nil || !strings.Contains(err.Error(), "线上") {
 		t.Fatalf("production install error = %v", err)
+	}
+}
+
+func TestOfficialPluginCatalogFiltersByPlatform(t *testing.T) {
+	for _, test := range []struct {
+		goos string
+		want []string
+	}{
+		{goos: "darwin", want: []string{"wechat-ime", "ocr"}},
+		{goos: "windows", want: []string{"ocr"}},
+		{goos: "linux", want: []string{"ocr"}},
+	} {
+		service := New(Options{OS: test.goos, Arch: "amd64", Mode: func() string { return storage.Prod }})
+		catalog := service.PluginCatalog()
+		if len(catalog) != len(test.want) {
+			t.Fatalf("%s catalog = %+v, want ids %v", test.goos, catalog, test.want)
+		}
+		for index, id := range test.want {
+			if catalog[index].ID != id {
+				t.Fatalf("%s catalog[%d] = %q, want %q", test.goos, index, catalog[index].ID, id)
+			}
+		}
 	}
 }
 
@@ -290,9 +312,9 @@ func TestUninstallPropagatesDisableFailure(t *testing.T) {
 	packages := filepath.Join(t.TempDir(), "packages")
 	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "not-an-executable")
 	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", packages)
-	rt, manager, paths := testPluginRuntime(t)
+	service, manager, paths := testPluginService(t, storage.Dev)
 	ctx := context.Background()
-	if _, err := rt.installOfficialPlugin(ctx, "demo"); err != nil {
+	if _, err := service.Install(ctx, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	entryRel := "bin/" + runtime.GOOS + "/" + runtime.GOARCH + "/plugin"
@@ -323,7 +345,7 @@ func TestUninstallPropagatesDisableFailure(t *testing.T) {
 	if err := manager.SetEnabled(ctx, "other", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rt.uninstallOfficialPlugin(ctx, "demo"); err == nil || !strings.Contains(err.Error(), "required by other") {
+	if _, err := service.Uninstall(ctx, "demo"); err == nil || !strings.Contains(err.Error(), "required by other") {
 		t.Fatalf("uninstall with dependent enabled error = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(paths.Root, "plugins", "demo")); err != nil {
@@ -335,25 +357,25 @@ func TestLocalPluginCatalogMarksUpdateAvailableOnlyForNewerVersions(t *testing.T
 	packages := filepath.Join(t.TempDir(), "packages")
 	writeLocalTestPluginPackage(t, packages, "demo", "1.0.0", "binary-one")
 	t.Setenv("ECOPASTE_LOCAL_PLUGIN_DIR", packages)
-	rt, _, _ := testPluginRuntime(t)
+	service, _, _ := testPluginService(t, storage.Dev)
 	ctx := context.Background()
-	if _, err := rt.installOfficialPlugin(ctx, "demo"); err != nil {
+	if _, err := service.Install(ctx, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	catalog := rt.pluginCatalog()
+	catalog := service.PluginCatalog()
 	if len(catalog) != 1 || catalog[0].UpdateAvailable {
 		t.Fatalf("fresh install marked update: %+v", catalog)
 	}
 
 	writeLocalTestPluginPackage(t, packages, "demo", "2.0.0", "binary-two")
-	catalog = rt.pluginCatalog()
+	catalog = service.PluginCatalog()
 	if len(catalog) != 1 || !catalog[0].UpdateAvailable || catalog[0].InstalledVersion != "1.0.0" || catalog[0].AvailableVersion != "2.0.0" {
 		t.Fatalf("newer package not marked update: %+v", catalog)
 	}
-	if _, err := rt.installOfficialPlugin(ctx, "demo"); err != nil {
+	if _, err := service.Install(ctx, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	catalog = rt.pluginCatalog()
+	catalog = service.PluginCatalog()
 	if len(catalog) != 1 || catalog[0].UpdateAvailable || catalog[0].InstalledVersion != "2.0.0" {
 		t.Fatalf("updated install still marked update: %+v", catalog)
 	}
@@ -365,7 +387,7 @@ func TestLocalPluginCatalogMarksUpdateAvailableOnlyForNewerVersions(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	catalog = rt.pluginCatalog()
+	catalog = service.PluginCatalog()
 	if len(catalog) != 1 || catalog[0].UpdateAvailable || catalog[0].AvailableVersion != "1.0.0" || catalog[0].InstalledVersion != "2.0.0" {
 		t.Fatalf("downgrade package marked update: %+v", catalog)
 	}
