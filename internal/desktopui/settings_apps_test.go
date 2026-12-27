@@ -142,14 +142,14 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 	app.WaitFor("id:settings-app-rules-0 >> text:"+wantSummary, 2*time.Second)
 
 	want := sourceapp.ModeCopyPlain | sourceapp.ModePastePlain
+	// Rule changes apply one at a time: each completion posts back to the app
+	// loop before the next queued change starts, so wait through the app so
+	// those posts run instead of blocking on the channel alone.
+	app.WaitUntil(5*time.Second, func() bool { return len(applied) >= 3 })
 	for i := 0; i < 3; i++ {
-		select {
-		case selection := <-applied:
-			if i == 2 && (selection.ID != `C:\Apps\Notepad.exe` || selection.Name != "Notepad" || selection.Mode != want) {
-				t.Fatalf("last selection = %+v, want Notepad mode %v", selection, want)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("source app selection %d was not applied", i)
+		selection := <-applied
+		if i == 2 && (selection.ID != `C:\Apps\Notepad.exe` || selection.Name != "Notepad" || selection.Mode != want) {
+			t.Fatalf("last selection = %+v, want Notepad mode %v", selection, want)
 		}
 	}
 	if len(applied) != 0 {
