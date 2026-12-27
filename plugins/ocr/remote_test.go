@@ -294,17 +294,20 @@ func TestPluginRecognizeUsesNativeWhenAvailableAndValidatesPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := plugin.recognize(context.Background(), imagePath, nil)
-	if err != nil {
-		t.Fatalf("recognize blank image: %v", err)
-	}
-	if strings.TrimSpace(result.Text) != "" {
-		t.Fatalf("blank image text = %q", result.Text)
-	}
-	if nativeAvailable() && result.Provider != "native" {
-		t.Fatalf("provider = %q, want native", result.Provider)
-	}
-	if !nativeAvailable() && result.Provider != "remote" {
-		t.Fatalf("provider = %q, want remote fallback attempt", result.Provider)
+	if nativeAvailable() {
+		if err != nil {
+			t.Fatalf("recognize blank image: %v", err)
+		}
+		if strings.TrimSpace(result.Text) != "" {
+			t.Fatalf("blank image text = %q", result.Text)
+		}
+		if result.Provider != "native" {
+			t.Fatalf("provider = %q, want native", result.Provider)
+		}
+	} else if err == nil || !strings.Contains(err.Error(), "endpoint") {
+		// Without native OCR, auto mode falls back to the remote provider and
+		// reports the missing endpoint until the user configures one.
+		t.Fatalf("recognize blank image without native OCR = %+v, %v; want endpoint error", result, err)
 	}
 	if _, err := plugin.recognize(context.Background(), "", nil); err == nil {
 		t.Fatal("empty path should fail")
