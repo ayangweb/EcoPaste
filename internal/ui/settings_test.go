@@ -13,7 +13,7 @@ import (
 )
 
 func TestSettingsNavigationHasLocalizedNativePages(t *testing.T) {
-	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "about"}
+	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "plugins", "about"}
 	tabs := settingsTabs()
 	if len(tabs) != len(want) {
 		t.Fatalf("settings navigation has %d tabs; want %d", len(tabs), len(want))

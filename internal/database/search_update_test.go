@@ -133,3 +133,141 @@ func assertSearchIntegrity(t *testing.T, db *DB) {
 		t.Fatalf("FTS integrity check: %v", err)
 	}
 }
+
+func TestSetImageSearchTextIsSearchableAndKeepsUpdatedAt(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	item := testItem(KindImage, "hash.png", "")
+	id, _, err := db.Upsert(ctx, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "receipt total 42"
+	if err := db.SetImageSearchText(ctx, id, &text); err != nil {
+		t.Fatal(err)
+	}
+	page, err := db.Page(ctx, Query{Keyword: "receipt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != id {
+		t.Fatalf("search for OCR text returned %+v", page.Items)
+	}
+	after, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.SearchText == nil || *after.SearchText != text {
+		t.Fatalf("search text = %v, want %q", after.SearchText, text)
+	}
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Errorf("updated_at changed from %v to %v", before.UpdatedAt, after.UpdatedAt)
+	}
+	// Text items must not be rewritten by the image-only method.
+	textID, _, err := db.Upsert(ctx, testItem(KindText, "original", "original"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetImageSearchText(ctx, textID, &text); err != nil {
+		t.Fatal(err)
+	}
+	textItem, err := db.FindByID(ctx, textID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if textItem.SearchText == nil || *textItem.SearchText != "original" {
+		t.Fatalf("text item search text was changed to %v", textItem.SearchText)
+	}
+}
+
+func TestUnindexedImagesPagesNewestFirst(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	var ids []string
+	for _, name := range []string{"a.png", "b.png", "c.png"} {
+		id, _, err := db.Upsert(ctx, testItem(KindImage, name, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	// Index the middle image; it must drop out of the backfill scan.
+	text := "already indexed"
+	if err := db.SetImageSearchText(ctx, ids[1], &text); err != nil {
+		t.Fatal(err)
+	}
+	// Text items are never part of the image backfill.
+	if _, _, err := db.Upsert(ctx, testItem(KindText, "plain text", "plain text")); err != nil {
+		t.Fatal(err)
+	}
+	first, err := db.UnindexedImages(ctx, 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != 1 || first[0].ID != ids[2] {
+		t.Fatalf("first page = %+v, want newest unindexed %s", first, ids[2])
+	}
+	second, err := db.UnindexedImages(ctx, first[0].RowID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second) != 1 || second[0].ID != ids[0] {
+		t.Fatalf("second page = %+v, want oldest unindexed %s", second, ids[0])
+	}
+	rest, err := db.UnindexedImages(ctx, second[0].RowID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rest) != 0 {
+		t.Fatalf("final page = %+v, want empty", rest)
+	}
+}
+
+func TestEmptyOCRResultMarksImageIndexed(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	item := testItem(KindImage, "blank.png", "")
+	id, _, err := db.Upsert(ctx, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexed, err := db.ImageOCRIndexed(ctx, id)
+	if err != nil || indexed {
+		t.Fatalf("initial ImageOCRIndexed = %v, err = %v", indexed, err)
+	}
+	unindexed, err := db.UnindexedImages(ctx, 0, 10)
+	if err != nil || len(unindexed) != 1 || unindexed[0].ID != id {
+		t.Fatalf("initial unindexed = %+v, err = %v", unindexed, err)
+	}
+
+	if err := db.SetImageSearchText(ctx, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	indexed, err = db.ImageOCRIndexed(ctx, id)
+	if err != nil || !indexed {
+		t.Fatalf("ImageOCRIndexed after empty result = %v, err = %v", indexed, err)
+	}
+	unindexed, err = db.UnindexedImages(ctx, 0, 10)
+	if err != nil || len(unindexed) != 0 {
+		t.Fatalf("unindexed after empty result = %+v, err = %v", unindexed, err)
+	}
+	after, err := db.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.SearchText != nil {
+		t.Fatalf("search text = %v, want nil", *after.SearchText)
+	}
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Errorf("updated_at changed from %v to %v", before.UpdatedAt, after.UpdatedAt)
+	}
+	assertSearchIntegrity(t, db)
+}

@@ -25,7 +25,7 @@ tasks:
   dev:
     desc: 启动开发模式（开发身份，Alt+C 打开剪贴板面板）
     cmds:
-      - nsgo dev -id {{.DEV_ID}} cmd/ecopaste
+      - ECOPASTE_LOCAL_PLUGIN_DIR="$(pwd)/build/plugins/packages" nsgo dev -id {{.DEV_ID}} cmd/ecopaste
 
   build-dev:
     desc: 构建独立身份的本地开发应用，产物在 build/dev/
@@ -77,6 +77,16 @@ tasks:
         sh: go run ./scripts/pkglist
     cmds:
       - go test -race {{.PACKAGES | splitList "\n" | join " "}}
+
+  plugins:
+    desc: 构建宿主平台插件包到 build/plugins/packages（开发环境本地安装用，不依赖网络）
+    cmds:
+      - go run ./scripts/pluginbuild build
+
+  plugins-test:
+    desc: 运行宿主平台支持的内置插件测试（macOS 启用 cgo 以支持原生 OCR，其他平台使用 CGO_ENABLED=0）
+    cmds:
+      - go run ./scripts/pluginbuild test
 
   changelog:
     desc: 校验中英文 Changelog 结构、署名与链接一致

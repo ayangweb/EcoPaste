@@ -10,7 +10,7 @@ import (
 )
 
 func TestSettingsTabsHaveMetadata(t *testing.T) {
-	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "about"}
+	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "plugins", "about"}
 	if len(settingsTabs) != len(want) {
 		t.Fatalf("settings tabs = %d; want %d", len(settingsTabs), len(want))
 	}
@@ -26,7 +26,7 @@ func TestSettingsTabsHaveMetadata(t *testing.T) {
 }
 
 func TestSettingsPagesMatchNavigation(t *testing.T) {
-	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "about"}
+	want := []string{"general", "appearance", "clipboard", "interaction", "shortcuts", "data", "plugins", "about"}
 	onMain(func() {
 		view := newSettings(settingsEmitterFunc(func(string, any) {}))
 		defer view.Close()

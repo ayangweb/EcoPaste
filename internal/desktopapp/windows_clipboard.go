@@ -13,6 +13,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/native/windows"
+	"github.com/ayangweb/EcoPaste/internal/pluginservice"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -69,6 +70,7 @@ type windowsClipboardRuntime struct {
 	store   *settings.Store
 	changed chan struct{}
 	sounds  atomic.Pointer[desktopSounds]
+	plugins atomic.Pointer[pluginservice.Service]
 	dataMu  sync.Mutex
 
 	appIcons  *storage.AppIconStore
@@ -192,6 +194,19 @@ func (r *windowsClipboardRuntime) setSounds(sounds *desktopSounds) {
 	}
 }
 
+func (r *windowsClipboardRuntime) setPlugins(service *pluginservice.Service) {
+	if r != nil {
+		r.plugins.Store(service)
+	}
+}
+
+func (r *windowsClipboardRuntime) pluginService() *pluginservice.Service {
+	if r == nil {
+		return nil
+	}
+	return r.plugins.Load()
+}
+
 func (r *windowsClipboardRuntime) triggerSound(event sound.Event) {
 	if r == nil {
 		return
@@ -203,7 +218,7 @@ func (r *windowsClipboardRuntime) triggerSound(event sound.Event) {
 
 func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
 	r.dataMu.Lock()
-	_, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
+	id, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
 	r.dataMu.Unlock()
 	if err != nil {
 		slog.Error("capture clipboard item", "module", "desktopapp.clipboard", "error", err)
@@ -213,6 +228,12 @@ func (r *windowsClipboardRuntime) capture(ctx context.Context, payload clipboard
 		return
 	}
 	r.triggerSound(sound.Copy)
+	if plugins := r.pluginService(); plugins != nil {
+		plugins.PublishClipboardEvent(payload, "", id)
+		if len(payload.PNG) > 0 {
+			plugins.EnqueueOCR(id)
+		}
+	}
 	// Favorites and explicit sorts refresh on deduplication; newest-first
 	// lists do not move when an existing row is reused.
 	sortOrder := r.store.Snapshot().Clipboard.Content.Sort

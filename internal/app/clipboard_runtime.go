@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"sync"
@@ -12,9 +13,13 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
+	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/plugin"
+	"github.com/ayangweb/EcoPaste/internal/pluginservice"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
+	"github.com/ayangweb/EcoPaste/pkg/pluginapi"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -37,10 +42,35 @@ type clipboardRuntime struct {
 	watcher       *clipboard.Watcher
 	sounds        *soundPlayer
 	changed       chan struct{}
+	pluginsMu     sync.RWMutex
+	plugins       *pluginservice.Service
 
 	dataMu sync.Mutex
 
 	backupOverwritePending atomic.Bool
+}
+
+func (r *clipboardRuntime) setPluginService(service *pluginservice.Service) {
+	r.pluginsMu.Lock()
+	r.plugins = service
+	r.pluginsMu.Unlock()
+}
+
+func (r *clipboardRuntime) pluginService() *pluginservice.Service {
+	if r == nil {
+		return nil
+	}
+	r.pluginsMu.RLock()
+	defer r.pluginsMu.RUnlock()
+	return r.plugins
+}
+
+func (r *clipboardRuntime) pluginManager() *plugin.Manager {
+	service := r.pluginService()
+	if service == nil {
+		return nil
+	}
+	return service.Manager()
 }
 
 func (r *clipboardRuntime) Signal() {
@@ -51,7 +81,7 @@ func (r *clipboardRuntime) Signal() {
 }
 
 func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payload, source clipboard.SourceApp) {
-	_, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
+	id, captured, deduplicated, err := r.service.CaptureDetailed(ctx, payload, source)
 	if err != nil {
 		slog.Error("capture clipboard item", "module", "app.clipboard", "error", err)
 		return
@@ -60,6 +90,12 @@ func (r *clipboardRuntime) capture(ctx context.Context, payload clipboard.Payloa
 		return
 	}
 	r.sounds.trigger(copySound)
+	if service := r.pluginService(); service != nil {
+		service.PublishClipboardEvent(payload, "", id)
+		if len(payload.PNG) > 0 {
+			service.EnqueueOCR(id)
+		}
+	}
 	slog.Debug("captured clipboard item", "module", "app.clipboard")
 	if shouldRefreshHistory(r.store.Snapshot().Clipboard.Content.Sort, deduplicated) {
 		r.Signal()
@@ -148,6 +184,16 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 		Guard:   service.Guard,
 		Capture: runtime.capture,
 	}
+	pluginService := newPluginService(paths, db, images, service, runtime.Signal)
+	if err := pluginService.Start(ctx); err != nil {
+		slog.Error("load plugins", "module", "app.plugins", "error", err)
+	}
+	runtime.setPluginService(pluginService)
+	runtime.watcher = &clipboard.Watcher{
+		Source:  pasteboardSource{icons: iconCache},
+		Guard:   service.Guard,
+		Capture: runtime.capture,
+	}
 	done := make(chan struct{})
 	go func() {
 		runtime.watcher.Run(ctx)
@@ -157,6 +203,9 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 	cacheCleanupDone := startCacheCleanup(ctx, runtime)
 	app.OnQuit(func(context.Context) {
 		cancel()
+		if err := pluginService.Close(); err != nil {
+			slog.Warn("close plugins", "module", "app.plugins", "error", err)
+		}
 		timer := time.NewTimer(150 * time.Millisecond)
 		select {
 		case <-done:
@@ -168,4 +217,30 @@ func startClipboard(app *core.Scope, paths *storage.Paths, store *settings.Store
 		db.Close()
 	})
 	return runtime, nil
+}
+
+func newPluginService(paths *storage.Paths, db *database.DB, images *storage.ImageStore, service *clipboard.Service, signal func()) *pluginservice.Service {
+	return pluginservice.New(pluginservice.Options{
+		Paths:       paths,
+		DB:          db,
+		Images:      images,
+		Clipboard:   service,
+		Signal:      signal,
+		HostVersion: core.App().Version,
+		Notify: func(_ string, notice pluginapi.NotifyParams) {
+			kind := macos.NoticeInfo
+			switch notice.Kind {
+			case pluginapi.NoticeSuccess:
+				kind = macos.NoticeSuccess
+			case pluginapi.NoticeWarning:
+				kind = macos.NoticeWarning
+			case pluginapi.NoticeError:
+				kind = macos.NoticeError
+			}
+			showNotice(macos.Notice{Kind: kind, Title: notice.Title, Message: notice.Message})
+		},
+		Logf: func(format string, args ...any) {
+			slog.Warn(fmt.Sprintf(format, args...), "module", "app.plugins")
+		},
+	})
 }

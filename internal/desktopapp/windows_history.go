@@ -68,6 +68,18 @@ func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error 
 	return nil
 }
 
+// OCR recognizes text in an image item through the enabled OCR plugin and
+// copies the result to the clipboard as a self-write.
+func (h *windowsHistory) OCR(ctx context.Context, id string) error {
+	var recognize func(context.Context, []byte) (string, error)
+	if h.runtime != nil {
+		if plugins := h.runtime.pluginService(); plugins != nil {
+			recognize = plugins.RecognizeImageText
+		}
+	}
+	return recognizeHistoryImage(ctx, h.findEntry, h.images, id, recognize, h.copyText)
+}
+
 // CopyText writes plain text to the pasteboard as a self-write so the watcher
 // does not record the copied preview fragment as clipboard history.
 func (h *windowsHistory) CopyText(_ context.Context, text string) error {

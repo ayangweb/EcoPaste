@@ -25,6 +25,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/native/linux"
+	"github.com/ayangweb/EcoPaste/internal/pluginservice"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
@@ -69,6 +70,7 @@ type linuxClipboardRuntime struct {
 	fileIconCache *linuxFileIconCache
 	policy        *sourceapp.Policy
 	notify        func()
+	plugins       *pluginservice.Service
 	sounds        *desktopSounds
 
 	ctx       context.Context
@@ -102,12 +104,13 @@ func newLinuxClipboardRuntime(
 	iconCache *linuxAppIconCache,
 	fileIconCache *linuxFileIconCache,
 	notify func(),
+	plugins *pluginservice.Service,
 ) *linuxClipboardRuntime {
 	childCtx, cancel := context.WithCancel(ctx)
 	runtime := &linuxClipboardRuntime{
 		app: app, display: display, selection: selection, wayland: wayland, store: store, db: db, images: images, appIcons: appIcons,
 		iconCache: iconCache, fileIcons: fileIcons, fileIconCache: fileIconCache,
-		policy: policy, notify: notify, ctx: childCtx, cancel: cancel,
+		policy: policy, notify: notify, plugins: plugins, ctx: childCtx, cancel: cancel,
 		done: make(chan struct{}), cacheDone: make(chan struct{}), cacheNow: time.Now,
 	}
 	service := &clipboard.Service{
@@ -316,7 +319,7 @@ func (r *linuxClipboardRuntime) readSnapshot() (clipboard.Payload, clipboard.Sou
 
 func (r *linuxClipboardRuntime) capture(payload clipboard.Payload, source clipboard.SourceApp) {
 	r.dataMu.Lock()
-	_, captured, deduplicated, err := r.service.CaptureDetailed(r.ctx, payload, source)
+	id, captured, deduplicated, err := r.service.CaptureDetailed(r.ctx, payload, source)
 	r.dataMu.Unlock()
 	if err != nil {
 		if r.ctx.Err() == nil {
@@ -328,6 +331,12 @@ func (r *linuxClipboardRuntime) capture(payload clipboard.Payload, source clipbo
 		return
 	}
 	r.triggerSound(sound.Copy)
+	if r.plugins != nil {
+		r.plugins.PublishClipboardEvent(payload, "", id)
+		if len(payload.PNG) > 0 {
+			r.plugins.EnqueueOCR(id)
+		}
+	}
 	sortOrder := r.store.Snapshot().Clipboard.Content.Sort
 	if !deduplicated || sortOrder.RefreshesOnReuse() {
 		if r.notify != nil {

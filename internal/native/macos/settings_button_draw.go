@@ -81,6 +81,8 @@ func settingsButtonFill(state *settingsButtonState, view objc.ID, enabled, press
 		return blendColors(accent, objc.ID(classNSColor).Send(sel("whiteColor")), 0.12*hover)
 	case settingsButtonOutline:
 		return settingsButtonNeutralFill(view, enabled, pressed, hover, 0, 0, 0.05, 0.08, 0.11, 0.15)
+	case settingsButtonIcon:
+		return settingsButtonNeutralFill(view, enabled, pressed, hover, 0, 0, 0.06, 0.09, 0.13, 0.17)
 	case settingsButtonDestructive:
 		light, dark := 0.10, 0.15
 		if pressed {
@@ -151,6 +153,7 @@ func settingsButtonBorder(state *settingsButtonState, view objc.ID, enabled bool
 
 func settingsButtonTextColor(state *settingsButtonState, view objc.ID, enabled, pressed bool, hover float64) objc.ID {
 	label := objc.ID(classNSColor).Send(sel("labelColor"))
+	secondary := objc.ID(classNSColor).Send(sel("secondaryLabelColor"))
 	accent := objc.ID(classNSColor).Send(sel("controlAccentColor"))
 	if !enabled {
 		if state.variant == settingsButtonPrimary {
@@ -173,6 +176,9 @@ func settingsButtonTextColor(state *settingsButtonState, view objc.ID, enabled, 
 		}
 		return blendColors(accent, objc.ID(classNSColor).Send(sel("whiteColor")), 0.16*hover)
 	}
+	if state.muted {
+		return secondary
+	}
 	return label
 }
 
@@ -186,10 +192,13 @@ func settingsButtonLayoutIcon(self objc.ID, state *settingsButtonState, rect CGR
 	if iconSize <= 0 {
 		iconSize = settingsButtonIconSize
 	}
-	text := goString(self.Send(sel("title")))
-	textWidth := settingsTextWidth(text, settingsButtonFont(state.variant))
-	group := textWidth + iconSize + settingsButtonIconGap
-	x := (rect.Size.Width - group) / 2
+	x := (rect.Size.Width - iconSize) / 2
+	if !state.iconOnly {
+		text := goString(self.Send(sel("title")))
+		textWidth := settingsTextWidth(text, settingsButtonFont(state.variant))
+		group := textWidth + iconSize + settingsButtonIconGap
+		x = (rect.Size.Width - group) / 2
+	}
 	frame := CGRect{
 		Origin: CGPoint{X: x, Y: (rect.Size.Height - iconSize) / 2},
 		Size:   CGSize{Width: iconSize, Height: iconSize},
@@ -201,6 +210,9 @@ func settingsButtonLayoutIcon(self objc.ID, state *settingsButtonState, rect CGR
 }
 
 func settingsButtonDrawTitle(self objc.ID, state *settingsButtonState, rect CGRect, color objc.ID) {
+	if state.iconOnly {
+		return
+	}
 	text := goString(self.Send(sel("title")))
 	if text == "" {
 		return

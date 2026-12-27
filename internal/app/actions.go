@@ -86,6 +86,40 @@ func (m *historyModel) SaveImage(ctx context.Context, id string) error {
 	return nil
 }
 
+// OCR recognizes text in an image item through the enabled OCR plugin and
+// copies the recognized text to the clipboard.
+func (m *historyModel) OCR(ctx context.Context, id string) error {
+	item, err := m.item(ctx, id)
+	if err != nil {
+		return err
+	}
+	if item.Kind != database.KindImage {
+		return i18n.Error(i18n.ErrorNotImage)
+	}
+	if m.runtime == nil {
+		return i18n.Error(i18n.ErrorOCRUnavailable)
+	}
+	data, err := m.runtime.images.Read(item.Content)
+	if err != nil {
+		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
+	}
+	service := m.runtime.pluginService()
+	if service == nil {
+		return i18n.Error(i18n.ErrorOCRUnavailable)
+	}
+	text, err := service.RecognizeImageText(ctx, data)
+	if err != nil {
+		return err
+	}
+	if text == "" {
+		return i18n.Error(i18n.ErrorOCRNoText)
+	}
+	if !macos.CopyText(text) {
+		return i18n.Error(i18n.ErrorOCRCopy)
+	}
+	return nil
+}
+
 // SaveNote persists a note typed in the panel's inline note popover,
 // normalizes the value and applies auto-favorite when the setting is enabled.
 func (m *historyModel) SaveNote(ctx context.Context, id, value string) error {

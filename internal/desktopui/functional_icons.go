@@ -32,6 +32,7 @@ var (
 	iconMail         functionalIcon = tabler.Mail
 	iconPhoto        functionalIcon = tabler.Photo
 	iconPhotoDown    functionalIcon = tabler.PhotoDown
+	iconOCR          functionalIcon = tabler.TextRecognition
 	iconFiles        functionalIcon = tabler.Files
 	iconPalette      functionalIcon = tabler.Palette
 	iconNote         functionalIcon = tabler.Note

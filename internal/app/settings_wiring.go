@@ -7,6 +7,8 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/logging"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
+	"github.com/ayangweb/EcoPaste/internal/pluginservice"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sourceapp"
 	"github.com/ayangweb/EcoPaste/internal/storage"
@@ -93,7 +95,73 @@ func (w *settingsWiring) newModel() *settingsModel {
 	model.openLogs = w.openLogs
 	model.openDataDir = w.openDataDir
 	model.diagnostics = w.diagnostics
+	model.plugins = func() []presentation.SettingsPlugin {
+		service := w.pluginService()
+		if service == nil {
+			return nil
+		}
+		return service.SettingsPlugins()
+	}
+	model.pluginCatalog = func() []presentation.SettingsPluginCatalogItem {
+		service := w.pluginService()
+		if service == nil {
+			return nil
+		}
+		return service.PluginCatalog()
+	}
+	model.installPlugin = func(id string) (string, error) {
+		return runWithTimeoutValue(w.runtime(), 2*time.Minute, func(ctx context.Context, rt *clipboardRuntime) (string, error) {
+			return rt.installOfficialPlugin(ctx, id)
+		})
+	}
+	model.uninstallPlugin = func(id string) (string, error) {
+		return runWithTimeoutValue(w.runtime(), 30*time.Second, func(ctx context.Context, rt *clipboardRuntime) (string, error) {
+			return rt.uninstallOfficialPlugin(ctx, id)
+		})
+	}
+	model.pluginChanges = func() <-chan struct{} {
+		service := w.pluginService()
+		if service == nil {
+			return nil
+		}
+		return service.PluginChanges()
+	}
+	model.runPluginCommand = func(id, command string, input map[string]any) (string, error) {
+		return runWithTimeoutValue(w.runtime(), 30*time.Second, func(ctx context.Context, rt *clipboardRuntime) (string, error) {
+			service := rt.pluginService()
+			if service == nil {
+				return "", clipboardServiceDown()
+			}
+			return service.RunPluginCommand(ctx, id, command, input)
+		})
+	}
+	model.updatePluginConfig = func(id, key string, value any) error {
+		return runWithTimeout(w.runtime(), 15*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
+			service := rt.pluginService()
+			if service == nil {
+				return clipboardServiceDown()
+			}
+			return service.UpdatePluginConfig(ctx, id, key, value)
+		})
+	}
+	model.setPluginEnabled = func(id string, enabled bool) error {
+		return runWithTimeout(w.runtime(), 15*time.Second, func(ctx context.Context, rt *clipboardRuntime) error {
+			service := rt.pluginService()
+			if service == nil {
+				return clipboardServiceDown()
+			}
+			return service.SetEnabled(ctx, id, enabled)
+		})
+	}
 	return model
+}
+
+func (w *settingsWiring) pluginService() *pluginservice.Service {
+	runtime := w.runtime()
+	if runtime == nil {
+		return nil
+	}
+	return runtime.pluginService()
 }
 
 func (w *settingsWiring) setAppearance(theme string) error {

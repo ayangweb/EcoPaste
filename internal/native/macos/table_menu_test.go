@@ -24,6 +24,7 @@ func TestContextMenuAccelerators(t *testing.T) {
 		{"menuPin:", "t", commandModifier},
 		{"menuDelete:", keyEquivalentBackspace, 0},
 		{"menuSaveImage:", "", 0},
+		{"menuOCR:", "", 0},
 		{"menuMoveGroup:", "", 0},
 	}
 	for _, c := range cases {

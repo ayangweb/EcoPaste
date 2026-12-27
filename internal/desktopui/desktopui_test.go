@@ -34,6 +34,8 @@ type fakeHistory struct {
 	openErr      error
 	revealErr    error
 	saveImageErr error
+	ocrID        string
+	ocrErr       error
 	savedNoteID  string
 	savedNote    string
 	saveNoteErr  error
@@ -168,6 +170,13 @@ func (f *fakeHistory) SaveImage(_ context.Context, id string) error {
 	defer f.mu.Unlock()
 	f.savedImageID = id
 	return f.saveImageErr
+}
+
+func (f *fakeHistory) OCR(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ocrID = id
+	return f.ocrErr
 }
 
 func (f *fakeHistory) SaveNote(_ context.Context, id, text string) error {
@@ -369,6 +378,9 @@ type fakeSettings struct {
 	restoreCalls   int
 	restoreErr     error
 	restoreFn      func()
+
+	pluginChanges chan struct{}
+	pluginResults map[string]string
 }
 
 type backupExportCall struct {
@@ -385,6 +397,14 @@ type backupImportCall struct {
 func (f *fakeSettings) Load() presentation.SettingsValues {
 	f.loadCalls.Add(1)
 	return f.values
+}
+
+func (f *fakeSettings) PluginChanges() <-chan struct{} {
+	return f.pluginChanges
+}
+
+func (f *fakeSettings) PluginCommandResult(path string) string {
+	return f.pluginResults[path]
 }
 
 func (f *fakeSettings) Apply(path string, value any) error {

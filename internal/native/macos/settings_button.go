@@ -12,8 +12,9 @@ import (
 // Settings buttons share one capsule silhouette and one state model. Variants
 // only change the visual weight so every page reads as a single hierarchy:
 // primary carries the page's main action, outline covers every neutral action
-// with a hairline border, destructive marks reset/cleanup operations, and link
-// stays for navigation-style actions.
+// with a hairline border, destructive marks reset/cleanup operations, link
+// stays for navigation-style actions, and icon is the internal glyph-only
+// action.
 type settingsButtonVariant int
 
 const (
@@ -21,6 +22,7 @@ const (
 	settingsButtonOutline
 	settingsButtonDestructive
 	settingsButtonLink
+	settingsButtonIcon
 )
 
 const (
@@ -41,10 +43,14 @@ const (
 	settingsButtonBorderWidth              = 0.5
 	settingsButtonOutlineBorderOpacity     = 0.30
 	settingsButtonDestructiveBorderOpacity = 0.34
-	settingsButtonFocusWidth               = 2.4
-	settingsButtonFocusInset               = 1.2
-	settingsButtonDisabledFill             = 0.40
-	settingsButtonDisabledText             = 0.50
+	// settingsIconButtonSize is the square glyph-only action used for inline
+	// icon actions such as opening plugin details.
+	settingsIconButtonSize     = 18.0
+	settingsIconButtonGlyph    = 12.0
+	settingsButtonFocusWidth   = 2.4
+	settingsButtonFocusInset   = 1.2
+	settingsButtonDisabledFill = 0.40
+	settingsButtonDisabledText = 0.50
 )
 
 type settingsButtonState struct {
@@ -53,6 +59,8 @@ type settingsButtonState struct {
 	focused   bool
 	iconView  objc.ID
 	iconSize  float64
+	iconOnly  bool
+	muted     bool
 	minWidth  float64
 	rightEdge float64
 }
@@ -220,6 +228,28 @@ func newSettingsButton(text string, variant settingsButtonVariant, height, minWi
 	return button
 }
 
+// newSettingsIconButton builds the square glyph-only action used inside rows.
+// It shares the capsule state model, so hover, pressed and focus feedback match
+// the text buttons, but it deliberately has no border.
+func newSettingsIconButton(symbol string, size float64, muted bool) objc.ID {
+	registerSettingsButtonOnce.Do(registerSettingsButtonTargets)
+	button := objc.ID(settingsButtonClass).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{
+		Size: CGSize{Width: size, Height: size},
+	})
+	button.Send(sel("setBordered:"), false)
+	button.Send(sel("setFocusRingType:"), int64(0))
+	button.Send(sel("setRefusesFirstResponder:"), true)
+	state := &settingsButtonState{
+		variant:  settingsButtonIcon,
+		iconOnly: true,
+		muted:    muted,
+		hover:    newViewTransition(button),
+	}
+	settingsButtons[button] = state
+	setSettingsButtonIcon(button, symbol, settingsIconButtonGlyph)
+	return button
+}
+
 func setSettingsButtonIcon(button objc.ID, symbol string, size float64) {
 	state := settingsButtons[button]
 	if state == nil || symbol == "" {
@@ -238,20 +268,22 @@ func setSettingsButtonIcon(button objc.ID, symbol string, size float64) {
 	view.Send(sel("release"))
 	state.iconSize = size
 	state.iconView = view
-	title := goString(button.Send(sel("title")))
-	width := settingsButtonMeasuredWidth(state.variant, title, state.minWidth, size)
-	frame := send[CGRect](button, sel("frame"))
-	frame.Size.Width = width
-	if state.rightEdge > 0 {
-		frame.Origin.X = state.rightEdge - width
+	if !state.iconOnly {
+		title := goString(button.Send(sel("title")))
+		width := settingsButtonMeasuredWidth(state.variant, title, state.minWidth, size)
+		frame := send[CGRect](button, sel("frame"))
+		frame.Size.Width = width
+		if state.rightEdge > 0 {
+			frame.Origin.X = state.rightEdge - width
+		}
+		button.Send(sel("setFrame:"), frame)
 	}
-	button.Send(sel("setFrame:"), frame)
 }
 
 func setSettingsButtonTitle(button objc.ID, text string) {
 	button.Send(sel("setTitle:"), nsString(text))
 	state := settingsButtons[button]
-	if state == nil {
+	if state == nil || state.iconOnly {
 		return
 	}
 	width := settingsButtonMeasuredWidth(state.variant, text, state.minWidth, state.iconSize)

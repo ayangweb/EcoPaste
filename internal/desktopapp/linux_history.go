@@ -11,6 +11,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/pluginservice"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
@@ -28,6 +29,7 @@ type linuxHistory struct {
 	appIcons  *storage.AppIconStore
 	fileIcons *linuxFileIconCache
 	runtime   *linuxClipboardRuntime
+	plugins   *pluginservice.Service
 	policy    *sourceapp.Policy
 	changed   chan struct{}
 	drag      dragState
@@ -162,6 +164,18 @@ func (h *linuxHistory) Copy(ctx context.Context, id string, plain bool) error {
 		h.onHide()
 	}
 	return nil
+}
+
+// OCR recognizes text in an image item through the enabled OCR plugin and
+// copies the result to the clipboard as a self-write.
+func (h *linuxHistory) OCR(ctx context.Context, id string) error {
+	var recognize func(context.Context, []byte) (string, error)
+	if h.plugins != nil {
+		recognize = h.plugins.RecognizeImageText
+	}
+	return recognizeHistoryImage(ctx, h.findEntry, h.images, id, recognize, func(text string) error {
+		return h.CopyText(ctx, text)
+	})
 }
 
 // CopyText writes plain text to the pasteboard as a self-write so the watcher

@@ -33,6 +33,7 @@ CREATE TABLE clipboard_items (
     content       TEXT    NOT NULL,
     content_hash  TEXT    NOT NULL,
     search_text   TEXT,
+    ocr_indexed   INTEGER NOT NULL DEFAULT 0,
     summary       TEXT,
     file_types    TEXT,
     size          INTEGER,

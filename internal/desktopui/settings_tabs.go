@@ -62,7 +62,7 @@ func settingsTabButtonStyle(active bool, colors ui.Colors, dark bool) core.Style
 		Direction:      core.Column,
 		AlignItems:     core.AlignCenter,
 		JustifyContent: core.JustifyCenter,
-		Width:          core.Pt(64),
+		Width:          core.Pt(56),
 		Height:         core.Pt(64),
 		Gap:            2,
 		CornerRadius:   13,

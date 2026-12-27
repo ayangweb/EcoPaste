@@ -36,6 +36,7 @@ func (p *Panel) populateMenu(menu objc.ID, row presentation.HistoryRow) {
 	}
 	if row.Kind == "image" {
 		addMenuItem(menu, p.table, i18n.T(i18n.MenuSaveImage), "menuSaveImage:", clipboardIconPhotoDown)
+		addMenuItem(menu, p.table, i18n.T(i18n.MenuOCR), "menuOCR:", clipboardIconTextRec)
 	}
 	note := i18n.T(i18n.MenuAddNote)
 	if strings.TrimSpace(row.Note) != "" {
