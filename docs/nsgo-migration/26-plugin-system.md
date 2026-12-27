@@ -27,13 +27,16 @@
 
 ```text
 pkg/pluginapi/         # 独立的插件 SDK 模块（github.com/ayangweb/EcoPaste/pkg/pluginapi）
-plugins/<id>/          # 各插件独立模块与独立二进制（后续阶段）
+plugins/<id>/          # 各插件独立模块与独立二进制
 internal/plugin/       # 宿主侧插件运行时：发现、生命周期、RPC、权限、配置、依赖
-internal/app/          # 仅通过 internal/plugin 的接口接入（剪贴板、通知、OCR 动作等）
+internal/pluginservice/ # 跨平台插件服务：目录/安装/配置/命令/通知/写剪贴板/事件/OCR 索引
+internal/app/          # macOS 宿主：经 pluginservice 接入剪贴板、通知、OCR 动作等
+internal/desktopapp/   # Windows/Linux 宿主：经 pluginservice 接入剪贴板、通知、设置与 OCR
+internal/desktopui/    # Windows/Linux 共享设置页：插件列表、详情、配置、命令与管理
 ```
 
 - 插件 SDK 是独立 Go module，不依赖 EcoPaste 主模块；第三方插件可在自己的仓库引用。
-- 插件相关逻辑全部收敛在 `internal/plugin` 与 `plugins/*`，核心业务代码不感知具体插件（例如不出现 `if plugin == "wechat-ime"`）。
+- 插件相关逻辑全部收敛在 `internal/plugin`、`internal/pluginservice` 与 `plugins/*`，核心业务代码不感知具体插件（例如不出现 `if plugin == "wechat-ime"`）；平台宿主只提供剪贴板、通知、设置与目录注入。
 - 宿主与插件之间只通过公开协议交互，插件 manifest 与二进制放在扫描根目录中。
 
 ## 3. 插件包与 Manifest
@@ -129,10 +132,11 @@ manifest 用 `capabilities` 声明扩展能力，宿主用 `Manager.HasCapabilit
 
 ## 9. 平台兼容
 
-- 进程创建、管道与信号处理分为 `process_unix.go`（`//go:build unix`，独立进程组 + 组信号）与 `process_other.go`（`//go:build !unix`，`Process.Kill`）；Windows 后续可在此增加 Job Object 等实现。
+- 进程创建、管道与信号处理分为 `process_unix.go`（`//go:build unix`，独立进程组 + 组信号）与 `process_windows.go`（Windows Job Object 管理器，插件进程隐藏窗口并随 Job 回收子进程树；`process_other.go` 为非 Windows 非 Unix 平台回退）。
 - 路径统一 `filepath`，manifest 的 `entry` 使用正斜杠并在解析时 `filepath.FromSlash`。
 - 日志、配置、状态目录由宿主注入，符合各平台数据目录约定。
-- 插件按 `GOOS/GOARCH` 分发入口，内置插件可同时携带多平台二进制。
+- 插件按 `GOOS/GOARCH` 分发入口，内置插件可同时携带多平台二进制；官方目录按宿主 OS 过滤：macOS 提供 `wechat-ime`（仅 darwin cgo）与 `ocr`，Windows/Linux 仅提供 `ocr`（使用第三方 HTTP OCR 服务，原生 Vision 仅 macOS）。
+- macOS `internal/app`、Windows/Linux `internal/desktopapp` 通过共享 `internal/pluginservice` 接入插件目录、安装/卸载、启用/禁用、配置、命令执行、插件通知、剪贴板事件桥接、插件写剪贴板（自写入抑制）与 OCR 历史索引/回填；Windows/Linux 共享设置页 `internal/desktopui/settings_plugins*.go` 提供与 macOS 一致的插件列表、筛选搜索、详情、配置表单、命令运行与管理操作。
 
 ## 10. 验证（第二阶段）
 
@@ -150,6 +154,7 @@ manifest 用 `capabilities` 声明扩展能力，宿主用 `Manager.HasCapabilit
 - OCR 插件：识别遵循调用取消；模板占位符单次替换（支持未知占位符报错、未闭合 `{{` 原样保留）；base64 只编码一次；远程请求不跟随重定向；图片文件限流读取；Vision 异常被捕获为错误返回。
 - 微信输入法插件：确认失败时保留已投递标记，只重试确认而不重复写剪贴板；未配对时拒绝 `send` 命令；关闭时等待配对协程结束。
 - 宿主集成：插件目录以 semver 比较本地包与已安装版本，仅在本地版本更高时标记更新；OCR 回填轮询单飞；设置页重建时从字段列表移除插件字段。
+- 跨平台适配：`internal/pluginservice` 服务与 OCR 索引/识别测试；`internal/desktopapp` 覆盖插件通知排队与投递、服务显式启动时序、设置插件路径（真实服务集成/无服务错误）与桌面 OCR 流程校验；`internal/desktopui/settings_plugins_test.go` 覆盖插件 tab、筛选与搜索、空态、详情配置/命令/管理、启用确认与取消复位、卸载确认、插件变化刷新、禁用运行提示与失败 Toast；`scripts/pluginbuild` 覆盖入口解析、打包校验与校验和；`plugins/ocr` 测试适配非 macOS 平台在 `auto` 下回退远程服务的预期。
 
 测试采用“测试二进制自启动为插件”的方式（`TestMain` 中依据 `ECOPASTE_PLUGIN_DIR` 与 `testplugin.json` 进入插件服务端），无需额外编译测试插件二进制，同时真实覆盖进程启动、管道、崩溃与信号路径。验证命令：
 
@@ -179,10 +184,14 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 - [x] 插件安装（开发环境本地包）：`task plugins` 生成宿主平台本地插件包，`internal/plugin/install.go` 只做本地扫描/校验/解压/回滚/卸载，应用按开发/生产模式隔离目录与安装入口；设置页插件目录支持安装、同版本重装、更新与卸载，安装后由 `Manager.Refresh` 热重载。
 - [ ] 线上插件分发与 Release 工作流：后续单独规划；当前生产模式只保留官方目录占位与“线上分发未开放”提示，不接入线上资源。
 - [x] 插件系统巡检与维护：拆分 `internal/plugin/manager.go` 职责（发现、生命周期、`supervisor`、`api`）；加固隐藏目录发现、本地包安装校验、RPC 调用取消与初始化门禁、卸载持久化数据清理；加固 OCR 上下文与远程请求、微信输入法收据确认与关闭生命周期；收敛宿主 OCR 能力常量、更新标记与设置页字段清理；新增 schema v3 的 `ocr_indexed` 标记与 2.0.0 → 2.0.1 原地迁移，空 OCR 结果不再重复识别。
+- [x] 跨平台完整适配：抽出共享 `internal/pluginservice`（macOS `internal/app` 与 Windows/Linux `internal/desktopapp` 共用）；Windows/Linux 接入插件服务、剪贴板事件与 OCR 入队/回填、插件写剪贴板、系统通知、设置页完整「插件」tab（列表、搜索、筛选、详情、配置表单、命令运行、更新/重装/卸载、启用与卸载确认）；Windows/Linux 图片右键菜单新增「识别文字」；`task plugins` / `task plugins-test` 通过 `scripts/pluginbuild` 跨平台构建、打包并测试宿主支持的官方插件；Windows/Linux 仅提供官方 `ocr`（第三方 HTTP OCR），`wechat-ime` 仅 macOS。
 
 ### 已知限制
 
 - 插件配置 `text` 类型在设置页按单行文本输入渲染；当前官方插件用于 JSON 片段与短参数，后续有多行编辑需求时再切换为多行文本控件。
+- `wechat-ime` 仅支持 macOS（darwin cgo + wx-ime-sdk + OpenSSL），Windows/Linux 不可安装；`ocr` 的原生识别仅在 macOS 可用，Windows/Linux 通过第三方 HTTP OCR 服务配置使用。
+- 生产模式尚未开放线上插件分发，目录中安装仍返回“线上分发未开放”；本地包安装仅开发环境可用。
+- Windows/Linux 插件设置页、系统通知与 OCR 动作的自动测试与交叉编译已通过，真机 GUI 手工验收待补充。
 
 ## 12. 插件分发与安装：开发/生产隔离（本地包优先，线上分发预留）
 
@@ -192,15 +201,15 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 
 - 环境判断统一基于 `storage.Mode()`（开发版与正式版本身使用不同应用身份和数据目录）。
 - **开发环境（`storage.Dev`）**：插件目录只来自本机 `build/plugins/packages/` 的本地插件包；`ECOPASTE_LOCAL_PLUGIN_DIR` 可覆盖目录。应用按当前 `GOOS/GOARCH` 安装到 `<数据根>/plugins/<id>/`。完全不发起网络请求。
-- **生产环境（`storage.Prod`）**：不读取本地包目录，也不提供本地包回退。插件目录只展示官方插件占位（`wechat-ime`、`ocr`）；点击安装返回明确的“线上插件分发尚未开放”错误；卸载已存在的用户插件仍按用户目录工作。
+- **生产环境（`storage.Prod`）**：不读取本地包目录，也不提供本地包回退。插件目录只展示当前平台官方插件占位（macOS 为 `wechat-ime`、`ocr`；Windows/Linux 仅 `ocr`）；点击安装返回明确的“线上插件分发尚未开放”错误；卸载已存在的用户插件仍按用户目录工作。
 - 后续线上分发只需在 `internal/plugin` 增加线上获取实现，并在 `internal/app/plugins.go` 的生产分支接入同一套 `SettingsPluginCatalogItem` → 安装 → `Manager.Refresh` 流程；设置页、权限、配置与启停逻辑不需要改。未确定下载源、签名清单或更新策略前，不提前写死 GitHub API 或 Release 命名。
 
 ### 12.2 本地构建与打包
 
-- **平台入口**：manifest 的 `entry` 是 `GOOS/GOARCH` 到二进制相对路径的映射；`scripts/build-plugin-target.sh <id> <goos> <goarch> <cgo> <outdir>` 读取映射并输出到 `<outdir>/<entry>`，先在插件目录解析绝对输出目录再 `go build`。
-- **一键构建**：`task plugins` 自动遍历 `plugins/*/plugin.json`，读取宿主 `go env GOOS/GOARCH`，把每个官方插件暂存到 `build/plugins/.stage/<id>/`，只构建宿主平台入口，再调用 `scripts/package-plugin.sh <id> <version> <stage> <dist> <platform>` 打包到 `build/plugins/packages/`。旧的内置目录 `cmd/ecopaste/resources/plugins/` 不再生成，也不参与打包或发现。
-- **插件测试**：`task plugins-test` 自动遍历 `plugins/*/go.mod`，以 `CGO_ENABLED=1` 运行各插件测试，并在存在 OpenSSL 时为微信输入法插件注入 `PKG_CONFIG_PATH`。
-- **打包校验**：`package-plugin.sh` 复制 `plugin.json`、校验 manifest 的 `id` 与 `version` 一致、校验当前平台对应入口存在且非空；允许 manifest 声明其他平台但不要求本地同时产出。产物为 `plugin-<id>-<version>.zip` 与同名 `.zip.sha256`；zip 根目录是 `plugin.json` 与按平台分目录的入口文件。
+- **平台入口与跨平台构建**：manifest 的 `entry` 是 `GOOS/GOARCH` 到二进制相对路径的映射；`scripts/pluginbuild` 统一实现入口解析、`go build -trimpath -buildvcs=false` 输出 `<outdir>/<entry>` 与打包校验。`scripts/build-plugin-target.sh <id> <goos> <goarch> <cgo> <outdir>` 与 `scripts/package-plugin.sh <id> <version> <stage> <dist> [platform]` 保留为薄封装，委托 `go run ./scripts/pluginbuild`；Windows 不依赖 bash/python3/zip 也可直接使用任务入口。
+- **一键构建**：`task plugins`（`go run ./scripts/pluginbuild build`）遍历 `plugins/*/plugin.json`，读取宿主 `go env GOOS/GOARCH`，只构建并打包声明了宿主入口的平台插件到 `build/plugins/packages/`（暂存于 `build/plugins/.stage/<id>/`）：macOS 启用 cgo 构建 `wechat-ime` 与 `ocr`，Windows/Linux 自动跳过无宿主入口的 `wechat-ime` 并以 `CGO_ENABLED=0` 构建 `ocr`；旧的内置目录 `cmd/ecopaste/resources/plugins/` 不再生成，也不参与打包或发现。
+- **插件测试**：`task plugins-test`（`go run ./scripts/pluginbuild test`）遍历 `plugins/*/plugin.json`，跳过当前宿主无入口的插件（`wechat-ime` 仅 macOS），macOS 以 `CGO_ENABLED=1` 运行插件测试并为微信输入法注入 OpenSSL `PKG_CONFIG_PATH`，Windows/Linux 以 `CGO_ENABLED=0` 运行 `ocr` 测试。
+- **打包校验**：`scripts/pluginbuild package` 复制 `plugin.json`、校验 manifest 的 `id` 与 `version` 一致、校验当前平台对应入口存在且非空；允许 manifest 声明其他平台但不要求本地同时产出。产物为 `plugin-<id>-<version>.zip` 与同名 `.zip.sha256`；zip 根目录是 `plugin.json` 与按平台分目录的入口文件（Go `archive/zip` 生成，跨平台一致且保持可执行权限）。
 - **开发启动**：`task dev` 会设置 `ECOPASTE_LOCAL_PLUGIN_DIR=<仓库绝对路径>/build/plugins/packages`。未设置时应用会从当前工作目录或可执行文件向上查找 `<祖先>/build/plugins/packages`，适配 `cmd/ecopaste/build/dev` 下启动的开发构建。
 
 ### 12.3 本地插件包安装器（`internal/plugin/install.go`）
@@ -212,7 +221,7 @@ gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')
 
 ### 12.4 设置页入口
 
-- 插件页采用「列表 + 详情」两级结构。列表顶部固定搜索框（按名称、简介、ID、作者过滤）与三段筛选（全部 / 已安装 / 可安装）；下方分区展示「已安装」与「插件目录」，已安装插件只出现在已安装区，不在目录重复。三段筛选使用自定义绘制的胶囊标签栏（柔和轨道 + 选中项滑动指示块，参考 HeroUI pill Tabs），因为 `NSSegmentedControl` 无法表达悬浮指示块和滑动过渡；控件高度对齐 `settingsControlHeight`（24pt），颜色取系统语义色并支持深色模式、Hover 过渡与减弱动态效果。
+- 插件页采用「列表 + 详情」两级结构。macOS 在 `internal/native/macos/settings_plugins_*.go` 用 AppKit 实现，Windows/Linux 在共享 `internal/desktopui/settings_plugins*.go` 用 NSGo UI 组件实现，信息架构、文案与交互对齐（平台差异：macOS 点击整行或箭头进入详情；桌面端行内保留详情箭头按钮，启用/卸载使用共享 `ui.AlertDialog` 确认框，卡片行使用 `ui.FormSection`）。列表顶部固定搜索框（按名称、简介、ID、作者过滤）与三段筛选（全部 / 已安装 / 可安装）；下方分区展示「已安装」与「插件目录」，已安装插件只出现在已安装区，不在目录重复。macOS 三段筛选使用自定义绘制的胶囊标签栏（柔和轨道 + 选中项滑动指示块）；Windows/Linux 复用共享分段按钮 `segmentedButton`。
 - 已安装行展示图标、名称与版本、单行简介、状态点与状态文案、更新提示（本地包 semver 更高时）、启用开关和详情箭头；点击整行或箭头进入详情。目录行展示图标、名称与版本、两行简介和「安装」按钮。安装 / 更新 / 重装 / 卸载统一走 `pluginActionPressed:`（卸载前确认）；安装成功后插件从目录移入已安装区。
 - 详情页由 `pluginBackPressed:` 返回列表，内容依次为图标头部（名称、作者 · 版本、简介）、状态卡（状态点与文案、失败时追加红色错误卡并完整展示错误信息、启用开关）、权限标签、配置表单（按 manifest 字段类型渲染，说明可换行）、命令区和管理区。命令区中无输入的命令行内显示「运行」，带输入的命令纵向排布输入框与「运行」按钮；插件未运行时按钮禁用并提示原因。管理区在本地有可用包时显示「更新」（semver 更高）或「重新安装」，并提供「卸载…」。
 - 搜索与筛选只重建列表内容，保留搜索框焦点并在切换筛选时回到列表顶部；插件集合、运行状态、错误、作者、配置结构、命令或目录版本变化时重建插件页，配置输入值变化不触发重建以避免输入丢焦。返回列表或关闭设置窗口时释放插件页注册的按钮、输入框、行状态和图标视图。
