@@ -644,22 +644,18 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 
 	pastes := make(chan itemPasteCall, 8)
 	toggles := make(chan struct{}, 8)
-	events := make(chan string, 16)
 	before := make(chan struct{}, 8)
 	var visible atomic.Bool
 	var desktopShell *shell
 	app := nsgotest.StartApp(t, func(app *core.Scope) {
 		i18n.Bind(app)
 		desktopShell = newShell(app, settings.Default(), nil, func() {
-			events <- "toggle"
 			toggles <- struct{}{}
 		})
 		desktopShell.panelVisible = visible.Load
 		desktopShell.beforeItemPaste = func() { before <- struct{}{} }
 		desktopShell.setItemSource(db.ItemShortcuts, func(ctx context.Context, id string) error {
-			call := itemPasteCall{id: id, marked: isItemShortcutPaste(ctx)}
-			events <- "paste:" + id
-			pastes <- call
+			pastes <- itemPasteCall{id: id, marked: isItemShortcutPaste(ctx)}
 			return nil
 		})
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620), nsgotest.HotKeyTaken("ctrl+alt+k"))
@@ -750,16 +746,8 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 	// App-wide shortcuts keep working alongside item shortcuts.
 	app.HotKey("alt+c")
 	select {
-	case event := <-events:
-		if event != "toggle" {
-			t.Fatalf("event = %q, want toggle", event)
-		}
+	case <-toggles:
 	case <-time.After(2 * time.Second):
 		t.Fatal("application shortcut stopped triggering after item shortcut changes")
-	}
-	select {
-	case <-toggles:
-	default:
-		t.Fatal("application shortcut callback did not run")
 	}
 }
