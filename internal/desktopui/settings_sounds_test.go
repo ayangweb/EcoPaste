@@ -69,15 +69,7 @@ func TestSettingsSoundsMatchMacOSLayoutAndActions(t *testing.T) {
 
 	waitCall := func(path string, value any) {
 		t.Helper()
-		var got soundApplyCall
-		app.WaitUntil(2*time.Second, func() bool {
-			select {
-			case got = <-calls:
-				return true
-			default:
-				return false
-			}
-		})
+		got := waitEvent(t, app, calls)
 		if got.path != path || got.value != value {
 			t.Fatalf("apply call = %+v, want %s %v", got, path, value)
 		}
@@ -137,12 +129,7 @@ func TestSettingsSoundsMatchMacOSLayoutAndActions(t *testing.T) {
 	app.WaitFor("id:settings-sounds-copy-import", 2*time.Second)
 	app.Press("id:settings-sounds-copy-import")
 	app.WaitUntil(2*time.Second, func() bool { return len(app.FilePicks) == 2 })
-	app.Settle()
-	select {
-	case extra := <-calls:
-		t.Fatalf("cancelled picker applied %+v", extra)
-	default:
-	}
+	requireNoEvent(t, app, calls, "cancelled picker applied a sound setting")
 
 	// Sound failures show their localized reason in a toast.
 	settingsModel.applyErr = errors.New("preview unavailable")

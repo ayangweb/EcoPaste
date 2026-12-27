@@ -17,15 +17,6 @@ func panelHistoryItems() []presentation.HistoryItem {
 	}
 }
 
-func waitHistory(t *testing.T, app *nsgotest.App, history *fakeHistory, check func(*fakeHistory) bool) {
-	t.Helper()
-	app.WaitUntil(2*time.Second, func() bool {
-		history.mu.Lock()
-		defer history.mu.Unlock()
-		return check(history)
-	})
-}
-
 func searchText(app *nsgotest.App) string {
 	views := app.Query("id:history-search")
 	if len(views) == 0 {
@@ -92,21 +83,25 @@ func TestPanelSingleAndDoubleClickActions(t *testing.T) {
 			} else {
 				app.Press("text:First clip")
 			}
-			if tc.copyID != "" || tc.pasteID != "" {
-				timeout := 2 * time.Second
-				if tc.immediate {
-					// Single-click-only modes run the action without waiting
-					// through the double-click window.
-					timeout = singleClickDelay / 2
+			hasAction := tc.copyID != "" || tc.pasteID != ""
+			if hasAction && (tc.immediate || tc.double) {
+				waitHistory(t, app, history, func(h *fakeHistory) bool { return h.copyCalls+h.pasteCalls > 0 })
+			} else if hasAction {
+				// Single-click-only modes run the action immediately; with a
+				// double-click action configured the single click must wait
+				// through the double-click window first.
+				app.Advance(singleClickDelay / 2)
+				app.Settle()
+				if copies, pastes := countCalls(history); copies != 0 || pastes != 0 {
+					t.Fatalf("single click action ran before the double-click window elapsed: copies=%d pastes=%d", copies, pastes)
 				}
-				app.WaitUntil(timeout, func() bool {
-					history.mu.Lock()
-					defer history.mu.Unlock()
-					return history.copyCalls+history.pasteCalls > 0
-				})
+				app.Advance(singleClickDelay / 2)
+				waitHistory(t, app, history, func(h *fakeHistory) bool { return h.copyCalls+h.pasteCalls > 0 })
 			}
-			// Give a stray delayed single-click action time to show up.
-			time.Sleep(singleClickDelay + 80*time.Millisecond)
+			// Advance past any cancelled double-click timer to prove it never
+			// fires after the interaction finished.
+			app.Advance(singleClickDelay)
+			app.Settle()
 			history.mu.Lock()
 			copyID, pasteID := history.copiedID, history.pastedID
 			copyCalls, pasteCalls := history.copyCalls, history.pasteCalls

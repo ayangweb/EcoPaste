@@ -91,15 +91,8 @@ func TestPanelShortcutSwitchesGatePreviewPasteAndClose(t *testing.T) {
 		t.Fatal("disabled preview shortcut still opened the preview")
 	}
 	app.Key("enter")
-	time.Sleep(50 * time.Millisecond)
-	history.mu.Lock()
-	pastes := history.pasteCalls
-	history.mu.Unlock()
-	if pastes != 0 {
-		t.Fatalf("disabled paste shortcut pasted %d times", pastes)
-	}
+	requireNoHistoryCalls(t, app, history, "disabled paste shortcut pasted")
 	app.Key("escape")
-	time.Sleep(50 * time.Millisecond)
 	if hidden != 0 {
 		t.Fatalf("disabled close shortcut hid the panel %d times", hidden)
 	}
@@ -110,11 +103,7 @@ func TestPanelShortcutSwitchesGatePreviewPasteAndClose(t *testing.T) {
 		s.Window.Delete = settings.ShortcutBinding{Enabled: false, Keys: "Backspace"}
 	})
 	app.Key("alt+j")
-	app.WaitUntil(2*time.Second, func() bool {
-		history.mu.Lock()
-		defer history.mu.Unlock()
-		return history.pastedID == "one"
-	})
+	waitForPaste(t, app, history, "one")
 	app.Key("escape")
 	app.WaitUntil(2*time.Second, func() bool { return hidden == 1 })
 }
@@ -145,21 +134,21 @@ func TestPanelNavigationShortcutsCanBeDisabled(t *testing.T) {
 	app.Key("end")
 	app.Key("pagedown")
 	app.Key("mod+c")
-	waitForCopy(t, history, "one", nil)
+	waitForCopy(t, app, history, "one", nil)
 
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) {
 		s.Window.MoveDown.Enabled = true
 	})
 	app.Key("down")
 	app.Key("mod+c")
-	waitForCopy(t, history, "two", nil)
+	waitForCopy(t, app, history, "two", nil)
 
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) {
 		s.Window.JumpLast.Enabled = true
 	})
 	app.Key("end")
 	app.Key("mod+c")
-	waitForCopy(t, history, "three", nil)
+	waitForCopy(t, app, history, "three", nil)
 }
 
 func TestPanelShortcutHelpTracksLiveConfiguration(t *testing.T) {
@@ -213,7 +202,7 @@ func TestPanelHasNoModifierKeyHintBadges(t *testing.T) {
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:First clip", 2*time.Second)
 	app.KeyDown("ctrl")
-	app.Advance(100 * time.Millisecond)
+	app.Settle()
 	for _, id := range []string{"history-key-hint-one", "history-key-hint-two", "panel-key-hint", "history-toolbar-hint"} {
 		if app.Exists("id:" + id) {
 			t.Fatalf("modifier key hint badge %q is still rendered", id)

@@ -505,20 +505,12 @@ func TestPanelShowsHistoryAndPreviewShortcuts(t *testing.T) {
 		t.Fatalf("preview requested for %q, want one", previewed)
 	}
 	app.Key("mod+c")
-	deadline := time.Now().Add(time.Second)
-	var copied string
-	var plain bool
-	for time.Now().Before(deadline) {
-		history.mu.Lock()
-		copied, plain = history.copiedID, history.copyPlain
-		history.mu.Unlock()
-		if copied != "" {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if copied != "one" || plain {
-		t.Fatalf("copy = (%q, %v), want (one, false)", copied, plain)
+	waitForCopy(t, app, history, "one", nil)
+	history.mu.Lock()
+	plain := history.copyPlain
+	history.mu.Unlock()
+	if plain {
+		t.Fatal("copy = plain, want rich")
 	}
 	app.WaitFor("text:"+i18n.T(i18n.NoticeCopied)+" >> nth=0", 2*time.Second)
 	openPreview()
@@ -545,20 +537,7 @@ func TestPanelShowsHistoryAndPreviewShortcuts(t *testing.T) {
 	})
 	openPreview()
 	app.Key("enter")
-	deadline = time.Now().Add(time.Second)
-	var pasted string
-	for time.Now().Before(deadline) {
-		history.mu.Lock()
-		pasted = history.pastedID
-		history.mu.Unlock()
-		if pasted != "" {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if pasted != "one" {
-		t.Fatalf("pasted = %q, want one", pasted)
-	}
+	waitForPaste(t, app, history, "one")
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("text:Hello from preview") })
 	if app.Exists("text:Hello from preview") {
 		t.Fatal("pasting did not close the preview")
@@ -832,13 +811,7 @@ func TestSettingsWindowTabsAndActions(t *testing.T) {
 	app.Press("id:settings-tab-data")
 	app.WaitFor("id:settings-open-data-dir", 2*time.Second)
 	app.Press("id:settings-open-data-dir")
-	deadline := time.Now().Add(time.Second)
-	for time.Now().Before(deadline) && settings.openDirCalls.Load() == 0 {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if settings.openDirCalls.Load() != 1 {
-		t.Fatalf("OpenDataDir calls = %d, want 1", settings.openDirCalls.Load())
-	}
+	waitFor(t, app, func() bool { return settings.openDirCalls.Load() == 1 })
 	app.Press("id:settings-tab-about")
 	app.WaitFor("text:2.0.0", 2*time.Second)
 	if !app.Exists("text:2.0.0") {
@@ -919,10 +892,8 @@ func TestSettingsSelectAppliesAndShowsNewValue(t *testing.T) {
 	if app.Exists("text:" + label + " >> nth=1") {
 		t.Fatalf("popup option remained after selection; texts: %v", app.Texts())
 	}
-	select {
-	case <-appliedTheme:
-	case <-time.After(2 * time.Second):
-		t.Fatalf("theme selection was not applied; texts: %v", app.Texts())
+	if got := waitEvent(t, app, appliedTheme); got != "light" {
+		t.Fatalf("applied theme = %q, want light", got)
 	}
 	if got := settingsModel.values.Theme; got != "light" {
 		t.Fatalf("stored theme = %q, want light", got)
@@ -992,7 +963,7 @@ func TestPanelUpdateAndCollectionSwitchClosePreview(t *testing.T) {
 		return ClipboardPanel(Model{History: history})(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.WaitFor("text:First clip", 2*time.Second)
-	waitPreviewed(t, history, "one")
+	waitPreviewed(t, app, history, "one")
 	app.Key("space")
 	app.WaitFor("text:Preview body", 2*time.Second)
 
@@ -1005,7 +976,7 @@ func TestPanelUpdateAndCollectionSwitchClosePreview(t *testing.T) {
 
 	app.WaitFor("text:First clip", 2*time.Second)
 	app.Press("text:First clip")
-	waitPreviewed(t, history, "one")
+	waitPreviewed(t, app, history, "one")
 	app.Key("space")
 	app.WaitFor("text:Preview body", 2*time.Second)
 	app.Press("id:capsule-favorite")
@@ -1040,11 +1011,7 @@ func TestPanelOpenSettingsCallback(t *testing.T) {
 		return ClipboardPanel(model)(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
 	app.Press("id:history-open-settings")
-	select {
-	case <-opened:
-	case <-time.After(time.Second):
-		t.Fatal("open settings callback was not called")
-	}
+	waitEvent(t, app, opened)
 }
 
 func TestHistoryDeleteConfirmation(t *testing.T) {
@@ -1102,16 +1069,7 @@ func TestHistoryClearConfirmation(t *testing.T) {
 		t.Fatalf("clear ran before confirmation: %d", calls)
 	}
 	app.Press("id:clear-protected")
-	deadline := time.Now().Add(time.Second)
-	for time.Now().Before(deadline) {
-		history.mu.Lock()
-		calls = history.clearCalls
-		history.mu.Unlock()
-		if calls == 1 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitHistory(t, app, history, func(h *fakeHistory) bool { return h.clearCalls == 1 })
 	history.mu.Lock()
 	calls, all := history.clearCalls, history.clearAll
 	history.mu.Unlock()

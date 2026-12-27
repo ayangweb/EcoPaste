@@ -44,9 +44,8 @@ func TestPanelPreviewDeleteKeepsPreviewUntilDeletion(t *testing.T) {
 	app.WaitFor("id:history-preview", 2*time.Second)
 	app.Key("delete")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
-	// Wait out the confirmation dialog's enter transition before pressing its
-	// cancel action.
-	app.Advance(200 * time.Millisecond)
+	// Let the confirmation dialog's enter transition settle before pressing.
+	waitForEntered(t, app, "id:delete-confirm")
 	if !app.Exists("id:history-preview") {
 		t.Fatal("Delete confirmation closed the preview before confirmation")
 	}
@@ -60,7 +59,7 @@ func TestPanelPreviewDeleteKeepsPreviewUntilDeletion(t *testing.T) {
 	// Confirming the deletion closes the preview like macOS does.
 	app.Key("delete")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
-	app.Advance(200 * time.Millisecond)
+	waitForEntered(t, app, "id:delete-confirm")
 	app.Press("id:delete-confirm-action")
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("id:history-preview") })
 	waitHistory(t, app, history, func(h *fakeHistory) bool { return h.deletedID == "two" })

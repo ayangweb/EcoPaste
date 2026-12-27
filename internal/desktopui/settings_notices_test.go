@@ -58,14 +58,5 @@ func TestSettingsAboutNoticesUseTimedToasts(t *testing.T) {
 
 func waitSettingsToast(t *testing.T, app *nsgotest.App, id, text string) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if app.Exists("id:"+id) && app.Exists("text:"+text) {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("settings toast %q with %q did not appear", id, text)
-		}
-		app.Advance(50 * time.Millisecond)
-	}
+	waitFor(t, app, func() bool { return app.Exists("id:"+id) && app.Exists("text:"+text) })
 }

@@ -23,24 +23,6 @@ func revealTestItems(count int) []presentation.HistoryItem {
 	return items
 }
 
-func waitPreviewed(t *testing.T, history *fakeHistory, wantID string) {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		history.mu.Lock()
-		got := history.previewedID
-		history.mu.Unlock()
-		if got == wantID {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	history.mu.Lock()
-	got := history.previewedID
-	history.mu.Unlock()
-	t.Fatalf("preview requested for %q, want %q", got, wantID)
-}
-
 // panelListScroll finds the scroll view inside the history list wrapper.
 func panelListScroll(app *nsgotest.App) *nsgotest.View {
 	var find func(*nsgotest.View) *nsgotest.View
@@ -74,26 +56,26 @@ func TestPanelSelectingVisibleRowsKeepsScrollPosition(t *testing.T) {
 	history := &fakeHistory{items: revealTestItems(40)}
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:Entry 001", 2*time.Second)
-	waitPreviewed(t, history, "entry-001")
+	waitPreviewed(t, app, history, "entry-001")
 	if got := listOffsetY(t, app); got != 0 {
 		t.Fatalf("list starts at offset %v, want 0", got)
 	}
 
 	app.Key("down")
 	app.Key("down")
-	waitPreviewed(t, history, "entry-003")
+	waitPreviewed(t, app, history, "entry-003")
 	if got := listOffsetY(t, app); got != 0 {
 		t.Fatalf("moving down over visible rows scrolled the list to %v, want 0", got)
 	}
 
 	app.Key("up")
-	waitPreviewed(t, history, "entry-002")
+	waitPreviewed(t, app, history, "entry-002")
 	if got := listOffsetY(t, app); got != 0 {
 		t.Fatalf("moving up over visible rows scrolled the list to %v, want 0", got)
 	}
 
 	app.Press("text:Entry 004")
-	waitPreviewed(t, history, "entry-004")
+	waitPreviewed(t, app, history, "entry-004")
 	if got := listOffsetY(t, app); got != 0 {
 		t.Fatalf("clicking a visible row scrolled the list to %v, want 0", got)
 	}
@@ -109,7 +91,7 @@ func TestPanelSelectionRevealsHiddenRowAtViewportEdge(t *testing.T) {
 		selected := fmt.Sprintf("entry-%03d", step+1)
 		before := listOffsetY(t, app)
 		app.Key("down")
-		waitPreviewed(t, history, selected)
+		waitPreviewed(t, app, history, selected)
 		after := listOffsetY(t, app)
 		if after == before {
 			continue
@@ -153,7 +135,7 @@ func TestPanelSelectionRevealsTallRowsFully(t *testing.T) {
 		selected := fmt.Sprintf("entry-%03d", step+1)
 		before := listOffsetY(t, app)
 		app.Key("down")
-		waitPreviewed(t, history, selected)
+		waitPreviewed(t, app, history, selected)
 		after := listOffsetY(t, app)
 		if after == before {
 			continue
@@ -181,10 +163,10 @@ func TestPanelJumpSelectionRevealsEdges(t *testing.T) {
 	// A row click drops the search field's focus, as navigating by pointer
 	// leaves the panel on the macOS table keys.
 	app.Press("text:Entry 002")
-	waitPreviewed(t, history, "entry-002")
+	waitPreviewed(t, app, history, "entry-002")
 
 	app.Key("end")
-	waitPreviewed(t, history, "entry-040")
+	waitPreviewed(t, app, history, "entry-040")
 	if listOffsetY(t, app) <= 0 {
 		t.Fatal("End did not scroll the list to reveal the last row")
 	}
@@ -201,7 +183,7 @@ func TestPanelJumpSelectionRevealsEdges(t *testing.T) {
 	}
 
 	app.Key("home")
-	waitPreviewed(t, history, "entry-001")
+	waitPreviewed(t, app, history, "entry-001")
 	first := app.Find("id:history-row-entry-001")
 	scroll = panelListScroll(app)
 	if first == nil || scroll == nil {

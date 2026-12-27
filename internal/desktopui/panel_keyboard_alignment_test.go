@@ -47,7 +47,7 @@ func TestPanelEnterAfterTabLeavesSearchPastes(t *testing.T) {
 	app.Key("tab")
 	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-clear").Focused })
 	app.Key("enter")
-	waitForPaste(t, history, "one")
+	waitForPaste(t, app, history, "one")
 	if app.Exists("id:clear-confirm") {
 		t.Fatal("Return pressed the focused toolbar button instead of pasting")
 	}
@@ -90,7 +90,7 @@ func TestPanelFocusedToolbarButtonKeepsWindowKeys(t *testing.T) {
 
 		app.Key("down")
 		app.Key("mod+c")
-		waitForCopy(t, history, "two", nil)
+		waitForCopy(t, app, history, "two", nil)
 	})
 
 	t.Run("arrows and paging navigate", func(t *testing.T) {
@@ -101,17 +101,17 @@ func TestPanelFocusedToolbarButtonKeepsWindowKeys(t *testing.T) {
 
 		app.Key("down")
 		app.Key("mod+c")
-		waitForCopy(t, history, "two", nil)
+		waitForCopy(t, app, history, "two", nil)
 
 		app.Focus("id:history-clear")
 		app.Key("up")
 		app.Key("mod+c")
-		waitForCopy(t, history, "one", nil)
+		waitForCopy(t, app, history, "one", nil)
 
 		app.Focus("id:history-clear")
 		app.Key("end")
 		app.Key("mod+c")
-		waitForCopy(t, history, "two", nil)
+		waitForCopy(t, app, history, "two", nil)
 	})
 
 	t.Run("search shortcut returns focus to search", func(t *testing.T) {
@@ -147,7 +147,7 @@ func TestPanelListFocusKeepsWindowKeys(t *testing.T) {
 
 	app.Key("down")
 	app.Key("enter")
-	waitForPaste(t, history, "two")
+	waitForPaste(t, app, history, "two")
 
 	app.Key("space")
 	app.WaitFor("id:history-preview", 2*time.Second)
@@ -174,10 +174,7 @@ func TestPanelSearchFieldKeepsEditingKeys(t *testing.T) {
 	// Control+C and Control+V belong to the field while the query is edited.
 	app.Key("mod+c")
 	app.Key("mod+v")
-	time.Sleep(50 * time.Millisecond)
-	if copies, pastes := countCalls(history); copies != 0 || pastes != 0 {
-		t.Fatalf("editing keys reached panel actions: copies=%d pastes=%d", copies, pastes)
-	}
+	requireNoHistoryCalls(t, app, history, "editing keys reached panel actions")
 	if searchText(app) != "clip" {
 		t.Fatalf("query = %q, want %q", searchText(app), "clip")
 	}
@@ -240,24 +237,24 @@ func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
 	// Home and End stay with the search field editor.
 	app.Key("end")
 	app.Key("enter")
-	waitForPaste(t, history, "entry-01")
+	waitForPaste(t, app, history, "entry-01")
 	app.Focus("id:history-search")
 	app.Key("home")
 	resetPasted(history)
 	app.Key("enter")
-	waitForPaste(t, history, "entry-01")
+	waitForPaste(t, app, history, "entry-01")
 
 	// Page Down and Command-Down still navigate while typing a query.
 	app.Focus("id:history-search")
 	app.Key("mod+down")
 	resetPasted(history)
 	app.Key("enter")
-	waitForPaste(t, history, "entry-20")
+	waitForPaste(t, app, history, "entry-20")
 	app.Focus("id:history-search")
 	app.Key("mod+up")
 	resetPasted(history)
 	app.Key("enter")
-	waitForPaste(t, history, "entry-01")
+	waitForPaste(t, app, history, "entry-01")
 	app.Focus("id:history-search")
 	app.Key("pagedown")
 	if searchText(app) != "clip" {
@@ -282,7 +279,7 @@ func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
 	app.Key("mod+up")
 	resetPasted(history)
 	app.Key("mod+2")
-	waitForPaste(t, history, "entry-02")
+	waitForPaste(t, app, history, "entry-02")
 
 	// A customized Copy shortcut still runs from the search field; the
 	// default Control+C stays with the field editor.
@@ -291,12 +288,9 @@ func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
 	})
 	app.Focus("id:history-search")
 	app.Key("mod+c")
-	time.Sleep(50 * time.Millisecond)
-	if copies, _ := countCalls(history); copies != 0 {
-		t.Fatalf("default Control+C ran Copy from the search field: copies=%d", copies)
-	}
+	requireNoHistoryCalls(t, app, history, "default Control+C ran Copy from the search field")
 	app.Key("alt+shift+c")
-	waitForCopy(t, history, "entry-02", nil)
+	waitForCopy(t, app, history, "entry-02", nil)
 }
 
 func TestPanelCustomPasteShortcutWorksFromSearchField(t *testing.T) {
@@ -324,20 +318,17 @@ func TestPanelCustomPasteShortcutWorksFromSearchField(t *testing.T) {
 	// Plain Enter no longer pastes once Paste is customized, and the search
 	// field keeps focus for continued editing.
 	app.Key("enter")
-	time.Sleep(50 * time.Millisecond)
-	if _, pastes := countCalls(history); pastes != 0 {
-		t.Fatalf("plain Enter pasted with a customized paste shortcut: pastes=%d", pastes)
-	}
+	requireNoHistoryCalls(t, app, history, "plain Enter pasted with a customized paste shortcut")
 	waitForSearchFocus(t, app, "submitting with a customized paste shortcut")
 
 	app.Key("alt+j")
-	waitForPaste(t, history, "two")
+	waitForPaste(t, app, history, "two")
 
 	// The customized key also pastes from a focused toolbar button.
 	app.Focus("id:history-clear")
 	resetPasted(history)
 	app.Key("alt+j")
-	waitForPaste(t, history, "two")
+	waitForPaste(t, app, history, "two")
 }
 
 func TestPanelCustomDeleteShortcutStillDeletesWhileTyping(t *testing.T) {
@@ -432,7 +423,7 @@ func TestPanelPreviewFocusEnterPastesAndDismissesPreview(t *testing.T) {
 	app.Key("space")
 	app.WaitFor("id:history-preview", 2*time.Second)
 	app.Key("enter")
-	waitForPaste(t, history, "one")
+	waitForPaste(t, app, history, "one")
 	app.WaitUntil(2*time.Second, func() bool { return !app.Exists("id:history-preview") })
 }
 
@@ -448,10 +439,7 @@ func TestPanelDisabledPasteAndPreviewFallThroughToFocusedButton(t *testing.T) {
 	})
 	app.Focus("id:history-search")
 	app.Key("enter")
-	time.Sleep(50 * time.Millisecond)
-	if _, pastes := countCalls(history); pastes != 0 {
-		t.Fatalf("disabled paste still pasted: pastes=%d", pastes)
-	}
+	requireNoHistoryCalls(t, app, history, "disabled paste still pasted")
 	waitForSearchFocus(t, app, "Enter with paste disabled")
 
 	// With Paste disabled, Return falls through to the focused button like the
@@ -481,10 +469,7 @@ func TestPanelDialogKeepsItsOwnKeyboard(t *testing.T) {
 	app.Focus("id:clear-cancel")
 	app.Key("enter")
 	app.WaitForGone("id:clear-confirm", 2*time.Second)
-	time.Sleep(50 * time.Millisecond)
-	if _, pastes := countCalls(history); pastes != 0 {
-		t.Fatalf("Return on a dialog button reached the panel paste shortcut: pastes=%d", pastes)
-	}
+	requireNoHistoryCalls(t, app, history, "Return on a dialog button reached the panel paste shortcut")
 	waitForSearchFocus(t, app, "closing the clear dialog with Return")
 }
 

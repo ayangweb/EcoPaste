@@ -143,18 +143,16 @@ func TestSettingsSourceAppsRulesPopoverCombinesRules(t *testing.T) {
 
 	want := sourceapp.ModeCopyPlain | sourceapp.ModePastePlain
 	// Rule changes apply one at a time: each completion posts back to the app
-	// loop before the next queued change starts, so wait through the app so
-	// those posts run instead of blocking on the channel alone.
-	app.WaitUntil(5*time.Second, func() bool { return len(applied) >= 3 })
+	// loop before the next queued change starts, so receive through waitEvent
+	// to pump those posts while waiting.
+	var last presentation.SettingsAppSelection
 	for i := 0; i < 3; i++ {
-		selection := <-applied
-		if i == 2 && (selection.ID != `C:\Apps\Notepad.exe` || selection.Name != "Notepad" || selection.Mode != want) {
-			t.Fatalf("last selection = %+v, want Notepad mode %v", selection, want)
-		}
+		last = waitEvent(t, app, applied)
 	}
-	if len(applied) != 0 {
-		t.Fatalf("unexpected extra selections: %d", len(applied))
+	if last.ID != `C:\Apps\Notepad.exe` || last.Name != "Notepad" || last.Mode != want {
+		t.Fatalf("last selection = %+v, want Notepad mode %v", last, want)
 	}
+	requireNoEvent(t, app, applied, "unexpected extra selections")
 	for _, path := range settingsModel.applied {
 		if path != presentation.SourceAppModePath {
 			t.Fatalf("unexpected applied path %q", path)

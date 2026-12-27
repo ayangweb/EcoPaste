@@ -93,17 +93,7 @@ func TestPanelKeyboardNavigationAndPaste(t *testing.T) {
 		t.Fatal("keyboard navigation opened the preview overlay")
 	}
 	app.Key("enter")
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		history.mu.Lock()
-		pasted := history.pastedID
-		history.mu.Unlock()
-		if pasted == "two" {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("enter did not paste the selected row")
+	waitForPaste(t, app, history, "two")
 }
 
 func TestPanelPasteFailureShowsTitleAndReason(t *testing.T) {
@@ -154,17 +144,7 @@ func TestPanelNumberShortcutPastesNthRow(t *testing.T) {
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:Second clip", 2*time.Second)
 	app.Key("mod+2")
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		history.mu.Lock()
-		pasted := history.pastedID
-		history.mu.Unlock()
-		if pasted == "two" {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("mod+2 did not paste the second row")
+	waitForPaste(t, app, history, "two")
 }
 
 func TestPanelShortcutFlagsAndWindowPin(t *testing.T) {
@@ -230,17 +210,7 @@ func TestPanelCopyShortcutFromList(t *testing.T) {
 	app.Key("space")
 	app.WaitFor("text:Preview body", 2*time.Second)
 	app.Key("mod+c")
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		history.mu.Lock()
-		copied := history.copiedID
-		history.mu.Unlock()
-		if copied == "one" {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("mod+c did not copy the focused list row")
+	waitForCopy(t, app, history, "one", nil)
 }
 
 func TestPanelEscapeClosesPreviewBeforeHiding(t *testing.T) {

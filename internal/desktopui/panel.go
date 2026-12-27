@@ -67,9 +67,7 @@ type panelState struct {
 	shortcutRemovers   []func()
 	searchDeleteScope  *core.Scope
 	searchDelete       []func()
-	pendingClick       *time.Timer
-	pendingClickID     string
-	pendingPaste       bool
+	pendingClick       *pendingClickAction
 	groupPromptAnchor  core.Ref
 	panelFade          *core.AnimatedValue
 	panelFadeStyle     *core.AnimatedStyle
@@ -236,30 +234,38 @@ func (s *panelState) clickRow(id string, clicks int) {
 	}
 }
 
+// pendingClickAction is the single-click action waiting to see whether a
+// second click replaces it. Arm it on the panel scope so its timer runs on the
+// app clock (virtual in tests) and is stopped automatically when the panel
+// closes.
+type pendingClickAction struct {
+	id    string
+	paste bool
+	stop  func() bool
+}
+
 func (s *panelState) scheduleClickAction(id string, paste bool) {
 	s.cancelPendingClick()
-	s.pendingClickID = id
-	s.pendingPaste = paste
-	var timer *time.Timer
-	timer = time.AfterFunc(singleClickDelay, func() {
-		s.scope.Post(func() {
-			if s.pendingClick != timer || s.pendingClickID != id {
+	pending := &pendingClickAction{id: id, paste: paste}
+	s.scope.Run(func() {
+		pending.stop = s.scope.AfterFunc(singleClickDelay, func() {
+			if s.pendingClick != pending {
 				return
 			}
-			paste := s.pendingPaste
 			s.cancelPendingClick()
-			s.runClickAction(id, paste)
+			s.runClickAction(pending.id, pending.paste)
 		})
 	})
-	s.pendingClick = timer
+	s.pendingClick = pending
 }
 
 func (s *panelState) cancelPendingClick() {
 	if s.pendingClick != nil {
-		s.pendingClick.Stop()
+		if s.pendingClick.stop != nil {
+			s.pendingClick.stop()
+		}
 		s.pendingClick = nil
 	}
-	s.pendingClickID = ""
 }
 
 func (s *panelState) runClickAction(id string, paste bool) {

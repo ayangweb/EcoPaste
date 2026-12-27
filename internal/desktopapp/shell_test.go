@@ -61,23 +61,14 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 
 	waitPage := func(want string) {
 		t.Helper()
-		select {
-		case got := <-requests:
-			if got != want {
-				t.Fatalf("page = %q, want %q", got, want)
-			}
-		case <-time.After(time.Second):
-			t.Fatalf("no page request for %q", want)
+		if got := waitSignal(t, app, requests); got != want {
+			t.Fatalf("page = %q, want %q", got, want)
 		}
 	}
 
 	waitToggle := func() {
 		t.Helper()
-		select {
-		case <-toggles:
-		case <-time.After(time.Second):
-			t.Fatal("tray click did not toggle the clipboard panel")
-		}
+		waitSignal(t, app, toggles)
 	}
 
 	app.ClickTray("index:0", core.MouseButtonLeft)
@@ -140,18 +131,10 @@ func TestShellTrayAndHotKeysNavigateSharedUI(t *testing.T) {
 	}
 	app.ClickTray("index:0", core.MouseButtonRight)
 	app.ChoosePopup(i18n.T(i18n.TrayCheckUpdates))
-	select {
-	case <-updates:
-	case <-time.After(time.Second):
-		t.Fatal("tray update check did not run")
-	}
+	waitSignal(t, app, updates)
 	app.ClickTray("index:0", core.MouseButtonRight)
 	app.ChoosePopup(i18n.T(i18n.TrayRestart))
-	select {
-	case <-restarts:
-	case <-time.After(time.Second):
-		t.Fatal("tray restart did not run")
-	}
+	waitSignal(t, app, restarts)
 
 	app.HotKey("alt+c")
 	waitToggle()
@@ -190,29 +173,15 @@ func TestShellRebindsAndSuspendsHotKeys(t *testing.T) {
 		desktopShell = newShell(app, settings.Default(), nil, func() { toggles <- struct{}{} })
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620))
 
-	expectToggle := func(want bool) {
-		t.Helper()
-		select {
-		case <-toggles:
-			if !want {
-				t.Fatal("hotkey fired while it should be inactive")
-			}
-		case <-time.After(150 * time.Millisecond):
-			if want {
-				t.Fatal("hotkey did not fire")
-			}
-		}
-	}
-
 	app.HotKey("alt+c")
-	expectToggle(true)
+	waitSignal(t, app, toggles)
 
 	desktopShell.updateShortcuts(settings.Shortcuts{
 		OpenClipboard:  settings.ShortcutBinding{Enabled: true, Keys: "Control+Alt+K"},
 		OpenPreference: settings.ShortcutBinding{Enabled: true, Keys: "Alt+X"},
 	})
 	app.HotKey("ctrl+alt+k")
-	expectToggle(true)
+	waitSignal(t, app, toggles)
 
 	desktopShell.setShortcutsSuspended(true)
 	desktopShell.updateShortcuts(settings.Shortcuts{
@@ -221,7 +190,7 @@ func TestShellRebindsAndSuspendsHotKeys(t *testing.T) {
 	})
 	desktopShell.setShortcutsSuspended(false)
 	app.HotKey("ctrl+alt+j")
-	expectToggle(true)
+	waitSignal(t, app, toggles)
 }
 
 func TestShellFunctionKeyAndComboTogglePanel(t *testing.T) {
@@ -242,7 +211,7 @@ func TestShellFunctionKeyAndComboTogglePanel(t *testing.T) {
 	press := func(key string, wantVisible bool) {
 		t.Helper()
 		app.HotKey(key)
-		waitToggle(t, toggles)
+		waitToggle(t, app, toggles)
 		if visible != wantVisible {
 			t.Fatalf("after pressing %s, panel visible = %v, want %v", key, visible, wantVisible)
 		}
@@ -295,7 +264,7 @@ func TestShellHotKeyClosesVisiblePanelWhenWakeBlocked(t *testing.T) {
 	}
 	visible = true
 	app.HotKey("alt+c")
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }
 
 func newShortcutSettingsApp(t *testing.T, options ...nsgotest.Option) (*nsgotest.App, *settings.Store, *desktopSettings, *shell, chan struct{}) {
@@ -320,13 +289,9 @@ func newShortcutSettingsApp(t *testing.T, options ...nsgotest.Option) (*nsgotest
 	return app, store, config, desktopShell, toggles
 }
 
-func waitToggle(t *testing.T, toggles chan struct{}) {
+func waitToggle(t *testing.T, app *nsgotest.App, toggles chan struct{}) {
 	t.Helper()
-	select {
-	case <-toggles:
-	case <-time.After(time.Second):
-		t.Fatal("shortcut did not toggle the clipboard panel")
-	}
+	waitSignal(t, app, toggles)
 }
 
 func TestDesktopSettingsRejectsTakenShortcutAndRestoresBinding(t *testing.T) {
@@ -342,7 +307,7 @@ func TestDesktopSettingsRejectsTakenShortcutAndRestoresBinding(t *testing.T) {
 		t.Fatalf("shell shortcut = %q, want Alt+C", got)
 	}
 	app.HotKey("alt+c")
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }
 
 func TestDesktopSettingsRejectsUnsupportedShortcutAndRestoresBinding(t *testing.T) {
@@ -358,7 +323,7 @@ func TestDesktopSettingsRejectsUnsupportedShortcutAndRestoresBinding(t *testing.
 		t.Fatalf("shell shortcut = %q, want Alt+C", got)
 	}
 	app.HotKey("alt+c")
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }
 
 func TestDesktopSettingsIgnoresUnchangedShortcutConflict(t *testing.T) {
@@ -373,7 +338,7 @@ func TestDesktopSettingsIgnoresUnchangedShortcutConflict(t *testing.T) {
 		t.Fatalf("shell shortcut = %q, want Control+Alt+K", got)
 	}
 	app.HotKey("ctrl+alt+k")
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }
 
 func TestDesktopSettingsValidatesShortcutWhileRecorderPaused(t *testing.T) {
@@ -396,7 +361,7 @@ func TestDesktopSettingsValidatesShortcutWhileRecorderPaused(t *testing.T) {
 	app.Post(func() { desktopShell.setShortcutsSuspended(false) })
 	app.Settle()
 	app.HotKey("alt+c")
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }
 
 func TestPanelFocusLossHidesOnlyPanel(t *testing.T) {
@@ -502,13 +467,8 @@ func TestShellApplicationMenuNavigatesAndFollowsLanguage(t *testing.T) {
 	}
 	waitPage := func(want string) {
 		t.Helper()
-		select {
-		case got := <-pages:
-			if got != want {
-				t.Fatalf("page = %q, want %q", got, want)
-			}
-		case <-time.After(time.Second):
-			t.Fatalf("no page request for %q", want)
+		if got := waitSignal(t, app, pages); got != want {
+			t.Fatalf("page = %q, want %q", got, want)
 		}
 	}
 	app.ChooseMenu("EcoPaste", i18n.T(i18n.TrayOpenClipboard))
@@ -516,17 +476,9 @@ func TestShellApplicationMenuNavigatesAndFollowsLanguage(t *testing.T) {
 	app.ChooseMenu("EcoPaste", i18n.T(i18n.TraySettings))
 	waitPage(desktopui.PageSettings)
 	app.ChooseMenu("EcoPaste", i18n.T(i18n.TrayCheckUpdates))
-	select {
-	case <-updates:
-	case <-time.After(time.Second):
-		t.Fatal("menu update check did not run")
-	}
+	waitSignal(t, app, updates)
 	app.ChooseMenu("EcoPaste", i18n.T(i18n.TrayRestart))
-	select {
-	case <-restarts:
-	case <-time.After(time.Second):
-		t.Fatal("menu restart did not run")
-	}
+	waitSignal(t, app, restarts)
 
 	app.Post(func() {
 		i18n.Publish(i18n.LanguageZhCN)
@@ -558,13 +510,8 @@ func TestShellDockMenuOpensPanelAndSettingsAndFollowsLanguage(t *testing.T) {
 	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}), nsgotest.Size(480, 620))
 	waitPage := func(want string) {
 		t.Helper()
-		select {
-		case got := <-pages:
-			if got != want {
-				t.Fatalf("page = %q, want %q", got, want)
-			}
-		case <-time.After(time.Second):
-			t.Fatalf("no page request for %q", want)
+		if got := waitSignal(t, app, pages); got != want {
+			t.Fatalf("page = %q, want %q", got, want)
 		}
 	}
 	app.ChooseDockMenu(i18n.T(i18n.TrayOpenClipboard))
