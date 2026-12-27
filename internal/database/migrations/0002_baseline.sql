@@ -43,7 +43,6 @@ CREATE TABLE clipboard_items (
     is_pinned     INTEGER NOT NULL DEFAULT 0,
     is_sensitive  INTEGER NOT NULL DEFAULT 0,
     note          TEXT,
-    shortcut      TEXT,
     created_at    TEXT    NOT NULL,
     updated_at    TEXT    NOT NULL,
     CHECK (kind <> 'files' OR trim(content) <> '')
@@ -51,8 +50,6 @@ CREATE TABLE clipboard_items (
 
 CREATE INDEX idx_clipboard_items_content_hash ON clipboard_items (content_hash);
 CREATE INDEX idx_clipboard_items_source_app_id ON clipboard_items (source_app_id);
-CREATE UNIQUE INDEX idx_clipboard_items_shortcut ON clipboard_items (shortcut)
-    WHERE shortcut IS NOT NULL AND shortcut <> '';
 
 CREATE TABLE file_type_icons (
     cache_key   TEXT PRIMARY KEY,

@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"database/sql"
-	_ "embed"
 	"fmt"
 	"net/url"
 	"os"
@@ -16,9 +15,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-//go:embed schema.sql
-var schema string
-
 // DB owns the SQLite connection. One connection serializes writes, which
 // keeps the watcher, cleanup and UI on a single writer without lock
 // contention.
@@ -27,21 +23,13 @@ type DB struct {
 	sql *sql.DB
 }
 
-// schemaVersion is the current database schema. A released 1.x database is
-// imported into a fresh database at startup; Open upgrades the previous
-// released schema and rejects anything older or newer.
-const schemaVersion = 3
-
-// schemaVersionItemShortcuts is the first schema with clipboard_items.shortcut.
-const schemaVersionItemShortcuts = 2
-
 // Open opens the clipboard database, initializing a new database when empty.
 func Open(path string) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("create database dir: %w", err)
 	}
 	dsn := databaseURI(path) +
-		"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
+		"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
@@ -70,7 +58,7 @@ func Migrate(ctx context.Context, path string) error {
 	if _, err := os.Stat(path); err != nil {
 		return fmt.Errorf("inspect database snapshot: %w", err)
 	}
-	db, err := sql.Open("sqlite", databaseURI(path)+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite", databaseURI(path)+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
 	if err != nil {
 		return fmt.Errorf("open database snapshot: %w", err)
 	}
@@ -164,59 +152,6 @@ func (d *DB) queryStringSet(ctx context.Context, query string, args ...any) (map
 		return nil, err
 	}
 	return values, nil
-}
-
-func (d *DB) ensureSchema(ctx context.Context) error {
-	tx, err := d.conn().BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin database initialization: %w", err)
-	}
-	defer tx.Rollback()
-	var version int
-	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return fmt.Errorf("read database schema version: %w", err)
-	}
-	switch version {
-	case 0:
-		var hasSchema bool
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_schema)").Scan(&hasSchema); err != nil {
-			return fmt.Errorf("inspect database schema: %w", err)
-		}
-		if hasSchema {
-			return fmt.Errorf("database schema has no version")
-		}
-		if _, err := tx.ExecContext(ctx, schema); err != nil {
-			return fmt.Errorf("create database schema: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
-			return fmt.Errorf("set database schema version: %w", err)
-		}
-	case schemaVersion:
-	case schemaVersionItemShortcuts:
-		if err := migrateItemShortcuts(ctx, tx); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
-			return fmt.Errorf("set database schema version: %w", err)
-		}
-	default:
-		return fmt.Errorf("unsupported database schema version: %d", version)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit database schema: %w", err)
-	}
-	return nil
-}
-
-func migrateItemShortcuts(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, `ALTER TABLE clipboard_items ADD COLUMN shortcut TEXT`); err != nil {
-		return fmt.Errorf("add clipboard item shortcut column: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `CREATE UNIQUE INDEX idx_clipboard_items_shortcut ON clipboard_items (shortcut)
-		WHERE shortcut IS NOT NULL AND shortcut <> ''`); err != nil {
-		return fmt.Errorf("create clipboard item shortcut index: %w", err)
-	}
-	return nil
 }
 
 // Fixed-width UTC timestamps keep SQLite's text ordering chronological.

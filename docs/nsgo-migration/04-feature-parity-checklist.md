@@ -261,7 +261,7 @@
 
 | ID | 优先级 | 契约 | 现有定义 | 迁移要求 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
-| X-01 | P0 | SQLite | `internal/database/schema.sql` | `user_version=2`；初始 schema 一次性包含全部表、索引与触发器，无运行时补表/替换触发器 | 已通过 | 仓储、备份快照和恢复测试 |
+| X-01 | P0 | SQLite | `internal/database/migrations/0002_baseline.sql` 及后续增量迁移 | 嵌入式 SQL 前向迁移；`schema_migrations` 记录版本/校验和，`user_version` 跟随最新迁移，失败整体回滚；不回改已发布迁移 | 已通过 | 仓储、备份快照和恢复测试，`migrate_test.go` 迁移链测试 |
 | X-02 | P0 | `updated_at` 语义 | 最近一次复用时间 | 备注/收藏/置顶/分组不刷新 | 已通过 | `TestMetadataUpdatesKeepUpdatedAt` |
 | X-03 | P0 | `content_hash` | `blake3("<kind>:<content>")` | 字节级一致 | 已通过 | `TestHashMatchesPublishedFormat` |
 | X-04 | P0 | 图片文件名 | `<blake3>.png` 分片 | 路径与命名一致 | 已通过 | `TestImageStoreUsesPublishedBLAKE3NameAndShard`：BLAKE3 空输入向量、文件名 `<digest>.png`、`origin/<digest[:2]>/` 路径符合当前布局 |

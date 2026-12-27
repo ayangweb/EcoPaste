@@ -30,6 +30,7 @@ func TestOpenUpgradesItemShortcutsSchema(t *testing.T) {
 	for _, statement := range []string{
 		`DROP INDEX idx_clipboard_items_shortcut`,
 		`ALTER TABLE clipboard_items DROP COLUMN shortcut`,
+		`DROP TABLE schema_migrations`,
 		`PRAGMA user_version = 2`,
 	} {
 		if _, err := raw.Exec(statement); err != nil {

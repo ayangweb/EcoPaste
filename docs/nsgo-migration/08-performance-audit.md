@@ -305,7 +305,7 @@ go test ./internal/storage -run '^TestDownscalePNG' -bench '^BenchmarkDownscaleP
 
 `clipboard_items_au` 原先在每次 UPDATE 后删除并重建该行的 FTS5 trigram 索引，重复复制、收藏、置顶、分组和保存相同备注也会重新分词完整搜索文本。现在仅当 `rowid`、`search_text` 或 `note` 实际变化时同步索引，保留 NULL 与空字符串的区别，以及 `rowid` / `oid` / `_rowid_` 更新的原有行为。
 
-UPDATE 触发器的唯一来源为 `internal/database/schema.sql`，随初始 schema 一次性创建；打开数据库时不再比较或替换触发器定义，也不为旧开发库补建或更新 schema。`OpenSnapshot` 保持只读，不修改备份中的触发器。
+UPDATE 触发器的唯一来源为 `internal/database/migrations/0002_baseline.sql` 基线迁移；打开数据库时不再比较或替换触发器定义，也不为旧开发库补建或更新 schema。`OpenSnapshot` 保持只读，不修改备份中的触发器。
 
 Apple M1 Pro，真实文件数据库、256KiB 搜索文本，`BenchmarkMetadataUpdateLargeText`，300ms × 3：
 
