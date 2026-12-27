@@ -694,9 +694,28 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 		}
 	}
 
+	setShortcut := func(value string) error {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() {
+			_, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, value)
+			done <- err
+		}()
+		var result error
+		app.WaitUntil(2*time.Second, func() bool {
+			select {
+			case result = <-done:
+				return true
+			default:
+				return false
+			}
+		})
+		return result
+	}
+
 	// A shortcut already owned by the platform is rejected and the stored value
 	// stays empty.
-	if _, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, "Control+Alt+K"); err == nil || err.Error() != i18n.Tf(i18n.ShortcutOccupied, "Control+Alt+K") {
+	if err := setShortcut("Control+Alt+K"); err == nil || err.Error() != i18n.Tf(i18n.ShortcutOccupied, "Control+Alt+K") {
 		t.Fatalf("occupied item shortcut error = %v", err)
 	}
 	item, err := db.FindByID(ctx, itemID)
@@ -706,7 +725,7 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 	app.HotKey("ctrl+alt+k")
 	requireNoPaste()
 
-	if _, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, "Control+Alt+J"); err != nil {
+	if err := setShortcut("Control+Alt+J"); err != nil {
 		t.Fatalf("bind item shortcut: %v", err)
 	}
 	app.HotKey("ctrl+alt+j")
@@ -723,7 +742,7 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 	requireNoBefore()
 	visible.Store(false)
 
-	if _, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, "Control+Alt+L"); err != nil {
+	if err := setShortcut("Control+Alt+L"); err != nil {
 		t.Fatalf("rebind item shortcut: %v", err)
 	}
 	app.HotKey("ctrl+alt+j")
@@ -736,7 +755,7 @@ func TestShellItemShortcutsBindTriggerRebindClearAndRollback(t *testing.T) {
 		t.Fatal("hidden panel did not receive the pre-paste target hook after rebind")
 	}
 
-	if _, err := itemshortcut.Set(ctx, db, nil, desktopShell.applyItemShortcut, itemID, ""); err != nil {
+	if err := setShortcut(""); err != nil {
 		t.Fatalf("clear item shortcut: %v", err)
 	}
 	app.HotKey("ctrl+alt+l")
