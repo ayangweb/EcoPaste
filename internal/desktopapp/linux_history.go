@@ -11,6 +11,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/pluginservice"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/sound"
@@ -28,6 +29,7 @@ type linuxHistory struct {
 	appIcons  *storage.AppIconStore
 	fileIcons *linuxFileIconCache
 	runtime   *linuxClipboardRuntime
+	plugins   *pluginservice.Service
 	policy    *sourceapp.Policy
 	changed   chan struct{}
 	drag      dragState
@@ -160,6 +162,36 @@ func (h *linuxHistory) Copy(ctx context.Context, id string, plain bool) error {
 	h.runtime.triggerSound(sound.Copy)
 	if h.store.Snapshot().Clipboard.Content.CopyThenHideWindow && h.onHide != nil {
 		h.onHide()
+	}
+	return nil
+}
+
+// OCR recognizes text in an image item through the enabled OCR plugin and
+// copies the result to the clipboard as a self-write.
+func (h *linuxHistory) OCR(ctx context.Context, id string) error {
+	entry, err := h.findEntry(ctx, id)
+	if err != nil {
+		return err
+	}
+	if entry.Kind != database.KindImage {
+		return i18n.Error(i18n.ErrorNotImage)
+	}
+	if h.images == nil || h.plugins == nil {
+		return i18n.Error(i18n.ErrorOCRUnavailable)
+	}
+	data, err := h.images.Read(entry.Content)
+	if err != nil {
+		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
+	}
+	text, err := h.plugins.RecognizeImageText(ctx, data)
+	if err != nil {
+		return err
+	}
+	if text == "" {
+		return i18n.Error(i18n.ErrorOCRNoText)
+	}
+	if err := h.CopyText(ctx, text); err != nil {
+		return i18n.Error(i18n.ErrorOCRCopy)
 	}
 	return nil
 }

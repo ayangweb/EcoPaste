@@ -572,6 +572,10 @@ func (*fakeShellHistory) SaveImage(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) OCR(context.Context, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) ToggleFavorite(context.Context, string) (bool, error) {
 	return false, i18n.Error(i18n.ShellUnavailable)
 }

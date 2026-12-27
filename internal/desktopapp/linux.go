@@ -88,6 +88,9 @@ func newPlatformRunner() (*runner, error) {
 	sourceApps := newLinuxSourceApps(db, policy, appIcons, appIconCache, iconResolver)
 	history.policy = policy
 	history.excluded = sourceApps.Excluded
+	notifier := &desktopPluginNotifier{}
+	pluginService := newDesktopPluginService(paths, db, images, nil, history.signal, notifier)
+	history.plugins = pluginService
 	pathBox := newDataPathBox(paths)
 	var runtime *linuxClipboardRuntime
 	var desktopShell *shell
@@ -119,6 +122,7 @@ func newPlatformRunner() (*runner, error) {
 			return apps
 		},
 		setAppMode: sourceApps.SetMode,
+		plugins:    pluginService,
 	}
 	snapshot := store.Snapshot()
 	current := &runner{
@@ -139,6 +143,9 @@ func newPlatformRunner() (*runner, error) {
 		closeFunc: func() error {
 			if runtime != nil {
 				runtime.stop()
+			}
+			if err := pluginService.Close(); err != nil {
+				slog.Warn("close plugins", "module", "desktopapp.plugins", "error", err)
 			}
 			err := db.Close()
 			if logger != nil {
@@ -191,6 +198,7 @@ func newPlatformRunner() (*runner, error) {
 		}
 	}
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
+		notifier.setScope(app)
 		sounds := newDesktopSounds(app, store, pathBox.Load().Resources)
 		config.sounds = sounds
 		display := detectLinuxDisplay(app.Env().DisplayServer(), os.Getenv)
@@ -222,9 +230,10 @@ func newPlatformRunner() (*runner, error) {
 			}
 		}
 		if startClipboard {
-			runtime = newLinuxClipboardRuntime(context.Background(), app, db, images, appIcons, fileIcons, store, policy, display, selection, waylandClipboard, appIconCache, fileIconCache, history.signal)
+			runtime = newLinuxClipboardRuntime(context.Background(), app, db, images, appIcons, fileIcons, store, policy, display, selection, waylandClipboard, appIconCache, fileIconCache, history.signal, pluginService)
 			runtime.setSounds(sounds)
 			history.runtime = runtime
+			pluginService.SetClipboard(runtime.service)
 		}
 		history.onPaste = func(ctx context.Context) error {
 			if !display.nativeX11() {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/pluginservice"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
@@ -76,6 +77,9 @@ type desktopSettings struct {
 	backup                settingsBackup
 	settingsScope         *core.Scope
 	resizeSettings        func(*core.Scope, float64)
+	plugins               *pluginservice.Service
+	pluginMu              sync.Mutex
+	pluginResults         map[string]string
 }
 
 func (s *desktopSettings) SetSettingsScope(scope *core.Scope) {
@@ -177,10 +181,108 @@ func (s *desktopSettings) Load() presentation.SettingsValues {
 		values.AdminLaunchSupported = true
 		values.RunningAsAdmin, values.AdminTaskReady = s.adminStatus()
 	}
+	if s.plugins != nil {
+		values.Plugins = s.plugins.SettingsPlugins()
+		values.PluginCatalog = s.plugins.PluginCatalog()
+	}
 	return values
 }
 
+// PluginChanges reports plugin state changes for an open settings window.
+func (s *desktopSettings) PluginChanges() <-chan struct{} {
+	if s.plugins == nil {
+		return nil
+	}
+	return s.plugins.PluginChanges()
+}
+
+func (s *desktopSettings) storePluginResult(path, result string) {
+	s.pluginMu.Lock()
+	if s.pluginResults == nil {
+		s.pluginResults = map[string]string{}
+	}
+	s.pluginResults[path] = result
+	s.pluginMu.Unlock()
+}
+
+func (s *desktopSettings) clearPluginResult(path string) {
+	s.pluginMu.Lock()
+	delete(s.pluginResults, path)
+	s.pluginMu.Unlock()
+}
+
+// PluginCommandResult returns the last successful command output for path.
+func (s *desktopSettings) PluginCommandResult(path string) string {
+	s.pluginMu.Lock()
+	defer s.pluginMu.Unlock()
+	return s.pluginResults[path]
+}
+
+func (s *desktopSettings) applyPlugin(path string, value any) (bool, error) {
+	if id, command, ok := presentation.ParsePluginCommandPath(path); ok {
+		input, _ := value.(map[string]any)
+		if s.plugins == nil {
+			return true, i18n.Error(i18n.ClipboardServiceDown)
+		}
+		s.clearPluginResult(path)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		result, err := s.plugins.RunPluginCommand(ctx, id, command, input)
+		if err != nil {
+			return true, err
+		}
+		s.storePluginResult(path, result)
+		return true, nil
+	}
+	if id, action, ok := presentation.ParsePluginActionPath(path); ok {
+		if s.plugins == nil {
+			return true, i18n.Error(i18n.ClipboardServiceDown)
+		}
+		s.clearPluginResult(path)
+		var result string
+		var err error
+		switch action {
+		case "install":
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			result, err = s.plugins.Install(ctx, id)
+			cancel()
+		case "uninstall":
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			result, err = s.plugins.Uninstall(ctx, id)
+			cancel()
+		default:
+			return true, fmt.Errorf("unknown plugin action %q", action)
+		}
+		if err != nil {
+			return true, err
+		}
+		s.storePluginResult(path, result)
+		return true, nil
+	}
+	if id, key, ok := presentation.ParsePluginConfigPath(path); ok {
+		if s.plugins == nil {
+			return true, i18n.Error(i18n.ClipboardServiceDown)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		return true, s.plugins.UpdatePluginConfig(ctx, id, key, value)
+	}
+	if id, ok := presentation.ParsePluginEnabledPath(path); ok {
+		enabled, _ := value.(bool)
+		if s.plugins == nil {
+			return true, i18n.Error(i18n.ClipboardServiceDown)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		return true, s.plugins.SetEnabled(ctx, id, enabled)
+	}
+	return false, nil
+}
+
 func (s *desktopSettings) Apply(path string, value any) error {
+	if handled, err := s.applyPlugin(path, value); handled {
+		return err
+	}
 	if s.store == nil {
 		return nil
 	}

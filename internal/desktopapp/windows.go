@@ -116,6 +116,9 @@ func newPlatformRunner() (*runner, error) {
 		windowsClipboardSource{icons: iconCache}, windowsClipboardWriter{}, 0, historyCleanupInterval,
 		fileIconCache, appIcons, fileIcons,
 	)
+	notifier := &desktopPluginNotifier{}
+	pluginService := newDesktopPluginService(paths, db, images, runtime.service, runtime.signal, notifier)
+	runtime.setPlugins(pluginService)
 	history := &windowsHistory{
 		db: db, store: store, images: images, appIcons: appIcons, fileIcons: fileIconCache, runtime: runtime,
 		changed: runtime.changed, policy: policy, excluded: sourceApps.Excluded,
@@ -145,6 +148,7 @@ func newPlatformRunner() (*runner, error) {
 		},
 		setAppMode:  sourceApps.SetMode,
 		adminStatus: startup.Status,
+		plugins:     pluginService,
 		copyDiagnostics: func() error {
 			report := windowsDiagnostics(pathBox.Load(), store, db, time.Now())
 			if report == "" {
@@ -171,6 +175,9 @@ func newPlatformRunner() (*runner, error) {
 		}),
 		closeFunc: func() error {
 			runtime.stop()
+			if err := pluginService.Close(); err != nil {
+				slog.Warn("close plugins", "module", "desktopapp.plugins", "error", err)
+			}
 			err := db.Close()
 			if logger != nil {
 				if closeErr := logger.Close(); err == nil {
@@ -188,6 +195,7 @@ func newPlatformRunner() (*runner, error) {
 	current.beforePanelHide = focusHost.beforeHide
 	current.afterPanelHide = focusHost.afterHide
 	current.onApp = func(app *core.Scope, navigate func(string), togglePanel func()) {
+		notifier.setScope(app)
 		sounds := newDesktopSounds(app, store, pathBox.Load().Resources)
 		config.sounds = sounds
 		runtime.setSounds(sounds)

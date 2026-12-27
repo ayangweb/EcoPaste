@@ -72,12 +72,20 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 		})
 	}
 	if item.Kind == "image" {
-		children = append(children, ui.MenuItem{
-			TextFunc: func() string { return i18n.T(i18n.MenuSaveImage) },
-			Icon:     iconPhotoDown,
-			TestID:   "row-menu-save-image",
-			OnSelect: func() { state.saveImage(item.ID) },
-		})
+		children = append(children,
+			ui.MenuItem{
+				TextFunc: func() string { return i18n.T(i18n.MenuOCR) },
+				Icon:     iconOCR,
+				TestID:   "row-menu-ocr",
+				OnSelect: func() { state.ocrItem(item.ID) },
+			},
+			ui.MenuItem{
+				TextFunc: func() string { return i18n.T(i18n.MenuSaveImage) },
+				Icon:     iconPhotoDown,
+				TestID:   "row-menu-save-image",
+				OnSelect: func() { state.saveImage(item.ID) },
+			},
+		)
 	}
 	children = append(children, ui.MenuItem{
 		TextFunc: func() string {

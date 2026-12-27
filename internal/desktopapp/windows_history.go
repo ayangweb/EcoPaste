@@ -68,6 +68,40 @@ func (h *windowsHistory) Copy(ctx context.Context, id string, plain bool) error 
 	return nil
 }
 
+// OCR recognizes text in an image item through the enabled OCR plugin and
+// copies the result to the clipboard as a self-write.
+func (h *windowsHistory) OCR(ctx context.Context, id string) error {
+	entry, err := h.findEntry(ctx, id)
+	if err != nil {
+		return err
+	}
+	if entry.Kind != database.KindImage {
+		return i18n.Error(i18n.ErrorNotImage)
+	}
+	if h.runtime == nil || h.images == nil {
+		return i18n.Error(i18n.ErrorOCRUnavailable)
+	}
+	data, err := h.images.Read(entry.Content)
+	if err != nil {
+		return fmt.Errorf(i18n.T(i18n.ErrorReadImage), err)
+	}
+	plugins := h.runtime.pluginService()
+	if plugins == nil {
+		return i18n.Error(i18n.ErrorOCRUnavailable)
+	}
+	text, err := plugins.RecognizeImageText(ctx, data)
+	if err != nil {
+		return err
+	}
+	if text == "" {
+		return i18n.Error(i18n.ErrorOCRNoText)
+	}
+	if err := h.copyText(text); err != nil {
+		return i18n.Error(i18n.ErrorOCRCopy)
+	}
+	return nil
+}
+
 // CopyText writes plain text to the pasteboard as a self-write so the watcher
 // does not record the copied preview fragment as clipboard history.
 func (h *windowsHistory) CopyText(_ context.Context, text string) error {

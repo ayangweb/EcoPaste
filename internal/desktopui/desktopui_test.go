@@ -34,6 +34,8 @@ type fakeHistory struct {
 	openErr      error
 	revealErr    error
 	saveImageErr error
+	ocrID        string
+	ocrErr       error
 	savedNoteID  string
 	savedNote    string
 	saveNoteErr  error
@@ -168,6 +170,13 @@ func (f *fakeHistory) SaveImage(_ context.Context, id string) error {
 	defer f.mu.Unlock()
 	f.savedImageID = id
 	return f.saveImageErr
+}
+
+func (f *fakeHistory) OCR(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ocrID = id
+	return f.ocrErr
 }
 
 func (f *fakeHistory) SaveNote(_ context.Context, id, text string) error {

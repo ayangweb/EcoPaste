@@ -31,6 +31,27 @@ func (s *historyState) saveImage(id string) {
 	s.runItemAction(id, i18n.NoticeImageSaveFailed, s.model.SaveImage)
 }
 
+func (s *historyState) ocrItem(id string) {
+	if s.model == nil || id == "" {
+		return
+	}
+	ctx := s.ctx
+	go func() {
+		err := s.model.OCR(ctx, id)
+		s.scope.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				slog.Error("recognize desktop history image", "module", "desktopui.history", "error", err)
+				s.failNotice(i18n.NoticeOCRFailed, err)
+				return
+			}
+			s.notices.success(panelNoticeID, i18n.T(i18n.NoticeOCRCopied))
+		})
+	}()
+}
+
 func (s *historyState) runItemAction(id string, failure i18n.Key, run func(context.Context, string) error) {
 	ctx := s.ctx
 	go func() {
