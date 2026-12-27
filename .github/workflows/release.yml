@@ -141,6 +141,9 @@ jobs:
             setup="$releases/ecopaste-${version}-windows-${arch}-setup.exe"
             test -f "$setup" || { echo "Missing Windows ${arch} setup installer"; exit 1; }
             test -f "${setup}.sha256" || { echo "Missing Windows ${arch} setup checksum"; exit 1; }
+            portable="$releases/ecopaste-${version}-windows-${arch}.exe"
+            test -f "$portable" || { echo "Missing Windows ${arch} portable executable"; exit 1; }
+            test -f "${portable}.sha256" || { echo "Missing Windows ${arch} portable checksum"; exit 1; }
           done
           test -f "$releases/nsgo-update.yaml" || { echo "Missing nsgo-update.yaml"; exit 1; }
           test -f "$releases/install.ps1" || { echo "Missing install.ps1"; exit 1; }
@@ -310,6 +313,10 @@ jobs:
             "ecopaste-${version}-windows-x64-setup.exe.sha256" \
             "ecopaste-${version}-windows-arm64-setup.exe" \
             "ecopaste-${version}-windows-arm64-setup.exe.sha256" \
+            "ecopaste-${version}-windows-x64.exe" \
+            "ecopaste-${version}-windows-x64.exe.sha256" \
+            "ecopaste-${version}-windows-arm64.exe" \
+            "ecopaste-${version}-windows-arm64.exe.sha256" \
             "ecopaste-${version}-linux-x64.deb" \
             "ecopaste-${version}-linux-x64.deb.sha256" \
             "ecopaste-${version}-linux-x64.pkg.tar.gz" \
