@@ -126,7 +126,6 @@ func newHistoryTable(p *Panel) objc.ID {
 	table.Send(sel("setAllowsColumnReordering:"), false)
 	table.Send(sel("setAllowsColumnResizing:"), false)
 	table.Send(sel("setSelectionHighlightStyle:"), int64(0))
-	table.Send(sel("setFocusRingType:"), int64(1))
 	table.Send(sel("setStyle:"), int64(nsTableViewStylePlain))
 	table.Send(sel("setDraggingSourceOperationMask:forLocal:"), uint64(1), true)
 	table.Send(sel("setDraggingSourceOperationMask:forLocal:"), uint64(1), false)

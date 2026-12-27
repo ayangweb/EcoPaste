@@ -126,7 +126,6 @@ func (v *SettingsView) newSourceAppRules(row int) *settingsAppRulePopover {
 		y -= settingsControlHeight
 		check := objc.ID(class("NSButton")).Send(sel("checkboxWithTitle:target:action:"),
 			nsString(i18n.T(rule.name)), settingsAppsTarget, sel("appRuleChanged:"))
-		check.Send(sel("setFocusRingType:"), int64(1))
 		check.Send(sel("setTag:"), int64(rule.mode))
 		setFrame(check, inner.Origin.X, y, inner.Size.Width, settingsControlHeight)
 		content.Send(sel("addSubview:"), check)

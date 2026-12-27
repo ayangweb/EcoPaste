@@ -79,7 +79,6 @@ func settingsPopupHoverExited(self objc.ID, _ objc.SEL, _ objc.ID) {
 func newSettingsPopup(frame CGRect) objc.ID {
 	registerSettingsPopupClass()
 	control := objc.ID(settingsPopupClass).Send(sel("alloc")).Send(sel("initWithFrame:pullsDown:"), frame, false)
-	control.Send(sel("setFocusRingType:"), int64(1))
 	settingsPopupHovers[control] = newViewTransition(control)
 	return control
 }

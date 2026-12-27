@@ -54,7 +54,6 @@ func newTextInput(height float64) *textInput {
 	field.Send(sel("setBezeled:"), false)
 	field.Send(sel("setBordered:"), false)
 	field.Send(sel("setDrawsBackground:"), false)
-	field.Send(sel("setFocusRingType:"), int64(1))
 	field.Send(sel("setFont:"), systemFont(textInputTextSize))
 	field.Send(sel("setUsesSingleLineMode:"), true)
 	field.Send(sel("setLineBreakMode:"), int64(4))
