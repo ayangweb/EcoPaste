@@ -67,6 +67,13 @@ EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯�
 irm https://github.com/ayangweb/EcoPaste/releases/latest/download/install.ps1 | iex
 ```
 
+也可以使用 [Scoop](https://scoop.sh/) 安装：
+
+```powershell
+scoop bucket add scoop-ecopaste https://github.com/ayangweb/Scoop-EcoPaste
+scoop install ecopaste
+```
+
 Windows 无需辅助功能权限。
 
 Windows 安装包尚未进行代码签名。打开安装包时如果出现 Microsoft Defender SmartScreen 提示，请选择**更多信息 → 仍要运行**。

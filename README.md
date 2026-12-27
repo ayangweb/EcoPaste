@@ -67,6 +67,13 @@ Or install from PowerShell:
 irm https://github.com/ayangweb/EcoPaste/releases/latest/download/install.ps1 | iex
 ```
 
+Or install with [Scoop](https://scoop.sh/):
+
+```powershell
+scoop bucket add scoop-ecopaste https://github.com/ayangweb/Scoop-EcoPaste
+scoop install ecopaste
+```
+
 Windows does not require Accessibility permission.
 
 The Windows installer is not code-signed yet. If Microsoft Defender SmartScreen warns when you open it, choose **More info → Run anyway**.

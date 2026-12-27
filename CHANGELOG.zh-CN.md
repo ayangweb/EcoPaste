@@ -4,6 +4,8 @@
 
 ### ✨ 新功能
 
+* Windows 发布新增单文件便携版可执行文件，并支持通过 ayangweb/Scoop-EcoPaste 桶使用 Scoop 安装与更新 EcoPaste
+
 * Windows 支持将小键盘数字键和运算符键录制为全局快捷键，例如 Ctrl+Alt+小键盘 0 或 Alt+小键盘加号 可正常唤醒剪贴板面板
 
 ### 🐛 问题修复

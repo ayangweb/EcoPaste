@@ -228,7 +228,9 @@ download_table() {
     printf '| macOS 13+ | %s<br>%s |\n' "$mac_badges" "$homebrew_badge"
   fi
   if [[ -n "$windows_badges" ]]; then
-    printf '| Windows 10+ | %s |\n' "$windows_badges"
+    local scoop_logo="data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTUgMTNoMTRjMCAzLjgtMi40IDYuMS03IDYuMVM1IDE2LjggNSAxM1ptNC4zIDYuNmg1LjR2MS40SDkuM1oiLz48Y2lyY2xlIGN4PSI4LjUiIGN5PSIxMC40IiByPSIyLjgiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjgiIHI9IjMiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIxNS41IiBjeT0iMTAuNCIgcj0iMi44IiBmaWxsPSIjZmZmIi8%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTYuMiAyLjEgNy45IDIuOCA1LjggNy42IDQuMSA2LjlabTkuNy4zIDEuOC0uNCAxLjggNS0xLjguNVoiLz48L3N2Zz4="
+    local scoop_badge="[![Scoop](https://img.shields.io/badge/Scoop-Install-26B0D7?logo=${scoop_logo})](https://github.com/ayangweb/Scoop-EcoPaste)"
+    printf '| Windows 10+ | %s<br>%s |\n' "$windows_badges" "$scoop_badge"
   fi
   if [[ -n "$linux_badges" ]]; then
     printf '| Linux<br>Ubuntu 24.04+<br>GTK 4.14+ | %s |\n' "$linux_badges"

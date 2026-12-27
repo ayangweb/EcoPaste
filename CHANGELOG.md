@@ -4,6 +4,8 @@
 
 ### ✨ Features
 
+* Add a single-file portable Windows executable to releases and support installing and updating EcoPaste with Scoop through the ayangweb/Scoop-EcoPaste bucket
+
 * Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
 
 ### 🐛 Bug Fixes

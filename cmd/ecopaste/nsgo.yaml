@@ -20,6 +20,12 @@ build:
 macos:
   dmg_icon: assets/AppIcon.icns
 
+windows:
+  # Also ship the single-file executable for portable use and package managers
+  # such as Scoop; the release workflow verifies and publishes it beside the
+  # setup installers.
+  portable: true
+
 release:
   github: ayangweb/EcoPaste
 
