@@ -37,7 +37,7 @@ func TestDesktopSettingsWinV(t *testing.T) {
 			t.Fatalf("runtime, UI and saved Win+V should all be %t", enabled)
 		}
 		app.HotKey("alt+c")
-		waitToggle(t, toggles)
+		waitToggle(t, app, toggles)
 	}
 }
 
@@ -92,7 +92,7 @@ func TestWinVUsesPanelShortcutPolicyAndStopsOnExit(t *testing.T) {
 	visible = true
 	post()
 	app.Settle()
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 	app.Post(func() { shell.setShortcutsSuspended(true) })
 	post()
 	app.Settle()
@@ -137,7 +137,7 @@ func TestWinVRestoreFailureKeepsActiveBinding(t *testing.T) {
 			t.Fatalf("lost restored shortcut %+v", saved.OpenClipboard)
 		}
 		app.HotKey("ctrl+alt+k")
-		waitToggle(t, toggles)
+		waitToggle(t, app, toggles)
 	}
 }
 
@@ -176,5 +176,5 @@ func TestWinVStartupFailureKeepsOrdinaryHotKeys(t *testing.T) {
 		t.Fatal("failed Win+V install was not rolled back")
 	}
 	app.HotKey("ctrl+alt+k")
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }

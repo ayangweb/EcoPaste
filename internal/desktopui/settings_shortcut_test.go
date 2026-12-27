@@ -94,26 +94,17 @@ func startShortcutSettings(t *testing.T, settingsModel *shortcutTestSettings) *n
 	return app
 }
 
-func waitShortcutApply(t *testing.T, settingsModel *shortcutTestSettings) shortcutApplyCall {
+func waitShortcutApply(t *testing.T, app *nsgotest.App, settingsModel *shortcutTestSettings) shortcutApplyCall {
 	t.Helper()
-	select {
-	case call := <-settingsModel.applied:
-		return call
-	case <-time.After(2 * time.Second):
-		t.Fatal("shortcut setting was not applied")
-		return shortcutApplyCall{}
-	}
+	return waitEvent(t, app, settingsModel.applied)
 }
 
 func waitWinVChecked(t *testing.T, app *nsgotest.App, want bool) {
 	t.Helper()
-	app.WaitUntil(2*time.Second, func() bool {
+	waitFor(t, app, func() bool {
 		view := app.Find("id:settings-shortcut-win-v")
 		return view != nil && view.Props.Checked == want
 	})
-	if view := app.Find("id:settings-shortcut-win-v"); view == nil || view.Props.Checked != want {
-		t.Fatalf("Win+V switch checked = %v, want %v", view != nil && view.Props.Checked, want)
-	}
 }
 
 func TestSettingsWinVHiddenWhenUnavailable(t *testing.T) {
@@ -135,13 +126,13 @@ func TestSettingsWinVTogglesAndExplains(t *testing.T) {
 	revealSettingsInfo(t, app, "settings-info-shortcut-win-v", i18n.T(i18n.SettingsWinVHelp))
 
 	app.Press("id:settings-shortcut-win-v")
-	if call := waitShortcutApply(t, settingsModel); call.path != presentation.WinVPath || call.value != false {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != presentation.WinVPath || call.value != false {
 		t.Fatalf("Win+V switch applied %+v, want disabled", call)
 	}
 	waitWinVChecked(t, app, false)
 
 	app.Press("id:settings-shortcut-win-v")
-	if call := waitShortcutApply(t, settingsModel); call.path != presentation.WinVPath || call.value != true {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != presentation.WinVPath || call.value != true {
 		t.Fatalf("Win+V switch applied %+v, want enabled", call)
 	}
 	waitWinVChecked(t, app, true)
@@ -156,7 +147,7 @@ func TestSettingsWinVFailureRollsBackAndWarns(t *testing.T) {
 	waitWinVChecked(t, app, true)
 
 	app.Press("id:settings-shortcut-win-v")
-	if call := waitShortcutApply(t, settingsModel); call.path != presentation.WinVPath || call.value != false {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != presentation.WinVPath || call.value != false {
 		t.Fatalf("Win+V switch applied %+v, want disabled", call)
 	}
 	waitWinVChecked(t, app, true)
@@ -177,7 +168,7 @@ func TestSettingsWinVRapidTogglesApplyInOrder(t *testing.T) {
 
 	app.Press("id:settings-shortcut-win-v")
 	waitWinVChecked(t, app, false)
-	if call := waitShortcutApply(t, settingsModel); call.path != presentation.WinVPath || call.value != false {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != presentation.WinVPath || call.value != false {
 		t.Fatalf("first Win+V apply = %+v, want false", call)
 	}
 	// The first write is still pending. Two more toggles must queue behind it
@@ -192,15 +183,7 @@ func TestSettingsWinVRapidTogglesApplyInOrder(t *testing.T) {
 	// Later writes start from the UI completion post, so pump the app loop
 	// while waiting for their backend calls.
 	for _, want := range []bool{true, false} {
-		var call shortcutApplyCall
-		app.WaitUntil(2*time.Second, func() bool {
-			select {
-			case call = <-settingsModel.applied:
-				return true
-			default:
-				return false
-			}
-		})
+		call := waitEvent(t, app, settingsModel.applied)
 		if call.path != presentation.WinVPath || call.value != want {
 			t.Fatalf("queued Win+V apply = %+v, want %v", call, want)
 		}
@@ -211,15 +194,10 @@ func TestSettingsWinVRapidTogglesApplyInOrder(t *testing.T) {
 	}
 }
 
-func waitSuspend(t *testing.T, settingsModel *shortcutTestSettings, want bool) {
+func waitSuspend(t *testing.T, app *nsgotest.App, settingsModel *shortcutTestSettings, want bool) {
 	t.Helper()
-	select {
-	case got := <-settingsModel.suspend:
-		if got != want {
-			t.Fatalf("shortcut suspension = %v, want %v", got, want)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatalf("shortcut suspension did not change to %v", want)
+	if got := waitEvent(t, app, settingsModel.suspend); got != want {
+		t.Fatalf("shortcut suspension = %v, want %v", got, want)
 	}
 }
 
@@ -229,9 +207,9 @@ func TestSettingsShortcutRecorderCancelsWhenWindowInactive(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.SetEnvironment(panelTestEnv(core.LifecycleInactive))
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 }
 
 func TestSettingsShortcutRecorderCancelsWhenTabChanges(t *testing.T) {
@@ -240,9 +218,9 @@ func TestSettingsShortcutRecorderCancelsWhenTabChanges(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.Press("id:settings-tab-general")
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 }
 
 func TestSettingsShortcutRecorderBlursWhenClickingOutside(t *testing.T) {
@@ -251,7 +229,7 @@ func TestSettingsShortcutRecorderBlursWhenClickingOutside(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	if !app.Find("id:settings-shortcut-clipboard").Focused {
 		t.Fatal("recorder was not focused while recording")
 	}
@@ -259,7 +237,7 @@ func TestSettingsShortcutRecorderBlursWhenClickingOutside(t *testing.T) {
 
 	app.MouseDown("id:settings-shortcut-enabled-preference", core.MouseButtonLeft)
 	app.MouseUp("id:settings-shortcut-enabled-preference", core.MouseButtonLeft)
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 	if app.Find("id:settings-shortcut-clipboard").Focused {
 		t.Fatal("recorder kept focus after clicking outside")
@@ -272,15 +250,11 @@ func TestSettingsShortcutRecorderStaysActiveWhenClickingInside(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 
 	app.MouseDown("id:settings-shortcut-clipboard", core.MouseButtonLeft)
 	app.MouseUp("id:settings-shortcut-clipboard", core.MouseButtonLeft)
-	select {
-	case suspended := <-settingsModel.suspend:
-		t.Fatalf("clicking inside the recorder changed suspension to %v", suspended)
-	case <-time.After(100 * time.Millisecond):
-	}
+	requireNoEvent(t, app, settingsModel.suspend, "clicking inside the recorder changed suspension")
 	if !app.Find("id:settings-shortcut-clipboard").Focused {
 		t.Fatal("recorder lost focus after clicking inside")
 	}
@@ -297,16 +271,16 @@ func TestSettingsShortcutRecorderApplies(t *testing.T) {
 	}
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.WaitFor("text:"+i18n.T(i18n.SettingsRecording), 2*time.Second)
 
 	app.KeyDown("ctrl")
 	app.KeyDown("shift")
 	app.KeyDown("k")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Shift+K" {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Shift+K" {
 		t.Fatalf("applied %+v, want Control+Shift+K for open clipboard", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Ctrl+Shift+K", 2*time.Second)
 }
 
@@ -316,24 +290,24 @@ func TestSettingsShortcutRecorderMapsArrowAndClearsWithDelete(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("ctrl")
 	app.KeyDown("up")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+ArrowUp" {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+ArrowUp" {
 		t.Fatalf("applied %+v, want Control+ArrowUp", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.KeyUp("up")
 	app.KeyUp("ctrl")
 	app.WaitFor("text:Ctrl+↑", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("backspace")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "" {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "" {
 		t.Fatalf("delete applied %+v, want empty open clipboard shortcut", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 }
 
 func TestSettingsShortcutRecorderRejectsDuplicateAndCancels(t *testing.T) {
@@ -342,17 +316,13 @@ func TestSettingsShortcutRecorderRejectsDuplicateAndCancels(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-preference >> text:Alt+X", 2*time.Second)
 
 	app.Press("id:settings-shortcut-preference")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("alt")
 	app.KeyDown("c")
 	app.WaitFor("text:"+i18n.T(i18n.ShortcutInUse)+" >> nth=0", 2*time.Second)
-	select {
-	case call := <-settingsModel.applied:
-		t.Fatalf("duplicate shortcut was applied: %+v", call)
-	case <-time.After(100 * time.Millisecond):
-	}
+	requireNoEvent(t, app, settingsModel.applied, "duplicate shortcut was applied")
 	app.Key("escape")
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.WaitFor("id:settings-shortcut-preference >> text:Alt+X", 2*time.Second)
 }
 
@@ -364,14 +334,14 @@ func TestSettingsShortcutApplyFailureShowsReason(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("ctrl")
 	app.KeyDown("alt")
 	app.KeyDown("k")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+K" {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+K" {
 		t.Fatalf("applied %+v, want Control+Alt+K for open clipboard", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.WaitFor("text:"+reason, 2*time.Second)
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 }
@@ -387,35 +357,31 @@ func TestSettingsShortcutTogglesAndFixedRecorderAreIndependent(t *testing.T) {
 	if view := app.Find("id:settings-shortcut-window-preview"); view == nil || view.Events != 0 || !view.Props.Disabled {
 		t.Fatal("fixed preview shortcut does not expose a disabled recorder")
 	}
-	select {
-	case suspended := <-settingsModel.suspend:
-		t.Fatalf("pressing fixed preview shortcut started recording (suspend=%v)", suspended)
-	case <-time.After(100 * time.Millisecond):
-	}
+	requireNoEvent(t, app, settingsModel.suspend, "pressing fixed preview shortcut started recording")
 
 	app.Press("id:settings-shortcut-enabled-window-preview")
-	call := waitShortcutApply(t, settingsModel)
+	call := waitShortcutApply(t, app, settingsModel)
 	if call.path != "shortcuts.window.preview.enabled" || call.value != false {
 		t.Fatalf("preview switch applied %+v, want disabled preview", call)
 	}
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("backspace")
-	call = waitShortcutApply(t, settingsModel)
+	call = waitShortcutApply(t, app, settingsModel)
 	if call.path != "shortcuts.openClipboard" || call.value != "" {
 		t.Fatalf("global delete cleared clipboard shortcut = %+v", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 
 	app.Press("id:settings-shortcut-window-paste")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("f5")
-	call = waitShortcutApply(t, settingsModel)
+	call = waitShortcutApply(t, app, settingsModel)
 	if call.path != "shortcuts.window.paste" || call.value != "F5" {
 		t.Fatalf("window standalone shortcut = %+v, want F5 for paste", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.WaitFor("id:settings-shortcut-window-paste >> text:F5", 2*time.Second)
 }
 
@@ -439,14 +405,10 @@ func TestSettingsShortcutNavigationRowsAreFixed(t *testing.T) {
 			t.Errorf("fixed navigation shortcut %q does not expose a disabled recorder", row.id)
 		}
 	}
-	select {
-	case suspended := <-settingsModel.suspend:
-		t.Fatalf("navigation shortcut recorder started recording (suspend=%v)", suspended)
-	case <-time.After(100 * time.Millisecond):
-	}
+	requireNoEvent(t, app, settingsModel.suspend, "navigation shortcut recorder started recording")
 
 	app.Press("id:settings-shortcut-enabled-window-moveUp")
-	call := waitShortcutApply(t, settingsModel)
+	call := waitShortcutApply(t, app, settingsModel)
 	if call.path != "shortcuts.window.moveUp.enabled" || call.value != false {
 		t.Fatalf("move up switch applied %+v, want disabled move up", call)
 	}
@@ -458,13 +420,13 @@ func TestSettingsShortcutRecorderAcceptsStandaloneWindowKey(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-window-paste >> text:Enter", 2*time.Second)
 
 	app.Press("id:settings-shortcut-window-paste")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("tab")
-	call := waitShortcutApply(t, settingsModel)
+	call := waitShortcutApply(t, app, settingsModel)
 	if call.path != "shortcuts.window.paste" || call.value != "Tab" {
 		t.Fatalf("window standalone recording = %+v, want Tab for paste", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 }
 
 func TestSettingsShortcutRecorderKeepsNumpadKeysDistinct(t *testing.T) {
@@ -473,41 +435,41 @@ func TestSettingsShortcutRecorderKeepsNumpadKeysDistinct(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+C", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("ctrl")
 	app.KeyDown("alt")
 	app.KeyCodeDown("Numpad0")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+Numpad0" {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+Numpad0" {
 		t.Fatalf("numpad digit recording = %+v, want Control+Alt+Numpad0", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.KeyCodeUp("Numpad0")
 	app.KeyUp("alt")
 	app.KeyUp("ctrl")
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Ctrl+Alt+Num0", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("ctrl")
 	app.KeyDown("alt")
 	app.KeyDown("0")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+0" {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Control+Alt+0" {
 		t.Fatalf("main-row digit recording = %+v, want Control+Alt+0", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.KeyUp("0")
 	app.KeyUp("alt")
 	app.KeyUp("ctrl")
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Ctrl+Alt+0", 2*time.Second)
 
 	app.Press("id:settings-shortcut-clipboard")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("alt")
 	app.KeyCodeDown("NumpadAdd")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Alt+NumpadAdd" {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.openClipboard" || call.value != "Alt+NumpadAdd" {
 		t.Fatalf("numpad operator recording = %+v, want Alt+NumpadAdd", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.KeyCodeUp("NumpadAdd")
 	app.KeyUp("alt")
 	app.WaitFor("id:settings-shortcut-clipboard >> text:Alt+Num+", 2*time.Second)
@@ -515,14 +477,14 @@ func TestSettingsShortcutRecorderKeepsNumpadKeysDistinct(t *testing.T) {
 	// Window shortcuts keep matching NSGo's logical key names, where keypad
 	// digits are already indistinguishable from main-row digits.
 	app.Press("id:settings-shortcut-window-note")
-	waitSuspend(t, settingsModel, true)
+	waitSuspend(t, app, settingsModel, true)
 	app.KeyDown("ctrl")
 	app.KeyDown("shift")
 	app.KeyCodeDown("Numpad0")
-	if call := waitShortcutApply(t, settingsModel); call.path != "shortcuts.window.note" || call.value != "Control+Shift+0" {
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.window.note" || call.value != "Control+Shift+0" {
 		t.Fatalf("window numpad recording = %+v, want Control+Shift+0", call)
 	}
-	waitSuspend(t, settingsModel, false)
+	waitSuspend(t, app, settingsModel, false)
 	app.KeyCodeUp("Numpad0")
 	app.KeyUp("shift")
 	app.KeyUp("ctrl")

@@ -135,13 +135,7 @@ func TestPinnedPanelRefocusKeepsRevealedOpacity(t *testing.T) {
 	visible.Set(true)
 	active.Set(true)
 	app.Settle()
-	deadline := time.Now().Add(2 * time.Second)
-	for len(app.Query("id:history-row-content-one")) != 1 {
-		if time.Now().After(deadline) {
-			t.Fatal("history row did not render after reveal")
-		}
-		app.Advance(16 * time.Millisecond)
-	}
+	waitFor(t, app, func() bool { return len(app.Query("id:history-row-content-one")) == 1 })
 	app.Advance(panelFadeDuration)
 	if got := app.Animated(root).Opacity; got != 1 {
 		t.Fatalf("settled opacity = %v, want 1", got)

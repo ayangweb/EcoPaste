@@ -74,22 +74,6 @@ func startPanelWithClock(t *testing.T, model Model, clock *core.ManualClock) *ns
 	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Clock(clock), nsgotest.Size(420, 612), nsgotest.ManualFrames())
 }
 
-func waitChannel(t *testing.T, app *nsgotest.App, ch <-chan struct{}, what string) {
-	t.Helper()
-	var received bool
-	app.WaitUntil(2*time.Second, func() bool {
-		if received {
-			return true
-		}
-		select {
-		case <-ch:
-			received = true
-		default:
-		}
-		return received
-	})
-}
-
 func TestPanelSearchDebouncesQueries(t *testing.T) {
 	history := &fakeHistory{items: panelHistoryItems()}
 	clock := core.NewManualClock(time.Unix(0, 0))
@@ -145,14 +129,14 @@ func TestPanelSearchCancelsInFlightQueryAndPendingDebounce(t *testing.T) {
 
 	app.Type("id:history-search", "slow")
 	clock.Advance(searchDebounce)
-	waitChannel(t, app, history.started, "slow query to start")
+	waitEvent(t, app, history.started)
 
 	history.fakeHistory.mu.Lock()
 	clearBefore := len(history.fakeHistory.queries)
 	history.fakeHistory.mu.Unlock()
 	app.Clear("id:history-search")
 	clock.Advance(searchDebounce)
-	waitChannel(t, app, history.canceled, "superseded query to be canceled")
+	waitEvent(t, app, history.canceled)
 	app.WaitUntil(2*time.Second, func() bool {
 		history.fakeHistory.mu.Lock()
 		defer history.fakeHistory.mu.Unlock()
@@ -195,9 +179,9 @@ func TestPanelHideCancelsInFlightQuery(t *testing.T) {
 
 	app.Type("id:history-search", "slow")
 	clock.Advance(searchDebounce)
-	waitChannel(t, app, history.started, "slow query to start")
+	waitEvent(t, app, history.started)
 	app.SetEnvironment(panelTestEnv(core.LifecycleInactive))
-	waitChannel(t, app, history.canceled, "hidden panel's query to be canceled")
+	waitEvent(t, app, history.canceled)
 }
 
 func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
@@ -228,10 +212,7 @@ func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
 	}
 
 	history.updates <- struct{}{}
-	app.WaitUntil(2*time.Second, func() bool { return len(history.updates) == 0 })
-	app.Settle()
-	time.Sleep(20 * time.Millisecond)
-	app.Settle()
+	settleUpdateChannel(t, app, history.updates)
 	history.mu.Lock()
 	hiddenQueries := len(history.queries)
 	history.mu.Unlock()
@@ -303,10 +284,10 @@ func TestPanelPreviewCancelsSupersededRequest(t *testing.T) {
 	}
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:First clip", 2*time.Second)
-	waitChannel(t, app, history.started, "blocked preview to start")
+	waitEvent(t, app, history.started)
 
 	app.Press("text:Second clip")
-	waitChannel(t, app, history.canceled, "superseded preview to be canceled")
+	waitEvent(t, app, history.canceled)
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()
 		defer history.mu.Unlock()
@@ -323,12 +304,12 @@ func TestPanelHideCancelsInFlightPreviewAndReloadsOnReopen(t *testing.T) {
 	}
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:First clip", 2*time.Second)
-	waitChannel(t, app, history.started, "blocked preview to start")
+	waitEvent(t, app, history.started)
 
 	app.SetEnvironment(panelTestEnv(core.LifecycleInactive))
-	waitChannel(t, app, history.canceled, "hidden panel's preview to be canceled")
+	waitEvent(t, app, history.canceled)
 
 	app.SetEnvironment(panelTestEnv(core.LifecycleActive))
 	app.WaitFor("text:First clip", 2*time.Second)
-	waitChannel(t, app, history.started, "reopened panel to reload preview")
+	waitEvent(t, app, history.started)
 }

@@ -235,11 +235,7 @@ func TestClipboardSelectAppliesCaptureAndHistoryLimits(t *testing.T) {
 	label := i18n.T(i18n.SettingsRetention3Months)
 	app.WaitFor("id:settings-history-retention >> text:"+label, 2*time.Second)
 	for range 2 {
-		select {
-		case <-applied:
-		case <-time.After(2 * time.Second):
-			t.Fatal("timed out waiting for settings apply")
-		}
+		waitEvent(t, app, applied)
 	}
 	if settingsModel.values.MaxTextMB != 32 || settingsModel.values.Retention != "3mo" {
 		t.Fatalf("values = %+v, want MaxTextMB 32 and retention 3mo", settingsModel.values)

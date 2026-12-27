@@ -79,7 +79,7 @@ func pressNumpadAndWait(t *testing.T, app *nsgotest.App, handle *fakeNumpadHandl
 	}
 	handle.onPress()
 	app.WaitUntil(time.Second, func() bool { return len(toggles) > 0 })
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }
 
 func TestWindowsNumpadShortcutLifecycle(t *testing.T) {
@@ -149,7 +149,7 @@ func TestWindowsNumpadShortcutLifecycle(t *testing.T) {
 		t.Fatalf("numpad releases after switching to main-row digit = %d, want 1", got)
 	}
 	app.HotKey("ctrl+alt+0")
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }
 
 func TestWindowsNumpadShortcutTakenRollsBack(t *testing.T) {
@@ -173,7 +173,7 @@ func TestWindowsNumpadShortcutTakenRollsBack(t *testing.T) {
 		t.Fatalf("rejected numpad handle = %+v, want released once", failed)
 	}
 	app.HotKey("alt+c")
-	waitToggle(t, toggles)
+	waitToggle(t, app, toggles)
 }
 
 func TestWindowsNumpadShortcutPersistsAcrossRestart(t *testing.T) {

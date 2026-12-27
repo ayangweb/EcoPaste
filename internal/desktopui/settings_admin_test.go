@@ -86,11 +86,7 @@ func TestRunAsAdminEnableConfirmsAndApplies(t *testing.T) {
 	requireAlert(t, app, i18n.T(i18n.SettingsAdminRestartTitle), i18n.T(i18n.SettingsAdminRestartBody),
 		i18n.T(i18n.SettingsAdminRestartConfirm), i18n.T(i18n.CommonCancel))
 	app.Answer(0) // Restart
-	select {
-	case <-applied:
-	case <-time.After(2 * time.Second):
-		t.Fatal("timed out waiting for runAsAdmin apply")
-	}
+	waitEvent(t, app, applied)
 	app.Settle()
 	if len(settingsModel.applied) != 1 || settingsModel.applied[0] != "general.runAsAdmin" {
 		t.Fatalf("applied = %v, want [general.runAsAdmin]", settingsModel.applied)
@@ -116,13 +112,8 @@ func TestRunAsAdminDisableAppliesWithoutConfirmation(t *testing.T) {
 	app := startAdminSettings(t, settingsModel)
 	app.WaitFor("id:settings-general-runAsAdmin", 2*time.Second)
 	app.Press("id:settings-general-runAsAdmin")
-	select {
-	case value := <-applied:
-		if value != false {
-			t.Fatalf("applied value = %v, want false", value)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("timed out waiting for runAsAdmin disable apply")
+	if value := waitEvent(t, app, applied); value != false {
+		t.Fatalf("applied value = %v, want false", value)
 	}
 	if alerts := app.Alerts(); len(alerts) != 0 {
 		t.Fatalf("disabling should not show a confirmation dialog: %+v", alerts)

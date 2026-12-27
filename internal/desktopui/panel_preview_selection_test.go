@@ -24,23 +24,6 @@ func previewSelectionHistory() *fakeHistory {
 	}
 }
 
-func waitForCopyResult(t *testing.T, history *fakeHistory, check func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		history.mu.Lock()
-		ok := check()
-		history.mu.Unlock()
-		if ok {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for preview selection copy")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
 func TestPanelCopyShortcutCopiesPreviewSelection(t *testing.T) {
 	history := previewSelectionHistory()
 	app := startPanel(t, Model{History: history})
@@ -50,7 +33,7 @@ func TestPanelCopyShortcutCopiesPreviewSelection(t *testing.T) {
 	app.WaitFor("id:history-preview-text", 2*time.Second)
 	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 5)
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool {
+	waitForCopyResult(t, app, history, func() bool {
 		return history.copyTextCall == 1 && history.copiedText == "Alpha"
 	})
 	history.mu.Lock()
@@ -73,7 +56,7 @@ func TestPanelCopyShortcutCopiesWholeItemWithoutSelection(t *testing.T) {
 	app.Key("space")
 	app.WaitFor("id:history-preview", 2*time.Second)
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool {
+	waitForCopyResult(t, app, history, func() bool {
 		return history.copyCalls == 1 && history.copiedID == "one"
 	})
 	history.mu.Lock()
@@ -100,7 +83,7 @@ func TestPanelCopyShortcutIgnoresSelectionAfterPreviewCloses(t *testing.T) {
 	// stale preview selection no longer owns the whole-entry copy shortcut.
 	app.Focus("id:history-list")
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool {
+	waitForCopyResult(t, app, history, func() bool {
 		return history.copyCalls == 1 && history.copiedID == "one"
 	})
 	history.mu.Lock()
@@ -121,7 +104,7 @@ func TestPanelCopyShortcutIgnoresSelectionAfterNavigatingPreview(t *testing.T) {
 	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 5)
 	app.Key("down")
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool {
+	waitForCopyResult(t, app, history, func() bool {
 		return history.copyCalls == 1 && history.copiedID == "two"
 	})
 	history.mu.Lock()
@@ -151,7 +134,7 @@ func TestPanelCopyShortcutCopiesRichPreviewSelection(t *testing.T) {
 	app.WaitFor("id:history-preview-text", 2*time.Second)
 	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 4)
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool {
+	waitForCopyResult(t, app, history, func() bool {
 		return history.copyTextCall == 1 && history.copiedText == "Rich"
 	})
 	if !app.Exists("id:history-preview") {

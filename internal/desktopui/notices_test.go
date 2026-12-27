@@ -31,7 +31,7 @@ func TestPanelNoticesUseOneToastAcrossOutcomes(t *testing.T) {
 	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 5)
 
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool { return history.copyTextCall == 1 })
+	waitForCopyResult(t, app, history, func() bool { return history.copyTextCall == 1 })
 	toast := app.WaitFor("id:panel-notice", 2*time.Second)
 	if toast.Props.Role != core.RoleStatus || toast.Props.Label != i18n.T(i18n.NoticeCopied) {
 		t.Fatalf("success toast reads %q as %v", toast.Props.Label, toast.Props.Role)
@@ -50,7 +50,7 @@ func TestPanelNoticesUseOneToastAcrossOutcomes(t *testing.T) {
 	history.copyTextErr = errors.New("writer unavailable")
 	history.mu.Unlock()
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool { return history.copyTextCall == 2 })
+	waitForCopyResult(t, app, history, func() bool { return history.copyTextCall == 2 })
 	toast = app.WaitFor("id:panel-notice", 2*time.Second)
 	if toast.Props.Role != core.RoleAlert || toast.Props.Label != i18n.T(i18n.NoticeCopyFailed)+". writer unavailable" {
 		t.Fatalf("failure toast reads %q as %v", toast.Props.Label, toast.Props.Role)
@@ -60,7 +60,7 @@ func TestPanelNoticesUseOneToastAcrossOutcomes(t *testing.T) {
 	history.copyTextErr = nil
 	history.mu.Unlock()
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool { return history.copyTextCall == 3 })
+	waitForCopyResult(t, app, history, func() bool { return history.copyTextCall == 3 })
 	app.WaitFor("text:"+i18n.T(i18n.NoticeCopied), 2*time.Second)
 	if len(app.Query("id:panel-notice")) != 1 {
 		t.Fatalf("notices stacked instead of replacing: %d toasts", len(app.Query("id:panel-notice")))
@@ -81,14 +81,8 @@ func TestPanelNoticesDismissAfterTheirDuration(t *testing.T) {
 	app.WaitFor("id:history-preview-text", 2*time.Second)
 	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 5)
 	app.Key("mod+c")
-	waitForCopyResult(t, history, func() bool { return history.copyTextCall == 1 })
-	deadline := time.Now().Add(2 * time.Second)
-	for !app.Exists("id:panel-notice") {
-		if time.Now().After(deadline) {
-			t.Fatal("toast did not appear")
-		}
-		app.Advance(50 * time.Millisecond)
-	}
+	waitForCopyResult(t, app, history, func() bool { return history.copyTextCall == 1 })
+	waitFor(t, app, func() bool { return app.Exists("id:panel-notice") })
 	app.Advance(noticeSuccessDuration - time.Second)
 	if !app.Exists("id:panel-notice") {
 		t.Fatal("success toast closed before its duration")

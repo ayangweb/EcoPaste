@@ -41,7 +41,7 @@ func TestPanelNewRowAtTopStaysVisibleAtTop(t *testing.T) {
 	history := liveUpdateHistory(30)
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:Entry 001", 2*time.Second)
-	waitPreviewed(t, history, "entry-001")
+	waitPreviewed(t, app, history, "entry-001")
 	if got := listOffsetY(t, app); got != 0 {
 		t.Fatalf("list starts at offset %v, want 0", got)
 	}
@@ -79,7 +79,7 @@ func TestPanelNewRowKeepsExistingRowsMounted(t *testing.T) {
 	history := liveUpdateHistory(30)
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:Entry 001", 2*time.Second)
-	waitPreviewed(t, history, "entry-001")
+	waitPreviewed(t, app, history, "entry-001")
 	app.Settle()
 
 	beforeRow := app.Find("id:history-row-entry-001")
