@@ -124,6 +124,25 @@ func (b *panelWindowBinding) attach(hwnd uintptr, capsule bool) {
 	}
 }
 
+// panelFrames gives the capsule and main panel windows their fixed sizes.
+// NSGo keeps a panel's current pixel size when SetWindowFrame leaves width and
+// height out, so an inflated frame left by a monitor or DPI change would
+// persist; sending the fixed size on every placement restores the capsule to
+// 420x42 and the main card to 420x560.
+func panelFrames(frame core.WindowFrame, capsule bool) (main, capsuleFrame core.WindowFrame) {
+	main = frame
+	main.Width = core.Points(desktopui.PanelMainWidth)
+	main.Height = core.Points(desktopui.PanelMainHeight)
+	if !capsule {
+		return main, core.WindowFrame{}
+	}
+	main.Y += core.Points(desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap)
+	capsuleFrame = frame
+	capsuleFrame.Width = core.Points(desktopui.PanelCapsuleWidth)
+	capsuleFrame.Height = core.Points(desktopui.PanelCapsuleHeight)
+	return main, capsuleFrame
+}
+
 // windowsPanelFocusHost bridges the shared panel reveal/hide flow to the
 // Win32 non-activating focus controller. The OS foreground app is recorded
 // before showing and restored only when IME/dead-key entry had to activate the

@@ -23,12 +23,12 @@ func TestPanelFrameFollowsCursorBelowPointer(t *testing.T) {
 	displays := []core.DisplayInfo{testDisplay(0, 0, 1920, 1080)}
 	size := presentation.Size{Width: 420, Height: 560}
 
-	frame := panelFrame("followCursor", size, core.Point{X: 500, Y: 300}, displays, nil)
+	frame := panelFrame("followCursor", size, panelFallbackHeight(), core.Point{X: 500, Y: 300}, displays, nil)
 	if frame != (core.WindowFrame{X: 500, Y: 300, Move: true}) {
 		t.Fatalf("followCursor frame = %+v, want top-left at pointer (500, 300)", frame)
 	}
 
-	frame = panelFrame("followCursor", size, core.Point{X: 1900, Y: 1070}, displays, nil)
+	frame = panelFrame("followCursor", size, panelFallbackHeight(), core.Point{X: 1900, Y: 1070}, displays, nil)
 	want := core.WindowFrame{
 		X:    core.Points(1920 - size.Width - presentation.PanelScreenMargin),
 		Y:    core.Points(1080 - size.Height - presentation.PanelScreenMargin),
@@ -46,7 +46,7 @@ func TestPanelFrameCentersOnPointerDisplay(t *testing.T) {
 	}
 	size := presentation.Size{Width: 420, Height: 560}
 
-	frame := panelFrame("center", size, core.Point{X: 2500, Y: 100}, displays, nil)
+	frame := panelFrame("center", size, panelFallbackHeight(), core.Point{X: 2500, Y: 100}, displays, nil)
 	want := core.WindowFrame{
 		X:    core.Points(1920 + (1280-size.Width)/2),
 		Y:    core.Points((1024 - size.Height) / 2),
@@ -59,16 +59,17 @@ func TestPanelFrameCentersOnPointerDisplay(t *testing.T) {
 
 func TestPanelFrameRememberUsesSavedFrameAndClamps(t *testing.T) {
 	displays := []core.DisplayInfo{testDisplay(0, 0, 1920, 1080)}
-	size := presentation.Size{Width: 420, Height: 560}
-	saved := &storage.WindowFrame{X: 300, Y: 200, Width: 420, Height: 560}
+	size := panelPlacementSize()
+	mainHeight := panelFallbackHeight()
+	saved := &storage.WindowFrame{X: 300, Y: 200, Width: 420, Height: int64(mainHeight)}
 
-	frame := panelFrame("remember", size, core.Point{X: 1200, Y: 700}, displays, saved)
+	frame := panelFrame("remember", size, mainHeight, core.Point{X: 1200, Y: 700}, displays, saved)
 	if frame != (core.WindowFrame{X: 300, Y: 200, Move: true}) {
 		t.Fatalf("remember frame = %+v, want saved frame (300, 200)", frame)
 	}
 
-	saved = &storage.WindowFrame{X: -100, Y: -50, Width: 420, Height: 560}
-	frame = panelFrame("remember", size, core.Point{X: 1200, Y: 700}, displays, saved)
+	saved = &storage.WindowFrame{X: -100, Y: -50, Width: 420, Height: int64(mainHeight)}
+	frame = panelFrame("remember", size, mainHeight, core.Point{X: 1200, Y: 700}, displays, saved)
 	want := core.WindowFrame{
 		X:    core.Points(presentation.PanelScreenMargin),
 		Y:    core.Points(presentation.PanelScreenMargin),
@@ -78,8 +79,8 @@ func TestPanelFrameRememberUsesSavedFrameAndClamps(t *testing.T) {
 		t.Fatalf("clamped remember frame = %+v, want %+v", frame, want)
 	}
 
-	saved = &storage.WindowFrame{X: 5000, Y: 5000, Width: 420, Height: 560}
-	frame = panelFrame("remember", size, core.Point{X: 250, Y: 150}, displays, saved)
+	saved = &storage.WindowFrame{X: 5000, Y: 5000, Width: 420, Height: int64(mainHeight)}
+	frame = panelFrame("remember", size, mainHeight, core.Point{X: 250, Y: 150}, displays, saved)
 	want = core.WindowFrame{
 		X:    core.Points((1920 - size.Width) / 2),
 		Y:    core.Points((1080 - size.Height) / 2),
@@ -87,6 +88,38 @@ func TestPanelFrameRememberUsesSavedFrameAndClamps(t *testing.T) {
 	}
 	if frame != want {
 		t.Fatalf("offscreen remember frame = %+v, want centered %+v", frame, want)
+	}
+}
+
+func TestPanelFrameRememberIgnoresStoredSize(t *testing.T) {
+	displays := []core.DisplayInfo{testDisplay(0, 0, 1920, 1080)}
+	size := panelPlacementSize()
+	mainHeight := panelFallbackHeight()
+	mouse := core.Point{X: 1200, Y: 700}
+
+	saved := &storage.WindowFrame{X: 300, Y: 200, Width: 420, Height: int64(mainHeight)}
+	want := panelFrame("remember", size, mainHeight, mouse, displays, saved)
+	if want != (core.WindowFrame{X: 300, Y: 200, Move: true}) {
+		t.Fatalf("remember frame = %+v, want saved top-left (300, 200)", want)
+	}
+
+	inflated := &storage.WindowFrame{X: 300, Y: 200, Width: 3191, Height: 4253}
+	if got := panelFrame("remember", size, mainHeight, mouse, displays, inflated); got != want {
+		t.Fatalf("remember frame with inflated saved size = %+v, want %+v", got, want)
+	}
+}
+
+func TestPanelFixedFrameReplacesInflatedSizeAndKeepsPosition(t *testing.T) {
+	frame := panelFixedFrame(core.WindowFrame{X: 120, Y: 90, Width: 3191, Height: 4253, Move: true})
+	want := core.WindowFrame{
+		X:      120,
+		Y:      90,
+		Width:  core.Points(panelWidth),
+		Height: core.Points(panelFallbackHeight()),
+		Move:   true,
+	}
+	if frame != want {
+		t.Fatalf("panelFixedFrame() = %+v, want %+v", frame, want)
 	}
 }
 
