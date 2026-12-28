@@ -17,6 +17,12 @@ const linuxPanelHeight = desktopui.PanelMainHeight + desktopui.PanelCapsuleHeigh
 
 func panelFallbackHeight() float64 { return float64(linuxPanelHeight) }
 
+// panelFrames keeps the single Linux panel frame from placement unchanged:
+// the window is opened at its stacked size and never uses a separate capsule.
+func panelFrames(frame core.WindowFrame, _ bool) (core.WindowFrame, core.WindowFrame) {
+	return frame, core.WindowFrame{}
+}
+
 // linuxPanelDock decides how the clipboard panel is anchored. Wayland
 // compositors place ordinary toplevels themselves, so a panel that can use
 // layer-shell docks to the top edge of the primary display. Native X11 keeps

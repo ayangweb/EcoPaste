@@ -40,7 +40,7 @@ func (p *panelPlacer) place(app *core.Scope, size presentation.Size, apply func(
 			app.Post(done)
 			return
 		}
-		frame := panelFrame(mode, size, point, displays, p.saved())
+		frame := panelFrame(mode, size, panelFallbackHeight(), point, displays, p.saved())
 		app.Post(func() {
 			apply(frame)
 			done()
@@ -49,12 +49,21 @@ func (p *panelPlacer) place(app *core.Scope, size presentation.Size, apply func(
 }
 
 // save records the panel frame when it closes so the remember mode can reopen
-// the panel where the user left it.
+// the panel where the user left it. Only the top-left corner comes from the
+// live window: a display or DPI change can leave the NSGo panel larger than
+// the size it was opened with, so the fixed panel size is stored instead.
 func (p *panelPlacer) save(panel *desktop.Window) {
 	if p == nil || panel == nil {
 		return
 	}
-	p.saveFrame(panel.Frame())
+	p.saveFrame(panelFixedFrame(panel.Frame()))
+}
+
+// panelFixedFrame replaces a frame's size with the panel's fixed logical size.
+func panelFixedFrame(frame core.WindowFrame) core.WindowFrame {
+	frame.Width = core.Points(panelWidth)
+	frame.Height = core.Points(panelFallbackHeight())
+	return frame
 }
 
 func (p *panelPlacer) saveFrame(frame core.WindowFrame) {
@@ -83,9 +92,11 @@ func (p *panelPlacer) saved() *storage.WindowFrame {
 }
 
 // panelFrame computes a panel frame in NSGo's top-left screen coordinates from
-// the shared placement policy. saved is the remembered panel frame in those
-// same top-left coordinates.
-func panelFrame(mode string, size presentation.Size, mouse core.Point, displays []core.DisplayInfo, saved *storage.WindowFrame) core.WindowFrame {
+// the shared placement policy. size is the frame being placed (the capsule and
+// main card together on Windows), mainHeight is the fixed height of the window
+// saved stores, and saved is the remembered frame in those same top-left
+// coordinates.
+func panelFrame(mode string, size presentation.Size, mainHeight float64, mouse core.Point, displays []core.DisplayInfo, saved *storage.WindowFrame) core.WindowFrame {
 	screens := make([]presentation.Screen, 0, len(displays))
 	for _, display := range displays {
 		top := float64(display.Frame.Origin.Y)
@@ -100,10 +111,13 @@ func panelFrame(mode string, size presentation.Size, mouse core.Point, displays 
 		})
 	}
 	var remembered *presentation.Point
-	if saved != nil && saved.Width > 0 && saved.Height > 0 {
+	if saved != nil {
+		// The saved frame is the main panel window's top-left corner. Anchor
+		// its bottom edge with the fixed main window height so a frame saved
+		// while the window was inflated cannot shift the remembered position.
 		remembered = &presentation.Point{
 			X: float64(saved.X),
-			Y: -(float64(saved.Y) + float64(saved.Height)),
+			Y: -(float64(saved.Y) + mainHeight),
 		}
 	}
 	origin := presentation.PanelOrigin(
@@ -120,11 +134,10 @@ func panelFrame(mode string, size presentation.Size, mouse core.Point, displays 
 	}
 }
 
-func panelPlacementSize(panel *desktop.Window) presentation.Size {
-	if panel != nil {
-		if frame := panel.Frame(); frame.Width > 0 && frame.Height > 0 {
-			return presentation.Size{Width: float64(frame.Width), Height: float64(frame.Height)}
-		}
-	}
+// panelPlacementSize returns the panel's fixed logical size. The live window
+// frame is not consulted: a monitor or DPI change can leave the NSGo panel
+// larger than it was opened, and using that frame for placement compounds the
+// growth.
+func panelPlacementSize() presentation.Size {
 	return presentation.Size{Width: panelWidth, Height: panelFallbackHeight()}
 }

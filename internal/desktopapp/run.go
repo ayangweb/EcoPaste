@@ -247,7 +247,7 @@ func Run() error {
 					reveal()
 					return
 				}
-				size := panelPlacementSize(handles.main)
+				size := panelPlacementSize()
 				if handles.capsule != nil {
 					size.Height += desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap
 				}
@@ -255,14 +255,11 @@ func Run() error {
 					if handles.mainScope == nil {
 						return
 					}
+					mainFrame, capsuleFrame := panelFrames(frame, handles.capsuleScope != nil)
+					desktop.SetWindowFrame(handles.mainScope, mainFrame)
 					if handles.capsuleScope != nil {
-						mainFrame := frame
-						mainFrame.Y += core.Points(desktopui.PanelCapsuleHeight + desktopui.PanelCapsuleGap)
-						desktop.SetWindowFrame(handles.mainScope, mainFrame)
-						desktop.SetWindowFrame(handles.capsuleScope, frame)
-						return
+						desktop.SetWindowFrame(handles.capsuleScope, capsuleFrame)
 					}
-					desktop.SetWindowFrame(handles.mainScope, frame)
 				}
 				current.placer.place(app, size, apply, reveal)
 			})
