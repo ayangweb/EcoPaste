@@ -1,18 +1,18 @@
 # 更新日志
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.0...HEAD)
+## [2.4.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.1) (2026-12-28)
 
 ### ✨ 新功能
 
-* Windows 发布新增单文件便携版可执行文件，并支持通过 ayangweb/Scoop-EcoPaste 桶使用 Scoop 安装与更新 EcoPaste
+* Windows 发布新增单文件便携版可执行文件，并支持通过 ayangweb/Scoop-EcoPaste 桶使用 Scoop 安装与更新 EcoPaste - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1577 ([adf4bec](https://github.com/ayangweb/EcoPaste/commit/adf4bec7570c5cc137224df00b513e0f5d4b3691))
 
-* Windows 支持将小键盘数字键和运算符键录制为全局快捷键，例如 Ctrl+Alt+小键盘 0 或 Alt+小键盘加号 可正常唤醒剪贴板面板
+* Windows 支持将小键盘数字键和运算符键录制为全局快捷键，例如 Ctrl+Alt+小键盘 0 或 Alt+小键盘加号 可正常唤醒剪贴板面板 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1568 ([622df5d](https://github.com/ayangweb/EcoPaste/commit/622df5df6d9268c8bcee57ce4640e040a2f2fa6c))
 
 ### 🐛 问题修复
 
-* 修复 Windows 上使用单独功能键（如 F1–F12）或自定义组合键作为全局快捷键时，剪贴板面板打开后再次按下无法隐藏面板的问题
+* 修复 Windows 上使用单独功能键（如 F1–F12）或自定义组合键作为全局快捷键时，剪贴板面板打开后再次按下无法隐藏面板的问题 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1569 ([8c0799d](https://github.com/ayangweb/EcoPaste/commit/8c0799d27f4019c1d51e245c1fc1e8fe80145bc1))
 
-* 修复 Windows 上关闭“将鼠标悬停在非活动窗口上时滚动”选项或焦点仍留在原前台应用时，鼠标悬停在未激活的剪贴板面板上无法通过滚轮滚动历史列表的问题
+* 修复 Windows 上关闭“将鼠标悬停在非活动窗口上时滚动”选项或焦点仍留在原前台应用时，鼠标悬停在未激活的剪贴板面板上无法通过滚轮滚动历史列表的问题 - by @stdinin in https://github.com/ayangweb/EcoPaste/pull/1573 ([7a0c7c0](https://github.com/ayangweb/EcoPaste/commit/7a0c7c0aece9941f8a258d5bf43c5616deb54403))
 
 ## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
 

@@ -1,18 +1,18 @@
 # Changelog
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.0...HEAD)
+## [2.4.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.1) (2026-12-28)
 
 ### ✨ Features
 
-* Add a single-file portable Windows executable to releases and support installing and updating EcoPaste with Scoop through the ayangweb/Scoop-EcoPaste bucket
+* Add a single-file portable Windows executable to releases and support installing and updating EcoPaste with Scoop through the ayangweb/Scoop-EcoPaste bucket - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1577 ([adf4bec](https://github.com/ayangweb/EcoPaste/commit/adf4bec7570c5cc137224df00b513e0f5d4b3691))
 
-* Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel
+* Support numeric keypad keys as global shortcuts on Windows, so combinations such as Ctrl+Alt+Numpad0 or Alt+NumpadAdd can be recorded and used to open the clipboard panel - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1568 ([622df5d](https://github.com/ayangweb/EcoPaste/commit/622df5df6d9268c8bcee57ce4640e040a2f2fa6c))
 
 ### 🐛 Bug Fixes
 
-* Fix Windows global shortcuts such as a standalone F1–F12 key or a custom key combination not hiding the clipboard panel when pressed again while the panel is open
+* Fix Windows global shortcuts such as a standalone F1–F12 key or a custom key combination not hiding the clipboard panel when pressed again while the panel is open - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1569 ([8c0799d](https://github.com/ayangweb/EcoPaste/commit/8c0799d27f4019c1d51e245c1fc1e8fe80145bc1))
 
-* Fix mouse wheel scrolling not working when hovering over the inactive clipboard panel on Windows with the "Scroll inactive windows when I hover over them" option disabled or while focus remains in the foreground app
+* Fix mouse wheel scrolling not working when hovering over the inactive clipboard panel on Windows with the "Scroll inactive windows when I hover over them" option disabled or while focus remains in the foreground app - by @stdinin in https://github.com/ayangweb/EcoPaste/pull/1573 ([7a0c7c0](https://github.com/ayangweb/EcoPaste/commit/7a0c7c0aece9941f8a258d5bf43c5616deb54403))
 
 ## [2.4.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.0) (2026-12-26)
 
