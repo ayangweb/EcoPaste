@@ -143,6 +143,8 @@
 
 - 数据根：`~/Library/Application Support/com.ayangweb.eco-paste/<dev|prod>`，其中 `<dev|prod>` 是构建身份对应的环境目录；`storage.json` 锚点指向真实数据根，支持自定义目录。测试用 `ECOPASTE_HOME` 指向临时目录，禁止读写正式数据。
 - 开发版必须使用独立 bundle ID 和独立数据目录；正式版 bundle ID 为 `com.ayangweb.eco-paste`，开发版为 `com.ayangweb.eco-paste.dev`。
+- macOS 发布使用固定的自签名代码签名证书（CN `EcoPaste Code Signing`）签名，不依赖 Apple Developer 会员：`scripts/macos-signing-cert.sh` 生成一次，`MACOS_SIGNING_CERTIFICATE`（p12 base64）与 `MACOS_SIGNING_CERTIFICATE_PASSWORD` 存入 GitHub Actions secrets；`.github/workflows/release.yml` 在临时钥匙串导入证书后以 `nsgo build -sign "EcoPaste Code Signing"` 构建，并校验两个架构的指定要求都是 `identifier "com.ayangweb.eco-paste" and certificate …` 且彼此一致。证书私钥不进入仓库；更换证书会让所有用户的辅助功能与完全磁盘访问授权失效一次。
+- 本地 `task build` / `task build-dev` 保持临时签名，`sign.identity` 不写入 `nsgo.yaml`；只有发布 CI 通过 `-sign` 使用固定证书，避免本地没有证书时构建失败。方案、限制与验证见 [27-macos-code-signing.md](../nsgo-migration/27-macos-code-signing.md)。
 - `storage.Mode` 由 `.app/Contents/MacOS`、bundle ID 和开发构建标记决定；不要绕过或硬编码环境判断。
 - 文件关联：`.ecopastebak`，UTI `com.ayangweb.eco-paste.backup`，role `editor`，conforms `public.data`。
 - 构建与打包配置在 `cmd/ecopaste/nsgo.yaml`；`LSUIElement`、`CFBundleAllowMixedLocalizations` 等 Apple 配置保持现有注释说明的语义。图标资源使用 NSGo 约定文件名，`nsgo.yaml` 不写 `icon` 配置：`cmd/ecopaste/assets/AppIcon.icon` 是 Icon Composer 文档（macOS 与未来 iOS/watchOS 共用；`icon.json` 定义蓝色底色与 `Assets/glyph.png` 白色字形图层），`cmd/ecopaste/assets/AppIcon.icns` 由 `.icon` 编译生成，作为旧版 Xcode `actool` 不支持 `.icon` 时的回退并配置为 `macos.dmg_icon`（DMG 卷图标）；Windows 使用 `assets/IconWindows.png`，Linux 使用 `assets/IconLinux.png`。未来接入 Android 时在 `nsgo.yaml` 增加 `icon.android`（自适应前景/背景或独立 PNG），不新增通用 `icon.png`。
@@ -191,6 +193,7 @@ task size       # 统计双架构应用与 DMG 体积
 - 深浅色、中文/英文、VoiceOver 基本可用。
 - 改 UI 后实际操作主路径和边界，不能只靠编译通过。
 - 发布前另行验收签名安装包的登录项、检查更新提示、legacy appcast（v2.0.0 升级路径）与 `nsgo-update.yaml` 发布链路。
+- 签名升级：用同一把固定证书连续构建两个不同 build 的版本，确认指定要求一致、覆盖安装后辅助功能与完全磁盘访问保持；同时确认首次从临时签名版本升级需要重新授权一次的限制。
 
 ## 8. 参考文档
 

@@ -200,12 +200,13 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
+   - 将 macOS 签名证书（`MACOS_SIGNING_CERTIFICATE` 与 `MACOS_SIGNING_CERTIFICATE_PASSWORD`，由 `scripts/macos-signing-cert.sh` 生成一次）导入临时钥匙串，以固定的 `EcoPaste Code Signing` 身份构建两个 macOS 架构，并校验指定要求始终是标识符 + 证书；
    - 构建 Apple Silicon 与 Intel 两个架构的 DMG、Windows x64 与 ARM64 安装包，以及 Linux x64 与 ARM64 的 DEB、Arch、AppImage 安装包与 `install.sh`；
    - 合并并用 `NSGO_UPDATES_KEY` 签名 macOS、Windows 与 Linux 三端更新清单，由两份 Changelog 生成发布说明并运行更新预检；
    - 创建 GitHub Release，下载区只列出实际构建的平台与架构（Windows 行标注 `Windows 10+`，Linux 行分三行标注 `Linux`、`Ubuntu 24.04+`、`GTK 4.14+`，macOS 行附 Homebrew 徽标，Windows 行附 Scoop 徽标）。
 5. 本地只用 `scripts/release-notes.sh` 预览发布说明，不手写说明，也不保留 `docs/releases/*.md`。
 
-`NSGO_UPDATES_KEY` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。
+`NSGO_UPDATES_KEY`、`MACOS_SIGNING_CERTIFICATE` 与 `MACOS_SIGNING_CERTIFICATE_PASSWORD` 只存在于 GitHub Actions secret，禁止打印、提交或粘贴到 issue。更换 macOS 签名证书会让所有用户的辅助功能与完全磁盘访问授权失效一次，应保持证书不变。
 
 ## Pull Request 规范
 
