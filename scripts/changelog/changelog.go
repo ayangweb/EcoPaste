@@ -175,15 +175,6 @@ func splitLines(text string) []string {
 	return strings.Split(text, "\n")
 }
 
-func hasChangelogContent(lines []string) bool {
-	for _, line := range lines {
-		if strings.TrimSpace(line) != "" {
-			return true
-		}
-	}
-	return false
-}
-
 func findRelease(releases []changelogRelease, version string) (changelogRelease, error) {
 	var matches []changelogRelease
 	for _, item := range releases {
@@ -301,12 +292,6 @@ func compareUnits(label string, source, target []string) []string {
 }
 
 func validateStatus(source, target changelogRelease) []string {
-	if source.version == "Unreleased" || target.version == "Unreleased" {
-		if source.status != "" || target.status != "" {
-			return []string{"Unreleased heading must not include a status"}
-		}
-		return nil
-	}
 	if source.status == "" || target.status == "" {
 		return []string{"release status is missing"}
 	}
@@ -335,14 +320,6 @@ func validateRelease(source, target changelogRelease) []string {
 		issues = append(issues, fmt.Sprintf("compare URL differs (%s != %s)", source.url, target.url))
 	}
 	issues = append(issues, validateStatus(source, target)...)
-	if source.version == "Unreleased" {
-		if hasChangelogContent(source.body) {
-			issues = append(issues, "Unreleased section must stay empty; add a fragment under changelog.d instead")
-		}
-		if hasChangelogContent(target.body) {
-			issues = append(issues, "Chinese Unreleased section must stay empty; add a fragment under changelog.d instead")
-		}
-	}
 
 	sourcePreamble, sourceSections := parseSections(source)
 	targetPreamble, targetSections := parseSections(target)
@@ -367,9 +344,8 @@ func validateRelease(source, target changelogRelease) []string {
 		issues = append(issues, compareUnits(label, sourceSection.content, targetSection.content)...)
 		issues = append(issues, validateEntryPrefixes(label, sourceSection.content, targetSection.content)...)
 		if changeSections[sourceSection.title] {
-			requireAttribution := source.version != "Unreleased"
-			issues = append(issues, validateChangeEntries(label, sourceSection.content, requireAttribution)...)
-			issues = append(issues, validateChangeEntries(label+" (zh-CN)", targetSection.content, requireAttribution)...)
+			issues = append(issues, validateChangeEntries(label, sourceSection.content)...)
+			issues = append(issues, validateChangeEntries(label+" (zh-CN)", targetSection.content)...)
 		}
 	}
 	return issues
@@ -388,29 +364,23 @@ func validateEntryPrefixes(label string, contents ...[]string) []string {
 	return nil
 }
 
-func validateChangeEntries(label string, content []string, requireAttribution bool) []string {
+func validateChangeEntries(label string, content []string) []string {
 	var issues []string
 	for _, line := range content {
 		if !listItem.MatchString(line) {
 			continue
 		}
 		body := listItem.ReplaceAllString(line, "")
-		if issue := validateChangeEntry(body, requireAttribution); issue != "" {
+		if issue := validateChangeEntry(body); issue != "" {
 			issues = append(issues, fmt.Sprintf("%s: %s", label, issue))
 		}
 	}
 	return issues
 }
 
-func validateChangeEntry(body string, requireAttribution bool) string {
+func validateChangeEntry(body string) string {
 	match := entryAttribution.FindStringSubmatch(body)
 	if match == nil {
-		if !requireAttribution && !attributionAttempt.MatchString(body) {
-			if strings.TrimSpace(body) == "" {
-				return "change entry description is missing"
-			}
-			return ""
-		}
 		return "change entries must end with ` - by @username in https://github.com/<owner>/<repo>/pull/PR ([short](https://github.com/<owner>/<repo>/commit/<full>))`"
 	}
 	if strings.TrimSpace(match[1]) == "" {

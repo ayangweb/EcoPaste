@@ -321,8 +321,8 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
   - 正文必须同时包含 `EN:` 与 `ZH:` 描述，直接写用户可感知的结果；不要以列表符号或 Conventional Commits 前缀开头，不要写署名、PR 链接或 Commit 链接；多行描述会以单个空格拼接；中英文中的 Markdown 链接必须一致。
   - 可选 front matter `commit: <40 位小写 SHA>` 指定署名与排序使用的主分支 Commit，用于迁移已有条目、复用旧改动或 cherry-pick 场景；默认使用片段首次进入当前分支历史的 Commit。
   - 同一未发布功能的后续打磨或修复直接修改已有片段，不追加新的问题修复条目；若该片段尚未进入默认分支，先将其 cherry-pick 到当前分支再修改。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写片段。
-- **`[Unreleased]` 段落始终为空**：待发布内容只存在 `changelog.d/` 片段中，不在 `Unreleased` 下预写条目；`task changelog` 会拒绝直接写入 `Unreleased` 的内容。下一版本号确定前不写死版本号。
-- **每次发布通过命令折叠片段**：发布维护者运行 `task changelog-release -- <version> [--date YYYY-MM-DD] [--dry-run]`，工具会校验当前 Changelog 与全部片段，按类型分章节、按引入 Commit 时间升序（同一时间按文件名）排列条目，通过 `scripts/changelog-attribution.sh` 从 GitHub 元数据自动生成署名，更新 `[Unreleased]` 的 compare 链接为 `compare/v<version>...HEAD`，在 `[Unreleased]` 后插入新的已发布版本段落，写入两份 Changelog 并删除已消费片段。`--dry-run` 只打印中英文预览，不修改文件；`--date` 省略时使用当天日期。发布前应先确认待发布 PR 均已合并且没有遗漏片段，再审阅折叠后的 diff。
+- **Changelog 不设 `Unreleased` 占位段落**：待发布内容只存在 `changelog.d/` 片段中，两份 Changelog 始终只包含已发布版本；下一版本号确定前不写死版本号，也不要在 Changelog 顶部预留空的未发布段落。
+- **每次发布通过命令折叠片段**：发布维护者运行 `task changelog-release -- <version> [--date YYYY-MM-DD] [--dry-run]`，工具会校验当前 Changelog 与全部片段，按类型分章节、按引入 Commit 时间升序（同一时间按文件名）排列条目，通过 `scripts/changelog-attribution.sh` 从 GitHub 元数据自动生成署名，并直接在最新已发布版本之前插入新的已发布版本段落，写入两份 Changelog 并删除已消费片段。`--dry-run` 只打印中英文预览，不修改文件；`--date` 省略时使用当天日期。发布前应先确认待发布 PR 均已合并且没有遗漏片段，再审阅折叠后的 diff。
 - 已发布版本标题统一为 `## [<version>](<release-url>) (YYYY-MM-DD)`，中英文日期保持一致；版本折叠后不再改动该版本段落。
 - 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
 - 不再维护 `docs/releases/*.md`；发布说明与平台更新说明统一从两个 Changelog 生成。
@@ -349,17 +349,17 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 task changelog
 ```
 
-校验覆盖两份 Changelog 的版本顺序、标题格式与发布状态（`Unreleased` 标题不得附加状态且段落必须为空，已发布版本必须带 `YYYY-MM-DD` 日期）、章节数量与顺序、条目数量与类型、条目不得使用 Conventional Commits 前缀、已发布版本变更条目的署名格式（贡献者 GitHub 用户名、PR URL、Commit 短哈希与完整链接的一致性）、每个 Markdown 链接目标；同时校验 `changelog.d/` 下全部片段的文件名、front matter、类型、双语描述、禁用前缀与链接一致性；只允许中文翻译不同，版本、提交链接和条目结构必须一致。PR 修改 `CHANGELOG*.md`、`changelog.d/**` 或 `scripts/changelog/**` 时，`.github/workflows/changelog.yml` 会拒绝直接修改 Changelog 并运行该校验与 `go test ./scripts/changelog`；维护者确认的发布折叠或迁移 PR 可在 PR 上添加 `changelog-rollup` 标签放行直接修改检查。`task changelog-release` 在写入前也会重新校验生成结果。
+校验覆盖两份 Changelog 的版本顺序、标题格式与发布状态（所有版本必须带 `YYYY-MM-DD` 日期）、章节数量与顺序、条目数量与类型、条目不得使用 Conventional Commits 前缀、变更条目的署名格式（贡献者 GitHub 用户名、PR URL、Commit 短哈希与完整链接的一致性）、每个 Markdown 链接目标；同时校验 `changelog.d/` 下全部片段的文件名、front matter、类型、双语描述、禁用前缀与链接一致性；只允许中文翻译不同，版本、提交链接和条目结构必须一致。PR 修改 `CHANGELOG*.md`、`changelog.d/**` 或 `scripts/changelog/**` 时，`.github/workflows/changelog.yml` 会拒绝直接修改 Changelog 并运行该校验与 `go test ./scripts/changelog`；维护者确认的发布折叠或迁移 PR 可在 PR 上添加 `changelog-rollup` 标签放行直接修改检查。`task changelog-release` 在写入前也会重新校验生成结果。
 
 ### 9.5 Release Notes 生成
 
 - 发布说明由 `scripts/release-notes.sh` 生成，不手写、不另建发布说明文件。
-- 生成前必须已运行 `task changelog-release -- <version>`，两份 Changelog 都包含该版本段落；脚本会拒绝缺失版本或仍处于 `Unreleased` 的标题，并提示先折叠片段。
+- 生成前必须已运行 `task changelog-release -- <version>`，两份 Changelog 都包含该版本段落；脚本会拒绝缺少目标版本段落的 Changelog，并提示先折叠片段。
 - GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。
 - 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，macOS 行固定标注 `macOS 13+` 并追加链接到 Homebrew tap（`https://github.com/ayangweb/Homebrew-EcoPaste`）的安装徽标，Windows 行标注 `Windows 10+` 并追加链接到 Scoop bucket（`https://github.com/ayangweb/Scoop-EcoPaste`）的安装徽标，Linux 行以 `<br>` 分三行标注 `Linux`、`Ubuntu 24.04+` 与 `GTK 4.14+`；每行只列实际构建出的安装包，同一 OS 的多个架构在同一行用 `<br>` 并列，不虚构未构建的架构。
 - 安装包 badge 必须链接到 `https://github.com/<repo>/releases/download/v<version>/<asset>`；不得虚构不存在的安装包、架构或下载链接。
 - 平台更新清单（如 macOS/Windows/Linux appcast）使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为平台构建的更新说明输入；具体接入见平台规则。
-- 发布工作流在打 tag 后调用脚本；脚本会拒绝缺少版本段落或仍处于 `[Unreleased]` 状态的版本，必须先用 `task changelog-release -- <version>` 生成并提交发布段落。
+- 发布工作流在打 tag 后调用脚本；脚本会拒绝缺少目标版本段落的版本，必须先用 `task changelog-release -- <version>` 生成并提交发布段落。
 
 ## 10. 通用协作
 

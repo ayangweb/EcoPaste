@@ -8,12 +8,11 @@ import (
 )
 
 const (
-	unreleasedHeading = "## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)"
 	releasedHeading   = "## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0) (2026-12-15)"
 	attributionSuffix = ` - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))`
 
-	englishChangelog = "# Changelog\n\n" + unreleasedHeading + "\n\n" + releasedHeading + "\n\n### ✨ Features\n\n- Add cross-platform task runner" + attributionSuffix + "\n"
-	chineseChangelog = "# Changelog\n\n" + unreleasedHeading + "\n\n" + "## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0) (2026-12-15)" + "\n\n### ✨ 新功能\n\n- 添加跨平台任务入口" + attributionSuffix + "\n"
+	englishChangelog = "# Changelog\n\n" + releasedHeading + "\n\n### ✨ Features\n\n- Add cross-platform task runner" + attributionSuffix + "\n"
+	chineseChangelog = "# Changelog\n\n" + releasedHeading + "\n\n### ✨ 新功能\n\n- 添加跨平台任务入口" + attributionSuffix + "\n"
 )
 
 func TestRepositoryChangelogsSynchronized(t *testing.T) {
@@ -36,21 +35,6 @@ func TestValidateReleaseAcceptsSynchronizedPair(t *testing.T) {
 	}
 }
 
-func TestValidateUnreleasedMustStayEmpty(t *testing.T) {
-	entry := unreleasedHeading + "\n\n### ✨ Features\n\n- Pending direct entry"
-	dir := t.TempDir()
-	writeChangelogPair(t,
-		dir,
-		strings.Replace(englishChangelog, unreleasedHeading, entry, 1),
-		strings.Replace(chineseChangelog, unreleasedHeading, unreleasedHeading+"\n\n### ✨ 新功能\n\n- 待发布条目", 1),
-	)
-
-	issues := strings.Join(validateChangelogDir(t, dir), "\n")
-	if !strings.Contains(issues, "Unreleased section must stay empty") {
-		t.Fatalf("expected Unreleased emptiness issue, got:\n%s", issues)
-	}
-}
-
 func TestValidateReleasedHeadingRequiresStatus(t *testing.T) {
 	released := "## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0)"
 	dir := t.TempDir()
@@ -66,7 +50,7 @@ func TestValidateReleasedHeadingRequiresStatus(t *testing.T) {
 }
 
 func TestValidateReleasedHeadingRequiresDateStatus(t *testing.T) {
-	released := "## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0) (Unreleased)"
+	released := "## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0) (pending)"
 	dir := t.TempDir()
 	writeChangelogPair(t,
 		dir,
@@ -114,11 +98,11 @@ func TestValidateReleaseDetectsDifferences(t *testing.T) {
 			name: "status differs",
 			zh: strings.Replace(
 				chineseChangelog,
-				unreleasedHeading,
-				unreleasedHeading+" (未发布)",
+				"(2026-12-15)",
+				"(2026-12-16)",
 				1,
 			),
-			wants: "Unreleased heading must not include a status",
+			wants: "release status differs",
 		},
 	}
 

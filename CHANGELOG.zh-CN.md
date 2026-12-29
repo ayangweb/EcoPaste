@@ -1,7 +1,5 @@
 # 更新日志
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.1...HEAD)
-
 ## [2.4.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.1) (2026-12-28)
 
 ### ✨ 新功能

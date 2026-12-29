@@ -12,8 +12,6 @@ import (
 const (
 	releaseFixtureEN = `# Changelog
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)
-
 ## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0) (2026-12-15)
 
 ### ✨ Features
@@ -21,8 +19,6 @@ const (
 * Previous - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))
 `
 	releaseFixtureZH = `# Changelog
-
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)
 
 ## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0) (2026-12-15)
 
@@ -115,8 +111,13 @@ func TestFoldReleaseWritesBilingualChangelogs(t *testing.T) {
 
 	english := readFile(t, filepath.Join(dir, "CHANGELOG.md"))
 	chinese := readFile(t, filepath.Join(dir, "CHANGELOG.zh-CN.md"))
+	if !strings.HasPrefix(english, "# Changelog\n\n## [2.5.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.5.0) (2026-12-29)") {
+		t.Fatalf("expected the new release directly after the changelog title:\n%s", english)
+	}
+	if strings.Contains(english, "Unreleased") || strings.Contains(chinese, "Unreleased") {
+		t.Fatalf("changelogs must not contain an Unreleased heading:\n%s\n%s", english, chinese)
+	}
 	for _, want := range []string{
-		"## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.5.0...HEAD)",
 		"## [2.5.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.5.0) (2026-12-29)",
 		"### ✨ Features",
 		"* Add early feature " + suffixes[commitEarly],

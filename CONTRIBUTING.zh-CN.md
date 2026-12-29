@@ -187,7 +187,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
   `type` 只能是 `feature`、`fix`、`perf`、`revert` 或 `upgrade`；`upgrade` 对应 `⚠️ Upgrade Notice`，不生成署名。描述直接从用户可感知的结果写起，不要以列表符号、Conventional Commits 前缀、署名、PR 链接或 Commit 链接开头。多行描述会用单个空格拼接，`EN` 与 `ZH` 中的 Markdown 链接必须一致。完整格式见 [`changelog.d/README.md`](./changelog.d/README.md)。
 - 可选 front matter `commit: <40 位小写 SHA>` 用于指定署名与排序使用的主分支 Commit（例如迁移已有条目或 cherry-pick 场景）；未填写时使用片段首次进入当前分支历史的 Commit。
 - 同一未发布功能的后续调整直接修改已有片段，不新增第二条；若该片段尚未进入默认分支，先将其 cherry-pick 到当前分支再修改。
-- `[Unreleased]` 段落保持为空。PR 阶段只写描述，贡献者、PR 与 Commit 署名在发布折叠时从 GitHub 元数据自动生成，不在 PR 中手写；折叠命令会检查每个片段对应的 Commit 已存在于当前分支历史中。
+- 两份 Changelog 只保留已发布版本，不设 `Unreleased` 占位段落。PR 阶段只写片段描述，贡献者、PR 与 Commit 署名在发布折叠时从 GitHub 元数据自动生成，不在 PR 中手写；折叠命令会检查每个片段对应的 Commit 已存在于当前分支历史中。
 - 新增或修改片段后运行 `task changelog`。该检查同时校验两份 Changelog 与全部片段，并禁止在 PR 中直接修改 `CHANGELOG.md` 或 `CHANGELOG.zh-CN.md`；维护者确认的发布折叠或迁移 PR 可添加 `changelog-rollup` 标签放行直接修改检查。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 

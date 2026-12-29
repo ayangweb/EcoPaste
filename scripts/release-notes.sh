@@ -122,12 +122,6 @@ extract_section CHANGELOG.zh-CN.md >"$zh_notes"
 [[ -s "$en_notes" ]] || fail "CHANGELOG.md does not contain a release section for ${changelog_version}"
 [[ -s "$zh_notes" ]] || fail "CHANGELOG.zh-CN.md does not contain a release section for ${changelog_version}"
 
-en_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${changelog_version}\\]?" CHANGELOG.md || true)"
-zh_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${changelog_version}\\]?" CHANGELOG.zh-CN.md || true)"
-if [[ "$en_heading" == *"[Unreleased]"* || "$zh_heading" == *"[Unreleased]"* ]]; then
-  fail "${changelog_version} is still marked as unreleased; set the release date in both changelogs before publishing"
-fi
-
 go run ./scripts/changelog --version "$changelog_version" >/dev/null
 
 download_table() {

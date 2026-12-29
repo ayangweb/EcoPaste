@@ -17,8 +17,7 @@ import (
 var (
 	releaseVersionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$`)
 	releaseDatePattern    = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	compareHeadPattern    = regexp.MustCompile(`compare/[^)]*\.\.\.HEAD`)
-	githubComparePattern  = regexp.MustCompile(`^https://github\.com/([^/]+)/([^/]+)/compare/`)
+	githubReleasePattern  = regexp.MustCompile(`^https://github\.com/([^/]+)/([^/]+)/releases/tag/`)
 )
 
 var releaseSectionOrder = []string{
@@ -173,11 +172,7 @@ func foldRelease(root string, opts cliOptions, git releaseGit, resolve attributi
 	if _, err := findRelease(targetReleases, version); err == nil {
 		return fmt.Errorf("CHANGELOG.zh-CN.md already contains release %s", version)
 	}
-	unreleased, err := findRelease(sourceReleases, "Unreleased")
-	if err != nil {
-		return fmt.Errorf("CHANGELOG.md is missing the Unreleased section: %w", err)
-	}
-	repo, err := repositoryFromCompareURL(unreleased.url)
+	repo, err := repositoryFromReleaseURL(sourceReleases[0].url)
 	if err != nil {
 		return err
 	}
@@ -192,11 +187,11 @@ func foldRelease(root string, opts cliOptions, git releaseGit, resolve attributi
 		return errors.New("no changelog entries to release")
 	}
 
-	newSource, err := insertReleaseSection(string(sourceData), version, enSection)
+	newSource, err := insertReleaseSection(string(sourceData), enSection)
 	if err != nil {
 		return fmt.Errorf("update CHANGELOG.md: %w", err)
 	}
-	newTarget, err := insertReleaseSection(string(targetData), version, zhSection)
+	newTarget, err := insertReleaseSection(string(targetData), zhSection)
 	if err != nil {
 		return fmt.Errorf("update CHANGELOG.zh-CN.md: %w", err)
 	}
@@ -234,10 +229,10 @@ func foldRelease(root string, opts cliOptions, git releaseGit, resolve attributi
 	return nil
 }
 
-func repositoryFromCompareURL(url string) (string, error) {
-	match := githubComparePattern.FindStringSubmatch(url)
+func repositoryFromReleaseURL(url string) (string, error) {
+	match := githubReleasePattern.FindStringSubmatch(url)
 	if match == nil {
-		return "", fmt.Errorf("cannot resolve repository from Unreleased compare URL %q", url)
+		return "", fmt.Errorf("cannot resolve repository from first changelog release URL %q", url)
 	}
 	return match[1] + "/" + match[2], nil
 }
@@ -331,46 +326,29 @@ func renderReleaseBody(groups map[string][]releaseEntry, language string) string
 	return strings.Join(blocks, "\n\n")
 }
 
-func insertReleaseSection(original, version, releaseSection string) (string, error) {
+func insertReleaseSection(original, releaseSection string) (string, error) {
 	lines := splitLines(original)
-	unreleasedIndex := -1
+	firstReleaseIndex := -1
 	for index, line := range lines {
-		match := releaseHeading.FindStringSubmatch(line)
-		if match != nil && match[1] == "Unreleased" {
-			unreleasedIndex = index
+		if releaseHeading.MatchString(line) {
+			firstReleaseIndex = index
 			break
 		}
 	}
-	if unreleasedIndex == -1 {
-		return "", errors.New("Unreleased heading is missing")
+	if firstReleaseIndex == -1 {
+		return "", errors.New("changelog has no release headings")
 	}
-	unreleasedMatch := releaseHeading.FindStringSubmatch(lines[unreleasedIndex])
-	newCompareURL := compareHeadPattern.ReplaceAllString(unreleasedMatch[2], "compare/v"+version+"...HEAD")
-	if newCompareURL == unreleasedMatch[2] {
-		return "", fmt.Errorf("Unreleased compare URL %q must end with ...HEAD", unreleasedMatch[2])
-	}
-	updatedUnreleased := strings.Replace(lines[unreleasedIndex], unreleasedMatch[2], newCompareURL, 1)
-
-	nextIndex := len(lines)
-	for index := unreleasedIndex + 1; index < len(lines); index++ {
-		if releaseHeading.MatchString(lines[index]) {
-			nextIndex = index
-			break
-		}
-		if strings.TrimSpace(lines[index]) != "" {
-			return "", errors.New("Unreleased section must be empty before folding fragments")
-		}
+	preamble := strings.TrimRight(strings.Join(lines[:firstReleaseIndex], "\n"), "\n")
+	if strings.TrimSpace(preamble) == "" {
+		return "", errors.New("changelog title is missing")
 	}
 
-	prefix := append(append([]string{}, lines[:unreleasedIndex]...), updatedUnreleased)
 	var builder strings.Builder
-	builder.WriteString(strings.Join(prefix, "\n"))
+	builder.WriteString(preamble)
 	builder.WriteString("\n\n")
 	builder.WriteString(releaseSection)
 	builder.WriteString("\n\n")
-	if nextIndex < len(lines) {
-		builder.WriteString(strings.Join(lines[nextIndex:], "\n"))
-	}
+	builder.WriteString(strings.Join(lines[firstReleaseIndex:], "\n"))
 	result := builder.String()
 	if !strings.HasSuffix(result, "\n") {
 		result += "\n"
