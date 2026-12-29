@@ -16,7 +16,7 @@ func completePermissionReset(_ core.Permission, done func(error)) func() {
 	return func() {}
 }
 
-func TestPermissionRequestWaitsForResetBeforeCheckingAndOpening(t *testing.T) {
+func TestPermissionRequestChecksThenResetsDeniedBeforeOpening(t *testing.T) {
 	for _, permission := range []core.Permission{core.PermissionAccessibility, core.PermissionFullDiskAccess} {
 		t.Run(string(permission), func(t *testing.T) {
 			f := startPermissionFixture(t)
@@ -52,12 +52,12 @@ func TestPermissionRequestWaitsForResetBeforeCheckingAndOpening(t *testing.T) {
 				}
 			})
 			f.app.Settle()
-			if !slices.Equal(order, []string{"reset"}) || completions != 0 || len(f.app.PermissionSettings) != 0 || f.app.Guide != "" {
+			if !slices.Equal(order, []string{"check", "reset"}) || completions != 0 || len(f.app.PermissionSettings) != 0 || f.app.Guide != "" {
 				t.Fatalf("pending reset advanced: order %v, completions %d, settings %v, guide %q", order, completions, f.app.PermissionSettings, f.app.Guide)
 			}
 			resetDone(nil)
 			f.app.Settle()
-			if !slices.Equal(order, []string{"reset", "check", "open", "guide"}) || f.app.Guide != permission || completions != 0 {
+			if !slices.Equal(order, []string{"check", "reset", "open", "guide"}) || f.app.Guide != permission || completions != 0 {
 				t.Fatalf("reset success order = %v, guide %q, completions %d", order, f.app.Guide, completions)
 			}
 			f.app.CloseGuide()
@@ -70,10 +70,10 @@ func TestPermissionRequestWaitsForResetBeforeCheckingAndOpening(t *testing.T) {
 
 func TestPermissionResetFailureStopsAuthorizationAndRefreshes(t *testing.T) {
 	f := startPermissionFixture(t)
-	f.app.Permissions[core.PermissionAccessibility] = core.PermissionGranted
+	f.app.Permissions[core.PermissionAccessibility] = core.PermissionDenied
 	f.app.Advance(permissionRefreshDelay)
 	f.manager.backend.reset = func(_ core.Permission, done func(error)) func() {
-		f.app.Permissions[core.PermissionAccessibility] = core.PermissionDenied
+		f.app.Permissions[core.PermissionAccessibility] = core.PermissionGranted
 		done(errors.New("reset command failed"))
 		return func() {}
 	}
@@ -86,8 +86,8 @@ func TestPermissionResetFailureStopsAuthorizationAndRefreshes(t *testing.T) {
 		t.Fatalf("reset failure = %v (%d calls), settings %v, guide %q", result, calls, f.app.PermissionSettings, f.app.Guide)
 	}
 	f.app.Advance(permissionRefreshDelay)
-	if f.state.Accessibility != core.PermissionDenied {
-		t.Fatalf("reset failure kept stale state: %+v", f.state)
+	if f.state.Accessibility != core.PermissionGranted {
+		t.Fatalf("reset failure did not refresh state: %+v", f.state)
 	}
 }
 
@@ -112,12 +112,16 @@ func TestPermissionActionsOpenSettingsWithoutPrompting(t *testing.T) {
 						t.Fatalf("authorization prompted or changed status: got %v, want %v", got, status)
 					}
 				}
-				want := []core.Permission{permission, permission}
+				wantSettings := []core.Permission{permission, permission}
+				var wantResets []core.Permission
+				if status == core.PermissionDenied {
+					wantResets = []core.Permission{permission, permission}
+				}
 				wantGuide := permission
 				if status.Allowed() {
 					wantGuide = ""
 				}
-				if !slices.Equal(f.resets, want) || !slices.Equal(f.app.PermissionSettings, want) || f.app.Guide != wantGuide {
+				if !slices.Equal(f.resets, wantResets) || !slices.Equal(f.app.PermissionSettings, wantSettings) || f.app.Guide != wantGuide {
 					t.Fatalf("actions resets %v, settings %v, guide %q", f.resets, f.app.PermissionSettings, f.app.Guide)
 				}
 				if wantGuide != "" {
@@ -180,6 +184,7 @@ func TestPermissionNewActionsCancelResetAndIgnoreItsLateAnswer(t *testing.T) {
 
 func TestPermissionCloseCancelsPendingReset(t *testing.T) {
 	f := startPermissionFixture(t)
+	f.app.Permissions[core.PermissionAccessibility] = core.PermissionDenied
 	var pending func(error)
 	var canceled, completed int
 	f.manager.backend.reset = func(_ core.Permission, done func(error)) func() {
@@ -214,6 +219,7 @@ func TestPermissionOwnerDisposalCancelsPendingReset(t *testing.T) {
 			return core.View{}
 		}}
 	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
+	app.Permissions[core.PermissionFullDiskAccess] = core.PermissionDenied
 	manager.RequestPermission(core.PermissionFullDiskAccess, func(error) { t.Error("disposed owner received completion") })
 	app.Settle()
 	shown.Set(false)

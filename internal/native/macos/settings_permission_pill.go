@@ -37,9 +37,10 @@ var (
 )
 
 // permissionPill is one permission's status capsule. A granted permission is a
-// static badge; every other state is a button that resets the grant and opens
-// the matching System Settings pane. Its contents are laid out by hand because
-// a borderless NSButton would draw the symbol and title flush to its left edge.
+// static badge; every other state is a button that opens the matching System
+// Settings pane, resetting a denied grant first. Its contents are laid out by
+// hand because a borderless NSButton would draw the symbol and title flush to
+// its left edge.
 type permissionPill struct {
 	container  objc.ID
 	background objc.ID
@@ -58,7 +59,7 @@ type permissionPill struct {
 	hover      transition
 	pressed    bool
 	// readOnly marks a granted grant as a static badge: it has no hover or
-	// pressed fill and never dispatches the reset action.
+	// pressed fill and never dispatches the authorization action.
 	readOnly bool
 }
 

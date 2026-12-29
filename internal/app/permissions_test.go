@@ -135,7 +135,7 @@ func TestPermissionRequestRestartsGuideAndRefreshesOnGrant(t *testing.T) {
 	}
 	f.manager.RequestPermission(core.PermissionAccessibility, done)
 	f.app.Settle()
-	if len(results) != 3 || results[2] != nil || len(f.app.PermissionSettings) != 3 || len(f.resets) != 3 || f.app.Guide != "" {
+	if len(results) != 3 || results[2] != nil || len(f.app.PermissionSettings) != 3 || len(f.resets) != 2 || f.app.Guide != "" {
 		t.Fatalf("already granted request = %v, resets %v, settings %v, guide %q", results, f.resets, f.app.PermissionSettings, f.app.Guide)
 	}
 }
@@ -228,8 +228,8 @@ func TestPermissionRequestRejectsUnavailableAndUnsupported(t *testing.T) {
 				f.app.Guide != "" || len(f.app.PermissionSettings) != 0 {
 				t.Fatalf("unavailable request = %v (%d callbacks), guide %q, settings %v", result, calls, f.app.Guide, f.app.PermissionSettings)
 			}
-			if permission == core.PermissionCamera && len(f.resets) != 0 {
-				t.Fatalf("unsupported permission reset %v", f.resets)
+			if len(f.resets) != 0 {
+				t.Fatalf("unavailable permission reset %v", f.resets)
 			}
 		})
 	}

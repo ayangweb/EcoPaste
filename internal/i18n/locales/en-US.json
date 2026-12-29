@@ -575,7 +575,7 @@
       "authorize": "Authorize",
       "fullDisk": "Full Disk Access",
       "fullDiskDetail": "Allows EcoPaste to read files and folders protected by macOS.",
-      "openSettingsA11y": "Reset %s permission and open System Settings",
+      "openSettingsA11y": "Open %s system settings",
       "runAsAdmin": "Run as Administrator",
       "runAsAdminDetail": "Run EcoPaste with administrator privileges.",
       "system": "System Permissions"

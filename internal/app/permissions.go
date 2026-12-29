@@ -101,7 +101,8 @@ func (m *permissionManager) refresh(generation uint64) {
 }
 
 // RequestPermission runs only after a user invokes an action that needs access.
-// Every action resets the app's corresponding grant before opening settings.
+// A denied grant is reset first so a stale TCC record from an ad-hoc build, a
+// replaced certificate, or an earlier refusal cannot block reauthorization.
 func (m *permissionManager) RequestPermission(p core.Permission, done func(error)) {
 	if m == nil {
 		answerPermissionAction(done, i18n.Error(i18n.ErrorPermissionUnavailable))
@@ -123,38 +124,39 @@ func (m *permissionManager) RequestPermission(p core.Permission, done func(error
 		}
 		action := &permissionAction{permission: p, done: done}
 		m.action = action
-		cancel := m.backend.reset(p, func(err error) {
+		// RequestPermission would show the system's AX prompt before the settings
+		// page. The settings action only needs a passive status check and navigation.
+		m.backend.check(p, func(status core.PermissionStatus) {
 			if !m.current(action) {
 				return
 			}
-			m.Refresh()
-			if err != nil {
-				slog.Error("reset system permission", "module", "app.permissions", "permission", p, "error", err)
-				m.finish(action, i18n.Error(i18n.ErrorPermissionReset))
+			if status == core.PermissionUnavailable {
+				m.complete(action, status)
 				return
 			}
-			m.checkAndOpenSettings(action)
+			if status != core.PermissionDenied {
+				m.openSettings(action, status)
+				return
+			}
+			cancel := m.backend.reset(p, func(err error) {
+				if !m.current(action) {
+					return
+				}
+				action.cancelReset = nil
+				m.Refresh()
+				if err != nil {
+					slog.Error("reset system permission", "module", "app.permissions", "permission", p, "error", err)
+					m.finish(action, i18n.Error(i18n.ErrorPermissionReset))
+					return
+				}
+				m.openSettings(action, status)
+			})
+			if m.current(action) {
+				action.cancelReset = cancel
+			} else if cancel != nil {
+				cancel()
+			}
 		})
-		if m.current(action) {
-			action.cancelReset = cancel
-		} else if cancel != nil {
-			cancel()
-		}
-	})
-}
-
-func (m *permissionManager) checkAndOpenSettings(action *permissionAction) {
-	// RequestPermission would show the system's AX prompt before the settings
-	// page. The settings action only needs a passive status check and navigation.
-	m.backend.check(action.permission, func(status core.PermissionStatus) {
-		if !m.current(action) {
-			return
-		}
-		if status == core.PermissionUnavailable {
-			m.complete(action, status)
-			return
-		}
-		m.openSettings(action, status)
 	})
 }
 

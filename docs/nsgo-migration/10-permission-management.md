@@ -4,7 +4,7 @@
 
 ## 选型结论
 
-复用项目当前固定依赖 **NSGo v0.7.0**（本文权限方案与源码链接以 v0.5.0 为审计基线）：`Scope.PermissionStatus` 无提示检测、`Scope.OpenPermissionSettings` 跳转，以及 `desktop.GuidePermission` 原生授权引导。不新增 Go 或 Swift 依赖，不替换 AppKit 设置页和历史面板。按用户明确要求，每次从应用内前往授权时，先用 macOS 自带的 `tccutil` 重置当前应用的对应权限，再进入上述 NSGo 流程。辅助功能和完全磁盘访问均不调用 `Scope.RequestPermission`；授权由用户在系统设置中完成，避免辅助功能请求接口先弹出多余的系统提示。
+复用项目当前固定依赖 **NSGo v0.7.0**（本文权限方案与源码链接以 v0.5.0 为审计基线）：`Scope.PermissionStatus` 无提示检测、`Scope.OpenPermissionSettings` 跳转，以及 `desktop.GuidePermission` 原生授权引导。不新增 Go 或 Swift 依赖，不替换 AppKit 设置页和历史面板。从应用内前往授权时，先通过无提示 `Scope.PermissionStatus` 检测，仅在 `denied` 状态用 macOS 自带的 `tccutil` 重置当前应用的对应权限，再进入上述 NSGo 跳转与引导流程；其他状态不重置。辅助功能和完全磁盘访问均不调用 `Scope.RequestPermission`；授权由用户在系统设置中完成，避免辅助功能请求接口先弹出多余的系统提示。保留 `tccutil reset` 用于清理旧 ad-hoc 构建、证书更换或用户拒绝后残留的陈旧 TCC 记录，这是 NSGo v0.7.0 未提供的系统能力。
 
 NSGo 的引导已有 PermissionFlow 的 Go 实现来源：其 [NOTICE](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/NOTICE) 说明 macOS 引导移植自 MyGo permissionflow，遵循 PermissionFlow 的面板、拖拽和布局行为，且未复制 Swift 源码。项目直接复用这套实现，比再维护一份 Swift 桥接更合适。
 
@@ -61,15 +61,15 @@ NSGo 的引导已有 PermissionFlow 的 Go 实现来源：其 [NOTICE](https://g
 
 `internal/app` 的权限协调器持有根 Scope，统一编排异步检测、权限重置、设置跳转和引导。`internal/native/macos` 保存连贯的共享 `PermissionState`，更新原生状态标签、转发用户动作和系统事件，并提供窄的 `ResetPermission` 系统命令能力；不让 UI 分别检测或维护另一份授权结果。
 
-- 启动与被动刷新只检测。每次点击设置页或 Toast 的前往授权入口，都执行 `reset → PermissionStatus → OpenPermissionSettings → GuidePermission`；重置失败立即反馈并停止，不跳过重置直接打开设置。
+- 启动与被动刷新只检测。每次点击设置页或 Toast 的前往授权入口，先执行无提示 `PermissionStatus` 检测：`unavailable` 直接反馈不可用；`denied` 时执行 `reset → OpenPermissionSettings → GuidePermission`，重置失败立即反馈并停止；其他状态不重置，直接执行 `OpenPermissionSettings → GuidePermission`。重置成功或失败后都刷新权限快照，不再重复检测。
 - 辅助功能和完全磁盘访问一轮检测完成后统一更新快照，保留 unknown/unavailable；异步回调与重试必须服从 owner/当前操作生命周期，避免旧结果覆盖新状态。
 - 原生观察应用/窗口恢复焦点、系统设置往返、唤醒及会话恢复；应用合并密集刷新请求。普通焦点返回也刷新，以覆盖用户在外部更改权限、非激活历史面板重获 key 等情况。
-- 引导和重置任务归应用持有。每次点击均开始新流程，包括已授权以及同一权限仍在引导时；替换、关闭和退出取消旧任务并释放回调。重置串行执行，避免旧进程晚完成后撤销新流程；过期完成回调不得启动后续检测或打开设置。设置无法打开时反馈失败，不能把“已尝试打开”显示成授权成功。
+- 引导和重置任务归应用持有。每次点击均开始新流程，包括直接对已授权权限发起或同一权限仍在引导时；替换、关闭和退出取消旧任务并释放回调。仅 `denied` 流程会创建重置任务，重置串行执行，避免旧进程晚完成后撤销新流程；过期完成回调不得启动后续检测或打开设置。设置无法打开时反馈失败，不能把“已尝试打开”显示成授权成功。
 - 自动粘贴前仍做一次即时 AX 原生布尔检查，覆盖异步 Scope 状态尚未刷新时撤销权限的窗口。该窄检查只保护实际输入注入，不形成第二套请求或 UI 状态管理。
 - 保留本轮开始前工作区已有的文件图片预览权限门槛：完全磁盘访问 unknown 时保守地不放行该分支。它是现有产品门槛，不把“文件可读取”提升为 FDA 已授权；后续若调整门槛应单独作产品决策。
 - `ResetPermission(ctx, permission, bundleID)` 在后台执行固定的 `/usr/bin/tccutil reset <service> <bundleID>`，仅允许辅助功能 `Accessibility` 和完全磁盘访问 `SystemPolicyAllFiles`；不经 shell、不提权，最多等待 10 秒并尊重取消。空白或非法 Bundle ID 直接报错，绝不执行全局重置。
 - 重置目标取当前应用身份：开发版 `com.ayangweb.eco-paste.dev`，正式版 `com.ayangweb.eco-paste`，不写死成另一构建的身份。保持独立开发数据目录，不直接读写 TCC 数据库文件，不以终端继承的权限替代签名应用的验收。
-- 这是用户明确要求的产品行为：点击前往授权会撤销当前应用对应的现有授权，即使标签已显示已授权也照常重置；用户需在系统设置中重新授权。
+- 重置只针对当前应用的 `denied` 状态，不撤销已授权状态，也不做全局重置。设置页已授权权限为只读徽章，不触发授权动作。固定自签名证书上线后，同一证书签名的正式版连续升级保留 TCC 授权；以下场景仍依赖该重置清理陈旧记录：2.4.1 及更早 ad-hoc 版本首次升级到证书签名版本、本地 ad-hoc 开发构建重建、证书丢失或更换、用户拒绝后再次授权。
 
 ## 验证
 
@@ -100,3 +100,14 @@ NSGo 的引导已有 PermissionFlow 的 Go 实现来源：其 [NOTICE](https://g
 - 本轮格式检查、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=1 go test -race ./...` 通过；固定 NSGo v0.5.0 的 `check cmd/ecopaste`、`test cmd/ecopaste` 及独立开发身份构建通过。`nsgo test` 仍为 0 个独立场景。
 - 调整顺序与过期状态回调测试；两类权限在 NotAsked/Denied/Granted/Unknown 状态下重复操作仍执行重置和设置跳转，同时保持模拟权限状态不变。NotAsked 配置一个会授予权限的模拟系统回答，以捕获误调用 `RequestPermission` 的回归。
 - macOS 27.2 上，用独立开发 Bundle 和临时 `ECOPASTE_HOME` 从应用内连续点击辅助功能授权两次，均直接进入「设备控制和数据访问」，未出现系统请求弹框；完全磁盘访问入口仍直接进入对应页面。没有切换系统授权开关或使用生产数据；日志未见重置错误。测试实例与本轮打开的系统设置已退出，退出日志仍有既有 R-52 超时；真实重新授予、从已授权状态撤销和跨应用粘贴不计入本次验收。
+
+## 2026-12-30 重置条件收敛
+
+固定自签名证书方案（[`27-macos-code-signing.md`](./27-macos-code-signing.md)）使正式版连续升级保持同一 designated requirement 与 TCC 授权；NSGo v0.7.0 仍只提供无提示状态检测、设置跳转与原生引导，没有等价 TCC 重置 API，因此不能全部移除 `tccutil reset`。
+
+本次保留重置能力并把触发条件收敛为仅 `PermissionStatusDenied`：
+
+- `NotAsked` / `Unknown` / `Granted` 不再调用 `tccutil reset`，避免错误探测状态或直接调用时撤销有效授权；`Unavailable` 直接返回不可用错误，不打开设置。
+- `Denied` 时依次执行 `Check → Reset → OpenPermissionSettings → GuidePermission`；重置成功或失败都刷新权限快照，失败立即反馈并停止；取消、替换和晚到回调语义保持不变。
+- 移除 `checkAndOpenSettings` 二次检测路径；设置页可点击胶囊的无障碍帮助文案改为「打开%s系统设置」/「Open %s system settings」。
+- 验证：`go test ./internal/app -run TestPermission`、全量 `task verify`、`task check` 与 `go test -race ./internal/app ./internal/native/macos` 通过；自动测试注入模拟 backend/runner，不执行真实 `tccutil reset`。真机授权行为未在本轮重新切换系统开关验证，沿用前述验证边界。
