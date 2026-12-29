@@ -6,6 +6,8 @@
 
 * Fix the Windows clipboard panel growing to fill the screen as a blank white overlay and becoming unusable after display or DPI changes
 
+* Fix the macOS settings window tab bar not updating its colors when switching between light and dark appearance
+
 ## [2.4.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.1) (2026-12-28)
 
 ### ✨ Features
