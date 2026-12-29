@@ -290,9 +290,17 @@ func parseManifest(data []byte) (backupManifest, error) {
 	return manifest, nil
 }
 
+// Decompressed-size ceilings for imported plain backups. A tiny malicious
+// ZIP must not be able to fill the disk while being extracted.
+var (
+	maxImportEntryBytes = int64(1) << 30
+	maxImportTotalBytes = int64(4) << 30
+)
+
 func extractPayload(ctx context.Context, reader *zip.Reader, root string) error {
 	buffer := make([]byte, 32*1024)
 	createdDir := ""
+	remaining := maxImportTotalBytes
 	for _, entry := range reader.File {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -309,6 +317,9 @@ func extractPayload(ctx context.Context, reader *zip.Reader, root string) error 
 		default:
 			continue
 		}
+		if entry.UncompressedSize64 > uint64(maxImportEntryBytes) || entry.UncompressedSize64 > uint64(remaining) {
+			return fmt.Errorf(i18n.T(i18n.BackupEntryTooLarge), entry.Name)
+		}
 		path := filepath.Join(root, filepath.FromSlash(name))
 		dir := filepath.Dir(path)
 		if dir != createdDir {
@@ -317,7 +328,7 @@ func extractPayload(ctx context.Context, reader *zip.Reader, root string) error 
 			}
 			createdDir = dir
 		}
-		if err := extractEntry(ctx, entry, path, buffer); err != nil {
+		if err := extractEntry(ctx, entry, path, buffer, &remaining); err != nil {
 			return err
 		}
 	}
@@ -430,7 +441,33 @@ func copyMissingFile(ctx context.Context, src, dst string, buffer []byte) error 
 	return temp.CloseAtomicallyReplace()
 }
 
-func extractEntry(ctx context.Context, entry *zip.File, path string, buffer []byte) error {
+// budgetReader fails once the entries decoded through it exhaust the
+// backup's total budget, so a header that lies about its size still cannot
+// expand without bound.
+type budgetReader struct {
+	source    io.Reader
+	remaining *int64
+}
+
+func (r budgetReader) Read(p []byte) (int, error) {
+	if *r.remaining < 0 {
+		return 0, errImportTooLarge
+	}
+	if int64(len(p)) > *r.remaining {
+		p = p[:*r.remaining]
+	}
+	n, err := r.source.Read(p)
+	*r.remaining -= int64(n)
+	if *r.remaining < 0 {
+		return n, errImportTooLarge
+	}
+	return n, err
+}
+
+// Masked by the caller's localized wrap, so plain text is fine here.
+var errImportTooLarge = errors.New("backup entry exceeds the import size limit")
+
+func extractEntry(ctx context.Context, entry *zip.File, path string, buffer []byte, remaining *int64) error {
 	src, err := entry.Open()
 	if err != nil {
 		return fmt.Errorf(i18n.T(i18n.BackupReadEntry), entry.Name, err)
@@ -441,7 +478,10 @@ func extractEntry(ctx context.Context, entry *zip.File, path string, buffer []by
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), entry.Name, err)
 	}
 	defer dst.Close()
-	if _, err := io.CopyBuffer(writeOnly{dst}, contextReader{ctx: ctx, source: src}, buffer); err != nil {
+	if _, err := io.CopyBuffer(writeOnly{dst}, contextReader{ctx: ctx, source: budgetReader{source: src, remaining: remaining}}, buffer); err != nil {
+		if errors.Is(err, errImportTooLarge) {
+			return fmt.Errorf(i18n.T(i18n.BackupEntryTooLarge), entry.Name)
+		}
 		return fmt.Errorf(i18n.T(i18n.BackupWriteEntry), entry.Name, err)
 	}
 	return nil

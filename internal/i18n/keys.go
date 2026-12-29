@@ -604,6 +604,7 @@ const (
 	BackupCreateResources      = Key("error.backup.createResources")
 	BackupMergeResources       = Key("error.backup.mergeResources")
 	BackupReadEntry            = Key("error.backup.readEntry")
+	BackupEntryTooLarge        = Key("error.backup.entryTooLarge")
 	BackupContentEscape        = Key("error.backup.contentEscape")
 	BackupReadPendingManifest  = Key("error.backup.readPendingManifest")
 	BackupPendingMissingDB     = Key("error.backup.pendingMissingHistory")

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -368,4 +369,54 @@ func testImportPaths(t *testing.T) *storage.Paths {
 		t.Fatal(err)
 	}
 	return paths
+}
+
+func TestImportRejectsOversizedEntry(t *testing.T) {
+	previous := maxImportEntryBytes
+	maxImportEntryBytes = 1024
+	maxImportTotalBytes = 2048
+	t.Cleanup(func() { maxImportEntryBytes = previous })
+
+	bomb := filepath.Join(t.TempDir(), "bomb.ecopastebak")
+	file, err := os.Create(bomb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	manifest, err := json.Marshal(backupManifest{FormatVersion: formatVersion})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := zip.NewWriter(file)
+	for _, entry := range []struct {
+		name string
+		size int
+	}{
+		{"manifest.json", 0},
+		{"db/clipboard.db", 4096},
+	} {
+		data := make([]byte, entry.size)
+		if entry.name != "manifest.json" {
+			for i := range data {
+				data[i] = 'a'
+			}
+		}
+		text := string(data)
+		if entry.name == "manifest.json" {
+			text = string(manifest)
+		}
+		zipped, err := writer.Create(entry.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := zipped.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := StageImport(context.Background(), bomb, "", t.TempDir()); err == nil {
+		t.Fatal("oversized backup entry was extracted")
+	}
 }
