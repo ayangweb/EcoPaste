@@ -170,20 +170,33 @@ State what you actually verified, and what you did not, in the pull request.
 
 ## Changelog
 
-`CHANGELOG.md` is the English source and `CHANGELOG.zh-CN.md` is the Chinese mirror. They must match version by version, section by section and entry by entry.
+`CHANGELOG.md` is the English release history and `CHANGELOG.zh-CN.md` is the Chinese mirror. They must match version by version, section by section and entry by entry. Pull requests do not edit either file directly; the release maintainer folds `changelog.d/` fragments into both changelogs when releasing.
 
 - Changelogs are user-facing and record only important features, new capabilities and major improvements that matter to end users. Ordinary bug fixes, internal refactors, UI tweaks, code optimizations and temporary issues stay out; only fixes with significant user impact (crash, data loss, security or compatibility) are merged into one user-facing entry. See `AGENTS.md` §9 for the full guidelines.
-- Entries must come from real commits or PRs: the English entry summarizes the change in user-facing terms (the commit subject may be rewritten), the Chinese entry translates it, and both ultimately use the same contributor, PR and commit links in the format `Description - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([short](https://github.com/ayangweb/EcoPaste/commit/<full>))`, where GitHub auto-links the @mention and the bare PR URL. Verify contributors and PRs from Git and GitHub data; `scripts/changelog-attribution.sh <commit>` prints the suffix from GitHub metadata. During a PR before merge, write `[Unreleased]` entries as description only and omit the whole attribution; never cite a commit that exists only on the PR branch, because PR branch commits do not become part of `master` history. After the PR is merged into `master` and before releasing, complete and verify every entry's attribution from commits already in `master` and their associated PRs; if no corresponding `master` commit can be verified, leave the attribution empty rather than filling in a branch commit, and never ship a release with missing attribution. When attribution is present, omit the PR or contributor part rather than guessing, but keep a valid commit link that exists in `master`. Merge multiple commits of the same feature or fix into one entry.
+- When a pull request contains a user-visible change, add one bilingual fragment under `changelog.d/`, for example `changelog.d/1578-windows-panel-dpi.md`:
+
+  ```markdown
+  ---
+  type: fix
+  ---
+
+  EN: User-visible description of the change
+  ZH: 对应的中文说明
+  ```
+
+  `type` is one of `feature`, `fix`, `perf`, `revert` or `upgrade`; `upgrade` maps to `⚠️ Upgrade Notice` and has no attribution. Write the description directly in user-facing terms without a list marker, Conventional Commits prefix, attribution, PR link or commit link. Multi-line descriptions are joined with a single space, and Markdown links must match between `EN` and `ZH`. See [`changelog.d/README.md`](./changelog.d/README.md) for the complete format.
+- Optional front matter `commit: <40-character lowercase SHA>` selects the master commit used for attribution and ordering (for example when migrating an existing entry or a cherry-picked change). Otherwise the commit that first added the fragment on the current branch is used.
+- If a follow-up pull request adjusts the same unreleased change, edit the existing fragment instead of adding another one; if the fragment is not on the default branch yet, cherry-pick it onto the follow-up branch first.
+- Keep the `[Unreleased]` section empty. Descriptions are authored in fragments during pull requests; attribution (contributor, PR and commit links) is generated from GitHub metadata when the release is folded, not written by hand in a PR. The folding command verifies every fragment commit is already in the current branch history before writing.
+- Run `task changelog` after adding or editing a fragment. The check validates both rollup files and all fragments, and rejects direct edits to `CHANGELOG.md` or `CHANGELOG.zh-CN.md` in pull requests; maintainers can add the `changelog-rollup` label to a release rollup or migration PR to allow intentional Changelog edits.
 - Section order is fixed: `✨ Features`, `🐛 Bug Fixes`, `⚡️ Performance`, `⏪ Reverts`, `⚠️ Upgrade Notice`. Chinese uses the existing mapped titles (`✨ 新功能`, `🐛 问题修复`, `⚡️ 性能优化`, `⏪ 回退`, `⚠️ 升级说明`).
-- Keep pending changes under the `[Unreleased]` heading until the release is tagged; when releasing, rename it to `## [<version>](<release-url>) (YYYY-MM-DD)` in both files.
-- Run `task changelog` after editing either file.
 
 ## Release process (maintainers)
 
 The automated release workflow builds and publishes macOS DMGs, Windows x64 and ARM64 setup installers, and Linux x64 and ARM64 packages (`.deb`, Arch `.pkg.tar.gz`, `.AppImage` with `.zsync` and `install.sh`).
 
 1. Set `version` and `build_number` together in `cmd/ecopaste/nsgo.yaml`.
-2. Update both Changelogs: fill in any attribution omitted during PR work from commits already merged into `master` and verify every entry's contributor, PR and commit links, then rename the `Unreleased` heading to the release version and date.
+2. Fold pending fragments with `task changelog-release -- <version>` (optionally `--date YYYY-MM-DD`; use `--dry-run` to preview first). Review the diff of both changelogs and the generated attribution, then commit the release changelog rollup before tagging.
 3. Run `task verify`.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
@@ -211,7 +224,7 @@ The automated release workflow builds and publishes macOS DMGs, Windows x64 and 
 - [ ] `task verify` passes; `task race` passes for concurrency, watcher or database changes; `task check` and `task build-dev` pass for view, window or packaging changes.
 - [ ] New features and bug fixes include tests, or the PR explains why none were added.
 - [ ] Affected documentation is updated (`docs/`, platform rules, README, CONTRIBUTING, ...).
-- [ ] User-visible changes update both `CHANGELOG.md` and `CHANGELOG.zh-CN.md` and `task changelog` passes; otherwise the PR explains why no entry is needed.
+- [ ] User-visible changes add a bilingual fragment under `changelog.d/` and `task changelog` passes (do not edit `CHANGELOG.md` / `CHANGELOG.zh-CN.md` directly); otherwise the PR explains why no fragment is needed.
 - [ ] When UI strings or settings are involved, both `zh-CN.json` and `en-US.json` are updated and new settings fields are wired end to end: model, default, validation, UI control, category and tests (delete if not applicable).
 - [ ] The affected paths were exercised manually on real hardware for the affected platform(s), and untested paths are called out.
 - [ ] No clipboard contents, secrets, build artifacts, logs or local data appear in the diff.

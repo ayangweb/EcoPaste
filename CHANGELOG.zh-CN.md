@@ -2,10 +2,6 @@
 
 ## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v2.4.1...HEAD)
 
-### 🐛 问题修复
-
-* 修复 Windows 剪贴板面板在显示或 DPI 变化后异常放大并铺满整屏浅白色、无法正常使用的问题
-
 ## [2.4.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.1) (2026-12-28)
 
 ### ✨ 新功能

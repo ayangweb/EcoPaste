@@ -312,35 +312,36 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 - **保持更新日志简洁**：只保留有必要让用户了解的更新内容，避免过度细分和堆砌修复条目；同一功能或同一问题的多个提交合并为一条说明。
 - **统一所有分支的规范**：以上标准以及 §9.3 的条目格式与署名要求适用于项目的所有开发分支，不因平台或分支类型不同而改变；无论在哪个分支执行版本发布或更新 Changelog，都必须遵循本套规范。规则统一维护在 `master` 的 `AGENTS.md`，各开发分支通过新建或同步自 `master` 继承，不在分支内单独修改。平台规则不得放宽本节要求。
 
-### 9.2 文件与版本状态
+### 9.2 文件、片段与版本状态
 
-- `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者必须逐版本、逐章节、逐条目对应。
-- **PR 按需同步更新 Changelog**：只有 PR 包含符合 §9.1 的用户可见重要变更时，才必须在同一个 PR 内同时更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，在 `[Unreleased]` 标题下的对应章节补充条目并通过 `task changelog`；不得等合并后再补或拆到单独的文档 PR。同一未发布功能的后续打磨或修复直接改写已有条目或并入该条目，不追加新的问题修复条目。PR 未合并前，`[Unreleased]` 下的条目只写用户可感知的变更描述，整段不写署名，不得引用仅存在于 PR 分支的提交哈希或链接；PR 合并进 `master` 后、发布新版本前，再从 `master` 上已合并的 Commit 与对应 PR 记录补齐并核对署名。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写条目。
-- **每次发布都必须同步检查并更新 Changelog**：每次发布新版本时，都必须先同步检查并更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，对照已合并进 `master` 的 PR 与 Commit 记录确认没有遗漏用户可见的重要变更，为每个已收录条目补齐并核对贡献者、PR 与 Commit 信息，再把 `[Unreleased]` 标题改为版本号与发布日期；提交记录只用于查漏和核对署名，不按提交数量拆条，也不把内部修复补成条目；不得跳过检查，不得把 PR 阶段暂缺的署名留到发布时仍不补，也不得带着信息不完整或未核对的条目发布。
-- 待发布内容统一放在 `## [Unreleased](<compare-url>)` 标题下（例如 `compare/v2.0.0...HEAD`），中英文标题与链接保持一致，标题不附加状态；下一版本号确定前不得写死版本号。
-- 已发布版本标题统一为 `## [<version>](<release-url>) (YYYY-MM-DD)`，中英文日期保持一致；发布时直接把 `Unreleased` 标题改写为版本号与发布日期，不改动条目内容。
+- `CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像；两者只保存已发布版本历史，必须逐版本、逐章节、逐条目对应。
+- **PR 只新增或修改独立片段，不直接改 Changelog**：PR 包含符合 §9.1 的用户可见重要变更时，必须在同一个 PR 中于 `changelog.d/` 新增一个双语片段，并通过 `task changelog`；不要在 PR 中直接编辑 `CHANGELOG.md` 或 `CHANGELOG.zh-CN.md`（`.github/workflows/changelog.yml` 会拒绝直接修改）。片段格式、字段与示例见 `changelog.d/README.md`，要点如下：
+  - 文件名使用小写 kebab-case，有 PR 编号时以编号开头，例如 `1578-windows-panel-dpi.md`。
+  - front matter 的 `type` 只能是 `feature`、`fix`、`perf`、`revert` 或 `upgrade`，分别对应 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts` 与 `⚠️ Upgrade Notice`。
+  - 正文必须同时包含 `EN:` 与 `ZH:` 描述，直接写用户可感知的结果；不要以列表符号或 Conventional Commits 前缀开头，不要写署名、PR 链接或 Commit 链接；多行描述会以单个空格拼接；中英文中的 Markdown 链接必须一致。
+  - 可选 front matter `commit: <40 位小写 SHA>` 指定署名与排序使用的主分支 Commit，用于迁移已有条目、复用旧改动或 cherry-pick 场景；默认使用片段首次进入当前分支历史的 Commit。
+  - 同一未发布功能的后续打磨或修复直接修改已有片段，不追加新的问题修复条目；若该片段尚未进入默认分支，先将其 cherry-pick 到当前分支再修改。普通 Bug 修复、内部重构、UI 微调、代码优化、开发过程中的临时性问题以及纯 `docs`、`chore`、`test` 变更不写片段。
+- **`[Unreleased]` 段落始终为空**：待发布内容只存在 `changelog.d/` 片段中，不在 `Unreleased` 下预写条目；`task changelog` 会拒绝直接写入 `Unreleased` 的内容。下一版本号确定前不写死版本号。
+- **每次发布通过命令折叠片段**：发布维护者运行 `task changelog-release -- <version> [--date YYYY-MM-DD] [--dry-run]`，工具会校验当前 Changelog 与全部片段，按类型分章节、按引入 Commit 时间升序（同一时间按文件名）排列条目，通过 `scripts/changelog-attribution.sh` 从 GitHub 元数据自动生成署名，更新 `[Unreleased]` 的 compare 链接为 `compare/v<version>...HEAD`，在 `[Unreleased]` 后插入新的已发布版本段落，写入两份 Changelog 并删除已消费片段。`--dry-run` 只打印中英文预览，不修改文件；`--date` 省略时使用当天日期。发布前应先确认待发布 PR 均已合并且没有遗漏片段，再审阅折叠后的 diff。
+- 已发布版本标题统一为 `## [<version>](<release-url>) (YYYY-MM-DD)`，中英文日期保持一致；版本折叠后不再改动该版本段落。
 - 2.0.0 之前的版本记录保留在 `pre-refactor-tauri-v2` 分支，不在当前分支补写或改写。
 - 不再维护 `docs/releases/*.md`；发布说明与平台更新说明统一从两个 Changelog 生成。
 
-### 9.3 条目来源与顺序
+### 9.3 条目来源、署名与顺序
 
-- 新条目必须来自实际存在的 Git 提交或 PR，不得凭空编造：英文使用面向用户的简洁表述概括该变更的最终结果（可改写提交标题以突出用户可感知的结果，不照搬提交标题或内部实现术语），中文做对应翻译；一个条目可概括同一用户可见变更的多个提交；署名引用的 Commit 必须是 `master` 历史中已存在的提交（PR 合并后的提交或 `master` 上的既有提交），不得引用仅存在于 PR 分支的提交，找不到可核对的主分支 Commit 时保持留空；Changelog 自身的提交不单独写入。
+- 新条目必须来自实际存在的 Git 提交或 PR，不得凭空编造：英文使用面向用户的简洁表述概括该变更的最终结果（可改写提交标题以突出用户可感知的结果，不照搬提交标题或内部实现术语），中文做对应翻译；一个条目可概括同一用户可见变更的多个提交；Changelog 自身的提交不单独写入。
 - 条目不使用 Conventional Commits 前缀（如 `feat(clipboard):`、`fix(clipboard):`、`docs:`）：前缀只属于提交信息，更新日志直接从用户可感知的变更写起，不得照搬提交标题。
 - 署名只标注代表性来源：一个归并后的条目引用该变更的代表性 PR 与 Commit（主要实现提交或合并提交）即可，不要求覆盖同一功能的所有提交，也不得为了覆盖每个提交而拆条。
-- 每条变更条目（`✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts` 下的列表项）最终都必须附带贡献者、PR 与 Commit 信息，统一写作：
+- 每条变更条目（`✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts` 下的列表项）在已发布版本中都必须附带贡献者、PR 与 Commit 信息，统一写作：
 
   ```text
   描述 - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([短哈希](https://github.com/ayangweb/EcoPaste/commit/<完整哈希>))
   ```
 
   其中 `@username` 直接写 GitHub 用户名（GitHub 会自动识别并链接到个人主页），PR 直接写完整 URL（GitHub 会自动识别为链接），这两处不要额外用 Markdown 包裹；短哈希是完整哈希的前缀（至少 5 位）并链接到完整 Commit；中英文条目的贡献者、PR 与 Commit 署名必须完全一致。
-- **PR 阶段留空，发布前必须补齐**：PR 尚未合并时，`[Unreleased]` 下的条目只写面向用户的变更描述，整段不写署名；PR 分支上的提交不会随合并进入 `master`，不得用它们填写 Commit 或 PR 链接，也不得猜测或伪造链接。PR 合并进 `master` 后、发布新版本前，所有待发布条目都必须从 `master` 上已合并的 Commit 与 PR 记录补齐并核对完整署名；找不到对应主分支 Commit 时保持留空，不要用分支提交填充。不能因为 PR 阶段没写，发布时也就不写；已发布版本中的变更条目必须带完整署名。
-- 贡献者、PR 与 Commit 必须经过核实，不得根据提交内容猜测：贡献者以 Git 提交作者在 GitHub 上的账号为准（例如 `gh api repos/ayangweb/EcoPaste/commits/<sha>` 返回的 `.author.login`，必要时参考 PR 作者）；PR 以 GitHub 的提交关联为准（例如 `gh api repos/ayangweb/EcoPaste/commits/<sha>/pulls`）；PR 编号与 Commit 哈希必须实际存在。可用 `scripts/changelog-attribution.sh <commit>` 按 GitHub 元数据输出署名片段。
-- 填写署名时，无法确定关联 PR 则省略 ` in https://github.com/ayangweb/EcoPaste/pull/PR` 片段，只保留 ` - by @username` 与 Commit 链接；无法确认 GitHub 账号则省略 ` - by ...` 片段，不得生成猜测或错误的 GitHub 链接；只要填写署名，就必须保留有效的 Commit 短哈希与链接（PR 未合并时整段省略，待合并后从 `master` 的 Commit 补齐）。`⚠️ Upgrade Notice` 下的说明性条目不属于变更条目，不套用该署名格式。
-- 条目按 §9.1 筛选：只记录对用户有实际意义的重要功能、新增能力和重大改进；`docs`、`chore`、`test`、内部重构与普通 Bug 修复不进入 Changelog。
-- 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文标题按既有映射翻译。
+- **署名由折叠工具生成并在发布前核对**：PR 阶段片段不写署名，也不得引用仅存在于 PR 分支的提交。执行 `task changelog-release` 时，工具对每个非 `⚠️ Upgrade Notice` 片段解析其引入 Commit（或 `commit:` 指定的 Commit），要求该 Commit 已在当前分支历史中，然后调用 `scripts/changelog-attribution.sh <commit>` 获取贡献者与关联 PR 并追加 Commit 链接；贡献者或 PR 缺失时按工具现有规则省略对应片段，只保留有效 Commit 链接。发布前必须审阅折叠 diff，确认每条署名与 GitHub 实际贡献者、PR 一致；`⚠️ Upgrade Notice` 下的说明性条目不署名。不得手写猜测署名或用分支提交填充。
+- 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文标题按既有映射翻译（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 - 不得新增、删除、改写或总结 Release Notes 中的条目；Release Notes 必须与对应 Changelog 版本完全一致。
-- 新增版本时先改 `CHANGELOG.md`，再同步 `CHANGELOG.zh-CN.md`，最后运行校验。
 
 ### 9.4 校验
 
@@ -348,16 +349,17 @@ Changelog 面向最终用户，只说明每个版本中真正值得用户了解�
 task changelog
 ```
 
-校验覆盖版本顺序、标题格式与发布状态（`Unreleased` 标题不得附加状态，已发布版本必须带 `YYYY-MM-DD` 日期）、章节数量与顺序、条目数量与类型、条目不得使用 Conventional Commits 前缀、变更条目的署名格式（贡献者 GitHub 用户名、PR URL、Commit 短哈希与完整链接的一致性）、每个 Markdown 链接目标；只允许中文翻译不同，版本、提交链接和条目结构必须一致。已发布版本的变更条目必须带完整署名；`[Unreleased]` 下的待发布条目在 PR 阶段允许暂缺署名，但已填写的署名仍会校验格式及中英文一致性，发布前必须补齐，否则无法通过发布校验。校验不检查 Commit 是否位于 `master` 历史中，填写署名时需自行确认（例如 `git merge-base --is-ancestor <sha> origin/master`）；仅存在于 PR 分支的提交不得写入。
+校验覆盖两份 Changelog 的版本顺序、标题格式与发布状态（`Unreleased` 标题不得附加状态且段落必须为空，已发布版本必须带 `YYYY-MM-DD` 日期）、章节数量与顺序、条目数量与类型、条目不得使用 Conventional Commits 前缀、已发布版本变更条目的署名格式（贡献者 GitHub 用户名、PR URL、Commit 短哈希与完整链接的一致性）、每个 Markdown 链接目标；同时校验 `changelog.d/` 下全部片段的文件名、front matter、类型、双语描述、禁用前缀与链接一致性；只允许中文翻译不同，版本、提交链接和条目结构必须一致。PR 修改 `CHANGELOG*.md`、`changelog.d/**` 或 `scripts/changelog/**` 时，`.github/workflows/changelog.yml` 会拒绝直接修改 Changelog 并运行该校验与 `go test ./scripts/changelog`；维护者确认的发布折叠或迁移 PR 可在 PR 上添加 `changelog-rollup` 标签放行直接修改检查。`task changelog-release` 在写入前也会重新校验生成结果。
 
 ### 9.5 Release Notes 生成
 
 - 发布说明由 `scripts/release-notes.sh` 生成，不手写、不另建发布说明文件。
+- 生成前必须已运行 `task changelog-release -- <version>`，两份 Changelog 都包含该版本段落；脚本会拒绝缺失版本或仍处于 `Unreleased` 的标题，并提示先折叠片段。
 - GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`：英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区。
 - 下载区标题固定为 `Download based on your OS:` / `根据你的操作系统下载：`，表头随语言本地化，macOS 行固定标注 `macOS 13+` 并追加链接到 Homebrew tap（`https://github.com/ayangweb/Homebrew-EcoPaste`）的安装徽标，Windows 行标注 `Windows 10+` 并追加链接到 Scoop bucket（`https://github.com/ayangweb/Scoop-EcoPaste`）的安装徽标，Linux 行以 `<br>` 分三行标注 `Linux`、`Ubuntu 24.04+` 与 `GTK 4.14+`；每行只列实际构建出的安装包，同一 OS 的多个架构在同一行用 `<br>` 并列，不虚构未构建的架构。
 - 安装包 badge 必须链接到 `https://github.com/<repo>/releases/download/v<version>/<asset>`；不得虚构不存在的安装包、架构或下载链接。
 - 平台更新清单（如 macOS/Windows/Linux appcast）使用 `--mode appcast`：只输出双语 Changelog，不包含下载区，作为平台构建的更新说明输入；具体接入见平台规则。
-- 发布工作流在打 tag 后调用脚本；脚本会拒绝仍处于 `[Unreleased]` 状态的版本，必须先把标题改为发布版本号与日期；本地可用 `--allow-unreleased` 生成预览。
+- 发布工作流在打 tag 后调用脚本；脚本会拒绝缺少版本段落或仍处于 `[Unreleased]` 状态的版本，必须先用 `task changelog-release -- <version>` 生成并提交发布段落。
 
 ## 10. 通用协作
 

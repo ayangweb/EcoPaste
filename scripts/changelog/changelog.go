@@ -64,18 +64,45 @@ type linkPair struct {
 }
 
 func runChangelog(root, version string) error {
-	sourceReleases, err := parseReleases(filepath.Join(root, "CHANGELOG.md"))
+	issues, err := collectChangelogIssues(root, version)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return &exitError{code: 1}
+	}
+	if len(issues) > 0 {
+		for _, issue := range issues {
+			fmt.Fprintf(os.Stderr, "error: %s\n", issue)
+		}
+		return &exitError{code: 1}
+	}
+	if version == "" {
+		fmt.Println("CHANGELOG files and changelog.d fragments are valid.")
+		return nil
+	}
+	fmt.Printf("CHANGELOG files are synchronized for %s.\n", version)
+	return nil
+}
+
+func collectChangelogIssues(root, version string) ([]string, error) {
+	sourceReleases, err := parseReleases(filepath.Join(root, "CHANGELOG.md"))
+	if err != nil {
+		return nil, err
 	}
 	targetReleases, err := parseReleases(filepath.Join(root, "CHANGELOG.zh-CN.md"))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\n", err)
-		return &exitError{code: 1}
+		return nil, err
 	}
 
 	issues := validateReleaseOrder(sourceReleases, targetReleases)
+	issues = append(issues, validateChangelogReleases(sourceReleases, targetReleases, version)...)
+	if version == "" {
+		issues = append(issues, validateFragments(root)...)
+	}
+	return issues, nil
+}
+
+func validateChangelogReleases(sourceReleases, targetReleases []changelogRelease, version string) []string {
+	var issues []string
 	var versions []string
 	if version != "" {
 		versions = []string{version}
@@ -87,27 +114,19 @@ func runChangelog(root, version string) error {
 	for _, item := range versions {
 		source, err := findRelease(sourceReleases, item)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: %v\n", err)
-			return &exitError{code: 1}
+			issues = append(issues, err.Error())
+			continue
 		}
 		target, err := findRelease(targetReleases, item)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: %v\n", err)
-			return &exitError{code: 1}
+			issues = append(issues, err.Error())
+			continue
 		}
 		for _, issue := range validateRelease(source, target) {
 			issues = append(issues, item+": "+issue)
 		}
 	}
-
-	if len(issues) > 0 {
-		for _, issue := range issues {
-			fmt.Fprintf(os.Stderr, "error: %s\n", issue)
-		}
-		return &exitError{code: 1}
-	}
-	fmt.Printf("CHANGELOG files are synchronized for %s.\n", strings.Join(versions, ", "))
-	return nil
+	return issues
 }
 
 func parseReleases(path string) ([]changelogRelease, error) {
@@ -119,10 +138,13 @@ func parseReleases(path string) ([]changelogRelease, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read changelog %s: %w", path, err)
 	}
+	return parseChangelog(path, string(data))
+}
 
+func parseChangelog(path, text string) ([]changelogRelease, error) {
 	var releases []changelogRelease
 	var current *changelogRelease
-	for _, line := range splitLines(string(data)) {
+	for _, line := range splitLines(text) {
 		if match := releaseHeading.FindStringSubmatch(line); match != nil {
 			if current != nil {
 				releases = append(releases, *current)
@@ -151,6 +173,15 @@ func splitLines(text string) []string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
 	return strings.Split(text, "\n")
+}
+
+func hasChangelogContent(lines []string) bool {
+	for _, line := range lines {
+		if strings.TrimSpace(line) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func findRelease(releases []changelogRelease, version string) (changelogRelease, error) {
@@ -304,6 +335,14 @@ func validateRelease(source, target changelogRelease) []string {
 		issues = append(issues, fmt.Sprintf("compare URL differs (%s != %s)", source.url, target.url))
 	}
 	issues = append(issues, validateStatus(source, target)...)
+	if source.version == "Unreleased" {
+		if hasChangelogContent(source.body) {
+			issues = append(issues, "Unreleased section must stay empty; add a fragment under changelog.d instead")
+		}
+		if hasChangelogContent(target.body) {
+			issues = append(issues, "Chinese Unreleased section must stay empty; add a fragment under changelog.d instead")
+		}
+	}
 
 	sourcePreamble, sourceSections := parseSections(source)
 	targetPreamble, targetSections := parseSections(target)

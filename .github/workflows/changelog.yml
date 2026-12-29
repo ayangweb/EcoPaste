@@ -1,0 +1,45 @@
+name: Changelog
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "CHANGELOG.md"
+      - "CHANGELOG.zh-CN.md"
+      - "changelog.d/**"
+      - "scripts/changelog/**"
+      - ".github/workflows/changelog.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Reject direct changelog edits
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'changelog-rollup') }}
+        shell: bash
+        run: |
+          changed="$(git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD" -- CHANGELOG.md CHANGELOG.zh-CN.md)"
+          if [ -n "$changed" ]; then
+            echo "Do not edit CHANGELOG.md or CHANGELOG.zh-CN.md directly in a pull request; add a fragment under changelog.d instead." >&2
+            echo "$changed" >&2
+            exit 1
+          fi
+
+      - name: Validate changelog and fragments
+        run: go run ./scripts/changelog
+
+      - name: Test changelog tooling
+        run: go test ./scripts/changelog

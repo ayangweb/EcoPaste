@@ -7,7 +7,6 @@ tag=""
 mode="github"
 assets_dir=""
 output=""
-allow_unreleased=false
 
 usage() {
   cat <<'EOF'
@@ -18,7 +17,6 @@ Options:
                           appcast: bilingual changelogs only (default: github)
   --assets-dir <dir>      build/releases directory that holds the actual installers
   --output <file>         output file (default: build/<mode>-notes.md)
-  --allow-unreleased      allow generating a preview while the changelog says Unreleased
 EOF
 }
 
@@ -44,10 +42,6 @@ while [[ $# -gt 0 ]]; do
     --output)
       output="${2:-}"
       shift 2
-      ;;
-    --allow-unreleased)
-      allow_unreleased=true
-      shift
       ;;
     -h | --help)
       usage
@@ -85,11 +79,9 @@ slug="$(awk '/^name:/{print $2; exit}' cmd/ecopaste/nsgo.yaml | tr '[:upper:]' '
 [[ -n "$slug" ]] || fail "cannot resolve the application slug from cmd/ecopaste/nsgo.yaml"
 
 changelog_version="$version"
-if ! grep -qE "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.md &&
-  grep -qE "^##[[:space:]]+\\[?Unreleased\\]?" CHANGELOG.md; then
-  [[ "$allow_unreleased" == true ]] || fail \
-    "${version} is still under the Unreleased heading; rename it to the release version and date in both changelogs before publishing"
-  changelog_version="Unreleased"
+if ! grep -qE "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.md ||
+  ! grep -qE "^##[[:space:]]+\\[?${version}\\]?" CHANGELOG.zh-CN.md; then
+  fail "changelogs do not contain release ${version}; run task changelog-release -- ${version} before publishing"
 fi
 
 extract_section() {
@@ -133,8 +125,7 @@ extract_section CHANGELOG.zh-CN.md >"$zh_notes"
 en_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${changelog_version}\\]?" CHANGELOG.md || true)"
 zh_heading="$(grep -m1 -E "^##[[:space:]]+\\[?${changelog_version}\\]?" CHANGELOG.zh-CN.md || true)"
 if [[ "$en_heading" == *"[Unreleased]"* || "$zh_heading" == *"[Unreleased]"* ]]; then
-  [[ "$allow_unreleased" == true ]] || fail \
-    "${changelog_version} is still marked as unreleased; set the release date in both changelogs before publishing"
+  fail "${changelog_version} is still marked as unreleased; set the release date in both changelogs before publishing"
 fi
 
 go run ./scripts/changelog --version "$changelog_version" >/dev/null

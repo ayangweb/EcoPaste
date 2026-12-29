@@ -170,20 +170,33 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 
 ## Changelog
 
-`CHANGELOG.md` 是英文源文件，`CHANGELOG.zh-CN.md` 是简体中文镜像。两者必须逐版本、逐章节、逐条目对应。
+`CHANGELOG.md` 是英文发布历史，`CHANGELOG.zh-CN.md` 是简体中文镜像，两者必须逐版本、逐章节、逐条目对应。PR 不直接修改这两个文件；发布时由维护者把 `changelog.d/` 中的片段聚合进两份 Changelog。
 
 - Changelog 面向最终用户，只记录对用户有实际意义的重要功能、新增能力和重大改进；普通 Bug 修复、内部重构、UI 微调、代码优化和临时性问题不写入，仅崩溃、数据丢失、安全或兼容性等显著影响的修复合并为一条面向用户的说明。完整规范见 `AGENTS.md` §9。
-- 条目必须来自真实提交或 PR：英文用面向用户的简洁表述概括该变更（可改写提交标题），中文做对应翻译，两边最终使用相同的贡献者、PR 与 Commit 链接，格式为 `描述 - by @username in https://github.com/ayangweb/EcoPaste/pull/PR ([短哈希](https://github.com/ayangweb/EcoPaste/commit/<完整哈希>))`（GitHub 会自动识别 @用户名与裸 PR URL）。贡献者与 PR 必须根据 Git 和 GitHub 信息核实，可用 `scripts/changelog-attribution.sh <commit>` 输出署名片段。PR 未合并时，`[Unreleased]` 条目只写变更描述并整段省略署名；不得引用仅存在于 PR 分支的提交，因为 PR 分支上的提交不会进入 `master` 历史。PR 合并进 `master` 后、发布新版本前，必须从已进入 `master` 的 Commit 及其关联 PR 为所有条目补齐并核对署名；无法核对对应主分支 Commit 时保持留空，不要用分支提交填充，也不能让已发布版本缺少署名。填写署名时，无法确定对应信息就省略 PR 或贡献者片段而不是猜测，但必须保留在 `master` 中有效的 Commit 链接；同一功能或同一问题的多个提交合并为一条。
+- PR 包含用户可见变更时，在 `changelog.d/` 新增一个双语片段，例如 `changelog.d/1578-windows-panel-dpi.md`：
+
+  ```markdown
+  ---
+  type: fix
+  ---
+
+  EN: 面向用户的英文变更说明
+  ZH: 对应的中文说明
+  ```
+
+  `type` 只能是 `feature`、`fix`、`perf`、`revert` 或 `upgrade`；`upgrade` 对应 `⚠️ Upgrade Notice`，不生成署名。描述直接从用户可感知的结果写起，不要以列表符号、Conventional Commits 前缀、署名、PR 链接或 Commit 链接开头。多行描述会用单个空格拼接，`EN` 与 `ZH` 中的 Markdown 链接必须一致。完整格式见 [`changelog.d/README.md`](./changelog.d/README.md)。
+- 可选 front matter `commit: <40 位小写 SHA>` 用于指定署名与排序使用的主分支 Commit（例如迁移已有条目或 cherry-pick 场景）；未填写时使用片段首次进入当前分支历史的 Commit。
+- 同一未发布功能的后续调整直接修改已有片段，不新增第二条；若该片段尚未进入默认分支，先将其 cherry-pick 到当前分支再修改。
+- `[Unreleased]` 段落保持为空。PR 阶段只写描述，贡献者、PR 与 Commit 署名在发布折叠时从 GitHub 元数据自动生成，不在 PR 中手写；折叠命令会检查每个片段对应的 Commit 已存在于当前分支历史中。
+- 新增或修改片段后运行 `task changelog`。该检查同时校验两份 Changelog 与全部片段，并禁止在 PR 中直接修改 `CHANGELOG.md` 或 `CHANGELOG.zh-CN.md`；维护者确认的发布折叠或迁移 PR 可添加 `changelog-rollup` 标签放行直接修改检查。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
-- 打完标签前，待发布内容统一放在 `[Unreleased]` 标题下；发布时在两边同时改为 `## [<version>](<release-url>) (YYYY-MM-DD)`。
-- 改完任一文件后运行 `task changelog`。
 
 ## 发布流程（维护者）
 
 当前自动发布流水线构建并发布 macOS DMG、Windows x64/ARM64 安装包，以及 Linux x64/ARM64 安装包（`.deb`、Arch `.pkg.tar.gz`、带 `.zsync` 的 `.AppImage` 与 `install.sh`）。
 
 1. 在 `cmd/ecopaste/nsgo.yaml` 中同时递增 `version` 与 `build_number`。
-2. 更新两份 Changelog，从已合并进 `master` 的 Commit 与 PR 为 PR 阶段暂缺的署名补齐并核对每条变更的贡献者、PR 与 Commit 链接后，把 `Unreleased` 标题改为发布版本号与发布日期。
+2. 运行 `task changelog-release -- <version>` 聚合待发布片段（可加 `--date YYYY-MM-DD`，先用 `--dry-run` 预览）。审阅两份 Changelog 的 diff 与生成的署名后，提交本次发布日志聚合再打标签。
 3. 运行 `task verify`。
 4. 打 `v<version>` 标签并推送。`.github/workflows/release.yml` 会：
    - 校验标签与 `nsgo.yaml` 版本一致；
@@ -211,7 +224,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 - [ ] 相关检查已通过：`task verify`；涉及并发、监听或数据库时补跑 `task race`；涉及视图、窗口或打包时 `task check` 与 `task build-dev` 通过。
 - [ ] 新增功能和 Bug 修复已补充对应测试，或在 PR 中说明未补充的原因。
 - [ ] 受影响的文档已同步（`docs/`、平台规则、README、CONTRIBUTING 等）。
-- [ ] 用户可见改动已同步更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md` 并通过 `task changelog`；无需更新时已在 PR 中说明原因。
+- [ ] 用户可见改动已在 `changelog.d/` 新增双语片段并通过 `task changelog`（不要直接修改 `CHANGELOG.md` / `CHANGELOG.zh-CN.md`）；无需片段时已在 PR 中说明原因。
 - [ ] 涉及界面文案或设置项时，已同时更新 `zh-CN.json` 与 `en-US.json`，并端到端接通设置模型、默认值、校验、UI 控件、分类与测试（不适用可删除）。
 - [ ] diff 中没有剪贴板正文、密钥、构建产物、日志或本地数据。
 - [ ] 新依赖已完成许可证、受支持平台、CGO 与体积评估，并在 PR 中说明理由（无新依赖可删除）。
