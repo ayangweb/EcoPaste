@@ -6,6 +6,12 @@
 
 * Fix the Windows clipboard panel growing to fill the screen as a blank white overlay and becoming unusable after display or DPI changes
 
+* Fix a crafted `.ecopastebak` backup being able to make EcoPaste read, paste out or delete files outside its data folder through image entries on import
+
+* Stage dragged clipboard content in a per-user private temporary folder instead of a shared one, so other local users can no longer read it
+
+* Limit the decompressed size of imported plain ZIP backups so a tiny crafted backup file cannot fill the disk
+
 ## [2.4.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.1) (2026-12-28)
 
 ### ✨ Features
