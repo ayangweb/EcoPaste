@@ -8,47 +8,18 @@ import (
 )
 
 const (
-	englishChangelog = `# Changelog
+	releasedHeading   = "## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0) (2026-12-15)"
+	attributionSuffix = ` - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))`
 
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)
-
-### ✨ Features
-
-- Add cross-platform task runner - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))
-`
-
-	chineseChangelog = `# Changelog
-
-## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)
-
-### ✨ 新功能
-
-- 添加跨平台任务入口 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))
-`
+	englishChangelog = "# Changelog\n\n" + releasedHeading + "\n\n### ✨ Features\n\n- Add cross-platform task runner" + attributionSuffix + "\n"
+	chineseChangelog = "# Changelog\n\n" + releasedHeading + "\n\n### ✨ 新功能\n\n- 添加跨平台任务入口" + attributionSuffix + "\n"
 )
 
 func TestRepositoryChangelogsSynchronized(t *testing.T) {
 	root := filepath.Join("..", "..")
-	source, err := parseReleases(filepath.Join(root, "CHANGELOG.md"))
+	issues, err := collectChangelogIssues(root, "")
 	if err != nil {
-		t.Fatalf("parse English changelog: %v", err)
-	}
-	target, err := parseReleases(filepath.Join(root, "CHANGELOG.zh-CN.md"))
-	if err != nil {
-		t.Fatalf("parse Chinese changelog: %v", err)
-	}
-
-	issues := validateReleaseOrder(source, target)
-	for _, item := range source {
-		sourceRelease, err := findRelease(source, item.version)
-		if err != nil {
-			t.Fatalf("find English release %s: %v", item.version, err)
-		}
-		targetRelease, err := findRelease(target, item.version)
-		if err != nil {
-			t.Fatalf("find Chinese release %s: %v", item.version, err)
-		}
-		issues = append(issues, validateRelease(sourceRelease, targetRelease)...)
+		t.Fatalf("collect changelog issues: %v", err)
 	}
 	if len(issues) > 0 {
 		t.Fatalf("changelog issues:\n%s", strings.Join(issues, "\n"))
@@ -65,13 +36,12 @@ func TestValidateReleaseAcceptsSynchronizedPair(t *testing.T) {
 }
 
 func TestValidateReleasedHeadingRequiresStatus(t *testing.T) {
-	heading := "## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)"
-	released := "## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0)"
+	released := "## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0)"
 	dir := t.TempDir()
 	writeChangelogPair(t,
 		dir,
-		strings.Replace(englishChangelog, heading, released, 1),
-		strings.Replace(chineseChangelog, heading, released, 1),
+		strings.Replace(englishChangelog, releasedHeading, released, 1),
+		strings.Replace(chineseChangelog, releasedHeading, released, 1),
 	)
 
 	if issues := validateChangelogDir(t, dir); !strings.Contains(strings.Join(issues, "\n"), "release status is missing") {
@@ -80,13 +50,12 @@ func TestValidateReleasedHeadingRequiresStatus(t *testing.T) {
 }
 
 func TestValidateReleasedHeadingRequiresDateStatus(t *testing.T) {
-	heading := "## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)"
-	released := "## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (Unreleased)"
+	released := "## [1.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v1.0.0) (pending)"
 	dir := t.TempDir()
 	writeChangelogPair(t,
 		dir,
-		strings.Replace(englishChangelog, heading, released, 1),
-		strings.Replace(chineseChangelog, heading, released, 1),
+		strings.Replace(englishChangelog, releasedHeading, released, 1),
+		strings.Replace(chineseChangelog, releasedHeading, released, 1),
 	)
 
 	if issues := validateChangelogDir(t, dir); !strings.Contains(strings.Join(issues, "\n"), "release status must be YYYY-MM-DD") {
@@ -129,11 +98,11 @@ func TestValidateReleaseDetectsDifferences(t *testing.T) {
 			name: "status differs",
 			zh: strings.Replace(
 				chineseChangelog,
-				"compare/v1.0.0...HEAD)\n",
-				"compare/v1.0.0...HEAD) (未发布)\n",
+				"(2026-12-15)",
+				"(2026-12-16)",
 				1,
 			),
-			wants: "Unreleased heading must not include a status",
+			wants: "release status differs",
 		},
 	}
 
@@ -150,43 +119,13 @@ func TestValidateReleaseDetectsDifferences(t *testing.T) {
 	}
 }
 
-func TestValidateUnreleasedAllowsMissingAttribution(t *testing.T) {
-	suffix := ` - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))`
-	dir := t.TempDir()
-	writeChangelogPair(t,
-		dir,
-		strings.Replace(englishChangelog, suffix, "", 1),
-		strings.Replace(chineseChangelog, suffix, "", 1),
-	)
-
-	if issues := validateChangelogDir(t, dir); len(issues) > 0 {
-		t.Fatalf("unexpected issues:\n%s", strings.Join(issues, "\n"))
-	}
-}
-
-func TestValidateUnreleasedRejectsPartialAttribution(t *testing.T) {
-	suffix := ` - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))`
-	dir := t.TempDir()
-	writeChangelogPair(t,
-		dir,
-		strings.Replace(englishChangelog, suffix, " - by @ayangweb", 1),
-		strings.Replace(chineseChangelog, suffix, " - by @ayangweb", 1),
-	)
-
-	issues := validateChangelogDir(t, dir)
-	if !strings.Contains(strings.Join(issues, "\n"), "change entries must end with") {
-		t.Fatalf("expected attribution format issue, got:\n%s", strings.Join(issues, "\n"))
-	}
-}
-
 func TestValidateReleasedRejectsChangeEntryWithoutAttribution(t *testing.T) {
-	heading := "## [Unreleased](https://github.com/ayangweb/EcoPaste/compare/v1.0.0...HEAD)"
-	released := "## [2.0.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.0.0) (2026-12-15)"
-	suffix := ` - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1234 ([abc1234](https://github.com/ayangweb/EcoPaste/commit/abc1234567890abcdef1234567890abcdef12345))`
-	english := strings.Replace(strings.Replace(englishChangelog, suffix, "", 1), heading, released, 1)
-	chinese := strings.Replace(strings.Replace(chineseChangelog, suffix, "", 1), heading, released, 1)
 	dir := t.TempDir()
-	writeChangelogPair(t, dir, english, chinese)
+	writeChangelogPair(t,
+		dir,
+		strings.Replace(englishChangelog, attributionSuffix, "", 1),
+		strings.Replace(chineseChangelog, attributionSuffix, "", 1),
+	)
 
 	issues := validateChangelogDir(t, dir)
 	if !strings.Contains(strings.Join(issues, "\n"), "change entries must end with") {
@@ -284,35 +223,45 @@ func TestValidateReleaseOrder(t *testing.T) {
 	}
 }
 
-func TestParseVersionFlag(t *testing.T) {
+func TestParseCLIOptions(t *testing.T) {
 	tests := []struct {
+		name    string
 		args    []string
-		version string
+		want    cliOptions
 		wantErr bool
 	}{
-		{args: nil, version: ""},
-		{args: []string{"--version", "2.0.0"}, version: "2.0.0"},
-		{args: []string{"--version=2.0.0"}, version: "2.0.0"},
-		{args: []string{"-version=2.0.0"}, version: "2.0.0"},
-		{args: []string{"--version"}, wantErr: true},
-		{args: []string{"--version="}, wantErr: true},
-		{args: []string{"unexpected"}, wantErr: true},
+		{name: "default", args: nil, want: cliOptions{}},
+		{name: "version", args: []string{"--version", "2.0.0"}, want: cliOptions{version: "2.0.0"}},
+		{name: "version equals", args: []string{"--version=2.0.0"}, want: cliOptions{version: "2.0.0"}},
+		{name: "single dash version", args: []string{"-version=2.0.0"}, want: cliOptions{version: "2.0.0"}},
+		{name: "release", args: []string{"--release", "2.5.0"}, want: cliOptions{release: "2.5.0"}},
+		{name: "release with date and dry run", args: []string{"--release=2.5.0", "--date", "2026-12-29", "--dry-run"}, want: cliOptions{release: "2.5.0", date: "2026-12-29", dryRun: true}},
+		{name: "missing version", args: []string{"--version"}, wantErr: true},
+		{name: "empty version", args: []string{"--version="}, wantErr: true},
+		{name: "missing release", args: []string{"--release"}, wantErr: true},
+		{name: "empty release", args: []string{"--release="}, wantErr: true},
+		{name: "date without release", args: []string{"--date", "2026-12-29"}, wantErr: true},
+		{name: "dry run without release", args: []string{"--dry-run"}, wantErr: true},
+		{name: "version and release", args: []string{"--version", "2.0.0", "--release", "2.5.0"}, wantErr: true},
+		{name: "unexpected argument", args: []string{"unexpected"}, wantErr: true},
 	}
 
 	for _, test := range tests {
-		version, err := parseVersionFlag(test.args)
-		if test.wantErr {
-			if err == nil {
-				t.Fatalf("parseVersionFlag(%v) expected error", test.args)
+		t.Run(test.name, func(t *testing.T) {
+			got, err := parseCLIOptions(test.args)
+			if test.wantErr {
+				if err == nil {
+					t.Fatalf("parseCLIOptions(%v) expected error", test.args)
+				}
+				return
 			}
-			continue
-		}
-		if err != nil {
-			t.Fatalf("parseVersionFlag(%v): %v", test.args, err)
-		}
-		if version != test.version {
-			t.Fatalf("parseVersionFlag(%v) = %q, want %q", test.args, version, test.version)
-		}
+			if err != nil {
+				t.Fatalf("parseCLIOptions(%v): %v", test.args, err)
+			}
+			if got != test.want {
+				t.Fatalf("parseCLIOptions(%v) = %+v, want %+v", test.args, got, test.want)
+			}
+		})
 	}
 }
 

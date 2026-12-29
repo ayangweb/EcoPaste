@@ -91,7 +91,7 @@ Add tests for new features and bug fixes, or explain why none were added. Note w
 - [ ] 相关检查已通过：`task verify`；涉及并发、监听或数据库时补跑 `task race`；涉及视图、窗口或打包时 `task check` 与 `task build-dev` 通过 / Relevant checks pass
 - [ ] 新增功能和 Bug 修复已补充对应测试（或已说明原因） / Tests added for new features and bug fixes, or reason given
 - [ ] 受影响的文档已同步（`docs/`、平台规则、README、CONTRIBUTING 等） / Affected docs updated
-- [ ] 用户可见改动已同步更新 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md` 并通过 `task changelog`（无需更新时已说明原因） / User-visible changes update both Changelogs and pass `task changelog`, or say why no entry is needed
+- [ ] 用户可见改动已在 `changelog.d/` 新增双语片段并通过 `task changelog`（不要直接修改 Changelog；无需片段时已说明原因） / User-visible changes add a fragment under `changelog.d/` and pass `task changelog` (do not edit Changelogs directly), or say why none is needed
 - [ ] 涉及界面文案或设置项时，已补齐 `zh-CN.json` / `en-US.json` 及设置模型、校验、UI、分类与测试（不适用可删除） / UI strings and settings wired end to end if affected
 - [ ] 受影响路径已在目标平台真机手动验证，未验证的路径已说明 / Affected paths verified on real hardware; untested paths noted
 - [ ] diff 中没有剪贴板正文、密钥、构建产物、日志或本地数据 / No clipboard contents, secrets, build artifacts, logs or local data in the diff

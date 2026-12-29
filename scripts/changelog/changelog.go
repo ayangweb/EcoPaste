@@ -64,18 +64,45 @@ type linkPair struct {
 }
 
 func runChangelog(root, version string) error {
-	sourceReleases, err := parseReleases(filepath.Join(root, "CHANGELOG.md"))
+	issues, err := collectChangelogIssues(root, version)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return &exitError{code: 1}
+	}
+	if len(issues) > 0 {
+		for _, issue := range issues {
+			fmt.Fprintf(os.Stderr, "error: %s\n", issue)
+		}
+		return &exitError{code: 1}
+	}
+	if version == "" {
+		fmt.Println("CHANGELOG files and changelog.d fragments are valid.")
+		return nil
+	}
+	fmt.Printf("CHANGELOG files are synchronized for %s.\n", version)
+	return nil
+}
+
+func collectChangelogIssues(root, version string) ([]string, error) {
+	sourceReleases, err := parseReleases(filepath.Join(root, "CHANGELOG.md"))
+	if err != nil {
+		return nil, err
 	}
 	targetReleases, err := parseReleases(filepath.Join(root, "CHANGELOG.zh-CN.md"))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\n", err)
-		return &exitError{code: 1}
+		return nil, err
 	}
 
 	issues := validateReleaseOrder(sourceReleases, targetReleases)
+	issues = append(issues, validateChangelogReleases(sourceReleases, targetReleases, version)...)
+	if version == "" {
+		issues = append(issues, validateFragments(root)...)
+	}
+	return issues, nil
+}
+
+func validateChangelogReleases(sourceReleases, targetReleases []changelogRelease, version string) []string {
+	var issues []string
 	var versions []string
 	if version != "" {
 		versions = []string{version}
@@ -87,27 +114,19 @@ func runChangelog(root, version string) error {
 	for _, item := range versions {
 		source, err := findRelease(sourceReleases, item)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: %v\n", err)
-			return &exitError{code: 1}
+			issues = append(issues, err.Error())
+			continue
 		}
 		target, err := findRelease(targetReleases, item)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: %v\n", err)
-			return &exitError{code: 1}
+			issues = append(issues, err.Error())
+			continue
 		}
 		for _, issue := range validateRelease(source, target) {
 			issues = append(issues, item+": "+issue)
 		}
 	}
-
-	if len(issues) > 0 {
-		for _, issue := range issues {
-			fmt.Fprintf(os.Stderr, "error: %s\n", issue)
-		}
-		return &exitError{code: 1}
-	}
-	fmt.Printf("CHANGELOG files are synchronized for %s.\n", strings.Join(versions, ", "))
-	return nil
+	return issues
 }
 
 func parseReleases(path string) ([]changelogRelease, error) {
@@ -119,10 +138,13 @@ func parseReleases(path string) ([]changelogRelease, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read changelog %s: %w", path, err)
 	}
+	return parseChangelog(path, string(data))
+}
 
+func parseChangelog(path, text string) ([]changelogRelease, error) {
 	var releases []changelogRelease
 	var current *changelogRelease
-	for _, line := range splitLines(string(data)) {
+	for _, line := range splitLines(text) {
 		if match := releaseHeading.FindStringSubmatch(line); match != nil {
 			if current != nil {
 				releases = append(releases, *current)
@@ -270,12 +292,6 @@ func compareUnits(label string, source, target []string) []string {
 }
 
 func validateStatus(source, target changelogRelease) []string {
-	if source.version == "Unreleased" || target.version == "Unreleased" {
-		if source.status != "" || target.status != "" {
-			return []string{"Unreleased heading must not include a status"}
-		}
-		return nil
-	}
 	if source.status == "" || target.status == "" {
 		return []string{"release status is missing"}
 	}
@@ -328,9 +344,8 @@ func validateRelease(source, target changelogRelease) []string {
 		issues = append(issues, compareUnits(label, sourceSection.content, targetSection.content)...)
 		issues = append(issues, validateEntryPrefixes(label, sourceSection.content, targetSection.content)...)
 		if changeSections[sourceSection.title] {
-			requireAttribution := source.version != "Unreleased"
-			issues = append(issues, validateChangeEntries(label, sourceSection.content, requireAttribution)...)
-			issues = append(issues, validateChangeEntries(label+" (zh-CN)", targetSection.content, requireAttribution)...)
+			issues = append(issues, validateChangeEntries(label, sourceSection.content)...)
+			issues = append(issues, validateChangeEntries(label+" (zh-CN)", targetSection.content)...)
 		}
 	}
 	return issues
@@ -349,29 +364,23 @@ func validateEntryPrefixes(label string, contents ...[]string) []string {
 	return nil
 }
 
-func validateChangeEntries(label string, content []string, requireAttribution bool) []string {
+func validateChangeEntries(label string, content []string) []string {
 	var issues []string
 	for _, line := range content {
 		if !listItem.MatchString(line) {
 			continue
 		}
 		body := listItem.ReplaceAllString(line, "")
-		if issue := validateChangeEntry(body, requireAttribution); issue != "" {
+		if issue := validateChangeEntry(body); issue != "" {
 			issues = append(issues, fmt.Sprintf("%s: %s", label, issue))
 		}
 	}
 	return issues
 }
 
-func validateChangeEntry(body string, requireAttribution bool) string {
+func validateChangeEntry(body string) string {
 	match := entryAttribution.FindStringSubmatch(body)
 	if match == nil {
-		if !requireAttribution && !attributionAttempt.MatchString(body) {
-			if strings.TrimSpace(body) == "" {
-				return "change entry description is missing"
-			}
-			return ""
-		}
 		return "change entries must end with ` - by @username in https://github.com/<owner>/<repo>/pull/PR ([short](https://github.com/<owner>/<repo>/commit/<full>))`"
 	}
 	if strings.TrimSpace(match[1]) == "" {

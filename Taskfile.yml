@@ -79,9 +79,14 @@ tasks:
       - go test -race {{.PACKAGES | splitList "\n" | join " "}}
 
   changelog:
-    desc: 校验中英文 Changelog 结构、署名与链接一致
+    desc: 校验中英文 Changelog、changelog.d 片段与署名链接一致
     cmds:
       - go run ./scripts/changelog
+
+  changelog-release:
+    desc: 聚合 changelog.d 片段生成发布版本日志，用法：task changelog-release -- <version> [--date YYYY-MM-DD] [--dry-run]
+    cmds:
+      - go run ./scripts/changelog --release {{.CLI_ARGS}}
 
   changelog-attribution:
     desc: 输出提交对应的 Changelog 署名片段（需要已登录的 gh）
