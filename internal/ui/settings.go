@@ -263,13 +263,6 @@ func settingsFailureTitle(path string) i18n.Key {
 }
 
 func settingsTabBar(cx *core.Scope, selected *core.Signal[string]) core.Node {
-	dark := cx.Env().Dark()
-	muted := core.RGB(0x6E6E73)
-	divider := core.RGBA(0x000000, 0.08)
-	if dark {
-		muted = core.RGB(0x98989D)
-		divider = core.RGBA(0xFFFFFF, 0.10)
-	}
 	tabs := settingsTabs()
 	buttons := make([]core.Node, 0, len(tabs))
 	for _, tab := range tabs {
@@ -279,8 +272,9 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string]) core.Node {
 			return macos.SettingsTabTitle(tab.id)
 		}
 		buttons = append(buttons, core.View{
+			TestID: "settings-tab-" + tab.id,
 			StyleFunc: func() core.Style {
-				return settingsTabButtonStyle(selected.Get() == tab.id, dark)
+				return settingsTabButtonStyle(selected.Get() == tab.id, cx.Env().Dark())
 			},
 			Role:      core.RoleTab,
 			LabelFunc: title,
@@ -288,11 +282,11 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string]) core.Node {
 				selected.Set(tab.id)
 			},
 			Children: []core.Node{
-				settingsTabIcon(tab, selected, dark),
+				settingsTabIcon(tab, selected),
 				core.Text{
 					ContentFunc: title,
 					StyleFunc: func() core.Style {
-						return settingsTabTextStyle(selected.Get() == tab.id, muted, dark)
+						return settingsTabTextStyle(selected.Get() == tab.id, cx.Env().Dark())
 					},
 				},
 			},
@@ -307,7 +301,9 @@ func settingsTabBar(cx *core.Scope, selected *core.Signal[string]) core.Node {
 			AlignItems:     core.AlignCenter,
 			JustifyContent: core.JustifyCenter,
 			Borders:        core.Edges{Bottom: 1},
-			BorderColor:    divider,
+		},
+		StyleFunc: func() core.Style {
+			return core.Style{BorderColor: settingsTabDividerColor(cx.Env().Dark())}
 		},
 		Children: buttons,
 	}
@@ -326,56 +322,59 @@ func settingsTabButtonStyle(active, dark bool) core.Style {
 	}
 }
 
-func settingsTabTextStyle(active bool, muted core.Color, dark bool) core.Style {
+func settingsTabTextStyle(active, dark bool) core.Style {
 	return core.Style{
 		FontSize:   11,
 		FontWeight: core.FontWeightMedium,
-		Color:      settingsTabTextColor(active, muted, dark),
+		Color:      settingsTabTextColor(active, dark),
 	}
 }
 
-func settingsTabIcon(tab settingsTab, selected *core.Signal[string], dark bool) core.Node {
-	active := func() bool { return selected.Get() == tab.id }
-	return core.View{
-		Style: settingsTabIconBoxStyle(),
-		Children: []core.Node{
-			core.View{
-				StyleFunc: func() core.Style {
-					style := settingsTabIconLayerStyle()
-					if active() {
-						style.Opacity = core.Alpha(0)
-					} else {
-						style.Opacity = core.Alpha(1)
-					}
-					return style
+func settingsTabIcon(tab settingsTab, selected *core.Signal[string]) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		dark := cx.Env().Dark()
+		active := func() bool { return selected.Get() == tab.id }
+		return core.View{
+			Style: settingsTabIconBoxStyle(),
+			Children: []core.Node{
+				core.View{
+					StyleFunc: func() core.Style {
+						style := settingsTabIconLayerStyle()
+						if active() {
+							style.Opacity = core.Alpha(0)
+						} else {
+							style.Opacity = core.Alpha(1)
+						}
+						return style
+					},
+					Children: []core.Node{
+						kubai.Icon{
+							Symbol:  tab.icon(),
+							Size:    22,
+							Color:   settingsTabIconColor(false, dark),
+							Hovered: active,
+						},
+					},
 				},
-				Children: []core.Node{
-					kubai.Icon{
-						Symbol:  tab.icon(),
-						Size:    22,
-						Color:   settingsTabIconColor(false, dark),
-						Hovered: active,
+				core.Show{
+					When: active,
+					Then: func(*core.Scope) core.Node {
+						return core.View{
+							Style: settingsTabIconLayerStyle(),
+							Children: []core.Node{
+								kubai.Icon{
+									Symbol:  tab.icon(),
+									Size:    22,
+									Color:   settingsTabIconColor(true, dark),
+									Hovered: func() bool { return true },
+								},
+							},
+						}
 					},
 				},
 			},
-			core.Show{
-				When: active,
-				Then: func(*core.Scope) core.Node {
-					return core.View{
-						Style: settingsTabIconLayerStyle(),
-						Children: []core.Node{
-							kubai.Icon{
-								Symbol:  tab.icon(),
-								Size:    22,
-								Color:   settingsTabIconColor(true, dark),
-								Hovered: func() bool { return true },
-							},
-						},
-					}
-				},
-			},
-		},
-	}
+		}
+	})
 }
 
 func settingsTabIconBoxStyle() core.Style {
@@ -398,6 +397,13 @@ func settingsTabIconLayerStyle() core.Style {
 	}
 }
 
+func settingsTabDividerColor(dark bool) core.Color {
+	if dark {
+		return core.RGBA(0xFFFFFF, 0.10)
+	}
+	return core.RGBA(0x000000, 0.08)
+}
+
 func settingsTabBackground(active, dark bool) core.Color {
 	if active {
 		alpha := float32(0.13)
@@ -409,12 +415,16 @@ func settingsTabBackground(active, dark bool) core.Color {
 	return 0
 }
 
+func settingsTabAccentColor(dark bool) core.Color {
+	if dark {
+		return core.RGB(0x64A8FF)
+	}
+	return core.RGB(0x3478F6)
+}
+
 func settingsTabIconColor(active, dark bool) core.Color {
 	if active {
-		if dark {
-			return core.RGB(0x64A8FF)
-		}
-		return core.RGB(0x3478F6)
+		return settingsTabAccentColor(dark)
 	}
 	if dark {
 		return core.RGB(0x98989D)
@@ -422,12 +432,12 @@ func settingsTabIconColor(active, dark bool) core.Color {
 	return core.RGB(0x8E8E93)
 }
 
-func settingsTabTextColor(active bool, muted core.Color, dark bool) core.Color {
+func settingsTabTextColor(active, dark bool) core.Color {
 	if active {
-		if dark {
-			return core.RGB(0x64A8FF)
-		}
-		return core.RGB(0x3478F6)
+		return settingsTabAccentColor(dark)
 	}
-	return muted
+	if dark {
+		return core.RGB(0x98989D)
+	}
+	return core.RGB(0x6E6E73)
 }
