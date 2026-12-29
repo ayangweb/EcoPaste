@@ -22,6 +22,8 @@ env:
 jobs:
   macos:
     runs-on: macos-15
+    env:
+      MACOS_SIGN_IDENTITY: EcoPaste Code Signing
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -48,12 +50,38 @@ jobs:
       - name: Generate appcast notes
         run: scripts/release-notes.sh --tag "$TAG" --mode appcast
 
+      # macOS 用固定的自签名证书签名（scripts/macos-signing-cert.sh）：指定要求是“标识符 + 证书”，
+      # 跨版本不变，更新后辅助功能与完全磁盘访问授权仍有效（ad-hoc 签名的指定要求是 cdhash，每次更新都失效）。
+      - name: Import macOS signing certificate
+        env:
+          MACOS_SIGNING_CERTIFICATE: ${{ secrets.MACOS_SIGNING_CERTIFICATE }}
+          MACOS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${MACOS_SIGNING_CERTIFICATE}" || -z "${MACOS_SIGNING_CERTIFICATE_PASSWORD}" ]]; then
+            echo "::error::Secrets MACOS_SIGNING_CERTIFICATE(_PASSWORD) are missing; see scripts/macos-signing-cert.sh."
+            exit 1
+          fi
+          cert_dir="${RUNNER_TEMP}/macos-cert"
+          mkdir -p "${cert_dir}"
+          printf '%s' "${MACOS_SIGNING_CERTIFICATE}" | openssl base64 -d -A > "${cert_dir}/ecopaste-macos.p12"
+          printf '%s' "${MACOS_SIGNING_CERTIFICATE_PASSWORD}" > "${cert_dir}/password.txt"
+          keychain="${RUNNER_TEMP}/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 16)"
+          security create-keychain -p "${keychain_password}" "${keychain}"
+          security set-keychain-settings -lut 21600 "${keychain}"
+          security unlock-keychain -p "${keychain_password}" "${keychain}"
+          security import "${cert_dir}/ecopaste-macos.p12" -k "${keychain}" -P "$(cat "${cert_dir}/password.txt")" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${keychain_password}" "${keychain}" > /dev/null
+          security list-keychains -d user -s "${keychain}" $(security list-keychains -d user | tr -d '"')
+          rm -rf "${cert_dir}"
+
       - name: Build release
         env:
           NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
         run: |
           test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
-          nsgo build -target macos_arm64,macos_x64 -release-notes build/appcast-notes.md cmd/ecopaste
+          nsgo build -sign "$MACOS_SIGN_IDENTITY" -target macos_arm64,macos_x64 -release-notes build/appcast-notes.md cmd/ecopaste
 
       - name: Report package sizes
         run: python3 scripts/measure-package-size.py cmd/ecopaste/build --output build/package-size.json
@@ -68,6 +96,32 @@ jobs:
             test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleAllowMixedLocalizations' "$app/Contents/Info.plist")" = true
             test "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist")" = "$key" || {
               echo "SUPublicEDKey for macos_${arch} does not match updates.key"
+              exit 1
+            }
+          done
+
+      - name: Verify macOS code signature
+        run: |
+          set -euo pipefail
+          requirement=""
+          for arch in arm64 x64; do
+            app="$(find cmd/ecopaste/build -maxdepth 2 -type d -path "*macos_${arch}/EcoPaste.app" -print -quit)"
+            test -n "$app" || { echo "EcoPaste.app was not built for macos_${arch}"; exit 1; }
+            codesign --verify --deep --strict --verbose=2 "$app"
+            current="$(codesign -d -r- "$app" 2>&1 | grep '^designated => ')"
+            echo "macos_${arch}: ${current}"
+            if [[ "${current}" != *'identifier "com.ayangweb.eco-paste" and certificate '* ]]; then
+              echo "::error::macos_${arch} designated requirement is not identifier + certificate; macOS permissions would not survive updates."
+              exit 1
+            fi
+            if [[ -z "${requirement}" ]]; then
+              requirement="${current}"
+            elif [[ "${current}" != "${requirement}" ]]; then
+              echo "::error::macos_${arch} designated requirement differs between architectures: ${current}"
+              exit 1
+            fi
+            codesign -dv --verbose=2 "$app" 2>&1 | grep -qx 'Authority=EcoPaste Code Signing' || {
+              echo "::error::macos_${arch} is not signed with the EcoPaste Code Signing certificate."
               exit 1
             }
           done

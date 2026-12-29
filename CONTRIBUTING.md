@@ -200,12 +200,13 @@ The automated release workflow builds and publishes macOS DMGs, Windows x64 and 
 3. Run `task verify`.
 4. Tag `v<version>` and push the tag. `.github/workflows/release.yml` then:
    - verifies the tag matches `nsgo.yaml`,
+   - imports the macOS signing certificate (`MACOS_SIGNING_CERTIFICATE` and `MACOS_SIGNING_CERTIFICATE_PASSWORD`, generated once with `scripts/macos-signing-cert.sh`) into a temporary keychain, builds both macOS architectures with the fixed `EcoPaste Code Signing` identity, and verifies their designated requirement stays identifier + certificate,
    - builds Apple Silicon and Intel DMGs, Windows x64 and ARM64 setup installers, and Linux x64 and ARM64 DEB, Arch and AppImage packages plus `install.sh`,
    - merges and signs the macOS, Windows and Linux update manifests with `NSGO_UPDATES_KEY`, generates release notes from both Changelogs, runs the update preflight,
    - publishes the GitHub Release with a bilingual download table for the platforms and architectures actually built (`Windows 10+` label, `Linux`, `Ubuntu 24.04+` and `GTK 4.14+` on separate lines, Homebrew badge on the macOS row, Scoop badge on the Windows row).
 5. Run `scripts/release-notes.sh` locally only for preview; do not hand-write release notes or keep `docs/releases/*.md`.
 
-`NSGO_UPDATES_KEY` exists only as a GitHub Actions secret. Never print it, commit it or paste it into an issue.
+`NSGO_UPDATES_KEY`, `MACOS_SIGNING_CERTIFICATE` and `MACOS_SIGNING_CERTIFICATE_PASSWORD` exist only as GitHub Actions secrets. Never print them, commit them or paste them into an issue. Replacing the macOS signing certificate makes every user's Accessibility and Full Disk Access grants invalid once, so keep it stable.
 
 ## Pull requests
 

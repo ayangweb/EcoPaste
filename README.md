@@ -54,7 +54,7 @@ EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel), Windows 1
 
 Accessibility permission is required to paste into other apps. Full Disk Access is only needed to preview image files stored on disk.
 
-Release builds are ad-hoc signed and not notarized. If macOS blocks the first launch, allow it in **System Settings → Privacy & Security → Open Anyway**.
+Release builds are signed with a fixed self-signed certificate (no Apple Developer account) and are not notarized. If macOS blocks the first launch, allow it in **System Settings → Privacy & Security → Open Anyway**. Because every release uses the same signing identity, Accessibility and Full Disk Access permissions are kept across updates; grant them once more after the first update from an earlier ad-hoc signed build.
 
 **Windows**
 
