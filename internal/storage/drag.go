@@ -18,13 +18,16 @@ import (
 //
 // The files are throwaway artifacts, so they live in the system temporary
 // directory rather than the data root: backups and restores never see them.
+// The staging directory is per-user and private so other local accounts can
+// neither read the staged clipboard content nor tamper with it before the
+// drop target copies it.
 type DragStore struct {
 	root string
 }
 
 // DragRoot is the staging directory drag files are written to.
 func DragRoot() string {
-	return filepath.Join(os.TempDir(), "EcoPaste", "drag")
+	return filepath.Join(os.TempDir(), fmt.Sprintf("EcoPaste-%d", os.Getuid()), "drag")
 }
 
 // NewDragStore returns the drag staging store under root.
@@ -41,14 +44,16 @@ func (s *DragStore) Write(name string, data []byte) (string, error) {
 	if len(data) == 0 {
 		return "", fmt.Errorf("empty drag file data")
 	}
-	if err := os.MkdirAll(s.root, 0o755); err != nil {
+	if err := os.MkdirAll(s.root, 0o700); err != nil {
 		return "", fmt.Errorf("create drag directory: %w", err)
 	}
+	// MkdirAll keeps an existing directory's mode, so tighten it explicitly.
+	_ = os.Chmod(s.root, 0o700)
 	path, err := s.availablePath(name)
 	if err != nil {
 		return "", err
 	}
-	if err := atomicfile.WriteFile(path, data, 0o644); err != nil {
+	if err := atomicfile.WriteFile(path, data, 0o600); err != nil {
 		return "", fmt.Errorf("write drag file: %w", err)
 	}
 	return path, nil
