@@ -80,24 +80,54 @@ func (s *ImageStore) StorePNG(pngBytes []byte) (StoredImage, error) {
 	}, nil
 }
 
+// validImageName accepts only the names produced by StorePNG — a hex BLAKE3
+// digest plus ".png" — so imported or imported-style data cannot name a file
+// outside the store.
+func validImageName(fileName string) bool {
+	if len(fileName) != 68 || fileName[64:] != ".png" {
+		return false
+	}
+	for _, c := range fileName[:64] {
+		isHex := (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+		if !isHex {
+			return false
+		}
+	}
+	return true
+}
+
 // Read returns the original PNG bytes of a stored image.
 func (s *ImageStore) Read(fileName string) ([]byte, error) {
+	if !validImageName(fileName) {
+		return nil, fmt.Errorf("invalid image name %q", fileName)
+	}
 	return os.ReadFile(s.OriginPath(fileName))
 }
 
-// OriginPath returns the absolute path of a stored image.
+// OriginPath returns the absolute path of a stored image, or "" for an
+// invalid file name.
 func (s *ImageStore) OriginPath(fileName string) string {
+	if !validImageName(fileName) {
+		return ""
+	}
 	return filepath.Join(s.rootDir(), "origin", shardName(fileName), fileName)
 }
 
-// ThumbPath returns the absolute path of a stored image's list thumbnail.
+// ThumbPath returns the absolute path of a stored image's list thumbnail,
+// or "" for an invalid file name.
 func (s *ImageStore) ThumbPath(fileName string) string {
+	if !validImageName(fileName) {
+		return ""
+	}
 	return filepath.Join(s.rootDir(), "thumbnails", shardName(fileName), fileName)
 }
 
 // Remove deletes an image's original and thumbnail, ignoring missing
-// files.
+// files and invalid names.
 func (s *ImageStore) Remove(fileName string) error {
+	if !validImageName(fileName) {
+		return nil
+	}
 	root := s.rootDir()
 	shard := shardName(fileName)
 	for _, dir := range []string{"origin", "thumbnails"} {
@@ -111,6 +141,9 @@ func (s *ImageStore) Remove(fileName string) error {
 // FileSize returns the combined size of an image's original and thumbnail
 // files. Missing files count as zero.
 func (s *ImageStore) FileSize(fileName string) (int64, error) {
+	if !validImageName(fileName) {
+		return 0, fmt.Errorf("invalid image name %q", fileName)
+	}
 	root := s.rootDir()
 	shard := shardName(fileName)
 	var total int64
