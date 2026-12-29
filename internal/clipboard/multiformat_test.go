@@ -230,7 +230,7 @@ func TestCaptureKeepAllFormatsBlocksSecretSnapshot(t *testing.T) {
 	if err != nil || page.Total != 0 {
 		t.Fatalf("secret snapshot stored %d rows, err=%v", page.Total, err)
 	}
-	originDir := filepath.Dir(filepath.Dir(images.OriginPath("probe.png")))
+	originDir := filepath.Dir(filepath.Dir(images.OriginPath(strings.Repeat("ab", 32) + ".png")))
 	if entries, err := os.ReadDir(originDir); err == nil && len(entries) != 0 {
 		t.Fatalf("secret snapshot still stored %d images", len(entries))
 	}

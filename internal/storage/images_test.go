@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -245,5 +246,40 @@ func TestImageStoreUsageCountsOriginalsAndThumbnails(t *testing.T) {
 	usage, err = store.Usage(context.Background())
 	if err != nil || usage != 0 {
 		t.Errorf("usage after remove = %d, %v; want 0", usage, err)
+	}
+}
+
+func TestImageStoreRejectsImportedPathNames(t *testing.T) {
+	store := NewImageStore(t.TempDir())
+	outside := filepath.Join(store.root, "..", "victim.txt")
+	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{
+		"../../../../../../" + filepath.Base(outside),
+		"..",
+		"../evil.png",
+		"",
+		"notaimage.png",
+		strings.Repeat("g", 64) + ".png",
+	} {
+		if got := store.OriginPath(name); got != "" {
+			t.Errorf("OriginPath(%q) = %q, want \"\"", name, got)
+		}
+		if got := store.ThumbPath(name); got != "" {
+			t.Errorf("ThumbPath(%q) = %q, want \"\"", name, got)
+		}
+		if _, err := store.Read(name); err == nil {
+			t.Errorf("Read(%q) succeeded, want error", name)
+		}
+		if _, err := store.FileSize(name); err == nil {
+			t.Errorf("FileSize(%q) succeeded, want error", name)
+		}
+		if err := store.Remove(name); err != nil {
+			t.Errorf("Remove(%q) = %v, want nil", name, err)
+		}
+	}
+	if data, err := os.ReadFile(outside); err != nil || string(data) != "secret" {
+		t.Fatalf("outside file damaged: %q %v", data, err)
 	}
 }

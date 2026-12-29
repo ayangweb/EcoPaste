@@ -3,6 +3,8 @@ package storage
 import (
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -96,5 +98,27 @@ func TestDragStoreRemoveStaleIgnoresMissingDirectory(t *testing.T) {
 	}
 	if removed != 0 {
 		t.Errorf("removed %d files from a missing directory", removed)
+	}
+}
+
+func TestDragStoreKeepsStagedFilesPrivate(t *testing.T) {
+	root := t.TempDir()
+	store := NewDragStore(root)
+	path, err := store.Write("secret.png", []byte("png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := os.Stat(root); err != nil || dir.Mode().Perm() != 0o700 {
+		t.Errorf("staging directory mode = %v, want 0700", dir.Mode().Perm())
+	}
+	if file, err := os.Stat(path); err != nil || file.Mode().Perm() != 0o600 {
+		t.Errorf("staged file mode = %v, want 0600", file.Mode().Perm())
+	}
+}
+
+func TestDragRootIsPerUser(t *testing.T) {
+	root := DragRoot()
+	if !strings.Contains(root, strconv.Itoa(os.Getuid())) {
+		t.Errorf("drag root %q is not per-user (missing uid %d); local users would share staged clipboard content", root, os.Getuid())
 	}
 }

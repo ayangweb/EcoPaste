@@ -131,6 +131,7 @@
       "pendingMissingSettings": "待导入的备份缺少设置文件",
       "readContents": "无法读取备份内容：%w",
       "readEntry": "无法读取备份中的文件 %s：%w",
+      "entryTooLarge": "备份条目 %s 解压后超出大小限制",
       "readFile": "无法读取备份文件：%w",
       "readManifest": "无法读取备份清单：%w",
       "readPayload": "无法读取待加密的备份数据：%w",

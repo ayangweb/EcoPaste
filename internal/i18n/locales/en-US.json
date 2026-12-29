@@ -131,6 +131,7 @@
       "pendingMissingSettings": "The staged backup is missing its settings file",
       "readContents": "Couldn’t read the backup contents: %w",
       "readEntry": "Couldn’t read the file %s in the backup: %w",
+      "entryTooLarge": "Backup entry %s exceeds the import size limit",
       "readFile": "Couldn’t read the backup file: %w",
       "readManifest": "Couldn’t read the backup manifest file: %w",
       "readPayload": "Couldn’t read the backup data for encryption: %w",
