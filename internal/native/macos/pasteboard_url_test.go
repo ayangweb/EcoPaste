@@ -131,6 +131,34 @@ func TestReadPasteboardCapturesURLOnlyRepresentations(t *testing.T) {
 			want: Reading{},
 		},
 		{
+			name: "whitespace public.url falls back to Apple URL pasteboard type",
+			write: func(board objc.ID) {
+				types := objc.ID(class("NSMutableArray")).Send(sel("array"))
+				types.Send(sel("addObject:"), nsString(TypeURL))
+				types.Send(sel("addObject:"), nsString(typeAppleURL))
+				board.Send(sel("declareTypes:owner:"), types, objc.ID(0))
+				board.Send(sel("setString:forType:"), nsString("   \t\n  "), nsString(TypeURL))
+				pair := objc.ID(class("NSMutableArray")).Send(sel("array"))
+				pair.Send(sel("addObject:"), nsString(firstURL))
+				pair.Send(sel("addObject:"), nsString(""))
+				board.Send(sel("setPropertyList:forType:"), pair, nsString(typeAppleURL))
+			},
+			want: Reading{Text: firstURL},
+		},
+		{
+			name: "Apple URL pasteboard type without scheme ignored",
+			write: func(board objc.ID) {
+				types := objc.ID(class("NSMutableArray")).Send(sel("array"))
+				types.Send(sel("addObject:"), nsString(typeAppleURL))
+				board.Send(sel("declareTypes:owner:"), types, objc.ID(0))
+				pair := objc.ID(class("NSMutableArray")).Send(sel("array"))
+				pair.Send(sel("addObject:"), nsString("relative/path"))
+				pair.Send(sel("addObject:"), nsString(""))
+				board.Send(sel("setPropertyList:forType:"), pair, nsString(typeAppleURL))
+			},
+			want: Reading{},
+		},
+		{
 			name: "Apple URL pasteboard type file URL ignored without file representation",
 			write: func(board objc.ID) {
 				types := objc.ID(class("NSMutableArray")).Send(sel("array"))

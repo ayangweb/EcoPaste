@@ -241,40 +241,28 @@ func boardFiles(p objc.ID) []string {
 // boardURLText extracts link text when an application writes URL pasteboard
 // representations without a plain-text fallback.
 func boardURLText(p objc.ID) string {
-	urls, sawURLType := boardItemURLs(p)
-	if len(urls) > 0 {
+	if urls := boardItemURLs(p); len(urls) > 0 {
 		return strings.Join(urls, "\n")
 	}
-	if urls = boardWebURLs(p); len(urls) > 0 {
+	if urls := boardWebURLs(p); len(urls) > 0 {
 		return strings.Join(urls, "\n")
-	}
-	if sawURLType {
-		// AppKit mirrors public.url into the Apple URL pasteboard type; skip
-		// it when public.url was already present but empty or whitespace.
-		return ""
 	}
 	return boardAppleURL(p)
 }
 
-func boardItemURLs(p objc.ID) ([]string, bool) {
+func boardItemURLs(p objc.ID) []string {
 	items := p.Send(sel("pasteboardItems"))
 	if items == 0 {
-		return nil, false
+		return nil
 	}
 	urlType := nsString(TypeURL)
 	count := send[uint](items, sel("count"))
 	var urls []string
-	sawURLType := false
 	for i := uint(0); i < count; i++ {
 		item := items.Send(sel("objectAtIndex:"), i)
 		if item == 0 {
 			continue
 		}
-		types := item.Send(sel("types"))
-		if types == 0 || !send[bool](types, sel("containsObject:"), urlType) {
-			continue
-		}
-		sawURLType = true
 		value := item.Send(sel("stringForType:"), urlType)
 		if value == 0 {
 			continue
@@ -283,7 +271,7 @@ func boardItemURLs(p objc.ID) ([]string, bool) {
 			urls = append(urls, trimmed)
 		}
 	}
-	return urls, sawURLType
+	return urls
 }
 
 func boardWebURLs(p objc.ID) []string {
