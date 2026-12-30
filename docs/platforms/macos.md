@@ -131,7 +131,7 @@
 
 - 剪贴板同步读写：`NSPasteboard` 多表示读取、文件 URL、写回后立即读取 `changeCount` 再发送 Cmd+V；NSGo 异步剪贴板 API 不替代该时序。保留多种格式开关开启时，同一快照读取到的多表示交给共享 `clipboard.Service` 分别写入独立历史记录；默认关闭时仍按固定优先级只保留最具体的一种。
 - 权限与粘贴：AX 同步探针、完全磁盘访问判定、`tccutil` 重置和 CGEvent 按键注入；即时权限复核与输入注入之间不插入异步查询。
-- 面板与窗口：非激活 `NSPanel`、失焦策略、固定窗口、`NSScreen` 枚举与窗口 frame 读写；打开位置、拖拽落点等纯策略复用 `internal/presentation`。
+- 面板与窗口：非激活 `NSPanel`、失焦策略（窗口失去焦点与可见期间的全局外部鼠标按下监听，不依赖辅助功能权限）、固定窗口、`NSScreen` 枚举与窗口 frame 读写；打开位置、拖拽落点等纯策略复用 `internal/presentation`。
 - 通知渲染：`NoticeAction` 回调在主线程执行，`NoticeHandle` 持有 host/epoch 生命周期，继续留在 `internal/native/macos`。
 - 原生对话框与文件面板：`NSAlert` accessory、`NSSecureTextField`、复用 `NSOpenPanel`/`NSSavePanel` 实例并以 sheet 附着到触发窗口（无可用窗口时回退 app-modal），工作线程通过主线程桥接等待结果，主线程调用使用异步 completion。
 - 应用发现与图标：`NSWorkspace`/`NSRunningApplication` 枚举、bundle 解析和图标栅格化；公共数据契约是 `sourceapp.AppInfo`。
