@@ -163,20 +163,50 @@ func TestLoadFragmentsSkipsReadmeAndSorts(t *testing.T) {
 	}
 }
 
-func TestLoadFragmentsRejectsInvalidFileName(t *testing.T) {
+func TestLoadFragmentsAcceptsTopicAndNumberedFileNames(t *testing.T) {
 	dir := t.TempDir()
 	fragmentDir := filepath.Join(dir, fragmentDirectory)
 	if err := os.MkdirAll(fragmentDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(fragmentDir, "Bad_Name.md"), "---\ntype: feature\n---\n\nEN: Add A\nZH: 新增 A\n")
+	writeFile(t, filepath.Join(fragmentDir, "windows-panel-dpi.md"), "---\ntype: fix\n---\n\nEN: Fix DPI\nZH: 修复 DPI\n")
+	writeFile(t, filepath.Join(fragmentDir, "1594-macos-url-pasteboard-capture.md"), "---\ntype: fix\n---\n\nEN: Capture URLs\nZH: 捕获链接\n")
 
-	_, issues, err := loadFragments(dir)
+	fragments, issues, err := loadFragments(dir)
 	if err != nil {
 		t.Fatalf("load fragments: %v", err)
 	}
-	if !strings.Contains(strings.Join(issues, "\n"), "filename must be lowercase kebab-case") {
-		t.Fatalf("expected filename issue, got:\n%s", strings.Join(issues, "\n"))
+	if len(issues) > 0 {
+		t.Fatalf("unexpected issues:\n%s", strings.Join(issues, "\n"))
+	}
+	if len(fragments) != 2 {
+		t.Fatalf("expected 2 fragments, got %d", len(fragments))
+	}
+}
+
+func TestLoadFragmentsRejectsInvalidFileName(t *testing.T) {
+	names := []string{
+		"Bad_Name.md",
+		"windows--panel.md",
+		"windows-panel-.md",
+	}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			fragmentDir := filepath.Join(dir, fragmentDirectory)
+			if err := os.MkdirAll(fragmentDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(fragmentDir, name), "---\ntype: feature\n---\n\nEN: Add A\nZH: 新增 A\n")
+
+			_, issues, err := loadFragments(dir)
+			if err != nil {
+				t.Fatalf("load fragments: %v", err)
+			}
+			if !strings.Contains(strings.Join(issues, "\n"), "filename must be lowercase kebab-case") {
+				t.Fatalf("expected filename issue, got:\n%s", strings.Join(issues, "\n"))
+			}
+		})
 	}
 }
 
