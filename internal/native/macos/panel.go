@@ -167,6 +167,9 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.search.Send(sel("setBezeled:"), false)
 	p.search.Send(sel("setBordered:"), false)
 	p.search.Send(sel("setDrawsBackground:"), false)
+	// The borderless search field keeps first responder while the panel is
+	// open, so the default focus ring would box the header text in blue.
+	p.search.Send(sel("setFocusRingType:"), int64(1))
 	p.search.Send(sel("setLineBreakMode:"), int64(4))
 	p.search.Send(sel("setUsesSingleLineMode:"), true)
 	p.search.Send(sel("setTarget:"), searchTarget)
