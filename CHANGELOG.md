@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.4.2](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.2) (2026-12-31)
+
+### ✨ Features
+
+* Keep macOS Accessibility and Full Disk Access permissions across updates by signing every release with the same fixed self-signed certificate instead of an ad-hoc signature - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1587 ([9d44a06](https://github.com/ayangweb/EcoPaste/commit/9d44a06358354a57221689491bec44044163dbfd))
+
+### 🐛 Bug Fixes
+
+* Fix the Windows clipboard panel growing to fill the screen as a blank white overlay and becoming unusable after display or DPI changes - by @CommonerOfWestWall in https://github.com/ayangweb/EcoPaste/pull/1578 ([bfb116e](https://github.com/ayangweb/EcoPaste/commit/bfb116e6f8778eb4b1067de7ca3aa9917cb297ae))
+
+* Fix the macOS settings window tab bar not updating its colors when switching between light and dark appearance - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1585 ([2d9cc7b](https://github.com/ayangweb/EcoPaste/commit/2d9cc7b3b09c68e47687094564a229d1802c1a1e))
+
+* Remove the blue focus border from the macOS clipboard panel search field - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1591 ([93ea338](https://github.com/ayangweb/EcoPaste/commit/93ea338b56d45a4419edbbe94bcafac01e3cf70b))
+
+* Preserve rollback data when backup overwrite restoration fails and skip ZIP directory entries during backup import - by @lose-sea in https://github.com/ayangweb/EcoPaste/pull/1596 ([613d448](https://github.com/ayangweb/EcoPaste/commit/613d448fb0e38ec92c1e7aff7d6109d43cc358eb))
+
+### ⚠️ Upgrade Notice
+
+* On macOS, upgrading from an ad-hoc signed release (2.4.1 or earlier) to the first certificate-signed release requires granting Accessibility and Full Disk Access once more; later updates keep these permissions
+
+* Fix macOS update checks failing and showing an error; macOS 2.1.0–2.4.1 cannot receive this release automatically, so download and install it manually once, after which update checks work normally
+
 ## [2.4.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.1) (2026-12-28)
 
 ### ✨ Features
