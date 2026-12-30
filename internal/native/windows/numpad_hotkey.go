@@ -62,7 +62,7 @@ var numpadVirtualKeys = map[string]uint32{
 }
 
 // NumpadHotKey owns one global shortcut registered through Win32 RegisterHotKey
-// on a dedicated message-loop thread. NSGo v0.7.0 maps keypad digits to main-row
+// on a dedicated message-loop thread. NSGo v0.8.0 maps keypad digits to main-row
 // digits and has no keypad virtual keys, so the platform layer registers keypad
 // combinations directly while ordinary shortcuts continue through NSGo.
 type NumpadHotKey struct {

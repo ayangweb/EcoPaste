@@ -156,7 +156,7 @@ func shortcutRecorder(cx *core.Scope, state *settingsState, item presentation.Se
 			Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Symmetric(0, 8),
 		},
 		Children: []core.Node{
-			ui.Textf(
+			uiTextf(
 				func() string { return shortcutRecorderLabel(cx, state, item) },
 				13, ui.Regular,
 				func() core.Color {

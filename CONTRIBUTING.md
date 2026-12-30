@@ -14,7 +14,7 @@ Thanks for taking the time to improve EcoPaste. It is a native clipboard manager
 
 - macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), Windows 10/11 (x64 or ARM64), or a Linux (x64 or ARM64) desktop with GTK 4.14 or later (Ubuntu 24.04 LTS+, Debian 13+, or Arch Linux) and the X11 libraries `libx11`, `libxfixes` and `libxtst`; sound effects additionally need GStreamer (`gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good` on Debian/Ubuntu, `gst-plugins-base` and `gst-plugins-good` on Arch). Ubuntu 24.04 CI installs `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` and runs a headless GTK/X11 clipboard smoke test; full desktop acceptance is performed on Ubuntu 26.04 LTS (x64).
 - Go matching `go.mod` — currently **1.27.5 or newer**.
-- NSGo CLI pinned to the same version as `go.mod` — currently **v0.7.0**.
+- NSGo CLI pinned to the same version as `go.mod` — currently **v0.8.0**.
 - Task (go-task) — currently **v3.55.0**.
 - No CGO: every command runs with `CGO_ENABLED=0`.
 
@@ -24,7 +24,7 @@ Thanks for taking the time to improve EcoPaste. It is a native clipboard manager
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
 task help        # list every task

@@ -24,7 +24,7 @@
 | 展示契约 | `internal/presentation` | `HistoryItem`/`HistoryRow`/`HistoryQuery`/`PreviewContent`/`SettingsValues`/`SettingsChange`/面板几何/选择分页规则 | **纯 Go，直接复用** |
 | 业务模块 | `internal/clipboard`、`internal/database`、`internal/settings`、`internal/storage`、`internal/backup`、`internal/sourceapp`、`internal/shortcut`、`internal/i18n`、`internal/logging` 等 | 采集/表示/去重/敏感检测、SQLite schema 与仓储、设置 patch/merge、资源路径、`.ecopastebak`、来源应用策略、文案与日志 | 基本可复用；`renameio/v2` 与 `storage.Mode` 是已知平台边界 |
 | macOS 原生叶子层 | `internal/native/macos` | NSPasteboard、AX/FDA/TCC、CGEvent 粘贴、NSPanel/设置控件、通知、文件面板、应用枚举与图标、备份导入导出对话框 | 全部 darwin-only，不移植到其他平台；新平台按相同职责重写 |
-| 更新 | `internal/update` | NSGo v0.7.0 内置签名更新器（三端共用发布清单与 appcast；原 macOS Sparkle 集成已取代） | 平台无关；更新检查入口由各平台薄封装调用 NSGo 更新器 |
+| 更新 | `internal/update` | NSGo v0.8.0 内置签名更新器（三端共用发布清单与 appcast；原 macOS Sparkle 集成已取代） | 平台无关；更新检查入口由各平台薄封装调用 NSGo 更新器 |
 | 粘贴注入 | `internal/keystroke` | darwin-only `SendPaste` | 各平台分别实现：macOS CGEvent、Windows SendInput、Linux X11 XTEST（Wayland 降级为复制，见 `linux.md`） |
 
 ### 2.2 macOS 平台耦合点（适配前）
@@ -104,7 +104,7 @@ internal/native/linux/   # Linux 原生叶子层（X11 剪贴板/富文本/XTEST
 
 ## 5. 构建与检查基线
 
-- 工具链：Go 1.27.5、NSGo CLI v0.7.0（与 `go.mod` 一致）、Task（go-task）v3.55.0；`CGO_ENABLED=0`。
+- 工具链：Go 1.27.5、NSGo CLI v0.8.0（与 `go.mod` 一致）、Task（go-task）v3.55.0；`CGO_ENABLED=0`。
 - 任务入口：仓库根目录的 `Taskfile.yml` 提供跨平台任务，Windows/macOS/Linux 统一用 `task <name>`，不依赖 make。`task vet`/`task test`/`task race` 通过 `scripts/pkglist` 只针对当前平台可构建的包执行（仅跳过 `build constraints exclude all Go files` 类错误，真实依赖/编译错误仍会失败）；`task check`、`task build-dev` 与 `task build` 按宿主平台选择 NSGo target。
 - Windows 本机构建：`task verify`、`task check`（`nsgo check -target windows_arm64,windows_x64,linux_x64 cmd/ecopaste`）、`task build-dev`（`-target windows_arm64,windows_x64 -installers=false`）；只编译入口用 `go build ./cmd/ecopaste`。
 - 每次推送前至少运行：`task verify`（changelog + fmt + vet + test）；涉及并发追加 `task race`；涉及 NSGo 入口运行 `task check` 与 `task build-dev`。

@@ -30,8 +30,8 @@ release:
   github: ayangweb/EcoPaste
 
 updates:
-  # Ed25519 key from the Sparkle-based v2.0.0 release; v0.7.0 verifies both
-  # nsgo-update.yaml and the legacy appcasts with it. Do not rotate while
+  # Ed25519 key from the Sparkle-based v2.0.0 release; NSGo v0.7.0 and later
+  # verify both nsgo-update.yaml and the legacy appcasts with it. Do not rotate while
   # v2.0.0 macOS clients still update through appcast-macos_*.xml.
   key: "ubRh/ZdLbV8yDhAmBvjrH82ZJRpliuUs3zDQ2TPzQz0="
   automatic: true
