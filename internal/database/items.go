@@ -218,15 +218,7 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 		limit = 50
 	}
 
-	order := "clipboard_items.is_pinned DESC, "
-	switch q.Sort {
-	case SortCreatedAt:
-		order += "clipboard_items.created_at DESC"
-	case SortUseCount:
-		order += "clipboard_items.use_count DESC, clipboard_items.created_at DESC"
-	default:
-		order += "clipboard_items.updated_at DESC, clipboard_items.created_at DESC"
-	}
+	order := historyOrder(q.Sort)
 	query := "SELECT " + listColumns + ", clipboard_apps.name, clipboard_apps.icon_file FROM clipboard_items" +
 		" LEFT JOIN clipboard_apps ON clipboard_apps.id = clipboard_items.source_app_id" +
 		where + " ORDER BY " + order + " LIMIT ? OFFSET ?"
@@ -254,6 +246,19 @@ func (d *DB) Page(ctx context.Context, q Query) (Page, error) {
 	}
 	page.HasMore = int64(q.Offset+len(page.Items)) < page.Total
 	return page, nil
+}
+
+func historyOrder(sort Sort) string {
+	order := "clipboard_items.is_pinned DESC, "
+	switch sort {
+	case SortCreatedAt:
+		order += "clipboard_items.created_at DESC"
+	case SortUseCount:
+		order += "clipboard_items.use_count DESC, clipboard_items.created_at DESC"
+	default:
+		order += "clipboard_items.updated_at DESC, clipboard_items.created_at DESC"
+	}
+	return order + ", clipboard_items.id DESC"
 }
 
 func filterSQL(q Query) (string, []any) {

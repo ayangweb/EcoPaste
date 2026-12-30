@@ -470,3 +470,22 @@ Issue 希望剪贴板同时包含多种格式时，不再只按固定优先级�
 - Windows：`internal/native/windows/clipboard_test.go` 新增文本/HTML/RTF round-trip 测试，仅在剪贴板为空或纯文本时运行以免覆盖用户内容。
 - 自动检查：macOS `CGO_ENABLED=0 task verify`、`task check`、`task build-dev` 通过；Linux（Go 1.27.5）全包 `go vet`/`go test` 与 Xvfb 下 `TestRichClipboard*` 通过；Windows（Go 1.27.5）全包 `go vet`/`go test` 与富文本 round-trip 测试通过。macOS 真机使用开发版（隔离 `ECOPASTE_HOME`）验证设置开关持久化，并用同时包含 HTML/RTF/纯文本的剪贴板确认数据库生成 `html`、`rtf` 与纯文本三条记录；Windows/Linux 视觉截图与真机 GUI 交互未在本次自动验证中覆盖。
 - 截图（macOS，浅色）：[默认关闭](../assets/nsgo-migration/issue-1413-keep-all-formats-off.png)、[开启后](../assets/nsgo-migration/issue-1413-keep-all-formats-on.png)。
+
+## 19. 剪贴板历史多选（2026-12-30）
+
+社区高频需求集中在批量删除、收藏、分组、合并粘贴及按选择顺序操作（#260、#304、#1079、#1085、#1341、#1373、#1429），同时需要保护收藏/置顶记录并支持纯键盘操作（#720、#1265、#149）。实现采用显式多选模式和共享选择模型，macOS 原生面板与 Windows/Linux 共享界面保持一致交互。
+
+约定与实现：
+
+- **选择模型**：`internal/presentation/multiselect.go` 的 `MultiSelection` 独立保存点击顺序、位置索引与范围选择锚点；序号表示点击顺序和合并粘贴顺序。工具栏“多选”进入选择模式，Esc 或退出按钮结束；Cmd/Ctrl+A 全选当前搜索/筛选结果，可跨页。多选态下单击切换勾选，Shift 连续范围，Cmd/Ctrl+Shift 追加范围，批量菜单支持反转顺序。搜索词、集合或内容筛选变化时结束多选。
+- **键盘与焦点**：勾选集合与键盘焦点分离，方向键、Home/End、Page Up/Down 只移动焦点，Shift+↑/↓ 扩展范围，Space 切换焦点行勾选；复制、粘贴、删除、收藏、置顶等快捷键（含自定义绑定）在多选态路由到批量操作，数字快捷粘贴被屏蔽。搜索框为空时按空格切换焦点行勾选，Shift+↑/↓ 仍以搜索框为空为条件避免干扰文本编辑。
+- **批量操作与存储**：`internal/clipboard/selection.go` 与 `internal/database/selection.go` 实现合并复制/粘贴（文本按换行拼接，上限 64MB；图片和文件按选择顺序暂存为文件列表，上限 512MB；文本与非文本混选报错）、批量收藏/取消收藏、置顶/取消置顶、移动分组、反转顺序和删除；使用 SQLite `json_each` 保持顺序并避开变量参数上限，事务内二次校验受影响行数，记录变化时回滚并提示重新选择。收藏和置顶记录批量删除时受保护，确认框显示保留数量，全部受保护时直接提示。
+- **刷新与边界**：后台新增/刷新时保留仍有效的勾选并重新编号；仅在全量结果加载完成时清理已消失记录，部分分页时保留跨页选中；焦点记录消失后回退到相邻行；失败后重新加载列表。空选择时隐藏合并复制/粘贴按钮，批量移动分组前校验分组存在。
+- **视觉**：macOS 新增 `EcoPasteSelectionBadge` 自绘 18pt 序号圆盘（未选空心圆，已选蓝底白字），按 100/1000/10000 阈值缩小字号；焦点行使用 2pt 内缩圆角描边（选中白、未选强调色），深浅色模式一致；Windows/Linux 共享界面同步徽标、字号和焦点描边。
+
+测试与验证：
+
+- 新增 `TestSelectionIndex`、`TestNextRowIndex`、`TestMultiSelectionRetainRenumbersClickOrder`、`TestMultiSelectionOptionsAndBadgeSizing`；`TestSelectionTransferWritesOnceInClickOrder`、`TestSelectionFilesAndImageCleanup`、`TestSelectionBatchMoveRequiresExistingGroup`；`TestMatchingItemsAndAtomicSelection`、`TestLargeSelectionExceedsLegacyParameterLimit`（1200 条全选查询、受保护删除与删除）；macOS `TestPanelBatchNativeSelectionAndDispatch`、`TestPanelBatchKeyboardFocusAndBackgroundPrune`、`TestPanelBatchCustomShortcutsRouteToBatch`；共享界面 `TestPanelBatchClicksAndKeyboard`、`TestPanelBatchSelectAllAndProtectedDelete`、`TestPanelBatchMenuAndEscape`、`TestPanelBatchSearchOwnsEditing`、`TestPanelBatchArrowFocusPreservesSelection`、`TestPanelBatchBackgroundRefreshPrunesAndKeepsFocusFallback`、`TestPanelBatchCustomizedShortcutsRouteToBatch`。
+- 自动检查：`gofmt`、`go vet ./...`、`go test ./...`、`task verify`、`task check`、`task build-dev` 通过；多选相关包与用例 `go test -race` 通过。全量 `task race` 在无关设置页测试 `TestSettingsSourceAppsRulesPopoverCombinesRules` 触发数据竞争（单独重跑复现，见 `settings_apps.go` 与 `settings_apps_test.go`），本次未修改该路径。
+- 平台验证：macOS 原生深浅色视觉通过截图检查；Windows/Linux 仅通过共享界面无头测试，未做真机截图交互验证。
+- 截图（macOS）：[浅色](../assets/nsgo-migration/history-multiselect-light.png)、[深色](../assets/nsgo-migration/history-multiselect-dark.png)。

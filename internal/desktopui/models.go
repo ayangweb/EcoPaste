@@ -9,6 +9,8 @@ import (
 
 // HistoryModel is the subset of the clipboard service the panel needs.
 type HistoryModel interface {
+	MatchingItems(context.Context, presentation.HistoryQuery) ([]presentation.SelectionItem, error)
+	Batch(context.Context, presentation.BatchRequest) (bool, error)
 	List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error)
 	Preview(context.Context, string) (presentation.HistoryPreview, error)
 	Copy(context.Context, string, bool) error

@@ -1192,3 +1192,10 @@ func TestReadOnlyPanelHidesWriteActions(t *testing.T) {
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 700))
 	settings.WaitFor("text:"+i18n.T(i18n.ShellReadOnlyNote), 2*time.Second)
 }
+
+func (*fakeHistory) MatchingItems(context.Context, presentation.HistoryQuery) ([]presentation.SelectionItem, error) {
+	return nil, nil
+}
+func (*fakeHistory) Batch(context.Context, presentation.BatchRequest) (bool, error) {
+	return false, nil
+}

@@ -20,11 +20,22 @@ func (s *panelState) dragFiles(item presentation.HistoryRow) []string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	paths, err := s.model.History.DragFiles(ctx, item.ID)
-	if err != nil {
-		slog.Error("resolve history drag files", "module", "desktopui.panel", "error", err)
-		s.failNotice(i18n.NoticeDragFailed, err)
-		return nil
+	ids := []string{item.ID}
+	if s.multi.Position(item.ID) > 0 {
+		ids = s.multi.Request(presentation.BatchCopy, "").IDs
+	}
+	var paths []string
+	for _, id := range ids {
+		files, err := s.model.History.DragFiles(ctx, id)
+		if err != nil {
+			slog.Error("resolve history drag files", "module", "desktopui.panel", "error", err)
+			s.failNotice(i18n.NoticeDragFailed, err)
+			return nil
+		}
+		if len(files) == 0 {
+			return nil
+		}
+		paths = append(paths, files...)
 	}
 	return paths
 }

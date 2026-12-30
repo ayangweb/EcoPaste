@@ -25,6 +25,7 @@ type panelEmitter interface {
 // Panel is the AppKit content view of the clipboard panel: search, the
 // native history list and a compact footer.
 type Panel struct {
+	panelBatch
 	cx                 panelEmitter
 	behavior           presentation.PanelBehavior
 	shortcuts          presentation.PanelShortcuts
@@ -206,6 +207,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 		p.clearButton, p.shortcutButton, p.scroll, p.empty, p.emptyDetail, p.footer} {
 		p.view.Send(sel("addSubview:"), v)
 	}
+	p.buildSelectionTools()
 	p.buildEmptyIcons()
 	p.buildShortcutHelp()
 	p.buildGroupPopover()
@@ -242,6 +244,9 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 		flags := uint64(send[uint](event, sel("modifierFlags")))
 		repeat := send[bool](event, sel("isARepeat"))
 		if p.handlePreviewKey(key, flags, repeat) {
+			return 0
+		}
+		if p.selectionKey(key, flags, repeat) {
 			return 0
 		}
 		if p.handleSearchKey(key, flags, repeat) {
@@ -284,6 +289,19 @@ func (p *Panel) SetProp(name string, value any) {
 
 // Command implements core.NativeComponent.
 func (p *Panel) Command(name string, args any) {
+	switch name {
+	case "selectionResult":
+		if result, ok := args.(presentation.SelectionResult); ok && p.multi.Active() && p.selectionToken == result.Token {
+			p.multi.All(result.Items, p.selection)
+			p.refreshSelection()
+		}
+		return
+	case "selectionDone":
+		if token, ok := args.(uint64); ok && token == p.selectionToken {
+			p.endSelection()
+		}
+		return
+	}
 	if name == "notice" {
 		if notice, ok := args.(Notice); ok {
 			p.notices.show(notice, time.Now())
@@ -345,6 +363,11 @@ func (p *Panel) Close() {
 	delete(panelsByControl, p.pin)
 	delete(panelsByControl, p.filterButton)
 	delete(panelsByControl, p.settingsButton)
+	for _, button := range p.batchButtons {
+		delete(panelsByControl, button)
+		discardIconButton(button)
+		button.Send(sel("release"))
+	}
 	delete(panelsByControl, p.clearButton)
 	delete(panelsByControl, p.shortcutButton)
 	for _, button := range []objc.ID{p.pin, p.filterButton, p.settingsButton, p.clearButton, p.shortcutButton} {
@@ -488,6 +511,11 @@ func (p *Panel) updateEmptyState() {
 }
 
 func (p *Panel) updateFooter() {
+	if p.multi.Active() {
+		p.footer.Send(sel("setStringValue:"), nsString(i18n.Tf(i18n.SelectedCount, p.multi.Len())))
+		p.footer.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+		return
+	}
 	if p.loading {
 		p.footer.Send(sel("setStringValue:"), nsString(i18n.T(i18n.PanelLoading)))
 		p.footer.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("tertiaryLabelColor")))

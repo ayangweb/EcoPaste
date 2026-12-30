@@ -12,6 +12,9 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 		c := ui.ColorsOf(cx)
 		return core.Text{
 			ContentFunc: func() string {
+				if state.selecting() {
+					return i18n.Tf(i18n.SelectedCount, state.multi.Len())
+				}
 				if state.loading.Get() {
 					return i18n.T(i18n.PanelLoading)
 				}
@@ -32,7 +35,7 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 			Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd,
 			FlexGrow: 1, MinWidth: core.Pt(0), Gap: 8,
 		},
-		Children: []core.Node{panelShortcutHelp(cx, state)},
+		Children: []core.Node{selectionTools(cx, state), panelShortcutHelp(cx, state)},
 	}
 	return core.View{
 		Style: core.Style{

@@ -163,9 +163,10 @@ type HistoryPreview struct {
 // HistoryPanelOptions contains the settings read whenever the panel props are
 // refreshed, so the app model can return them from one settings snapshot.
 type HistoryPanelOptions struct {
-	Behavior  PanelBehavior
-	Display   PanelDisplay
-	Shortcuts PanelShortcuts
+	CopyThenHideWindow bool
+	Behavior           PanelBehavior
+	Display            PanelDisplay
+	Shortcuts          PanelShortcuts
 }
 
 // HistoryOpenBehavior selects the initial list state when the panel opens.

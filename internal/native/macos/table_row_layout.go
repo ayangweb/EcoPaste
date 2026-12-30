@@ -92,6 +92,9 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 	}
 	left := historyRowTextLeft
 	icon := viewWithTag(cell, rowIconTag)
+	badge := viewWithTag(cell, rowOrderTag)
+	badgeSize := min(historyRowIconSize, selectionBadgeDiameter)
+	setFrame(badge, left+(historyRowIconSize-badgeSize)/2, (size.Height-badgeSize)/2, badgeSize, badgeSize)
 	setFrame(icon, left, (size.Height-historyRowIconSize)/2, historyRowIconSize, historyRowIconSize)
 
 	contentLeft := rowContentLeft()

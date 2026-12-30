@@ -23,9 +23,49 @@ func drawHistoryRowCard(self objc.ID, _ objc.SEL, _ CGRect) {
 	rect := visibleRowWidth(self)
 	if selected {
 		fillHistoryRowCard(rect, historyRowSelectionColor(), historyRowRadius)
+	} else {
+		fillHistoryRowCard(rect, historyRowCardColor(self, hover), historyRowRadius)
+	}
+	if historyRowFocused(self) {
+		strokeHistoryRowFocus(rect, selected)
+	}
+}
+
+// strokeHistoryRowFocus outlines the keyboard cursor while selection mode is
+// active. Selected cards already carry the selection fill, so their ring uses
+// the alternate selection ink; unchecked cards take the system accent color.
+func strokeHistoryRowFocus(rect CGRect, selected bool) {
+	inset := historyRowSelectionRect(rect)
+	focus := CGRect{
+		Origin: CGPoint{X: inset.Origin.X + 1, Y: inset.Origin.Y + 1},
+		Size:   CGSize{Width: inset.Size.Width - 2, Height: inset.Size.Height - 2},
+	}
+	path := objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithRoundedRect:xRadius:yRadius:"),
+		focus, historyRowRadius-1, historyRowRadius-1)
+	path.Send(sel("setLineWidth:"), 2.0)
+	color := objc.ID(classNSColor).Send(sel("controlAccentColor"))
+	if selected {
+		color = objc.ID(classNSColor).Send(sel("alternateSelectedControlTextColor"))
+	}
+	color.Send(sel("setStroke"))
+	path.Send(sel("stroke"))
+}
+
+func historyRowFocused(cell objc.ID) bool {
+	value := objc.ID(objcGetAssociatedObject(uintptr(cell), uintptr(unsafe.Pointer(&associatedRowFocusedKey))))
+	return value != 0 && send[bool](value, sel("boolValue"))
+}
+
+// setHistoryRowFocused records the multi-selection keyboard cursor and
+// repaints the card only when the value actually changes.
+func setHistoryRowFocused(cell objc.ID, focused bool) {
+	if historyRowFocused(cell) == focused {
 		return
 	}
-	fillHistoryRowCard(rect, historyRowCardColor(self, hover), historyRowRadius)
+	value := objc.ID(class("NSNumber")).Send(sel("numberWithBool:"), focused)
+	objcSetAssociatedObject(uintptr(cell), uintptr(unsafe.Pointer(&associatedRowFocusedKey)),
+		uintptr(value), associationRetainNonatomic)
+	cell.Send(sel("setNeedsDisplay:"), true)
 }
 
 func setHistoryRowSelected(cell objc.ID, selected bool) {

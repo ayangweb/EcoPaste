@@ -38,6 +38,7 @@ var (
 	historyRowViewClass objc.Class
 
 	associatedRowSelectedKey byte
+	associatedRowFocusedKey  byte
 
 	historyRowViewsOnce sync.Once
 	historyRowViewsErr  error
@@ -114,6 +115,9 @@ func registerHistoryRowViewsClass() error {
 	if err = registerColorSwatchViewClass(); err != nil {
 		return err
 	}
+	if err = registerSelectionBadgeViewClass(); err != nil {
+		return err
+	}
 	historyRowViewClass, err = objc.RegisterClass("EcoPasteHistoryRowView", class("NSTableRowView"), nil, nil,
 		[]objc.MethodDef{
 			{Cmd: sel("drawBackgroundInRect:"), Fn: func(objc.ID, objc.SEL, CGRect) {}},
@@ -127,6 +131,9 @@ func newHistoryRow() objc.ID {
 	cell := objc.ID(historyRowClass).Send(sel("new"))
 	cell.Send(sel("setIdentifier:"), nsString(rowIdentifier))
 
+	badge := newSelectionBadge()
+	cell.Send(sel("addSubview:"), badge)
+	badge.Send(sel("release"))
 	icon := newRowImageView(rowIconTag)
 	cell.Send(sel("addSubview:"), icon)
 	icon.Send(sel("release"))

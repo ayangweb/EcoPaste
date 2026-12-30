@@ -13,12 +13,14 @@ import (
 )
 
 type historyPanel struct {
-	cx      *core.Scope
-	ctx     context.Context
-	model   HistoryModel
-	hide    func()
-	ref     *core.Ref
-	notices *windowNotices
+	batchBusy      bool
+	cancelMatching context.CancelFunc
+	cx             *core.Scope
+	ctx            context.Context
+	model          HistoryModel
+	hide           func()
+	ref            *core.Ref
+	notices        *windowNotices
 
 	items    *core.Signal[[]presentation.HistoryItem]
 	rows     *core.Memo[[]presentation.HistoryRow]
@@ -177,7 +179,11 @@ func (p *historyPanel) node() core.Node {
 }
 
 func (p *historyPanel) load(keyword, activeFilter, groupID string, favoriteOnly, appendRows bool) {
-	p.cancelLoad()
+	if appendRows {
+		p.request.Add(1)
+	} else {
+		p.cancelLoad()
+	}
 	if p.model == nil {
 		p.notices.failure(i18n.NoticeHistoryLoadFailed, i18n.Error(i18n.DatabaseOpenFailed))
 		p.loading.Set(false)
@@ -216,10 +222,23 @@ func (p *historyPanel) load(keyword, activeFilter, groupID string, favoriteOnly,
 			if appendRows {
 				next = append(next, p.items.GetUntracked()...)
 			}
-			next = append(next, page.Items...)
+			if appendRows {
+				seen := make(map[string]bool, len(next))
+				for _, item := range next {
+					seen[item.ID] = true
+				}
+				for _, item := range page.Items {
+					if !seen[item.ID] {
+						next = append(next, item)
+						seen[item.ID] = true
+					}
+				}
+			} else {
+				next = append(next, page.Items...)
+			}
 			p.items.Set(next)
 			p.total.Set(page.Total)
-			p.hasMore.Set(page.HasMore)
+			p.hasMore.Set(page.HasMore && len(next) > offset)
 			p.loading.Set(false)
 			needsFullDiskAccess := false
 			for _, item := range next {
@@ -251,6 +270,10 @@ func (p *historyPanel) reload() {
 }
 
 func (p *historyPanel) cancelLoad() {
+	if p.cancelMatching != nil {
+		p.cancelMatching()
+		p.cancelMatching = nil
+	}
 	p.request.Add(1)
 	if p.cancelRequest != nil {
 		p.cancelRequest()
@@ -338,6 +361,15 @@ func (p *historyPanel) handleEvent(name string, data any) {
 
 func (p *historyPanel) handleListEvent(name string, data any) bool {
 	switch name {
+	case "selectResults":
+		token, ok := data.(uint64)
+		if ok {
+			p.selectResults(token)
+		}
+	case "batch":
+		if req, ok := data.(presentation.BatchRequest); ok {
+			p.applyBatch(req)
+		}
 	case "query":
 		text, _ := data.(string)
 		if text == p.query {

@@ -9,6 +9,8 @@ import (
 // HistoryModel is the app service the history panel consumes. Copy
 // reports whether the panel should close after copying.
 type HistoryModel interface {
+	MatchingItems(context.Context, presentation.HistoryQuery) ([]presentation.SelectionItem, error)
+	Batch(context.Context, presentation.BatchRequest) (bool, error)
 	PermissionRequests
 	List(context.Context, presentation.HistoryQuery) (presentation.HistoryPage, error)
 	Copy(context.Context, string) (hide bool, err error)

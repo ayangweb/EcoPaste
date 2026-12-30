@@ -59,8 +59,8 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 			state.deleteOpen.Set(true)
 		},
 		OnClose:         state.restoreSearchFocus,
-		TitleFunc:       func() string { return i18n.T(i18n.DeleteItemTitle) },
-		DescriptionFunc: func() string { return i18n.T(i18n.DeleteItemDetail) },
+		TitleFunc:       func() string { title, _ := state.deletePrompt(); return title },
+		DescriptionFunc: func() string { _, detail := state.deletePrompt(); return detail },
 		TestID:          "delete-confirm",
 		Actions: []ui.AlertAction{
 			panelAlertCancel("delete-cancel", state.closeDeleteConfirm),

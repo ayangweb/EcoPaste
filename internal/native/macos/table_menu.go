@@ -58,21 +58,7 @@ func (p *Panel) populateMenu(menu objc.ID, row presentation.HistoryRow) {
 		pinIcon = clipboardIconPinFilled
 	}
 	addMenuItem(menu, p.table, pin, "menuPin:", pinIcon)
-	moveItem := objc.ID(class("NSMenuItem")).Send(sel("alloc")).
-		Send(sel("initWithTitle:action:keyEquivalent:"), nsString(i18n.T(i18n.MenuMoveToGroup)), objc.SEL(0), nsString(""))
-	moveItem.Send(sel("setImage:"), clipboardIconImage(clipboardIconFolder, panelMenuIconSize))
-	submenu := objc.ID(class("NSMenu")).Send(sel("new"))
-	addMoveGroupItem(submenu, p, i18n.T(i18n.MenuUngrouped), "", row.GroupID == "")
-	if len(p.groups) > 0 {
-		submenu.Send(sel("addItem:"), objc.ID(class("NSMenuItem")).Send(sel("separatorItem")))
-	}
-	for _, group := range p.groups {
-		addMoveGroupItem(submenu, p, group.Name, group.ID, row.GroupID == group.ID)
-	}
-	moveItem.Send(sel("setSubmenu:"), submenu)
-	submenu.Send(sel("release"))
-	menu.Send(sel("addItem:"), moveItem)
-	moveItem.Send(sel("release"))
+	p.addMoveMenu(menu, row.GroupID)
 	if row.CanDelete {
 		menu.Send(sel("addItem:"), objc.ID(class("NSMenuItem")).Send(sel("separatorItem")))
 		addMenuItem(menu, p.table, i18n.T(i18n.CommonDelete), "menuDelete:", clipboardIconTrash)
@@ -150,7 +136,9 @@ func menuPanel(item objc.ID) *Panel {
 func menuAction(event string) func(objc.ID, objc.SEL, objc.ID) {
 	return func(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		if p := menuPanel(sender); p != nil {
-			p.cx.Emit(event, p.selection)
+			if !p.batchAction(event, false) {
+				p.cx.Emit(event, p.selection)
+			}
 		}
 	}
 }
@@ -164,4 +152,56 @@ func confirmDelete() bool {
 		confirmed = runPanelAlert(alert) == 1000
 	})
 	return confirmed
+}
+
+func (p *Panel) addMoveMenu(menu objc.ID, groupID string) {
+	moveItem := objc.ID(class("NSMenuItem")).Send(sel("alloc")).
+		Send(sel("initWithTitle:action:keyEquivalent:"), nsString(i18n.T(i18n.MenuMoveToGroup)), objc.SEL(0), nsString(""))
+	moveItem.Send(sel("setImage:"), clipboardIconImage(clipboardIconFolder, panelMenuIconSize))
+	submenu := objc.ID(class("NSMenu")).Send(sel("new"))
+	addMoveGroupItem(submenu, p, i18n.T(i18n.MenuUngrouped), "", groupID == "")
+	if len(p.groups) > 0 {
+		submenu.Send(sel("addItem:"), objc.ID(class("NSMenuItem")).Send(sel("separatorItem")))
+	}
+	for _, group := range p.groups {
+		addMoveGroupItem(submenu, p, group.Name, group.ID, groupID == group.ID)
+	}
+	moveItem.Send(sel("setSubmenu:"), submenu)
+	submenu.Send(sel("release"))
+	menu.Send(sel("addItem:"), moveItem)
+	moveItem.Send(sel("release"))
+}
+
+func (p *Panel) populateBatchMenu(menu objc.ID) {
+	menu.Send(sel("removeAllItems"))
+	if p.multi.Len() == 0 {
+		return
+	}
+	opts := p.multi.Options()
+	if opts.Text || opts.Files {
+		copyLabel, pasteLabel := opts.TransferLabels()
+		addMenuItem(menu, p.table, i18n.T(pasteLabel), "menuPaste:", clipboardIconClipboard)
+		addMenuItem(menu, p.table, i18n.T(copyLabel), "menuCopy:", clipboardIconCopy)
+	}
+	if p.multi.Len() > 1 {
+		addMenuItem(menu, p.table, i18n.T(i18n.ReverseSelection), "menuReverse:", clipboardIconArrowsSort)
+	}
+	if opts.Text || opts.Files || p.multi.Len() > 1 {
+		menu.Send(sel("addItem:"), objc.ID(class("NSMenuItem")).Send(sel("separatorItem")))
+	}
+	favorite, star := i18n.MenuFavorite, clipboardIconStar
+	if opts.Favorite == presentation.BatchUnfavorite {
+		favorite, star = i18n.MenuUnfavorite, clipboardIconStarFilled
+	}
+	addMenuItem(menu, p.table, i18n.T(favorite), "menuFavorite:", star)
+	pin, pinIcon := i18n.MenuPin, clipboardIconPin
+	if opts.Pin == presentation.BatchUnpin {
+		pin, pinIcon = i18n.MenuUnpin, clipboardIconPinFilled
+	}
+	addMenuItem(menu, p.table, i18n.T(pin), "menuPin:", pinIcon)
+	p.addMoveMenu(menu, opts.GroupID)
+	if opts.Deletable > 0 {
+		menu.Send(sel("addItem:"), objc.ID(class("NSMenuItem")).Send(sel("separatorItem")))
+		addMenuItem(menu, p.table, i18n.T(i18n.CommonDelete), "menuDelete:", clipboardIconTrash)
+	}
 }

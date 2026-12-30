@@ -617,3 +617,10 @@ func (*fakeShellHistory) OpenBehavior() presentation.HistoryOpenBehavior {
 }
 
 func (*fakeShellHistory) Updates() <-chan struct{} { return nil }
+
+func (*fakeShellHistory) MatchingItems(context.Context, presentation.HistoryQuery) ([]presentation.SelectionItem, error) {
+	return nil, nil
+}
+func (*fakeShellHistory) Batch(context.Context, presentation.BatchRequest) (bool, error) {
+	return false, nil
+}

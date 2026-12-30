@@ -18,6 +18,7 @@ func registerPanelControlTargetClass() error {
 func panelControlMethods() []objc.MethodDef {
 	return []objc.MethodDef{
 		{Cmd: sel("searchChanged:"), Fn: panelSearchChanged},
+		{Cmd: sel("selectionPressed:"), Fn: panelSelectionPressed},
 		{Cmd: sel("pinPressed:"), Fn: panelPinPressed},
 		{Cmd: sel("filterPressed:"), Fn: panelFilterPressed},
 		{Cmd: sel("filterMenuPressed:"), Fn: panelFilterMenuPressed},

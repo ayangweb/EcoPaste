@@ -209,24 +209,7 @@ func (h *windowsHistory) Delete(ctx context.Context, id string) error {
 
 func (h *windowsHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
 	cfg := h.store.Snapshot().Clipboard
-	var favorite *bool
-	if query.FavoriteOnly {
-		value := true
-		favorite = &value
-	}
-	var groupID *string
-	if query.GroupID != "" {
-		groupID = &query.GroupID
-	}
-	page, err := h.db.Page(ctx, database.Query{
-		GroupID:  groupID,
-		Filter:   query.Filter,
-		Favorite: favorite,
-		Keyword:  query.Keyword,
-		Sort:     database.Sort(cfg.Content.Sort),
-		Limit:    query.Limit,
-		Offset:   query.Offset,
-	})
+	page, err := h.db.Page(ctx, clipboard.HistoryFilter(query, database.Sort(cfg.Content.Sort)))
 	if err != nil {
 		return presentation.HistoryPage{}, err
 	}
@@ -279,4 +262,14 @@ func (h *windowsHistory) Preview(ctx context.Context, id string) (presentation.H
 	return historyPreview(entry, cfg, h.images,
 		func(fileEntry presentation.FileEntry) string { return h.fileIconPath(ctx, fileEntry, icons) },
 		h.cachedImageSize), nil
+}
+
+func (h *windowsHistory) MatchingItems(ctx context.Context, q presentation.HistoryQuery) ([]presentation.SelectionItem, error) {
+	return clipboard.MatchingItems(ctx, h.db, clipboard.HistoryFilter(q, database.Sort(h.store.Snapshot().Clipboard.Content.Sort)))
+}
+func (h *windowsHistory) Batch(ctx context.Context, r presentation.BatchRequest) (bool, error) {
+	if h.runtime == nil || h.runtime.service == nil {
+		return false, i18n.Error(i18n.ClipboardServiceDown)
+	}
+	return runHistoryBatch(ctx, r, h.runtime.service, h.store, h.runtime.triggerSound, h.onHide, h.onPaste)
 }

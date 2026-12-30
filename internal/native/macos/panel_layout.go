@@ -99,6 +99,13 @@ func layoutPanel(p *Panel, width, height float64) {
 
 func layoutFooter(p *Panel, width float64) {
 	footerWidth := width - 2*panelSidePadding - panelShortcutSize - 8
+	for _, button := range p.batchButtons {
+		if button == 0 || send[bool](button, sel("isHidden")) {
+			continue
+		}
+		setFrame(button, panelSidePadding+footerWidth-panelShortcutSize, (panelFooterHeight-panelShortcutSize)/2, panelShortcutSize, panelShortcutSize)
+		footerWidth -= panelShortcutSize + 8
+	}
 	setFrame(p.footer, panelSidePadding, (panelFooterHeight-panelFooterText)/2,
 		footerWidth, panelFooterText)
 	setFrame(p.shortcutButton, width-panelSidePadding-panelShortcutSize,

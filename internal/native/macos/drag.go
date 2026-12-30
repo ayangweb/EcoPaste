@@ -28,17 +28,25 @@ func (p *Panel) writeDragItems(pasteboard, rowIndexes objc.ID) bool {
 	// while writing, so the pool can drain as soon as the call returns.
 	apple.WithAutoreleasePool(func() {
 		items := objc.ID(class("NSMutableArray")).Send(sel("array"))
-		for index := int(send[int64](rowIndexes, sel("firstIndex"))); index != nsNotFound; index = int(send[int64](rowIndexes, sel("indexGreaterThanIndex:"), index)) {
-			if index < 0 || index >= len(p.rows) {
-				break
+		var ids []string
+		if p.multi.Active() {
+			ids = p.multi.Request(presentation.BatchCopy, "").IDs
+		} else {
+			for index := int(send[int64](rowIndexes, sel("firstIndex"))); index != nsNotFound; index = int(send[int64](rowIndexes, sel("indexGreaterThanIndex:"), index)) {
+				if index < 0 || index >= len(p.rows) {
+					return
+				}
+				ids = append(ids, p.rows[index].ID)
 			}
-			payload, ok := p.drag(p.rows[index].ID)
+		}
+		for _, id := range ids {
+			payload, ok := p.drag(id)
 			if !ok {
-				continue
+				return
 			}
 			rowItems, ok := dragPasteboardItems(payload)
 			if !ok {
-				continue
+				return
 			}
 			items.Send(sel("addObjectsFromArray:"), rowItems)
 		}

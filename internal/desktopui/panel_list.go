@@ -24,6 +24,12 @@ const (
 	// around the row content.
 	historyRowVerticalPadding = 6
 
+	// historyRowSelectionBadgeSize is the circular order marker shown at the
+	// leading edge of every row while selection mode is active.
+	historyRowSelectionBadgeSize   = 18
+	historyRowSelectionBadgeStroke = 1.5
+	historyRowFocusRing            = 2
+
 	// historyRowSelectionLightHex and historyRowSelectionDarkHex are the
 	// default sRGB values of macOS NSColor.selectedContentBackgroundColor.
 	historyRowSelectionLightHex = 0x0064E1

@@ -1,0 +1,245 @@
+//go:build darwin
+
+package macos
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ebitengine/purego/objc"
+)
+
+func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
+	withHistorySelectionPanel(t, func(p *Panel, _ *[]string) {
+		var actions []presentation.BatchRequest
+		p.cx = selectionTestEmitter(func(name string, data any) {
+			if name == "batch" {
+				actions = append(actions, data.(presentation.BatchRequest))
+			}
+			if name == "activateSingleClick" || name == "activateDoubleClick" {
+				t.Error("selection triggered a click action")
+			}
+		})
+		p.behavior.SingleClick = true
+		p.SetProp("total", int64(4))
+		for i := range p.rows {
+			p.rows[i].CanDelete = true
+		}
+		p.selectMultiple(3, false, true)
+		if p.multi.Len() != 2 || p.selection != "3" || !historyRowSelected(selectionTestCell(p, 0)) || !historyRowSelected(selectionTestCell(p, 3)) {
+			t.Error("discontinuous selection not rendered")
+		}
+		if text := goString(p.footer.Send(sel("stringValue"))); text != i18n.Tf(i18n.SelectedCount, 2) {
+			t.Errorf("footer = %q", text)
+		}
+		if !send[bool](p.clearButton, sel("isHidden")) || send[bool](p.batchButtons[selectionDelete], sel("isHidden")) {
+			t.Error("delete controls do not match the selection")
+		}
+		p.selectMultiple(1, true, false)
+		p.refreshHistoryRow(2)
+		if pos := selectionBadgePosition(viewWithTag(selectionTestCell(p, 2), rowOrderTag)); pos != 2 {
+			t.Errorf("order badge = %d, want 2", pos)
+		}
+		if !historyRowFocused(selectionTestCell(p, 1)) || historyRowFocused(selectionTestCell(p, 2)) {
+			t.Error("focused card does not follow the keyboard cursor")
+		}
+		menu := objc.ID(class("NSMenu")).Send(sel("new"))
+		defer menu.Send(sel("release"))
+		p.populateBatchMenu(menu)
+		if send[int64](menu, sel("numberOfItems")) < 6 {
+			t.Error("incomplete batch menu")
+		}
+		p.runPanelAction("activate", p.rows[1], false)
+		if len(actions) != 1 || actions[0].Action != presentation.BatchPaste || !slices.Equal(actions[0].IDs, []string{"3", "2", "1"}) {
+			t.Errorf("unexpected transfer %+v", actions)
+			return
+		}
+		p.selectMultiple(0, false, false)
+		p.Command("selectionDone", actions[0].Token)
+		if !p.multi.Active() || p.multi.Len() != 4 {
+			t.Error("an older completion erased a new selection")
+		}
+		p.Command("cancelInteractions", nil)
+		if p.multi.Active() || send[int64](p.table, sel("numberOfSelectedRows")) != 1 {
+			t.Error("closing the panel did not restore single selection")
+		}
+		panelSelectionPressed(0, 0, p.batchButtons[selectionToggle])
+		if p.multi.Len() != 0 || !p.multi.Active() || send[int64](p.table, sel("numberOfSelectedRows")) != 0 {
+			t.Error("explicit entry should start empty")
+		}
+		p.selectResults()
+		if p.multi.Len() != 4 {
+			t.Error("select-all did not select all four rows")
+		}
+		newRows := append([]presentation.HistoryRow{{ID: "new", Kind: "text"}}, p.rows...)
+		p.SetProp("rows", newRows)
+		if p.multi.Position("new") != 0 || historyRowSelected(selectionTestCell(p, 0)) || !historyRowSelected(selectionTestCell(p, 1)) {
+			t.Error("new clipboard record inherited an earlier selection")
+		}
+		p.SetProp("query", "next")
+		if p.multi.Active() {
+			t.Error("query change retained selection")
+		}
+	})
+}
+
+func TestPanelBatchKeyboardFocusAndBackgroundPrune(t *testing.T) {
+	withHistorySelectionPanel(t, func(p *Panel, _ *[]string) {
+		var actions []presentation.BatchRequest
+		var selects []string
+		p.cx = selectionTestEmitter(func(name string, data any) {
+			switch name {
+			case "batch":
+				actions = append(actions, data.(presentation.BatchRequest))
+			case "select":
+				selects = append(selects, data.(string))
+			}
+		})
+		p.behavior.SingleClick = true
+		p.SetProp("total", int64(4))
+		for i := range p.rows {
+			p.rows[i].CanDelete = true
+		}
+		panelSelectionPressed(0, 0, p.batchButtons[selectionToggle])
+		if !p.multi.Active() || p.multi.Len() != 0 || !send[bool](p.batchButtons[selectionCopy], sel("isHidden")) {
+			t.Errorf("empty selection entry exposed transfer controls")
+			return
+		}
+		p.selectMultiple(0, false, false)
+		selects = nil
+		p.runPanelAction("nextRow", p.rows[0], false)
+		if !p.multi.Active() || p.multi.Len() != 1 || p.multi.Position("0") != 1 || p.selection != "1" {
+			t.Errorf("arrow focus changed selection: len=%d pos0=%d focus=%q", p.multi.Len(), p.multi.Position("0"), p.selection)
+			return
+		}
+		if len(selects) != 1 || selects[0] != "1" {
+			t.Errorf("focus change emitted selects %v", selects)
+			return
+		}
+		if !historyRowFocused(selectionTestCell(p, 1)) || historyRowFocused(selectionTestCell(p, 0)) ||
+			historyRowSelected(selectionTestCell(p, 1)) || !historyRowSelected(selectionTestCell(p, 0)) {
+			t.Error("focus ring and checked cards diverged after arrow navigation")
+		}
+		p.runPanelAction("preview", p.rows[1], false)
+		if !p.multi.Active() || p.multi.Len() != 2 || p.multi.Position("1") != 2 {
+			t.Errorf("space did not toggle the focused unchecked row")
+			return
+		}
+		p.runPanelAction("lastRow", p.rows[1], false)
+		if p.multi.Len() != 2 || p.selection != "3" ||
+			!historyRowFocused(selectionTestCell(p, 3)) || historyRowSelected(selectionTestCell(p, 3)) {
+			t.Error("last-row navigation did not preserve checks while moving focus")
+		}
+		p.runPanelAction("activate", p.rows[3], false)
+		if len(actions) != 1 || actions[0].Action != presentation.BatchPaste || !slices.Equal(actions[0].IDs, []string{"0", "1"}) {
+			t.Errorf("paste dispatch after navigation = %+v", actions)
+			return
+		}
+
+		replacement := []presentation.HistoryRow{
+			{ID: "1", Kind: "text", Title: "match row 1"},
+			{ID: "2", Kind: "text", Title: "match row 2"},
+		}
+		p.SetProp("rows", replacement)
+		if p.selection != "2" || !p.multi.Active() || p.multi.Len() != 2 {
+			t.Errorf("partial refresh erased off-page selection: len=%d focus=%q", p.multi.Len(), p.selection)
+			return
+		}
+		p.SetProp("total", int64(2))
+		if !p.multi.Active() || p.multi.Len() != 1 || p.multi.Position("1") != 1 || p.multi.Position("0") != 0 {
+			t.Errorf("full refresh did not prune missing rows: len=%d", p.multi.Len())
+			return
+		}
+		p.SetProp("rows", replacement[1:])
+		p.SetProp("total", int64(1))
+		if !p.multi.Active() || p.multi.Len() != 0 {
+			t.Errorf("selection mode ended instead of retaining an empty selection")
+			return
+		}
+		if text := goString(p.footer.Send(sel("stringValue"))); text != i18n.Tf(i18n.SelectedCount, 0) {
+			t.Errorf("footer after prune = %q", text)
+			return
+		}
+		if !send[bool](p.batchButtons[selectionCopy], sel("isHidden")) {
+			t.Error("copy control stayed visible after the last checked row vanished")
+		}
+	})
+}
+
+func TestPanelBatchCustomShortcutsRouteToBatch(t *testing.T) {
+	withHistorySelectionPanel(t, func(p *Panel, _ *[]string) {
+		var actions []presentation.BatchRequest
+		var activations []string
+		p.cx = selectionTestEmitter(func(name string, data any) {
+			switch name {
+			case "batch":
+				actions = append(actions, data.(presentation.BatchRequest))
+			case "activate":
+				activations = append(activations, data.(string))
+			case "copy", "copyPlain", "toggleFavorite", "togglePinned", "delete":
+				t.Errorf("customized shortcut leaked single action %q", name)
+				return
+			}
+		})
+		shortcuts := presentation.DefaultPanelShortcuts()
+		shortcuts.Copy = "Alt+C"
+		shortcuts.CopyPlain = "Alt+Shift+C"
+		shortcuts.Paste = "Alt+V"
+		shortcuts.Favorite = "Alt+F"
+		shortcuts.Pin = "Alt+P"
+		shortcuts.Delete = "Alt+Backspace"
+		p.shortcuts = shortcuts
+		p.SetProp("total", int64(4))
+		p.selectResults()
+		if p.multi.Len() != 4 {
+			t.Errorf("select all did not fill selection")
+			return
+		}
+		cases := []struct {
+			key    uint16
+			flags  uint64
+			action string
+			want   presentation.BatchAction
+		}{
+			{keyC, alternateModifier, "copy", presentation.BatchCopy},
+			{keyC, alternateModifier | shiftModifier, "copyPlain", presentation.BatchCopy},
+			{keyF, alternateModifier, "toggleFavorite", presentation.BatchFavorite},
+			{keyP, alternateModifier, "togglePinned", presentation.BatchPin},
+			{keyV, alternateModifier, "activate", presentation.BatchPaste},
+		}
+		for _, tc := range cases {
+			action, handled := historyKeyActionWith(p.shortcuts, tc.key, tc.flags, p.rows[0])
+			if !handled || action != tc.action {
+				t.Errorf("key %d/%#x = %q, %v; want %q", tc.key, tc.flags, action, handled, tc.action)
+				return
+			}
+			p.runPanelAction(action, p.rows[0], false)
+			if len(actions) == 0 {
+				t.Errorf("custom %s action emitted no batch request", tc.action)
+				return
+			}
+			req := actions[len(actions)-1]
+			if req.Action != tc.want || !slices.Equal(req.IDs, []string{"0", "1", "2", "3"}) {
+				t.Errorf("custom %s dispatch = %+v", tc.action, req)
+				return
+			}
+		}
+		if action, handled := historyKeyActionWith(p.shortcuts, keyDelete, alternateModifier, p.rows[0]); !handled || action != "delete" {
+			t.Errorf("custom delete shortcut = %q, %v", action, handled)
+			return
+		}
+		p.handlePasteNth(key1)
+		if len(activations) != 0 {
+			t.Errorf("numbered paste activated a row during selection mode")
+			return
+		}
+		p.Command("cancelInteractions", nil)
+		p.handlePasteNth(key1)
+		if !slices.Equal(activations, []string{"0"}) {
+			t.Errorf("numbered paste after exiting selection = %v", activations)
+			return
+		}
+	})
+}

@@ -10,6 +10,9 @@ import (
 )
 
 func historyRowMenu(cx *core.Scope, state *panelState, item presentation.HistoryRow) []core.Node {
+	if state.selecting() && state.multi.Position(item.ID) > 0 {
+		return batchMenu(cx, state)
+	}
 	favoriteIcon := iconStar
 	if item.Favorite {
 		favoriteIcon = iconStarFilled

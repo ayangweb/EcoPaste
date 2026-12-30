@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -105,7 +106,7 @@ func historyRowInkColor(p ui.Palette, dark, selected bool, kind historyRowInkKin
 func historyRowInkStyle(cx *core.Scope, state *panelState, id string, kind historyRowInkKind) func() core.Style {
 	colors := ui.ColorsOf(cx)
 	return func() core.Style {
-		selected := state.selectedID.Get() == id
+		selected := state.checked(id)
 		return core.Style{Color: historyRowInkColor(colors.Now(), cx.Dark(), selected, kind)}
 	}
 }
@@ -118,6 +119,13 @@ func historyRowPressable(cx *core.Scope, state *panelState, item presentation.Hi
 		Ref:   state.rowRef(item.ID),
 		Style: core.Style{Width: core.Pct(100), Position: core.Relative},
 		OnPress: func(event core.PressEvent) {
+			mods := event.Modifiers
+			if state.multi.Active() || mods.Shift || mods.Control || mods.Platform {
+				if event.Clicks < 2 {
+					state.selectMultiple(listRow.Index(), mods.Shift, mods.Control || mods.Platform)
+				}
+				return
+			}
 			state.clickRow(item.ID, event.Clicks)
 		},
 		OnMouseEnter: func(core.MouseEvent) {
@@ -159,8 +167,21 @@ func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core
 			PointerEvents: core.PointerEventsNone,
 		},
 		StyleFunc: func() core.Style {
-			if state.selectedID.Get() == id {
-				return core.Style{Background: historyRowSelectionColor(cx.Dark()), Opacity: core.Alpha(1)}
+			checked := state.checked(id)
+			focused := state.selecting() && state.selectedID.Get() == id
+			if checked {
+				style := core.Style{Background: historyRowSelectionColor(cx.Dark()), Opacity: core.Alpha(1)}
+				if focused {
+					style.BorderWidth = historyRowFocusRing
+					style.BorderColor = ui.ColorsOf(cx).Now().OnAccent
+				}
+				return style
+			}
+			if focused {
+				return core.Style{
+					Opacity: core.Alpha(1), BorderWidth: historyRowFocusRing,
+					BorderColor: ui.ColorsOf(cx).Now().Accent,
+				}
 			}
 			return hiddenStyle
 		},
@@ -178,10 +199,12 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 		Style:   core.Style{Width: core.Pct(100)},
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if open {
-				state.selectRow(item.ID)
+				if state.multi.Position(item.ID) == 0 {
+					state.selectRow(item.ID)
+				}
 			}
 		},
-		Children: historyRowMenu(cx, state, item),
+		Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node { return core.Group(historyRowMenu(cx, state, item)) })},
 	}
 }
 
@@ -236,7 +259,50 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 			Children: []core.Node{icon},
 		}
 	}
-	return source
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		if !state.selecting() {
+			return source
+		}
+		dark := cx.Dark()
+		position := state.multi.Position(item.ID)
+		var badge core.Node
+		if position > 0 {
+			fontSize := presentation.SelectionBadgeFontSize(position)
+			badge = core.View{
+				TestID: "history-row-badge-" + item.ID,
+				Style: core.Style{
+					Width: core.Pt(historyRowSelectionBadgeSize), Height: core.Pt(historyRowSelectionBadgeSize),
+					CornerRadius: historyRowSelectionBadgeSize / 2,
+					Background:   colors.Now().OnAccent,
+					AlignItems:   core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
+				},
+				Children: []core.Node{core.Text{
+					Content: strconv.Itoa(position), MaxLines: 1,
+					Style: core.Style{
+						Color: historyRowSelectionColor(dark), FontSize: core.Points(fontSize),
+						FontWeight: ui.Semibold, LineHeight: core.Points(fontSize + 1),
+					},
+				}},
+			}
+		} else {
+			badge = core.View{
+				TestID: "history-row-badge-" + item.ID,
+				Style: core.Style{
+					Width: core.Pt(historyRowSelectionBadgeSize), Height: core.Pt(historyRowSelectionBadgeSize),
+					CornerRadius: historyRowSelectionBadgeSize / 2,
+					BorderWidth:  historyRowSelectionBadgeStroke, BorderColor: panelSecondaryInk(colors.Now(), dark),
+					FlexShrink: core.NoShrink,
+				},
+			}
+		}
+		return core.View{
+			Style: core.Style{
+				Width: core.Pt(historyRowIconSize), Height: core.Pt(historyRowIconSize),
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
+			},
+			Children: []core.Node{badge},
+		}
+	})
 }
 
 func historyRowColumn(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, dark bool) []core.Node {

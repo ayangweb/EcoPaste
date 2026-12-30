@@ -89,6 +89,8 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 			state.setShortcutHelpOpen(false)
 		case state.previewOpen.Get():
 			state.closePreview()
+		case state.multi.Active():
+			state.endSelection()
 		default:
 			if !state.shortcuts.Get().CloseEnabled {
 				return
@@ -145,6 +147,9 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	// Enter or Space into its own press; a focused text field still keeps the
 	// Home/End keys that macOS leaves to its field editor.
 	notEditing := core.KeyOptions{When: core.KeyNotEditing, Repeat: true}
+	cx.OnKeyWith("mod+a", core.KeyOptions{When: core.KeyNotEditing}, state.selectResults)
+	cx.OnKeyWith("shift+up", notEditing, navigate(func(s presentation.PanelShortcuts) bool { return s.MoveUpEnabled }, func() { state.extendSelection(-1) }))
+	cx.OnKeyWith("shift+down", notEditing, navigate(func(s presentation.PanelShortcuts) bool { return s.MoveDownEnabled }, func() { state.extendSelection(1) }))
 	cx.OnKeyWith("up", notEditing, moveUp)
 	cx.OnKeyWith("down", notEditing, moveDown)
 	cx.OnKeyWith("home", notEditing, jumpFirst)
@@ -254,6 +259,9 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 	})
 	windowAction(shortcut.Open, shortcuts.OpenEnabled, shortcuts.Open, func() {
 		if s.shortcutBlocked() || s.model.ReadOnly || s.model.History == nil {
+			return
+		}
+		if s.multi.Active() {
 			return
 		}
 		row, ok := s.selectedRow()

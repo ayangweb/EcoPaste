@@ -46,6 +46,9 @@ func (s *historyState) runItemAction(id string, failure i18n.Key, run func(conte
 }
 
 func (s *historyState) openNoteEditor() {
+	if s.multi.Active() {
+		return
+	}
 	item, ok := s.selectedItem()
 	if !ok || s.model == nil {
 		return
@@ -95,6 +98,7 @@ func (s *historyState) saveNote() {
 // whether the preview overlay is open, matching keyboard navigation in a
 // list whose preview follows the selection when it is already visible.
 func (s *historyState) selectRow(id string) {
+	s.endSelection()
 	if id == "" {
 		return
 	}
@@ -123,7 +127,20 @@ func (s *historyState) selectIndex(index int) {
 	if index < 0 || index >= len(rows) {
 		return
 	}
+	if s.multi.Active() {
+		s.focusSelectionRow(rows[index].ID, index)
+		return
+	}
 	s.selectRow(rows[index].ID)
+	s.revealIndex(index)
+}
+
+// focusSelectionRow moves the keyboard cursor during selection mode without
+// touching the checked set.
+func (s *historyState) focusSelectionRow(id string, index int) {
+	if s.selectedID.Get() != id {
+		s.selectedID.Set(id)
+	}
 	s.revealIndex(index)
 }
 
@@ -159,6 +176,9 @@ func (s *historyState) firstVisibleRowIndex() int {
 // pasteNth pastes the row at offset from the first visible row, matching the
 // macOS visible-digit shortcuts rather than the first rows of the whole list.
 func (s *historyState) pasteNth(offset int) {
+	if s.multi.Active() {
+		return
+	}
 	rows := s.rows.Get()
 	index := s.firstVisibleRowIndex() + offset
 	if index < 0 || index >= len(rows) {
@@ -182,6 +202,10 @@ func (s *historyState) selectedItem() (presentation.HistoryItem, bool) {
 }
 
 func (s *historyState) requestDelete() {
+	if s.multi.Active() {
+		s.requestBatch(presentation.BatchDelete, "")
+		return
+	}
 	item, ok := s.selectedItem()
 	if !ok || !item.CanDelete {
 		return
@@ -203,6 +227,12 @@ func (s *historyState) requestDeleteFor(id string) {
 }
 
 func (s *historyState) deleteSelected() {
+	if len(s.pendingDelete.IDs) > 0 {
+		req := s.pendingDelete
+		s.closeDeleteConfirm()
+		s.runBatch(req)
+		return
+	}
 	if s.model == nil {
 		return
 	}
@@ -258,6 +288,15 @@ func (s *historyState) clearHistory(all bool) {
 }
 
 func (s *historyState) toggle(favorite bool) {
+	if s.multi.Active() {
+		opts := s.multi.Options()
+		action := opts.Pin
+		if favorite {
+			action = opts.Favorite
+		}
+		s.requestBatch(action, "")
+		return
+	}
 	if s.model == nil {
 		return
 	}
@@ -292,6 +331,10 @@ func (s *historyState) toggle(favorite bool) {
 }
 
 func (s *historyState) pasteItem() {
+	if s.multi.Active() {
+		s.requestBatch(presentation.BatchPaste, "")
+		return
+	}
 	s.pasteID(s.selectedID.Get())
 }
 
@@ -313,6 +356,10 @@ func (s *historyState) pasteID(id string) {
 }
 
 func (s *historyState) copyItem(plain bool) {
+	if s.multi.Active() {
+		s.requestBatch(presentation.BatchCopy, "")
+		return
+	}
 	s.copyID(s.selectedID.Get(), plain)
 }
 

@@ -191,12 +191,28 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	var tools []core.Node
 	if !state.model.ReadOnly {
 		tools = append(tools, toolbarSlot("clear", panelIconButton(cx, iconButtonSpec{
-			icon:    iconTrash,
-			label:   func() string { return i18n.T(i18n.PanelClearHistory) },
-			tooltip: func() string { return i18n.T(i18n.PanelClearHistory) },
-			testID:  "history-clear",
-			size:    panelHeaderIconSize,
-			onPress: func() { state.clearOpen.Set(true) },
+			icon: iconTrash,
+			label: func() string {
+				if state.selecting() {
+					return i18n.T(i18n.CommonDelete)
+				}
+				return i18n.T(i18n.PanelClearHistory)
+			},
+			tooltip: func() string {
+				if state.selecting() {
+					return i18n.T(i18n.CommonDelete)
+				}
+				return i18n.T(i18n.PanelClearHistory)
+			},
+			testID: "history-clear",
+			size:   panelHeaderIconSize,
+			onPress: func() {
+				if state.multi.Active() {
+					state.requestDelete()
+					return
+				}
+				state.clearOpen.Set(true)
+			},
 		})))
 	}
 	tools = append(tools, toolbarSlot("filter", filterMenu))
