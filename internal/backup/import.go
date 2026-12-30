@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -301,6 +302,9 @@ func extractPayload(ctx context.Context, reader *zip.Reader, root string) error 
 		if err != nil {
 			return err
 		}
+		if entry.FileInfo().IsDir() || strings.HasSuffix(entry.Name, "/") || strings.HasSuffix(entry.Name, "\\") {
+			continue
+		}
 		switch {
 		case name == "manifest.json":
 		case name == "db/clipboard.db":
@@ -455,9 +459,23 @@ func safeArchiveName(name string) (string, error) {
 	return filepath.ToSlash(clean), nil
 }
 
+type pendingImportOps struct {
+	rename    func(oldpath, newpath string) error
+	removeAll func(path string) error
+}
+
+var defaultPendingImportOps = pendingImportOps{
+	rename:    os.Rename,
+	removeAll: os.RemoveAll,
+}
+
 // ApplyPendingImport swaps a staged backup into the data root. It runs
 // before the database opens, and restores the previous files on failure.
 func ApplyPendingImport(ctx context.Context, paths *storage.Paths) (ImportResult, bool, error) {
+	return applyPendingImport(ctx, paths, defaultPendingImportOps)
+}
+
+func applyPendingImport(ctx context.Context, paths *storage.Paths, ops pendingImportOps) (ImportResult, bool, error) {
 	var result ImportResult
 	pending := filepath.Join(paths.State, storage.PendingBackupDir)
 	if _, err := os.Stat(pending); errors.Is(err, os.ErrNotExist) {
@@ -465,30 +483,30 @@ func ApplyPendingImport(ctx context.Context, paths *storage.Paths) (ImportResult
 	}
 	manifestData, err := os.ReadFile(filepath.Join(pending, "manifest.json"))
 	if err != nil {
-		os.RemoveAll(pending)
+		_ = ops.removeAll(pending)
 		return result, true, fmt.Errorf(i18n.T(i18n.BackupReadPendingManifest), err)
 	}
 	manifest, err := parseManifest(manifestData)
 	if err != nil {
-		os.RemoveAll(pending)
+		_ = ops.removeAll(pending)
 		return result, true, err
 	}
 	if _, err := os.Stat(filepath.Join(pending, "db", "clipboard.db")); err != nil {
-		os.RemoveAll(pending)
+		_ = ops.removeAll(pending)
 		return result, true, errors.New(i18n.T(i18n.BackupPendingMissingDB))
 	}
 	if err := validateSnapshot(ctx, pending); err != nil {
-		os.RemoveAll(pending)
+		_ = ops.removeAll(pending)
 		return result, true, err
 	}
 	settingsSrc := filepath.Join(pending, "config", "settings.json")
 	if _, err := os.Stat(settingsSrc); err != nil {
-		os.RemoveAll(pending)
+		_ = ops.removeAll(pending)
 		return result, true, errors.New(i18n.T(i18n.BackupPendingMissingConfig))
 	}
 
 	rollback := filepath.Join(paths.State, storage.BackupRollbackDir)
-	if err := os.RemoveAll(rollback); err != nil {
+	if err := ops.removeAll(rollback); err != nil {
 		return result, true, fmt.Errorf(i18n.T(i18n.BackupCleanRollback), err)
 	}
 	if err := os.MkdirAll(rollback, 0o755); err != nil {
@@ -497,17 +515,22 @@ func ApplyPendingImport(ctx context.Context, paths *storage.Paths) (ImportResult
 	swap := func(src, dst string) error {
 		if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
 			return nil
+		} else if err != nil {
+			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return err
 		}
-		return os.Rename(src, dst)
+		return ops.rename(src, dst)
 	}
 	settingsDst := filepath.Join(paths.Config, "settings.json")
 	fail := func(cause error) (ImportResult, bool, error) {
-		rollbackImport(paths, rollback)
-		os.RemoveAll(pending)
-		os.RemoveAll(rollback)
+		rollbackErr := rollbackImport(paths, rollback, ops)
+		_ = ops.removeAll(pending)
+		if rollbackErr != nil {
+			return result, true, fmt.Errorf("%w (rollback failed: %w)", cause, rollbackErr)
+		}
+		_ = ops.removeAll(rollback)
 		return result, true, cause
 	}
 	if err := swap(paths.DB, filepath.Join(rollback, "db")); err != nil {
@@ -528,25 +551,40 @@ func ApplyPendingImport(ctx context.Context, paths *storage.Paths) (ImportResult
 	if err := swap(settingsSrc, settingsDst); err != nil {
 		return fail(fmt.Errorf(i18n.T(i18n.BackupWriteSettings), err))
 	}
-	if err := os.RemoveAll(pending); err != nil {
-		return fail(fmt.Errorf(i18n.T(i18n.BackupCleanImport), err))
+	if err := ops.removeAll(pending); err != nil {
+		slog.Warn("clean pending backup directory", "module", "backup", "error", err)
 	}
-	os.RemoveAll(rollback)
+	if err := ops.removeAll(rollback); err != nil {
+		slog.Warn("clean backup rollback directory", "module", "backup", "error", err)
+	}
 	result.Items = manifest.ItemCount
 	return result, true, nil
 }
 
-func rollbackImport(paths *storage.Paths, rollback string) {
+func rollbackImport(paths *storage.Paths, rollback string, ops pendingImportOps) error {
 	settingsDst := filepath.Join(paths.Config, "settings.json")
+	var errs []error
 	restore := func(src, dst string) {
-		if _, err := os.Stat(src); err != nil {
+		if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
+			return
+		} else if err != nil {
+			errs = append(errs, fmt.Errorf("stat rollback %s: %w", dst, err))
 			return
 		}
-		os.RemoveAll(dst)
-		os.MkdirAll(filepath.Dir(dst), 0o755)
-		os.Rename(src, dst)
+		if err := ops.removeAll(dst); err != nil {
+			errs = append(errs, fmt.Errorf("remove %s: %w", dst, err))
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			errs = append(errs, fmt.Errorf("prepare %s: %w", dst, err))
+			return
+		}
+		if err := ops.rename(src, dst); err != nil {
+			errs = append(errs, fmt.Errorf("restore %s: %w", dst, err))
+		}
 	}
 	restore(filepath.Join(rollback, "db"), paths.DB)
 	restore(filepath.Join(rollback, "resources"), paths.Resources)
 	restore(filepath.Join(rollback, "settings.json"), settingsDst)
+	return errors.Join(errs...)
 }

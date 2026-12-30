@@ -211,3 +211,47 @@ func TestCanceledCopyMissingFilePreservesTarget(t *testing.T) {
 		t.Fatalf("canceled copy left temporary files: %v", err)
 	}
 }
+
+func TestExtractPayloadSkipsDirectoryEntries(t *testing.T) {
+	files := []importTestFile{
+		{"manifest.json", []byte(`{"formatVersion":2}`)},
+		{"db/clipboard.db", []byte("database")},
+		{"config/settings.json", []byte(`{}`)},
+		{"resources/clipboard-images/origin/a.png", []byte("png")},
+		{"resources/nested/small.bin", []byte("nested")},
+	}
+	entries := append([]importTestFile{
+		{"db/", nil},
+		{"config/", nil},
+		{"resources/", nil},
+		{"resources/clipboard-images/", nil},
+		{"resources/clipboard-images/origin/", nil},
+		{`resources/nested\`, nil},
+	}, files...)
+
+	archive := makeImportArchive(t, zip.Deflate, entries)
+	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if err := extractPayload(context.Background(), reader, root); err != nil {
+		t.Fatalf("extractPayload failed on archive with directory entries: %v", err)
+	}
+	for _, file := range files {
+		path := filepath.Join(root, filepath.FromSlash(file.name))
+		data, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(data, file.data) {
+			t.Fatalf("%s content = %q, err = %v; want %q", file.name, data, err, file.data)
+		}
+	}
+
+	traversal := makeImportArchive(t, zip.Store, []importTestFile{{"../escape/", nil}})
+	reader, err = zip.NewReader(bytes.NewReader(traversal), int64(len(traversal)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := extractPayload(context.Background(), reader, t.TempDir()); err == nil {
+		t.Fatal("extractPayload accepted traversal directory entry")
+	}
+}
