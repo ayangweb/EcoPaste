@@ -22,11 +22,11 @@
 
 - 当前状态：已接入真实数据根、设置、SQLite 历史与分组/备注/收藏/置顶/删除/清空、X11 剪贴板（文本/图片/文件/HTML/RTF）与 XTEST 粘贴注入、全局快捷键（X11 XGrabKey / Wayland XDG GlobalShortcuts portal）、StatusNotifier 托盘、应用菜单、面板置顶/跳过任务栏、拖拽导出、诊断与更新检查、备份导入导出、数据目录迁移与恢复默认、来源应用图标与文件图标、开机启动（XDG autostart）、1.x 静默导入及打包/发布链路；功能与主要桌面验收完成，处于发布候选阶段，正式发布前仍需完成 PR 合并、最低基线/其他发行版真机补验与发布环境实跑（限制见 [`docs/platforms/linux.md`](../platforms/linux.md) 与本文第 7 节）。
 - `CGO_ENABLED=0`，GTK4 由 NSGo 通过 `purego` 动态加载；Linux 运行环境必须是安装了 GTK 4.14+ 与 X11 运行库的真实 Linux 桌面。最低发行版基线为 Ubuntu 24.04 LTS（GTK 4.14.2）、Debian 13（GTK 4.18.6）与 Arch Linux x86_64；ARM64 目标为 Ubuntu 24.04 LTS arm64、Debian 13 arm64 等提供 GTK 4.14+ 的发行版（Arch Linux ARM 未验证）；Ubuntu 22.04（GTK 4.6）与 Debian 12（GTK 4.8）不受支持，`.deb` 通过 `libgtk-4-1 (>= 4.14)` 依赖约束拒绝旧版本。完整桌面验收仅在 Ubuntu 26.04.1 LTS（Xfce 4.20/X11 与 GNOME 50.1 Wayland）完成，其他发行版未做发行版级真机验收。音效需要 GStreamer（`gstreamer1.0-plugins-base`/`gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base`/`gst-plugins-good`），安装包将其列为推荐/可选依赖；缺失时仅音效不可用。`task build` 交叉构建 x64 与 ARM64 两套 `.deb`/Arch/AppImage；ARM64 尚未在 ARM64 真机或模拟桌面完成运行验收。
-- 工具链：Go 1.27.5、Task v3.55.0、`nsgo` CLI v0.7.0；Windows 上 `task check` 已覆盖 `nsgo check -target windows_arm64,windows_x64,linux_x64`，Linux 上 `task check` 覆盖 `nsgo check -target linux_x64,linux_arm64`，`task verify` 只覆盖当前平台可构建的包。
+- 工具链：Go 1.27.5、Task v3.55.0、`nsgo` CLI v0.8.0；Windows 上 `task check` 已覆盖 `nsgo check -target windows_arm64,windows_x64,linux_x64`，Linux 上 `task check` 覆盖 `nsgo check -target linux_x64,linux_arm64`，`task verify` 只覆盖当前平台可构建的包。
 - 手工验收要求（`docs/platforms/linux.md`）：在具备 GTK4 的 Linux 桌面环境启动应用，按改动覆盖真实功能路径（采集/写回/粘贴、搜索/分组/备注、预览/拖拽、托盘/菜单/快捷键、备份与数据目录、主题语言等，或对应 Wayland 降级矩阵），确认退出无残留；**不得以交叉编译通过代替 Linux 桌面手工验收**。
 - Wayland 现状：纯 Wayland 会话由 `wayland_data_control.go` 通过 `ext-data-control`/`wlr-data-control` 后台监听并读取文本/图片/文件/富文本、写回多 MIME，`Return`/双击降级为复制并隐藏面板，已在嵌套 Sway 1.11、KDE KWin 6.6.7、labwc 0.9.3 与 Wayfire 0.10.0 验收；无 data-control 的 GNOME Mutter 自动改用 Xwayland 剪贴板桥（XFixes 监听 + `ReadX11Clipboard` 读取 + `WriteRichClipboard` 富文本写回，需 `DISPLAY`/`XAUTHORITY`），无桥时外部复制不捕获且富文本退回纯文本；已在 Ubuntu 26.04 GNOME 50 Wayland 与嵌套 Weston 14 验证降级矩阵、GlobalShortcuts portal 稳定 ID 与确认框、SNI 托盘、普通 toplevel 面板及捕获/写回；KDE 嵌套及私有会话真实 Plasma Shell 验证 SNI 托盘/菜单、GlobalShortcuts 首次确认框/物理快捷键/录制改键与开机启动开关；Wayland 无法识别前台应用且无桌面级粘贴注入，真实 Plasma 登录会话（重登自启/系统级多屏缩放）、Ubuntu 24.04 最低基线与其余 Wayland 桌面仍待验收。
 
-### 2.2 运行时依赖（NSGo v0.7.0）
+### 2.2 运行时依赖（NSGo v0.8.0）
 
 - 官方要求：GTK **4.14+**、Pango、Cairo；网络图片需要 libsoup 3；Web 视图需要 WebKitGTK 6.0；音视频需要 GStreamer 插件（`docs/public/en/getting-started.md`）。
 - 实际 `purego.Dlopen` 加载的库（`internal/platform/linux`）：`libgtk-4`、`libpangoft2`、`libepoxy`、`libsoup-3.0`、`libpulse.so.0`（音频）、`libwayland-client`、`libX11/libXi/libXss/libXtst`（X11 快捷键、粘贴注入等）。
@@ -34,7 +34,7 @@
 
 ### 2.3 桌面能力矩阵（决定验收环境）
 
-NSGo v0.7.0 `docs/architecture/linux-compositors.md` 的矩阵摘要：
+NSGo v0.8.0 `docs/architecture/linux-compositors.md` 的矩阵摘要：
 
 | 能力 | 原生 X11（EWMH 窗口管理器） | XWayland（Wayland 下 X11 应用） | KDE KWin Wayland | GNOME/Mutter Wayland | wlroots（Sway/Hyprland） |
 | --- | --- | --- | --- | --- | --- |
@@ -187,9 +187,9 @@ curl -fLO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
 sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.27.5.linux-amd64.tar.gz
 echo 'export PATH=$PATH:/usr/local/go/bin:$HOME/go/bin' >> ~/.bashrc
 
-# Task v3.55.0 与 nsgo CLI v0.7.0（与 AGENTS.md / go.mod 同步）
+# Task v3.55.0 与 nsgo CLI v0.8.0（与 AGENTS.md / go.mod 同步）
 go install github.com/go-task/task/v3/cmd/task@v3.55.0
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 sudo ln -sf ~/go/bin/task /usr/local/bin/task
 sudo ln -sf ~/go/bin/nsgo /usr/local/bin/nsgo
 task --version && nsgo version
@@ -1111,7 +1111,7 @@ pkill -x xclip 2>/dev/null; pkill -x mousepad 2>/dev/null; true
 
 ## 9. 参考来源
 
-- NSGo v0.7.0：`docs/public/en/getting-started.md`（运行时要求）、`docs/architecture/linux-compositors.md`（合成器能力矩阵）— <https://github.com/nsgo-dev/nsgo/tree/v0.7.0>
+- NSGo v0.8.0：`docs/public/en/getting-started.md`（运行时要求）、`docs/architecture/linux-compositors.md`（合成器能力矩阵）— <https://github.com/nsgo-dev/nsgo/tree/v0.8.0>
 - Ubuntu 24.04 `libgtk-4-1` 4.14.2 — <https://packages.ubuntu.com/noble/amd64/libgtk-4-1>
 - Xubuntu 26.04 发布说明 — <https://xubuntu.org/releasedocs/26.04/release-notes/>、<https://xubuntu.org/releasedocs/26.04/since-24.04/>
 - Ubuntu 26.04 移除 Xorg 登录项 — <https://www.omgubuntu.co.uk/2026/04/ubuntu-26-04-drops-xorg-login>、<https://view.inews.qq.com/a/20260427A02KE800>

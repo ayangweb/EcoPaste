@@ -82,17 +82,15 @@ var keyOfText = [numTexts]string{
 	"appName",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("EcoPaste",
-	[]uint16{
-		8,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+EcoPaste
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("EcoPaste",
-	[]uint16{
-		8,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+EcoPaste
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

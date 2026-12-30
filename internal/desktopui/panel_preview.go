@@ -54,7 +54,7 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 							Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 10},
 							Children: []core.Node{
 								kubai.Icon{Symbol: kubai.Loader(), Size: 28, Color: colors.Muted()},
-								ui.Text(i18n.T(i18n.PanelLoading), 13, ui.Regular, colors.Muted),
+								uiText(i18n.T(i18n.PanelLoading), 13, ui.Regular, colors.Muted),
 							},
 						},
 					)

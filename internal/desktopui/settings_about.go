@@ -36,7 +36,7 @@ func aboutSettings(cx *core.Scope, state *settingsState, model Model, output ui.
 		Style: core.Style{Direction: core.Column, AlignItems: core.AlignCenter, Gap: 8},
 		Children: []core.Node{
 			aboutHeroIcon(model, dark),
-			ui.Text("EcoPaste", 24, ui.Semibold, output.Text),
+			uiText("EcoPaste", 24, ui.Semibold, output.Text),
 		},
 	}
 	card := core.View{
@@ -104,7 +104,7 @@ func aboutInfoRows(cx *core.Scope, state *settingsState, model Model, output ui.
 			Children: []core.Node{
 				core.View{
 					TestID:   "settings-about-version",
-					Children: []core.Node{ui.Text(version, 13, ui.Regular, output.Muted)},
+					Children: []core.Node{uiText(version, 13, ui.Regular, output.Muted)},
 				},
 				aboutTooltip(i18n.T(i18n.SettingsUpdateIntro), updateButton),
 			},
@@ -151,7 +151,7 @@ func aboutRow(output ui.Colors, symbol *kubai.Symbol, tint core.Color, title str
 			},
 			core.View{
 				Style:    core.Style{FlexGrow: 1, MinWidth: core.Pt(0)},
-				Children: []core.Node{ui.Text(title, 13, ui.Regular, output.Text)},
+				Children: []core.Node{uiText(title, 13, ui.Regular, output.Text)},
 			},
 			trailing,
 		},
@@ -201,7 +201,7 @@ func aboutActionButton(cx *core.Scope, output ui.Colors, text, label, testID str
 				Color:        accent,
 				Hover:        &core.Style{Color: ui.Mix(accent, ui.White(1), aboutLinkHover)},
 				Active:       &core.Style{Color: ui.Mix(accent, ui.Black(1), aboutLinkPressed)},
-				FocusVisible: ui.FocusRing(cx, 2),
+				FocusVisible: ui.FocusRing(2),
 			}
 		},
 		Children: []core.Node{

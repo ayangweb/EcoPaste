@@ -589,7 +589,7 @@ func readOnlyBanner(output ui.Colors) core.Node {
 		Children: []core.Node{
 			kubai.Icon{Symbol: kubai.Lock(), Size: 16, Color: output.Muted()},
 			core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
-				ui.Text(i18n.T(i18n.ShellReadOnlyNote), 12, ui.Regular, output.Muted),
+				uiText(i18n.T(i18n.ShellReadOnlyNote), 12, ui.Regular, output.Muted),
 			}},
 		},
 	}

@@ -18,8 +18,6 @@ func shellTrayIcon() []byte {
 
 // shellMenuBarMode hides the application menu bar until Alt or F10 reveals
 // it, matching Windows and keeping the native window title bar in place.
-// NSGo v0.7.0 hides an auto-hiding bar on the surface press before its menu
-// widget receives the click, so a revealed bar cannot be opened with the mouse.
 func shellMenuBarMode() desktop.MenuBarMode {
 	return desktop.MenuBarAutoHide
 }

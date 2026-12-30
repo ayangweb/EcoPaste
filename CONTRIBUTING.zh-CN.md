@@ -14,7 +14,7 @@
 
 - macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64），或安装了 GTK 4.14+（Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux）与 X11 运行库 `libx11`、`libxfixes`、`libxtst` 的 Linux（x64 或 ARM64）桌面；音效还需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。Ubuntu 24.04 CI 安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` 并运行无头 GTK/X11 剪贴板冒烟测试，桌面完整验收在 Ubuntu 26.04 LTS（x64）上进行。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
-- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.7.0**。
+- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.8.0**。
 - Task（go-task），当前为 **v3.55.0**。
 - 不使用 CGO：所有命令都在 `CGO_ENABLED=0` 下运行。
 
@@ -24,7 +24,7 @@
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
 task help        # 查看全部任务
