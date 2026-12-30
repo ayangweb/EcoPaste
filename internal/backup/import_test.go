@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -267,6 +268,113 @@ func TestApplyImportRestoresOnFailure(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(paths.Config, "settings.json")); err != nil {
 		t.Errorf("current settings were removed: %v", err)
+	}
+}
+
+func TestApplyImportKeepsRollbackWhenRestoreFails(t *testing.T) {
+	ctx := context.Background()
+	src, sourceRoot := testSource(t)
+	archive := filepath.Join(sourceRoot, "history.ecopastebak")
+	if _, err := Export(ctx, src, archive, ExportOptions{Mode: ModePlain}); err != nil {
+		t.Fatal(err)
+	}
+	paths := testImportPaths(t)
+	if _, err := StageImport(ctx, archive, "", paths.State); err != nil {
+		t.Fatal(err)
+	}
+
+	pending := filepath.Join(paths.State, storage.PendingBackupDir)
+	rollback := filepath.Join(paths.State, storage.BackupRollbackDir)
+	swapErr := errors.New("swap resources failed")
+	restoreErr := errors.New("restore database failed")
+	ops := pendingImportOps{
+		rename: func(oldpath, newpath string) error {
+			if oldpath == filepath.Join(pending, "resources") && newpath == paths.Resources {
+				return swapErr
+			}
+			if oldpath == filepath.Join(rollback, "db") && newpath == paths.DB {
+				return restoreErr
+			}
+			return os.Rename(oldpath, newpath)
+		},
+		removeAll: os.RemoveAll,
+	}
+
+	_, applied, err := applyPendingImport(ctx, paths, ops)
+	if !applied {
+		t.Fatal("applied = false, want true")
+	}
+	if !errors.Is(err, swapErr) || !errors.Is(err, restoreErr) {
+		t.Fatalf("err = %v, want errors wrapping %v and %v", err, swapErr, restoreErr)
+	}
+	rollbackDB, err := database.OpenSnapshot(ctx, filepath.Join(rollback, "db", "clipboard.db"))
+	if err != nil {
+		t.Fatalf("rollback database was not preserved: %v", err)
+	}
+	defer rollbackDB.Close()
+	if counts, err := rollbackDB.Counts(ctx); err != nil || counts.Items != 1 {
+		t.Fatalf("rollback database counts = %+v, err = %v; want 1 item", counts, err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.Resources, "old.png")); err != nil {
+		t.Errorf("resources were not restored: %v", err)
+	}
+	settings, err := os.ReadFile(filepath.Join(paths.Config, "settings.json"))
+	if err != nil || string(settings) != `{"general":{"trayIcon":false}}` {
+		t.Errorf("settings were not restored: %q, %v", settings, err)
+	}
+	if _, err := os.Stat(pending); !os.IsNotExist(err) {
+		t.Errorf("pending backup was not removed: %v", err)
+	}
+}
+
+func TestApplyImportDoesNotRollbackWhenPendingCleanupFails(t *testing.T) {
+	ctx := context.Background()
+	src, sourceRoot := testSource(t)
+	archive := filepath.Join(sourceRoot, "history.ecopastebak")
+	if _, err := Export(ctx, src, archive, ExportOptions{Mode: ModePlain}); err != nil {
+		t.Fatal(err)
+	}
+	paths := testImportPaths(t)
+	if _, err := StageImport(ctx, archive, "", paths.State); err != nil {
+		t.Fatal(err)
+	}
+
+	pending := filepath.Join(paths.State, storage.PendingBackupDir)
+	rollback := filepath.Join(paths.State, storage.BackupRollbackDir)
+	ops := pendingImportOps{
+		rename: os.Rename,
+		removeAll: func(path string) error {
+			if path == pending {
+				return errors.New("cleanup denied")
+			}
+			return os.RemoveAll(path)
+		},
+	}
+
+	result, applied, err := applyPendingImport(ctx, paths, ops)
+	if err != nil || !applied || result.Items != 3 {
+		t.Fatalf("result = %+v, applied = %t, err = %v; want 3 items, applied, nil err", result, applied, err)
+	}
+	db, err := database.OpenSnapshot(ctx, filepath.Join(paths.DB, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if counts, err := db.Counts(ctx); err != nil || counts.Items != 3 {
+		t.Fatalf("live database counts = %+v, err = %v; want 3 items", counts, err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.Resources, "clipboard-images", "origin", "a.png")); err != nil {
+		t.Errorf("imported resource missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.Resources, "old.png")); !os.IsNotExist(err) {
+		t.Errorf("old resource remained: %v", err)
+	}
+	settings, err := os.ReadFile(filepath.Join(paths.Config, "settings.json"))
+	if err != nil || string(settings) != `{"general":{}}` {
+		t.Errorf("settings = %q, %v; want imported settings", settings, err)
+	}
+	if _, err := os.Stat(rollback); !os.IsNotExist(err) {
+		t.Errorf("rollback directory was not removed: %v", err)
 	}
 }
 
