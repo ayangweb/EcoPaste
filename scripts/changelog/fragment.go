@@ -12,7 +12,7 @@ import (
 const fragmentDirectory = "changelog.d"
 
 var (
-	fragmentFileName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.md$`)
+	fragmentFileName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*\.md$`)
 	fragmentCommit   = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	fragmentTypes    = map[string]string{
 		"feature": "✨ Features",
@@ -61,7 +61,7 @@ func loadFragments(root string) ([]changelogFragment, []string, error) {
 		}
 		rel := filepath.ToSlash(filepath.Join(fragmentDirectory, name))
 		if !fragmentFileName.MatchString(name) {
-			issues = append(issues, fmt.Sprintf("%s: fragment filename must be lowercase kebab-case ending in .md", rel))
+			issues = append(issues, fmt.Sprintf("%s: fragment filename must be lowercase kebab-case ending in .md (e.g. windows-panel-dpi.md)", rel))
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(dir, name))
