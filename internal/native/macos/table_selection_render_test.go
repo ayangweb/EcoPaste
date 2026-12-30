@@ -3,7 +3,9 @@
 package macos
 
 import (
+	"bytes"
 	"fmt"
+	"image/png"
 	"reflect"
 	"testing"
 
@@ -150,12 +152,59 @@ func TestHistoryRowRefillRefreshesUnchangedSelection(t *testing.T) {
 	})
 }
 
+// historyLabelRendersDarkInk reports whether a label still paints dark glyph
+// pixels. A dynamic label color resolved under AppKit's emphasized background
+// style paints white ink, so this catches the user-visible regression even
+// when the stored text color looks correct.
+func historyLabelRendersDarkInk(label objc.ID) bool {
+	label.Send(sel("display"))
+	rect := bounds(label)
+	bitmap := label.Send(sel("bitmapImageRepForCachingDisplayInRect:"), rect)
+	if bitmap == 0 {
+		return false
+	}
+	label.Send(sel("cacheDisplayInRect:toBitmapImageRep:"), rect, bitmap)
+	data := bitmap.Send(sel("representationUsingType:properties:"), uint64(4),
+		objc.ID(class("NSDictionary")).Send(sel("dictionary")))
+	if data == 0 {
+		return false
+	}
+	raw := make([]byte, send[uint](data, sel("length")))
+	copy(raw, unsafeSlice(send[*byte](data, sel("bytes")), send[uint](data, sel("length"))))
+	decoded, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return false
+	}
+	bounds := decoded.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			red, _, _, alpha := decoded.At(x, y).RGBA()
+			if alpha >= 0x8000 && red < 0x6000 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func TestHistoryMultiSelectionUncheckRestoresRowAppearance(t *testing.T) {
 	withHistorySelectionPanel(t, func(panel *Panel, _ *[]string) {
+		// Render plain cards so query-highlighted ranges do not add dark ink
+		// when checking the title's actual selection text color.
+		panel.query = ""
+		panel.table.Send(sel("reloadData"))
 		panel.selectRow(0)
 		panelSelectionPressed(0, 0, panel.batchButtons[selectionToggle])
 		panel.selectMultiple(2, false, false)
 		cell := selectionTestCell(panel, 2)
+		cell.Send(sel("setAppearance:"), namedAppearance("NSAppearanceNameAqua"))
+		labelTags := []int64{rowTitleTag, rowPreviewTag, rowDetailTag}
+		for index := range maxRowFiles {
+			labelTags = append(labelTags, fileRowLabelTag(index))
+		}
+		if historyLabelRendersDarkInk(viewWithTag(cell, rowTitleTag)) {
+			t.Error("checked row title should render light ink on the selection fill")
+		}
 		selectedTitle, _, _ := historyRowTextColors(true)
 		if !historyRowSelected(cell) {
 			t.Fatal("clicking an unchecked row did not check it")
@@ -167,26 +216,62 @@ func TestHistoryMultiSelectionUncheckRestoresRowAppearance(t *testing.T) {
 			t.Error("mouse selection left a visible keyboard focus highlight")
 		}
 
-		// AppKit marks the clicked table cell emphasized before the table
-		// selection is reconciled. The row must clear that stale background
-		// style so its dynamic text colors return to the normal palette.
-		cell.Send(sel("setBackgroundStyle:"), int64(1))
-		panel.refreshVisibleSelection()
-		if got := send[int64](cell, sel("backgroundStyle")); got != 0 {
-			t.Fatalf("refresh kept emphasized cell background style %d", got)
+		// AppKit can apply table emphasis while tracking a click, after the
+		// selection refresh has already run. The row cell must refuse that
+		// style so neither the cell nor any label cell can turn dynamic
+		// label colors white.
+		assertCleanBackground := func(state string) {
+			t.Helper()
+			if got := send[int64](cell, sel("backgroundStyle")); got != 0 {
+				t.Fatalf("%s: row cell background style = %d, want regular", state, got)
+			}
+			for _, tag := range labelTags {
+				labelCell := viewWithTag(cell, tag).Send(sel("cell"))
+				if got := send[int64](labelCell, sel("backgroundStyle")); got != 0 {
+					t.Fatalf("%s: label %d background style = %d, want regular", state, tag, got)
+				}
+			}
 		}
 		cell.Send(sel("setBackgroundStyle:"), int64(1))
+		assertCleanBackground("late table emphasis")
+		if historyLabelRendersDarkInk(viewWithTag(cell, rowTitleTag)) {
+			t.Error("late table emphasis changed the checked card's text color")
+		}
 
+		// Even if a stale emphasized style reaches an individual text field
+		// cell directly, the next refresh must clear it everywhere.
+		for _, tag := range labelTags {
+			viewWithTag(cell, tag).Send(sel("cell")).Send(sel("setBackgroundStyle:"), int64(1))
+		}
+		panel.refreshVisibleSelection()
+		assertCleanBackground("refresh after stale label emphasis")
+
+		// Simulate AppKit marking the clicked checked row emphasized right
+		// before the click toggles it off; unchecking must still leave a
+		// clean card with normal text.
+		for _, tag := range labelTags {
+			viewWithTag(cell, tag).Send(sel("cell")).Send(sel("setBackgroundStyle:"), int64(1))
+		}
 		panel.selectMultiple(2, false, false)
 		if historyRowSelected(cell) || historyRowFocused(cell) {
 			t.Fatal("unchecking by mouse kept selection or keyboard focus")
 		}
-		if got := send[int64](cell, sel("backgroundStyle")); got != 0 {
-			t.Fatalf("unchecked row background style = %d, want regular", got)
-		}
+		assertCleanBackground("unchecked row")
 		normalTitle, _, _ := historyRowTextColors(false)
 		if color := rowTextAttribute(cell, "NSColor", 6); !objc.Send[bool](color, sel("isEqual:"), normalTitle) {
 			t.Error("unchecked row title kept the alternate selection color")
+		}
+		if !historyLabelRendersDarkInk(viewWithTag(cell, rowTitleTag)) {
+			t.Error("unchecked row title still rendered white text")
+		}
+
+		// AppKit can apply emphasis after the uncheck refresh has finished.
+		// The unchecked card must ignore it immediately, without waiting for
+		// another selection refresh, and keep rendering dark text.
+		cell.Send(sel("setBackgroundStyle:"), int64(1))
+		assertCleanBackground("late table emphasis after uncheck")
+		if !historyLabelRendersDarkInk(viewWithTag(cell, rowTitleTag)) {
+			t.Error("late table emphasis turned the unchecked row title white")
 		}
 
 		panel.runPanelAction("nextRow", panel.rows[2], false)
@@ -196,6 +281,9 @@ func TestHistoryMultiSelectionUncheckRestoresRowAppearance(t *testing.T) {
 		}
 		if got := send[int64](focused, sel("backgroundStyle")); got != 0 {
 			t.Fatalf("keyboard-focused row background style = %d, want regular", got)
+		}
+		if got := send[int64](viewWithTag(focused, rowTitleTag).Send(sel("cell")), sel("backgroundStyle")); got != 0 {
+			t.Fatalf("keyboard-focused title background style = %d, want regular", got)
 		}
 		if color := rowTextAttribute(focused, "NSColor", 6); !objc.Send[bool](color, sel("isEqual:"), normalTitle) {
 			t.Error("keyboard focus changed an unchecked row to white text")
@@ -207,9 +295,13 @@ func TestHistoryMultiSelectionUncheckRestoresRowAppearance(t *testing.T) {
 		if !historyRowSelected(focused) || !historyRowFocused(focused) {
 			t.Fatal("Space did not check the keyboard-focused row")
 		}
+		viewWithTag(focused, rowTitleTag).Send(sel("cell")).Send(sel("setBackgroundStyle:"), int64(1))
 		panel.runPanelAction("preview", panel.rows[3], false)
 		if historyRowSelected(focused) || !historyRowFocused(focused) {
 			t.Fatal("Space did not uncheck the keyboard-focused row")
+		}
+		if got := send[int64](viewWithTag(focused, rowTitleTag).Send(sel("cell")), sel("backgroundStyle")); got != 0 {
+			t.Fatalf("Space-unchecked title background style = %d, want regular", got)
 		}
 		if color := rowTextAttribute(focused, "NSColor", 6); !objc.Send[bool](color, sel("isEqual:"), normalTitle) {
 			t.Error("unchecking with the keyboard left white text")

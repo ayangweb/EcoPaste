@@ -32,12 +32,34 @@ func drawHistoryRowCard(self objc.ID, _ objc.SEL, _ CGRect) {
 }
 
 // normalizeHistoryRowBackground clears AppKit's automatic table selection
-// background style. Rows draw their own cards and explicit text colors, so a
-// lingering emphasized style would otherwise let AppKit paint dynamic text
-// colors such as white after a checked row is unchecked.
+// background style from the cell and every label cell. Rows draw their own
+// cards and explicit text colors, so an emphasized style that reaches a text
+// field cell (even through a stale direct update) would make AppKit resolve
+// dynamic colors such as labelColor to white after a checked row is unchecked.
 func normalizeHistoryRowBackground(cell objc.ID) {
-	if send[int64](cell, sel("backgroundStyle")) != 0 {
-		cell.Send(sel("setBackgroundStyle:"), int64(0))
+	clearBackgroundStyle(cell)
+	for _, tag := range []int64{rowTitleTag, rowPreviewTag, rowDetailTag} {
+		clearLabelBackgroundStyle(cell, tag)
+	}
+	for index := range maxRowFiles {
+		clearLabelBackgroundStyle(cell, fileRowLabelTag(index))
+	}
+}
+
+func clearLabelBackgroundStyle(cell objc.ID, tag int64) {
+	label := viewWithTag(cell, tag)
+	if label == 0 {
+		return
+	}
+	clearBackgroundStyle(label.Send(sel("cell")))
+}
+
+func clearBackgroundStyle(view objc.ID) {
+	if view == 0 {
+		return
+	}
+	if send[int64](view, sel("backgroundStyle")) != 0 {
+		view.Send(sel("setBackgroundStyle:"), int64(0))
 	}
 }
 

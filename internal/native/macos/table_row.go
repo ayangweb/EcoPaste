@@ -107,6 +107,13 @@ func registerHistoryRowViewsClass() error {
 				applyHistoryRowText(self, historyRowSelected(self))
 				self.Send(sel("setNeedsDisplay:"), true)
 			}},
+			{Cmd: sel("setBackgroundStyle:"), Fn: func(self objc.ID, _ objc.SEL, _ int64) {
+				// The card paints its own selection fill and text colors, so
+				// AppKit must never apply table emphasis to the cell or let it
+				// propagate to the labels. AppKit can call this while tracking
+				// clicks, after our own selection refresh has already run.
+				sendSuper[objc.ID](self, historyRowClass, sel("setBackgroundStyle:"), int64(0))
+			}},
 			{Cmd: sel("drawRect:"), Fn: drawHistoryRowCard},
 		})
 	if err != nil {
