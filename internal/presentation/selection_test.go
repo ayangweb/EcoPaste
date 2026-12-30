@@ -75,6 +75,48 @@ func TestMultiSelectionRetainRenumbersClickOrder(t *testing.T) {
 	}
 }
 
+func TestMultiSelectionRequestReverseKeepsClickOrder(t *testing.T) {
+	var selection MultiSelection
+	rows := []HistoryRow{
+		{ID: "a", Kind: "text", CanDelete: true},
+		{ID: "b", Kind: "text", CanDelete: false},
+		{ID: "c", Kind: "text", CanDelete: true},
+	}
+	selection.Click(rows, "a", 2, false, false)
+	selection.Click(rows, "a", 0, false, false)
+	selection.Click(rows, "a", 1, false, false)
+	normal := selection.Request(BatchPaste, "")
+	reverse := selection.RequestReverse(BatchPaste, "")
+	const want = "c,a,b"
+	if got := joinIDs(normal.IDs); got != want || normal.Reverse || joinIDs(normal.TransferIDs()) != want {
+		t.Fatalf("normal request ids=%s transfer=%s reverse=%v", got, joinIDs(normal.TransferIDs()), normal.Reverse)
+	}
+	if got := joinIDs(reverse.IDs); got != want || !reverse.Reverse || joinIDs(reverse.TransferIDs()) != "b,a,c" {
+		t.Fatalf("reverse request ids=%s transfer=%s reverse=%v", got, joinIDs(reverse.TransferIDs()), reverse.Reverse)
+	}
+	if got := joinIDs(reverse.IDs); got != want {
+		t.Fatalf("transfer order mutated frozen ids = %s", got)
+	}
+	if selection.Position("c") != 1 || selection.Position("a") != 2 || selection.Position("b") != 3 {
+		t.Fatal("reverse request changed visible click order")
+	}
+	deleted := selection.RequestReverse(BatchDelete, "")
+	if deleted.Protected != 1 || joinIDs(deleted.IDs) != "c,a" {
+		t.Fatalf("reverse delete = %+v", deleted)
+	}
+}
+
+func joinIDs(ids []string) string {
+	out := ""
+	for i, id := range ids {
+		if i > 0 {
+			out += ","
+		}
+		out += id
+	}
+	return out
+}
+
 func TestMultiSelectionOptionsAndBadgeSizing(t *testing.T) {
 	var selection MultiSelection
 	empty := selection.Options()

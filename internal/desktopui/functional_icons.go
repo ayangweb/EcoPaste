@@ -39,6 +39,10 @@ var (
 	iconHelp         functionalIcon = tabler.HelpCircle
 	iconArrowRight   functionalIcon = tabler.ArrowRight
 	iconChevronDown  functionalIcon = tabler.ChevronDown
+	iconSquareCheck  functionalIcon = tabler.SquareCheck
+	iconListCheck    functionalIcon = tabler.ListCheck
+	iconSwitch       functionalIcon = tabler.SwitchHorizontal
+	iconX            functionalIcon = tabler.X
 
 	// The group overflow menu is an NSGo control without an AppKit equivalent,
 	// so it uses a matching Tabler glyph.

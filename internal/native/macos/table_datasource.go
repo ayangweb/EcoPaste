@@ -26,7 +26,9 @@ func historyTargetMethods() []objc.MethodDef {
 			}
 		}},
 		{Cmd: sel("menuPaste:"), Fn: menuAction("activate")},
+		{Cmd: sel("menuPasteReverse:"), Fn: menuAction("activateReverse")},
 		{Cmd: sel("menuCopy:"), Fn: menuAction("copy")},
+		{Cmd: sel("menuCopyReverse:"), Fn: menuAction("copyReverse")},
 		{Cmd: sel("menuCopyPlain:"), Fn: menuAction("copyPlain")},
 		{Cmd: sel("menuFavorite:"), Fn: menuAction("toggleFavorite")},
 		{Cmd: sel("menuPin:"), Fn: menuAction("togglePinned")},

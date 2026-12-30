@@ -191,10 +191,19 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 		TestID:  "history-row-" + item.ID,
 		Style:   core.Style{Width: core.Pct(100)},
 		OnOpenChange: func(open bool, _ base.Reason) {
-			if open {
+			if !open {
+				return
+			}
+			if state.selecting() {
 				if state.multi.Position(item.ID) == 0 {
-					state.selectRow(item.ID)
+					if index, ok := state.rowPosition(item.ID); ok {
+						state.selectMultipleFocus(index, false, false, false)
+					}
 				}
+				return
+			}
+			if state.multi.Position(item.ID) == 0 {
+				state.selectRow(item.ID)
 			}
 		},
 		Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node { return core.Group(historyRowMenu(cx, state, item)) })},

@@ -182,9 +182,13 @@ func (p *Panel) populateBatchMenu(menu objc.ID) {
 		copyLabel, pasteLabel := opts.TransferLabels()
 		addMenuItem(menu, p.table, i18n.T(pasteLabel), "menuPaste:", clipboardIconClipboard)
 		addMenuItem(menu, p.table, i18n.T(copyLabel), "menuCopy:", clipboardIconCopy)
+		if p.multi.Len() > 1 {
+			addMenuItem(menu, p.table, i18n.T(i18n.BatchPasteReverse), "menuPasteReverse:", clipboardIconClipboard)
+			addMenuItem(menu, p.table, i18n.T(i18n.BatchCopyReverse), "menuCopyReverse:", clipboardIconCopy)
+		}
 	}
 	if p.multi.Len() > 1 {
-		addMenuItem(menu, p.table, i18n.T(i18n.ReverseSelection), "menuReverse:", clipboardIconArrowsSort)
+		addMenuItem(menu, p.table, i18n.T(i18n.ReverseSelection), "menuReverse:", clipboardIconSwitch)
 	}
 	if opts.Text || opts.Files || p.multi.Len() > 1 {
 		menu.Send(sel("addItem:"), objc.ID(class("NSMenuItem")).Send(sel("separatorItem")))

@@ -28,6 +28,10 @@ func TestFunctionalIconsResolve(t *testing.T) {
 		"pencil":        iconPencil,
 		"help-circle":   iconHelp,
 		"arrow-right":   iconArrowRight,
+		"square-check":  iconSquareCheck,
+		"list-check":    iconListCheck,
+		"switch":        iconSwitch,
+		"x":             iconX,
 		"dots":          iconDots,
 	}
 	for name, source := range icons {

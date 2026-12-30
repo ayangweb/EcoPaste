@@ -142,6 +142,7 @@ type BatchRequest struct {
 	IDs       []string
 	Action    BatchAction
 	GroupID   string
+	Reverse   bool
 	Protected int
 }
 
@@ -159,7 +160,17 @@ const (
 )
 
 func (s *MultiSelection) Request(action BatchAction, groupID string) BatchRequest {
-	req := BatchRequest{Action: action, GroupID: groupID, IDs: make([]string, 0, len(s.items))}
+	return s.request(action, groupID, false)
+}
+
+// RequestReverse freezes the same target set as Request and asks transfers to
+// use the opposite click order without mutating the visible numbering.
+func (s *MultiSelection) RequestReverse(action BatchAction, groupID string) BatchRequest {
+	return s.request(action, groupID, true)
+}
+
+func (s *MultiSelection) request(action BatchAction, groupID string, reverse bool) BatchRequest {
+	req := BatchRequest{Action: action, GroupID: groupID, Reverse: reverse, IDs: make([]string, 0, len(s.items))}
 	for _, item := range s.items {
 		if action == BatchDelete && !item.CanDelete {
 			req.Protected++
@@ -168,6 +179,17 @@ func (s *MultiSelection) Request(action BatchAction, groupID string) BatchReques
 		req.IDs = append(req.IDs, item.ID)
 	}
 	return req
+}
+
+// TransferIDs returns the target IDs in write order, reversed when the request
+// asks for reverse-order copy or paste.
+func (r BatchRequest) TransferIDs() []string {
+	if !r.Reverse || (r.Action != BatchCopy && r.Action != BatchPaste) || len(r.IDs) < 2 {
+		return r.IDs
+	}
+	ids := slices.Clone(r.IDs)
+	slices.Reverse(ids)
+	return ids
 }
 
 type BatchOptions struct {

@@ -3,6 +3,7 @@ package desktopui
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -121,6 +122,113 @@ func TestPanelBatchMenuAndEscape(t *testing.T) {
 	req := h.next(t)
 	if req.Action != presentation.BatchFavorite || !slices.Equal(req.IDs, []string{"1", "3"}) {
 		t.Fatalf("favorite = %+v", req)
+	}
+}
+
+func TestPanelBatchHeaderEntryAndTooltips(t *testing.T) {
+	h := selectionHistoryFixture(4)
+	app := startPanel(t, Model{History: h})
+	app.WaitFor("text:Card 0", 2*time.Second)
+	search := app.WaitFor("id:history-search-slot", 2*time.Second)
+	multiSlot := app.WaitFor("id:history-toolbar-multi", 2*time.Second)
+	clearSlot := app.WaitFor("id:history-toolbar-clear", 2*time.Second)
+	multi := app.WaitFor("id:history-multi", 2*time.Second)
+	if math.Abs(float64(multiSlot.Frame.Size.Width)-panelHeaderIconSize) > 0.5 ||
+		math.Abs(float64(multiSlot.Frame.Size.Height)-panelHeaderIconSize) > 0.5 {
+		t.Fatalf("multi-select slot = %v x %v, want %v square", multiSlot.Frame.Size.Width, multiSlot.Frame.Size.Height, panelHeaderIconSize)
+	}
+	if gap := float64(multiSlot.Frame.Origin.X) - float64(search.Frame.Origin.X+search.Frame.Size.Width); math.Abs(gap-10) > 0.5 {
+		t.Fatalf("gap between search and multi-select = %v, want 10 (search=%+v multi=%+v)", gap, search.Frame, multiSlot.Frame)
+	}
+	if gap := float64(clearSlot.Frame.Origin.X) - float64(multiSlot.Frame.Origin.X+multiSlot.Frame.Size.Width); math.Abs(gap-2) > 0.5 {
+		t.Fatalf("gap between multi-select and clear = %v, want 2", gap)
+	}
+	if got := multi.Props.Description; got != i18n.T(i18n.MultiSelectTooltip) {
+		t.Fatalf("multi-select tooltip = %q, want %q", got, i18n.T(i18n.MultiSelectTooltip))
+	}
+	multiX := multiSlot.Frame.Origin.X
+
+	app.Press("id:history-multi")
+	exit := app.WaitFor("id:history-exit-multi", time.Second)
+	if exitSlot := app.WaitFor("id:history-toolbar-multi", time.Second); exitSlot.Frame.Origin.X != multiX {
+		t.Fatalf("selection toggle moved from %v to %v when entering selection", multiX, exitSlot.Frame.Origin.X)
+	}
+	if exit.Props.Description != i18n.T(i18n.ExitSelectionTooltip) {
+		t.Fatalf("exit tooltip = %q", exit.Props.Description)
+	}
+	if app.Exists("id:history-clear") {
+		t.Fatal("clear history stayed visible during selection")
+	}
+	if app.Exists("id:history-batch-delete") {
+		t.Fatal("delete appeared before any row was selected")
+	}
+	app.Press("text:Card 0")
+	app.Press("text:Card 2")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), time.Second)
+	for id, want := range map[string]i18n.Key{
+		"history-all":          i18n.SelectResultsTooltip,
+		"history-batch-paste":  i18n.BatchPasteTextTooltip,
+		"history-batch-copy":   i18n.BatchCopyTextTooltip,
+		"history-batch-delete": i18n.BatchDeleteTooltip,
+	} {
+		if got := app.WaitFor("id:"+id, time.Second).Props.Description; got != i18n.T(want) {
+			t.Fatalf("%s tooltip = %q, want %q", id, got, i18n.T(want))
+		}
+	}
+	app.Hover("id:history-batch-menu")
+	app.WaitFor("text:"+i18n.T(i18n.SelectionActionsTooltip), 2*time.Second)
+	app.HoverOut()
+	app.Press("id:history-exit-multi")
+	app.WaitFor("id:history-multi", time.Second)
+	app.WaitFor("id:history-clear", time.Second)
+}
+
+func TestPanelBatchReverseTransferAndRightClick(t *testing.T) {
+	h := selectionHistoryFixture(4)
+	app := startPanel(t, Model{History: h})
+	app.WaitFor("text:Card 0", 2*time.Second)
+	app.Press("id:history-multi")
+	app.Press("text:Card 1")
+	app.Press("id:history-batch-menu")
+	app.WaitFor("id:batch-copy", time.Second)
+	if app.Exists("id:batch-paste-reverse") || app.Exists("id:batch-copy-reverse") {
+		t.Fatal("single item selection offered reverse transfer")
+	}
+	app.Press("id:batch-copy")
+	if req := h.next(t); req.Action != presentation.BatchCopy || req.Reverse || !slices.Equal(req.IDs, []string{"1"}) {
+		t.Fatalf("single copy = %+v", req)
+	}
+	app.WaitFor("id:history-multi", time.Second)
+
+	app.Press("id:history-multi")
+	app.Press("text:Card 3")
+	app.Press("text:Card 0")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), time.Second)
+	// Right-clicking an unchecked row checks it and keeps selection mode.
+	app.RightClick("text:Card 2")
+	app.WaitFor("id:batch-paste-reverse", time.Second)
+	if !app.Exists("id:history-exit-multi") {
+		t.Fatal("right-clicking an unchecked row exited selection mode")
+	}
+	if count := i18n.Tf(i18n.SelectedCount, 3); !app.Exists("text:" + count) {
+		t.Fatalf("right-clicked row was not added to selection")
+	}
+	app.Press("id:batch-paste-reverse")
+	req := h.next(t)
+	if req.Action != presentation.BatchPaste || !req.Reverse || !slices.Equal(req.IDs, []string{"3", "0", "2"}) ||
+		!slices.Equal(req.TransferIDs(), []string{"2", "0", "3"}) {
+		t.Fatalf("reverse paste = %+v", req)
+	}
+	app.WaitFor("id:history-multi", time.Second)
+
+	app.Press("id:history-multi")
+	app.Press("text:Card 0")
+	app.Press("text:Card 3")
+	app.Press("id:history-batch-menu")
+	app.Press("id:batch-copy-reverse")
+	req = h.next(t)
+	if req.Action != presentation.BatchCopy || !req.Reverse || !slices.Equal(req.TransferIDs(), []string{"3", "0"}) {
+		t.Fatalf("reverse copy = %+v", req)
 	}
 }
 func TestPanelBatchSearchOwnsEditing(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/database"
@@ -62,6 +63,47 @@ func TestSelectionTransferWritesOnceInClickOrder(t *testing.T) {
 		t.Fatal("partial write after missing item")
 	}
 }
+func TestSelectionReverseTransferReversesPayload(t *testing.T) {
+	ctx := t.Context()
+	cfg := settings.Default().Clipboard
+	cfg.Content.UpdateOnReuse = true
+	svc, db, _ := testService(t, cfg)
+	writer := &fakeWriter{}
+	svc.Writer = writer
+	svc.Guard = NewGuard()
+	first, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindText, Content: "second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := presentation.BatchRequest{Action: presentation.BatchPaste, IDs: []string{second, first}, Reverse: true}
+	if changed, err := svc.ApplyBatch(ctx, req); err != nil || !changed {
+		t.Fatalf("reverse paste failed: changed=%v err=%v", changed, err)
+	}
+	if writer.payload.Text != "first\nsecond" {
+		t.Fatalf("reverse paste text = %q", writer.payload.Text)
+	}
+	if !slices.Equal(req.IDs, []string{second, first}) {
+		t.Fatalf("reverse transfer mutated request ids: %v", req.IDs)
+	}
+	for _, id := range req.IDs {
+		item, err := db.FindByID(ctx, id)
+		if err != nil || item.UseCount != 2 {
+			t.Fatal("reverse transfer did not reuse every selected item")
+		}
+	}
+	copyReq := presentation.BatchRequest{Action: presentation.BatchCopy, IDs: []string{first, second}, Reverse: true}
+	if changed, err := svc.ApplyBatch(ctx, copyReq); err != nil || !changed {
+		t.Fatalf("reverse copy failed: changed=%v err=%v", changed, err)
+	}
+	if writer.payload.Text != "second\nfirst" {
+		t.Fatalf("reverse copy text = %q", writer.payload.Text)
+	}
+}
+
 func TestSelectionFilesAndImageCleanup(t *testing.T) {
 	ctx := t.Context()
 	svc, db, images := testService(t, settings.Default().Clipboard)

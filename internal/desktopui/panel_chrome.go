@@ -110,6 +110,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	// panel surface, with no rim or glyph, and places the toolbar icons to
 	// its right with a 10pt gap before the first icon.
 	search := core.View{
+		TestID: "history-search-slot",
 		// 2pt header gap + 8pt margin gives the macOS 10pt gap between the
 		// search field and the first toolbar icon.
 		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(26), Margin: core.Edges{Right: 8}},
@@ -179,8 +180,9 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		Children:  filterItems,
 	}
 
-	// The header toolbar follows macOS order from left to right: clear
-	// history, filter, settings, and window pin at the far right.
+	// The header toolbar follows macOS order from left to right: the
+	// multi-select toggle beside the search field, then clear history, filter,
+	// settings, and window pin at the far right.
 	toolbarSlot := func(name string, child core.Node) core.Node {
 		return core.View{
 			TestID:   "history-toolbar-" + name,
@@ -190,29 +192,20 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	}
 	var tools []core.Node
 	if !state.model.ReadOnly {
-		tools = append(tools, toolbarSlot("clear", panelIconButton(cx, iconButtonSpec{
-			icon: iconTrash,
-			label: func() string {
-				if state.selecting() {
-					return i18n.T(i18n.CommonDelete)
-				}
-				return i18n.T(i18n.PanelClearHistory)
-			},
-			tooltip: func() string {
-				if state.selecting() {
-					return i18n.T(i18n.CommonDelete)
-				}
-				return i18n.T(i18n.PanelClearHistory)
-			},
-			testID: "history-clear",
-			size:   panelHeaderIconSize,
-			onPress: func() {
-				if state.multi.Active() {
-					state.requestDelete()
-					return
-				}
-				state.clearOpen.Set(true)
-			},
+		// Selection mode hides clear history while keeping its 26pt slot so
+		// the toolbar and search width do not jump when entering selection.
+		tools = append(tools, toolbarSlot("clear", core.Dynamic(func(cx *core.Scope) core.Node {
+			if state.selecting() {
+				return core.View{Style: core.Style{Width: core.Pt(panelHeaderIconSize), Height: core.Pt(panelHeaderIconSize), FlexShrink: core.NoShrink}}
+			}
+			return panelIconButton(cx, iconButtonSpec{
+				icon:    iconTrash,
+				label:   func() string { return i18n.T(i18n.PanelClearHistory) },
+				tooltip: func() string { return i18n.T(i18n.PanelClearHistory) },
+				testID:  "history-clear",
+				size:    panelHeaderIconSize,
+				onPress: func() { state.clearOpen.Set(true) },
+			})
 		})))
 	}
 	tools = append(tools, toolbarSlot("filter", filterMenu))
@@ -244,6 +237,9 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	}
 
 	headerChildren := []core.Node{search}
+	if !state.model.ReadOnly && state.model.History != nil {
+		headerChildren = append(headerChildren, toolbarSlot("multi", selectionToggleButton(cx, state)))
+	}
 	headerChildren = append(headerChildren, tools...)
 	return core.View{
 		Style: core.Style{

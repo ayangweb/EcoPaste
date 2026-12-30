@@ -53,6 +53,7 @@ type headerLayout struct {
 	searchY     float64
 	searchWidth float64
 	iconY       float64
+	multiX      float64
 	clearX      float64
 	filterX     float64
 	settingsX   float64
@@ -60,9 +61,10 @@ type headerLayout struct {
 	listTop     float64
 }
 
-// headerToolbar holds the x of the header's icon buttons, from the clear
-// button on the left to the pin on the right.
+// headerToolbar holds the x of the header's icon buttons, from the
+// multi-select toggle beside the search field to the pin on the right.
 type headerToolbar struct {
+	multi    float64
 	clear    float64
 	filter   float64
 	settings float64
@@ -76,6 +78,9 @@ func layoutPanel(p *Panel, width, height float64) {
 
 	header := layoutHeader(width, height)
 	setFrame(p.search, header.searchX, header.searchY, header.searchWidth, panelSearchText)
+	if toggle := p.batchButtons[selectionToggle]; toggle != 0 {
+		setFrame(toggle, header.multiX, header.iconY, panelIconSize, panelIconSize)
+	}
 	setFrame(p.clearButton, header.clearX, header.iconY, panelIconSize, panelIconSize)
 	setFrame(p.filterButton, header.filterX, header.iconY, panelIconSize, panelIconSize)
 	setFrame(p.settingsButton, header.settingsX, header.iconY, panelIconSize, panelIconSize)
@@ -99,8 +104,9 @@ func layoutPanel(p *Panel, width, height float64) {
 
 func layoutFooter(p *Panel, width float64) {
 	footerWidth := width - 2*panelSidePadding - panelShortcutSize - 8
-	for _, button := range p.batchButtons {
-		if button == 0 || send[bool](button, sel("isHidden")) {
+	for index, button := range p.batchButtons {
+		// The multi-select toggle lives beside the search field in the header.
+		if index == selectionToggle || button == 0 || send[bool](button, sel("isHidden")) {
 			continue
 		}
 		setFrame(button, panelSidePadding+footerWidth-panelShortcutSize, (panelFooterHeight-panelShortcutSize)/2, panelShortcutSize, panelShortcutSize)
@@ -129,6 +135,7 @@ func layoutHeader(width, height float64) headerLayout {
 		searchY:     searchY,
 		searchWidth: panelSearchWidth(width),
 		iconY:       headerBottom,
+		multiX:      toolbar.multi,
 		clearX:      toolbar.clear,
 		filterX:     toolbar.filter,
 		settingsX:   toolbar.settings,
@@ -137,18 +144,21 @@ func layoutHeader(width, height float64) headerLayout {
 	}
 }
 
-// headerToolbarX places the icon buttons from the right edge inwards.
+// headerToolbarX places the icon buttons from the right edge inwards, with
+// the multi-select toggle directly after the search field.
 func headerToolbarX(width float64) headerToolbar {
 	pin := width - panelHeaderFrameMargin - panelIconSize
 	settings := pin - panelIconGap - panelIconSize
 	filter := settings - panelIconGap - panelIconSize
 	clear := filter - panelIconGap - panelIconSize
-	return headerToolbar{clear: clear, filter: filter, settings: settings, pin: pin}
+	multi := clear - panelIconGap - panelIconSize
+	return headerToolbar{multi: multi, clear: clear, filter: filter, settings: settings, pin: pin}
 }
 
-// panelSearchWidth leaves room for the clear, filter, settings and pin buttons.
+// panelSearchWidth leaves room for the multi-select, clear, filter, settings
+// and pin buttons.
 func panelSearchWidth(width float64) float64 {
-	return headerToolbarX(width).clear - panelHeaderSearchMargin - panelToolbarGap
+	return headerToolbarX(width).multi - panelHeaderSearchMargin - panelToolbarGap
 }
 
 func layoutEmptyState(p *Panel, width, scrollY, scrollHeight float64) {

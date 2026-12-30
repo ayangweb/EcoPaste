@@ -46,7 +46,9 @@ func historyTableRightMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	if p := panelsByTable[self]; p != nil {
 		row := historyRowAtEvent(self, event)
 		if row >= 0 && row < len(p.rows) {
-			if p.multi.Position(p.rows[row].ID) == 0 {
+			if p.multi.Active() {
+				p.addSelectionRow(row)
+			} else if p.multi.Position(p.rows[row].ID) == 0 {
 				p.selectRow(row)
 			}
 		}

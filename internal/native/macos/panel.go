@@ -328,7 +328,9 @@ func newToolbarButton(icon clipboardIcon, action string, label i18n.Key, tinted 
 	}
 	button.Send(sel("setTarget:"), searchTarget)
 	button.Send(sel("setAction:"), sel(action))
-	button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(label)))
+	text := nsString(i18n.T(label))
+	button.Send(sel("setAccessibilityLabel:"), text)
+	button.Send(sel("setToolTip:"), text)
 	return button
 }
 
@@ -465,7 +467,9 @@ func (p *Panel) togglePinned() {
 	}
 	p.pin.Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
 	p.pin.Send(sel("setContentTintColor:"), tint)
-	p.pin.Send(sel("setAccessibilityLabel:"), nsString(label))
+	text := nsString(label)
+	p.pin.Send(sel("setAccessibilityLabel:"), text)
+	p.pin.Send(sel("setToolTip:"), text)
 	p.cx.Emit("pinChanged", p.pinned)
 }
 
@@ -513,7 +517,7 @@ func (p *Panel) updateEmptyState() {
 func (p *Panel) updateFooter() {
 	if p.multi.Active() {
 		p.footer.Send(sel("setStringValue:"), nsString(i18n.Tf(i18n.SelectedCount, p.multi.Len())))
-		p.footer.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+		p.footer.Send(sel("setTextColor:"), objc.ID(classNSColor).Send(sel("labelColor")))
 		return
 	}
 	if p.loading {

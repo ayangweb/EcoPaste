@@ -37,6 +37,18 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		if !send[bool](p.clearButton, sel("isHidden")) || send[bool](p.batchButtons[selectionDelete], sel("isHidden")) {
 			t.Error("delete controls do not match the selection")
 		}
+		header := layoutHeader(420, 560)
+		toggleFrame := send[CGRect](p.batchButtons[selectionToggle], sel("frame"))
+		if toggleFrame.Origin.X != header.multiX || toggleFrame.Origin.Y != header.iconY ||
+			toggleFrame.Size.Width != panelIconSize || toggleFrame.Size.Height != panelIconSize {
+			t.Errorf("multi-select toggle frame = %+v, want header slot at %v,%v", toggleFrame, header.multiX, header.iconY)
+		}
+		if tooltip := goString(p.batchButtons[selectionToggle].Send(sel("toolTip"))); tooltip != i18n.T(i18n.ExitSelectionTooltip) {
+			t.Errorf("active toggle tooltip = %q", tooltip)
+		}
+		if tooltip := goString(p.batchButtons[selectionAll].Send(sel("toolTip"))); tooltip != i18n.T(i18n.SelectResultsTooltip) {
+			t.Errorf("select-all tooltip = %q", tooltip)
+		}
 		p.selectMultiple(1, true, false)
 		p.refreshHistoryRow(2)
 		if pos := selectionBadgePosition(viewWithTag(selectionTestCell(p, 2), rowOrderTag)); pos != 2 {
@@ -48,12 +60,22 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		menu := objc.ID(class("NSMenu")).Send(sel("new"))
 		defer menu.Send(sel("release"))
 		p.populateBatchMenu(menu)
-		if send[int64](menu, sel("numberOfItems")) < 6 {
+		if send[int64](menu, sel("numberOfItems")) < 10 {
 			t.Error("incomplete batch menu")
 		}
 		p.runPanelAction("activate", p.rows[1], false)
-		if len(actions) != 1 || actions[0].Action != presentation.BatchPaste || !slices.Equal(actions[0].IDs, []string{"3", "2", "1"}) {
+		if len(actions) != 1 || actions[0].Action != presentation.BatchPaste || !slices.Equal(actions[0].IDs, []string{"3", "2", "1"}) || actions[0].Reverse {
 			t.Errorf("unexpected transfer %+v", actions)
+			return
+		}
+		p.runPanelAction("activateReverse", p.rows[1], false)
+		if len(actions) != 2 || actions[1].Action != presentation.BatchPaste || !actions[1].Reverse || !slices.Equal(actions[1].IDs, []string{"3", "2", "1"}) || !slices.Equal(actions[1].TransferIDs(), []string{"1", "2", "3"}) {
+			t.Errorf("unexpected reverse transfer %+v", actions)
+			return
+		}
+		p.runPanelAction("copyReverse", p.rows[1], false)
+		if len(actions) != 3 || actions[2].Action != presentation.BatchCopy || !actions[2].Reverse {
+			t.Errorf("unexpected reverse copy %+v", actions)
 			return
 		}
 		p.selectMultiple(0, false, false)
@@ -165,6 +187,25 @@ func TestPanelBatchKeyboardFocusAndBackgroundPrune(t *testing.T) {
 		if !send[bool](p.batchButtons[selectionCopy], sel("isHidden")) {
 			t.Error("copy control stayed visible after the last checked row vanished")
 		}
+	})
+}
+
+func TestPanelBatchAddSelectionRowKeepsSelectionMode(t *testing.T) {
+	withHistorySelectionPanel(t, func(p *Panel, _ *[]string) {
+		p.SetProp("total", int64(4))
+		if tooltip := goString(p.batchButtons[selectionToggle].Send(sel("toolTip"))); tooltip != i18n.T(i18n.MultiSelectTooltip) {
+			t.Errorf("idle multi-select tooltip = %q, want %q", tooltip, i18n.T(i18n.MultiSelectTooltip))
+		}
+		p.selectMultiple(0, false, false)
+		p.addSelectionRow(2)
+		if !p.multi.Active() || p.multi.Len() != 2 || p.multi.Position("0") != 1 || p.multi.Position("2") != 2 {
+			t.Fatalf("right-click row was not added to the active selection")
+		}
+		p.addSelectionRow(2)
+		if p.multi.Len() != 2 || p.multi.Position("2") != 2 {
+			t.Fatal("right-clicking an already checked row changed the selection")
+		}
+		p.endSelection()
 	})
 }
 

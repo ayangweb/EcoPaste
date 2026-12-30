@@ -8,7 +8,7 @@ func TestPanelSearchWidthLeavesRoomForToolbar(t *testing.T) {
 	const width = 420.0
 	toolbar := headerToolbarX(width)
 	got := panelSearchWidth(width)
-	want := toolbar.clear - panelHeaderSearchMargin - panelToolbarGap
+	want := toolbar.multi - panelHeaderSearchMargin - panelToolbarGap
 	if got != want {
 		t.Fatalf("search width = %v, want %v", got, want)
 	}
@@ -16,8 +16,24 @@ func TestPanelSearchWidthLeavesRoomForToolbar(t *testing.T) {
 		t.Fatalf("search width = %v, too narrow for the panel", got)
 	}
 	searchRight := panelHeaderSearchMargin + got
-	if searchRight > toolbar.clear {
-		t.Fatalf("search field ends at %v, toolbar starts at %v", searchRight, toolbar.clear)
+	if searchRight > toolbar.multi {
+		t.Fatalf("search field ends at %v, toolbar starts at %v", searchRight, toolbar.multi)
+	}
+	if gap := toolbar.multi - searchRight; gap != panelToolbarGap {
+		t.Fatalf("gap between search and multi-select = %v, want %v", gap, panelToolbarGap)
+	}
+}
+
+func TestPanelHeaderToolbarOrder(t *testing.T) {
+	toolbar := headerToolbarX(420)
+	order := []float64{toolbar.multi, toolbar.clear, toolbar.filter, toolbar.settings, toolbar.pin}
+	for i := 1; i < len(order); i++ {
+		if gap := order[i] - (order[i-1] + panelIconSize); gap != panelIconGap {
+			t.Fatalf("toolbar gap %d = %v, want %v", i, gap, panelIconGap)
+		}
+	}
+	if right := 420 - (toolbar.pin + panelIconSize - panelIconInset); right != panelHeaderMargin {
+		t.Fatalf("toolbar right margin = %v, want %v", right, panelHeaderMargin)
 	}
 }
 

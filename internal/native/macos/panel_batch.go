@@ -30,7 +30,7 @@ func (p *Panel) buildSelectionTools() {
 		icon  clipboardIcon
 		label i18n.Key
 	}{
-		{clipboardIconChecklist, i18n.MultiSelect}, {clipboardIconTrash, i18n.CommonDelete}, {clipboardIconDots, i18n.SelectionActions}, {clipboardIconCopy, i18n.BatchCopyText}, {clipboardIconClipboard, i18n.BatchPasteText}, {clipboardIconSelectAll, i18n.SelectResults},
+		{clipboardIconMultiSelect, i18n.MultiSelect}, {clipboardIconTrash, i18n.CommonDelete}, {clipboardIconDots, i18n.SelectionActions}, {clipboardIconCopy, i18n.BatchCopyText}, {clipboardIconClipboard, i18n.BatchPasteText}, {clipboardIconSelectAll, i18n.SelectResults},
 	} {
 		button := newToolbarButton(spec.icon, "selectionPressed:", spec.label, true)
 		p.batchButtons[index] = button
@@ -44,22 +44,42 @@ func (p *Panel) updateSelectionTools() {
 	active := p.multi.Active()
 	opts := p.multi.Options()
 	copyLabel, pasteLabel := opts.TransferLabels()
-	label, icon := i18n.MultiSelect, clipboardIconChecklist
+	label, icon, tooltip := i18n.MultiSelect, clipboardIconMultiSelect, i18n.MultiSelectTooltip
 	if active {
-		label, icon = i18n.ExitSelection, clipboardIconX
+		label, icon, tooltip = i18n.ExitSelection, clipboardIconX, i18n.ExitSelectionTooltip
 	}
-	p.batchButtons[selectionToggle].Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
+	toggle := p.batchButtons[selectionToggle]
+	toggle.Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
+	if active {
+		toggle.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
+	} else {
+		toggle.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+	}
 	labels := []i18n.Key{label, i18n.CommonDelete, i18n.SelectionActions, copyLabel, pasteLabel, i18n.SelectResults}
+	tooltips := []i18n.Key{tooltip, i18n.BatchDeleteTooltip, i18n.SelectionActionsTooltip, copyTooltipKey(copyLabel), pasteTooltipKey(pasteLabel), i18n.SelectResultsTooltip}
 	for i, button := range p.batchButtons {
 		visible := i == selectionToggle || active && (i == selectionAll || i == selectionMore && p.multi.Len() > 0 || i == selectionDelete && opts.Deletable > 0 || (i == selectionPaste || i == selectionCopy) && (opts.Text || opts.Files))
 		button.Send(sel("setHidden:"), !visible)
-		text := nsString(i18n.T(labels[i]))
-		button.Send(sel("setAccessibilityLabel:"), text)
-		button.Send(sel("setToolTip:"), text)
+		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(labels[i])))
+		button.Send(sel("setToolTip:"), nsString(i18n.T(tooltips[i])))
 	}
 	p.clearButton.Send(sel("setHidden:"), active)
 	layoutFooter(p, bounds(p.view).Size.Width)
 	p.updateFooter()
+}
+
+func copyTooltipKey(label i18n.Key) i18n.Key {
+	if label == i18n.BatchCopyFiles {
+		return i18n.BatchCopyFilesTooltip
+	}
+	return i18n.BatchCopyTextTooltip
+}
+
+func pasteTooltipKey(label i18n.Key) i18n.Key {
+	if label == i18n.BatchPasteFiles {
+		return i18n.BatchPasteFilesTooltip
+	}
+	return i18n.BatchPasteTextTooltip
 }
 func panelSelectionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	p := panelsByControl[sender]
@@ -220,8 +240,12 @@ func (p *Panel) batchAction(action string, repeat bool) bool {
 	switch action {
 	case "copy", "copyPlain":
 		p.requestBatch(presentation.BatchCopy, "")
+	case "copyReverse":
+		p.requestBatchOrder(presentation.BatchCopy, "", true)
 	case "activate":
 		p.requestBatch(presentation.BatchPaste, "")
+	case "activateReverse":
+		p.requestBatchOrder(presentation.BatchPaste, "", true)
 	case "delete":
 		p.requestBatch(presentation.BatchDelete, "")
 	case "toggleFavorite":
@@ -237,6 +261,15 @@ func (p *Panel) batchAction(action string, repeat bool) bool {
 		return false
 	}
 	return true
+}
+
+// addSelectionRow keeps selection mode active and checks an unchecked row
+// before a context menu opens, so batch actions never act on an unseen target.
+func (p *Panel) addSelectionRow(index int) {
+	if index < 0 || index >= len(p.rows) || p.multi.Position(p.rows[index].ID) > 0 {
+		return
+	}
+	p.selectMultipleFocus(index, false, false, false)
 }
 
 // pruneSelection drops checked rows that disappeared from a result set whose
@@ -255,10 +288,17 @@ func (p *Panel) pruneSelection() {
 }
 
 func (p *Panel) requestBatch(action presentation.BatchAction, groupID string) {
+	p.requestBatchOrder(action, groupID, false)
+}
+
+func (p *Panel) requestBatchOrder(action presentation.BatchAction, groupID string, reverse bool) {
 	if !p.multi.Active() || p.multi.Len() == 0 {
 		return
 	}
 	req := p.multi.Request(action, groupID)
+	if reverse {
+		req = p.multi.RequestReverse(action, groupID)
+	}
 	req.Token = p.selectionToken
 	if action == presentation.BatchDelete {
 		if len(req.IDs) == 0 {

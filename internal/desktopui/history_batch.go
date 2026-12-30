@@ -118,10 +118,17 @@ func (s *panelState) selectResults() {
 	}()
 }
 func (s *historyState) requestBatch(action presentation.BatchAction, groupID string) {
+	s.requestBatchOrder(action, groupID, false)
+}
+
+func (s *historyState) requestBatchOrder(action presentation.BatchAction, groupID string, reverse bool) {
 	if s.batchBusy || !s.multi.Active() || s.multi.Len() == 0 {
 		return
 	}
 	req := s.multi.Request(action, groupID)
+	if reverse {
+		req = s.multi.RequestReverse(action, groupID)
+	}
 	if action == presentation.BatchDelete {
 		if len(req.IDs) == 0 {
 			s.failNotice(i18n.NoticeDeleteFailed, i18n.Error(i18n.BatchAllProtected))

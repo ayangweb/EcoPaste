@@ -69,7 +69,7 @@ func (s *Service) ApplyBatch(ctx context.Context, r presentation.BatchRequest) (
 			return true, s.removeImages(result.ImageFiles)
 		}
 	case presentation.BatchCopy, presentation.BatchPaste:
-		return s.writeSelection(ctx, r.IDs)
+		return s.writeSelection(ctx, r.TransferIDs())
 	default:
 		return false, fmt.Errorf("unknown batch action %d", r.Action)
 	}
