@@ -19,36 +19,26 @@ const associationRetainNonatomic = 1
 // as cards on glass instead of another panel inside the window.
 func drawHistoryRowCard(self objc.ID, _ objc.SEL, _ CGRect) {
 	selected := historyRowSelected(self)
-	hover := historyRowHoveredVal(self)
 	rect := visibleRowWidth(self)
 	if selected {
 		fillHistoryRowCard(rect, historyRowSelectionColor(), historyRowRadius)
-	} else {
-		fillHistoryRowCard(rect, historyRowCardColor(self, hover), historyRowRadius)
+		return
 	}
+	hover := historyRowHoveredVal(self)
 	if historyRowFocused(self) {
-		strokeHistoryRowFocus(rect, selected)
+		hover = 1
 	}
+	fillHistoryRowCard(rect, historyRowCardColor(self, hover), historyRowRadius)
 }
 
-// strokeHistoryRowFocus outlines the keyboard cursor while selection mode is
-// active. Selected cards already carry the selection fill, so their ring uses
-// the alternate selection ink; unchecked cards take the system accent color.
-func strokeHistoryRowFocus(rect CGRect, selected bool) {
-	inset := historyRowSelectionRect(rect)
-	focus := CGRect{
-		Origin: CGPoint{X: inset.Origin.X + 1, Y: inset.Origin.Y + 1},
-		Size:   CGSize{Width: inset.Size.Width - 2, Height: inset.Size.Height - 2},
+// normalizeHistoryRowBackground clears AppKit's automatic table selection
+// background style. Rows draw their own cards and explicit text colors, so a
+// lingering emphasized style would otherwise let AppKit paint dynamic text
+// colors such as white after a checked row is unchecked.
+func normalizeHistoryRowBackground(cell objc.ID) {
+	if send[int64](cell, sel("backgroundStyle")) != 0 {
+		cell.Send(sel("setBackgroundStyle:"), int64(0))
 	}
-	path := objc.ID(class("NSBezierPath")).Send(sel("bezierPathWithRoundedRect:xRadius:yRadius:"),
-		focus, historyRowRadius-1, historyRowRadius-1)
-	path.Send(sel("setLineWidth:"), 2.0)
-	color := objc.ID(classNSColor).Send(sel("controlAccentColor"))
-	if selected {
-		color = objc.ID(classNSColor).Send(sel("alternateSelectedControlTextColor"))
-	}
-	color.Send(sel("setStroke"))
-	path.Send(sel("stroke"))
 }
 
 func historyRowFocused(cell objc.ID) bool {
@@ -56,8 +46,8 @@ func historyRowFocused(cell objc.ID) bool {
 	return value != 0 && send[bool](value, sel("boolValue"))
 }
 
-// setHistoryRowFocused records the multi-selection keyboard cursor and
-// repaints the card only when the value actually changes.
+// setHistoryRowFocused records whether the multi-selection keyboard focus
+// highlight is shown on the cell and repaints it only when that changes.
 func setHistoryRowFocused(cell objc.ID, focused bool) {
 	if historyRowFocused(cell) == focused {
 		return

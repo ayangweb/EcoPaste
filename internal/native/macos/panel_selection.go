@@ -130,12 +130,14 @@ func (p *Panel) selectOrFocus(index int) {
 
 // focusSelection moves the focused card during selection mode. The table's
 // own selected indexes remain the checked rows (so drags still carry the
-// whole selection), while the focus ring and preview anchor follow p.selection.
+// whole selection), while the keyboard focus highlight and preview anchor
+// follow p.selection.
 func (p *Panel) focusSelection(index int) {
 	if index < 0 || index >= len(p.rows) {
 		return
 	}
 	id := p.rows[index].ID
+	p.multiFocusShown = true
 	if p.selection != id {
 		p.selection = id
 		p.cx.Emit("select", id)

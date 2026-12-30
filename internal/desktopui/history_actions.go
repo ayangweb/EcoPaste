@@ -138,6 +138,7 @@ func (s *historyState) selectIndex(index int) {
 // focusSelectionRow moves the keyboard cursor during selection mode without
 // touching the checked set.
 func (s *historyState) focusSelectionRow(id string, index int) {
+	s.multiKeyboardFocus.Set(true)
 	if s.selectedID.Get() != id {
 		s.selectedID.Set(id)
 	}

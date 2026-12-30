@@ -151,7 +151,8 @@ func historyRowPressable(cx *core.Scope, state *panelState, item presentation.Hi
 // hover fill: NSGo resolves Hover after Selected, so without this layer moving
 // the mouse over the selected row would replace its selection color. The layer
 // is inset by the cell's padding so it covers exactly the card, and lies under
-// the row content while the cell keeps its focus outline.
+// the row content without drawing any focus outline. Keyboard focus on an
+// unchecked row reuses the neutral hover fill instead of adding a border.
 func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core.Node {
 	hiddenStyle := core.Style{Opacity: core.Alpha(0)}
 	return core.View{
@@ -167,21 +168,13 @@ func historyRowSelectionLayer(cx *core.Scope, state *panelState, id string) core
 			PointerEvents: core.PointerEventsNone,
 		},
 		StyleFunc: func() core.Style {
-			checked := state.checked(id)
-			focused := state.selecting() && state.selectedID.Get() == id
-			if checked {
-				style := core.Style{Background: historyRowSelectionColor(cx.Dark()), Opacity: core.Alpha(1)}
-				if focused {
-					style.BorderWidth = historyRowFocusRing
-					style.BorderColor = ui.ColorsOf(cx).Now().OnAccent
-				}
-				return style
+			dark := cx.Dark()
+			if state.checked(id) {
+				return core.Style{Background: historyRowSelectionColor(dark), Opacity: core.Alpha(1)}
 			}
-			if focused {
-				return core.Style{
-					Opacity: core.Alpha(1), BorderWidth: historyRowFocusRing,
-					BorderColor: ui.ColorsOf(cx).Now().Accent,
-				}
+			focused := state.selecting() && state.selectedID.Get() == id && state.showMultiFocus()
+			if focused && state.hoveredID.Get() != id {
+				return core.Style{Background: historyRowFocusLayerColor(dark), Opacity: core.Alpha(1)}
 			}
 			return hiddenStyle
 		},

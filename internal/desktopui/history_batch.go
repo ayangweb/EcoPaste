@@ -8,11 +8,12 @@ import (
 )
 
 type batchState struct {
-	multi            presentation.MultiSelection
-	selectionVersion *core.Signal[int]
-	matchingCancel   context.CancelFunc
-	batchBusy        bool
-	pendingDelete    presentation.BatchRequest
+	multi              presentation.MultiSelection
+	selectionVersion   *core.Signal[int]
+	multiKeyboardFocus *core.Signal[bool]
+	matchingCancel     context.CancelFunc
+	batchBusy          bool
+	pendingDelete      presentation.BatchRequest
 }
 
 func (s *historyState) selecting() bool {
@@ -25,6 +26,9 @@ func (s *historyState) checked(id string) bool {
 	}
 	return s.selectedID.Get() == id
 }
+func (s *historyState) showMultiFocus() bool {
+	return s.multiKeyboardFocus.Get()
+}
 func (s *historyState) selectionChanged() {
 	if s.matchingCancel != nil {
 		s.matchingCancel()
@@ -36,6 +40,7 @@ func (s *historyState) endSelection() {
 	if !s.multi.Active() {
 		return
 	}
+	s.multiKeyboardFocus.Set(false)
 	s.multi.Reset()
 	s.selectionChanged()
 	if id := s.selectedID.Get(); id != "" {
@@ -47,11 +52,15 @@ func (s *panelState) beginSelection() {
 	s.cancelPendingClick()
 	s.resetPreview()
 	s.searchRef.Blur()
+	s.multiKeyboardFocus.Set(false)
 	s.multi.Start(s.selectedID.Get())
 	s.selected.Clear()
 	s.selectionChanged()
 }
 func (s *panelState) selectMultiple(index int, extend, additive bool) {
+	s.selectMultipleFocus(index, extend, additive, false)
+}
+func (s *panelState) selectMultipleFocus(index int, extend, additive, keyboardFocus bool) {
 	rows := s.rows.Get()
 	if index < 0 || index >= len(rows) || s.model.ReadOnly || s.pendingSearch != nil || s.selectionFirst.Load() {
 		return
@@ -62,6 +71,7 @@ func (s *panelState) selectMultiple(index int, extend, additive bool) {
 	s.multi.Click(rows, s.selectedID.Get(), index, extend, additive)
 	s.selected.Clear()
 	s.selectedID.Set(rows[index].ID)
+	s.multiKeyboardFocus.Set(keyboardFocus)
 	s.selectionChanged()
 	s.revealIndex(index)
 }
@@ -70,7 +80,7 @@ func (s *panelState) extendSelection(delta int) {
 		return
 	}
 	current, _ := s.rowPosition(s.selectedID.Get())
-	s.selectMultiple(presentation.NextRowIndex(current, delta, len(s.rows.Get())), true, false)
+	s.selectMultipleFocus(presentation.NextRowIndex(current, delta, len(s.rows.Get())), true, false, true)
 }
 func (s *panelState) selectResults() {
 	if s.shortcutBlocked() || s.previewOpen.Get() || s.model.ReadOnly || s.model.History == nil || s.pendingSearch != nil {

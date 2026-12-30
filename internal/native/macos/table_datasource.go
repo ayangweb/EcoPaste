@@ -123,8 +123,9 @@ func (p *Panel) refreshVisibleSelection() {
 			if p.multi.Active() {
 				selected = p.multi.Position(p.rows[index].ID) > 0
 			}
+			wasFocused := historyRowFocused(cell)
 			p.updateOrderLabel(cell, index)
-			if historyRowSelected(cell) == selected {
+			if historyRowSelected(cell) == selected && wasFocused == historyRowFocused(cell) {
 				continue
 			}
 			applyHistoryRowText(cell, selected)

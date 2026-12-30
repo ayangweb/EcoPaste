@@ -150,6 +150,73 @@ func TestHistoryRowRefillRefreshesUnchangedSelection(t *testing.T) {
 	})
 }
 
+func TestHistoryMultiSelectionUncheckRestoresRowAppearance(t *testing.T) {
+	withHistorySelectionPanel(t, func(panel *Panel, _ *[]string) {
+		panel.selectRow(0)
+		panelSelectionPressed(0, 0, panel.batchButtons[selectionToggle])
+		panel.selectMultiple(2, false, false)
+		cell := selectionTestCell(panel, 2)
+		selectedTitle, _, _ := historyRowTextColors(true)
+		if !historyRowSelected(cell) {
+			t.Fatal("clicking an unchecked row did not check it")
+		}
+		if color := rowTextAttribute(cell, "NSColor", 6); !objc.Send[bool](color, sel("isEqual:"), selectedTitle) {
+			t.Error("checked row title did not use the alternate selection color")
+		}
+		if historyRowFocused(cell) {
+			t.Error("mouse selection left a visible keyboard focus highlight")
+		}
+
+		// AppKit marks the clicked table cell emphasized before the table
+		// selection is reconciled. The row must clear that stale background
+		// style so its dynamic text colors return to the normal palette.
+		cell.Send(sel("setBackgroundStyle:"), int64(1))
+		panel.refreshVisibleSelection()
+		if got := send[int64](cell, sel("backgroundStyle")); got != 0 {
+			t.Fatalf("refresh kept emphasized cell background style %d", got)
+		}
+		cell.Send(sel("setBackgroundStyle:"), int64(1))
+
+		panel.selectMultiple(2, false, false)
+		if historyRowSelected(cell) || historyRowFocused(cell) {
+			t.Fatal("unchecking by mouse kept selection or keyboard focus")
+		}
+		if got := send[int64](cell, sel("backgroundStyle")); got != 0 {
+			t.Fatalf("unchecked row background style = %d, want regular", got)
+		}
+		normalTitle, _, _ := historyRowTextColors(false)
+		if color := rowTextAttribute(cell, "NSColor", 6); !objc.Send[bool](color, sel("isEqual:"), normalTitle) {
+			t.Error("unchecked row title kept the alternate selection color")
+		}
+
+		panel.runPanelAction("nextRow", panel.rows[2], false)
+		focused := selectionTestCell(panel, 3)
+		if !historyRowFocused(focused) || historyRowSelected(focused) {
+			t.Fatal("keyboard navigation did not move focus to the unchecked row")
+		}
+		if got := send[int64](focused, sel("backgroundStyle")); got != 0 {
+			t.Fatalf("keyboard-focused row background style = %d, want regular", got)
+		}
+		if color := rowTextAttribute(focused, "NSColor", 6); !objc.Send[bool](color, sel("isEqual:"), normalTitle) {
+			t.Error("keyboard focus changed an unchecked row to white text")
+		}
+
+		// Space toggles the focused row without turning focus into a bordered
+		// selection state; unchecking again must restore normal text.
+		panel.runPanelAction("preview", panel.rows[3], false)
+		if !historyRowSelected(focused) || !historyRowFocused(focused) {
+			t.Fatal("Space did not check the keyboard-focused row")
+		}
+		panel.runPanelAction("preview", panel.rows[3], false)
+		if historyRowSelected(focused) || !historyRowFocused(focused) {
+			t.Fatal("Space did not uncheck the keyboard-focused row")
+		}
+		if color := rowTextAttribute(focused, "NSColor", 6); !objc.Send[bool](color, sel("isEqual:"), normalTitle) {
+			t.Error("unchecking with the keyboard left white text")
+		}
+	})
+}
+
 func TestHistoryRowAppearanceRefreshesHighlight(t *testing.T) {
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))

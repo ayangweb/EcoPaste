@@ -9,10 +9,11 @@ import (
 )
 
 type panelBatch struct {
-	multi          presentation.MultiSelection
-	selectionToken uint64
-	dragStarted    bool
-	batchButtons   [6]objc.ID
+	multi           presentation.MultiSelection
+	selectionToken  uint64
+	dragStarted     bool
+	multiFocusShown bool
+	batchButtons    [6]objc.ID
 }
 
 const (
@@ -99,6 +100,7 @@ func (p *Panel) prepareSelection() {
 }
 func (p *Panel) startSelection() {
 	p.prepareSelection()
+	p.multiFocusShown = false
 	p.multi.Start(p.selection)
 }
 func (p *Panel) endSelection() {
@@ -106,6 +108,7 @@ func (p *Panel) endSelection() {
 		return
 	}
 	p.selectionToken++
+	p.multiFocusShown = false
 	p.multi.Reset()
 	p.table.Send(sel("setAllowsEmptySelection:"), false)
 	p.updateSelectionTools()
@@ -115,12 +118,17 @@ func (p *Panel) endSelection() {
 	p.refreshVisibleSelection()
 }
 func (p *Panel) selectMultiple(index int, extend, additive bool) {
+	p.selectMultipleFocus(index, extend, additive, false)
+}
+
+func (p *Panel) selectMultipleFocus(index int, extend, additive, focusShown bool) {
 	if index < 0 || index >= len(p.rows) || p.selectionIntent == selectionFirst {
 		return
 	}
 	p.prepareSelection()
 	p.multi.Click(p.rows, p.selection, index, extend, additive)
 	p.selection = p.rows[index].ID
+	p.multiFocusShown = focusShown
 	p.cx.Emit("select", p.selection)
 	p.refreshSelection()
 	p.table.Send(sel("scrollRowToVisible:"), int64(index))
@@ -160,6 +168,7 @@ func (p *Panel) syncCheckedRows() {
 	p.refreshVisibleSelection()
 }
 func (p *Panel) updateOrderLabel(cell objc.ID, index int) {
+	normalizeHistoryRowBackground(cell)
 	active := p.multi.Active()
 	badge := viewWithTag(cell, rowOrderTag)
 	viewWithTag(cell, rowIconTag).Send(sel("setHidden:"), active)
@@ -170,7 +179,7 @@ func (p *Panel) updateOrderLabel(cell objc.ID, index int) {
 		return
 	}
 	id := p.rows[index].ID
-	setHistoryRowFocused(cell, id == p.selection)
+	setHistoryRowFocused(cell, p.multiFocusShown && id == p.selection)
 	setSelectionBadgePosition(badge, p.multi.Position(id))
 }
 func (p *Panel) selectionKey(key uint16, flags uint64, repeat bool) bool {
@@ -188,10 +197,10 @@ func (p *Panel) selectionKey(key uint16, flags uint64, repeat bool) bool {
 	}
 	if userModifiers(flags) == shiftModifier && (key == keyUpArrow || key == keyDownArrow) {
 		if key == keyUpArrow && p.shortcuts.MoveUpEnabled {
-			p.selectMultiple(nextRowIndex(p.selectedIndex(), -1, len(p.rows)), true, false)
+			p.selectMultipleFocus(nextRowIndex(p.selectedIndex(), -1, len(p.rows)), true, false, true)
 		}
 		if key == keyDownArrow && p.shortcuts.MoveDownEnabled {
-			p.selectMultiple(nextRowIndex(p.selectedIndex(), 1, len(p.rows)), true, false)
+			p.selectMultipleFocus(nextRowIndex(p.selectedIndex(), 1, len(p.rows)), true, false, true)
 		}
 		return true
 	}
@@ -220,7 +229,7 @@ func (p *Panel) batchAction(action string, repeat bool) bool {
 	case "togglePinned":
 		p.requestBatch(p.multi.Options().Pin, "")
 	case "preview":
-		p.selectMultiple(p.selectedIndex(), false, false)
+		p.selectMultipleFocus(p.selectedIndex(), false, false, true)
 	case "hide":
 		p.endSelection()
 	case "editNote", "open", "reveal", "saveImage":

@@ -282,7 +282,7 @@ func (s *panelState) runClickAction(id string, paste bool) {
 func (s *panelState) togglePreview() {
 	if s.multi.Active() {
 		if index, ok := s.rowPosition(s.selectedID.Get()); ok {
-			s.selectMultiple(index, false, false)
+			s.selectMultipleFocus(index, false, false, true)
 		}
 		return
 	}

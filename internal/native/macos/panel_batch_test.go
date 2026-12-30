@@ -42,8 +42,8 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		if pos := selectionBadgePosition(viewWithTag(selectionTestCell(p, 2), rowOrderTag)); pos != 2 {
 			t.Errorf("order badge = %d, want 2", pos)
 		}
-		if !historyRowFocused(selectionTestCell(p, 1)) || historyRowFocused(selectionTestCell(p, 2)) {
-			t.Error("focused card does not follow the keyboard cursor")
+		if p.selection != "1" || historyRowFocused(selectionTestCell(p, 1)) || historyRowFocused(selectionTestCell(p, 2)) {
+			t.Error("mouse selection should move the anchor without showing keyboard focus")
 		}
 		menu := objc.ID(class("NSMenu")).Send(sel("new"))
 		defer menu.Send(sel("release"))

@@ -340,6 +340,7 @@ func fileRowLabelTag(index int) int64 { return int64(rowFileLabelBase + index) }
 // for the current selection state. Selection changes the card's text color,
 // so the attributed highlight has to be rebuilt too.
 func applyHistoryRowText(cell objc.ID, selected bool) {
+	normalizeHistoryRowBackground(cell)
 	title := viewWithTag(cell, rowTitleTag)
 	preview := viewWithTag(cell, rowPreviewTag)
 	detail := viewWithTag(cell, rowDetailTag)

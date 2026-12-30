@@ -121,7 +121,7 @@ func noticeDetail(err error) string {
 
 func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bool]) *historyState {
 	state := &historyState{
-		batchState:          batchState{selectionVersion: core.NewSignal(cx, 0)},
+		batchState:          batchState{selectionVersion: core.NewSignal(cx, 0), multiKeyboardFocus: core.NewSignal(cx, false)},
 		model:               model,
 		scope:               cx,
 		ctx:                 cx.Context(),
