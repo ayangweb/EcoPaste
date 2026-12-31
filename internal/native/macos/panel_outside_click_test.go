@@ -278,3 +278,52 @@ func TestPanelResignKeyDeduplicatesQueuedOutsideClick(t *testing.T) {
 		}
 	})
 }
+
+func TestPanelOutsideClickMonitorInstallsWhenAttachedToVisibleWindow(t *testing.T) {
+	onMain(func() {
+		recorder := &panelEventRecorder{}
+		panel := NewPanel(nil).(*Panel)
+		panel.cx = recorder
+
+		frame := CGRect{
+			Origin: CGPoint{X: 120, Y: 120},
+			Size:   CGSize{Width: 420, Height: 560},
+		}
+		placeholder := objc.ID(class("NSView")).Send(sel("new"))
+		window := newPanelCardFixtureWindow(t, placeholder, frame)
+		placeholder.Send(sel("release"))
+		defer func() {
+			window.Send(sel("close"))
+			window.Send(sel("release"))
+			panel.Close()
+		}()
+
+		// Reproduce first-show ordering (e.g. ECOPASTE_SHOW_ON_LAUNCH=1) where
+		// the window orders on screen and becomes key before panel.view moves
+		// into the window.
+		showPanelFixtureWindow(window)
+		keyNote := objc.ID(class("NSNotification")).Send(
+			sel("notificationWithName:object:"), nsString(windowDidBecomeKey), window)
+		panelWindowBecameKey(panel.observer, 0, keyNote)
+		if panel.outsideMonitor != 0 {
+			t.Error("outside-click monitor installed before panel view moved to window")
+			return
+		}
+
+		content := window.Send(sel("contentView"))
+		setFrame(panel.view, 0, 0, frame.Size.Width, frame.Size.Height)
+		content.Send(sel("addSubview:"), panel.view)
+		if panel.outsideMonitor == 0 {
+			t.Error("attaching panel view to an already visible window did not install outside-click monitor")
+			return
+		}
+
+		panel.handleOutsideClick()
+		if got := recorder.count("blurHide"); got != 1 {
+			t.Errorf("blurHide count after outside click on late-attached view = %d, want 1", got)
+		}
+		if panel.outsideMonitor != 0 {
+			t.Error("outside-click monitor stayed active after emitting blurHide")
+		}
+	})
+}
