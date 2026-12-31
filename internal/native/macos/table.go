@@ -308,10 +308,7 @@ func (p *Panel) handleWindowKey(key uint16, flags uint64, repeat bool) bool {
 	}
 	if p.searchFieldFocused() {
 		// Standard text editing keys and Command-C belong to the field editor.
-		// Return never edits the query, so a shortcut bound to it may run here,
-		// unless an input method is confirming composed text.
-		isReturn := key == keyReturn || key == keyEnter
-		if userModifiers(flags) == 0 && isSearchEditingKey(key) && !(isReturn && !p.searchHasMarkedText()) {
+		if searchKeepsKey(key, flags, p.searchHasMarkedText()) {
 			return false
 		}
 		if userModifiers(flags)&commandModifier != 0 && key == keyC {

@@ -21,6 +21,42 @@ func TestSearchModeSuppressesDisabledArrowNavigation(t *testing.T) {
 	}
 }
 
+func TestSearchKeepsKey(t *testing.T) {
+	cases := []struct {
+		name       string
+		key        uint16
+		flags      uint64
+		markedText bool
+		want       bool
+	}{
+		{name: "return runs shortcuts without marked text", key: keyReturn, want: false},
+		{name: "enter runs shortcuts without marked text", key: keyEnter, want: false},
+		{name: "return confirms marked text", key: keyReturn, markedText: true, want: true},
+		{name: "enter confirms marked text", key: keyEnter, markedText: true, want: true},
+		{name: "space edits the query", key: keySpace, want: true},
+		{name: "tab edits the query", key: keyTab, want: true},
+		{name: "backspace edits the query", key: keyDelete, want: true},
+		{name: "forward delete edits the query", key: keyForwardDelete, want: true},
+		{name: "escape stays with the field", key: keyEscape, want: true},
+		{name: "left edits the query", key: keyLeftArrow, want: true},
+		{name: "right edits the query", key: keyRightArrow, want: true},
+		{name: "home edits the query", key: keyHome, want: true},
+		{name: "end edits the query", key: keyEnd, want: true},
+		{name: "letters are not reserved", key: keyC, want: false},
+		{name: "command return runs shortcuts", key: keyReturn, flags: commandModifier, want: false},
+		{name: "shift return runs shortcuts", key: keyReturn, flags: shiftModifier, want: false},
+		{name: "command return keeps marked text out", key: keyReturn, flags: commandModifier, markedText: true, want: false},
+		{name: "command space runs shortcuts", key: keySpace, flags: commandModifier, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := searchKeepsKey(tc.key, tc.flags, tc.markedText); got != tc.want {
+				t.Errorf("searchKeepsKey(%d, %#x, %v) = %v, want %v", tc.key, tc.flags, tc.markedText, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSearchModeKeyAction(t *testing.T) {
 	nav := functionModifier | numericPadModifier
 	cases := []struct {

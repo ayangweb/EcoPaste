@@ -331,6 +331,50 @@ func TestPanelCustomPasteShortcutWorksFromSearchField(t *testing.T) {
 	waitForPaste(t, app, history, "two")
 }
 
+// TestPanelEnterBoundWindowActionRunsFromSearchField covers the reported bug: a
+// window shortcut bound to Enter must run while the query is being typed, and
+// Enter must not paste when Paste is customized or disabled.
+func TestPanelEnterBoundWindowActionRunsFromSearchField(t *testing.T) {
+	cases := []struct {
+		name  string
+		paste settings.ShortcutBinding
+	}{
+		{name: "customized paste", paste: settings.ShortcutBinding{Enabled: true, Keys: "Alt+J"}},
+		{name: "disabled paste", paste: settings.ShortcutBinding{Enabled: false, Keys: "Alt+J"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			history := &fakeHistory{items: alignmentItems(), updates: make(chan struct{}, 1)}
+			app := startPanel(t, Model{History: history})
+			app.WaitFor("text:First clip", 2*time.Second)
+			waitForSearchFocus(t, app, "panel open")
+
+			updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) {
+				s.Window.Paste = tc.paste
+				s.Window.Copy = settings.ShortcutBinding{Enabled: true, Keys: "Enter"}
+			})
+			app.Focus("id:history-search")
+			app.Type("id:history-search", "clip")
+			app.WaitUntil(2*time.Second, func() bool { return searchText(app) == "clip" })
+			app.WaitUntil(2*time.Second, func() bool {
+				history.mu.Lock()
+				defer history.mu.Unlock()
+				if len(history.queries) == 0 {
+					return false
+				}
+				return history.queries[len(history.queries)-1].Keyword == "clip"
+			})
+			app.Settle()
+
+			app.Key("enter")
+			waitForCopy(t, app, history, "one", nil)
+			if _, pasteCalls := countCalls(history); pasteCalls != 0 {
+				t.Fatalf("Enter pasted %d time(s) while Copy was bound to Enter", pasteCalls)
+			}
+		})
+	}
+}
+
 func TestPanelCustomDeleteShortcutStillDeletesWhileTyping(t *testing.T) {
 	history := &fakeHistory{items: alignmentItems(), updates: make(chan struct{}, 1)}
 	app := startPanel(t, Model{History: history})
