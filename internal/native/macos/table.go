@@ -322,7 +322,7 @@ func (p *Panel) handleWindowKey(key uint16, flags uint64, repeat bool) bool {
 	}
 	if p.searchFieldFocused() {
 		// Standard text editing keys and Command-C belong to the field editor.
-		if userModifiers(flags) == 0 && isSearchEditingKey(key) {
+		if searchKeepsKey(key, flags, p.searchHasMarkedText()) {
 			return false
 		}
 		if userModifiers(flags)&commandModifier != 0 && key == keyC {

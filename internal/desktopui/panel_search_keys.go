@@ -9,8 +9,10 @@ import (
 
 // searchEditingKey reports whether a key belongs to the search field editor
 // while the query is being typed, matching the macOS panel's search-mode
-// reserve: the unmodified editing keys and the default copy chord. Other
-// window shortcuts still run from the search field, as they do from the list.
+// reserve: the unmodified editing keys and the default copy chord. Enter does
+// not edit text in a single-line field, so it stays with the window shortcuts
+// that may be bound to it. Other window shortcuts still run from the search
+// field, as they do from the list.
 func searchEditingKey(key string) bool {
 	parts := strings.Split(strings.ToLower(key), "+")
 	name := parts[len(parts)-1]
@@ -27,7 +29,7 @@ func searchEditingKey(key string) bool {
 		return false
 	}
 	switch name {
-	case "space", "enter", "tab", "backspace", "delete", "escape", "left", "right", "home", "end":
+	case "space", "tab", "backspace", "delete", "escape", "left", "right", "home", "end":
 		return true
 	}
 	return false
