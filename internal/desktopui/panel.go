@@ -485,6 +485,9 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 		if revealed {
 			revealed = false
 			state.fadePending = false
+			// Transient state belongs to a visible session, so it clears when the
+			// panel hides rather than when a pinned panel merely loses focus.
+			state.closeTransient()
 		}
 	})
 	cx.Effect(func() {
@@ -502,8 +505,9 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			return
 		}
 		focused = false
+		// A pinned panel that loses keyboard ownership stays visible, so like the
+		// macOS panel it keeps selection and overlays until it hides.
 		if model.PanelActive != nil || cx.Env().Lifecycle() == core.LifecycleInactive {
-			state.closeTransient()
 			if !state.pinned.Get() {
 				state.fadePending = false
 				if model.OnFocusLost != nil {

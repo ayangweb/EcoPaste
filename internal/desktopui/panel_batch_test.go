@@ -12,6 +12,7 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
 type selectionHistory struct {
@@ -304,6 +305,63 @@ func TestPanelBatchArrowFocusPreservesSelection(t *testing.T) {
 	req := h.next(t)
 	if req.Action != presentation.BatchCopy || !slices.Equal(req.IDs, []string{"2", "3", "4"}) {
 		t.Fatalf("copy after keyboard focus = %+v", req)
+	}
+}
+
+func TestPanelPinnedFocusLossKeepsMultiSelection(t *testing.T) {
+	h := selectionHistoryFixture(4)
+	var active, visible, pinned *core.Signal[bool]
+	lost := 0
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		active = core.NewSignal(cx, true)
+		visible = core.NewSignal(cx, true)
+		pinned = core.NewSignal(cx, true)
+		return ClipboardPanel(Model{
+			History:      h,
+			Pinned:       pinned,
+			PanelActive:  active,
+			PanelVisible: visible,
+			OnFocusLost:  func() { lost++ },
+		})(cx)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 612))
+	app.WaitFor("text:Card 0", 2*time.Second)
+	app.Press("id:history-multi")
+	app.WaitFor("id:history-exit-multi", time.Second)
+	app.Press("text:Card 2")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
+
+	// A pinned panel stays visible when it loses keyboard ownership, so the
+	// selection and its badges survive and can continue where they left off.
+	active.Set(false)
+	app.Settle()
+	if lost != 0 {
+		t.Fatalf("pinned focus loss called OnFocusLost %d times", lost)
+	}
+	if !app.Exists("id:history-exit-multi") || !app.Exists("text:"+i18n.Tf(i18n.SelectedCount, 1)) {
+		t.Fatal("pinned focus loss exited selection")
+	}
+	active.Set(true)
+	app.Settle()
+	app.Press("text:Card 0")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), time.Second)
+	app.Key("ctrl+c")
+	if req := h.next(t); req.Action != presentation.BatchCopy || !slices.Equal(req.IDs, []string{"2", "0"}) {
+		t.Fatalf("copy after refocus = %+v", req)
+	}
+	app.WaitFor("id:history-multi", time.Second)
+
+	// Hiding the panel still clears selection for the next open.
+	app.Press("id:history-multi")
+	app.Press("text:Card 1")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
+	visible.Set(false)
+	active.Set(false)
+	app.Settle()
+	if app.Exists("id:history-exit-multi") || !app.Exists("id:history-multi") {
+		t.Fatal("hiding the panel kept selection mode")
+	}
+	if app.Exists("id:history-row-badge-1") {
+		t.Fatal("hiding the panel kept the selection badge")
 	}
 }
 
