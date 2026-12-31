@@ -358,6 +358,7 @@
     "batchPasteFiles": "Paste as files",
     "batchCopyReverse": "Copy in Reverse",
     "batchPasteReverse": "Paste in Reverse",
+    "batchDeleteTooltip": "Delete selected: remove the selected items (starred and pinned items are protected)",
     "batchMixed": "Select only text, or only images and files.",
     "batchChanged": "Selection changed. Select the items again.",
     "batchTooLarge": "Selection too large. Select fewer items.",

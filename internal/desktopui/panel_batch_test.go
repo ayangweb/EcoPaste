@@ -102,6 +102,30 @@ func TestPanelBatchSelectAllAndProtectedDelete(t *testing.T) {
 		t.Fatalf("incorrect deletion set of %d", len(req.IDs))
 	}
 }
+func TestPanelBatchHeaderClearDeletesSelectionOnly(t *testing.T) {
+	h := selectionHistoryFixture(4)
+	app := startPanel(t, Model{History: h})
+	app.WaitFor("text:Card 0", 2*time.Second)
+	app.Press("id:history-multi")
+	app.Press("text:Card 3")
+	app.Press("text:Card 1")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), time.Second)
+	app.WaitUntil(time.Second, func() bool {
+		view := app.Find("id:history-clear")
+		return view != nil && !view.Props.Disabled
+	})
+	app.Press("id:history-clear")
+	app.WaitFor("text:"+i18n.Tf(i18n.BatchDeleteTitle, 1), time.Second)
+	if app.Exists("id:clear-confirm") {
+		t.Fatal("toolbar delete opened the clear-all dialog during selection")
+	}
+	app.Press("id:delete-confirm-action")
+	req := h.next(t)
+	if req.Action != presentation.BatchDelete || !slices.Equal(req.IDs, []string{"3"}) || req.Protected != 1 {
+		t.Fatalf("toolbar delete = %+v", req)
+	}
+}
+
 func TestPanelBatchMenuAndEscape(t *testing.T) {
 	h := selectionHistoryFixture(4)
 	app := startPanel(t, Model{History: h})
@@ -143,7 +167,12 @@ func TestPanelBatchHeaderEntryWithoutFooterActions(t *testing.T) {
 	if got := multi.Props.Description; got != i18n.T(i18n.MultiSelectTooltip) {
 		t.Fatalf("multi-select tooltip = %q, want %q", got, i18n.T(i18n.MultiSelectTooltip))
 	}
+	clear := app.WaitFor("id:history-clear", time.Second)
+	if clear.Props.Disabled || clear.Props.Label != i18n.T(i18n.PanelClearHistory) {
+		t.Fatalf("idle clear button = disabled:%v label:%q", clear.Props.Disabled, clear.Props.Label)
+	}
 	multiX := multiSlot.Frame.Origin.X
+	clearX := clearSlot.Frame.Origin.X
 
 	app.Press("id:history-multi")
 	exit := app.WaitFor("id:history-exit-multi", time.Second)
@@ -153,12 +182,30 @@ func TestPanelBatchHeaderEntryWithoutFooterActions(t *testing.T) {
 	if exit.Props.Description != i18n.T(i18n.ExitSelectionTooltip) {
 		t.Fatalf("exit tooltip = %q", exit.Props.Description)
 	}
-	if app.Exists("id:history-clear") {
-		t.Fatal("clear history stayed visible during selection")
+	if clearSlot := app.WaitFor("id:history-toolbar-clear", time.Second); clearSlot.Frame.Origin.X != clearX {
+		t.Fatalf("clear slot moved from %v to %v when entering selection", clearX, clearSlot.Frame.Origin.X)
+	}
+	app.WaitUntil(2*time.Second, func() bool {
+		view := app.Find("id:history-clear")
+		return view != nil && view.Props.Disabled && view.Props.Description == i18n.T(i18n.BatchDeleteTooltip)
+	})
+	if clear = app.Find("id:history-clear"); clear == nil || !clear.Props.Disabled || clear.Props.Description != i18n.T(i18n.BatchDeleteTooltip) {
+		t.Fatalf("empty selection delete button = %+v", clear)
 	}
 	app.Press("text:Card 0")
 	app.Press("text:Card 2")
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), time.Second)
+	app.WaitUntil(time.Second, func() bool {
+		view := app.Find("id:history-clear")
+		return view != nil && !view.Props.Disabled
+	})
+	app.Press("id:history-clear")
+	app.WaitFor("id:delete-confirm", time.Second)
+	if app.Exists("id:clear-confirm") {
+		t.Fatal("toolbar delete opened the clear-all dialog during selection")
+	}
+	app.Press("id:delete-cancel")
+	app.WaitForGone("id:delete-confirm", time.Second)
 	for _, id := range []string{"history-all", "history-batch-paste", "history-batch-copy", "history-batch-delete", "history-batch-menu"} {
 		if app.Exists("id:" + id) {
 			t.Fatalf("footer action %q stayed visible during selection", id)

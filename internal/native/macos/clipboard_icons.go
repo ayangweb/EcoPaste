@@ -23,7 +23,7 @@ const (
 	clipboardIconFilter       clipboardIcon = "filter"
 	clipboardIconSettings     clipboardIcon = "settings"
 	clipboardIconTrash        clipboardIcon = "trash"
-	clipboardIconMultiSelect  clipboardIcon = "square-check"
+	clipboardIconMultiSelect  clipboardIcon = "list-check"
 	clipboardIconKeyboard     clipboardIcon = "keyboard"
 	clipboardIconPlus         clipboardIcon = "plus"
 	clipboardIconStar         clipboardIcon = "star"
@@ -59,7 +59,7 @@ var clipboardIconSources = map[clipboardIcon]func() *core.SVG{
 	clipboardIconFilter:       tabler.Filter,
 	clipboardIconSettings:     tabler.Settings,
 	clipboardIconTrash:        tabler.Trash,
-	clipboardIconMultiSelect:  tabler.SquareCheck,
+	clipboardIconMultiSelect:  tabler.ListCheck,
 	clipboardIconKeyboard:     tabler.Keyboard,
 	clipboardIconPlus:         tabler.Plus,
 	clipboardIconStar:         tabler.Star,

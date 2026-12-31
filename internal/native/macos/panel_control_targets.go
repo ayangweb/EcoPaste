@@ -79,7 +79,7 @@ func panelSettingsPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 
 func panelClearPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if p := panelsByControl[sender]; p != nil {
-		p.cx.Emit("clearHistory", nil)
+		p.clearPressed()
 	}
 }
 

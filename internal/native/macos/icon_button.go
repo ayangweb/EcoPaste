@@ -43,7 +43,7 @@ func registerIconButton() error {
 				ensureHoverTracking(self)
 			}},
 			{Cmd: sel("mouseEntered:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
-				if hover := iconButtonHovers[self]; hover != nil {
+				if hover := iconButtonHovers[self]; hover != nil && send[bool](self, sel("isEnabled")) {
 					hover.setTarget(1)
 				}
 			}},
@@ -85,9 +85,9 @@ func discardIconButton(button objc.ID) {
 }
 
 func drawIconButton(self objc.ID, _ objc.SEL, _ CGRect) {
-	pressed := send[bool](self, sel("isHighlighted"))
+	pressed := send[bool](self, sel("isHighlighted")) && send[bool](self, sel("isEnabled"))
 	hover := 0.0
-	if state := iconButtonHovers[self]; state != nil {
+	if state := iconButtonHovers[self]; state != nil && send[bool](self, sel("isEnabled")) {
 		hover = state.value
 	}
 	if hover > 0.001 || pressed {

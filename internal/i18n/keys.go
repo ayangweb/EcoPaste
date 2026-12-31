@@ -174,6 +174,7 @@ const (
 	BatchPasteFiles                = Key("panel.batchPasteFiles")
 	BatchCopyReverse               = Key("panel.batchCopyReverse")
 	BatchPasteReverse              = Key("panel.batchPasteReverse")
+	BatchDeleteTooltip             = Key("panel.batchDeleteTooltip")
 	BatchMixed                     = Key("panel.batchMixed")
 	BatchChanged                   = Key("panel.batchChanged")
 	BatchTooLarge                  = Key("panel.batchTooLarge")

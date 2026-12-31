@@ -358,6 +358,7 @@
     "batchPasteFiles": "粘贴为文件",
     "batchCopyReverse": "反序复制",
     "batchPasteReverse": "反序粘贴",
+    "batchDeleteTooltip": "删除所选：删除选中的记录（收藏和置顶记录受保护）",
     "batchMixed": "请单独选择文本，或只选择图片和文件。",
     "batchChanged": "记录已变化，请重新选择。",
     "batchTooLarge": "所选内容过大，请减少选择数量。",

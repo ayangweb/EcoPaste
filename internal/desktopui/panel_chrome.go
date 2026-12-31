@@ -192,19 +192,30 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	}
 	var tools []core.Node
 	if !state.model.ReadOnly {
-		// Selection mode hides clear history while keeping its 26pt slot so
-		// the toolbar and search width do not jump when entering selection.
+		// The clear button doubles as batch delete in selection mode: it stays
+		// in its slot, disables with an empty selection, and only removes the
+		// checked items instead of clearing all history.
 		tools = append(tools, toolbarSlot("clear", core.Dynamic(func(cx *core.Scope) core.Node {
-			if state.selecting() {
-				return core.View{Style: core.Style{Width: core.Pt(panelHeaderIconSize), Height: core.Pt(panelHeaderIconSize), FlexShrink: core.NoShrink}}
+			selecting := state.selecting()
+			empty := state.multi.Len() == 0
+			label, tooltip := i18n.PanelClearHistory, i18n.PanelClearHistory
+			if selecting {
+				label, tooltip = i18n.CommonDelete, i18n.BatchDeleteTooltip
 			}
 			return panelIconButton(cx, iconButtonSpec{
-				icon:    iconTrash,
-				label:   func() string { return i18n.T(i18n.PanelClearHistory) },
-				tooltip: func() string { return i18n.T(i18n.PanelClearHistory) },
-				testID:  "history-clear",
-				size:    panelHeaderIconSize,
-				onPress: func() { state.clearOpen.Set(true) },
+				icon:     iconTrash,
+				label:    func() string { return i18n.T(label) },
+				tooltip:  func() string { return i18n.T(tooltip) },
+				testID:   "history-clear",
+				size:     panelHeaderIconSize,
+				disabled: func() bool { return selecting && empty },
+				onPress: func() {
+					if state.selecting() {
+						state.requestDelete()
+						return
+					}
+					state.clearOpen.Set(true)
+				},
 			})
 		})))
 	}

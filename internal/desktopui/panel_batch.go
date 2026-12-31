@@ -10,7 +10,7 @@ import (
 func selectionToggleButton(cx *core.Scope, state *panelState) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		selecting := state.selecting()
-		icon := iconSquareCheck
+		icon := iconListCheck
 		label, tooltip := i18n.MultiSelect, i18n.MultiSelectTooltip
 		testID, action := "history-multi", state.beginSelection
 		if selecting {

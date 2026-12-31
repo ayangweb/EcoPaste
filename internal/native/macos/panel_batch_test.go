@@ -34,8 +34,14 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		if text := goString(p.footer.Send(sel("stringValue"))); text != i18n.Tf(i18n.SelectedCount, 2) {
 			t.Errorf("footer = %q", text)
 		}
-		if !send[bool](p.clearButton, sel("isHidden")) {
-			t.Error("clear history stayed visible during selection")
+		if send[bool](p.clearButton, sel("isHidden")) || !send[bool](p.clearButton, sel("isEnabled")) {
+			t.Error("clear button should stay visible and enabled with a selection")
+		}
+		if tooltip := goString(p.clearButton.Send(sel("toolTip"))); tooltip != i18n.T(i18n.BatchDeleteTooltip) {
+			t.Errorf("active clear tooltip = %q", tooltip)
+		}
+		if label := goString(p.clearButton.Send(sel("accessibilityLabel"))); label != i18n.T(i18n.CommonDelete) {
+			t.Errorf("active clear label = %q", label)
 		}
 		header := layoutHeader(420, 560)
 		toggleFrame := send[CGRect](p.multiToggle, sel("frame"))
@@ -88,9 +94,18 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		if p.multi.Len() != 0 || !p.multi.Active() || send[int64](p.table, sel("numberOfSelectedRows")) != 0 {
 			t.Error("explicit entry should start empty")
 		}
+		if send[bool](p.clearButton, sel("isHidden")) || send[bool](p.clearButton, sel("isEnabled")) {
+			t.Error("empty selection should keep the delete button visible and disabled")
+		}
+		if tooltip := goString(p.clearButton.Send(sel("toolTip"))); tooltip != i18n.T(i18n.BatchDeleteTooltip) {
+			t.Errorf("empty selection clear tooltip = %q", tooltip)
+		}
 		p.selectResults()
 		if p.multi.Len() != 4 {
 			t.Error("select-all did not select all four rows")
+		}
+		if !send[bool](p.clearButton, sel("isEnabled")) {
+			t.Error("select-all did not enable the delete button")
 		}
 		newRows := append([]presentation.HistoryRow{{ID: "new", Kind: "text"}}, p.rows...)
 		p.SetProp("rows", newRows)
@@ -100,6 +115,48 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		p.SetProp("query", "next")
 		if p.multi.Active() {
 			t.Error("query change retained selection")
+		}
+		if !send[bool](p.clearButton, sel("isEnabled")) {
+			t.Error("leaving selection did not re-enable clear history")
+		}
+		if tooltip := goString(p.clearButton.Send(sel("toolTip"))); tooltip != i18n.T(i18n.PanelClearHistory) {
+			t.Errorf("restored clear tooltip = %q", tooltip)
+		}
+	})
+}
+
+func TestPanelBatchClearButtonDeletesSelectionOnly(t *testing.T) {
+	withHistorySelectionPanel(t, func(p *Panel, _ *[]string) {
+		var clears int
+		p.cx = selectionTestEmitter(func(name string, _ any) {
+			if name == "clearHistory" {
+				clears++
+			}
+		})
+		for i := range p.rows {
+			p.rows[i].CanDelete = false
+		}
+		p.startSelection()
+		p.refreshSelection()
+		if send[bool](p.clearButton, sel("isHidden")) || send[bool](p.clearButton, sel("isEnabled")) {
+			t.Fatal("empty selection should keep the delete button visible and disabled")
+		}
+		p.clearPressed()
+		if clears != 0 {
+			t.Fatal("empty selection triggered clear history")
+		}
+		p.selectMultiple(2, false, false)
+		if !send[bool](p.clearButton, sel("isEnabled")) {
+			t.Fatal("selected rows did not enable the delete button")
+		}
+		p.clearPressed()
+		if clears != 0 {
+			t.Fatal("delete selected triggered clear history")
+		}
+		p.endSelection()
+		p.clearPressed()
+		if clears != 1 {
+			t.Fatalf("idle clear emitted %d clearHistory events, want 1", clears)
 		}
 	})
 }

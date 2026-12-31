@@ -36,8 +36,31 @@ func (p *Panel) updateSelectionTools() {
 	}
 	p.multiToggle.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(label)))
 	p.multiToggle.Send(sel("setToolTip:"), nsString(i18n.T(tooltip)))
-	p.clearButton.Send(sel("setHidden:"), active)
+	clearLabel, clearTooltip, clearTint := i18n.PanelClearHistory, i18n.PanelClearHistory, "secondaryLabelColor"
+	clearEnabled := true
+	if active {
+		clearLabel, clearTooltip = i18n.CommonDelete, i18n.BatchDeleteTooltip
+		clearEnabled = p.multi.Len() > 0
+	}
+	if !clearEnabled {
+		clearTint = "tertiaryLabelColor"
+	}
+	p.clearButton.Send(sel("setEnabled:"), clearEnabled)
+	p.clearButton.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel(clearTint)))
+	p.clearButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(clearLabel)))
+	p.clearButton.Send(sel("setToolTip:"), nsString(i18n.T(clearTooltip)))
 	p.updateFooter()
+}
+
+func (p *Panel) clearPressed() {
+	if p.multi.Active() {
+		if p.multi.Len() == 0 {
+			return
+		}
+		p.requestBatch(presentation.BatchDelete, "")
+		return
+	}
+	p.cx.Emit("clearHistory", nil)
 }
 func panelSelectionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	p := panelsByControl[sender]
