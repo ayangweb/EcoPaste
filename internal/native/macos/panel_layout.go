@@ -78,8 +78,8 @@ func layoutPanel(p *Panel, width, height float64) {
 
 	header := layoutHeader(width, height)
 	setFrame(p.search, header.searchX, header.searchY, header.searchWidth, panelSearchText)
-	if toggle := p.batchButtons[selectionToggle]; toggle != 0 {
-		setFrame(toggle, header.multiX, header.iconY, panelIconSize, panelIconSize)
+	if p.multiToggle != 0 {
+		setFrame(p.multiToggle, header.multiX, header.iconY, panelIconSize, panelIconSize)
 	}
 	setFrame(p.clearButton, header.clearX, header.iconY, panelIconSize, panelIconSize)
 	setFrame(p.filterButton, header.filterX, header.iconY, panelIconSize, panelIconSize)
@@ -104,14 +104,6 @@ func layoutPanel(p *Panel, width, height float64) {
 
 func layoutFooter(p *Panel, width float64) {
 	footerWidth := width - 2*panelSidePadding - panelShortcutSize - 8
-	for index, button := range p.batchButtons {
-		// The multi-select toggle lives beside the search field in the header.
-		if index == selectionToggle || button == 0 || send[bool](button, sel("isHidden")) {
-			continue
-		}
-		setFrame(button, panelSidePadding+footerWidth-panelShortcutSize, (panelFooterHeight-panelShortcutSize)/2, panelShortcutSize, panelShortcutSize)
-		footerWidth -= panelShortcutSize + 8
-	}
 	setFrame(p.footer, panelSidePadding, (panelFooterHeight-panelFooterText)/2,
 		footerWidth, panelFooterText)
 	setFrame(p.shortcutButton, width-panelSidePadding-panelShortcutSize,

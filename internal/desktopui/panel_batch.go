@@ -30,58 +30,6 @@ func selectionToggleButton(cx *core.Scope, state *panelState) core.Node {
 	})
 }
 
-func selectionTools(cx *core.Scope, state *panelState) core.Node {
-	if state.model.ReadOnly || state.model.History == nil {
-		return core.Group{}
-	}
-	button := func(cx *core.Scope, id string, labelKey, tooltipKey i18n.Key, icon functionalIcon, action func()) core.Node {
-		return panelIconButton(cx, iconButtonSpec{
-			icon:    icon,
-			label:   func() string { return i18n.T(labelKey) },
-			tooltip: func() string { return i18n.T(tooltipKey) },
-			testID:  "history-" + id,
-			size:    26,
-			onPress: action,
-		})
-	}
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		if !state.selecting() {
-			return core.Group{}
-		}
-		tools := core.Group{button(cx, "all", i18n.SelectResults, i18n.SelectResultsTooltip, iconListCheck, state.selectResults)}
-		if state.multi.Len() > 0 {
-			opts := state.multi.Options()
-			if opts.Text || opts.Files {
-				copyLabel, pasteLabel := opts.TransferLabels()
-				copyTip, pasteTip := i18n.BatchCopyFilesTooltip, i18n.BatchPasteFilesTooltip
-				if opts.Text {
-					copyTip, pasteTip = i18n.BatchCopyTextTooltip, i18n.BatchPasteTextTooltip
-				}
-				tools = append(tools,
-					button(cx, "batch-paste", pasteLabel, pasteTip, iconClipboard, state.pasteItem),
-					button(cx, "batch-copy", copyLabel, copyTip, iconCopy, func() { state.copyItem(false) }))
-			}
-			menu := ui.Menu{
-				Face:      panelMenuFace(cx, iconButtonSpec{icon: iconDots, size: 26}),
-				Placement: core.PlaceTop,
-				Align:     core.AlignEnd,
-				LabelFunc: func() string { return i18n.T(i18n.SelectionActions) },
-				TestID:    "history-batch-menu",
-				Children:  batchMenu(cx, state),
-			}
-			tools = append(tools, ui.Tooltip{
-				TextFunc:  func() string { return i18n.T(i18n.SelectionActionsTooltip) },
-				Placement: core.PlaceBottom,
-				Trigger:   menu,
-			})
-			if opts.Deletable > 0 {
-				tools = append(tools, button(cx, "batch-delete", i18n.CommonDelete, i18n.BatchDeleteTooltip, iconTrash, state.requestDelete))
-			}
-		}
-		return tools
-	})
-}
-
 func batchMenu(cx *core.Scope, state *panelState) []core.Node {
 	opts := state.multi.Options()
 	var children []core.Node

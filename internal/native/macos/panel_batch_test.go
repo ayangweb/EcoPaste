@@ -34,20 +34,17 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		if text := goString(p.footer.Send(sel("stringValue"))); text != i18n.Tf(i18n.SelectedCount, 2) {
 			t.Errorf("footer = %q", text)
 		}
-		if !send[bool](p.clearButton, sel("isHidden")) || send[bool](p.batchButtons[selectionDelete], sel("isHidden")) {
-			t.Error("delete controls do not match the selection")
+		if !send[bool](p.clearButton, sel("isHidden")) {
+			t.Error("clear history stayed visible during selection")
 		}
 		header := layoutHeader(420, 560)
-		toggleFrame := send[CGRect](p.batchButtons[selectionToggle], sel("frame"))
+		toggleFrame := send[CGRect](p.multiToggle, sel("frame"))
 		if toggleFrame.Origin.X != header.multiX || toggleFrame.Origin.Y != header.iconY ||
 			toggleFrame.Size.Width != panelIconSize || toggleFrame.Size.Height != panelIconSize {
 			t.Errorf("multi-select toggle frame = %+v, want header slot at %v,%v", toggleFrame, header.multiX, header.iconY)
 		}
-		if tooltip := goString(p.batchButtons[selectionToggle].Send(sel("toolTip"))); tooltip != i18n.T(i18n.ExitSelectionTooltip) {
+		if tooltip := goString(p.multiToggle.Send(sel("toolTip"))); tooltip != i18n.T(i18n.ExitSelectionTooltip) {
 			t.Errorf("active toggle tooltip = %q", tooltip)
-		}
-		if tooltip := goString(p.batchButtons[selectionAll].Send(sel("toolTip"))); tooltip != i18n.T(i18n.SelectResultsTooltip) {
-			t.Errorf("select-all tooltip = %q", tooltip)
 		}
 		p.selectMultiple(1, true, false)
 		p.refreshHistoryRow(2)
@@ -87,7 +84,7 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		if p.multi.Active() || send[int64](p.table, sel("numberOfSelectedRows")) != 1 {
 			t.Error("closing the panel did not restore single selection")
 		}
-		panelSelectionPressed(0, 0, p.batchButtons[selectionToggle])
+		panelSelectionPressed(0, 0, p.multiToggle)
 		if p.multi.Len() != 0 || !p.multi.Active() || send[int64](p.table, sel("numberOfSelectedRows")) != 0 {
 			t.Error("explicit entry should start empty")
 		}
@@ -124,9 +121,9 @@ func TestPanelBatchKeyboardFocusAndBackgroundPrune(t *testing.T) {
 		for i := range p.rows {
 			p.rows[i].CanDelete = true
 		}
-		panelSelectionPressed(0, 0, p.batchButtons[selectionToggle])
-		if !p.multi.Active() || p.multi.Len() != 0 || !send[bool](p.batchButtons[selectionCopy], sel("isHidden")) {
-			t.Errorf("empty selection entry exposed transfer controls")
+		panelSelectionPressed(0, 0, p.multiToggle)
+		if !p.multi.Active() || p.multi.Len() != 0 {
+			t.Errorf("empty selection entry did not start selection mode")
 			return
 		}
 		p.selectMultiple(0, false, false)
@@ -184,16 +181,13 @@ func TestPanelBatchKeyboardFocusAndBackgroundPrune(t *testing.T) {
 			t.Errorf("footer after prune = %q", text)
 			return
 		}
-		if !send[bool](p.batchButtons[selectionCopy], sel("isHidden")) {
-			t.Error("copy control stayed visible after the last checked row vanished")
-		}
 	})
 }
 
 func TestPanelBatchAddSelectionRowKeepsSelectionMode(t *testing.T) {
 	withHistorySelectionPanel(t, func(p *Panel, _ *[]string) {
 		p.SetProp("total", int64(4))
-		if tooltip := goString(p.batchButtons[selectionToggle].Send(sel("toolTip"))); tooltip != i18n.T(i18n.MultiSelectTooltip) {
+		if tooltip := goString(p.multiToggle.Send(sel("toolTip"))); tooltip != i18n.T(i18n.MultiSelectTooltip) {
 			t.Errorf("idle multi-select tooltip = %q, want %q", tooltip, i18n.T(i18n.MultiSelectTooltip))
 		}
 		p.selectMultiple(0, false, false)

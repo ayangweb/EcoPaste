@@ -94,7 +94,7 @@ func TestPanelBatchSelectAllAndProtectedDelete(t *testing.T) {
 	app.WaitFor("text:"+i18n.Tf(i18n.BatchDeleteTitle, 164), time.Second)
 	app.Press("id:delete-cancel")
 	app.WaitForGone("id:delete-confirm", time.Second)
-	app.Press("id:history-batch-delete")
+	app.Key("backspace")
 	app.WaitFor("id:delete-confirm", time.Second)
 	app.Press("id:delete-confirm-action")
 	req := h.next(t)
@@ -122,7 +122,7 @@ func TestPanelBatchMenuAndEscape(t *testing.T) {
 	}
 }
 
-func TestPanelBatchHeaderEntryAndTooltips(t *testing.T) {
+func TestPanelBatchHeaderEntryWithoutFooterActions(t *testing.T) {
 	h := selectionHistoryFixture(4)
 	app := startPanel(t, Model{History: h})
 	app.WaitFor("text:Card 0", 2*time.Second)
@@ -156,25 +156,14 @@ func TestPanelBatchHeaderEntryAndTooltips(t *testing.T) {
 	if app.Exists("id:history-clear") {
 		t.Fatal("clear history stayed visible during selection")
 	}
-	if app.Exists("id:history-batch-delete") {
-		t.Fatal("delete appeared before any row was selected")
-	}
 	app.Press("text:Card 0")
 	app.Press("text:Card 2")
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), time.Second)
-	for id, want := range map[string]i18n.Key{
-		"history-all":          i18n.SelectResultsTooltip,
-		"history-batch-paste":  i18n.BatchPasteTextTooltip,
-		"history-batch-copy":   i18n.BatchCopyTextTooltip,
-		"history-batch-delete": i18n.BatchDeleteTooltip,
-	} {
-		if got := app.WaitFor("id:"+id, time.Second).Props.Description; got != i18n.T(want) {
-			t.Fatalf("%s tooltip = %q, want %q", id, got, i18n.T(want))
+	for _, id := range []string{"history-all", "history-batch-paste", "history-batch-copy", "history-batch-delete", "history-batch-menu"} {
+		if app.Exists("id:" + id) {
+			t.Fatalf("footer action %q stayed visible during selection", id)
 		}
 	}
-	app.Hover("id:history-batch-menu")
-	app.WaitFor("text:"+i18n.T(i18n.SelectionActionsTooltip), 2*time.Second)
-	app.HoverOut()
 	app.Press("id:history-exit-multi")
 	app.WaitFor("id:history-multi", time.Second)
 	app.WaitFor("id:history-clear", time.Second)
@@ -186,7 +175,7 @@ func TestPanelBatchReverseTransferAndRightClick(t *testing.T) {
 	app.WaitFor("text:Card 0", 2*time.Second)
 	app.Press("id:history-multi")
 	app.Press("text:Card 1")
-	app.Press("id:history-batch-menu")
+	app.RightClick("text:Card 1")
 	app.WaitFor("id:batch-copy", time.Second)
 	if app.Exists("id:batch-paste-reverse") || app.Exists("id:batch-copy-reverse") {
 		t.Fatal("single item selection offered reverse transfer")
@@ -221,7 +210,7 @@ func TestPanelBatchReverseTransferAndRightClick(t *testing.T) {
 	app.Press("id:history-multi")
 	app.Press("text:Card 0")
 	app.Press("text:Card 3")
-	app.Press("id:history-batch-menu")
+	app.RightClick("text:Card 0")
 	app.Press("id:batch-copy-reverse")
 	req = h.next(t)
 	if req.Action != presentation.BatchCopy || !req.Reverse || !slices.Equal(req.TransferIDs(), []string{"3", "0"}) {
@@ -264,7 +253,7 @@ func TestPanelBatchArrowFocusPreservesSelection(t *testing.T) {
 	app.Settle()
 	app.Key("space")
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 3), time.Second)
-	app.Press("id:history-batch-copy")
+	app.Key("ctrl+c")
 	req := h.next(t)
 	if req.Action != presentation.BatchCopy || !slices.Equal(req.IDs, []string{"2", "3", "4"}) {
 		t.Fatalf("copy after keyboard focus = %+v", req)
@@ -294,7 +283,7 @@ func TestPanelBatchBackgroundRefreshPrunesAndKeepsFocusFallback(t *testing.T) {
 	h.updates <- struct{}{}
 	app.WaitFor("text:Card fresh", 2*time.Second)
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), 2*time.Second)
-	app.Press("id:history-batch-copy")
+	app.Key("ctrl+c")
 	req := h.next(t)
 	if req.Action != presentation.BatchCopy || !slices.Equal(req.IDs, []string{"3"}) {
 		t.Fatalf("copy after background changes = %+v", req)
@@ -316,7 +305,7 @@ func TestPanelBatchBackgroundRefreshPrunesAndKeepsFocusFallback(t *testing.T) {
 	}
 	app.Key("space")
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
-	app.Press("id:history-batch-copy")
+	app.Key("ctrl+c")
 	req = h.next(t)
 	if req.Action != presentation.BatchCopy || !slices.Equal(req.IDs, []string{"3"}) {
 		t.Fatalf("focus fallback selected = %+v", req)

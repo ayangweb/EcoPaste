@@ -13,100 +13,42 @@ type panelBatch struct {
 	selectionToken  uint64
 	dragStarted     bool
 	multiFocusShown bool
-	batchButtons    [6]objc.ID
+	multiToggle     objc.ID
 }
 
-const (
-	selectionToggle = iota
-	selectionDelete
-	selectionMore
-	selectionCopy
-	selectionPaste
-	selectionAll
-)
-
 func (p *Panel) buildSelectionTools() {
-	for index, spec := range []struct {
-		icon  clipboardIcon
-		label i18n.Key
-	}{
-		{clipboardIconMultiSelect, i18n.MultiSelect}, {clipboardIconTrash, i18n.CommonDelete}, {clipboardIconDots, i18n.SelectionActions}, {clipboardIconCopy, i18n.BatchCopyText}, {clipboardIconClipboard, i18n.BatchPasteText}, {clipboardIconSelectAll, i18n.SelectResults},
-	} {
-		button := newToolbarButton(spec.icon, "selectionPressed:", spec.label, true)
-		p.batchButtons[index] = button
-		panelsByControl[button] = p
-		button.Send(sel("setTag:"), int64(index))
-		p.view.Send(sel("addSubview:"), button)
-	}
+	p.multiToggle = newToolbarButton(clipboardIconMultiSelect, "selectionPressed:", i18n.MultiSelect, true)
+	panelsByControl[p.multiToggle] = p
+	p.view.Send(sel("addSubview:"), p.multiToggle)
 	p.updateSelectionTools()
 }
 func (p *Panel) updateSelectionTools() {
 	active := p.multi.Active()
-	opts := p.multi.Options()
-	copyLabel, pasteLabel := opts.TransferLabels()
 	label, icon, tooltip := i18n.MultiSelect, clipboardIconMultiSelect, i18n.MultiSelectTooltip
 	if active {
 		label, icon, tooltip = i18n.ExitSelection, clipboardIconX, i18n.ExitSelectionTooltip
 	}
-	toggle := p.batchButtons[selectionToggle]
-	toggle.Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
+	p.multiToggle.Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
 	if active {
-		toggle.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
+		p.multiToggle.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
 	} else {
-		toggle.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+		p.multiToggle.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 	}
-	labels := []i18n.Key{label, i18n.CommonDelete, i18n.SelectionActions, copyLabel, pasteLabel, i18n.SelectResults}
-	tooltips := []i18n.Key{tooltip, i18n.BatchDeleteTooltip, i18n.SelectionActionsTooltip, copyTooltipKey(copyLabel), pasteTooltipKey(pasteLabel), i18n.SelectResultsTooltip}
-	for i, button := range p.batchButtons {
-		visible := i == selectionToggle || active && (i == selectionAll || i == selectionMore && p.multi.Len() > 0 || i == selectionDelete && opts.Deletable > 0 || (i == selectionPaste || i == selectionCopy) && (opts.Text || opts.Files))
-		button.Send(sel("setHidden:"), !visible)
-		button.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(labels[i])))
-		button.Send(sel("setToolTip:"), nsString(i18n.T(tooltips[i])))
-	}
+	p.multiToggle.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(label)))
+	p.multiToggle.Send(sel("setToolTip:"), nsString(i18n.T(tooltip)))
 	p.clearButton.Send(sel("setHidden:"), active)
-	layoutFooter(p, bounds(p.view).Size.Width)
 	p.updateFooter()
-}
-
-func copyTooltipKey(label i18n.Key) i18n.Key {
-	if label == i18n.BatchCopyFiles {
-		return i18n.BatchCopyFilesTooltip
-	}
-	return i18n.BatchCopyTextTooltip
-}
-
-func pasteTooltipKey(label i18n.Key) i18n.Key {
-	if label == i18n.BatchPasteFiles {
-		return i18n.BatchPasteFilesTooltip
-	}
-	return i18n.BatchPasteTextTooltip
 }
 func panelSelectionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	p := panelsByControl[sender]
 	if p == nil {
 		return
 	}
-	switch send[int64](sender, sel("tag")) {
-	case selectionToggle:
-		if p.multi.Active() {
-			p.endSelection()
-		} else {
-			p.startSelection()
-			p.refreshSelection()
-		}
-	case selectionAll:
-		p.selectResults()
-	case selectionDelete:
-		p.requestBatch(presentation.BatchDelete, "")
-	case selectionCopy:
-		p.requestBatch(presentation.BatchCopy, "")
-	case selectionPaste:
-		p.requestBatch(presentation.BatchPaste, "")
-	case selectionMore:
-		menu := objc.ID(class("NSMenu")).Send(sel("new"))
-		defer menu.Send(sel("release"))
-		p.populateBatchMenu(menu)
-		menu.Send(sel("popUpMenuPositioningItem:atLocation:inView:"), objc.ID(0), CGPoint{Y: bounds(sender).Size.Height}, sender)
+	if p.multi.Active() {
+		p.endSelection()
+	} else {
+		p.startSelection()
+		p.refreshSelection()
 	}
 }
 func (p *Panel) prepareSelection() {

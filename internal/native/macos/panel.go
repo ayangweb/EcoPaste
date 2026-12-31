@@ -367,11 +367,9 @@ func (p *Panel) Close() {
 	delete(panelsByControl, p.pin)
 	delete(panelsByControl, p.filterButton)
 	delete(panelsByControl, p.settingsButton)
-	for _, button := range p.batchButtons {
-		delete(panelsByControl, button)
-		discardIconButton(button)
-		button.Send(sel("release"))
-	}
+	delete(panelsByControl, p.multiToggle)
+	discardIconButton(p.multiToggle)
+	p.multiToggle.Send(sel("release"))
 	delete(panelsByControl, p.clearButton)
 	delete(panelsByControl, p.shortcutButton)
 	for _, button := range []objc.ID{p.pin, p.filterButton, p.settingsButton, p.clearButton, p.shortcutButton} {

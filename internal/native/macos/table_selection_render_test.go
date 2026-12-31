@@ -194,7 +194,7 @@ func TestHistoryMultiSelectionUncheckRestoresRowAppearance(t *testing.T) {
 		panel.query = ""
 		panel.table.Send(sel("reloadData"))
 		panel.selectRow(0)
-		panelSelectionPressed(0, 0, panel.batchButtons[selectionToggle])
+		panelSelectionPressed(0, 0, panel.multiToggle)
 		panel.selectMultiple(2, false, false)
 		cell := selectionTestCell(panel, 2)
 		cell.Send(sel("setAppearance:"), namedAppearance("NSAppearanceNameAqua"))

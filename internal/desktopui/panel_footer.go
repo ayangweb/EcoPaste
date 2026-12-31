@@ -38,7 +38,7 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 			Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd,
 			FlexGrow: 1, MinWidth: core.Pt(0), Gap: 8,
 		},
-		Children: []core.Node{selectionTools(cx, state), panelShortcutHelp(cx, state)},
+		Children: []core.Node{panelShortcutHelp(cx, state)},
 	}
 	return core.View{
 		Style: core.Style{
