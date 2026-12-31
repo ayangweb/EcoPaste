@@ -98,7 +98,7 @@ func panelIconButton(cx *core.Scope, spec iconButtonSpec) core.Node {
 
 func panelIconNode(cx *core.Scope, spec iconButtonSpec, colors ui.Colors) core.Node {
 	tint := func() core.Color { return iconButtonColor(colors, cx.Dark(), spec) }
-	return ui.IconOf(spec.icon, panelToolbarIconSize, tint)
+	return uiIconOf(spec.icon, panelToolbarIconSize, tint)
 }
 
 // panelMenuFace draws the trigger of a menu (Menus handle the presses and
@@ -125,7 +125,7 @@ func panelMenuFace(cx *core.Scope, spec iconButtonSpec) core.Node {
 			JustifyContent: core.JustifyCenter,
 		},
 		StyleFunc: buttonStyle,
-		Children: []core.Node{ui.IconOf(spec.icon, panelToolbarIconSize, func() core.Color {
+		Children: []core.Node{uiIconOf(spec.icon, panelToolbarIconSize, func() core.Color {
 			return iconButtonColor(colors, cx.Dark(), spec)
 		})},
 	}
@@ -371,5 +371,5 @@ func segmentLeading(spec segmentButtonSpec, ink func() core.Color) core.Node {
 	if spec.icon == nil {
 		return core.View{}
 	}
-	return ui.IconOf(spec.icon, panelNavIconSize, ink)
+	return uiIconOf(spec.icon, panelNavIconSize, ink)
 }

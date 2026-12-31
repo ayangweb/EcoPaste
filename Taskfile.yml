@@ -7,8 +7,8 @@ vars:
   CHECK_TARGETS: '{{if eq OS "windows"}}windows_arm64,windows_x64,linux_x64{{else if eq OS "linux"}}linux_x64,linux_arm64{{else}}macos_arm64,macos_x64{{end}}'
   BUILD_TARGETS: '{{if eq OS "windows"}}windows_arm64,windows_x64{{else if eq OS "linux"}}linux_x64,linux_arm64{{else}}macos_arm64,macos_x64{{end}}'
   DEV_TARGETS: '{{if eq OS "windows"}}windows_arm64,windows_x64{{else if eq OS "linux"}}{{if eq ARCH "arm64"}}linux_arm64{{else}}linux_x64{{end}}{{else}}macos_arm64,macos_x64{{end}}'
-  # NSGo v0.7.0 mixes up Windows resource overlays when it builds several
-  # Windows targets at once, so Windows targets build one at a time.
+  # NSGo v0.8.0 still mixes up Windows resource overlays when it builds
+  # several Windows targets at once, so Windows targets build one at a time.
   BUILD_JOBS: '{{if eq OS "windows"}} -jobs 1{{end}}'
 
 tasks:
@@ -30,12 +30,13 @@ tasks:
   build-dev:
     desc: 构建独立身份的本地开发应用，产物在 build/dev/
     cmds:
-      - 'nsgo build{{.BUILD_JOBS}} -id {{.DEV_ID}} -output {{.DEV_OUTPUT}} -target {{.DEV_TARGETS}}{{if ne OS "darwin"}} -installers=false{{end}} cmd/ecopaste'
+      # NSGo v0.8.0 leaves macOS builds unsigned without -sign; keep local builds ad hoc signed.
+      - 'nsgo build{{.BUILD_JOBS}} -id {{.DEV_ID}} -output {{.DEV_OUTPUT}}{{if eq OS "darwin"}} -sign -{{end}} -target {{.DEV_TARGETS}}{{if ne OS "darwin"}} -installers=false{{end}} cmd/ecopaste'
 
   build:
     desc: 构建使用正式身份的本地应用，产物在 build/
     cmds:
-      - nsgo build{{.BUILD_JOBS}} -target {{.BUILD_TARGETS}} cmd/ecopaste
+      - 'nsgo build{{.BUILD_JOBS}}{{if eq OS "darwin"}} -sign -{{end}} -target {{.BUILD_TARGETS}} cmd/ecopaste'
 
   size:
     desc: 统计双架构应用与 DMG 体积，可指定 PACKAGE_OUTPUT（macOS）

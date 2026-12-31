@@ -14,7 +14,7 @@
 
 - macOS 13 Ventura 或更高版本并安装 Xcode Command Line Tools（`xcode-select --install`），或 Windows 10/11（x64 或 ARM64），或安装了 GTK 4.14+（Ubuntu 24.04 LTS+、Debian 13+ 或 Arch Linux）与 X11 运行库 `libx11`、`libxfixes`、`libxtst` 的 Linux（x64 或 ARM64）桌面；音效还需要 GStreamer（Debian/Ubuntu 为 `gstreamer1.0-plugins-base` 与 `gstreamer1.0-plugins-good`，Arch 为 `gst-plugins-base` 与 `gst-plugins-good`）。Ubuntu 24.04 CI 安装 `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` 并运行无头 GTK/X11 剪贴板冒烟测试，桌面完整验收在 Ubuntu 26.04 LTS（x64）上进行。
 - 与 `go.mod` 一致的 Go，当前为 **1.27.5 或更新**。
-- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.7.0**。
+- 与 `go.mod` 锁定同一版本的 NSGo CLI，当前为 **v0.8.0**。
 - Task（go-task），当前为 **v3.55.0**。
 - 不使用 CGO：所有命令都在 `CGO_ENABLED=0` 下运行。
 
@@ -24,7 +24,7 @@
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
 task help        # 查看全部任务
@@ -173,7 +173,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
 `CHANGELOG.md` 是英文发布历史，`CHANGELOG.zh-CN.md` 是简体中文镜像，两者必须逐版本、逐章节、逐条目对应。PR 不直接修改这两个文件；发布时由维护者把 `changelog.d/` 中的片段聚合进两份 Changelog。
 
 - Changelog 面向最终用户，只记录对用户有实际意义的重要功能、新增能力和重大改进；普通 Bug 修复、内部重构、UI 微调、代码优化和临时性问题不写入，仅崩溃、数据丢失、安全或兼容性等显著影响的修复合并为一条面向用户的说明。完整规范见 `AGENTS.md` §9。
-- PR 包含用户可见变更时，在 `changelog.d/` 新增一个双语片段，例如 `changelog.d/1578-windows-panel-dpi.md`：
+- PR 包含用户可见变更时，在 `changelog.d/` 新增一个双语片段，例如 `changelog.d/windows-panel-dpi.md`（使用简洁的主题短名，小写 kebab-case；不需要填写 PR 编号前缀）：
 
   ```markdown
   ---
@@ -187,7 +187,7 @@ task build-dev   # 在 build/dev/ 下构建开发应用
   `type` 只能是 `feature`、`fix`、`perf`、`revert` 或 `upgrade`；`upgrade` 对应 `⚠️ Upgrade Notice`，不生成署名。描述直接从用户可感知的结果写起，不要以列表符号、Conventional Commits 前缀、署名、PR 链接或 Commit 链接开头。多行描述会用单个空格拼接，`EN` 与 `ZH` 中的 Markdown 链接必须一致。完整格式见 [`changelog.d/README.md`](./changelog.d/README.md)。
 - 可选 front matter `commit: <40 位小写 SHA>` 用于指定署名与排序使用的主分支 Commit（例如迁移已有条目或 cherry-pick 场景）；未填写时使用片段首次进入当前分支历史的 Commit。
 - 同一未发布功能的后续调整直接修改已有片段，不新增第二条；若该片段尚未进入默认分支，先将其 cherry-pick 到当前分支再修改。
-- 两份 Changelog 只保留已发布版本，不设 `Unreleased` 占位段落。PR 阶段只写片段描述，贡献者、PR 与 Commit 署名在发布折叠时从 GitHub 元数据自动生成，不在 PR 中手写；折叠命令会检查每个片段对应的 Commit 已存在于当前分支历史中。
+- 两份 Changelog 只保留已发布版本，不设 `Unreleased` 占位段落。PR 阶段只写片段描述，片段文件名不需要填写 PR 编号；贡献者、PR 与 Commit 署名在发布折叠时从片段 Commit 的 GitHub 元数据自动生成，不在 PR 中手写；折叠命令会检查每个片段对应的 Commit 已存在于当前分支历史中。
 - 新增或修改片段后运行 `task changelog`。该检查同时校验两份 Changelog 与全部片段，并禁止在 PR 中直接修改 `CHANGELOG.md` 或 `CHANGELOG.zh-CN.md`；维护者确认的发布折叠或迁移 PR 可添加 `changelog-rollup` 标签放行直接修改检查。
 - 章节顺序固定为 `✨ Features`、`🐛 Bug Fixes`、`⚡️ Performance`、`⏪ Reverts`、`⚠️ Upgrade Notice`；中文使用既有映射（`✨ 新功能`、`🐛 问题修复`、`⚡️ 性能优化`、`⏪ 回退`、`⚠️ 升级说明`）。
 

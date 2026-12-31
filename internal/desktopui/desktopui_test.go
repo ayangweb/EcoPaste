@@ -384,7 +384,10 @@ type backupImportCall struct {
 
 func (f *fakeSettings) Load() presentation.SettingsValues {
 	f.loadCalls.Add(1)
-	return f.values
+	values := f.values
+	values.Apps = append([]presentation.SettingsApp(nil), f.values.Apps...)
+	values.Shortcuts = append([]presentation.SettingsShortcut(nil), f.values.Shortcuts...)
+	return values
 }
 
 func (f *fakeSettings) Apply(path string, value any) error {

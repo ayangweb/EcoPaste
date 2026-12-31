@@ -207,7 +207,7 @@ func soundMenuFace(colors ui.Colors, label func() string, disabled func() bool) 
 					FlexShrink: core.Shrink(1),
 				},
 			},
-			ui.IconOf(iconChevronDown, 14, func() core.Color { return colors.Muted() }),
+			uiIconOf(iconChevronDown, 14, func() core.Color { return colors.Muted() }),
 		},
 	}
 }

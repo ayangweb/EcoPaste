@@ -14,7 +14,7 @@ Thanks for taking the time to improve EcoPaste. It is a native clipboard manager
 
 - macOS 13 Ventura or later with Xcode Command Line Tools (`xcode-select --install`), Windows 10/11 (x64 or ARM64), or a Linux (x64 or ARM64) desktop with GTK 4.14 or later (Ubuntu 24.04 LTS+, Debian 13+, or Arch Linux) and the X11 libraries `libx11`, `libxfixes` and `libxtst`; sound effects additionally need GStreamer (`gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good` on Debian/Ubuntu, `gst-plugins-base` and `gst-plugins-good` on Arch). Ubuntu 24.04 CI installs `libgtk-4-1 libx11-6 libxfixes3 libxtst6 xvfb xclip x11-utils dbus dbus-daemon` and runs a headless GTK/X11 clipboard smoke test; full desktop acceptance is performed on Ubuntu 26.04 LTS (x64).
 - Go matching `go.mod` — currently **1.27.5 or newer**.
-- NSGo CLI pinned to the same version as `go.mod` — currently **v0.7.0**.
+- NSGo CLI pinned to the same version as `go.mod` — currently **v0.8.0**.
 - Task (go-task) — currently **v3.55.0**.
 - No CGO: every command runs with `CGO_ENABLED=0`.
 
@@ -24,7 +24,7 @@ Thanks for taking the time to improve EcoPaste. It is a native clipboard manager
 git clone https://github.com/ayangweb/EcoPaste.git
 cd EcoPaste
 
-CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
 task help        # list every task
@@ -173,7 +173,7 @@ State what you actually verified, and what you did not, in the pull request.
 `CHANGELOG.md` is the English release history and `CHANGELOG.zh-CN.md` is the Chinese mirror. They must match version by version, section by section and entry by entry. Pull requests do not edit either file directly; the release maintainer folds `changelog.d/` fragments into both changelogs when releasing.
 
 - Changelogs are user-facing and record only important features, new capabilities and major improvements that matter to end users. Ordinary bug fixes, internal refactors, UI tweaks, code optimizations and temporary issues stay out; only fixes with significant user impact (crash, data loss, security or compatibility) are merged into one user-facing entry. See `AGENTS.md` §9 for the full guidelines.
-- When a pull request contains a user-visible change, add one bilingual fragment under `changelog.d/`, for example `changelog.d/1578-windows-panel-dpi.md`:
+- When a pull request contains a user-visible change, add one bilingual fragment under `changelog.d/`, for example `changelog.d/windows-panel-dpi.md` (concise lowercase kebab-case topic name; no PR number prefix is required):
 
   ```markdown
   ---
@@ -187,7 +187,7 @@ State what you actually verified, and what you did not, in the pull request.
   `type` is one of `feature`, `fix`, `perf`, `revert` or `upgrade`; `upgrade` maps to `⚠️ Upgrade Notice` and has no attribution. Write the description directly in user-facing terms without a list marker, Conventional Commits prefix, attribution, PR link or commit link. Multi-line descriptions are joined with a single space, and Markdown links must match between `EN` and `ZH`. See [`changelog.d/README.md`](./changelog.d/README.md) for the complete format.
 - Optional front matter `commit: <40-character lowercase SHA>` selects the master commit used for attribution and ordering (for example when migrating an existing entry or a cherry-picked change). Otherwise the commit that first added the fragment on the current branch is used.
 - If a follow-up pull request adjusts the same unreleased change, edit the existing fragment instead of adding another one; if the fragment is not on the default branch yet, cherry-pick it onto the follow-up branch first.
-- Changelogs contain only released versions; there is no `Unreleased` placeholder section. Descriptions are authored in fragments during pull requests; attribution (contributor, PR and commit links) is generated from GitHub metadata when the release is folded, not written by hand in a PR. The folding command verifies every fragment commit is already in the current branch history before writing.
+- Changelogs contain only released versions; there is no `Unreleased` placeholder section. Descriptions are authored in fragments during pull requests; fragment filenames do not need a PR number, and attribution (contributor, PR and commit links) is generated from the fragment commit's GitHub metadata when the release is folded, not written by hand in a PR. The folding command verifies every fragment commit is already in the current branch history before writing.
 - Run `task changelog` after adding or editing a fragment. The check validates both rollup files and all fragments, and rejects direct edits to `CHANGELOG.md` or `CHANGELOG.zh-CN.md` in pull requests; maintainers can add the `changelog-rollup` label to a release rollup or migration PR to allow intentional Changelog edits.
 - Section order is fixed: `✨ Features`, `🐛 Bug Fixes`, `⚡️ Performance`, `⏪ Reverts`, `⚠️ Upgrade Notice`. Chinese uses the existing mapped titles (`✨ 新功能`, `🐛 问题修复`, `⚡️ 性能优化`, `⏪ 回退`, `⚠️ 升级说明`).
 

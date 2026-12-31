@@ -39,7 +39,7 @@ jobs:
         run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
       - name: Install NSGo
-        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 
       - name: Verify
         run: task verify
@@ -164,7 +164,7 @@ jobs:
         run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
       - name: Install NSGo
-        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 
       - name: Verify
         run: task verify
@@ -182,8 +182,8 @@ jobs:
           NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
         run: |
           test -n "$NSGO_UPDATES_KEY" || { echo "NSGO_UPDATES_KEY is not configured"; exit 1; }
-          # NSGo v0.7.0 mixes up Windows resource overlays when it builds several
-          # Windows targets at once, so build one target at a time.
+          # NSGo v0.8.0 still mixes up Windows resource overlays when it builds
+          # several Windows targets at once, so build one target at a time.
           nsgo build -jobs 1 -target windows_x64,windows_arm64 -release-notes build/appcast-notes.md cmd/ecopaste
 
       - name: Verify Windows installer, update manifest and appcast
@@ -241,7 +241,7 @@ jobs:
         run: go install github.com/go-task/task/v3/cmd/task@v3.55.0
 
       - name: Install NSGo
-        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+        run: go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 
       - name: Verify
         run: task verify
@@ -317,7 +317,7 @@ jobs:
           cache: true
 
       - name: Install NSGo
-        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.7.0
+        run: CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0
 
       - name: Download macOS release assets
         uses: actions/download-artifact@v4

@@ -76,6 +76,7 @@ type Panel struct {
 	previewDelegate    objc.ID
 	observer           objc.ID
 	hoverMonitor       objc.ID
+	outsideMonitor     objc.ID
 	viewTracking       objc.ID
 	monitor            objc.ID
 	previewTitle       objc.ID
@@ -353,6 +354,7 @@ func (p *Panel) Close() {
 		p.viewTracking = 0
 	}
 	endPanelDrag(p)
+	p.stopOutsideClickMonitor()
 	if p.monitor != 0 {
 		objc.ID(class("NSEvent")).Send(sel("removeMonitor:"), p.monitor)
 	}

@@ -41,7 +41,7 @@
 
 剪贴板 watcher 的轮询、读取与采集反馈运行在后台 goroutine；NSGo 图线程和备份 worker 也会读取应用版本、系统语言。此前这些入口直接调用 Foundation / AppKit，`nsString`、剪贴板 NSData / NSArray、文件 NSURL 及转换图片产生的 autoreleased 对象没有明确的局部释放池。Go GC 不负责释放这类原生对象，后台 OS 线程也不具备 AppKit 主运行循环每轮排空释放池的保证。
 
-直接采用审计基线 NSGo v0.5.0（当前依赖 v0.7.0，见 07 升级记录）的 [`apple.WithAutoreleasePool`](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/apple/apple_darwin.go)，不自建线程锁定或 pool push/pop。官方[实现](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/internal/platform/apple/system.go)在一次回调期间锁定 OS 线程，并在返回或 panic 退出时排空池、解锁线程。各同步公开入口分别包裹原生操作，不调度到主线程、不引入异步回调，维持 watcher 读取前后 `changeCount` 仲裁与来源应用读取的现有顺序。
+直接采用审计基线 NSGo v0.5.0（当前依赖 v0.8.0，见 07 升级记录）的 [`apple.WithAutoreleasePool`](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/apple/apple_darwin.go)，不自建线程锁定或 pool push/pop。官方[实现](https://github.com/nsgo-dev/nsgo/blob/v0.5.0/internal/platform/apple/system.go)在一次回调期间锁定 OS 线程，并在返回或 panic 退出时排空池、解锁线程。各同步公开入口分别包裹原生操作，不调度到主线程、不引入异步回调，维持 watcher 读取前后 `changeCount` 仲裁与来源应用读取的现有顺序。
 
 | 入口 | 池内操作与返回值所有权 |
 | --- | --- |
@@ -222,7 +222,7 @@ token 前缀检查改为单遍扫描首字节，不再对 9 个前缀各做一�
 | --- | --- | --- |
 | `github.com/ebitengine/purego` | v0.11.3 | 无 |
 | `github.com/google/renameio/v2` | v2.0.2 | 无 |
-| `github.com/nsgo-dev/nsgo` | v0.7.0 | 无 |
+| `github.com/nsgo-dev/nsgo` | v0.8.0 | 无 |
 | `github.com/nsgo-dev/nsgo-icons-kubai` | v0.1.0 | 无 |
 | `github.com/zeebo/blake3` | v0.3.0 | 无 |
 | `golang.org/x/crypto` | v0.61.0 | 无 |

@@ -21,7 +21,7 @@
 | [04-feature-parity-checklist.md](./04-feature-parity-checklist.md) | 逐项功能对照表，防止迁移遗漏 |
 | [05-risk-register.md](./05-risk-register.md) | 技术、数据、平台、发布和产品风险 |
 | [06-cleanup-report.md](./06-cleanup-report.md) | 旧栈清理范围、历史参考入口和验证边界 |
-| [07-nsgo-upgrade-log.md](./07-nsgo-upgrade-log.md) | NSGo v0.7.0 与依赖升级记录、新特性评估结论、历史升级记录 |
+| [07-nsgo-upgrade-log.md](./07-nsgo-upgrade-log.md) | NSGo v0.8.0 与依赖升级记录、新特性评估结论、历史升级记录 |
 | [08-performance-audit.md](./08-performance-audit.md) | 性能、定时任务与资源生命周期排查、基准及验证边界 |
 | [11-project-optimization.md](./11-project-optimization.md) | 全项目逐模块检查、优化顺序与本轮验证 |
 | [12-custom-code-replacement-audit.md](./12-custom-code-replacement-audit.md) | 自定义实现与 NSGo/成熟方案的逐模块替换审计、保留理由与验证边界 |
@@ -44,12 +44,12 @@
 ## 证据来源
 
 - 迁移前实现：[pre-refactor-tauri-v2](https://github.com/ayangweb/EcoPaste/tree/pre-refactor-tauri-v2) 中的 `src-tauri/src/`、`src/`、`src-tauri/migrations/`、`src-tauri/tauri.conf.json`。
-- NSGo 源码：`github.com/nsgo-dev/nsgo`（用户给出的 `oneo-me/nsgo` 为同一仓库入口）。当前固定正式发布版本 **v0.7.0**（2026-12-17）；早期分析的 commit `70cef6a4ed17f7c8428faabc9bb419ff4223745b`（2026-11-12）仅作历史基线。
+- NSGo 源码：`github.com/nsgo-dev/nsgo`（用户给出的 `oneo-me/nsgo` 为同一仓库入口）。当前固定正式发布版本 **v0.8.0**（2026-12-28）；早期分析的 commit `70cef6a4ed17f7c8428faabc9bb419ff4223745b`（2026-11-12）仅作历史基线。
 - NSGo 关键文档：`CHANGELOG.md`、`ARCHITECTURE.md`、`docs/architecture/application.md`、`docs/architecture/services.md`、`docs/architecture/updates.md`、`docs/architecture/tool.md`。
 
 ## 重要提醒
 
-NSGo 已发布正式稳定版本（v0.1.0 为首个 release，当前 v0.7.0），不再使用 preview/beta 或伪版本。但 0.x 阶段 API 仍可能变动：迁移方案固定到稳定 tag，并为 AppKit 桥接层保留可替换边界，不把业务代码直接耦合到 NSGo 内部实现。每次升级 NSGo 或其他依赖前，按 `AGENTS.md` §4.1 先评估官方新 API/新特性，合适时优先用官方实现替换重复的自研代码；升级后按 §4.2 同步所有当前状态文档（评估记录见 [07-nsgo-upgrade-log.md](./07-nsgo-upgrade-log.md)）。
+NSGo 已发布正式稳定版本（v0.1.0 为首个 release，当前 v0.8.0），不再使用 preview/beta 或伪版本。但 0.x 阶段 API 仍可能变动：迁移方案固定到稳定 tag，并为 AppKit 桥接层保留可替换边界，不把业务代码直接耦合到 NSGo 内部实现。每次升级 NSGo 或其他依赖前，按 `AGENTS.md` §4.1 先评估官方新 API/新特性，合适时优先用官方实现替换重复的自研代码；升级后按 §4.2 同步所有当前状态文档（评估记录见 [07-nsgo-upgrade-log.md](./07-nsgo-upgrade-log.md)）。
 
 本目录中带日期、基线 commit 或历史验证命令的记录保留当时的依赖版本，不随升级追溯改写；面向当前的版本声明以 07 升级记录顶部为准。
 

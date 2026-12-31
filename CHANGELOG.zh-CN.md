@@ -1,5 +1,27 @@
 # 更新日志
 
+## [2.4.2](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.2) (2026-12-31)
+
+### ✨ 新功能
+
+* 使用同一张固定的自签名证书为每个 macOS 版本签名，替代临时签名，使辅助功能与完全磁盘访问权限在应用更新后继续有效 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1587 ([9d44a06](https://github.com/ayangweb/EcoPaste/commit/9d44a06358354a57221689491bec44044163dbfd))
+
+### 🐛 问题修复
+
+* 修复 Windows 剪贴板面板在显示或 DPI 变化后异常放大并铺满整屏浅白色、无法正常使用的问题 - by @CommonerOfWestWall in https://github.com/ayangweb/EcoPaste/pull/1578 ([bfb116e](https://github.com/ayangweb/EcoPaste/commit/bfb116e6f8778eb4b1067de7ca3aa9917cb297ae))
+
+* 修复 macOS 设置窗口顶部页签栏在浅色与深色外观之间切换后配色未及时更新的问题 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1585 ([2d9cc7b](https://github.com/ayangweb/EcoPaste/commit/2d9cc7b3b09c68e47687094564a229d1802c1a1e))
+
+* 移除 macOS 剪贴板面板搜索框的蓝色焦点边框 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1591 ([93ea338](https://github.com/ayangweb/EcoPaste/commit/93ea338b56d45a4419edbbe94bcafac01e3cf70b))
+
+* 修复覆盖导入回滚失败时误删原始数据备份以及导入包含目录项的 ZIP 备份失败的问题 - by @lose-sea in https://github.com/ayangweb/EcoPaste/pull/1596 ([613d448](https://github.com/ayangweb/EcoPaste/commit/613d448fb0e38ec92c1e7aff7d6109d43cc358eb))
+
+### ⚠️ 升级说明
+
+* 在 macOS 上从临时签名的正式版本（2.4.1 及更早版本）升级到首个证书签名版本后，需要重新授予一次辅助功能与完全磁盘访问权限；后续更新会保留这些权限
+
+* 修复 macOS 检查更新失败并提示错误的问题；macOS 2.1.0–2.4.1 无法自动收到本版本，需手动下载并安装一次，之后检查更新将恢复正常
+
 ## [2.4.1](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.1) (2026-12-28)
 
 ### ✨ 新功能

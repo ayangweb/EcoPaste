@@ -1,7 +1,96 @@
 # 07 · NSGo 与依赖升级记录
 
 > 本文件记录依赖升级的依据与结论，按 `AGENTS.md` §4.1 对 NSGo 新 API/新特性做官方能力评估。
-> 当前版本：**NSGo v0.7.0**（2026-12-18 完成升级）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+> 当前版本：**NSGo v0.8.0**（2026-12-30 完成升级）。此前的升级记录保留在下方，便于追溯版本与验证依据。
+
+## 2026-12-30 · NSGo v0.8.0 与全部 Go 依赖升级
+
+### 版本与来源
+
+NSGo **v0.8.0** 发布于 **2026-12-28**，为最新正式版（非预发布），仍要求 Go **1.27.5**。依据为官方 [v0.8.0 release](https://github.com/nsgo-dev/nsgo/releases/tag/v0.8.0)、[CHANGELOG](https://github.com/nsgo-dev/nsgo/blob/v0.8.0/CHANGELOG.md)、模块缓存中的 v0.8.0 源码（`~/go/pkg/mod/github.com/nsgo-dev/nsgo@v0.8.0`）及与 v0.7.0 的源码 diff；核对时 GitHub API 曾限流，未使用 main 分支或 nightly 行为作为依据。
+
+本地 CLI 已安装并统一到 `~/go/bin/nsgo` 与 `~/.local/bin/nsgo`（`which -a nsgo` 两处一致），`nsgo version` 输出 `nsgo v0.8.0`，与 `go.mod` 一致；安装命令为 `CGO_ENABLED=0 go install github.com/nsgo-dev/nsgo/cmd/nsgo@v0.8.0`。
+
+### 破坏性变更与适配
+
+| 官方变更 | 项目影响 | 处理 |
+| --- | --- | --- |
+| 移除 `ui.Text`/`Textf`/`Icon`/`IconOf` 及 `ui.Colored`/`Filled`/`Fixed` 等辅助 API | 共享 `internal/desktopui` 用它们拼装设置页、面板分组与预览中的文字/图标 | 新增 [`internal/desktopui/elements.go`](../../internal/desktopui/elements.go) 本地等价 helper（`uiText`/`uiTextf`/`uiIcon`/`uiIconOf`），替换 `controls.go`、`panel_groups.go`、`panel_preview.go`、`settings*.go` 中全部调用，保持原排版与图标观感。 |
+| `ui.FocusRing`、`ui.Hovered` 去掉 `*core.Scope` 参数 | 共享设置页/控件焦点环调用 | 改为 `ui.FocusRing(n)` 等新签名。 |
+| macOS 绘制操作 `DrawOp` 字段改方法 | `internal/native/macos/clipboard_icons.go` 设置/读取 `A`/`EvenOdd`/`Cap`/`Join`，预览 Popover 测试构造弧线与操作 | 改用 `A()`/`EvenOdd()`/`Cap()`/`Join()` 及测试中的 arc/op 方法。 |
+| `ui.Toasts` Overlay 改为 `Topmost: true` | 面板通知 Toast 会盖住预览浮层，原“点击 Toast 后预览仍打开/被盖”测试假设变化 | `internal/desktopui/notices_test.go` 改为点击 Toast 关闭按钮后断言预览保持打开（`WaitFor history-preview-text`）。 |
+| 非商店 macOS 包在无 `-sign` 或 `sign.identity` 时默认 unsigned | `task build-dev`/`task build` 原本隐式 ad hoc 签名，产物无法通过本地 `codesign --verify --deep --strict` | `Taskfile.yml` 的 macOS `build-dev`/`build` 增加 `-sign -`；`nsgo dev` 仍由 `macdev.go` 自动 ad hoc 签名，不改；`release.yml` macOS 已显式 `-sign "$MACOS_SIGN_IDENTITY"`。 |
+| `nsgo i18n` 生成单行 catalog | `cmd/ecopaste/locales/catalog_gen.go` 过期，`nsgo check` 报错 | 在 `cmd/ecopaste` 运行 `nsgo i18n` 重新生成，仅 `textsEn`/`textsZhHans` 改为 `i18n.NewTextLines` 单行格式。 |
+| `apple.info` 拒绝 NSGo 自写 key；`nsgo check` 窄化跨目标检查 | `cmd/ecopaste/nsgo.yaml` 与 `task check` 多目标检查命令 | `nsgo.yaml` 通过校验无需改；`task check` 仍显式传目标列表，macOS 两目标与 Windows/Linux 四目标均通过。 |
+| `core.Color` 扩为 `uint64` 语义色、移除 `DeferredColor*`/`PaintDeferred`、移除 `Style.Box`/`ui.HStack`/`ui.Spacer`/`ui.Tabular`、`ui.CardStyle` 改值、`ui.Link.OnPress` 传 `core.PressEvent`、`core.View` wheel API、keyframe Fill、`Ref.Evaluate`、`nsgotest` 多处 API 变化 | 项目 UI 以 AppKit 原生控件为主，共享桌面页不使用这些组件/颜色 API；`nsgotest` 仅用到已适配的断言能力 | 无改动。 |
+
+### 相关新能力与行为评估（AGENTS.md §4.1）
+
+| 官方能力或修复 | 评估与决定 |
+| --- | --- |
+| `core.Color` 语义色、`SplitView`、richeditor 工具栏、DataTable、GPU compute/压缩与 CUDA 纹理、Terminal、WebView 新能力 | **不采用/不适用**：项目保持 AppKit 原生界面与现有共享桌面 UI，不引入这些组件与 GPU/Terminal/WebView 能力。 |
+| `desktop.SetAppIcon`、`PanelOptions.Floating`、`WindowLevelScreenSaver`、Linux primary selection | **不采用**：应用图标与面板层级沿用现有 AppKit/NSWindow 实现，Linux 选区沿用现有 Wayland data-control/XWayland 桥；不改变已验收的窗口与剪贴板行为。 |
+| `ClipboardOptions.HTML`/`Done`、`SaveOptions` 过滤、`Scope.PickMedia` 等 | **不采用**：macOS 保留自建 NSPasteboard 同步桥，Windows/Linux 保留自建富文本写回与既有文件选择路径。 |
+| 纯 Go mountless DMG 打包 | **默认采用**：`nsgo build` 在 macOS 直接生成 DMG（本地双架构开发包验证产物存在；真实挂载安装与更新仍待发布验收）。 |
+| 二进制增量补丁（`nsgo sign updates -patch-from`） | **不启用**：现有 `release.yml` 未使用 `-patch-from`，本轮不改变发布资产与更新清单格式；后续需要时再评估。 |
+| `nsgo check -format json`、`FocusOnTyping`、`WatchBounds`、`WatchDirection`、`NewLinkedSignal`、`AppDirs` 等核心新能力 | 暂不采用或未接入；不为此扩大本轮升级范围。 |
+| Updater/CLI 修复：跨进程更新锁、macOS bundle 原地替换、无 Xcode 图标回退、`nsgo sign updates` 清单 app ID 校验 | 随升级直接获得；`release.yml` 的 `nsgo sign updates -o ...` 三端清单合并无需额外 `-app`（清单自带 app ID 且合并校验一致），未改动发布流程。 |
+| 安全加强：清单校验 app ID、镜像重验、下载长度上限、macOS helper 仅接受父应用请求并重验 staged bundle | 随升级直接获得，无项目代码改动。 |
+| `nsgo i18n` 单行 catalog | 已采用并重新生成 `catalog_gen.go`。 |
+| Toasts `Topmost: true` 行为变化 | 已适配共享 UI 测试，保持 Toast 与预览浮层的实际交互符合预期。 |
+| Windows resource overlay 与全局小键盘热键 | 与 v0.7.0 源码核对：resource overlay 生成逻辑未变，保留 `Taskfile.yml`/`release.yml` 的 `-jobs 1` workaround（注释版本更新）；v0.8.0 Windows `globalSpecialKeys` 仍无小键盘虚拟键，保留 `numpad_hotkey.go` 与 `shell_hotkey_windows.go` 绕行。 |
+| Linux 自动隐藏菜单栏修复（#5621、#5953） | v0.8.0 修复了自动隐藏菜单栏在菜单关闭后未隐藏及 Alt+首字母展开菜单的问题，删除 `trayicon_linux.go` 中过时的 v0.7.0 限制注释，并更新 `docs/platforms/linux.md` 当前限制描述；`MenuBarAutoHide` 下鼠标点击展开行为仍需 Linux 真机复验。 |
+| 其他相关修复 | Apple 修复（macOS 27 titlebars/trays/privacy、autorelease pools，含 #6455 by @ayangweb）、Windows 修复（busy-file 重装/卸载 #6164 by @ayangweb）、Updater/CLI 修复随升级获得；Input 修复（insert/printscreen/f13–f20）不影响 Windows 小键盘结论。 |
+
+### 全部 Go 依赖更新
+
+以 `go get github.com/nsgo-dev/nsgo@v0.8.0` 与 `go mod tidy` 更新，`go.mod`/`go.sum` 变化如下：
+
+| 依赖 | 更新前 | 更新后 | 本项目相关变化 |
+| --- | --- | --- | --- |
+| `github.com/nsgo-dev/nsgo` | v0.7.0 | **v0.8.0** | 直接依赖，见上。 |
+| `github.com/lucasb-eyer/go-colorful`（间接） | v1.4.1 | **v1.5.0** | 仅经 NSGo TUI 后端 `gdamore/tcell/v3/color` 传递引用（`go mod why` 确认），桌面运行路径不经过；v1.5.0 调整 Okhsl/Okhsv、BlendHcl/BlendOkLch、OkLab/OkLch 矩阵等，项目未直接 import。 |
+| `github.com/ncruces/go-strftime`（间接） | v1.2.2 | **v1.3.0** | 经 `database -> modernc.org/sqlite -> modernc.org/libc` 传递；仓库未直接调用 strftime，全量测试通过。 |
+| `modernc.org/libc`（间接） | v1.83.2 | **v1.83.6** | SQLite 依赖链间接升级，见下兼容性例外；未新增直接依赖。 |
+
+其余直接依赖均已是各自最新稳定版。`go list -m -u all` 仍列出 16 个非最新模块（`MoeForge/moego` alpha.3、`MoeForge/moejs` alpha.5、`dlclark/regexp2/v2`、`dop251/goja` 伪版本、`go-ole/go-ole`、`google/jsonschema-go`、`google/pprof` 伪版本、`saltosystems/winrt-go` 伪版本、`sirupsen/logrus`、`yuin/goldmark`、`zeebo/assert`、`golang.org/x/exp` 伪版本、`golang.org/x/tools`、`modernc.org/gc/v2`、`modernc.org/gc/v3`、`tinygo.org/x/espradio`），`go list -deps -test ./...` 对它们全部 0 命中；它们位于上游 build/test 边，不为它们新增根 require。
+
+### libc 的明确兼容性例外
+
+`modernc.org/sqlite v1.64.0` 的 `go.mod` 仍固定 `modernc.org/libc v1.80.1`；本项目沿用 2026-12-07 记录的兼容性例外，因 macOS `Xfsctl` 修复必须使用更新的 libc，不降回 v1.80.1，也不代表上游保证兼容。本轮在该例外内由 v1.83.2 更新到 v1.83.6（含 abi0 callbacks、darwin arm64 生成代码、exit_unwind、headers SDK、ccgo/v4 等传递变化），未新增直接依赖；真实 SMB/AFP 路径仍未验证，继续等待上游 SQLite 正式适配。
+
+### 文档与配置同步
+
+- `cmd/ecopaste/nsgo.yaml`：通过 v0.8.0 校验（`updates.key` 与 `legacy_appcasts` 不变）；`nsgo i18n` 重新生成 `cmd/ecopaste/locales/catalog_gen.go`。
+- `Taskfile.yml`：macOS `build-dev`/`build` 增加 `-sign -`，保留 Windows `-jobs 1` workaround 并更新注释版本。
+- `.github/workflows/check.yml`、`.github/workflows/release.yml`：NSGo CLI 升级为 `@v0.8.0`；发布流程的 `-sign "$MACOS_SIGN_IDENTITY"` 与三端 `nsgo sign updates` 无需额外改动。
+- `CONTRIBUTING.md`、`CONTRIBUTING.zh-CN.md`：本地 CLI 安装命令更新为 `@v0.8.0`。
+- `docs/platforms/macos.md`：说明非商店 macOS 构建默认 unsigned 及 `-sign -`，本地构建命令同步。
+- `docs/platforms/linux.md`、`docs/platforms/windows.md`：当前 NSGo 版本、GTK 要求、更新策略与源码链接同步 v0.8.0；Linux 菜单栏限制按 v0.8.0 修复更新并标记真机复验；历史验收记录保留原版本。
+- `docs/nsgo-migration/README.md`、`04-feature-parity-checklist.md`、`05-risk-register.md`、`09-message-system.md`、`10-permission-management.md`、`11-project-optimization.md`、`25-cross-platform-adaptation.md`、`26-linux-development-environment.md`：当前版本表述同步 v0.8.0；`02`/`03`/`19`/`25-updater-signing-migration`/`27` 等历史日期记录保留原版本。
+- `internal/desktopapp/trayicon_linux.go`、`internal/desktopapp/shell_hotkey_windows.go`、`internal/native/windows/numpad_hotkey.go`：注释版本同步 v0.8.0，删除 Linux 过时限制说明。
+- `README.md`/`README.zh-CN.md`：无 NSGo 版本正文可改（仅保留英文版 Awesome NSGo 徽章）。
+
+### 验证结果
+
+本地环境为 Go `1.27.5 darwin/arm64`，NSGo CLI `v0.8.0`（`~/go/bin/nsgo` 与 `~/.local/bin/nsgo` 一致）：
+
+- `gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')`：空输出（通过）。
+- `git diff --check`：通过。
+- `CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go build ./...`：通过。
+- `CGO_ENABLED=0 go test ./... -count=1`：全部通过。
+- `CGO_ENABLED=1 go test -race ./... -count=1`：全部通过。首次运行发现 `internal/desktopui` 的 `TestSettingsSourceAppsRulesPopoverCombinesRules` 竞态，根因是测试 `fakeSettings.Load` 返回的 `Apps` 切片与测试回调并发写入共享底层数组；改为返回 `Apps`/`Shortcuts` 快照副本后，定向与全量 race 均通过。
+- `go mod verify`：`all modules verified`；`go mod tidy -diff`：无输出（通过）。
+- `govulncheck v1.11.0 ./...`：`No vulnerabilities found`（漏洞库更新于 2026-12-16；仅代表当前目标与可达代码）。
+- `staticcheck ./...`：退出码 1，报告 57 条既有告警（`internal/desktopapp` 等未改动文件的 `U1000` 及 `internal/ui/history_actions.go` 的 `S1023`）；在临时 HEAD worktree 复现同样 57 条、diff 完全一致，本次改动未新增告警。该命令不在 `task verify` 门禁内。
+- `nsgo check -target macos_arm64,macos_x64 cmd/ecopaste` 与 `nsgo check -target windows_x64,windows_arm64,linux_x64,linux_arm64 cmd/ecopaste`：均通过（含 catalog 与各目标 vet）。
+- `nsgo test cmd/ecopaste`：`0 passed, 0 failed, 0 skipped`（正常退出，不计作额外 UI 验收）。
+- `task verify`、`task check`、`task changelog`、`task fmt`：均通过。
+- `task build-dev`（实际执行 `nsgo build -id com.ayangweb.eco-paste.dev -output build/dev -sign - -target macos_arm64,macos_x64 cmd/ecopaste`）：通过，产物位于 `cmd/ecopaste/build/dev/`（2.4.1，arm64 22.1 MB、x64 23.9 MB，并生成两架构纯 Go DMG 与 `nsgo-update.yaml`；无 `NSGO_UPDATES_KEY` 时的 unsigned appcast / 清单警告属预期）。
+  - 两架构 `.app` 的 `codesign --verify --deep --strict` 均通过，`Signature=adhoc`、`Identifier=com.ayangweb.eco-paste.dev`、`CFBundleShortVersionString=2.4.1`，`Info.plist` 的 `SUPublicEDKey` 与 `nsgo.yaml` 一致，可执行文件架构分别为 arm64 与 x86_64。
+  - arm64 DMG 经 `hdiutil attach -readonly` 成功挂载，内含 `EcoPaste.app`（Bundle ID 与 arm64 架构符合预期）；`nsgo-update.yaml` 含 `app: com.ayangweb.eco-paste.dev`、版本 2.4.1 与 arm64/x64 两个 dmg 目标的大小和 SHA-256。
+
+未验证项：未做真实设备手工验收（macOS 面板/托盘/快捷键/剪贴板交互，Windows/Linux 真机桌面与安装器，Linux 自动隐藏菜单栏鼠标点击展开复验，Intel Mac 真机运行）；本地无 `NSGO_UPDATES_KEY`，未做真实签名发布、更新预检与端到端更新安装验收；CI 未实际运行；libc 兼容性例外涉及的 SMB/AFP 路径未验证。
 
 ## 2026-12-18 · NSGo v0.7.0 与全部 Go 依赖升级
 

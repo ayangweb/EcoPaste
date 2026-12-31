@@ -29,6 +29,13 @@ func panelViewDidMoveToWindow(self objc.ID, _ objc.SEL) {
 		installPanelHoverTracking(p)
 		applyPlacement(p)
 		attachNavWindow(p)
+		if window := p.view.Send(sel("window")); window != 0 {
+			if send[bool](window, sel("isVisible")) {
+				p.startOutsideClickMonitor()
+			}
+		} else {
+			p.stopOutsideClickMonitor()
+		}
 		if p.notices != nil {
 			p.notices.visibilityChanged(time.Now())
 		}

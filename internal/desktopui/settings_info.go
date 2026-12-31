@@ -32,7 +32,7 @@ type settingsHelp struct {
 func settingsInfoButton(cx *core.Scope, colors ui.Colors, help settingsHelp) core.Node {
 	buttonStyle := ui.Themed(cx, func() core.Style {
 		style := iconButtonStateStyle(colors.Text())
-		style.FocusVisible = ui.FocusRing(cx, 1)
+		style.FocusVisible = ui.FocusRing(1)
 		return style
 	})
 	trigger := base.Button{
@@ -49,7 +49,7 @@ func settingsInfoButton(cx *core.Scope, colors ui.Colors, help settingsHelp) cor
 			FlexShrink:     core.NoShrink,
 		},
 		StyleFunc: buttonStyle,
-		Children:  []core.Node{ui.Icon(iconHelp, settingsInfoIconSize, colors.Muted)},
+		Children:  []core.Node{uiIcon(iconHelp, settingsInfoIconSize, colors.Muted)},
 	}
 	hintStyle := core.Style{
 		FontSize:   12,

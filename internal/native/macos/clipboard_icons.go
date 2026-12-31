@@ -284,7 +284,7 @@ func (p *iconPainter) draw(op core.DrawOp) {
 	case core.DrawScale:
 		p.matrix = p.matrix.concat(iconTransform{a: float64(op.X), d: float64(op.Y)})
 	case core.DrawRotate:
-		sin, cos := math.Sincos(float64(op.A))
+		sin, cos := math.Sincos(float64(op.A()))
 		p.matrix = p.matrix.concat(iconTransform{a: cos, b: sin, c: -sin, d: cos})
 	case core.DrawTransform:
 		p.matrix = p.matrix.concat(iconTransform{
@@ -346,7 +346,7 @@ func (p *iconPainter) draw(op core.DrawOp) {
 	case core.DrawFill:
 		p.ensurePath()
 		nsColor(p.fill, p.alpha).Send(sel("setFill"))
-		p.path.Send(sel("setWindingRule:"), windingRule(op.EvenOdd))
+		p.path.Send(sel("setWindingRule:"), windingRule(op.EvenOdd()))
 		p.path.Send(sel("fill"))
 	case core.DrawStroke:
 		p.ensurePath()
@@ -357,7 +357,7 @@ func (p *iconPainter) draw(op core.DrawOp) {
 		p.path.Send(sel("stroke"))
 	case core.DrawClip:
 		p.ensurePath()
-		p.path.Send(sel("setWindingRule:"), windingRule(op.EvenOdd))
+		p.path.Send(sel("setWindingRule:"), windingRule(op.EvenOdd()))
 		p.path.Send(sel("addClip"))
 	case core.DrawFillColor:
 		p.fill = op.Color
@@ -366,11 +366,11 @@ func (p *iconPainter) draw(op core.DrawOp) {
 	case core.DrawLineWidth:
 		p.lineWidth = float64(op.W)
 	case core.DrawLineCap:
-		p.cap = int64(op.Cap)
+		p.cap = int64(op.Cap())
 	case core.DrawLineJoin:
-		p.join = int64(op.Join)
+		p.join = int64(op.Join())
 	case core.DrawAlpha:
-		p.alpha = float64(op.A)
+		p.alpha = float64(op.A())
 	}
 }
 

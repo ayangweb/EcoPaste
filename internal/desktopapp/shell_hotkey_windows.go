@@ -27,7 +27,7 @@ func (h windowsNumpadHotKeyHandle) Release() {
 }
 
 // newNumpadHotKeyRegistrar routes keypad shortcuts to Win32 RegisterHotKey,
-// which NSGo v0.7.0 cannot map to keypad virtual keys. Main-row keys and other
+// which NSGo v0.8.0 cannot map to keypad virtual keys. Main-row keys and other
 // shortcuts keep using NSGo's registration path.
 func newNumpadHotKeyRegistrar(*shell) func(string, func()) (shellHotKeyHandle, bool) {
 	return func(key string, onPress func()) (shellHotKeyHandle, bool) {

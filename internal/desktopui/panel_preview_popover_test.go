@@ -288,7 +288,7 @@ func TestPreviewPopoverArrowBridgesToThePanel(t *testing.T) {
 		case core.DrawLineWidth:
 			strokeWidth = op.W
 		case core.DrawLineJoin:
-			mitered = op.Join == core.JoinMiter
+			mitered = op.Join() == core.JoinMiter
 		case core.DrawStroke:
 			stroked = strokeColor != 0 && strokeColor != fillColor && strokeWidth == previewCardBorder && mitered
 		}
@@ -336,9 +336,9 @@ func TestPreviewPopoverOutlineTurnsTheBorderIntoTheArrow(t *testing.T) {
 			}
 			for i, arc := range arcs {
 				wantAngles := [4][2]float64{{-math.Pi / 2, 0}, {0, math.Pi / 2}, {math.Pi / 2, math.Pi}, {math.Pi, 3 * math.Pi / 2}}[i]
-				if float64(arc.R) != radius || math.Abs(float64(arc.A0)-wantAngles[0]) > 0.01 || math.Abs(float64(arc.A1)-wantAngles[1]) > 0.01 {
+				if float64(arc.R()) != radius || math.Abs(float64(arc.A0())-wantAngles[0]) > 0.01 || math.Abs(float64(arc.A1())-wantAngles[1]) > 0.01 {
 					t.Fatalf("corner arc %d = radius %v from %v to %v, want radius %v from %v to %v",
-						i, arc.R, arc.A0, arc.A1, radius, wantAngles[0], wantAngles[1])
+						i, arc.R(), arc.A0(), arc.A1(), radius, wantAngles[0], wantAngles[1])
 				}
 			}
 			left, right := tc.cardLeft+inset, tc.cardLeft+float64(previewPopoverWidth)-inset

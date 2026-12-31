@@ -117,7 +117,7 @@ func sourceAppRow(
 			Expanded:      func() bool { return state.appRulesOpen.Get() == app.ID },
 			LabelFunc:     label,
 			Style:         core.Style{Width: core.Pt(sourceAppSelectWidth), Group: selectGroup},
-			StyleFunc:     func() core.Style { return core.Style{FocusVisible: ui.FocusRing(cx, 2)} },
+			StyleFunc:     func() core.Style { return core.Style{FocusVisible: ui.FocusRing(2)} },
 			OnPress: func(core.PressEvent) {
 				if state.appRulesOpen.Get() == app.ID {
 					state.appRulesOpen.Set("")

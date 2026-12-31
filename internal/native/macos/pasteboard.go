@@ -4,6 +4,7 @@ package macos
 
 import (
 	"net/url"
+	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ebitengine/purego/objc"
@@ -19,6 +20,9 @@ const (
 	TypePNG     = "public.png"
 	TypeTIFF    = "public.tiff"
 	TypeFileURL = "public.file-url"
+
+	typeWebURLsWithTitles = "WebURLsWithTitlesPboardType"
+	typeAppleURL          = "Apple URL pasteboard type"
 )
 
 // Reading is everything one pasteboard snapshot can provide.
@@ -75,6 +79,9 @@ func readBoard(p objc.ID) Reading {
 		r.PNG = tiffToPNG(boardData(p, TypeTIFF))
 	}
 	r.Files = boardFiles(p)
+	if r.Text == "" && len(r.PNG) == 0 && len(r.Files) == 0 {
+		r.Text = boardURLText(p)
+	}
 	return r
 }
 
@@ -229,6 +236,83 @@ func boardFiles(p objc.ID) []string {
 		paths = append(paths, path)
 	}
 	return paths
+}
+
+// boardURLText extracts link text when an application writes URL pasteboard
+// representations without a plain-text fallback.
+func boardURLText(p objc.ID) string {
+	if urls := boardItemURLs(p); len(urls) > 0 {
+		return strings.Join(urls, "\n")
+	}
+	if urls := boardWebURLs(p); len(urls) > 0 {
+		return strings.Join(urls, "\n")
+	}
+	return boardAppleURL(p)
+}
+
+func boardItemURLs(p objc.ID) []string {
+	items := p.Send(sel("pasteboardItems"))
+	if items == 0 {
+		return nil
+	}
+	urlType := nsString(TypeURL)
+	count := send[uint](items, sel("count"))
+	var urls []string
+	for i := uint(0); i < count; i++ {
+		item := items.Send(sel("objectAtIndex:"), i)
+		if item == 0 {
+			continue
+		}
+		value := item.Send(sel("stringForType:"), urlType)
+		if value == 0 {
+			continue
+		}
+		if trimmed := strings.TrimSpace(goString(value)); trimmed != "" {
+			urls = append(urls, trimmed)
+		}
+	}
+	return urls
+}
+
+func boardWebURLs(p objc.ID) []string {
+	plist := p.Send(sel("propertyListForType:"), nsString(typeWebURLsWithTitles))
+	if plist == 0 || !send[bool](plist, sel("isKindOfClass:"), objc.ID(class("NSArray"))) {
+		return nil
+	}
+	if send[uint](plist, sel("count")) == 0 {
+		return nil
+	}
+	first := plist.Send(sel("objectAtIndex:"), uint(0))
+	if first == 0 || !send[bool](first, sel("isKindOfClass:"), objc.ID(class("NSArray"))) {
+		return nil
+	}
+	count := send[uint](first, sel("count"))
+	var urls []string
+	for i := uint(0); i < count; i++ {
+		entry := first.Send(sel("objectAtIndex:"), i)
+		if entry == 0 || !send[bool](entry, sel("isKindOfClass:"), objc.ID(classNSString)) {
+			continue
+		}
+		if trimmed := strings.TrimSpace(goString(entry)); trimmed != "" {
+			urls = append(urls, trimmed)
+		}
+	}
+	return urls
+}
+
+func boardAppleURL(p objc.ID) string {
+	types := p.Send(sel("types"))
+	if types == 0 || !send[bool](types, sel("containsObject:"), nsString(typeAppleURL)) {
+		return ""
+	}
+	value := objc.ID(class("NSURL")).Send(sel("URLFromPasteboard:"), p)
+	if value == 0 || send[bool](value, sel("isFileURL")) {
+		return ""
+	}
+	if goString(value.Send(sel("scheme"))) == "" {
+		return ""
+	}
+	return strings.TrimSpace(goString(value.Send(sel("absoluteString"))))
 }
 
 // fileURLPath resolves a pasteboard file URL to the file's real path.
