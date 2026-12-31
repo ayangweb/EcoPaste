@@ -19,12 +19,6 @@ func historyTargetMethods() []objc.MethodDef {
 		{Cmd: sel("checkDragFinished:"), Fn: historyTargetCheckDragFinished},
 		{Cmd: sel("tableView:draggingSession:endedAtPoint:operation:"), Fn: historyTargetDragEnded},
 		{Cmd: sel("tableView:willDisplayCell:forTableColumn:row:"), Fn: historyTargetWillDisplayCell},
-		{Cmd: sel("menuReverse:"), Fn: func(_ objc.ID, _ objc.SEL, sender objc.ID) {
-			if p := menuPanel(sender); p != nil && p.multi.Active() {
-				p.multi.Reverse()
-				p.refreshSelection()
-			}
-		}},
 		{Cmd: sel("menuPaste:"), Fn: menuAction("activate")},
 		{Cmd: sel("menuPasteReverse:"), Fn: menuAction("activateReverse")},
 		{Cmd: sel("menuCopy:"), Fn: menuAction("copy")},

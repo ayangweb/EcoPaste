@@ -167,7 +167,6 @@ const (
 	ExitSelectionTooltip           = Key("panel.exitSelectionTooltip")
 	SelectResults                  = Key("panel.selectResults")
 	SelectResultsTooltip           = Key("panel.selectResultsTooltip")
-	ReverseSelection               = Key("panel.reverseSelection")
 	SelectedCount                  = Key("panel.selectedCount")
 	SelectionActions               = Key("panel.selectionActions")
 	SelectionActionsTooltip        = Key("panel.selectionActionsTooltip")

@@ -60,8 +60,8 @@ func TestPanelBatchNativeSelectionAndDispatch(t *testing.T) {
 		menu := objc.ID(class("NSMenu")).Send(sel("new"))
 		defer menu.Send(sel("release"))
 		p.populateBatchMenu(menu)
-		if send[int64](menu, sel("numberOfItems")) < 10 {
-			t.Error("incomplete batch menu")
+		if got := send[int64](menu, sel("numberOfItems")); got != 10 {
+			t.Errorf("batch menu items = %d, want 10", got)
 		}
 		p.runPanelAction("activate", p.rows[1], false)
 		if len(actions) != 1 || actions[0].Action != presentation.BatchPaste || !slices.Equal(actions[0].IDs, []string{"3", "2", "1"}) || actions[0].Reverse {

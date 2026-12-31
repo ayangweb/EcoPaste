@@ -114,13 +114,10 @@ func TestPanelBatchMenuAndEscape(t *testing.T) {
 	app.Press("text:Card 3")
 	app.Press("text:Card 1")
 	app.RightClick("text:Card 1")
-	app.WaitFor("id:batch-reverse", time.Second)
-	app.Press("id:batch-reverse")
-	app.WaitForGone("id:batch-reverse", time.Second)
-	app.Press("id:history-batch-menu")
+	app.WaitFor("id:batch-favorite", time.Second)
 	app.Press("id:batch-favorite")
 	req := h.next(t)
-	if req.Action != presentation.BatchFavorite || !slices.Equal(req.IDs, []string{"1", "3"}) {
+	if req.Action != presentation.BatchFavorite || !slices.Equal(req.IDs, []string{"3", "1"}) {
 		t.Fatalf("favorite = %+v", req)
 	}
 }

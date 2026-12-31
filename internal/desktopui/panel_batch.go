@@ -97,9 +97,6 @@ func batchMenu(cx *core.Scope, state *panelState) []core.Node {
 			add(i18n.BatchCopyReverse, iconCopy, "copy-reverse", func() { state.requestBatchOrder(presentation.BatchCopy, "", true) })
 		}
 	}
-	if state.multi.Len() > 1 {
-		add(i18n.ReverseSelection, iconSwitch, "reverse", func() { state.multi.Reverse(); state.selectionChanged() })
-	}
 	if len(children) > 0 {
 		children = append(children, ui.MenuSeparator{})
 	}

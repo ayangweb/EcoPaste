@@ -43,12 +43,6 @@ func (s *MultiSelection) All(items []SelectionItem, anchor string) {
 		s.add(item)
 	}
 }
-func (s *MultiSelection) Reverse() {
-	slices.Reverse(s.items)
-	for i, item := range s.items {
-		s.positions[item.ID] = i + 1
-	}
-}
 
 // Retain drops selected rows that are no longer in a fully loaded result set,
 // keeping click order and renumbering the remaining rows. It reports whether
