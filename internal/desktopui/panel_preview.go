@@ -44,37 +44,51 @@ func panelPreviewOverlay(cx *core.Scope, state *panelState) core.Node {
 	return core.Show{
 		When: func() bool { return state.previewOpen.Get() && state.selectedID.Get() != "" },
 		Then: func(cx *core.Scope) core.Node {
+			// The overlay itself only follows its anchor and placement. The
+			// preview content reloads asynchronously as the selection moves, so
+			// it keeps its own Dynamic inside the mounted overlay: rebuilding
+			// the overlay would replace the focused view and drop its keyboard
+			// focus mid-interaction.
 			return core.Dynamic(func(cx *core.Scope) core.Node {
-				i18n.Watch(cx)
 				colors := ui.ColorsOf(cx)
-				value := state.preview.Get()
-				if !value.Enabled {
-					return previewCard(cx, state,
-						core.View{
-							Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 10},
-							Children: []core.Node{
-								kubai.Icon{Symbol: kubai.Loader(), Size: 28, Color: colors.Muted()},
-								uiText(i18n.T(i18n.PanelLoading), 13, ui.Regular, colors.Muted),
-							},
-						},
-					)
-				}
-				// macOS's preview popover carries only the title, the metadata
-				// line and the content; entry actions live in the row's context
-				// menu and the keyboard shortcuts.
-				header := core.View{
-					Style: core.Style{Gap: previewHeaderGap, FlexShrink: core.NoShrink, MinWidth: core.Pt(0)},
-					Children: []core.Node{
-						core.Text{Content: value.Title, MaxLines: 1, Style: core.Style{FontSize: previewTitleFontSize, FontWeight: ui.Bold, Color: colors.Text()}},
-						core.Show{When: func() bool { return value.Meta != "" }, Then: func(*core.Scope) core.Node {
-							return core.Text{Content: value.Meta, MaxLines: 1, Style: core.Style{FontSize: previewMetaFontSize, LineHeight: previewMetaHeight, Color: colors.Muted()}}
-						}},
-					},
-				}
-				return previewCard(cx, state, header, previewBody(cx, state, value))
+				_ = colors.Text()
+				return previewCard(cx, state, previewContent(cx, state))
 			})
 		},
 	}
+}
+
+func previewContent(cx *core.Scope, state *panelState) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		i18n.Watch(cx)
+		colors := ui.ColorsOf(cx)
+		value := state.preview.Get()
+		if !value.Enabled {
+			return core.View{
+				Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 10},
+				Children: []core.Node{
+					kubai.Icon{Symbol: kubai.Loader(), Size: 28, Color: colors.Muted()},
+					uiText(i18n.T(i18n.PanelLoading), 13, ui.Regular, colors.Muted),
+				},
+			}
+		}
+		// macOS's preview popover carries only the title, the metadata
+		// line and the content; entry actions live in the row's context
+		// menu and the keyboard shortcuts.
+		header := core.View{
+			Style: core.Style{Gap: previewHeaderGap, FlexShrink: core.NoShrink, MinWidth: core.Pt(0)},
+			Children: []core.Node{
+				core.Text{Content: value.Title, MaxLines: 1, Style: core.Style{FontSize: previewTitleFontSize, FontWeight: ui.Bold, Color: colors.Text()}},
+				core.Show{When: func() bool { return value.Meta != "" }, Then: func(*core.Scope) core.Node {
+					return core.Text{Content: value.Meta, MaxLines: 1, Style: core.Style{FontSize: previewMetaFontSize, LineHeight: previewMetaHeight, Color: colors.Muted()}}
+				}},
+			},
+		}
+		return core.View{
+			Style:    core.Style{Gap: previewContentGap, MinWidth: core.Pt(0)},
+			Children: []core.Node{header, previewBody(cx, state, value)},
+		}
+	})
 }
 
 func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.Node {
