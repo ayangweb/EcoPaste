@@ -24,7 +24,7 @@
 </div>
 
 <div align="center">
-  <a href="https://api.nexarelay.com"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/nexarelay-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/nexarelay-light.png" /><img src="./docs/assets/readme/nexarelay-light.png" width="250" alt="NexaRelay — One API for GPT · Claude · Gemini（赞助）" /></picture></a>&nbsp;&nbsp;<a href="https://api.choosec.cn/sign-up?aff=k9s9"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/choosec-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/choosec-light.png" /><img src="./docs/assets/readme/choosec-light.png" width="250" alt="ChooseC API — One API for 260+ AI models（赞助）" /></picture></a>
+  <a href="https://api.nexarelay.com"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/nexarelay-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/nexarelay-light.png" /><img src="./docs/assets/readme/nexarelay-light.png" width="300" alt="NexaRelay — One API for GPT · Claude · Gemini（赞助）" /></picture></a>&nbsp;&nbsp;<a href="https://api.choosec.cn/sign-up?aff=k9s9"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/choosec-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/choosec-light.png" /><img src="./docs/assets/readme/choosec-light.png" width="300" alt="ChooseC API — One API for 260+ AI models（赞助）" /></picture></a>
 </div>
 
 ## 简介
