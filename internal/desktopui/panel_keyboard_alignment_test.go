@@ -474,12 +474,13 @@ func TestPanelDialogKeepsItsOwnKeyboard(t *testing.T) {
 }
 
 func TestSearchKeyReserveRules(t *testing.T) {
-	for _, key := range []string{"space", "enter", "tab", "backspace", "delete", "escape", "left", "right", "home", "end", "ctrl+c", "control+shift+c", "ctrl+alt+c"} {
+	for _, key := range []string{"space", "tab", "backspace", "delete", "escape", "left", "right", "home", "end", "ctrl+c", "control+shift+c", "ctrl+alt+c"} {
 		if !searchEditingKey(key) {
 			t.Errorf("searchEditingKey(%q) = false, want true", key)
 		}
 	}
-	for _, key := range []string{"ctrl+v", "alt+j", "alt+shift+c", "ctrl+d", "f5", "shift+enter"} {
+	// Enter never edits the query, so a shortcut bound to it still runs from the field.
+	for _, key := range []string{"ctrl+v", "alt+j", "alt+shift+c", "ctrl+d", "f5", "shift+enter", "enter"} {
 		if searchEditingKey(key) {
 			t.Errorf("searchEditingKey(%q) = true, want false", key)
 		}
