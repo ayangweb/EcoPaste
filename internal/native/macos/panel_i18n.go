@@ -4,6 +4,7 @@ package macos
 
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ebitengine/purego/objc"
 )
 
 // applyLanguage retranslates the panel's persistent chrome in place; history
@@ -15,10 +16,10 @@ func (p *Panel) applyLanguage(language string) {
 	p.language = language
 	p.search.Send(sel("setPlaceholderString:"), nsString(i18n.T(i18n.PanelSearchPlaceholder)))
 	p.updatePinLabel()
-	p.filterButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.PanelFilter)))
-	p.settingsButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.SettingsWindowTitle)))
-	p.clearButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.PanelClearHistory)))
-	p.shortcutButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.PanelShortcutsAction)))
+	p.setControlLabel(p.filterButton, i18n.T(i18n.PanelFilter))
+	p.setControlLabel(p.settingsButton, i18n.T(i18n.SettingsWindowTitle))
+	p.setControlLabel(p.clearButton, i18n.T(i18n.PanelClearHistory))
+	p.setControlLabel(p.shortcutButton, i18n.T(i18n.PanelShortcutsAction))
 	p.table.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.PanelHistoryLabel)))
 	if p.previewImage != 0 {
 		p.previewImage.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(i18n.PreviewImageLabel)))
@@ -30,7 +31,7 @@ func (p *Panel) applyLanguage(language string) {
 	p.refreshGroupPopoverText()
 	p.refreshNotePopoverText()
 	p.updateEmptyState()
-	p.updateFooter()
+	p.updateSelectionTools()
 }
 
 func (p *Panel) updatePinLabel() {
@@ -38,7 +39,13 @@ func (p *Panel) updatePinLabel() {
 	if p.pinned {
 		label = i18n.T(i18n.PanelUnpinWindow)
 	}
-	p.pin.Send(sel("setAccessibilityLabel:"), nsString(label))
+	p.setControlLabel(p.pin, label)
+}
+
+func (p *Panel) setControlLabel(control objc.ID, label string) {
+	text := nsString(label)
+	control.Send(sel("setAccessibilityLabel:"), text)
+	control.Send(sel("setToolTip:"), text)
 }
 
 // refreshLanguage rebuilds the capsules after the category labels change.

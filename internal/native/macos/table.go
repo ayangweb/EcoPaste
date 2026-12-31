@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	rowOrderTag      = 103
 	rowIconTag       = 100
 	rowTitleTag      = 101
 	rowDetailTag     = 102
@@ -121,7 +122,7 @@ func newHistoryTable(p *Panel) objc.ID {
 	table.Send(sel("setIntercellSpacing:"), CGSize{Width: 0, Height: rowSpacing})
 	table.Send(sel("setHeaderView:"), objc.ID(0))
 	table.Send(sel("setGridStyleMask:"), int64(0))
-	table.Send(sel("setAllowsMultipleSelection:"), false)
+	table.Send(sel("setAllowsMultipleSelection:"), true)
 	table.Send(sel("setAllowsEmptySelection:"), false)
 	table.Send(sel("setAllowsColumnReordering:"), false)
 	table.Send(sel("setAllowsColumnResizing:"), false)
@@ -252,6 +253,10 @@ func (p *Panel) appendRows(rows []presentation.HistoryRow) {
 	}
 	p.table.Send(sel("insertRowsAtIndexes:withAnimation:"), indexes, uint64(0))
 	indexes.Send(sel("release"))
+	if p.multi.Active() {
+		p.syncCheckedRows()
+		p.pruneSelection()
+	}
 	p.syncTableFrame()
 }
 
@@ -279,6 +284,17 @@ func loadImage(path string) objc.ID {
 	return image.Send(sel("autorelease"))
 }
 
+// handlePasteNth runs numbered quick paste for one row. While rows are being
+// checked it neither pastes a single item nor abandons the batch selection.
+func (p *Panel) handlePasteNth(key uint16) {
+	if p.multi.Active() {
+		return
+	}
+	if index, ok := visibleDigitIndex(key, firstVisibleRow(p.table), len(p.rows)); ok {
+		p.cx.Emit("activate", p.rows[index].ID)
+	}
+}
+
 // handleWindowKey claims panel shortcuts before the Window menu or the
 // focused text field can take them. While the search field is editing a
 // query, keys that belong to text editing are left to the field editor.
@@ -301,9 +317,7 @@ func (p *Panel) handleWindowKey(key uint16, flags uint64, repeat bool) bool {
 		return true
 	}
 	if panelShortcutMatchesAction(p.shortcuts, shortcut.PasteNth, key, flags) {
-		if index, ok := visibleDigitIndex(key, firstVisibleRow(p.table), len(p.rows)); ok {
-			p.cx.Emit("activate", p.rows[index].ID)
-		}
+		p.handlePasteNth(key)
 		return true
 	}
 	if p.searchFieldFocused() {
@@ -327,6 +341,9 @@ func (p *Panel) handleWindowKey(key uint16, flags uint64, repeat bool) bool {
 }
 
 func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repeat bool) bool {
+	if p.batchAction(action, repeat) {
+		return true
+	}
 	switch action {
 	case "suppress":
 		return true

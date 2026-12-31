@@ -24,6 +24,11 @@ const (
 	// around the row content.
 	historyRowVerticalPadding = 6
 
+	// historyRowSelectionBadgeSize is the circular order marker shown at the
+	// leading edge of every row while selection mode is active.
+	historyRowSelectionBadgeSize   = 18
+	historyRowSelectionBadgeStroke = 1.5
+
 	// historyRowSelectionLightHex and historyRowSelectionDarkHex are the
 	// default sRGB values of macOS NSColor.selectedContentBackgroundColor.
 	historyRowSelectionLightHex = 0x0064E1
@@ -83,7 +88,6 @@ func historyRowStyle(p ui.Palette, dark bool) core.Style {
 		Background:   idle,
 		Hover:        &core.Style{Background: hover},
 		Selected:     &core.Style{Background: historyRowSelectionColor(dark), Color: p.OnAccent},
-		Focus:        &core.Style{OutlineWidth: 2, OutlineColor: p.Accent, OutlineOffset: -2},
 	}
 }
 
@@ -92,6 +96,17 @@ func historyRowSelectionColor(dark bool) core.Color {
 		return core.RGB(historyRowSelectionDarkHex)
 	}
 	return core.RGB(historyRowSelectionLightHex)
+}
+
+// historyRowFocusLayerColor lifts an idle card to the hover fill when keyboard
+// focus is shown without a pointer over the row. Composited over the idle
+// alpha it lands on the same 44% / 12% hover tone as historyRowStyle.
+func historyRowFocusLayerColor(dark bool) core.Color {
+	white := core.RGB(0xFFFFFF)
+	if dark {
+		return ui.Alpha(white, 0.064)
+	}
+	return ui.Alpha(white, 0.263)
 }
 
 // historyRowCell is the row data bound to one list cell. The row's index is

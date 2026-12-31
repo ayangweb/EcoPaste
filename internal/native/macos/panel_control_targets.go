@@ -18,6 +18,7 @@ func registerPanelControlTargetClass() error {
 func panelControlMethods() []objc.MethodDef {
 	return []objc.MethodDef{
 		{Cmd: sel("searchChanged:"), Fn: panelSearchChanged},
+		{Cmd: sel("selectionPressed:"), Fn: panelSelectionPressed},
 		{Cmd: sel("pinPressed:"), Fn: panelPinPressed},
 		{Cmd: sel("filterPressed:"), Fn: panelFilterPressed},
 		{Cmd: sel("filterMenuPressed:"), Fn: panelFilterMenuPressed},
@@ -78,7 +79,7 @@ func panelSettingsPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 
 func panelClearPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	if p := panelsByControl[sender]; p != nil {
-		p.cx.Emit("clearHistory", nil)
+		p.clearPressed()
 	}
 }
 

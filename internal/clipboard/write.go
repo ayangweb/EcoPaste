@@ -70,15 +70,7 @@ func (s *Service) WriteItem(ctx context.Context, item *database.Item, plainText 
 	if err != nil {
 		return false, err
 	}
-	if s.Writer == nil {
-		return false, fmt.Errorf("no pasteboard writer")
-	}
-	write := func() (int, bool, error) { return s.Writer.Write(payload) }
-	if s.Guard != nil {
-		if err := s.Guard.Write(write); err != nil {
-			return false, err
-		}
-	} else if _, _, err := write(); err != nil {
+	if err := s.writePayload(ctx, payload); err != nil {
 		return false, err
 	}
 	return s.recordReuse(ctx, item), nil
@@ -95,4 +87,22 @@ func (s *Service) recordReuse(ctx context.Context, item *database.Item) bool {
 		return false
 	}
 	return true
+}
+
+func (s *Service) writePayload(ctx context.Context, payload WritePayload) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.Writer == nil {
+		return fmt.Errorf("no pasteboard writer")
+	}
+	write := func() (int, bool, error) { return s.Writer.Write(payload) }
+	if s.Guard != nil {
+		if err := s.Guard.Write(write); err != nil {
+			return err
+		}
+	} else if _, _, err := write(); err != nil {
+		return err
+	}
+	return nil
 }

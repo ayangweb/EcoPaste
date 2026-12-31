@@ -38,6 +38,7 @@ var (
 	historyRowViewClass objc.Class
 
 	associatedRowSelectedKey byte
+	associatedRowFocusedKey  byte
 
 	historyRowViewsOnce sync.Once
 	historyRowViewsErr  error
@@ -106,12 +107,22 @@ func registerHistoryRowViewsClass() error {
 				applyHistoryRowText(self, historyRowSelected(self))
 				self.Send(sel("setNeedsDisplay:"), true)
 			}},
+			{Cmd: sel("setBackgroundStyle:"), Fn: func(self objc.ID, _ objc.SEL, _ int64) {
+				// The card paints its own selection fill and text colors, so
+				// AppKit must never apply table emphasis to the cell or let it
+				// propagate to the labels. AppKit can call this while tracking
+				// clicks, after our own selection refresh has already run.
+				sendSuper[objc.ID](self, historyRowClass, sel("setBackgroundStyle:"), int64(0))
+			}},
 			{Cmd: sel("drawRect:"), Fn: drawHistoryRowCard},
 		})
 	if err != nil {
 		return err
 	}
 	if err = registerColorSwatchViewClass(); err != nil {
+		return err
+	}
+	if err = registerSelectionBadgeViewClass(); err != nil {
 		return err
 	}
 	historyRowViewClass, err = objc.RegisterClass("EcoPasteHistoryRowView", class("NSTableRowView"), nil, nil,
@@ -127,6 +138,9 @@ func newHistoryRow() objc.ID {
 	cell := objc.ID(historyRowClass).Send(sel("new"))
 	cell.Send(sel("setIdentifier:"), nsString(rowIdentifier))
 
+	badge := newSelectionBadge()
+	cell.Send(sel("addSubview:"), badge)
+	badge.Send(sel("release"))
 	icon := newRowImageView(rowIconTag)
 	cell.Send(sel("addSubview:"), icon)
 	icon.Send(sel("release"))
@@ -333,6 +347,7 @@ func fileRowLabelTag(index int) int64 { return int64(rowFileLabelBase + index) }
 // for the current selection state. Selection changes the card's text color,
 // so the attributed highlight has to be rebuilt too.
 func applyHistoryRowText(cell objc.ID, selected bool) {
+	normalizeHistoryRowBackground(cell)
 	title := viewWithTag(cell, rowTitleTag)
 	preview := viewWithTag(cell, rowPreviewTag)
 	detail := viewWithTag(cell, rowDetailTag)

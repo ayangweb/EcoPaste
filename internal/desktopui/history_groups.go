@@ -199,6 +199,10 @@ func (s *historyState) deleteGroup() {
 }
 
 func (s *historyState) moveToGroup(itemID, groupID string) {
+	if s.multi.Active() {
+		s.requestBatch(presentation.BatchMove, groupID)
+		return
+	}
 	if s.model == nil || itemID == "" {
 		return
 	}

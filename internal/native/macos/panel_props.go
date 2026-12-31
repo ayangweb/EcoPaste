@@ -116,6 +116,7 @@ func setPanelTotal(p *Panel, value any) {
 	if n, ok := int64Value(value); ok {
 		p.total = n
 		p.updateFooter()
+		p.pruneSelection()
 	}
 }
 
@@ -123,6 +124,7 @@ func setPanelLoading(p *Panel, value any) {
 	if b, ok := value.(bool); ok {
 		p.loading = b
 		p.updateFooter()
+		p.pruneSelection()
 	}
 }
 

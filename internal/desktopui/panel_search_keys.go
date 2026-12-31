@@ -47,11 +47,24 @@ func (s *panelState) syncSearchDeleteShortcuts() {
 	s.clearSearchDeleteShortcuts()
 	s.searchDeleteScope = scope
 	shortcuts := s.shortcuts.Get()
+
+	empty := s.query.Get() == ""
+	options := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
+	if empty {
+		bind := func(key string, run func()) {
+			s.searchDelete = append(s.searchDelete, scope.OnKeySequenceWith([]string{key}, options, run))
+		}
+		bind("mod+a", s.selectResults)
+		if shortcuts.MoveUpEnabled {
+			bind("shift+up", func() { s.extendSelection(-1) })
+		}
+		if shortcuts.MoveDownEnabled {
+			bind("shift+down", func() { s.extendSelection(1) })
+		}
+	}
 	if !shortcuts.DeleteEnabled {
 		return
 	}
-	empty := s.query.Get() == ""
-	options := core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}
 	for _, key := range reservedShortcutKeys(scope, shortcut.Delete, shortcuts.Delete) {
 		if !empty && isUnmodifiedDeletionKey(key) {
 			continue

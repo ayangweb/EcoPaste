@@ -135,7 +135,7 @@ func (s *panelState) deleteSelectedItem() {
 	if s.shortcutBlocked() || s.model.ReadOnly {
 		return
 	}
-	if row, ok := s.selectedRow(); !ok || !row.CanDelete {
+	if row, ok := s.selectedRow(); !s.multi.Active() && (!ok || !row.CanDelete) {
 		return
 	}
 	s.requestDelete()
@@ -280,6 +280,12 @@ func (s *panelState) runClickAction(id string, paste bool) {
 }
 
 func (s *panelState) togglePreview() {
+	if s.multi.Active() {
+		if index, ok := s.rowPosition(s.selectedID.Get()); ok {
+			s.selectMultipleFocus(index, false, false, true)
+		}
+		return
+	}
 	if s.selectedID.Get() == "" {
 		return
 	}
@@ -310,6 +316,8 @@ func (s *panelState) togglePreview() {
 // closeTransient dismisses overlays and dialogs when the panel hides so the
 // next open starts with the same clean surface as the macOS panel.
 func (s *panelState) closeTransient() {
+	s.endSelection()
+	s.pendingDelete = presentation.BatchRequest{}
 	s.cancelPendingClick()
 	s.cancelRequests()
 	s.hoveredID.Set("")
@@ -477,6 +485,9 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 		if revealed {
 			revealed = false
 			state.fadePending = false
+			// Transient state belongs to a visible session, so it clears when the
+			// panel hides rather than when a pinned panel merely loses focus.
+			state.closeTransient()
 		}
 	})
 	cx.Effect(func() {
@@ -494,8 +505,9 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 			return
 		}
 		focused = false
+		// A pinned panel that loses keyboard ownership stays visible, so like the
+		// macOS panel it keeps selection and overlays until it hides.
 		if model.PanelActive != nil || cx.Env().Lifecycle() == core.LifecycleInactive {
-			state.closeTransient()
 			if !state.pinned.Get() {
 				state.fadePending = false
 				if model.OnFocusLost != nil {

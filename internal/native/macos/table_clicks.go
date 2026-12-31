@@ -28,13 +28,17 @@ func historyTableSuppressContextMenuHighlight(objc.ID, objc.SEL, int64) {}
 
 func historyTableCopy(self objc.ID, _ objc.SEL, _ objc.ID) {
 	if p := panelsByTable[self]; p != nil && p.selection != "" {
-		p.cx.Emit("copy", p.selection)
+		if !p.batchAction("copy", false) {
+			p.cx.Emit("copy", p.selection)
+		}
 	}
 }
 
 func historyTablePaste(self objc.ID, _ objc.SEL, _ objc.ID) {
 	if p := panelsByTable[self]; p != nil && p.selection != "" {
-		p.cx.Emit("activate", p.selection)
+		if !p.batchAction("activate", false) {
+			p.cx.Emit("activate", p.selection)
+		}
 	}
 }
 
@@ -42,7 +46,11 @@ func historyTableRightMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	if p := panelsByTable[self]; p != nil {
 		row := historyRowAtEvent(self, event)
 		if row >= 0 && row < len(p.rows) {
-			p.selectRow(row)
+			if p.multi.Active() {
+				p.addSelectionRow(row)
+			} else if p.multi.Position(p.rows[row].ID) == 0 {
+				p.selectRow(row)
+			}
 		}
 	}
 	sendSuper[objc.ID](self, historyTableClass, sel("rightMouseDown:"), event)
@@ -59,8 +67,33 @@ func historyTableMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	if left && row < 0 && p != nil && panelDragWindow(p, p.view.Send(sel("window")), nil) != 0 {
 		return
 	}
+	if p != nil && left && row >= 0 && row < len(p.rows) {
+		flags := userModifiers(uint64(send[uint](event, sel("modifierFlags"))))
+		if flags&(commandModifier|shiftModifier) != 0 {
+			if clicks == 1 {
+				p.selectMultiple(row, flags&shiftModifier != 0, flags&commandModifier != 0)
+			}
+			return
+		}
+		p.dragStarted = false
+		if p.multi.Active() {
+			id := p.rows[row].ID
+			if p.multi.Position(id) > 0 {
+				sendSuper[objc.ID](self, historyTableClass, sel("mouseDown:"), event)
+			}
+			if p.dragStarted || !p.multi.Active() {
+				return
+			}
+			if clicks == 1 {
+				p.selectMultiple(p.rowIndex(id), false, false)
+			} else {
+				p.syncCheckedRows()
+			}
+			return
+		}
+	}
 	sendSuper[objc.ID](self, historyTableClass, sel("mouseDown:"), event)
-	if p == nil || !left {
+	if p == nil || !left || p.dragStarted {
 		return
 	}
 	switch {
@@ -130,6 +163,10 @@ func historyTableKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 func historyTableMenuNeedsUpdate(self objc.ID, _ objc.SEL, menu objc.ID) {
 	p := panelsByTable[self]
 	if p == nil {
+		return
+	}
+	if p.multi.Active() {
+		p.populateBatchMenu(menu)
 		return
 	}
 	row := int(send[int64](self, sel("selectedRow")))

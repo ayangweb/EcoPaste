@@ -1,0 +1,281 @@
+//go:build darwin
+
+package macos
+
+import (
+	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ebitengine/purego/objc"
+)
+
+type panelBatch struct {
+	multi           presentation.MultiSelection
+	selectionToken  uint64
+	dragStarted     bool
+	multiFocusShown bool
+	multiToggle     objc.ID
+}
+
+func (p *Panel) buildSelectionTools() {
+	p.multiToggle = newToolbarButton(clipboardIconMultiSelect, "selectionPressed:", i18n.MultiSelect, true)
+	panelsByControl[p.multiToggle] = p
+	p.view.Send(sel("addSubview:"), p.multiToggle)
+	p.updateSelectionTools()
+}
+func (p *Panel) updateSelectionTools() {
+	active := p.multi.Active()
+	label, icon, tooltip := i18n.MultiSelect, clipboardIconMultiSelect, i18n.MultiSelectTooltip
+	if active {
+		label, icon, tooltip = i18n.ExitSelection, clipboardIconX, i18n.ExitSelectionTooltip
+	}
+	p.multiToggle.Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
+	if active {
+		p.multiToggle.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
+	} else {
+		p.multiToggle.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
+	}
+	p.multiToggle.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(label)))
+	p.multiToggle.Send(sel("setToolTip:"), nsString(i18n.T(tooltip)))
+	clearLabel, clearTooltip, clearTint := i18n.PanelClearHistory, i18n.PanelClearHistory, "secondaryLabelColor"
+	clearEnabled := true
+	if active {
+		clearLabel, clearTooltip = i18n.CommonDelete, i18n.BatchDeleteTooltip
+		clearEnabled = p.multi.Len() > 0
+	}
+	if !clearEnabled {
+		clearTint = "tertiaryLabelColor"
+	}
+	p.clearButton.Send(sel("setEnabled:"), clearEnabled)
+	p.clearButton.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel(clearTint)))
+	p.clearButton.Send(sel("setAccessibilityLabel:"), nsString(i18n.T(clearLabel)))
+	p.clearButton.Send(sel("setToolTip:"), nsString(i18n.T(clearTooltip)))
+	p.updateFooter()
+}
+
+func (p *Panel) clearPressed() {
+	if p.multi.Active() {
+		if p.multi.Len() == 0 {
+			return
+		}
+		p.requestBatch(presentation.BatchDelete, "")
+		return
+	}
+	p.cx.Emit("clearHistory", nil)
+}
+func panelSelectionPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
+	p := panelsByControl[sender]
+	if p == nil {
+		return
+	}
+	if p.multi.Active() {
+		p.endSelection()
+	} else {
+		p.startSelection()
+		p.refreshSelection()
+	}
+}
+func (p *Panel) prepareSelection() {
+	cancelPendingClick(p.table)
+	p.pendingClick = ""
+	if p.previewing {
+		p.closePreview()
+		p.cx.Emit("hidePreview", nil)
+	}
+	p.view.Send(sel("window")).Send(sel("makeFirstResponder:"), p.table)
+}
+func (p *Panel) startSelection() {
+	p.prepareSelection()
+	p.multiFocusShown = false
+	p.multi.Start(p.selection)
+}
+func (p *Panel) endSelection() {
+	if !p.multi.Active() {
+		return
+	}
+	p.selectionToken++
+	p.multiFocusShown = false
+	p.multi.Reset()
+	p.table.Send(sel("setAllowsEmptySelection:"), false)
+	p.updateSelectionTools()
+	if index := p.selectedIndex(); index >= 0 {
+		p.selectRowIndex(index, false)
+	}
+	p.refreshVisibleSelection()
+}
+func (p *Panel) selectMultiple(index int, extend, additive bool) {
+	p.selectMultipleFocus(index, extend, additive, false)
+}
+
+func (p *Panel) selectMultipleFocus(index int, extend, additive, focusShown bool) {
+	if index < 0 || index >= len(p.rows) || p.selectionIntent == selectionFirst {
+		return
+	}
+	p.prepareSelection()
+	p.multi.Click(p.rows, p.selection, index, extend, additive)
+	p.selection = p.rows[index].ID
+	p.multiFocusShown = focusShown
+	p.cx.Emit("select", p.selection)
+	p.refreshSelection()
+	p.table.Send(sel("scrollRowToVisible:"), int64(index))
+}
+func (p *Panel) selectResults() {
+	if p.selectionIntent == selectionFirst {
+		return
+	}
+	p.startSelection()
+	if int64(len(p.rows)) == p.total && !p.loading {
+		items := make([]presentation.SelectionItem, 0, len(p.rows))
+		for _, row := range p.rows {
+			items = append(items, row.SelectionItem())
+		}
+		p.multi.All(items, p.selection)
+		p.refreshSelection()
+		return
+	}
+	p.refreshSelection()
+	p.cx.Emit("selectResults", p.selectionToken)
+}
+func (p *Panel) refreshSelection() {
+	p.selectionToken++
+	p.updateSelectionTools()
+	p.syncCheckedRows()
+}
+func (p *Panel) syncCheckedRows() {
+	p.table.Send(sel("setAllowsEmptySelection:"), true)
+	indexes := objc.ID(class("NSMutableIndexSet")).Send(sel("new"))
+	defer indexes.Send(sel("release"))
+	for index, row := range p.rows {
+		if p.multi.Position(row.ID) > 0 {
+			indexes.Send(sel("addIndex:"), int64(index))
+		}
+	}
+	p.table.Send(sel("selectRowIndexes:byExtendingSelection:"), indexes, false)
+	p.refreshVisibleSelection()
+}
+func (p *Panel) updateOrderLabel(cell objc.ID, index int) {
+	normalizeHistoryRowBackground(cell)
+	active := p.multi.Active()
+	badge := viewWithTag(cell, rowOrderTag)
+	viewWithTag(cell, rowIconTag).Send(sel("setHidden:"), active)
+	badge.Send(sel("setHidden:"), !active)
+	if !active {
+		setHistoryRowFocused(cell, false)
+		setSelectionBadgePosition(badge, 0)
+		return
+	}
+	id := p.rows[index].ID
+	setHistoryRowFocused(cell, p.multiFocusShown && id == p.selection)
+	setSelectionBadgePosition(badge, p.multi.Position(id))
+}
+func (p *Panel) selectionKey(key uint16, flags uint64, repeat bool) bool {
+	if p.previewing || !send[bool](p.view.Send(sel("window")), sel("isKeyWindow")) {
+		return false
+	}
+	if p.searchFieldFocused() && (p.searchHasMarkedText() || p.searchText() != "") {
+		return false
+	}
+	if commandShortcut(flags) && shortcutKeyName(key) == "A" {
+		if !repeat {
+			p.selectResults()
+		}
+		return true
+	}
+	if userModifiers(flags) == shiftModifier && (key == keyUpArrow || key == keyDownArrow) {
+		if key == keyUpArrow && p.shortcuts.MoveUpEnabled {
+			p.selectMultipleFocus(nextRowIndex(p.selectedIndex(), -1, len(p.rows)), true, false, true)
+		}
+		if key == keyDownArrow && p.shortcuts.MoveDownEnabled {
+			p.selectMultipleFocus(nextRowIndex(p.selectedIndex(), 1, len(p.rows)), true, false, true)
+		}
+		return true
+	}
+	if p.multi.Active() && key == keyEscape {
+		p.endSelection()
+		return true
+	}
+	return false
+}
+func (p *Panel) batchAction(action string, repeat bool) bool {
+	if !p.multi.Active() {
+		return false
+	}
+	if repeat {
+		return true
+	}
+	switch action {
+	case "copy", "copyPlain":
+		p.requestBatch(presentation.BatchCopy, "")
+	case "copyReverse":
+		p.requestBatchOrder(presentation.BatchCopy, "", true)
+	case "activate":
+		p.requestBatch(presentation.BatchPaste, "")
+	case "activateReverse":
+		p.requestBatchOrder(presentation.BatchPaste, "", true)
+	case "delete":
+		p.requestBatch(presentation.BatchDelete, "")
+	case "toggleFavorite":
+		p.requestBatch(p.multi.Options().Favorite, "")
+	case "togglePinned":
+		p.requestBatch(p.multi.Options().Pin, "")
+	case "preview":
+		p.selectMultipleFocus(p.selectedIndex(), false, false, true)
+	case "hide":
+		p.endSelection()
+	case "editNote", "open", "reveal", "saveImage":
+	default:
+		return false
+	}
+	return true
+}
+
+// addSelectionRow keeps selection mode active and checks an unchecked row
+// before a context menu opens, so batch actions never act on an unseen target.
+func (p *Panel) addSelectionRow(index int) {
+	if index < 0 || index >= len(p.rows) || p.multi.Position(p.rows[index].ID) > 0 {
+		return
+	}
+	p.selectMultipleFocus(index, false, false, false)
+}
+
+// pruneSelection drops checked rows that disappeared from a result set whose
+// pages are all loaded. Partial result sets keep their off-page selection.
+func (p *Panel) pruneSelection() {
+	if !p.multi.Active() || p.loading || int64(len(p.rows)) != p.total {
+		return
+	}
+	keep := make(map[string]struct{}, len(p.rows))
+	for _, row := range p.rows {
+		keep[row.ID] = struct{}{}
+	}
+	if p.multi.Retain(keep) {
+		p.refreshSelection()
+	}
+}
+
+func (p *Panel) requestBatch(action presentation.BatchAction, groupID string) {
+	p.requestBatchOrder(action, groupID, false)
+}
+
+func (p *Panel) requestBatchOrder(action presentation.BatchAction, groupID string, reverse bool) {
+	if !p.multi.Active() || p.multi.Len() == 0 {
+		return
+	}
+	req := p.multi.Request(action, groupID)
+	if reverse {
+		req = p.multi.RequestReverse(action, groupID)
+	}
+	req.Token = p.selectionToken
+	if action == presentation.BatchDelete {
+		if len(req.IDs) == 0 {
+			p.Command("notice", Notice{Kind: NoticeError, Title: i18n.T(i18n.BatchAllProtected)})
+			return
+		}
+		title, detail := req.DeletePrompt()
+		alert := newAlert(title, detail, i18n.T(i18n.CommonDelete), i18n.T(i18n.CommonCancel))
+		defer alert.Send(sel("release"))
+		if runPanelAlert(alert) != 1000 || req.Token != p.selectionToken {
+			return
+		}
+	}
+	p.cx.Emit("batch", req)
+}

@@ -45,6 +45,8 @@ func TestPanelEnterAfterTabLeavesSearchPastes(t *testing.T) {
 	waitForSearchFocus(t, app, "panel open")
 
 	app.Key("tab")
+	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-multi").Focused })
+	app.Key("tab")
 	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-clear").Focused })
 	app.Key("enter")
 	waitForPaste(t, app, history, "one")
@@ -60,11 +62,11 @@ func TestPanelFocusedToolbarButtonKeepsWindowKeys(t *testing.T) {
 		app.WaitFor("text:First clip", 2*time.Second)
 		waitForSearchFocus(t, app, "panel open")
 		app.Key("tab")
-		app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-clear").Focused })
+		app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-multi").Focused })
 
 		app.Key("space")
 		app.WaitFor("id:history-preview", 2*time.Second)
-		if app.Exists("id:clear-confirm") {
+		if app.Exists("id:history-exit-multi") || app.Exists("id:clear-confirm") {
 			t.Fatal("Space pressed the focused toolbar button instead of toggling preview")
 		}
 	})

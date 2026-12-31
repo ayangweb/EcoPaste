@@ -20,7 +20,9 @@ func historyTargetMethods() []objc.MethodDef {
 		{Cmd: sel("tableView:draggingSession:endedAtPoint:operation:"), Fn: historyTargetDragEnded},
 		{Cmd: sel("tableView:willDisplayCell:forTableColumn:row:"), Fn: historyTargetWillDisplayCell},
 		{Cmd: sel("menuPaste:"), Fn: menuAction("activate")},
+		{Cmd: sel("menuPasteReverse:"), Fn: menuAction("activateReverse")},
 		{Cmd: sel("menuCopy:"), Fn: menuAction("copy")},
+		{Cmd: sel("menuCopyReverse:"), Fn: menuAction("copyReverse")},
 		{Cmd: sel("menuCopyPlain:"), Fn: menuAction("copyPlain")},
 		{Cmd: sel("menuFavorite:"), Fn: menuAction("toggleFavorite")},
 		{Cmd: sel("menuPin:"), Fn: menuAction("togglePinned")},
@@ -55,8 +57,13 @@ func historyTargetViewForRow(_ objc.ID, _ objc.SEL, table, _ objc.ID, row int64)
 	if cell == 0 {
 		cell = newHistoryRow()
 	}
+	selected := send[int64](table, sel("selectedRow")) == row
+	if p.multi.Active() {
+		selected = p.multi.Position(p.rows[row].ID) > 0
+	}
 	fillHistoryRow(cell, p.rows[row], p.display, p.originalRow == int(row),
-		send[int64](table, sel("selectedRow")) == row, p.query, p.rowMetricsAt(int(row)))
+		selected, p.query, p.rowMetricsAt(int(row)))
+	p.updateOrderLabel(cell, int(row))
 	return cell
 }
 
@@ -84,7 +91,7 @@ func historyTargetSelectionDidChange(_ objc.ID, _ objc.SEL, note objc.ID) {
 		return
 	}
 	row := send[int64](table, sel("selectedRow"))
-	if row >= 0 && int(row) < len(p.rows) {
+	if !p.multi.Active() && row >= 0 && int(row) < len(p.rows) {
 		changed := p.selection != p.rows[row].ID
 		p.selection = p.rows[row].ID
 		p.cx.Emit("select", p.selection)
@@ -94,6 +101,10 @@ func historyTargetSelectionDidChange(_ objc.ID, _ objc.SEL, note objc.ID) {
 			p.showPreviewAtSelection()
 		}
 	}
+	p.refreshVisibleSelection()
+}
+func (p *Panel) refreshVisibleSelection() {
+	table := p.table
 	// Only the visible cards can have a live cell view. Refreshing just that
 	// window keeps a selection change O(visible rows) instead of walking the
 	// whole loaded list on every arrow key, which matters for long histories.
@@ -104,8 +115,13 @@ func historyTargetSelectionDidChange(_ objc.ID, _ objc.SEL, note objc.ID) {
 	for index := start; index < end; index++ {
 		cell := table.Send(sel("viewAtColumn:row:makeIfNecessary:"), int64(0), int64(index), false)
 		if cell != 0 {
-			selected := int64(index) == row
-			if historyRowSelected(cell) == selected {
+			selected := send[bool](table, sel("isRowSelected:"), int64(index))
+			if p.multi.Active() {
+				selected = p.multi.Position(p.rows[index].ID) > 0
+			}
+			wasFocused := historyRowFocused(cell)
+			p.updateOrderLabel(cell, index)
+			if historyRowSelected(cell) == selected && wasFocused == historyRowFocused(cell) {
 				continue
 			}
 			applyHistoryRowText(cell, selected)
@@ -156,6 +172,7 @@ func historyTargetDragWillBegin(self objc.ID, _ objc.SEL, table, _ objc.ID, _ CG
 	// so the queued single-click action must not fire.
 	cancelPendingClick(table)
 	p.pendingClick = ""
+	p.dragStarted = true
 	p.dragging = true
 	p.hideHover()
 	self.Send(sel("performSelector:withObject:afterDelay:"),
@@ -193,6 +210,14 @@ func historyTargetMoveGroup(_ objc.ID, _ objc.SEL, sender objc.ID) {
 		return
 	}
 	tag := int(send[int64](sender, sel("tag")))
+	if p.multi.Active() {
+		if tag == 0 {
+			p.requestBatch(presentation.BatchMove, "")
+		} else if tag > 0 && tag <= len(p.groups) {
+			p.requestBatch(presentation.BatchMove, p.groups[tag-1].ID)
+		}
+		return
+	}
 	if tag == 0 {
 		p.cx.Emit("moveGroup", "")
 		return
@@ -205,6 +230,9 @@ func historyTargetMoveGroup(_ objc.ID, _ objc.SEL, sender objc.ID) {
 func historyTargetDelete(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	p := menuPanel(sender)
 	if p == nil {
+		return
+	}
+	if p.batchAction("delete", false) {
 		return
 	}
 	row := presentation.HistoryRow{}

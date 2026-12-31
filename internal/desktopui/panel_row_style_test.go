@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -27,6 +28,9 @@ func TestHistoryRowCardStyleMatchesMacOS(t *testing.T) {
 	if style.Selected == nil || style.Selected.Background != core.RGB(historyRowSelectionLightHex) || style.Selected.Color != light.OnAccent {
 		t.Fatalf("light selected style = %+v, want macOS selected-content fill with on-accent ink", style.Selected)
 	}
+	if style.Focus != nil {
+		t.Fatalf("light focus style = %+v, want no system outline on history cards", style.Focus)
+	}
 
 	dark := ui.Palette{
 		Text:     theme.Dark.Text,
@@ -42,6 +46,9 @@ func TestHistoryRowCardStyleMatchesMacOS(t *testing.T) {
 	}
 	if style.Selected == nil || style.Selected.Background != core.RGB(historyRowSelectionDarkHex) || style.Selected.Color != dark.OnAccent {
 		t.Fatalf("dark selected style = %+v, want macOS selected-content fill with on-accent ink", style.Selected)
+	}
+	if style.Focus != nil {
+		t.Fatalf("dark focus style = %+v, want no system outline on history cards", style.Focus)
 	}
 }
 
@@ -111,5 +118,104 @@ func TestPanelRowSelectedTextSwitchesToAlternateInk(t *testing.T) {
 	}
 	if preview := app.Find("text:First preview"); preview.TextStyle.Color != panelSecondaryInk(lightPalette, false) {
 		t.Fatalf("previous preview color = %v, want panel secondary ink %v", preview.TextStyle.Color, panelSecondaryInk(lightPalette, false))
+	}
+}
+
+func TestPanelMultiSelectionStatesKeepCleanCards(t *testing.T) {
+	h := selectionHistoryFixture(4)
+	app := startPanel(t, Model{History: h})
+	app.WaitFor("text:Card 2", 2*time.Second)
+	theme := core.DefaultTheme()
+	light := ui.Palette{Text: theme.Light.Text, OnAccent: theme.Light.AccentText}
+	dark := ui.Palette{Text: theme.Dark.Text, OnAccent: theme.Dark.AccentText}
+	normalLight := panelLabelInk(light, false)
+	normalDark := panelLabelInk(dark, true)
+
+	app.Press("id:history-multi")
+	app.WaitFor("id:history-exit-multi", time.Second)
+	app.Press("text:Card 2")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
+	if got := app.Find("text:Card 2").TextStyle.Color; got != theme.Light.AccentText {
+		t.Fatalf("checked title color = %v, want on-accent", got)
+	}
+	layer := app.Find("id:history-row-selection-2")
+	if layer.Style.Background != core.RGB(historyRowSelectionLightHex) || layer.Style.Opacity != 1 || layer.Style.BorderWidth != 0 {
+		t.Fatalf("checked layer = %+v, want clean selection fill without border", layer.Style)
+	}
+
+	// A second mouse click unchecks the row and must restore the default card
+	// and ink immediately, with no focus border or neutral focus fill left.
+	app.Advance(600 * time.Millisecond)
+	app.Press("text:Card 2")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 0), time.Second)
+	app.Settle()
+	if got := app.Find("text:Card 2").TextStyle.Color; got != normalLight {
+		t.Fatalf("unchecked title color = %v, want default %v", got, normalLight)
+	}
+	layer = app.Find("id:history-row-selection-2")
+	if layer.Style.BorderWidth != 0 || layer.Style.Opacity != 0 || layer.Style.Background != 0 {
+		t.Fatalf("unchecked layer = %+v, want hidden with no border", layer.Style)
+	}
+
+	// Hovering an unchecked row shows only the list's hover card fill.
+	app.Hover("text:Card 1")
+	app.Settle()
+	if got := app.Find("text:Card 1").TextStyle.Color; got != normalLight {
+		t.Fatalf("hovered title color = %v, want default %v", got, normalLight)
+	}
+	if layer := app.Find("id:history-row-selection-1"); layer.Style.BorderWidth != 0 || layer.Style.Opacity != 0 {
+		t.Fatalf("hovered layer = %+v, want no hover overlay or border", layer.Style)
+	}
+
+	// Arrow navigation shows keyboard focus as the same neutral hover fill on
+	// an unchecked row, never as a border or white text.
+	app.Key("down")
+	app.WaitUntil(time.Second, func() bool {
+		layer := app.Find("id:history-row-selection-3")
+		return layer.Style.Opacity == 1 && layer.Style.Background == historyRowFocusLayerColor(false)
+	})
+	layer = app.Find("id:history-row-selection-3")
+	if layer.Style.BorderWidth != 0 {
+		t.Fatalf("keyboard-focused unchecked layer has border %+v", layer.Style)
+	}
+	if got := app.Find("text:Card 3").TextStyle.Color; got != normalLight {
+		t.Fatalf("keyboard-focused unchecked title color = %v, want default %v", got, normalLight)
+	}
+
+	// Space checks the focused row: fill becomes blue with white ink and still
+	// no border. Moving focus to a checked row keeps its clean selection fill.
+	app.Key("space")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
+	layer = app.Find("id:history-row-selection-3")
+	if layer.Style.Background != core.RGB(historyRowSelectionLightHex) || layer.Style.BorderWidth != 0 {
+		t.Fatalf("keyboard-checked layer = %+v, want selection fill without border", layer.Style)
+	}
+	app.Key("up")
+	app.WaitUntil(time.Second, func() bool {
+		layer := app.Find("id:history-row-selection-2")
+		return layer.Style.Opacity == 1 && layer.Style.Background == historyRowFocusLayerColor(false)
+	})
+	app.Key("space")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), time.Second)
+	app.Key("space")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
+	layer = app.Find("id:history-row-selection-2")
+	if layer.Style.BorderWidth != 0 || layer.Style.Background != historyRowFocusLayerColor(false) {
+		t.Fatalf("keyboard-unchecked layer = %+v, want neutral focus fill without border", layer.Style)
+	}
+	if got := app.Find("text:Card 2").TextStyle.Color; got != normalLight {
+		t.Fatalf("keyboard-unchecked title color = %v, want default %v", got, normalLight)
+	}
+
+	app.SetEnvironment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive, Dark: true})
+	app.WaitUntil(2*time.Second, func() bool {
+		layer := app.Find("id:history-row-selection-2")
+		return layer.Style.Background == historyRowFocusLayerColor(true)
+	})
+	if got := app.Find("text:Card 2").TextStyle.Color; got != normalDark {
+		t.Fatalf("dark unchecked title color = %v, want default %v", got, normalDark)
+	}
+	if layer := app.Find("id:history-row-selection-2"); layer.Style.BorderWidth != 0 {
+		t.Fatalf("dark focus layer border = %v, want 0", layer.Style.BorderWidth)
 	}
 }

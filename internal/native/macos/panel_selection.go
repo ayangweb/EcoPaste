@@ -26,6 +26,7 @@ func selectionIndex(rows []presentation.HistoryRow, currentID string, previousIn
 
 // markSelectionFirst asks the next list update to select the top row.
 func (p *Panel) markSelectionFirst() {
+	p.endSelection()
 	p.selectionIntent = selectionFirst
 }
 
@@ -34,6 +35,18 @@ func (p *Panel) markSelectionFirst() {
 // the selection captured before the rows were replaced.
 func (p *Panel) syncSelection(previousID string, previousIndex int, intent selectionIntent) {
 	index := selectionIndex(p.rows, previousID, previousIndex, intent)
+	if p.multi.Active() {
+		if index >= 0 && intent == selectionKeep {
+			if p.selection != p.rows[index].ID {
+				p.selection = p.rows[index].ID
+				p.cx.Emit("select", p.selection)
+			}
+			p.syncCheckedRows()
+			p.pruneSelection()
+			return
+		}
+		p.endSelection()
+	}
 	if index < 0 {
 		p.table.Send(sel("deselectAll:"), objc.ID(0))
 		p.showPreviewAtSelection()
@@ -75,26 +88,11 @@ func (p *Panel) selectRowIndex(index int, scroll bool) {
 }
 
 func (p *Panel) selectRow(index int) {
+	p.endSelection()
 	// An explicit selection (click, keyboard navigation) wins over a pending
 	// automatic placement such as the return-to-top reset from opening.
 	p.selectionIntent = selectionKeep
 	p.selectRowIndex(index, true)
-}
-
-// selectRowClamped keeps a computed target inside the list instead of
-// silently doing nothing at the edges, so Page Up/Down and single-step
-// movement stop on the first or last row.
-func (p *Panel) selectRowClamped(index int) {
-	if len(p.rows) == 0 {
-		return
-	}
-	if index < 0 {
-		index = 0
-	}
-	if index >= len(p.rows) {
-		index = len(p.rows) - 1
-	}
-	p.selectRow(index)
 }
 
 // nextRowIndex returns the row reached by moving delta rows from current,
@@ -108,7 +106,44 @@ func (p *Panel) moveSelection(delta int) {
 	if len(p.rows) == 0 {
 		return
 	}
-	p.selectRow(nextRowIndex(p.selectedIndex(), delta, len(p.rows)))
+	p.selectOrFocus(nextRowIndex(p.selectedIndex(), delta, len(p.rows)))
+}
+
+// selectOrFocus moves the keyboard cursor without changing the checked set
+// while selection mode is active; normal single selection keeps its old path.
+func (p *Panel) selectOrFocus(index int) {
+	if len(p.rows) == 0 {
+		return
+	}
+	if index < 0 {
+		index = 0
+	}
+	if index >= len(p.rows) {
+		index = len(p.rows) - 1
+	}
+	if p.multi.Active() {
+		p.focusSelection(index)
+		return
+	}
+	p.selectRow(index)
+}
+
+// focusSelection moves the focused card during selection mode. The table's
+// own selected indexes remain the checked rows (so drags still carry the
+// whole selection), while the keyboard focus highlight and preview anchor
+// follow p.selection.
+func (p *Panel) focusSelection(index int) {
+	if index < 0 || index >= len(p.rows) {
+		return
+	}
+	id := p.rows[index].ID
+	p.multiFocusShown = true
+	if p.selection != id {
+		p.selection = id
+		p.cx.Emit("select", id)
+	}
+	p.table.Send(sel("scrollRowToVisible:"), int64(index))
+	p.refreshVisibleSelection()
 }
 
 // applyNavigation performs a navigation action shared by the table key
@@ -116,9 +151,9 @@ func (p *Panel) moveSelection(delta int) {
 func (p *Panel) applyNavigation(action string) {
 	switch action {
 	case "firstRow":
-		p.selectRowClamped(0)
+		p.selectOrFocus(0)
 	case "lastRow":
-		p.selectRowClamped(len(p.rows) - 1)
+		p.selectOrFocus(len(p.rows) - 1)
 	case "pageUp", "pageDown":
 		current := p.selectedIndex()
 		if current < 0 {
@@ -128,7 +163,7 @@ func (p *Panel) applyNavigation(action string) {
 		if action == "pageUp" {
 			delta = -delta
 		}
-		p.selectRowClamped(current + delta)
+		p.selectOrFocus(current + delta)
 	case "previousRow":
 		p.moveSelection(-1)
 	case "nextRow":

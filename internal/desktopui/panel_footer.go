@@ -12,6 +12,9 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 		c := ui.ColorsOf(cx)
 		return core.Text{
 			ContentFunc: func() string {
+				if state.selecting() {
+					return i18n.Tf(i18n.SelectedCount, state.multi.Len())
+				}
 				if state.loading.Get() {
 					return i18n.T(i18n.PanelLoading)
 				}
@@ -20,6 +23,9 @@ func panelFooter(cx *core.Scope, state *panelState) core.Node {
 			MaxLines: 1,
 			Style:    core.Style{FontSize: 11},
 			StyleFunc: func() core.Style {
+				if state.selecting() {
+					return core.Style{Color: panelLabelInk(c.Now(), cx.Dark())}
+				}
 				if state.loading.Get() {
 					return core.Style{Color: panelTertiaryInk(c.Now(), cx.Dark())}
 				}

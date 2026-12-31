@@ -43,9 +43,14 @@ func panelTestShortcuts() presentation.PanelShortcuts {
 
 func startPanel(t *testing.T, model Model) *nsgotest.App {
 	t.Helper()
-	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(model)(cx)
 	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 612))
+	// The first history page lands asynchronously and starts the reveal fade.
+	// A pointer step taken while the root is still fully transparent hit-tests
+	// nothing, so wait for the panel to finish fading in before interacting.
+	app.WaitUntil(2*time.Second, func() bool { return app.Animated("id:panel-root").Opacity == 1 })
+	return app
 }
 
 func TestPanelShortcutHelpPopover(t *testing.T) {

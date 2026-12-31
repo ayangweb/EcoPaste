@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ayangweb/EcoPaste/internal/clipboard"
 	"github.com/ayangweb/EcoPaste/internal/database"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/keystroke"
@@ -70,24 +71,7 @@ func (m *historyModel) item(ctx context.Context, id string) (*database.Item, err
 
 func (m *historyModel) List(ctx context.Context, q presentation.HistoryQuery) (presentation.HistoryPage, error) {
 	cfg := m.clipboardConfig()
-	var groupID *string
-	if q.GroupID != "" {
-		groupID = &q.GroupID
-	}
-	favoriteOnly := q.FavoriteOnly
-	var favorite *bool
-	if favoriteOnly {
-		favorite = &favoriteOnly
-	}
-	page, err := m.runtime.db.Page(ctx, database.Query{
-		Keyword:  q.Keyword,
-		Filter:   q.Filter,
-		Favorite: favorite,
-		GroupID:  groupID,
-		Sort:     database.Sort(cfg.Content.Sort),
-		Limit:    q.Limit,
-		Offset:   q.Offset,
-	})
+	page, err := m.runtime.db.Page(ctx, clipboard.HistoryFilter(q, database.Sort(cfg.Content.Sort)))
 	if err != nil {
 		return presentation.HistoryPage{}, err
 	}
@@ -140,6 +124,7 @@ func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
 	cfg := snapshot.Clipboard
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
+		CopyThenHideWindow: cfg.Content.CopyThenHideWindow,
 		Behavior: presentation.PanelBehavior{
 			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
 			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
@@ -399,4 +384,21 @@ func shouldRefreshHistory(sort settings.Sort, deduplicated bool) bool {
 		return true
 	}
 	return sort.RefreshesOnReuse()
+}
+
+func (m *historyModel) MatchingItems(ctx context.Context, q presentation.HistoryQuery) ([]presentation.SelectionItem, error) {
+	return clipboard.MatchingItems(ctx, m.runtime.db, clipboard.HistoryFilter(q, database.Sort(m.clipboardConfig().Content.Sort)))
+}
+func (m *historyModel) Batch(ctx context.Context, r presentation.BatchRequest) (bool, error) {
+	if r.Action == presentation.BatchPaste && !inputTrusted() {
+		return false, keystroke.ErrPermission
+	}
+	changed, err := m.runtime.service.ApplyBatch(ctx, r)
+	if err != nil {
+		return changed, err
+	}
+	if r.Action == presentation.BatchCopy {
+		m.runtime.sounds.trigger(copySound)
+	}
+	return changed, nil
 }

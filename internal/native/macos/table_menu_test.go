@@ -23,6 +23,8 @@ func TestContextMenuAccelerators(t *testing.T) {
 		{"menuFavorite:", "d", commandModifier},
 		{"menuPin:", "t", commandModifier},
 		{"menuDelete:", keyEquivalentBackspace, 0},
+		{"menuPasteReverse:", "", 0},
+		{"menuCopyReverse:", "", 0},
 		{"menuSaveImage:", "", 0},
 		{"menuMoveGroup:", "", 0},
 	}

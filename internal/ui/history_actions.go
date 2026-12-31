@@ -105,27 +105,32 @@ func (a *itemActions) activateWith(id string, failure i18n.Key, action func(cont
 				a.hide()
 			}
 			if paste {
-				if *a.pinned {
-					a.ref.Command("resignKey", nil)
-				}
-				a.after(70*time.Millisecond, func() {
-					if ctx.Err() != nil {
-						return
-					}
-					if err := a.model.SendPaste(); err != nil {
-						a.reportError(i18n.NoticePasteFailed, err)
-						return
-					}
-					if *a.pinned {
-						a.after(50*time.Millisecond, func() {
-							a.ref.Command("makeKey", nil)
-						})
-					}
-				})
-				return
+				a.sendPaste()
 			}
 		})
 	}()
+}
+
+func (a *itemActions) sendPaste() {
+	ctx := a.ctx
+	if *a.pinned {
+		a.ref.Command("resignKey", nil)
+	}
+	a.after(70*time.Millisecond, func() {
+		if ctx.Err() != nil {
+			return
+		}
+		if err := a.model.SendPaste(); err != nil {
+			a.reportError(i18n.NoticePasteFailed, err)
+			return
+		}
+		if *a.pinned {
+			a.after(50*time.Millisecond, func() {
+				a.ref.Command("makeKey", nil)
+			})
+		}
+	})
+	return
 }
 
 func (a *itemActions) after(delay time.Duration, fn func()) {

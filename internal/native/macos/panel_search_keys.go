@@ -59,14 +59,23 @@ func (p *Panel) handleSearchKey(key uint16, flags uint64, repeat bool) bool {
 		if !empty {
 			return false
 		}
-		if !repeat && p.selection != "" {
-			p.cx.Emit("preview", p.selection)
+		if !repeat {
+			if p.multi.Active() {
+				// Space toggles the focused row in selection mode, the same as
+				// it does when the list owns the keyboard.
+				p.batchAction("preview", false)
+			} else if p.selection != "" {
+				p.cx.Emit("preview", p.selection)
+			}
 		}
 		return true
 	}
 	action, handled := searchModeKeyActionWith(p.shortcuts, key, flags, empty)
 	if !handled {
 		return false
+	}
+	if p.batchAction(action, repeat) {
+		return true
 	}
 	switch action {
 	case "previousRow", "nextRow":

@@ -19,13 +19,65 @@ const associationRetainNonatomic = 1
 // as cards on glass instead of another panel inside the window.
 func drawHistoryRowCard(self objc.ID, _ objc.SEL, _ CGRect) {
 	selected := historyRowSelected(self)
-	hover := historyRowHoveredVal(self)
 	rect := visibleRowWidth(self)
 	if selected {
 		fillHistoryRowCard(rect, historyRowSelectionColor(), historyRowRadius)
 		return
 	}
+	hover := historyRowHoveredVal(self)
+	if historyRowFocused(self) {
+		hover = 1
+	}
 	fillHistoryRowCard(rect, historyRowCardColor(self, hover), historyRowRadius)
+}
+
+// normalizeHistoryRowBackground clears AppKit's automatic table selection
+// background style from the cell and every label cell. Rows draw their own
+// cards and explicit text colors, so an emphasized style that reaches a text
+// field cell (even through a stale direct update) would make AppKit resolve
+// dynamic colors such as labelColor to white after a checked row is unchecked.
+func normalizeHistoryRowBackground(cell objc.ID) {
+	clearBackgroundStyle(cell)
+	for _, tag := range []int64{rowTitleTag, rowPreviewTag, rowDetailTag} {
+		clearLabelBackgroundStyle(cell, tag)
+	}
+	for index := range maxRowFiles {
+		clearLabelBackgroundStyle(cell, fileRowLabelTag(index))
+	}
+}
+
+func clearLabelBackgroundStyle(cell objc.ID, tag int64) {
+	label := viewWithTag(cell, tag)
+	if label == 0 {
+		return
+	}
+	clearBackgroundStyle(label.Send(sel("cell")))
+}
+
+func clearBackgroundStyle(view objc.ID) {
+	if view == 0 {
+		return
+	}
+	if send[int64](view, sel("backgroundStyle")) != 0 {
+		view.Send(sel("setBackgroundStyle:"), int64(0))
+	}
+}
+
+func historyRowFocused(cell objc.ID) bool {
+	value := objc.ID(objcGetAssociatedObject(uintptr(cell), uintptr(unsafe.Pointer(&associatedRowFocusedKey))))
+	return value != 0 && send[bool](value, sel("boolValue"))
+}
+
+// setHistoryRowFocused records whether the multi-selection keyboard focus
+// highlight is shown on the cell and repaints it only when that changes.
+func setHistoryRowFocused(cell objc.ID, focused bool) {
+	if historyRowFocused(cell) == focused {
+		return
+	}
+	value := objc.ID(class("NSNumber")).Send(sel("numberWithBool:"), focused)
+	objcSetAssociatedObject(uintptr(cell), uintptr(unsafe.Pointer(&associatedRowFocusedKey)),
+		uintptr(value), associationRetainNonatomic)
+	cell.Send(sel("setNeedsDisplay:"), true)
 }
 
 func setHistoryRowSelected(cell objc.ID, selected bool) {

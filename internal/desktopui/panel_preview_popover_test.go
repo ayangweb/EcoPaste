@@ -1,6 +1,7 @@
 package desktopui
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"testing"
@@ -394,4 +395,53 @@ func TestPreviewPopoverMaxHeightFitsDisplayWorkArea(t *testing.T) {
 			}
 		})
 	}
+}
+
+type gatedPreviewHistory struct {
+	*fakeHistory
+	gate chan struct{}
+}
+
+func (h *gatedPreviewHistory) Preview(ctx context.Context, id string) (presentation.HistoryPreview, error) {
+	select {
+	case <-h.gate:
+	case <-ctx.Done():
+		return presentation.HistoryPreview{}, ctx.Err()
+	}
+	return h.fakeHistory.Preview(ctx, id)
+}
+
+func TestPreviewOverlayKeepsFocusWhenContentLoads(t *testing.T) {
+	history := &gatedPreviewHistory{
+		fakeHistory: &fakeHistory{
+			items: []presentation.HistoryItem{{ID: "one", Kind: "text", Title: "First clip", CreatedAt: time.Now()}},
+			preview: presentation.HistoryPreview{
+				Enabled: true,
+				Kind:    "text",
+				Title:   "First clip",
+				Text:    "Preview body",
+			},
+		},
+		gate: make(chan struct{}),
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:First clip", 2*time.Second)
+	app.Key("space")
+	app.WaitFor("id:history-preview", 2*time.Second)
+	overlay := app.Find("id:history-preview")
+	if overlay == nil || !overlay.Focused {
+		t.Fatal("preview did not take keyboard focus while loading")
+	}
+	node := overlay.ID
+	close(history.gate)
+	app.WaitFor("text:Preview body", 2*time.Second)
+	overlay = app.Find("id:history-preview")
+	if overlay == nil || !overlay.Focused {
+		t.Fatal("preview lost keyboard focus when its content loaded")
+	}
+	if overlay.ID != node {
+		t.Fatal("preview overlay was rebuilt when its content loaded")
+	}
+	app.Key("mod+c")
+	waitForCopy(t, app, history.fakeHistory, "one", nil)
 }
