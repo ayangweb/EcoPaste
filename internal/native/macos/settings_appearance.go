@@ -28,12 +28,17 @@ func (v *SettingsView) buildAppearancePage() {
 		func(s presentation.SettingsValues) string { return s.Language })
 	top = cardTop + 2*settingsRowHeight + settingsGroupGap
 
-	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsDisplayDensity, i18n.SettingsDensityHint, 1)
+	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsDisplayDensity, i18n.SettingsDensityHint, 2)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsDensityLevel, "display.density",
 		[]settingsOption{
 			{Key: i18n.SettingsDensityCompact, Value: "compact"},
 			{Key: i18n.SettingsDensityStandard, Value: "standard"},
 			{Key: i18n.SettingsDensityComfortable, Value: "comfortable"},
 		}, func(s presentation.SettingsValues) string { return s.Density })
+	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsTimeFormat, "display.timeFormat",
+		[]settingsOption{
+			{Key: i18n.SettingsTimeRelative, Value: "relative"},
+			{Key: i18n.SettingsTimeAbsolute, Value: "absolute"},
+		}, func(s presentation.SettingsValues) string { return s.TimeFormat })
 	v.finishPage(document)
 }

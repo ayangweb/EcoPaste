@@ -1,7 +1,11 @@
 // Package presentation defines data shared by app models and native views.
 package presentation
 
-import "time"
+import (
+	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/settings"
+)
 
 // HistoryFile is one file entry a files card lists on its own line.
 type HistoryFile struct {
@@ -120,6 +124,7 @@ type HistoryItem struct {
 	ImageHeight         int
 	Files               []HistoryFile
 	CreatedAt           time.Time
+	TimeFormat          settings.TimeFormat
 	Favorite            bool
 	Pinned              bool
 	CanDelete           bool

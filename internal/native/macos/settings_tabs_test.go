@@ -51,6 +51,7 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"appearance.theme":            "appearance",
 		"appearance.language":         "appearance",
 		"display.density":             "appearance",
+		"display.timeFormat":          "appearance",
 		"content.sort":                "clipboard",
 		"history.retention":           "clipboard",
 		"history.maxCount":            "clipboard",

@@ -24,6 +24,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"content.updateOnReuse":     true,
 		"capture.keepAllFormats":    true,
 		"display.density":           "compact",
+		"display.timeFormat":        "absolute",
 		"history.maxCount":          "500",
 		"history.maxStorageMb":      "2048",
 		"content.sort":              "createdAtDesc",
@@ -37,7 +38,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	if values.Retention != "7d" || values.SecretHandling != "show" ||
 		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
-		!values.UpdateOnReuse || !values.KeepAllFormats || values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
+		!values.UpdateOnReuse || !values.KeepAllFormats || values.Density != "compact" || values.TimeFormat != "absolute" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
 	}
 	cfg := store.Snapshot().Clipboard
@@ -49,6 +50,9 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	}
 	if !cfg.Capture.KeepAllFormats {
 		t.Error("keepAllFormats was not stored")
+	}
+	if cfg.Display.TimeFormat != settings.TimeFormatAbsolute {
+		t.Errorf("timeFormat was not stored: %q", cfg.Display.TimeFormat)
 	}
 }
 
@@ -121,14 +125,15 @@ func TestSettingsModelSignalsListRefresh(t *testing.T) {
 		{"content.autoFavorite", true},
 		{"content.showOriginalPreview", false},
 		{"display.density", "comfortable"},
+		{"display.timeFormat", "absolute"},
 		{"window.clearFiltersOnOpen", true},
 	} {
 		if err := model.Apply(change.path, change.value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if changed != 7 {
-		t.Errorf("refresh signals = %d, want 7", changed)
+	if changed != 8 {
+		t.Errorf("refresh signals = %d, want 8", changed)
 	}
 }
 

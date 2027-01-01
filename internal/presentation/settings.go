@@ -31,6 +31,7 @@ type SettingsValues struct {
 	ClearFiltersOnOpen   bool
 	ScrollToTopOnOpen    bool
 	Density              string
+	TimeFormat           string
 	SecretHandling       string
 	Retention            string
 	MaxCount             uint32

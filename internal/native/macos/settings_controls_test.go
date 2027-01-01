@@ -34,7 +34,7 @@ func settingsControlPaths() map[string]bool {
 		"capture.maxTextMb", "capture.maxImageMb", "capture.keepAllFormats",
 		"appearance.theme", "appearance.language",
 		"content.copyThenHideWindow", "content.updateOnReuse", "content.sort", "window.position",
-		"display.density", "window.clearFiltersOnOpen",
+		"display.density", "display.timeFormat", "window.clearFiltersOnOpen",
 		"window.scrollToTopOnOpen",
 		"content.autoFavorite", "content.showOriginalPreview",
 		"content.autoPaste",

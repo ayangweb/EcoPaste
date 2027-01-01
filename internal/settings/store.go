@@ -318,8 +318,12 @@ func ValidSoundHash(hash string) bool {
 }
 
 func validateDisplay(s Settings) error {
-	return validateOneOf("clipboard.display.density", s.Clipboard.Display.Density,
-		DensityCompact, DensityStandard, DensityComfortable)
+	if err := validateOneOf("clipboard.display.density", s.Clipboard.Display.Density,
+		DensityCompact, DensityStandard, DensityComfortable); err != nil {
+		return err
+	}
+	return validateOneOf("clipboard.display.timeFormat", s.Clipboard.Display.TimeFormat,
+		TimeFormatRelative, TimeFormatAbsolute)
 }
 
 func validateSensitive(s Settings) error {

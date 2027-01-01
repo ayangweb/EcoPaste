@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestRelativeTimeBuckets(t *testing.T) {
@@ -25,6 +26,21 @@ func TestRelativeTimeBuckets(t *testing.T) {
 		if got := RelativeTime(now, tc.then); got != tc.want {
 			t.Errorf("RelativeTime(%v) = %q, want %q", tc.then, got, tc.want)
 		}
+	}
+}
+
+func TestHistoryRowUsesAbsoluteTimeFormat(t *testing.T) {
+	created := time.Date(2026, 3, 4, 5, 6, 7, 0, time.Local)
+	row := HistoryRowAt(HistoryItem{
+		ID:         "1",
+		Kind:       "text",
+		Title:      "hello",
+		CreatedAt:  created,
+		TimeFormat: settings.TimeFormatAbsolute,
+	}, created.Add(time.Minute))
+	want := TypeName("text", "") + " · 2026-03-04 05:06:07"
+	if row.Detail != want {
+		t.Errorf("detail = %q, want %q", row.Detail, want)
 	}
 }
 

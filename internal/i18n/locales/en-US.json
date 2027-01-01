@@ -525,10 +525,13 @@
     "display": {
       "density": "List Layout",
       "level": "Density",
-      "hint": "Controls text lines, image height, and the number of file names shown.",
+      "hint": "Controls text lines, image height, the number of file names, and the time format.",
       "compact": "Compact",
       "standard": "Standard",
-      "comfortable": "Comfortable"
+      "comfortable": "Comfortable",
+      "timeFormat": "Time Display",
+      "timeRelative": "Relative Time",
+      "timeAbsolute": "Absolute Time"
     },
     "general": {
       "appearanceGroup": "Appearance",

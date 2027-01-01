@@ -76,6 +76,7 @@ func historyRow(
 		ID:            entry.ID,
 		Kind:          string(entry.Kind),
 		CreatedAt:     entry.CreatedAt,
+		TimeFormat:    cfg.Display.TimeFormat,
 		Favorite:      entry.IsFavorite,
 		Pinned:        entry.IsPinned,
 		CanDelete:     !entry.IsFavorite && !entry.IsPinned,

@@ -123,6 +123,12 @@ func appearanceSettings(cx *core.Scope, values presentation.SettingsValues, outp
 					{Value: "standard", LabelFunc: func() string { return i18n.T(i18n.SettingsDensityStandard) }},
 					{Value: "comfortable", LabelFunc: func() string { return i18n.T(i18n.SettingsDensityComfortable) }},
 				}, disabled, apply),
+			selectRow(i18n.T(i18n.SettingsTimeFormat), "display.timeFormat",
+				func() string { return values.TimeFormat },
+				[]ui.Option[string]{
+					{Value: string(settings.TimeFormatRelative), LabelFunc: func() string { return i18n.T(i18n.SettingsTimeRelative) }},
+					{Value: string(settings.TimeFormatAbsolute), LabelFunc: func() string { return i18n.T(i18n.SettingsTimeAbsolute) }},
+				}, disabled, apply),
 		),
 	}
 }

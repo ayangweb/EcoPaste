@@ -38,6 +38,12 @@ func TestDesktopSettingsApplyPersistsAndNotifies(t *testing.T) {
 	if !config.Load().AutoFavorite {
 		t.Fatal("Load did not reflect autoFavorite")
 	}
+	if err := config.Apply("display.timeFormat", "absolute"); err != nil {
+		t.Fatal(err)
+	}
+	if store.Snapshot().Clipboard.Display.TimeFormat != settings.TimeFormatAbsolute || config.Load().TimeFormat != "absolute" {
+		t.Fatal("display.timeFormat was not stored or loaded")
+	}
 	if err := config.Apply("appearance.theme", "dark"); err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +59,8 @@ func TestDesktopSettingsApplyPersistsAndNotifies(t *testing.T) {
 	if err := config.Apply("unknown.path", true); err == nil {
 		t.Fatal("unknown path was accepted")
 	}
-	if changes != 2 {
-		t.Fatalf("change notifications after failed apply = %d, want 2", changes)
+	if changes != 3 {
+		t.Fatalf("change notifications after failed apply = %d, want 3", changes)
 	}
 }
 
