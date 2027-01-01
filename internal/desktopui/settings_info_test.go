@@ -94,7 +94,8 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 		}{
 			{"settings-info-window", i18n.SettingsWindowHint, ""},
 			{"settings-info-left-click", i18n.SettingsInteractionIntro, ""},
-			{"settings-info-middle-click", i18n.SettingsMiddleClickHint, ""},
+			{"settings-info-middle-click-open", i18n.SettingsMiddleClickOpenHint, ""},
+			{"settings-info-middle-click-action", i18n.SettingsMiddleClickActionHint, ""},
 			{"settings-info-update-on-reuse", i18n.SettingsUpdateOnReuseHint, ""},
 			{"settings-info-sounds", i18n.SettingsSoundsHint, ""},
 		}},
@@ -145,7 +146,8 @@ func TestSettingsInfoButtonFocusEscapeAndAccessibility(t *testing.T) {
 	}{
 		{"appearance", "settings-info-density", i18n.SettingsDensityHint},
 		{"interaction", "settings-info-left-click", i18n.SettingsInteractionIntro},
-		{"interaction", "settings-info-middle-click", i18n.SettingsMiddleClickHint},
+		{"interaction", "settings-info-middle-click-open", i18n.SettingsMiddleClickOpenHint},
+		{"interaction", "settings-info-middle-click-action", i18n.SettingsMiddleClickActionHint},
 	} {
 		app.Press("id:settings-tab-" + item.tab)
 		button := app.WaitFor("id:"+item.id, 2*time.Second)
@@ -172,8 +174,8 @@ func TestSettingsInfoCardsWrapLongHintsWithinMacOSWidth(t *testing.T) {
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
 
 	app.Press("id:settings-tab-interaction")
-	hint := i18n.T(i18n.SettingsMiddleClickHint)
-	openSettingsInfo(t, app, "settings-info-middle-click", hint)
+	hint := i18n.T(i18n.SettingsUpdateOnReuseHint)
+	openSettingsInfo(t, app, "settings-info-update-on-reuse", hint)
 	text := app.Find("text:" + hint)
 	if width := float64(text.Frame.Size.Width); width > float64(settingsInfoMaxWidth)-24 {
 		t.Fatalf("hint text width = %v, want wrapped within %v", width, float64(settingsInfoMaxWidth)-24)

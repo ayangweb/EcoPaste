@@ -128,7 +128,7 @@ func TestPanelMiddleClickPastesPlainTextWhenEnabled(t *testing.T) {
 			history := &fakeHistory{
 				items: panelHistoryItems(),
 				panelOptions: presentation.HistoryPanelOptions{Behavior: presentation.PanelBehavior{
-					MiddleClick: enabled,
+					MiddleClickPastePlain: enabled,
 				}},
 			}
 			app := startPanel(t, Model{History: history})

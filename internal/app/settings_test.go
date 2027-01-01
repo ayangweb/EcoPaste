@@ -20,6 +20,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"window.position":           "remember",
 		"window.clearFiltersOnOpen": true,
 		"window.middleClick":        true,
+		"content.middleClickAction": "pastePlain",
 		"content.confirmDelete":     false,
 		"content.autoPaste":         "singleClickCopy",
 		"content.updateOnReuse":     true,
@@ -36,7 +37,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 
 	values := model.Load()
 	if values.Retention != "7d" || values.SecretHandling != "show" ||
-		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen || !values.MiddleClick ||
+		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen || !values.MiddleClick || values.MiddleClickAction != "pastePlain" ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
 		!values.UpdateOnReuse || !values.KeepAllFormats || values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
@@ -124,13 +125,14 @@ func TestSettingsModelSignalsListRefresh(t *testing.T) {
 		{"display.density", "comfortable"},
 		{"window.clearFiltersOnOpen", true},
 		{"window.middleClick", true},
+		{"content.middleClickAction", "pastePlain"},
 	} {
 		if err := model.Apply(change.path, change.value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if changed != 8 {
-		t.Errorf("refresh signals = %d, want 8", changed)
+	if changed != 9 {
+		t.Errorf("refresh signals = %d, want 9", changed)
 	}
 }
 
@@ -368,6 +370,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"window.position", "center"},
 		{"window.clearFiltersOnOpen", true},
 		{"window.middleClick", true},
+		{"content.middleClickAction", "pastePlain"},
 		{"display.density", "comfortable"},
 		{"content.autoPaste", "singleClickPaste"},
 		{"content.confirmDelete", false},
@@ -394,6 +397,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		!snapshot.Clipboard.Capture.KeepAllFormats ||
 		!snapshot.Clipboard.Content.AutoFavorite ||
 		!snapshot.Clipboard.Content.UpdateOnReuse ||
+		snapshot.Clipboard.Content.MiddleClickAction != settings.MiddleClickPastePlain ||
 		snapshot.Clipboard.Content.ShowOriginalPreview ||
 		!snapshot.Clipboard.Window.ClearFiltersOnOpen ||
 		snapshot.Clipboard.Display.Density != settings.DensityComfortable ||

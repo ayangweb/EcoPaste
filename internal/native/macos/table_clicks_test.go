@@ -23,12 +23,12 @@ func TestPanelMiddleClickActivatesPlainText(t *testing.T) {
 			}
 		})
 
-		panel.behavior = presentation.PanelBehavior{MiddleClick: false}
+		panel.behavior = presentation.PanelBehavior{MiddleClickPastePlain: false}
 		if panel.middleClickRow(1) || len(events) != 0 {
 			t.Fatalf("disabled middle click handled events: %v", events)
 		}
 
-		panel.behavior = presentation.PanelBehavior{MiddleClick: true}
+		panel.behavior = presentation.PanelBehavior{MiddleClickPastePlain: true}
 		if !panel.middleClickRow(1) {
 			t.Fatal("enabled middle click did not handle row 1")
 		}
@@ -77,7 +77,7 @@ func TestHistoryTableMiddleClickEventActivatesPlainText(t *testing.T) {
 				events = append(events, data.(string))
 			}
 		})
-		panel.behavior = presentation.PanelBehavior{MiddleClick: false}
+		panel.behavior = presentation.PanelBehavior{MiddleClickPastePlain: false}
 		panel.SetProp("rows", []presentation.HistoryRow{{ID: "one"}, {ID: "two"}})
 		panel.SetProp("total", int64(2))
 		showPanelFixtureWindow(window)
@@ -101,7 +101,7 @@ func TestHistoryTableMiddleClickEventActivatesPlainText(t *testing.T) {
 		if len(events) != 0 {
 			t.Fatalf("disabled middle-click fired events: %v", events)
 		}
-		panel.behavior = presentation.PanelBehavior{MiddleClick: true}
+		panel.behavior = presentation.PanelBehavior{MiddleClickPastePlain: true}
 		panel.table.Send(sel("otherMouseDown:"), event)
 		if len(events) != 1 || events[0] != "two" {
 			t.Fatalf("middle-click events = %v, want [two]", events)
@@ -117,7 +117,7 @@ func TestHistoryTableMiddleClickRespectsOpenEditor(t *testing.T) {
 		t.Run(text, func(t *testing.T) {
 			withInteractionPanel(t, func(f *interactionFixture) {
 				p := f.panel
-				p.behavior.MiddleClick = true
+				p.behavior.MiddleClickPastePlain = true
 				clickSecondRow := func() {
 					rect := send[CGRect](p.table, sel("rectOfRow:"), int64(1))
 					center := CGPoint{X: rect.Origin.X + rect.Size.Width/2, Y: rect.Origin.Y + rect.Size.Height/2}

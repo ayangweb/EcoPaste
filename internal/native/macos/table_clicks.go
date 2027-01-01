@@ -125,11 +125,11 @@ func historyTableMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	}
 }
 
-// middleClickRow pastes the row as plain text when middle-click support is
-// enabled. It reports whether the row was handled; multi-selection keeps its
+// middleClickRow pastes the row as plain text when the panel action is enabled.
+// It reports whether the row was handled; multi-selection keeps its
 // existing middle-click behaviour so checking rows is not interrupted.
 func (p *Panel) middleClickRow(row int) bool {
-	if p == nil || !p.behavior.MiddleClick || p.multi.Active() || row < 0 || row >= len(p.rows) {
+	if p == nil || !p.behavior.MiddleClickPastePlain || p.multi.Active() || row < 0 || row >= len(p.rows) {
 		return false
 	}
 	if p.editPopoverActive() {

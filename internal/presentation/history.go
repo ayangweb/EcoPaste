@@ -94,10 +94,10 @@ type EditSave struct {
 // whether a single or double click pastes instead of copying; native
 // renderers that only handle activation may ignore it.
 type PanelBehavior struct {
-	SingleClick bool
-	DoubleClick bool
-	Paste       bool
-	MiddleClick bool
+	SingleClick           bool
+	DoubleClick           bool
+	Paste                 bool
+	MiddleClickPastePlain bool
 }
 
 // GroupOption is one custom group in the panel toolbar and item menu.

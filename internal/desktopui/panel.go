@@ -210,11 +210,11 @@ func (s *panelState) clickRow(id string, clicks int) {
 	}
 }
 
-// middleClickRow pastes a row as plain text when middle-click support is
-// enabled. Multi-selection keeps its existing middle-click behaviour.
+// middleClickRow pastes a row as plain text when that action is enabled.
+// Multi-selection keeps its existing middle-click behaviour.
 func (s *panelState) middleClickRow(id string) {
 	if id == "" || s.model.ReadOnly || s.model.History == nil || s.multi.Active() ||
-		!s.model.History.PanelOptions().Behavior.MiddleClick {
+		!s.model.History.PanelOptions().Behavior.MiddleClickPastePlain {
 		return
 	}
 	index, found := s.rowPosition(id)

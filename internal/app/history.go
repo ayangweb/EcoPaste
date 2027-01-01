@@ -126,10 +126,10 @@ func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
 	return presentation.HistoryPanelOptions{
 		CopyThenHideWindow: cfg.Content.CopyThenHideWindow,
 		Behavior: presentation.PanelBehavior{
-			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
-			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
-			MiddleClick: cfg.Window.MiddleClick,
+			SingleClick:           mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick:           mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:                 mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			MiddleClickPastePlain: cfg.Content.MiddleClickAction == settings.MiddleClickPastePlain,
 		},
 		Display:   displayOf(cfg),
 		Shortcuts: presentation.PanelShortcutsFromSettings(snapshot.Shortcuts),

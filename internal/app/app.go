@@ -92,6 +92,9 @@ func (application *Application) Run(app *core.Scope) {
 	}
 	panelHost := newPanelHost(app, store, sourceApps, windowState, history)
 	panelHost.shortcutsSuspended = func() bool { return hotKeys.suspended }
+	if runtime != nil {
+		runtime.syncMiddleClick = panelHost.SyncMiddleClick
+	}
 	hotKeys.togglePanel = panelHost.Toggle
 
 	showPanel := panelHost.Show

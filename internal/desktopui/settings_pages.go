@@ -263,9 +263,18 @@ func interactionSettings(cx *core.Scope, values presentation.SettingsValues, out
 					{Value: "singleClickCopy", LabelFunc: func() string { return i18n.T(i18n.SettingsSingleClickCopy) }},
 					{Value: "doubleClickCopy", LabelFunc: func() string { return i18n.T(i18n.SettingsDoubleClickCopy) }},
 				}, disabled, apply).Control),
-			infoSwitchRow(cx, output, i18n.T(i18n.SettingsMiddleClickEnable), settingsHelp{
-				key: i18n.SettingsMiddleClickHint,
-				id:  "settings-info-middle-click",
+			settingsInfoRow(cx, output, i18n.T(i18n.SettingsMiddleClickAction), settingsHelp{
+				key: i18n.SettingsMiddleClickActionHint,
+				id:  "settings-info-middle-click-action",
+			}, selectRow(i18n.T(i18n.SettingsMiddleClickAction), "content.middleClickAction",
+				func() string { return values.MiddleClickAction },
+				[]ui.Option[string]{
+					{Value: string(settings.MiddleClickDisabled), LabelFunc: func() string { return i18n.T(i18n.SettingsDisabled) }},
+					{Value: string(settings.MiddleClickPastePlain), LabelFunc: func() string { return i18n.T(i18n.SettingsMiddleClickPastePlain) }},
+				}, disabled, apply).Control),
+			infoSwitchRow(cx, output, i18n.T(i18n.SettingsMiddleClickOpen), settingsHelp{
+				key: i18n.SettingsMiddleClickOpenHint,
+				id:  "settings-info-middle-click-open",
 			}, "window.middleClick", func() bool { return values.MiddleClick }, disabled, apply),
 		),
 		settingsSection(cx, output, i18n.T(i18n.SettingsInteractionContent), nil,

@@ -3,9 +3,11 @@
 package macos
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -23,9 +25,24 @@ func TestSettingsMouseActionsShareCardAndHaveRowHints(t *testing.T) {
 				fields[field.path] = field
 			}
 		}
-		left, middle := fields["content.autoPaste"], fields["window.middleClick"]
-		if left == nil || middle == nil {
+		left, middle, open := fields["content.autoPaste"], fields["content.middleClickAction"], fields["window.middleClick"]
+		if left == nil || middle == nil || open == nil {
 			t.Fatal("mouse action controls are missing")
+		}
+		for _, field := range []*settingsField{left, middle} {
+			if field.kind != "popup" || !send[bool](field.control, sel("isKindOfClass:"), class("NSPopUpButton")) {
+				t.Errorf("%s is not a native popup", field.path)
+			}
+		}
+		if open.kind != "bool" || !send[bool](open.control, sel("isKindOfClass:"), class("NSSwitch")) {
+			t.Error("global middle-click open is not an independent native switch")
+		}
+		if !slices.Equal(middle.options, []string{"disabled", "pastePlain"}) {
+			t.Errorf("middle-click action options = %v", middle.options)
+		}
+		if len(middle.choices) != 2 || middle.choices[0].Key != i18n.SettingsDisabled ||
+			middle.choices[1].Key != i18n.SettingsMiddleClickPastePlain {
+			t.Errorf("middle-click action labels = %+v", middle.choices)
 		}
 		document := left.control.Send(sel("superview"))
 		subviews := document.Send(sel("subviews"))
@@ -38,7 +55,7 @@ func TestSettingsMouseActionsShareCardAndHaveRowHints(t *testing.T) {
 		}
 		groups := [][]string{
 			{"window.position", "window.clearFiltersOnOpen", "window.scrollToTopOnOpen"},
-			{"content.autoPaste", "window.middleClick"},
+			{"content.autoPaste", "content.middleClickAction", "window.middleClick"},
 			{"content.copyThenHideWindow", "content.updateOnReuse", "content.autoFavorite", "content.showOriginalPreview"},
 			{"sounds.copy.effect", "sounds.paste.effect"},
 		}
@@ -77,7 +94,8 @@ func TestSettingsMouseActionsShareCardAndHaveRowHints(t *testing.T) {
 			hint  i18n.Key
 		}{
 			{left, i18n.SettingsInteractionIntro},
-			{middle, i18n.SettingsMiddleClickHint},
+			{middle, i18n.SettingsMiddleClickActionHint},
+			{open, i18n.SettingsMiddleClickOpenHint},
 		} {
 			var info *settingsInfo
 			for _, button := range view.infoButtons {
@@ -111,6 +129,127 @@ func TestSettingsMouseActionsShareCardAndHaveRowHints(t *testing.T) {
 			info.button.Send(sel("mouseExited:"), objc.ID(0))
 			if send[bool](info.popover, sel("isShown")) {
 				t.Errorf("%s help remained visible after hover", row.field.path)
+			}
+		}
+	})
+}
+
+func TestSettingsMiddleClickControlsShowIndependentValues(t *testing.T) {
+	onMain(func() {
+		view, changes := newTestSettingsView(t)
+		fields := map[string]*settingsField{}
+		for _, field := range view.fields {
+			fields[field.path] = field
+		}
+		middle, open := fields["content.middleClickAction"], fields["window.middleClick"]
+		if middle == nil || open == nil {
+			t.Fatal("middle-click controls are missing")
+		}
+		for _, values := range []presentation.SettingsValues{
+			{MiddleClickAction: "disabled"},
+			{MiddleClick: true, MiddleClickAction: "disabled"},
+			{MiddleClickAction: "pastePlain"},
+			{MiddleClick: true, MiddleClickAction: "pastePlain"},
+		} {
+			view.apply(values)
+			if objcState(open.control) != boolInt(values.MiddleClick) {
+				t.Errorf("global open state changed for open=%v, action=%q", values.MiddleClick, values.MiddleClickAction)
+			}
+			index := send[int64](middle.control, sel("indexOfSelectedItem"))
+			if index < 0 || index >= int64(len(middle.options)) || middle.options[index] != values.MiddleClickAction {
+				t.Errorf("middle action does not show %q for open=%v", values.MiddleClickAction, values.MiddleClick)
+			}
+			if !send[bool](middle.control, sel("isEnabled")) || !send[bool](open.control, sel("isEnabled")) {
+				t.Errorf("middle-click controls disabled each other for open=%v, action=%q", values.MiddleClick, values.MiddleClickAction)
+			}
+		}
+
+		*changes = nil
+		middle.control.Send(sel("selectItemAtIndex:"), int64(0))
+		settingsPopupChanged(0, 0, middle.control)
+		if len(*changes) != 1 || (*changes)[0].Path != "content.middleClickAction" || (*changes)[0].Value != "disabled" {
+			t.Errorf("middle-click action emitted %+v", *changes)
+		}
+		if objcState(open.control) != 1 {
+			t.Error("changing middle-click action modified global open switch")
+		}
+		*changes = nil
+		open.control.Send(sel("setState:"), int64(0))
+		settingsToggleChanged(0, 0, open.control)
+		if len(*changes) != 1 || (*changes)[0].Path != "window.middleClick" || (*changes)[0].Value != false {
+			t.Errorf("global middle-click open emitted %+v", *changes)
+		}
+		if send[int64](middle.control, sel("indexOfSelectedItem")) != 0 {
+			t.Error("changing global open switch modified middle-click action")
+		}
+	})
+}
+
+func TestSettingsMouseActionLabelsFitInBothLanguages(t *testing.T) {
+	onMain(func() {
+		previous := i18n.Current()
+		defer i18n.SetLanguage(string(previous))
+		view := newSettings(settingsEmitterFunc(func(string, any) {}))
+		defer view.Close()
+		fields := map[string]*settingsField{}
+		for _, field := range view.fields {
+			fields[field.path] = field
+		}
+		view.apply(presentation.SettingsValues{AutoPaste: "doubleClickPaste", MiddleClickAction: "pastePlain", WindowPosition: "followCursor"})
+		for _, language := range []string{"en-US", "zh-CN"} {
+			i18n.SetLanguage(language)
+			view.applyLanguage(language)
+			for _, row := range []struct {
+				path        string
+				title, hint i18n.Key
+			}{
+				{"window.position", i18n.SettingsPosition, ""},
+				{"content.autoPaste", i18n.SettingsClickAction, i18n.SettingsInteractionIntro},
+				{"content.middleClickAction", i18n.SettingsMiddleClickAction, i18n.SettingsMiddleClickActionHint},
+				{"window.middleClick", i18n.SettingsMiddleClickOpen, i18n.SettingsMiddleClickOpenHint},
+			} {
+				field := fields[row.path]
+				if field == nil {
+					t.Fatalf("%s control is missing", row.path)
+				}
+				control := send[CGRect](field.control, sel("frame"))
+				text := i18n.T(row.title)
+				labels := field.control.Send(sel("superview")).Send(sel("subviews"))
+				found := false
+				for index := uint(0); index < send[uint](labels, sel("count")); index++ {
+					label := labels.Send(sel("objectAtIndex:"), index)
+					if !send[bool](label, sel("isKindOfClass:"), classNSTextField) || goString(label.Send(sel("stringValue"))) != text {
+						continue
+					}
+					found = true
+					frame := send[CGRect](label, sel("frame"))
+					if width := settingsTextWidth(text, systemFont(13)); width > frame.Size.Width {
+						t.Errorf("%s %s label width %.1f is clipped by %.1f", language, row.path, width, frame.Size.Width)
+					}
+				}
+				if !found {
+					t.Errorf("%s %s label is missing", language, row.path)
+				}
+				for _, button := range view.infoButtons {
+					if info := settingsInfos[button]; info.key == row.hint {
+						frame := send[CGRect](button, sel("frame"))
+						if frame.Origin.X+frame.Size.Width+settingsInfoButtonGap > control.Origin.X {
+							t.Errorf("%s %s help overlaps its control", language, row.path)
+						}
+					}
+				}
+			}
+			middle := fields["content.middleClickAction"]
+			if count := send[uint](middle.control, sel("numberOfItems")); count != 2 {
+				t.Errorf("%s middle-click menu has %d items", language, count)
+			}
+			for index, key := range []i18n.Key{i18n.SettingsDisabled, i18n.SettingsMiddleClickPastePlain} {
+				if text := goString(middle.control.Send(sel("itemTitleAtIndex:"), int64(index))); text != i18n.T(key) {
+					t.Errorf("%s middle-click menu option %d = %q, want %q", language, index, text, i18n.T(key))
+				}
+			}
+			if selected := settingsPopupTitle(middle.control); selected != i18n.T(i18n.SettingsMiddleClickPastePlain) {
+				t.Errorf("%s middle-click selection = %q", language, selected)
 			}
 		}
 	})

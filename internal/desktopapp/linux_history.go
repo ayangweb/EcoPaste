@@ -67,10 +67,10 @@ func (h *linuxHistory) PanelOptions() presentation.HistoryPanelOptions {
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
-			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
-			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
-			MiddleClick: cfg.Window.MiddleClick,
+			SingleClick:           mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick:           mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:                 mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			MiddleClickPastePlain: cfg.Content.MiddleClickAction == settings.MiddleClickPastePlain,
 		},
 		Display:   historyDisplay(cfg),
 		Shortcuts: presentation.PanelShortcutsFromSettings(snapshot.Shortcuts),

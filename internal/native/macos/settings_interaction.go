@@ -24,7 +24,7 @@ func (v *SettingsView) buildInteractionPage() {
 		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
 	top = cardTop + 3*settingsRowHeight + settingsGroupGap
 
-	_, cardTop = v.addSectionCard(document, top, i18n.SettingsMouseActions, 2)
+	_, cardTop = v.addSectionCard(document, top, i18n.SettingsMouseActions, 3)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsClickAction, "content.autoPaste",
 		[]settingsOption{
 			{Key: i18n.SettingsDisabled, Value: "disabled"},
@@ -36,12 +36,20 @@ func (v *SettingsView) buildInteractionPage() {
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
 		settingsRowTop(cardTop, 0)+settingsRowHeight/2, i18n.SettingsClickAction,
 		systemFont(13), i18n.SettingsInteractionIntro)
-	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsMiddleClickEnable, "window.middleClick",
+	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsMiddleClickAction, "content.middleClickAction",
+		[]settingsOption{
+			{Key: i18n.SettingsDisabled, Value: "disabled"},
+			{Key: i18n.SettingsMiddleClickPastePlain, Value: "pastePlain"},
+		}, func(s presentation.SettingsValues) string { return s.MiddleClickAction })
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 1)+settingsRowHeight/2, i18n.SettingsMiddleClickAction,
+		systemFont(13), i18n.SettingsMiddleClickActionHint)
+	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsMiddleClickOpen, "window.middleClick",
 		func(s presentation.SettingsValues) bool { return s.MiddleClick })
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
-		settingsRowTop(cardTop, 1)+settingsRowHeight/2, i18n.SettingsMiddleClickEnable,
-		systemFont(13), i18n.SettingsMiddleClickHint)
-	top = cardTop + 2*settingsRowHeight + settingsGroupGap
+		settingsRowTop(cardTop, 2)+settingsRowHeight/2, i18n.SettingsMiddleClickOpen,
+		systemFont(13), i18n.SettingsMiddleClickOpenHint)
+	top = cardTop + 3*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsInteractionContent, 4)
 	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsCopyThenHide, "content.copyThenHideWindow",

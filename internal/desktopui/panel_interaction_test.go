@@ -31,7 +31,7 @@ func TestPanelDialogsBlockMiddleClickPaste(t *testing.T) {
 			history := &fakeHistory{
 				items: alignmentItems(),
 				panelOptions: presentation.HistoryPanelOptions{Behavior: presentation.PanelBehavior{
-					MiddleClick: true,
+					MiddleClickPastePlain: true,
 				}},
 			}
 			app := startPanel(t, Model{History: history})

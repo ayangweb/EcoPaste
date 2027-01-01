@@ -424,7 +424,7 @@
     "selectedCount": "%d selected",
     "shortcuts": {
       "action": "Keyboard shortcuts (⌘K)",
-      "close": "Close panel or preview",
+      "close": "Close clipboard window or preview",
       "edit": "Edit text",
       "favorite": "Toggle favorite",
       "note": "Edit note",
@@ -474,7 +474,7 @@
       "mode": {
         "allowed": "Unrestricted",
         "blockCapture": "Don’t Capture",
-        "blockWake": "Disable Panel Shortcut",
+        "blockWake": "Disable Clipboard Window Shortcut",
         "copyPlain": "Copy as Plain Text",
         "pastePlain": "Paste as Plain Text",
         "skipSensitive": "Skip Sensitive Content"
@@ -485,12 +485,12 @@
       "ruleGlobalSkip": "Global settings already skip sensitive content. Check this rule to keep doing so if those settings change.",
       "ruleHelp": {
         "blockCapture": "Don’t save anything copied from this app.",
-        "blockWake": "The panel shortcut is disabled while this app is in front.",
+        "blockWake": "The clipboard window shortcut is disabled while this app is in front.",
         "copyPlain": "Rich text copied from this app is saved as plain text.",
-        "pastePlain": "Remove formatting when pasting rich text into this app from the panel.",
+        "pastePlain": "Remove formatting when pasting rich text into this app from the clipboard window.",
         "skipSensitive": "Skip sensitive content from this app even if global settings allow it."
       },
-      "rulePopoverHelp": "Copy rules control how items are saved. Paste rules control how items are pasted into this app from the panel.",
+      "rulePopoverHelp": "Copy rules control saving; paste rules control pasting from the clipboard window into this app.",
       "section": "Source Apps"
     },
     "capture": {
@@ -545,11 +545,11 @@
     "general": {
       "appearanceGroup": "Appearance",
       "autoStart": "Open at Login",
-      "copyThenHide": "Hide Panel After Copying",
+      "copyThenHide": "Hide Clipboard Window After Copying",
       "dataDir": "Data Folder",
       "language": "Language",
       "menuBar": "Menu Bar",
-      "position": "Panel Position",
+      "position": "Window Position",
       "sort": "Sort By",
       "startup": "Startup",
       "theme": "Theme",
@@ -583,13 +583,13 @@
       "disabled": "No Action",
       "doubleClickCopy": "Double-click to Copy",
       "doubleClickPaste": "Double-click to Paste",
-      "intro": "Choose what happens when you left-click an item in the clipboard panel.",
+      "intro": "Choose what happens when you left-click an item in the clipboard window.",
       "mouseActions": "Mouse Actions",
       "showOriginal": "Show Original Content on Hover",
       "singleClickCopy": "Single-click to Copy",
       "singleClickPaste": "Single-click to Paste",
       "updateOnReuse": "Update Record on Reuse",
-      "updateOnReuseHint": "When enabled, copying or pasting a history record from the panel updates its usage time and usage count. With Last Used or Most Used sorting, the list reorders immediately."
+      "updateOnReuseHint": "When enabled, copying or pasting a history record from the clipboard window updates its usage time and usage count. With Last Used or Most Used sorting, the list reorders immediately."
     },
     "language": {
       "auto": "System",
@@ -597,8 +597,11 @@
       "zh": "简体中文"
     },
     "middleClick": {
-      "enable": "Middle-Click Actions",
-      "hint": "When enabled, middle-click outside the panel to open it. Middle-clicking an item inside the panel pastes it as plain text."
+      "action": "Middle-Click Action",
+      "actionHint": "Choose what happens when you middle-click an item in the clipboard window.",
+      "open": "Middle-Click to Open Clipboard Window",
+      "openHint": "Middle-click outside the clipboard window to open it.",
+      "pastePlain": "Paste as Plain Text"
     },
     "permissions": {
       "accessibility": "Accessibility",
@@ -628,7 +631,7 @@
       "forever": "Forever"
     },
     "shortcuts": {
-      "close": "Close Panel",
+      "close": "Close Clipboard Window",
       "copy": "Copy",
       "copyPlain": "Copy as Plain Text",
       "delete": "Delete Item",
@@ -653,7 +656,7 @@
       "paste": "Paste",
       "pasteNth": "Paste by Number",
       "pin": "Pin Item",
-      "pinWindow": "Pin Panel",
+      "pinWindow": "Pin Clipboard Window",
       "preview": "Preview",
       "recording": "Press Shortcut",
       "rule": "Include Command, Option, or Control in the shortcut. F1–F12 can be used alone.",
@@ -676,7 +679,7 @@
       "choose": "Choose an Audio File",
       "copy": "Copy Sound",
       "drop": "Water Drop",
-      "hint": "The copy sound plays when EcoPaste records clipboard content or you copy from the panel. The paste sound plays when you paste from the panel.\n\nImport one WAV, AIFF, M4A, MP3, or FLAC file per action, up to 3 seconds and 2 MB each.",
+      "hint": "The copy sound plays when EcoPaste records clipboard content or you copy from the clipboard window. The paste sound plays when you paste from the clipboard window.\n\nImport one WAV, AIFF, M4A, MP3, or FLAC file per action, up to 3 seconds and 2 MB each.",
       "import": "Import Sound…",
       "paste": "Paste Sound",
       "preview": "Preview",
@@ -708,8 +711,8 @@
     },
     "window": {
       "clearFilters": "Clear Previous Filters",
-      "hint": "The panel keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top.",
-      "openBehavior": "When Opening the Panel",
+      "hint": "The clipboard window keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top.",
+      "openBehavior": "When Opening the Clipboard Window",
       "scrollTop": "Scroll to Top"
     },
     "windowTitle": "Settings"

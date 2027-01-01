@@ -52,13 +52,14 @@ type Capture struct {
 }
 
 type Content struct {
-	AutoPaste           AutoPaste `json:"autoPaste"`
-	CopyThenHideWindow  bool      `json:"copyThenHideWindow"`
-	UpdateOnReuse       bool      `json:"updateOnReuse"`
-	ShowOriginalPreview bool      `json:"showOriginalPreview"`
-	AutoFavorite        bool      `json:"autoFavorite"`
-	ConfirmDelete       bool      `json:"confirmDelete"`
-	Sort                Sort      `json:"sort"`
+	AutoPaste           AutoPaste         `json:"autoPaste"`
+	MiddleClickAction   MiddleClickAction `json:"middleClickAction"`
+	CopyThenHideWindow  bool              `json:"copyThenHideWindow"`
+	UpdateOnReuse       bool              `json:"updateOnReuse"`
+	ShowOriginalPreview bool              `json:"showOriginalPreview"`
+	AutoFavorite        bool              `json:"autoFavorite"`
+	ConfirmDelete       bool              `json:"confirmDelete"`
+	Sort                Sort              `json:"sort"`
 }
 
 type AutoPaste string
@@ -69,6 +70,13 @@ const (
 	AutoPasteDoubleClickPaste AutoPaste = "doubleClickPaste"
 	AutoPasteSingleClickCopy  AutoPaste = "singleClickCopy"
 	AutoPasteDoubleClickCopy  AutoPaste = "doubleClickCopy"
+)
+
+type MiddleClickAction string
+
+const (
+	MiddleClickDisabled   MiddleClickAction = "disabled"
+	MiddleClickPastePlain MiddleClickAction = "pastePlain"
 )
 
 type Sort string
@@ -181,8 +189,7 @@ type Window struct {
 	// search when the panel opens instead of restoring the previous ones.
 	ClearFiltersOnOpen bool `json:"clearFiltersOnOpen"`
 	ScrollToTopOnOpen  bool `json:"scrollToTopOnOpen"`
-	// MiddleClick opens the panel from a middle-button click outside the app
-	// and pastes items as plain text when clicked inside the panel.
+	// MiddleClick opens the panel from a middle-button click outside the app.
 	MiddleClick bool `json:"middleClick"`
 }
 
@@ -204,6 +211,7 @@ func Default() Settings {
 			Capture: Capture{},
 			Content: Content{
 				AutoPaste:           AutoPasteDoubleClickPaste,
+				MiddleClickAction:   MiddleClickDisabled,
 				ShowOriginalPreview: true,
 				ConfirmDelete:       true,
 				Sort:                SortUpdatedAt,

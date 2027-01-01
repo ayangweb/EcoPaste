@@ -2,5 +2,5 @@
 type: feature
 ---
 
-EN: Add an optional middle-click mode: middle-clicking outside the panel opens clipboard history, and middle-clicking an item inside the panel pastes it as plain text.
-ZH: 新增可选的鼠标中键模式：在面板外按鼠标中键可呼出剪贴板历史，在面板内中键点击条目会以纯文本粘贴。
+EN: Add independently configurable middle-click actions to open the clipboard window from outside it or paste an item as plain text inside it.
+ZH: 新增可独立配置的鼠标中键操作：在剪贴板窗口外打开窗口，或在窗口内将条目以纯文本粘贴。

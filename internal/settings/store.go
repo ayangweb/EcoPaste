@@ -284,6 +284,10 @@ func validateContent(s Settings) error {
 		AutoPasteSingleClickCopy, AutoPasteDoubleClickCopy); err != nil {
 		return err
 	}
+	if err := validateOneOf("clipboard.content.middleClickAction", s.Clipboard.Content.MiddleClickAction,
+		MiddleClickDisabled, MiddleClickPastePlain); err != nil {
+		return err
+	}
 	return validateOneOf("clipboard.content.sort", s.Clipboard.Content.Sort,
 		SortCreatedAt, SortUpdatedAt, SortUseCount)
 }
