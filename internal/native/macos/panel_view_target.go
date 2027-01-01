@@ -95,8 +95,7 @@ func panelViewAcceptsFirstMouse(_ objc.ID, _ objc.SEL, _ objc.ID) bool {
 
 func panelViewKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	p := panelsByView[self]
-	if p != nil && p.previewing && send[uint16](event, sel("keyCode")) == 53 {
-		p.cx.Emit("hidePreview", nil)
+	if p != nil && p.handlePanelKeyEvent(event) {
 		return
 	}
 	sendSuper[objc.ID](self, panelViewClass, sel("keyDown:"), event)
@@ -104,11 +103,7 @@ func panelViewKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 
 func panelViewCancelOperation(self objc.ID, _ objc.SEL, _ objc.ID) {
 	p := panelsByView[self]
-	if p != nil && p.previewing {
-		p.cx.Emit("hidePreview", nil)
-		return
-	}
-	if p != nil && p.shortcuts.CloseEnabled {
-		p.cx.Emit("hide", nil)
+	if p != nil {
+		p.cancelPanelFromResponder(self)
 	}
 }

@@ -74,6 +74,22 @@ type NoteSave struct {
 	Text string
 }
 
+// EditContent is the clipboard panel's text editor state. Active asks the
+// native panel to open the editor for ID with Text; Rich reports that the
+// entry carries rich formats, so saving keeps its plain text only.
+type EditContent struct {
+	Active bool
+	ID     string
+	Text   string
+	Rich   bool
+}
+
+// EditSave is the text editor's save event.
+type EditSave struct {
+	ID   string
+	Text string
+}
+
 // PanelBehavior controls interaction handling in the panel. Paste says
 // whether a single or double click pastes instead of copying; native
 // renderers that only handle activation may ignore it.

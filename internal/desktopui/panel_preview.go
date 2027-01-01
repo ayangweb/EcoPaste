@@ -155,8 +155,10 @@ func previewCard(cx *core.Scope, state *panelState, children ...core.Node) core.
 			}
 			return i18n.T(i18n.PanelShortcutPreview)
 		},
-		Focusable: func() bool { return true },
-		Style:     core.Style{Width: core.Pt(previewPopoverWidth)},
+		Focusable:  func() bool { return true },
+		OnFocusIn:  state.rebindShortcuts,
+		OnFocusOut: state.rebindShortcuts,
+		Style:      core.Style{Width: core.Pt(previewPopoverWidth)},
 		StyleFunc: func() core.Style {
 			if anchorOff {
 				return core.Style{Opacity: core.Alpha(0)}

@@ -121,6 +121,7 @@ func (s *historyState) clearSelection() {
 	s.previewDirty = false
 	s.cancelPreviewRequest()
 	s.closeNoteEditor()
+	s.closeEditEditor()
 }
 
 func (s *historyState) openNoteEditorFor(id string) {

@@ -36,6 +36,8 @@ func desktopShortcutTitleKey(action string) i18n.Key {
 		return i18n.SettingsShortcutCopy
 	case shortcut.CopyPlain:
 		return i18n.SettingsShortcutCopyPlain
+	case shortcut.Edit:
+		return i18n.SettingsShortcutEdit
 	case shortcut.Open:
 		return i18n.SettingsShortcutOpen
 	case shortcut.Favorite:

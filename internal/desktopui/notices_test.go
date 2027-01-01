@@ -46,6 +46,9 @@ func TestPanelNoticesUseOneToastAcrossOutcomes(t *testing.T) {
 	history.mu.Lock()
 	history.copyTextErr = errors.New("writer unavailable")
 	history.mu.Unlock()
+	// Dismissing a toast focuses its button; restore the preview as the
+	// current keyboard target before copying its retained selection.
+	app.Focus("id:history-preview")
 	app.Key("mod+c")
 	waitForCopyResult(t, app, history, func() bool { return history.copyTextCall == 2 })
 	toast = app.WaitFor("id:panel-notice", 2*time.Second)

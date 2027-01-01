@@ -17,11 +17,16 @@ func (s *panelState) handlePreviewSelection(selection core.TextSelection) {
 	}
 	s.previewSelection = selection.Text
 	s.previewSelectionID = s.selectedID.Get()
+	s.rebindShortcuts()
 }
 
 func (s *panelState) clearPreviewSelection() {
+	changed := s.previewSelection != "" || s.previewSelectionID != ""
 	s.previewSelection = ""
 	s.previewSelectionID = ""
+	if changed {
+		s.rebindShortcuts()
+	}
 }
 
 // closePreview dismisses the preview overlay, drops its selection, and hands
@@ -33,7 +38,7 @@ func (s *panelState) closePreview() {
 	s.clearPreviewSelection()
 	s.previewAnchorOff.Set(false)
 	s.previewOpen.Set(false)
-	if !wasOpen || s.scope == nil || !s.engaged() || s.searchRef == nil {
+	if !wasOpen || s.scope == nil || !s.panelKeysActive() || s.searchRef == nil {
 		return
 	}
 	// The search field is always mounted in the panel, so restoring its
@@ -42,15 +47,8 @@ func (s *panelState) closePreview() {
 	s.searchRef.Focus()
 }
 
-// copyPreviewSelection copies only the text selected in the visible preview
-// and keeps the preview open, mirroring macOS Command-C on a preview
-// selection. It returns false when there is no live selection to copy.
-func (s *panelState) copyPreviewSelection() bool {
-	if !s.previewOpen.Get() || s.previewSelection == "" || s.previewSelectionID != s.selectedID.Get() {
-		return false
-	}
-	s.copyText(s.previewSelection)
-	return true
+func (s *panelState) livePreviewSelection() bool {
+	return s.previewOpen.Get() && !s.previewAnchorOff.Get() && s.previewSelection != "" && s.previewSelectionID == s.selectedID.Get()
 }
 
 // previewSelectableText wraps preview body text in a selectable area so the

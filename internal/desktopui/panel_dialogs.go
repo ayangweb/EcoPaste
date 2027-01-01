@@ -135,8 +135,56 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 			}),
 		},
 	}
+	editEditor := ui.Dialog{
+		Open: func() bool { return state.editOpen.Get() },
+		OnOpenChange: func(open bool, reason base.Reason) {
+			if open {
+				state.editOpen.Set(true)
+				return
+			}
+			// A backdrop press must not throw away edited text; Cancel still
+			// closes the dialog and discards the draft.
+			if reason == base.ReasonBackdropPress && state.editDirty() {
+				return
+			}
+			state.closeEditEditor()
+		},
+		OnClose:   state.restoreSearchFocus,
+		TitleFunc: func() string { return i18n.T(i18n.EditTitle) },
+		DescriptionFunc: func() string {
+			if state.editRich.Get() {
+				return i18n.T(i18n.EditRichHint)
+			}
+			return ""
+		},
+		TestID: "edit-editor",
+		Children: []core.Node{
+			ui.Input{
+				Value:     func() string { return state.editText.Get() },
+				OnChange:  func(value string) { state.editText.Set(value) },
+				Multiline: true,
+				AutoFocus: true,
+				TestID:    "edit-editor-input",
+				Style:     core.Style{Height: core.Pt(240), MinHeight: core.Pt(240)},
+			},
+		},
+		Footer: []core.Node{
+			pillButton(cx, pillButtonSpec{
+				text:    func() string { return i18n.T(i18n.CommonCancel) },
+				testID:  "edit-cancel",
+				variant: pillBordered,
+				onPress: state.closeEditEditor,
+			}),
+			pillButton(cx, pillButtonSpec{
+				text:    func() string { return i18n.T(i18n.CommonSave) },
+				testID:  "edit-save",
+				variant: pillAccent,
+				onPress: state.saveEdit,
+			}),
+		},
+	}
 	return core.View{
 		Style:    core.Style{Position: core.Absolute, Width: core.Pt(0), Height: core.Pt(0)},
-		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup, noteEditor},
+		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup, noteEditor, editEditor},
 	}
 }

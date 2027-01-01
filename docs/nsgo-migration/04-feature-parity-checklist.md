@@ -491,3 +491,21 @@ Issue 希望剪贴板同时包含多种格式时，不再只按固定优先级�
 - 自动检查：`gofmt`、`go vet ./...`、`go test ./...`、`task verify`、`task check`、`task build-dev` 通过；多选相关包与用例 `go test -race` 通过。全量 `task race` 在无关设置页测试 `TestSettingsSourceAppsRulesPopoverCombinesRules` 触发数据竞争（单独重跑复现，见 `settings_apps.go` 与 `settings_apps_test.go`），本次未修改该路径。
 - 平台验证：macOS 原生深浅色视觉通过截图检查；Windows/Linux 仅通过共享界面无头测试，未做真机截图交互验证。
 - 截图（macOS，初版多选布局）：[浅色](../assets/nsgo-migration/history-multiselect-light.png)、[深色](../assets/nsgo-migration/history-multiselect-dark.png)。后续调整已将多选入口移至搜索框右侧、移除底部批量操作按钮（统一改由右键菜单与快捷键完成）、让头部清除历史在多选态作为删除所选按钮并增加反序复制/粘贴，截图待 macOS 真机验收时同步更新。
+
+## 20. 剪贴板内容编辑（2027-01-01）
+
+社区 Issue 持续要求直接编辑已保存的剪贴板文本（#324、#1125、#1133、#1145、#1214、#1239、#1374、#1392、#1425、#1429；#1086 的选区诉求由预览选区复制覆盖）。实现提供右键“编辑文本…”与默认 ⌘E / Ctrl+E 的快捷键，macOS 使用面板旁侧 popover，Windows/Linux 使用共享模态编辑对话框，支持显式保存/取消、未改动直接关闭、保存失败保留草稿、点击外部防止丢失脏数据；富文本条目以纯文本编辑并提示保存后仅保留纯文本。
+
+数据层只更新文本内容及其派生字段（哈希、搜索文本、摘要、大小、子类型、敏感标记），不刷新 `updated_at`，不改收藏、置顶、分组、备注与创建时间；空串拒绝、纯空白允许、大小沿用采集上限、重复内容保留行身份、编辑不回写系统剪贴板。完整需求、竞品调研、设计与验证见 [剪贴板内容编辑](./28-clipboard-text-editing.md)。
+
+验证：新增 `internal/clipboard/edit_test.go`、`internal/database/items_test.go`（`UpdateText`）、`internal/app/history_edit_test.go`、`internal/ui/history_edit_test.go`、`internal/desktopui/panel_edit_test.go`、`internal/native/macos/panel_edit_popover_test.go` 及 Linux/Windows 装配测试；`gofmt`、`go vet ./...`、`go test ./...`、Linux/Windows `go vet ./internal/desktopapp` 通过。macOS 真机人工交互及 Windows/Linux 真机界面尚未验收。
+
+## 21. 快捷键与组件交互归属（2027-01-01）
+
+状态：统一机制已实现，自动回归覆盖共享策略、NSGo 组件与 macOS 原生事件；目标平台人工交互验收仍待补齐。
+
+复制、粘贴、删除、导航等窗口快捷键先验证当前窗口、焦点、IME、选区与交互范围，再执行条目动作。Popover、Dialog、输入、选择器和菜单保有自己的编辑与操作键；搜索只保留明确的列表桥接键。普通工具栏按钮保留 Enter/Space，列表焦点、非编辑组合键及原有批选体验继续可用。预览选区复制并入同一决策，普通/纯文本复制、自定义绑定、禁用整条 Copy、复制失败、焦点切换均使用当前选区契约。
+
+macOS 通过公共 Popover/菜单生命周期与原生 responder 事实保护所有窗口分发入口；Windows/Linux 复用 NSGo 模态隔离，非模态弹层使用可嵌套的统一交互范围，可变快捷键由可销毁的绑定代持有。面板隐藏、失活、组件卸载及搜索/列表原生 Enter 回调也验证所有权，避免旁路和陈旧绑定。没有新增依赖或改变快捷键存储格式。
+
+验证范围、成熟项目依据、实现文件与真实命令结果见 [快捷键与组件交互的统一路由](./29-shortcut-interaction-routing.md)。macOS 原生测试使用真实 AppKit 控件与事件、私有 pasteboard；共享界面使用 headless 组件交互，Windows/Linux amd64/arm64 通过交叉静态检查。这些检查不等同于目标系统人工验收，真实应用 Edit 菜单鼠标操作与通知时序仍需手工验证。

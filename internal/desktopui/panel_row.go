@@ -190,7 +190,7 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 		Trigger: row,
 		TestID:  "history-row-" + item.ID,
 		Style:   core.Style{Width: core.Pct(100)},
-		OnOpenChange: func(open bool, _ base.Reason) {
+		OnOpenChange: state.popupKeys(cx, "", func(open bool, _ base.Reason) {
 			if !open {
 				return
 			}
@@ -205,7 +205,7 @@ func historyRowNode(cx *core.Scope, state *panelState, item presentation.History
 			if state.multi.Position(item.ID) == 0 {
 				state.selectRow(item.ID)
 			}
-		},
+		}),
 		Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node { return core.Group(historyRowMenu(cx, state, item)) })},
 	}
 }

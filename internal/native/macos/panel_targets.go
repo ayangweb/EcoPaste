@@ -13,6 +13,7 @@ func registerPanelTargets() {
 		registerPanelObserverClass,
 		registerGroupPopoverClasses,
 		registerNotePopoverClasses,
+		registerEditPopoverClasses,
 	}
 	for _, register := range registrations {
 		if err := register(); err != nil {

@@ -368,6 +368,33 @@ func (d *DB) SetNote(ctx context.Context, id string, note *string) error {
 	return nil
 }
 
+// TextUpdate holds the fields an edit of a text row replaces.
+type TextUpdate struct {
+	Content     string
+	ContentHash string
+	SearchText  string
+	Summary     *string
+	Size        int64
+	SubKind     *SubKind
+	IsSensitive bool
+}
+
+// UpdateText replaces a text item's content and derived fields without
+// touching updated_at: editing is not a reuse, so the row keeps its order,
+// favorite, pin, group, note and creation time. The FTS update trigger
+// reindexes the row when search_text changes.
+func (d *DB) UpdateText(ctx context.Context, id string, update TextUpdate) error {
+	_, err := d.conn().ExecContext(ctx,
+		`UPDATE clipboard_items SET content = ?, content_hash = ?, search_text = ?, summary = ?,
+		 size = ?, sub_kind = ?, is_sensitive = ? WHERE id = ? AND kind = ?`,
+		update.Content, update.ContentHash, update.SearchText, update.Summary, update.Size,
+		update.SubKind, update.IsSensitive, id, string(KindText))
+	if err != nil {
+		return fmt.Errorf("update item text: %w", err)
+	}
+	return nil
+}
+
 // MarkFavorite sets the favorite flag without touching updated_at.
 func (d *DB) MarkFavorite(ctx context.Context, id string) error {
 	if _, err := d.conn().ExecContext(ctx,

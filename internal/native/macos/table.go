@@ -5,7 +5,6 @@ package macos
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
-	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -41,9 +40,11 @@ func edgeInsets(top, left, bottom, right float64) edgeInset {
 }
 
 const (
+	keyS             uint16 = 1
 	keyF             uint16 = 3
 	keyC             uint16 = 8
 	keyV             uint16 = 9
+	keyE             uint16 = 14
 	key1             uint16 = 18
 	key2             uint16 = 19
 	key3             uint16 = 20
@@ -295,51 +296,6 @@ func (p *Panel) handlePasteNth(key uint16) {
 	}
 }
 
-// handleWindowKey claims panel shortcuts before the Window menu or the
-// focused text field can take them. While the search field is editing a
-// query, keys that belong to text editing are left to the field editor.
-func (p *Panel) handleWindowKey(key uint16, flags uint64, repeat bool) bool {
-	if p.previewing {
-		return false
-	}
-	window := p.view.Send(sel("window"))
-	if window == 0 || !send[bool](window, sel("isKeyWindow")) {
-		return false
-	}
-	event := shortcutEventName(key, flags)
-	if event == "" {
-		return false
-	}
-	if panelShortcutMatchesAction(p.shortcuts, shortcut.ShortcutHelp, key, flags) {
-		if !repeat {
-			p.toggleShortcutHelp()
-		}
-		return true
-	}
-	if panelShortcutMatchesAction(p.shortcuts, shortcut.PasteNth, key, flags) {
-		p.handlePasteNth(key)
-		return true
-	}
-	if p.searchFieldFocused() {
-		// Standard text editing keys and Command-C belong to the field editor.
-		if searchKeepsKey(key, flags, p.searchHasMarkedText()) {
-			return false
-		}
-		if userModifiers(flags)&commandModifier != 0 && key == keyC {
-			return false
-		}
-	}
-	row := presentation.HistoryRow{}
-	if index := p.activeIndex(); index >= 0 {
-		row = p.rows[index]
-	}
-	action, handled := historyKeyActionWith(p.shortcuts, key, flags, row)
-	if !handled {
-		return false
-	}
-	return p.runPanelAction(action, row, repeat)
-}
-
 func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repeat bool) bool {
 	if p.batchAction(action, repeat) {
 		return true
@@ -358,13 +314,28 @@ func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repea
 		p.cx.Emit("toggleWindowPinned", nil)
 		return true
 	case "newGroup":
+		if repeat {
+			return true
+		}
 		p.showNewGroupPopover(p.newGroupAnchor())
 		return true
 	case "editNote":
+		if repeat {
+			return true
+		}
 		if row.ID == "" {
 			return false
 		}
 		p.showNotePopover(row.ID)
+		return true
+	case "editText":
+		if repeat {
+			return true
+		}
+		if row.ID == "" {
+			return false
+		}
+		p.cx.Emit("edit", row.ID)
 		return true
 	case "hide":
 		p.cx.Emit("hide", nil)
@@ -388,6 +359,9 @@ func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repea
 		}
 		return true
 	case "toggleFavorite", "togglePinned", "open", "reveal", "activate", "copy", "copyPlain":
+		if repeat {
+			return true
+		}
 		target := p.selection
 		if target == "" {
 			target = row.ID
