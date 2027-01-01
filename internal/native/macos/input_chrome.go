@@ -45,6 +45,22 @@ var (
 	inputFocusProbe = inputFieldFocused
 )
 
+// nativeFocusRingNone is NSFocusRingTypeNone. Inputs draw their focus border
+// through inputChrome/drawSettingsInputChrome, so AppKit's native focus ring
+// would add a second, conflicting outline around the inner editor. Suppressing
+// it does not change editing, caret placement, or keyboard focus.
+const nativeFocusRingNone = 1
+
+// suppressNativeFocusRing opts an input control out of AppKit's native focus
+// ring. Every editable input must call this (directly or through newInputChrome)
+// so focus is shown only by the shared input chrome.
+func suppressNativeFocusRing(view objc.ID) {
+	if view == 0 {
+		return
+	}
+	view.Send(sel("setFocusRingType:"), int64(nativeFocusRingNone))
+}
+
 // newInputChrome binds a field to the outer view that draws its chrome. The
 // view redraws whenever the hover or focus transition moves.
 func newInputChrome(view, field objc.ID) *inputChrome {
@@ -53,8 +69,10 @@ func newInputChrome(view, field objc.ID) *inputChrome {
 	c.focus.view, c.hover.view = view, view
 	c.focus.redraw = func() { view.Send(sel("setNeedsDisplay:"), true) }
 	c.hover.redraw = c.focus.redraw
+	suppressNativeFocusRing(view)
 	chromeByView[view] = c
 	if field != 0 {
+		suppressNativeFocusRing(field)
 		chromeByField[field] = c
 	}
 	return c
