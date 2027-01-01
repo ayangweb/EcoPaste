@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestRelativeTimeBuckets(t *testing.T) {
@@ -25,6 +26,34 @@ func TestRelativeTimeBuckets(t *testing.T) {
 		if got := RelativeTime(now, tc.then); got != tc.want {
 			t.Errorf("RelativeTime(%v) = %q, want %q", tc.then, got, tc.want)
 		}
+	}
+}
+
+func TestHistoryRowUsesAbsoluteTimeFormat(t *testing.T) {
+	created := time.Date(2026, 3, 4, 5, 6, 7, 0, time.Local)
+	_, offset := created.Zone()
+	label := TypeName("text", "")
+	for _, tc := range []struct {
+		name    string
+		created time.Time
+		want    string
+	}{
+		{"local time", created, label + " · 2026-03-04 05:06:07"},
+		{"different time zone", created.In(time.FixedZone("other", offset+3600)), label + " · 2026-03-04 05:06:07"},
+		{"zero timestamp", time.Time{}, label},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := HistoryRowAt(HistoryItem{
+				ID:         "1",
+				Kind:       "text",
+				Title:      "hello",
+				CreatedAt:  tc.created,
+				TimeFormat: settings.TimeFormatAbsolute,
+			}, created.Add(time.Minute))
+			if row.Detail != tc.want {
+				t.Errorf("detail = %q, want %q", row.Detail, tc.want)
+			}
+		})
 	}
 }
 

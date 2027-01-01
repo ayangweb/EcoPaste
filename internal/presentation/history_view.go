@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 // HideAfterAction keeps a pinned panel visible even when an action asks
@@ -49,12 +50,15 @@ func HistoryRowAt(item HistoryItem, now time.Time) HistoryRow {
 	// timestamp; everything else stays out of the row.
 	detail := TypeName(item.Kind, item.SubKind)
 	if !item.CreatedAt.IsZero() {
-		relative := RelativeTime(now, item.CreatedAt)
+		timestamp := RelativeTime(now, item.CreatedAt)
+		if item.TimeFormat == settings.TimeFormatAbsolute {
+			timestamp = item.CreatedAt.Local().Format(time.DateTime)
+		}
 		var builder strings.Builder
-		builder.Grow(len(detail) + len(relative) + 3)
+		builder.Grow(len(detail) + len(timestamp) + 3)
 		builder.WriteString(detail)
 		builder.WriteString(" · ")
-		builder.WriteString(relative)
+		builder.WriteString(timestamp)
 		detail = builder.String()
 	}
 	return HistoryRow{

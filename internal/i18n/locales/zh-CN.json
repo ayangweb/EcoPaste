@@ -538,9 +538,12 @@
       "comfortable": "宽松",
       "compact": "紧凑",
       "density": "列表显示",
-      "hint": "控制文字行数、图片高度和显示的文件名数量。",
+      "hint": "控制文字行数、图片高度、显示的文件名数量与时间格式。",
       "level": "密度",
-      "standard": "标准"
+      "standard": "标准",
+      "timeAbsolute": "具体时间",
+      "timeFormat": "时间显示",
+      "timeRelative": "相对时间"
     },
     "general": {
       "appearanceGroup": "外观",

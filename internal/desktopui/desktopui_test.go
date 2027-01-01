@@ -877,6 +877,7 @@ func TestSettingsSelectsRenderStoredValues(t *testing.T) {
 		Theme:          string(defaults.Appearance.Theme),
 		Language:       string(defaults.Appearance.Language),
 		Density:        string(defaults.Clipboard.Display.Density),
+		TimeFormat:     string(defaults.Clipboard.Display.TimeFormat),
 		WindowPosition: string(defaults.Clipboard.Window.Position),
 		Sort:           string(defaults.Clipboard.Content.Sort),
 		AutoPaste:      string(defaults.Clipboard.Content.AutoPaste),
@@ -886,7 +887,7 @@ func TestSettingsSelectsRenderStoredValues(t *testing.T) {
 		return SettingsWindow(Model{Settings: settingsModel, Version: "2.0.0"})(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
 	app.Press("id:settings-tab-appearance")
-	for _, key := range []i18n.Key{i18n.SettingsThemeAuto, i18n.SettingsLanguageAuto, i18n.SettingsDensityStandard} {
+	for _, key := range []i18n.Key{i18n.SettingsThemeAuto, i18n.SettingsLanguageAuto, i18n.SettingsDensityStandard, i18n.SettingsTimeRelative} {
 		label := i18n.T(key)
 		app.WaitFor("text:"+label+" >> nth=0", 2*time.Second)
 		if !app.Exists("text:" + label) {
@@ -949,6 +950,43 @@ func TestSettingsSelectAppliesAndShowsNewValue(t *testing.T) {
 	}
 	if got := settingsModel.values.Theme; got != "light" {
 		t.Fatalf("stored theme = %q, want light", got)
+	}
+}
+
+func TestSettingsTimeFormatSelectApplies(t *testing.T) {
+	settingsModel := &fakeSettings{values: presentation.SettingsValues{
+		Theme: "auto", Language: "auto", TimeFormat: "relative",
+	}}
+	applied := make(chan string, 1)
+	settingsModel.applyFn = func(path string, value any) {
+		text, ok := value.(string)
+		if !ok || path != "display.timeFormat" {
+			return
+		}
+		settingsModel.values.TimeFormat = text
+		applied <- text
+	}
+	var app *nsgotest.App
+	model := Model{Settings: settingsModel, Version: "2.0.0"}
+	model.Post = func(fn func()) { app.Post(fn) }
+	app = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return SettingsWindow(model)(cx)
+	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
+	app.Press("id:settings-tab-appearance")
+	app.Press("id:settings-display-timeFormat")
+	app.WaitFor("id:settings-display-timeFormat-1", 2*time.Second)
+	app.Press("id:settings-display-timeFormat-1")
+	label := i18n.T(i18n.SettingsTimeAbsolute)
+	field := "id:settings-display-timeFormat >> text:" + label
+	app.WaitFor(field, 2*time.Second)
+	if !app.Exists(field) {
+		t.Fatalf("time format select did not show the applied value %q; texts: %v", label, app.Texts())
+	}
+	if got := waitEvent(t, app, applied); got != "absolute" {
+		t.Fatalf("applied time format = %q, want absolute", got)
+	}
+	if got := settingsModel.values.TimeFormat; got != "absolute" {
+		t.Fatalf("stored time format = %q, want absolute", got)
 	}
 }
 

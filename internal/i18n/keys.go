@@ -308,6 +308,9 @@ const (
 	SettingsDensityCompact     = Key("settings.display.compact")
 	SettingsDensityStandard    = Key("settings.display.standard")
 	SettingsDensityComfortable = Key("settings.display.comfortable")
+	SettingsTimeFormat         = Key("settings.display.timeFormat")
+	SettingsTimeRelative       = Key("settings.display.timeRelative")
+	SettingsTimeAbsolute       = Key("settings.display.timeAbsolute")
 
 	SettingsClearFilters = Key("settings.window.clearFilters")
 	SettingsWindowOpen   = Key("settings.window.openBehavior")

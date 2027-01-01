@@ -70,6 +70,10 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if s, ok := value.(string); ok {
 			v.Density = s
 		}
+	case "display.timeFormat":
+		if s, ok := value.(string); ok {
+			v.TimeFormat = s
+		}
 	case "window.position":
 		if s, ok := value.(string); ok {
 			v.WindowPosition = s

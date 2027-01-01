@@ -538,9 +538,12 @@
       "comfortable": "Comfortable",
       "compact": "Compact",
       "density": "List Layout",
-      "hint": "Controls text lines, image height, and the number of file names shown.",
+      "hint": "Controls text lines, image height, the number of file names, and the time format.",
       "level": "Density",
-      "standard": "Standard"
+      "standard": "Standard",
+      "timeAbsolute": "Absolute Time",
+      "timeFormat": "Time Display",
+      "timeRelative": "Relative Time"
     },
     "general": {
       "appearanceGroup": "Appearance",

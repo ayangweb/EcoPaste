@@ -118,7 +118,8 @@ const (
 
 // Display controls how much of each history item the panel shows.
 type Display struct {
-	Density Density `json:"density"`
+	Density    Density    `json:"density"`
+	TimeFormat TimeFormat `json:"timeFormat"`
 }
 
 type Density string
@@ -127,6 +128,14 @@ const (
 	DensityCompact     Density = "compact"
 	DensityStandard    Density = "standard"
 	DensityComfortable Density = "comfortable"
+)
+
+// TimeFormat selects how history rows render their timestamp.
+type TimeFormat string
+
+const (
+	TimeFormatRelative TimeFormat = "relative"
+	TimeFormatAbsolute TimeFormat = "absolute"
 )
 
 // Metrics maps a density preset to the list layout it publishes.
@@ -219,7 +228,7 @@ func Default() Settings {
 				Sort:                SortUpdatedAt,
 			},
 			Sounds:    Sounds{Copy: Sound{Effect: SoundTap}, Paste: Sound{Effect: SoundDrop}},
-			Display:   Display{Density: DensityStandard},
+			Display:   Display{Density: DensityStandard, TimeFormat: TimeFormatRelative},
 			Sensitive: Sensitive{Handling: SecretHandlingMask},
 			History:   History{Retention: Retention{Unit: RetentionForever}},
 			Window:    Window{Position: PositionFollowCursor},

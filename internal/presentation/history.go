@@ -141,6 +141,7 @@ type HistoryItem struct {
 	ImageHeight         int
 	Files               []HistoryFile
 	CreatedAt           time.Time
+	TimeFormat          settings.TimeFormat
 	Favorite            bool
 	Pinned              bool
 	CanDelete           bool

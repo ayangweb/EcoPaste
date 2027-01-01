@@ -27,6 +27,9 @@ func TestOpenCreatesDefaults(t *testing.T) {
 	if got.Clipboard.Display.Density != DensityStandard {
 		t.Errorf("density = %q", got.Clipboard.Display.Density)
 	}
+	if got.Clipboard.Display.TimeFormat != TimeFormatRelative {
+		t.Errorf("time format = %q", got.Clipboard.Display.TimeFormat)
+	}
 	if !got.Clipboard.Content.ConfirmDelete {
 		t.Error("delete confirmation default is off")
 	}
@@ -109,6 +112,9 @@ func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 	if got.Clipboard.Display.Density != DensityStandard {
 		t.Errorf("density default lost: %q", got.Clipboard.Display.Density)
 	}
+	if got.Clipboard.Display.TimeFormat != TimeFormatRelative {
+		t.Errorf("time format default lost: %q", got.Clipboard.Display.TimeFormat)
+	}
 	if got.Clipboard.Window.Position != PositionFollowCursor ||
 		got.Clipboard.Window.ClearFiltersOnOpen || got.Clipboard.Window.ScrollToTopOnOpen ||
 		got.Clipboard.Window.MiddleClick || got.Clipboard.Content.MiddleClickAction != MiddleClickDisabled {
@@ -158,6 +164,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 		`"runAsAdmin"`,
 		`"confirmDelete"`,
 		`"density"`,
+		`"timeFormat"`,
 		`"clearFiltersOnOpen"`,
 		`"handling"`,
 		`"maxStorageMb"`,
@@ -184,7 +191,7 @@ func TestUpdateDeepMergesObjects(t *testing.T) {
 	next, err := store.Update(map[string]any{
 		"general": map[string]any{"autoStart": true, "runAsAdmin": true},
 		"clipboard": map[string]any{
-			"display": map[string]any{"density": "compact"},
+			"display": map[string]any{"density": "compact", "timeFormat": "absolute"},
 			"sensitive": map[string]any{
 				"handling": "show",
 			},
@@ -194,8 +201,21 @@ func TestUpdateDeepMergesObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !next.General.AutoStart || !next.General.RunAsAdmin || next.Clipboard.Display.Density != DensityCompact ||
+		next.Clipboard.Display.TimeFormat != TimeFormatAbsolute ||
 		next.Clipboard.Sensitive.Handling != SecretHandlingShow {
 		t.Errorf("updated settings = %+v", next)
+	}
+	if _, err := store.Update(map[string]any{
+		"clipboard": map[string]any{"display": map[string]any{"density": "comfortable"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(store.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := reopened.Snapshot().Clipboard.Display, (Display{Density: DensityComfortable, TimeFormat: TimeFormatAbsolute}); got != want {
+		t.Errorf("reopened display after density patch = %+v, want %+v", got, want)
 	}
 }
 
@@ -213,6 +233,7 @@ func TestUpdateRejectsInvalidValuesWithoutChangingSettings(t *testing.T) {
 	patches := []map[string]any{
 		{"appearance": map[string]any{"theme": "sepia"}},
 		{"clipboard": map[string]any{"display": map[string]any{"density": "wide"}}},
+		{"clipboard": map[string]any{"display": map[string]any{"timeFormat": "clock"}}},
 		{"clipboard": map[string]any{"sensitive": map[string]any{"handling": "hide"}}},
 		{"clipboard": map[string]any{"window": map[string]any{"position": "locked"}}},
 		{"clipboard": map[string]any{"content": map[string]any{"autoPaste": "tripleClick"}}},

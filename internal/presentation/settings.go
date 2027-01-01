@@ -33,6 +33,7 @@ type SettingsValues struct {
 	MiddleClick          bool
 	MiddleClickAction    string
 	Density              string
+	TimeFormat           string
 	SecretHandling       string
 	Retention            string
 	MaxCount             uint32

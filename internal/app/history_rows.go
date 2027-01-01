@@ -14,6 +14,7 @@ import (
 
 func (m *historyModel) historyItem(ctx context.Context, item database.Item, cfg settings.Clipboard) presentation.HistoryItem {
 	row := m.historyItemBase(item)
+	row.TimeFormat = cfg.Display.TimeFormat
 	switch item.Kind {
 	case database.KindText:
 		fillTextRow(&row, item, cfg)

@@ -110,7 +110,10 @@ func TestHistoryItemHonorsDensityFileCount(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.Update(map[string]any{
-		"clipboard": map[string]any{"display": map[string]any{"density": string(settings.DensityCompact)}},
+		"clipboard": map[string]any{"display": map[string]any{
+			"density":    string(settings.DensityCompact),
+			"timeFormat": string(settings.TimeFormatAbsolute),
+		}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -128,5 +131,8 @@ func TestHistoryItemHonorsDensityFileCount(t *testing.T) {
 	row := model.historyItem(context.Background(), item, model.clipboardConfig())
 	if row.Title != "a.txt、b.txt 等 4 项" {
 		t.Errorf("title = %q", row.Title)
+	}
+	if row.TimeFormat != settings.TimeFormatAbsolute {
+		t.Errorf("time format = %q, want %q", row.TimeFormat, settings.TimeFormatAbsolute)
 	}
 }
