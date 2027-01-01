@@ -14,6 +14,7 @@ import (
 // every visible row again on the main thread.
 type rowHeightKey struct {
 	width       float64
+	kind        string
 	title       string
 	preview     string
 	note        string
@@ -34,6 +35,7 @@ func historyRowHeightKey(row presentation.HistoryRow, display presentation.Panel
 	}
 	return rowHeightKey{
 		width:       width,
+		kind:        row.Kind,
 		title:       row.Title,
 		preview:     row.Preview,
 		note:        row.Note,
@@ -63,7 +65,7 @@ func (p *Panel) measureRowHeights(rows []presentation.HistoryRow) []float64 {
 		if !ok {
 			measurement.height, measurement = historyRowMeasurement(row, p.display, width)
 		}
-		heights[index] = measurement.height
+		heights[index] = measurement.heightAt(p.rowRevealProgress(row.ID))
 		measurements[index] = measurement
 		cache[key] = measurement
 	}

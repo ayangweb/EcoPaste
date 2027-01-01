@@ -50,6 +50,13 @@ var (
 // NSTableCellView has no writable tag and layoutHistoryRow only receives
 // the cell, so the state travels beside the view.
 type rowLayout struct {
+	rowID       string
+	hoverNote   string
+	hoverLines  int
+	hoverHeight float64
+	hoverWidth  float64
+	reveal      float64
+	titleWeight float64
 	hasPreview  bool
 	titleText   string
 	previewText string
@@ -148,29 +155,40 @@ func newHistoryRow() objc.ID {
 	cell.Send(sel("addSubview:"), icon)
 	icon.Send(sel("release"))
 
+	content := objc.ID(class("NSView")).Send(sel("new"))
+	content.Send(sel("setWantsLayer:"), true)
+	content.Send(sel("layer")).Send(sel("setMasksToBounds:"), true)
+	cell.Send(sel("addSubview:"), content)
+	content.Send(sel("release"))
+
 	swatch := newRowColorSwatch()
 	swatch.Send(sel("setHidden:"), true)
 	setRowColorSwatchView(cell, swatch)
-	cell.Send(sel("addSubview:"), swatch)
+	content.Send(sel("addSubview:"), swatch)
 	swatch.Send(sel("release"))
 
 	image := newRowImageView(rowImageTag)
 	image.Send(sel("setHidden:"), true)
-	cell.Send(sel("addSubview:"), image)
+	content.Send(sel("addSubview:"), image)
 	image.Send(sel("release"))
 
 	title := newRowLabel(rowTitleTag, historyRowFontWeight(historyRowTitleSize, 0.2),
 		objc.ID(classNSColor).Send(sel("labelColor")), true)
-	cell.Send(sel("addSubview:"), title)
+	content.Send(sel("addSubview:"), title)
 
 	preview := newRowLabel(rowPreviewTag, historyRowFont(historyRowPreviewSize),
 		objc.ID(classNSColor).Send(sel("labelColor")), true)
-	cell.Send(sel("addSubview:"), preview)
+	content.Send(sel("addSubview:"), preview)
 
 	note := newRowLabel(rowNoteTag, historyRowFont(historyRowPreviewSize),
 		objc.ID(classNSColor).Send(sel("secondaryLabelColor")), false)
 	note.Send(sel("setHidden:"), true)
-	cell.Send(sel("addSubview:"), note)
+	content.Send(sel("addSubview:"), note)
+
+	hoverNote := newRowLabel(rowHoverNoteTag, historyRowFont(historyRowTitleSize),
+		objc.ID(classNSColor).Send(sel("labelColor")), true)
+	hoverNote.Send(sel("setHidden:"), true)
+	content.Send(sel("addSubview:"), hoverNote)
 
 	detail := newRowLabel(rowDetailTag, historyRowFont(historyRowDetailSize),
 		objc.ID(classNSColor).Send(sel("tertiaryLabelColor")), false)
@@ -179,13 +197,13 @@ func newHistoryRow() objc.ID {
 	for index := 0; index < maxRowFiles; index++ {
 		fileIcon := newRowImageView(fileRowIconTag(index))
 		fileIcon.Send(sel("setHidden:"), true)
-		cell.Send(sel("addSubview:"), fileIcon)
+		content.Send(sel("addSubview:"), fileIcon)
 		fileIcon.Send(sel("release"))
 
 		fileLabel := newRowLabel(fileRowLabelTag(index), historyRowFont(historyRowPreviewSize),
 			objc.ID(classNSColor).Send(sel("labelColor")), false)
 		fileLabel.Send(sel("setHidden:"), true)
-		cell.Send(sel("addSubview:"), fileLabel)
+		content.Send(sel("addSubview:"), fileLabel)
 	}
 
 	return cell.Send(sel("autorelease"))
@@ -232,10 +250,20 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 	preview := viewWithTag(cell, rowPreviewTag)
 	imageView := viewWithTag(cell, rowImageTag)
 
-	titleText, previewText, detailText := historyRowText(row, display, revealOriginal)
-	noteMode := presentation.HistoryNoteReplacesContent(row.Note, display.NoteDisplay, revealOriginal)
+	hoverNote := display.NoteDisplay == settings.NoteDisplayHover && strings.TrimSpace(row.Note) != ""
+	titleText, previewText, detailText := historyRowText(row, display, revealOriginal || hoverNote)
+	noteMode := presentation.HistoryNoteReplacesContent(row.Note, display.NoteDisplay, revealOriginal || hoverNote)
 
-	layout := &rowLayout{maxImageH: float64(display.ImageMaxHeight)}
+	layout := &rowLayout{rowID: row.ID, maxImageH: float64(display.ImageMaxHeight), reveal: 1, titleWeight: historyRowTitleWeight(row.Kind)}
+	if hoverNote {
+		layout.hoverNote = i18n.T(i18n.NoteDetailPrefix) + strings.TrimSpace(row.Note)
+		layout.hoverLines = max(display.TextMaxLines, 1)
+		layout.hoverHeight = metrics.normal.titleHeight
+		layout.hoverWidth = metrics.width
+		if !revealOriginal {
+			layout.reveal = 0
+		}
+	}
 	if display.NoteDisplay == settings.NoteDisplayBoth {
 		layout.noteText = presentation.HistoryNotePreview(row.Note)
 	}
@@ -243,7 +271,7 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 	// The panel measured this row's labels while sizing the list; reuse that
 	// block unless hover revealed another variant or the cell width differs.
 	heights := metrics.normal
-	if revealOriginal && metrics.revealed.valid {
+	if hoverNote || revealOriginal && metrics.revealed.valid {
 		heights = metrics.revealed
 	}
 	if heights.valid && metrics.width > 0 {
@@ -310,11 +338,11 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 		imageView.Send(sel("setImage:"), objc.ID(0))
 	}
 
-	weight := 0.2
-	if row.Kind == "text" {
-		weight = 0
-	}
+	weight := layout.titleWeight
 	title.Send(sel("setFont:"), historyRowFontWeight(historyRowTitleSize, weight))
+	viewWithTag(cell, rowHoverNoteTag).Send(sel("setFont:"), historyRowFontWeight(historyRowTitleSize, weight))
+	viewWithTag(cell, rowHoverNoteTag).Send(sel("setMaximumNumberOfLines:"), int64(layout.hoverLines))
+	viewWithTag(cell, rowHoverNoteTag).Send(sel("setLineBreakMode:"), int64(0))
 	title.Send(sel("setMaximumNumberOfLines:"), int64(layout.titleMax))
 	title.Send(sel("setLineBreakMode:"), int64(0))
 	preview.Send(sel("setMaximumNumberOfLines:"), int64(layout.previewMax))
@@ -330,6 +358,7 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 	applyHistoryRowText(cell, selected)
 	setHistoryRowSelected(cell, selected)
 	applySourceIcon(cell, row)
+	applyHistoryRowReveal(cell, layout.reveal)
 	layoutHistoryRow(cell, bounds(cell).Size)
 }
 
@@ -375,6 +404,8 @@ func applyHistoryRowText(cell objc.ID, selected bool) {
 		return
 	}
 	setRowLabelText(title, layout.titleText, layout.tokens, title.Send(sel("font")), titleColor)
+	hoverNote := viewWithTag(cell, rowHoverNoteTag)
+	setRowLabelText(hoverNote, layout.hoverNote, layout.tokens, hoverNote.Send(sel("font")), titleColor)
 	setRowLabelText(preview, layout.previewText, layout.tokens, preview.Send(sel("font")), previewColor)
 	setRowLabelText(note, layout.noteText, layout.tokens, note.Send(sel("font")), previewColor)
 	setRowLabelText(detail, layout.detailText, layout.tokens, detail.Send(sel("font")), detailColor)
@@ -419,6 +450,13 @@ const (
 
 func historyRowFont(size float64) objc.ID {
 	return historyRowFontWeight(size, 0)
+}
+
+func historyRowTitleWeight(kind string) float64 {
+	if kind == "text" {
+		return 0
+	}
+	return 0.2
 }
 
 func historyRowFontWeight(size, weight float64) objc.ID {

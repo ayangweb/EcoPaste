@@ -130,6 +130,11 @@ func TestHistoryNoteModesApplyToEveryContentType(t *testing.T) {
 								if layout.titleText != row.Title || send[bool](viewWithTag(cell, test.contentTag), sel("isHidden")) {
 									t.Errorf("mode=%q hover=%v note=%v: original content is missing", mode, reveal, hasNote)
 								}
+							} else if mode == settings.NoteDisplayHover {
+								label := viewWithTag(cell, rowHoverNoteTag)
+								if goString(label.Send(sel("stringValue"))) != i18n.T(i18n.NoteDetailPrefix)+strings.TrimSpace(note) || send[bool](label, sel("isHidden")) || !send[bool](viewWithTag(cell, test.contentTag), sel("isHidden")) {
+									t.Error("hover note does not replace the visible original body")
+								}
 							} else if layout.titleText != i18n.T(i18n.NoteDetailPrefix)+strings.TrimSpace(note) || send[bool](viewWithTag(cell, rowTitleTag), sel("isHidden")) || layout.showImage || len(layout.files) != 0 {
 								t.Errorf("mode=%q hover=%v: note does not replace the full content body", mode, reveal)
 							}
@@ -275,7 +280,7 @@ func TestHistoryNoteDisplayChangesHeightCache(t *testing.T) {
 			t.Error("note-only mode shares another mode's height cache key")
 		}
 		panel.display = display
-		if height := panel.measureRowHeights([]presentation.HistoryRow{row})[0]; height >= hoverHeight || height != historyRowHeight(row, display, panel.rowWidth()) {
+		if height := panel.measureRowHeights([]presentation.HistoryRow{row})[0]; height != hoverHeight || height != historyRowHeight(row, display, panel.rowWidth()) {
 			t.Error("note-only mode retained the original content's row height")
 		}
 		display.NoteDisplay = settings.NoteDisplayBoth

@@ -16,6 +16,7 @@ const (
 	rowPreviewTag    = 104
 	rowImageTag      = 105
 	rowNoteTag       = 106
+	rowHoverNoteTag  = 107
 	rowFileIconBase  = 200
 	rowFileLabelBase = 210
 	rowIdentifier    = "ecopaste.history-row"
@@ -111,7 +112,9 @@ func shouldHideAfterDrag(visible, accepted, key, active, pinned, suppressed bool
 func newHistoryTable(p *Panel) objc.ID {
 	scroll := objc.ID(class("NSScrollView")).Send(sel("new"))
 	scroll.Send(sel("setHasVerticalScroller:"), true)
-	scroll.Send(sel("setAutohidesScrollers:"), true)
+	// A legacy scroller must keep its gutter when a hover changes whether
+	// the list overflows; otherwise every content column changes width.
+	scroll.Send(sel("setAutohidesScrollers:"), false)
 	scroll.Send(sel("setDrawsBackground:"), false)
 	scroll.Send(sel("setBorderType:"), int64(0))
 	scroll.Send(sel("setAutomaticallyAdjustsContentInsets:"), false)
@@ -164,6 +167,9 @@ func (p *Panel) syncTableFrame() {
 	if p.table == 0 || p.scroll == 0 {
 		return
 	}
+	wasUpdating := p.rowRevealLayout
+	p.rowRevealLayout = true
+	defer func() { p.rowRevealLayout = wasUpdating }()
 	viewport := bounds(p.scroll.Send(sel("contentView")))
 	if len(p.rowHeights) != len(p.rows) || p.rowHeightsWidth != p.rowWidth() {
 		p.recomputeRowHeights()
@@ -213,13 +219,28 @@ func (p *Panel) rowWidth() float64 {
 // delegate reports the new heights.
 func (p *Panel) recomputeRowHeights() {
 	p.rowHeights = p.measureRowHeights(p.rows)
+	if p.table != 0 && len(p.rows) > 0 {
+		indexes := objc.ID(class("NSIndexSet")).Send(sel("indexSetWithIndexesInRange:"), NSRange{Length: uint64(len(p.rows))})
+		p.notifyRowHeights(indexes)
+	}
 }
 
 // setRows swaps in new rows together with their measured heights. Heights
 // are cached by the rendering inputs, so a reload that merely shifts or
 // repeats cards on screen does not measure them again.
 func (p *Panel) setRows(rows []presentation.HistoryRow) {
+	originalID := ""
+	if p.originalRow >= 0 && p.originalRow < len(p.rows) {
+		originalID = p.rows[p.originalRow].ID
+	}
 	p.rows = rows
+	p.originalRow = p.rowIndex(originalID)
+	for id, state := range p.rowReveals {
+		if p.rowIndex(id) < 0 {
+			state.stop()
+			delete(p.rowReveals, id)
+		}
+	}
 	p.rowHeights = p.measureRowHeights(rows)
 }
 

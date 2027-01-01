@@ -339,14 +339,13 @@ func historyRowColumn(cx *core.Scope, state *panelState, item presentation.Histo
 	return children
 }
 
-// historyRowContentBlock reveals the original content while a note row is
-// hovered, mirroring the macOS hover reveal, without remounting the row card.
+// historyRowContentBlock keeps a hover reveal inside the existing row card.
 func historyRowContentBlock(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, dark bool) core.Node {
 	if display.NoteDisplay != settings.NoteDisplayHover || strings.TrimSpace(item.Note) == "" {
 		return historyRowContent(cx, state, item, display, false, dark)
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		return historyRowContent(cx, state, item, display, state.hoveredID.Get() == item.ID, dark)
+		return historyRowHoverContent(cx, state, item, display, dark)
 	})
 }
 

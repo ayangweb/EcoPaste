@@ -53,6 +53,7 @@ func setPanelQuery(p *Panel, value any) {
 	// fade first: reloading the cells can release the view it paints.
 	if p.table != 0 {
 		p.hideHover()
+		p.settleRowReveals()
 		clearRowHoverStates()
 		p.table.Send(sel("reloadData"))
 	}
@@ -230,9 +231,10 @@ func setPanelDisplay(p *Panel, value any) {
 			p.table.Send(sel("setAllowsEmptySelection:"), true)
 			defer p.table.Send(sel("setAllowsEmptySelection:"), false)
 		}
+		p.hideHover()
+		p.stopRowReveals()
 		p.display = display
 		p.recomputeRowHeights()
-		p.hideHover()
 		clearRowHoverStates()
 		p.table.Send(sel("reloadData"))
 		p.syncTableFrame()

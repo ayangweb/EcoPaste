@@ -10,13 +10,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
-func TestHistoryRowReleasesHiddenImage(t *testing.T) {
+func TestHistoryRowRetainsHoverImageAndReleasesReusedImage(t *testing.T) {
 	path := writeHistoryRowTestImage(t, "preview.png")
 	imageRow := presentation.HistoryRow{
 		Kind: "image", Title: "image title", ImagePath: path,
@@ -45,15 +44,16 @@ func TestHistoryRowReleasesHiddenImage(t *testing.T) {
 			{"image", imageRow, false, true, "image title"},
 			{"text", presentation.HistoryRow{Kind: "text", Title: "text title"}, false, false, "text title"},
 			{"image restored", imageRow, false, true, "image title"},
-			{"note", noteRow, false, false, i18n.T(i18n.NoteDetailPrefix) + "note"},
+			{"note", noteRow, false, true, "image title"},
 			{"original revealed", noteRow, true, true, "image title"},
 		} {
 			fillHistoryRow(cell, step.row, display, step.reveal, false, "")
 			if got := view.Send(sel("image")) != 0; got != step.image {
 				t.Errorf("%s: image present = %t, want %t", step.name, got, step.image)
 			}
-			if got := objc.Send[bool](view, sel("isHidden")); got != !step.image {
-				t.Errorf("%s: image hidden = %t, want %t", step.name, got, !step.image)
+			visible := step.image && (step.row.Note == "" || step.reveal)
+			if got := objc.Send[bool](view, sel("isHidden")); got != !visible {
+				t.Errorf("%s: image hidden = %t, want %t", step.name, got, !visible)
 			}
 			layout := rowLayoutFor(cell)
 			if layout == nil {
@@ -70,6 +70,11 @@ func TestHistoryRowReleasesHiddenImage(t *testing.T) {
 			if layout.imageSize != wantSize {
 				t.Errorf("%s: image size = %+v, want %+v", step.name, layout.imageSize, wantSize)
 			}
+		}
+		display.NoteDisplay = settings.NoteDisplayOnly
+		fillHistoryRow(cell, noteRow, display, false, false, "")
+		if view.Send(sel("image")) != 0 || rowLayoutFor(cell).showImage {
+			t.Error("note-only mode retained an unused original image")
 		}
 	})
 }

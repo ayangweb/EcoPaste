@@ -120,36 +120,42 @@ func TestHistorySelectionOnlyUpdatesChangedCells(t *testing.T) {
 }
 
 func TestHistoryRowRefillRefreshesUnchangedSelection(t *testing.T) {
-	withHistorySelectionPanel(t, func(panel *Panel, _ *[]string) {
-		panel.SetProp("query", "row")
-		cell := selectionTestCell(panel, 0)
-		if rowTextAttribute(cell, "NSBackgroundColor", 0) != 0 || rowTextAttribute(cell, "NSBackgroundColor", 6) == 0 {
-			t.Error("query reload did not replace the highlighted range")
-		}
-		panel.rows[0].Title = "replacement row"
-		panel.rows[0].Note = "row note"
-		panel.refreshHistoryRow(0)
-		assertTitle := func(want string) {
+	withNoticeMotionPreference(t, true, func() {
+		withHistorySelectionPanel(t, func(panel *Panel, _ *[]string) {
+			panel.SetProp("query", "row")
 			cell := selectionTestCell(panel, 0)
-			if got := goString(viewWithTag(cell, rowTitleTag).Send(sel("stringValue"))); got != want {
-				t.Errorf("refilled title = %q, want %q", got, want)
+			if rowTextAttribute(cell, "NSBackgroundColor", 0) != 0 || rowTextAttribute(cell, "NSBackgroundColor", 6) == 0 {
+				t.Error("query reload did not replace the highlighted range")
 			}
-			if !historyRowSelected(cell) {
-				t.Error("refilling the cell cleared its selection")
+			panel.rows[0].Title = "replacement row"
+			panel.rows[0].Note = "row note"
+			panel.refreshHistoryRow(0)
+			assertTitle := func(want string) {
+				cell := selectionTestCell(panel, 0)
+				tag := rowTitleTag
+				if layout := rowLayoutFor(cell); layout.hoverNote != "" && layout.reveal == 0 {
+					tag = rowHoverNoteTag
+				}
+				if got := goString(viewWithTag(cell, int64(tag)).Send(sel("stringValue"))); got != want {
+					t.Errorf("refilled title = %q, want %q", got, want)
+				}
+				if !historyRowSelected(cell) {
+					t.Error("refilling the cell cleared its selection")
+				}
 			}
-		}
-		assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
-		panel.setOriginalRow(0)
-		assertTitle("replacement row")
-		panel.setOriginalRow(-1)
-		assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
+			assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
+			panel.setOriginalRow(0)
+			assertTitle("replacement row")
+			panel.setOriginalRow(-1)
+			assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
 
-		cell = selectionTestCell(panel, 0)
-		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused")
-		if got := goString(viewWithTag(cell, rowTitleTag).Send(sel("stringValue"))); got != "reused row" ||
-			rowTextAttribute(cell, "NSBackgroundColor", 0) == 0 || !historyRowSelected(cell) {
-			t.Errorf("reused selected cell did not refresh its content and highlight: %q", got)
-		}
+			cell = selectionTestCell(panel, 0)
+			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused")
+			if got := goString(viewWithTag(cell, rowTitleTag).Send(sel("stringValue"))); got != "reused row" ||
+				rowTextAttribute(cell, "NSBackgroundColor", 0) == 0 || !historyRowSelected(cell) {
+				t.Errorf("reused selected cell did not refresh its content and highlight: %q", got)
+			}
+		})
 	})
 }
 

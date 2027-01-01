@@ -87,8 +87,8 @@ func (p *Panel) setOriginalRow(row int) {
 	}
 	previous := p.originalRow
 	p.originalRow = row
-	p.refreshHistoryRow(previous)
-	p.refreshHistoryRow(row)
+	p.animateRowReveal(row, true)
+	p.animateRowReveal(previous, false)
 }
 
 func (p *Panel) refreshHistoryRow(row int) {

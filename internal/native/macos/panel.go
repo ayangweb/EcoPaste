@@ -114,6 +114,8 @@ type Panel struct {
 	rowMetrics         []rowMeasurement
 	rowHeightsWidth    float64
 	rowHeightCache     map[rowHeightKey]rowMeasurement
+	rowReveals         map[string]*transition
+	rowRevealLayout    bool
 	total              int64
 	loading            bool
 	selection          string
@@ -378,6 +380,7 @@ func (p *Panel) Close() {
 	for _, button := range []objc.ID{p.pin, p.filterButton, p.settingsButton, p.clearButton, p.shortcutButton} {
 		discardIconButton(button)
 	}
+	p.stopRowReveals()
 	clearRowHoverStates()
 	delete(panelsByView, p.view)
 	delete(panelsByTable, p.table)
