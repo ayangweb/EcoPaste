@@ -17,6 +17,7 @@ func TestContextMenuAccelerators(t *testing.T) {
 		{"menuPaste:", keyEquivalentReturn, 0},
 		{"menuCopy:", "c", commandModifier},
 		{"menuCopyPlain:", "c", commandModifier | alternateModifier},
+		{"menuEdit:", "e", commandModifier},
 		{"menuOpen:", "o", commandModifier},
 		{"menuReveal:", "o", commandModifier},
 		{"menuNote:", "m", commandModifier},

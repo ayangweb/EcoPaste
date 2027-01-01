@@ -280,6 +280,18 @@ func (h *linuxHistory) SaveImage(ctx context.Context, id string) error {
 	return nil
 }
 
+func (h *linuxHistory) EditContent(ctx context.Context, id string) (presentation.EditContent, error) {
+	return editHistoryContent(h.findEntry(ctx, id))
+}
+
+func (h *linuxHistory) SaveEdit(ctx context.Context, id, text string) error {
+	var service *clipboard.Service
+	if h.runtime != nil {
+		service = h.runtime.service
+	}
+	return editHistoryText(ctx, service, id, text)
+}
+
 func (h *linuxHistory) SaveNote(ctx context.Context, id, value string) error {
 	entry, err := h.findEntry(ctx, id)
 	if err != nil {

@@ -335,6 +335,7 @@ func (s *panelState) closeTransient() {
 	s.pendingID.Set("")
 	s.clearOpen.Set(false)
 	s.closeNoteEditor()
+	s.closeEditEditor()
 	s.notices.dismiss(panelNoticeID)
 }
 

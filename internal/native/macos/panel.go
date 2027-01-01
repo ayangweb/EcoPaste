@@ -63,6 +63,19 @@ type Panel struct {
 	noteClosing        bool
 	noteTargetID       string
 	noteFocusDone      bool
+	editPopover        objc.ID
+	editPopoverView    objc.ID
+	editController     objc.ID
+	editTitle          objc.ID
+	editHint           objc.ID
+	editArea           *textArea
+	editSave           objc.ID
+	editCancel         objc.ID
+	editClosing        bool
+	editTargetID       string
+	editOriginalText   string
+	editRich           bool
+	editFocusDone      bool
 	scroll             objc.ID
 	table              objc.ID
 	empty              objc.ID
@@ -213,6 +226,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.buildShortcutHelp()
 	p.buildGroupPopover()
 	p.buildNotePopover()
+	p.buildEditPopover()
 
 	panelsBySearch[p.search] = p
 	panelsByControl[p.pin] = p

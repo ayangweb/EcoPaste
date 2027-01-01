@@ -10,7 +10,7 @@ import (
 
 func TestShortcutHelpItemsAreComplete(t *testing.T) {
 	items := shortcutHelpItems()
-	if len(items) != 21 {
+	if len(items) != 22 {
 		t.Fatalf("shortcut help lists %d items, want the full panel reference", len(items))
 	}
 	seen := map[string]bool{}
@@ -33,8 +33,8 @@ func TestShortcutHelpHidesDisabledNavigation(t *testing.T) {
 	shortcuts.MoveUpEnabled = false
 	shortcuts.PageDownEnabled = false
 	items := shortcutHelpItemsFor(shortcuts)
-	if len(items) != 19 {
-		t.Fatalf("filtered shortcut help lists %d items, want 19", len(items))
+	if len(items) != 20 {
+		t.Fatalf("filtered shortcut help lists %d items, want 20", len(items))
 	}
 	for _, item := range items {
 		if item.Keys == "↑" || item.Keys == "⇟" {

@@ -24,6 +24,7 @@ func (p *Panel) populateMenu(menu objc.ID, row presentation.HistoryRow) {
 	addMenuItem(menu, p.table, i18n.T(i18n.MenuCopy), "menuCopy:", clipboardIconCopy)
 	if row.Kind == "text" {
 		addMenuItem(menu, p.table, i18n.T(i18n.MenuCopyPlain), "menuCopyPlain:", clipboardIconFileText)
+		addMenuItem(menu, p.table, i18n.T(i18n.MenuEditText), "menuEdit:", clipboardIconPencil)
 	}
 	switch row.SubKind {
 	case "url":
@@ -114,6 +115,8 @@ func contextMenuAccelerator(action string) (key string, modifiers uint64) {
 		return "c", commandModifier
 	case "menuCopyPlain:":
 		return "c", commandModifier | alternateModifier
+	case "menuEdit:":
+		return "e", commandModifier
 	case "menuOpen:", "menuReveal:":
 		return "o", commandModifier
 	case "menuNote:":

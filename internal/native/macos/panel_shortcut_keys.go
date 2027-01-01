@@ -83,6 +83,8 @@ func panelShortcutMatchesAction(shortcuts presentation.PanelShortcuts, action sh
 		return panelShortcutMatches(panelShortcutMatch{shortcuts.CopyEnabled, shortcuts.Copy, action}, event)
 	case shortcut.CopyPlain:
 		return panelShortcutMatches(panelShortcutMatch{shortcuts.CopyPlainEnabled, shortcuts.CopyPlain, action}, event)
+	case shortcut.Edit:
+		return panelShortcutMatches(panelShortcutMatch{shortcuts.EditEnabled, shortcuts.Edit, action}, event)
 	case shortcut.Open:
 		return panelShortcutMatches(panelShortcutMatch{shortcuts.OpenEnabled, shortcuts.Open, action}, event)
 	case shortcut.Favorite:
@@ -144,6 +146,11 @@ func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 		return "copy", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.Copy, key, flags):
 		return "copy", true
+	case panelShortcutMatchesAction(shortcuts, shortcut.Edit, key, flags):
+		if row.Kind == "text" {
+			return "editText", true
+		}
+		return "", false
 	case panelShortcutMatchesAction(shortcuts, shortcut.Open, key, flags):
 		if !rowOpenable(row) {
 			return "", false

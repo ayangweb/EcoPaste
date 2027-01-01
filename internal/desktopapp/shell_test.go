@@ -560,6 +560,14 @@ func (*fakeShellHistory) SaveNote(context.Context, string, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) EditContent(context.Context, string) (presentation.EditContent, error) {
+	return presentation.EditContent{}, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (*fakeShellHistory) SaveEdit(context.Context, string, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) Open(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }

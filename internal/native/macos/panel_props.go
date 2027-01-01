@@ -11,6 +11,7 @@ var panelPropertySetters = map[string]func(*Panel, any){
 	"total":       setPanelTotal,
 	"loading":     setPanelLoading,
 	"preview":     setPanelPreview,
+	"edit":        setPanelEdit,
 	"groups":      setPanelGroups,
 	"group":       setPanelGroup,
 	"favorite":    setPanelFavorite,
@@ -132,6 +133,18 @@ func setPanelPreview(p *Panel, value any) {
 	if content, ok := value.(presentation.PreviewContent); ok {
 		p.setPreview(content)
 	}
+}
+
+func setPanelEdit(p *Panel, value any) {
+	content, ok := value.(presentation.EditContent)
+	if !ok {
+		return
+	}
+	if content.Active && content.ID != "" {
+		p.showEditPopover(content)
+		return
+	}
+	p.dismissEditPopover(true)
 }
 
 func setPanelGroups(p *Panel, value any) {

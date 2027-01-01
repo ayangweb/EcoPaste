@@ -41,9 +41,11 @@ func edgeInsets(top, left, bottom, right float64) edgeInset {
 }
 
 const (
+	keyS             uint16 = 1
 	keyF             uint16 = 3
 	keyC             uint16 = 8
 	keyV             uint16 = 9
+	keyE             uint16 = 14
 	key1             uint16 = 18
 	key2             uint16 = 19
 	key3             uint16 = 20
@@ -365,6 +367,12 @@ func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repea
 			return false
 		}
 		p.showNotePopover(row.ID)
+		return true
+	case "editText":
+		if row.ID == "" {
+			return false
+		}
+		p.cx.Emit("edit", row.ID)
 		return true
 	case "hide":
 		p.cx.Emit("hide", nil)

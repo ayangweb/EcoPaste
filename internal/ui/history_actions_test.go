@@ -22,6 +22,11 @@ type stubHistoryModel struct {
 	err         error
 	preview     presentation.HistoryPreview
 	previewErr  error
+	editContent presentation.EditContent
+	editErr     error
+	saveEditErr error
+	editedID    string
+	editedText  string
 	pasteErr    error
 	pastes      int
 	accessError bool
@@ -55,11 +60,22 @@ func (s *stubHistoryModel) Preview(context.Context, string) (presentation.Histor
 	return s.preview, s.previewErr
 }
 
+func (s *stubHistoryModel) EditContent(context.Context, string) (presentation.EditContent, error) {
+	return s.editContent, s.editErr
+}
+
+func (s *stubHistoryModel) SaveEdit(_ context.Context, id, text string) error {
+	s.editedID = id
+	s.editedText = text
+	return s.saveEditErr
+}
+
 type actionsHarness struct {
 	actions *itemActions
 	notices *noticeRecorder
 	loading *core.Signal[bool]
 	preview *core.Signal[presentation.PreviewContent]
+	edit    *core.Signal[presentation.EditContent]
 	reloads chan struct{}
 	posted  chan struct{}
 	pending *sync.WaitGroup
@@ -99,6 +115,7 @@ func newActionsHarness(t *testing.T, model HistoryModel) *actionsHarness {
 		notices: &noticeRecorder{},
 		loading: core.NewSignal(cx, true),
 		preview: core.NewSignal(cx, presentation.PreviewContent{}),
+		edit:    core.NewSignal(cx, presentation.EditContent{}),
 		reloads: make(chan struct{}, 8),
 		posted:  postedCh,
 		pending: &posted,
@@ -111,6 +128,7 @@ func newActionsHarness(t *testing.T, model HistoryModel) *actionsHarness {
 		notices:  newWindowNotices(cx, h.notices),
 		loading:  h.loading,
 		preview:  h.preview,
+		edit:     h.edit,
 		pinned:   &h.pinned,
 		hide:     func() { h.hides++ },
 		schedule: func(_ time.Duration, fn func()) { fn() },

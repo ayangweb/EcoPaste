@@ -22,50 +22,55 @@ func TestMain(m *testing.M) {
 }
 
 type fakeHistory struct {
-	mu           sync.Mutex
-	items        []presentation.HistoryItem
-	groups       []presentation.GroupOption
-	preview      presentation.HistoryPreview
-	previewedID  string
-	previewErr   error
-	openedID     string
-	revealedID   string
-	savedImageID string
-	openErr      error
-	revealErr    error
-	saveImageErr error
-	savedNoteID  string
-	savedNote    string
-	saveNoteErr  error
-	copiedID     string
-	copiedText   string
-	dragFiles    map[string][]string
-	dragCalls    []string
-	dragErr      error
-	pastedID     string
-	pasteErr     error
-	copyCalls    int
-	copyTextCall int
-	pasteCalls   int
-	copyPlain    bool
-	copyTextErr  error
-	favoriteTog  int
-	pinnedTog    int
-	deletedID    string
-	clearCalls   int
-	clearAll     bool
-	createdGroup presentation.GroupOption
-	renamedID    string
-	renamedName  string
-	deletedGroup string
-	movedItemID  string
-	movedGroupID string
-	queries      []presentation.HistoryQuery
-	groupCalls   int
-	updates      chan struct{}
-	panelOptions presentation.HistoryPanelOptions
-	openBehavior presentation.HistoryOpenBehavior
-	openSet      bool
+	mu             sync.Mutex
+	items          []presentation.HistoryItem
+	groups         []presentation.GroupOption
+	preview        presentation.HistoryPreview
+	previewedID    string
+	previewErr     error
+	openedID       string
+	revealedID     string
+	savedImageID   string
+	openErr        error
+	revealErr      error
+	saveImageErr   error
+	savedNoteID    string
+	savedNote      string
+	saveNoteErr    error
+	editContent    presentation.EditContent
+	editContentErr error
+	editedID       string
+	editedText     string
+	saveEditErr    error
+	copiedID       string
+	copiedText     string
+	dragFiles      map[string][]string
+	dragCalls      []string
+	dragErr        error
+	pastedID       string
+	pasteErr       error
+	copyCalls      int
+	copyTextCall   int
+	pasteCalls     int
+	copyPlain      bool
+	copyTextErr    error
+	favoriteTog    int
+	pinnedTog      int
+	deletedID      string
+	clearCalls     int
+	clearAll       bool
+	createdGroup   presentation.GroupOption
+	renamedID      string
+	renamedName    string
+	deletedGroup   string
+	movedItemID    string
+	movedGroupID   string
+	queries        []presentation.HistoryQuery
+	groupCalls     int
+	updates        chan struct{}
+	panelOptions   presentation.HistoryPanelOptions
+	openBehavior   presentation.HistoryOpenBehavior
+	openSet        bool
 }
 
 func (f *fakeHistory) List(ctx context.Context, query presentation.HistoryQuery) (presentation.HistoryPage, error) {
@@ -168,6 +173,40 @@ func (f *fakeHistory) SaveImage(_ context.Context, id string) error {
 	defer f.mu.Unlock()
 	f.savedImageID = id
 	return f.saveImageErr
+}
+
+func (f *fakeHistory) EditContent(_ context.Context, id string) (presentation.EditContent, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.editContentErr != nil {
+		return presentation.EditContent{}, f.editContentErr
+	}
+	if f.editContent.ID != "" {
+		return f.editContent, nil
+	}
+	for i := range f.items {
+		if f.items[i].ID == id {
+			return presentation.EditContent{ID: id, Text: f.items[i].Title}, nil
+		}
+	}
+	return presentation.EditContent{}, nil
+}
+
+func (f *fakeHistory) SaveEdit(_ context.Context, id, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.saveEditErr != nil {
+		return f.saveEditErr
+	}
+	f.editedID = id
+	f.editedText = text
+	for i := range f.items {
+		if f.items[i].ID == id {
+			f.items[i].Title = text
+			break
+		}
+	}
+	return nil
 }
 
 func (f *fakeHistory) SaveNote(_ context.Context, id, text string) error {

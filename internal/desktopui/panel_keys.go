@@ -18,7 +18,8 @@ type shortcutHelpItem struct {
 
 func (s *panelState) shortcutBlocked() bool {
 	return s.shortcutHelpOpen.Get() || s.filterMenuOpen.Get() || s.groupPromptOpen.Get() ||
-		s.groupDeleteOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get() || s.noteOpen.Get()
+		s.groupDeleteOpen.Get() || s.clearOpen.Get() || s.deleteOpen.Get() ||
+		s.noteOpen.Get() || s.editOpen.Get()
 }
 
 func (s *panelState) setShortcutHelpOpen(open bool) {
@@ -77,7 +78,8 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	state.keyScope = cx
 
 	escape := func() {
-		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() || state.groupDeleteOpen.Get() {
+		if state.clearOpen.Get() || state.deleteOpen.Get() || state.noteOpen.Get() ||
+			state.editOpen.Get() || state.groupDeleteOpen.Get() {
 			return
 		}
 		switch {
@@ -257,6 +259,20 @@ func (s *panelState) bindWindowShortcuts(cx *core.Scope) {
 		s.dismissPreview()
 		s.openNoteEditor()
 	})
+	windowAction(shortcut.Edit, shortcuts.EditEnabled, shortcuts.Edit, func() {
+		if s.shortcutBlocked() || s.model.ReadOnly || s.model.History == nil {
+			return
+		}
+		if s.multi.Active() {
+			return
+		}
+		row, ok := s.selectedRow()
+		if !ok || row.Kind != "text" {
+			return
+		}
+		s.dismissPreview()
+		s.openEditEditor()
+	})
 	windowAction(shortcut.Open, shortcuts.OpenEnabled, shortcuts.Open, func() {
 		if s.shortcutBlocked() || s.model.ReadOnly || s.model.History == nil {
 			return
@@ -410,7 +426,7 @@ func shortcutHelpLabel(cx *core.Scope, shortcuts presentation.PanelShortcuts) st
 }
 
 func shortcutHelpItems(cx *core.Scope, shortcuts presentation.PanelShortcuts) []shortcutHelpItem {
-	items := make([]shortcutHelpItem, 0, 22)
+	items := make([]shortcutHelpItem, 0, 23)
 	add := func(enabled bool, label string, action shortcut.Action, keys string) {
 		if !enabled || keys == "" {
 			return
@@ -429,6 +445,7 @@ func shortcutHelpItems(cx *core.Scope, shortcuts presentation.PanelShortcuts) []
 	}
 	add(shortcuts.CopyEnabled, i18n.T(i18n.MenuCopy), shortcut.Copy, shortcuts.Copy)
 	add(shortcuts.CopyPlainEnabled, i18n.T(i18n.SettingsShortcutCopyPlain), shortcut.CopyPlain, shortcuts.CopyPlain)
+	add(shortcuts.EditEnabled, i18n.T(i18n.PanelShortcutEdit), shortcut.Edit, shortcuts.Edit)
 	add(shortcuts.OpenEnabled, i18n.T(i18n.PanelShortcutOpen), shortcut.Open, shortcuts.Open)
 	add(shortcuts.FavoriteEnabled, i18n.T(i18n.PanelShortcutFavorite), shortcut.Favorite, shortcuts.Favorite)
 	add(shortcuts.PinEnabled, i18n.T(i18n.MenuPin), shortcut.Pin, shortcuts.Pin)

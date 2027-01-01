@@ -491,3 +491,11 @@ Issue 希望剪贴板同时包含多种格式时，不再只按固定优先级�
 - 自动检查：`gofmt`、`go vet ./...`、`go test ./...`、`task verify`、`task check`、`task build-dev` 通过；多选相关包与用例 `go test -race` 通过。全量 `task race` 在无关设置页测试 `TestSettingsSourceAppsRulesPopoverCombinesRules` 触发数据竞争（单独重跑复现，见 `settings_apps.go` 与 `settings_apps_test.go`），本次未修改该路径。
 - 平台验证：macOS 原生深浅色视觉通过截图检查；Windows/Linux 仅通过共享界面无头测试，未做真机截图交互验证。
 - 截图（macOS，初版多选布局）：[浅色](../assets/nsgo-migration/history-multiselect-light.png)、[深色](../assets/nsgo-migration/history-multiselect-dark.png)。后续调整已将多选入口移至搜索框右侧、移除底部批量操作按钮（统一改由右键菜单与快捷键完成）、让头部清除历史在多选态作为删除所选按钮并增加反序复制/粘贴，截图待 macOS 真机验收时同步更新。
+
+## 20. 剪贴板内容编辑（2027-01-01）
+
+社区 Issue 持续要求直接编辑已保存的剪贴板文本（#324、#1125、#1133、#1145、#1214、#1239、#1374、#1392、#1425、#1429；#1086 的选区诉求由预览选区复制覆盖）。实现提供右键“编辑文本…”与默认 ⌘E / Ctrl+E 的快捷键，macOS 使用面板旁侧 popover，Windows/Linux 使用共享模态编辑对话框，支持显式保存/取消、未改动直接关闭、保存失败保留草稿、点击外部防止丢失脏数据；富文本条目以纯文本编辑并提示保存后仅保留纯文本。
+
+数据层只更新文本内容及其派生字段（哈希、搜索文本、摘要、大小、子类型、敏感标记），不刷新 `updated_at`，不改收藏、置顶、分组、备注与创建时间；空串拒绝、纯空白允许、大小沿用采集上限、重复内容保留行身份、编辑不回写系统剪贴板。完整需求、竞品调研、设计与验证见 [剪贴板内容编辑](./28-clipboard-text-editing.md)。
+
+验证：新增 `internal/clipboard/edit_test.go`、`internal/database/items_test.go`（`UpdateText`）、`internal/app/history_edit_test.go`、`internal/ui/history_edit_test.go`、`internal/desktopui/panel_edit_test.go`、`internal/native/macos/panel_edit_popover_test.go` 及 Linux/Windows 装配测试；`gofmt`、`go vet ./...`、`go test ./...`、Linux/Windows `go vet ./internal/desktopapp` 通过。macOS 真机人工交互及 Windows/Linux 真机界面尚未验收。

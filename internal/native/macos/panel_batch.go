@@ -221,7 +221,7 @@ func (p *Panel) batchAction(action string, repeat bool) bool {
 		p.selectMultipleFocus(p.selectedIndex(), false, false, true)
 	case "hide":
 		p.endSelection()
-	case "editNote", "open", "reveal", "saveImage":
+	case "editNote", "editText", "open", "reveal", "saveImage":
 	default:
 		return false
 	}

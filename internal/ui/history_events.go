@@ -18,6 +18,9 @@ var historyRowEvents = map[string]func(*historyPanel, any){
 	"reveal":           revealRow,
 	"saveImage":        saveRowImage,
 	"saveNote":         saveRowNote,
+	"edit":             editRow,
+	"saveEdit":         saveRowEdit,
+	"cancelEdit":       cancelRowEdit,
 	"moveGroup":        moveRowGroup,
 }
 
@@ -104,6 +107,30 @@ func saveRowNote(p *historyPanel, data any) {
 		p.reload()
 		p.notices.success(i18n.NoticeNoteSaved)
 	})
+}
+
+func editRow(p *historyPanel, data any) {
+	p.actions.showEdit(p.actionID(data))
+}
+
+func saveRowEdit(p *historyPanel, data any) {
+	payload, ok := data.(presentation.EditSave)
+	if !ok || payload.ID == "" {
+		return
+	}
+	p.runTask("save history edit", i18n.NoticeEditSaveFailed, func(ctx context.Context) error {
+		return p.model.SaveEdit(ctx, payload.ID, payload.Text)
+	}, func() {
+		p.actions.clearEdit()
+		p.reload()
+		p.notices.success(i18n.NoticeEditSaved)
+	})
+}
+
+// cancelRowEdit drops the editor state after the native panel closed the
+// popover itself, such as a cancel button or an Esc press.
+func cancelRowEdit(p *historyPanel, _ any) {
+	p.actions.clearEdit()
 }
 
 func moveRowGroup(p *historyPanel, data any) {

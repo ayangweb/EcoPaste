@@ -2,7 +2,10 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ebitengine/purego/objc"
+)
 
 // NSPopover content layout contract
 //
@@ -83,4 +86,34 @@ func newPopoverContentScrollView() objc.ID {
 // document view's own inset provides the horizontal content padding.
 func layoutPopoverContentScroll(scroll objc.ID, y, width, height float64) {
 	setFrame(scroll, 0, y, width, height)
+}
+
+// sidePopoverAnchor points at a row's vertical center on the panel's left or
+// right edge, whichever has more room for a popover of the given width, so
+// the popover opens beside the panel with its arrow on the row.
+func (p *Panel) sidePopoverAnchor(rowID string, width float64) (CGRect, uint64) {
+	frame := bounds(p.view)
+	centerY := frame.Size.Height / 2
+	if index := p.rowIndex(rowID); index >= 0 {
+		rowRect := send[CGRect](p.table, sel("rectOfRow:"), int64(index))
+		inView := send[CGRect](p.table, sel("convertRect:toView:"), rowRect, p.view)
+		centerY = inView.Origin.Y + inView.Size.Height/2
+	}
+	centerY = min(max(centerY, 0), frame.Size.Height)
+
+	rect := CGRect{Origin: CGPoint{X: frame.Size.Width - 1, Y: centerY - 1}, Size: CGSize{Width: 1, Height: 2}}
+	edge := uint64(2) // NSMaxXEdge
+	if window := p.view.Send(sel("window")); window != 0 {
+		win := send[CGRect](window, sel("frame"))
+		rightRoom, leftRoom := 0.0, 0.0
+		if screen, ok := presentation.ScreenForRect(panelRect(win), screensBounds()); ok {
+			rightRoom = screen.Frame.Right() - (win.Origin.X + win.Size.Width)
+			leftRoom = win.Origin.X - screen.Frame.X
+		}
+		if rightRoom < width+presentation.PanelScreenMargin && rightRoom < leftRoom {
+			rect.Origin.X = 0
+			edge = 0 // NSMinXEdge
+		}
+	}
+	return rect, edge
 }

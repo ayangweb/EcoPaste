@@ -39,13 +39,22 @@ func historyRowMenu(cx *core.Scope, state *panelState, item presentation.History
 		},
 	)
 	if item.Kind == "text" {
-		children = append(children, ui.MenuItem{
-			TextFunc: func() string { return i18n.T(i18n.MenuCopyPlain) },
-			Icon:     iconFileText,
-			Shortcut: "mod+alt+c",
-			TestID:   "row-menu-copy-plain",
-			OnSelect: func() { state.copyItem(true) },
-		})
+		children = append(children,
+			ui.MenuItem{
+				TextFunc: func() string { return i18n.T(i18n.MenuCopyPlain) },
+				Icon:     iconFileText,
+				Shortcut: "mod+alt+c",
+				TestID:   "row-menu-copy-plain",
+				OnSelect: func() { state.copyItem(true) },
+			},
+			ui.MenuItem{
+				TextFunc: func() string { return i18n.T(i18n.MenuEditText) },
+				Icon:     iconPencil,
+				Shortcut: "mod+e",
+				TestID:   "row-menu-edit",
+				OnSelect: func() { state.openEditEditorFor(item.ID) },
+			},
+		)
 	}
 	switch item.SubKind {
 	case "url":
