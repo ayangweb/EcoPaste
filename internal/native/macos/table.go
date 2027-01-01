@@ -421,17 +421,6 @@ func (p *Panel) deleteRow(row presentation.HistoryRow) bool {
 	return true
 }
 
-func symbolImage(kind string) objc.ID {
-	name := "doc.text"
-	switch kind {
-	case "image":
-		name = "photo"
-	case "files":
-		name = "folder"
-	}
-	return systemSymbol(name)
-}
-
 const (
 	shiftModifier      uint64 = 1 << 17
 	controlModifier    uint64 = 1 << 18

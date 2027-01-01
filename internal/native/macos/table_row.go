@@ -101,6 +101,7 @@ func registerHistoryRowViewsClass() error {
 	historyRowClass, err = objc.RegisterClass("EcoPasteHistoryRow", class("NSTableCellView"), nil, nil,
 		[]objc.MethodDef{
 			{Cmd: sel("dealloc"), Fn: func(self objc.ID, cmd objc.SEL) {
+				clearKubaiIconSlot(rowKindIcons, viewWithTag(self, rowIconTag))
 				for index := range maxRowFiles {
 					clearFileKindIcon(viewWithTag(self, fileRowIconTag(index)))
 				}
@@ -360,21 +361,6 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 	applySourceIcon(cell, row)
 	applyHistoryRowReveal(cell, layout.reveal)
 	layoutHistoryRow(cell, bounds(cell).Size)
-}
-
-// applySourceIcon puts the source application icon in the fixed left
-// column. Rows without a stored icon fall back to the kind symbol.
-func applySourceIcon(cell objc.ID, row presentation.HistoryRow) {
-	icon := viewWithTag(cell, rowIconTag)
-	if row.SourceIconPath != "" {
-		if image := loadIconImage(row.SourceIconPath); image != 0 {
-			icon.Send(sel("setImage:"), image)
-			icon.Send(sel("setContentTintColor:"), objc.ID(0))
-			return
-		}
-	}
-	icon.Send(sel("setImage:"), symbolImage(row.Kind))
-	icon.Send(sel("setContentTintColor:"), objc.ID(classNSColor).Send(sel("secondaryLabelColor")))
 }
 
 func viewWithTag(cell objc.ID, tag int64) objc.ID {
