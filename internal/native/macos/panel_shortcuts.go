@@ -155,5 +155,16 @@ func (p *Panel) toggleShortcutHelp() {
 		return
 	}
 	p.refreshShortcutHelp()
-	showPopover(p.shortcutPopover, p.shortcutButton, bounds(p.shortcutButton), uint64(3))
+	showPopoverWithKeys(p.shortcutPopover, p.shortcutButton, bounds(p.shortcutButton), uint64(3), func(event objc.ID) bool {
+		key := send[uint16](event, sel("keyCode"))
+		flags := uint64(send[uint](event, sel("modifierFlags")))
+		if (key != keyEscape || userModifiers(flags) != 0) &&
+			!panelShortcutMatchesAction(p.shortcuts, shortcut.ShortcutHelp, key, flags) {
+			return false
+		}
+		if !send[bool](event, sel("isARepeat")) {
+			p.shortcutPopover.Send(sel("close"))
+		}
+		return true
+	})
 }

@@ -196,31 +196,3 @@ func previewKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 	}
 	return historyKeyActionWith(shortcuts, key, flags, row)
 }
-
-// isSearchEditingKey reports keys that belong to the search field editor while
-// the query is being typed. Window shortcuts bound to these keys only run from
-// the list or when the search box is empty. Return is not listed: a single-line
-// field does not edit text on Enter, so searchKeepsKey decides it separately.
-func isSearchEditingKey(key uint16) bool {
-	switch key {
-	case keySpace, keyTab, keyDelete, keyForwardDelete,
-		keyEscape, keyLeftArrow, keyRightArrow, keyHome, keyEnd:
-		return true
-	}
-	return false
-}
-
-// searchKeepsKey reports whether the search field editor, rather than a window
-// shortcut, receives key while the query is being typed. Modified keys are never
-// kept here. Return is kept only while an input method is confirming composed
-// text, so a shortcut bound to plain Return or Enter runs from the field.
-func searchKeepsKey(key uint16, flags uint64, markedText bool) bool {
-	if userModifiers(flags) != 0 {
-		return false
-	}
-	switch key {
-	case keyReturn, keyEnter:
-		return markedText
-	}
-	return isSearchEditingKey(key)
-}

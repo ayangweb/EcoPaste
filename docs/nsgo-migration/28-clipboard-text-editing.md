@@ -61,6 +61,8 @@
 
 ## 实现位置
 
+编辑器及其他组件与面板快捷键的冲突治理另见 [快捷键与组件交互的统一路由](./29-shortcut-interaction-routing.md)。该方案统一输入、选区、Popover、菜单与模态交互的按键归属，取代预览复制等分散保护。
+
 - **共享层**：`internal/presentation/history.go`（`EditContent`、`EditSave`）、`internal/presentation/shortcuts.go`（`PanelShortcuts.EditEnabled`/`Edit`）；`internal/shortcut/scope.go`（`Edit` 动作，可自定义，默认 `Primary("E")`）；`internal/settings/shortcuts.go`。
 - **数据与服务**：`internal/database/items.go`（`TextUpdate`、`UpdateText` 单条 UPDATE，`WHERE id=? AND kind='text'`）；`internal/clipboard/edit.go`（`EditContent`、`Service.EditText`，复用文本子类型、敏感识别、摘要与哈希计算）。
 - **模型接口与装配**：`internal/ui/history_types.go`、`internal/desktopui/models.go`、`internal/app/history_edit.go`、`internal/desktopapp/history_edit.go` 及 `windows_history.go`/`linux_history.go`。

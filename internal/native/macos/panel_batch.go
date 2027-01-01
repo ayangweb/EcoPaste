@@ -168,12 +168,6 @@ func (p *Panel) updateOrderLabel(cell objc.ID, index int) {
 	setSelectionBadgePosition(badge, p.multi.Position(id))
 }
 func (p *Panel) selectionKey(key uint16, flags uint64, repeat bool) bool {
-	if p.previewing || !send[bool](p.view.Send(sel("window")), sel("isKeyWindow")) {
-		return false
-	}
-	if p.searchFieldFocused() && (p.searchHasMarkedText() || p.searchText() != "") {
-		return false
-	}
 	if commandShortcut(flags) && shortcutKeyName(key) == "A" {
 		if !repeat {
 			p.selectResults()

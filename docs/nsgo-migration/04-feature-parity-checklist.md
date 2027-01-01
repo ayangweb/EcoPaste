@@ -499,3 +499,13 @@ Issue 希望剪贴板同时包含多种格式时，不再只按固定优先级�
 数据层只更新文本内容及其派生字段（哈希、搜索文本、摘要、大小、子类型、敏感标记），不刷新 `updated_at`，不改收藏、置顶、分组、备注与创建时间；空串拒绝、纯空白允许、大小沿用采集上限、重复内容保留行身份、编辑不回写系统剪贴板。完整需求、竞品调研、设计与验证见 [剪贴板内容编辑](./28-clipboard-text-editing.md)。
 
 验证：新增 `internal/clipboard/edit_test.go`、`internal/database/items_test.go`（`UpdateText`）、`internal/app/history_edit_test.go`、`internal/ui/history_edit_test.go`、`internal/desktopui/panel_edit_test.go`、`internal/native/macos/panel_edit_popover_test.go` 及 Linux/Windows 装配测试；`gofmt`、`go vet ./...`、`go test ./...`、Linux/Windows `go vet ./internal/desktopapp` 通过。macOS 真机人工交互及 Windows/Linux 真机界面尚未验收。
+
+## 21. 快捷键与组件交互归属（2027-01-01）
+
+状态：统一机制已实现，自动回归覆盖共享策略、NSGo 组件与 macOS 原生事件；目标平台人工交互验收仍待补齐。
+
+复制、粘贴、删除、导航等窗口快捷键先验证当前窗口、焦点、IME、选区与交互范围，再执行条目动作。Popover、Dialog、输入、选择器和菜单保有自己的编辑与操作键；搜索只保留明确的列表桥接键。普通工具栏按钮保留 Enter/Space，列表焦点、非编辑组合键及原有批选体验继续可用。预览选区复制并入同一决策，普通/纯文本复制、自定义绑定、禁用整条 Copy、复制失败、焦点切换均使用当前选区契约。
+
+macOS 通过公共 Popover/菜单生命周期与原生 responder 事实保护所有窗口分发入口；Windows/Linux 复用 NSGo 模态隔离，非模态弹层使用可嵌套的统一交互范围，可变快捷键由可销毁的绑定代持有。面板隐藏、失活、组件卸载及搜索/列表原生 Enter 回调也验证所有权，避免旁路和陈旧绑定。没有新增依赖或改变快捷键存储格式。
+
+验证范围、成熟项目依据、实现文件与真实命令结果见 [快捷键与组件交互的统一路由](./29-shortcut-interaction-routing.md)。macOS 原生测试使用真实 AppKit 控件与事件、私有 pasteboard；共享界面使用 headless 组件交互，Windows/Linux amd64/arm64 通过交叉静态检查。这些检查不等同于目标系统人工验收，真实应用 Edit 菜单鼠标操作与通知时序仍需手工验证。

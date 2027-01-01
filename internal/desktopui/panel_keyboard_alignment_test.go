@@ -35,39 +35,29 @@ func resetPasted(history *fakeHistory) {
 	history.mu.Unlock()
 }
 
-// TestPanelEnterAfterTabLeavesSearchPastes covers the reported regression:
-// once Tab moves focus from the search field to a toolbar button, Return must
-// still paste the selected row instead of pressing that button.
-func TestPanelEnterAfterTabLeavesSearchPastes(t *testing.T) {
+func TestPanelEnterAfterTabActivatesFocusedControl(t *testing.T) {
 	history := &fakeHistory{items: alignmentItems()}
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:First clip", 2*time.Second)
-	waitForSearchFocus(t, app, "panel open")
-
 	app.Key("tab")
 	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-multi").Focused })
 	app.Key("tab")
 	app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-clear").Focused })
 	app.Key("enter")
-	waitForPaste(t, app, history, "one")
-	if app.Exists("id:clear-confirm") {
-		t.Fatal("Return pressed the focused toolbar button instead of pasting")
-	}
+	app.WaitFor("id:clear-confirm", 2*time.Second)
+	requireNoHistoryCalls(t, app, history, "activating a focused toolbar button pasted a row")
 }
 
 func TestPanelFocusedToolbarButtonKeepsWindowKeys(t *testing.T) {
-	t.Run("space previews", func(t *testing.T) {
+	t.Run("space activates the focused control", func(t *testing.T) {
 		history := &fakeHistory{items: alignmentItems(), preview: alignmentPreview()}
 		app := startPanel(t, Model{History: history})
 		app.WaitFor("text:First clip", 2*time.Second)
-		waitForSearchFocus(t, app, "panel open")
-		app.Key("tab")
-		app.WaitUntil(2*time.Second, func() bool { return app.Find("id:history-multi").Focused })
-
+		app.Focus("id:history-multi")
 		app.Key("space")
-		app.WaitFor("id:history-preview", 2*time.Second)
-		if app.Exists("id:history-exit-multi") || app.Exists("id:clear-confirm") {
-			t.Fatal("Space pressed the focused toolbar button instead of toggling preview")
+		app.WaitFor("id:history-exit-multi", 2*time.Second)
+		if app.Exists("id:history-preview") {
+			t.Fatal("Space previewed a row instead of activating the focused control")
 		}
 	})
 
@@ -286,12 +276,12 @@ func TestPanelSearchFieldRunsPanelNavAndModifiedShortcuts(t *testing.T) {
 	// A customized Copy shortcut still runs from the search field; the
 	// default Control+C stays with the field editor.
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) {
-		s.Window.Copy = settings.ShortcutBinding{Enabled: true, Keys: "Alt+Shift+C"}
+		s.Window.Copy = settings.ShortcutBinding{Enabled: true, Keys: "Control+Shift+C"}
 	})
 	app.Focus("id:history-search")
 	app.Key("mod+c")
 	requireNoHistoryCalls(t, app, history, "default Control+C ran Copy from the search field")
-	app.Key("alt+shift+c")
+	app.Key("ctrl+shift+c")
 	waitForCopy(t, app, history, "entry-02", nil)
 }
 
@@ -302,7 +292,7 @@ func TestPanelCustomPasteShortcutWorksFromSearchField(t *testing.T) {
 	waitForSearchFocus(t, app, "panel open")
 
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) {
-		s.Window.Paste = settings.ShortcutBinding{Enabled: true, Keys: "Alt+J"}
+		s.Window.Paste = settings.ShortcutBinding{Enabled: true, Keys: "Control+Shift+J"}
 	})
 	app.Focus("id:history-search")
 	app.Type("id:history-search", "Second")
@@ -323,13 +313,13 @@ func TestPanelCustomPasteShortcutWorksFromSearchField(t *testing.T) {
 	requireNoHistoryCalls(t, app, history, "plain Enter pasted with a customized paste shortcut")
 	waitForSearchFocus(t, app, "submitting with a customized paste shortcut")
 
-	app.Key("alt+j")
+	app.Key("mod+shift+j")
 	waitForPaste(t, app, history, "two")
 
 	// The customized key also pastes from a focused toolbar button.
 	app.Focus("id:history-clear")
 	resetPasted(history)
-	app.Key("alt+j")
+	app.Key("mod+shift+j")
 	waitForPaste(t, app, history, "two")
 }
 
@@ -341,8 +331,8 @@ func TestPanelEnterBoundWindowActionRunsFromSearchField(t *testing.T) {
 		name  string
 		paste settings.ShortcutBinding
 	}{
-		{name: "customized paste", paste: settings.ShortcutBinding{Enabled: true, Keys: "Alt+J"}},
-		{name: "disabled paste", paste: settings.ShortcutBinding{Enabled: false, Keys: "Alt+J"}},
+		{name: "customized paste", paste: settings.ShortcutBinding{Enabled: true, Keys: "Control+Shift+J"}},
+		{name: "disabled paste", paste: settings.ShortcutBinding{Enabled: false, Keys: "Control+Shift+J"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -384,13 +374,13 @@ func TestPanelCustomDeleteShortcutStillDeletesWhileTyping(t *testing.T) {
 	waitForSearchFocus(t, app, "panel open")
 
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) {
-		s.Window.Delete = settings.ShortcutBinding{Enabled: true, Keys: "Alt+D"}
+		s.Window.Delete = settings.ShortcutBinding{Enabled: true, Keys: "Control+Alt+D"}
 	})
 	app.Focus("id:history-search")
 	app.Type("id:history-search", "clip")
 	app.WaitUntil(2*time.Second, func() bool { return searchText(app) == "clip" })
 
-	app.Key("alt+d")
+	app.Key("ctrl+alt+d")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
 	app.Press("id:delete-cancel")
 	app.WaitForGone("id:delete-confirm", 2*time.Second)
@@ -403,30 +393,23 @@ func TestPanelCustomDeleteShortcutStillDeletesWhileTyping(t *testing.T) {
 	}
 }
 
-func TestPanelModifiedDeleteKeyStillDeletesWhileTyping(t *testing.T) {
+func TestPanelModifiedDeleteKeyKeepsTextEditing(t *testing.T) {
 	history := &fakeHistory{items: alignmentItems(), updates: make(chan struct{}, 1)}
 	app := startPanel(t, Model{History: history})
 	app.WaitFor("text:First clip", 2*time.Second)
-	waitForSearchFocus(t, app, "panel open")
-
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) {
 		s.Window.Delete = settings.ShortcutBinding{Enabled: true, Keys: "Alt+Backspace"}
 	})
-	app.Focus("id:history-search")
 	app.Type("id:history-search", "clip")
-	app.WaitUntil(2*time.Second, func() bool { return searchText(app) == "clip" })
-
+	app.Key("alt+backspace")
+	app.Settle()
+	if app.Exists("id:delete-confirm") {
+		t.Fatal("Alt+Backspace deleted a history row while editing text")
+	}
+	requireNoHistoryCalls(t, app, history, "editing a query dispatched a history action")
+	app.Focus("id:history-list")
 	app.Key("alt+backspace")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
-	app.Press("id:delete-cancel")
-	app.WaitForGone("id:delete-confirm", 2*time.Second)
-	waitForSearchFocus(t, app, "cancelling a modified Delete key")
-
-	app.KeyPress("id:history-search", "Backspace")
-	app.WaitUntil(2*time.Second, func() bool { return searchText(app) == "cli" })
-	if app.Exists("id:delete-confirm") {
-		t.Fatal("Backspace deleted a row after Delete was customized to Alt+Backspace")
-	}
 }
 
 func TestPanelSearchFieldRunsWindowActions(t *testing.T) {
@@ -517,28 +500,4 @@ func TestPanelDialogKeepsItsOwnKeyboard(t *testing.T) {
 	app.WaitForGone("id:clear-confirm", 2*time.Second)
 	requireNoHistoryCalls(t, app, history, "Return on a dialog button reached the panel paste shortcut")
 	waitForSearchFocus(t, app, "closing the clear dialog with Return")
-}
-
-func TestSearchKeyReserveRules(t *testing.T) {
-	for _, key := range []string{"space", "tab", "backspace", "delete", "escape", "left", "right", "home", "end", "ctrl+c", "control+shift+c", "ctrl+alt+c"} {
-		if !searchEditingKey(key) {
-			t.Errorf("searchEditingKey(%q) = false, want true", key)
-		}
-	}
-	// Enter never edits the query, so a shortcut bound to it still runs from the field.
-	for _, key := range []string{"ctrl+v", "alt+j", "alt+shift+c", "ctrl+d", "f5", "shift+enter", "enter"} {
-		if searchEditingKey(key) {
-			t.Errorf("searchEditingKey(%q) = true, want false", key)
-		}
-	}
-	for _, key := range []string{"backspace", "delete"} {
-		if !isUnmodifiedDeletionKey(key) {
-			t.Errorf("isUnmodifiedDeletionKey(%q) = false, want true", key)
-		}
-	}
-	for _, key := range []string{"alt+backspace", "ctrl+delete", "alt+d", "ctrl+d", "f5"} {
-		if isUnmodifiedDeletionKey(key) {
-			t.Errorf("isUnmodifiedDeletionKey(%q) = true, want false", key)
-		}
-	}
 }

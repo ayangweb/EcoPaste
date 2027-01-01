@@ -63,7 +63,15 @@ func popoverContentBounds(width, height, padding float64) CGRect {
 // showPopover is the single entry point for presenting a popover so every
 // surface anchors the same way.
 func showPopover(popover, ofView objc.ID, rect CGRect, edge uint64) {
+	showPopoverWithKeys(popover, ofView, rect, edge, nil)
+}
+
+func showPopoverWithKeys(popover, ofView objc.ID, rect CGRect, edge uint64, key func(objc.ID) bool) {
+	registerInteractionPopover(popover, send[objc.ID](ofView, sel("window")), key)
 	popover.Send(sel("showRelativeToRect:ofView:preferredEdge:"), rect, ofView, edge)
+	if !send[bool](popover, sel("isShown")) {
+		forgetInteractionPopover(popover)
+	}
 }
 
 // newPopoverContentScrollView builds a borderless, transparent scroll view for

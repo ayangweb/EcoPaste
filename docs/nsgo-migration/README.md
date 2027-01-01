@@ -40,6 +40,8 @@
 | [25-cross-platform-adaptation.md](./25-cross-platform-adaptation.md) | Windows 与 Linux 跨平台适配的方案、实施进度、验证记录与决策 |
 | [26-linux-development-environment.md](./26-linux-development-environment.md) | Linux 开发与测试环境的方案评估、落地配置、AI 调试与验收操作手册（第 6 节，新会话接手必读）与实施记录 |
 | [27-macos-code-signing.md](./27-macos-code-signing.md) | macOS 无付费证书的固定自签名代码签名、TCC 权限跨版本保留、CI 接入、验证与限制 |
+| [28-clipboard-text-editing.md](./28-clipboard-text-editing.md) | 剪贴板历史文本编辑的需求、原生编辑器、数据语义、草稿保护与验证 |
+| [29-shortcut-interaction-routing.md](./29-shortcut-interaction-routing.md) | 快捷键与输入、选区、菜单及弹出层的全量审计、统一交互归属与回归矩阵 |
 
 ## 证据来源
 

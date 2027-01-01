@@ -106,8 +106,11 @@ func TestPreviewPositionFollowsSelectionBeforeContentReturns(t *testing.T) {
 		block.Release()
 		defer center.Send(sel("removeObserver:"), observer)
 		assertPreviewPointsAtSelection(t, panel)
+		window := send[objc.ID](panel.view, sel("window"))
+		window.Send(sel("makeKeyWindow"))
+		window.Send(sel("makeFirstResponder:"), panel.table)
 		for _, key := range []uint16{keyDownArrow, keyDownArrow, keyUpArrow, keyPageDown, keyEnd, keyHome} {
-			if !panel.handlePreviewKey(key, 0, false) {
+			if !panel.handlePanelKeyEvent(interactionKeyEvent(window, key, 0, false)) {
 				t.Errorf("preview did not handle navigation key %d", key)
 			}
 			assertPreviewPointsAtSelection(t, panel)

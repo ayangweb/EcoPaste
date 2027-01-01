@@ -3,7 +3,7 @@
 package macos
 
 import (
-	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -27,7 +27,7 @@ func historyTableMethods() []objc.MethodDef {
 func historyTableSuppressContextMenuHighlight(objc.ID, objc.SEL, int64) {}
 
 func historyTableCopy(self objc.ID, _ objc.SEL, _ objc.ID) {
-	if p := panelsByTable[self]; p != nil && p.selection != "" {
+	if p := panelsByTable[self]; p != nil && p.selection != "" && p.panelNativeCommandAllowed(shortcut.Copy) {
 		if !p.batchAction("copy", false) {
 			p.cx.Emit("copy", p.selection)
 		}
@@ -35,7 +35,7 @@ func historyTableCopy(self objc.ID, _ objc.SEL, _ objc.ID) {
 }
 
 func historyTablePaste(self objc.ID, _ objc.SEL, _ objc.ID) {
-	if p := panelsByTable[self]; p != nil && p.selection != "" {
+	if p := panelsByTable[self]; p != nil && p.selection != "" && p.panelNativeCommandAllowed(shortcut.Paste) {
 		if !p.batchAction("activate", false) {
 			p.cx.Emit("activate", p.selection)
 		}
@@ -146,16 +146,7 @@ func historyTableKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 		sendSuper[objc.ID](self, historyTableClass, sel("keyDown:"), event)
 		return
 	}
-	key := send[uint16](event, sel("keyCode"))
-	flags := uint64(send[uint](event, sel("modifierFlags")))
-	index := p.activeIndex()
-	row := presentation.HistoryRow{}
-	if index >= 0 && index < len(p.rows) {
-		row = p.rows[index]
-	}
-	repeat := send[bool](event, sel("isARepeat"))
-	action, handled := historyKeyActionWith(p.shortcuts, key, flags, row)
-	if !handled || !p.runPanelAction(action, row, repeat) {
+	if !p.handlePanelKeyEvent(event) {
 		sendSuper[objc.ID](self, historyTableClass, sel("keyDown:"), event)
 	}
 }

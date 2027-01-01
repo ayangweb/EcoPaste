@@ -6,87 +6,132 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
+	"github.com/ebitengine/purego/objc"
 )
 
-func TestSearchModeSuppressesDisabledArrowNavigation(t *testing.T) {
-	shortcuts := presentation.DefaultPanelShortcuts()
-	shortcuts.MoveUpEnabled = false
-	shortcuts.MoveDownEnabled = false
-	nav := functionModifier | numericPadModifier
-	for _, key := range []uint16{keyUpArrow, keyDownArrow} {
-		action, handled := searchModeKeyActionWith(shortcuts, key, nav, true)
-		if action != "suppress" || !handled {
-			t.Errorf("disabled arrow %d = %q, %v; want suppress, true", key, action, handled)
+func TestPanelSearchKeepsNativeTextEditing(t *testing.T) {
+	for _, query := range []string{"", "typed query"} {
+		t.Run(query, func(t *testing.T) {
+			withInteractionPanel(t, func(f *interactionFixture) {
+				p := f.panel
+				p.search.Send(sel("setStringValue:"), nsString(query))
+				f.focus(t, p.search)
+				f.events = nil
+				for _, key := range []struct {
+					key   uint16
+					flags uint64
+				}{
+					{keyC, commandModifier}, {keyV, commandModifier}, {7, commandModifier},
+					{6, commandModifier}, {6, commandModifier | shiftModifier},
+					{keyDelete, alternateModifier}, {keyDelete, commandModifier},
+					{keyLeftArrow, 0}, {keyRightArrow, shiftModifier}, {keyHome, 0}, {keyEnd, 0},
+					{keyReturn, commandModifier}, {keyReturn, shiftModifier}, {keyTab, 0},
+				} {
+					if f.key(key.key, key.flags) {
+						t.Errorf("search lost native editing key %d / %#x", key.key, key.flags)
+					}
+				}
+				if query != "" {
+					for _, key := range []uint16{keyDelete, keyForwardDelete, keySpace} {
+						if f.key(key, 0) {
+							t.Errorf("nonempty search lost typing key %d", key)
+						}
+					}
+				}
+				assertInteractionEvents(t, f)
+			})
+		})
+	}
+}
+
+func TestPanelSearchBridgesNavigationAndEmptySearchActions(t *testing.T) {
+	withInteractionPanel(t, func(f *interactionFixture) {
+		p := f.panel
+		f.focus(t, p.search)
+		f.events = nil
+		if !f.key(keyDownArrow, 0) || p.selection != "two" {
+			t.Error("search Down did not move the selected row")
 		}
-	}
+		f.events = nil
+		if !f.key(keyReturn, 0) {
+			t.Error("search Return did not activate selection")
+		}
+		assertInteractionEvents(t, f, "activate")
+		if !f.key(keyDelete, 0) {
+			t.Error("empty search Backspace did not delete selection")
+		}
+		assertInteractionEvents(t, f, "delete")
+		if !f.key(keySpace, 0) {
+			t.Error("empty search Space did not preview selection")
+		}
+		assertInteractionEvents(t, f, "preview")
+		p.shortcuts.MoveDownEnabled = false
+		before := p.selection
+		if !f.key(keyDownArrow, 0) || p.selection != before {
+			t.Error("disabled search navigation was not suppressed")
+		}
+		assertInteractionEvents(t, f)
+	})
 }
 
-func TestSearchKeepsKey(t *testing.T) {
-	cases := []struct {
-		name       string
-		key        uint16
-		flags      uint64
-		markedText bool
-		want       bool
-	}{
-		{name: "return runs shortcuts without marked text", key: keyReturn, want: false},
-		{name: "enter runs shortcuts without marked text", key: keyEnter, want: false},
-		{name: "return confirms marked text", key: keyReturn, markedText: true, want: true},
-		{name: "enter confirms marked text", key: keyEnter, markedText: true, want: true},
-		{name: "space edits the query", key: keySpace, want: true},
-		{name: "tab edits the query", key: keyTab, want: true},
-		{name: "backspace edits the query", key: keyDelete, want: true},
-		{name: "forward delete edits the query", key: keyForwardDelete, want: true},
-		{name: "escape stays with the field", key: keyEscape, want: true},
-		{name: "left edits the query", key: keyLeftArrow, want: true},
-		{name: "right edits the query", key: keyRightArrow, want: true},
-		{name: "home edits the query", key: keyHome, want: true},
-		{name: "end edits the query", key: keyEnd, want: true},
-		{name: "letters are not reserved", key: keyC, want: false},
-		{name: "command return runs shortcuts", key: keyReturn, flags: commandModifier, want: false},
-		{name: "shift return runs shortcuts", key: keyReturn, flags: shiftModifier, want: false},
-		{name: "command return keeps marked text out", key: keyReturn, flags: commandModifier, markedText: true, want: false},
-		{name: "command space runs shortcuts", key: keySpace, flags: commandModifier, want: false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := searchKeepsKey(tc.key, tc.flags, tc.markedText); got != tc.want {
-				t.Errorf("searchKeepsKey(%d, %#x, %v) = %v, want %v", tc.key, tc.flags, tc.markedText, got, tc.want)
+func TestPanelSearchSelectionAndCompositionHavePriority(t *testing.T) {
+	withInteractionPanel(t, func(f *interactionFixture) {
+		p := f.panel
+		p.search.Send(sel("setStringValue:"), nsString("query"))
+		f.focus(t, p.search)
+		editor := send[objc.ID](p.search, sel("currentEditor"))
+		if editor == 0 {
+			t.Fatal("search did not start an AppKit field editor")
+		}
+		editor.Send(sel("setSelectedRange:"), NSRange{Length: 2})
+		f.events = nil
+		for _, key := range []struct {
+			key   uint16
+			flags uint64
+		}{{0, commandModifier}, {keyUpArrow, shiftModifier}, {keyDownArrow, shiftModifier}, {keyDelete, 0}} {
+			if f.key(key.key, key.flags) {
+				t.Errorf("search text selection lost key %d", key.key)
 			}
-		})
-	}
+		}
+		assertInteractionEvents(t, f)
+		editor.Send(sel("setMarkedText:selectedRange:replacementRange:"), nsString("拼"),
+			NSRange{Location: 1}, NSRange{Location: ^uint64(0)})
+		if !nativeHasMarkedText(editor) {
+			t.Fatal("fixture did not start an input-method composition")
+		}
+		for _, key := range interactionConflictKeys {
+			if f.key(key.key, key.flags) {
+				t.Errorf("IME lost key %d / %#x to the panel", key.key, key.flags)
+			}
+		}
+		assertInteractionEvents(t, f)
+		editor.Send(sel("unmarkText"))
+	})
 }
 
-func TestSearchModeKeyAction(t *testing.T) {
-	nav := functionModifier | numericPadModifier
-	cases := []struct {
-		name        string
-		key         uint16
-		flags       uint64
-		searchEmpty bool
-		action      string
-		handled     bool
-	}{
-		{name: "plain up moves the selection", key: keyUpArrow, flags: nav, action: "previousRow", handled: true},
-		{name: "plain down moves the selection", key: keyDownArrow, flags: nav, action: "nextRow", handled: true},
-		{name: "shift up stays in the field", key: keyUpArrow, flags: shiftModifier | nav, handled: false},
-		{name: "command up stays in the field", key: keyUpArrow, flags: commandModifier | nav, handled: false},
-		{name: "left edits the query", key: keyLeftArrow, flags: nav, handled: false},
-		{name: "right edits the query", key: keyRightArrow, flags: nav, handled: false},
-		{name: "return activates", key: keyReturn, action: "activate", handled: true},
-		{name: "enter activates", key: keyEnter, action: "activate", handled: true},
-		{name: "command return falls through", key: keyReturn, flags: commandModifier, handled: false},
-		{name: "backspace deletes when empty", key: keyDelete, searchEmpty: true, action: "delete", handled: true},
-		{name: "forward delete deletes when empty", key: keyForwardDelete, searchEmpty: true, action: "delete", handled: true},
-		{name: "backspace edits while searching", key: keyDelete, searchEmpty: false, handled: false},
-		{name: "plain space is not claimed here", key: keySpace, handled: false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			action, handled := searchModeKeyAction(tc.key, tc.flags, tc.searchEmpty)
-			if action != tc.action || handled != tc.handled {
-				t.Errorf("searchModeKeyAction() = %q, %v; want %q, %v", action, handled, tc.action, tc.handled)
+func TestPreviewDoesNotOverrideSearchFocus(t *testing.T) {
+	withInteractionPanel(t, func(f *interactionFixture) {
+		p := f.panel
+		p.setPreview(presentation.PreviewContent{Active: true, Text: "preview selection"})
+		p.previewText.Send(sel("setSelectedRange:"), NSRange{Length: 7})
+		p.search.Send(sel("setStringValue:"), nsString("current query"))
+		f.focus(t, p.search)
+		editor := send[objc.ID](p.search, sel("currentEditor"))
+		editor.Send(sel("setSelectedRange:"), NSRange{Length: 7})
+		ctx, selected := p.panelInteraction(f.window, "meta+c")
+		if ctx.Target != shortcut.TargetSearch || selected != editor {
+			t.Fatalf("search beneath preview had target %v / responder %x", ctx.Target, selected)
+		}
+		f.events = nil
+		for _, key := range []struct {
+			key   uint16
+			flags uint64
+		}{{keyC, commandModifier}, {keyV, commandModifier}, {keyDelete, alternateModifier}, {keyDelete, 0}} {
+			if f.key(key.key, key.flags) {
+				t.Errorf("preview overrode search editing key %d", key.key)
 			}
-		})
-	}
+		}
+		assertInteractionEvents(t, f)
+	})
 }

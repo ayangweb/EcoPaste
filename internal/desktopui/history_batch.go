@@ -76,14 +76,14 @@ func (s *panelState) selectMultipleFocus(index int, extend, additive, keyboardFo
 	s.revealIndex(index)
 }
 func (s *panelState) extendSelection(delta int) {
-	if s.shortcutBlocked() || s.previewOpen.Get() {
+	if s.previewOpen.Get() {
 		return
 	}
 	current, _ := s.rowPosition(s.selectedID.Get())
 	s.selectMultipleFocus(presentation.NextRowIndex(current, delta, len(s.rows.Get())), true, false, true)
 }
 func (s *panelState) selectResults() {
-	if s.shortcutBlocked() || s.previewOpen.Get() || s.model.ReadOnly || s.model.History == nil || s.pendingSearch != nil {
+	if s.previewOpen.Get() || s.model.ReadOnly || s.model.History == nil || s.pendingSearch != nil {
 		return
 	}
 	s.beginSelection()
