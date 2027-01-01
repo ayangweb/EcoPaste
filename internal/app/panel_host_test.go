@@ -84,39 +84,51 @@ func TestPanelMiddleClickSettingsStayIndependent(t *testing.T) {
 	}, nsgotest.Environment(core.Environment{
 		OS: core.OSMacOS, Idiom: core.IdiomDesktop, CanWatchPointer: true,
 	}))
-	if app.WatchingPointer() || history.PanelOptions().Behavior.MiddleClickPastePlain {
+	if app.WatchingPointer() || history.PanelOptions().Behavior.MiddleClickAction != settings.MiddleClickDisabled {
 		t.Fatal("middle-click actions should be disabled by default")
 	}
-	for _, change := range []struct {
-		path        string
-		value       any
-		wake, plain bool
-	}{
-		{"content.middleClickAction", "pastePlain", false, true},
-		{"window.middleClick", true, true, true},
-		{"content.middleClickAction", "disabled", true, false},
-		{"window.middleClick", false, false, false},
-	} {
-		if err := model.Apply(change.path, change.value); err != nil {
+	if err := model.Apply("content.autoPaste", string(settings.AutoPasteSingleClickCopy)); err != nil {
+		t.Fatal(err)
+	}
+	for _, wake := range []bool{false, true} {
+		if err := model.Apply("window.middleClick", wake); err != nil {
 			t.Fatal(err)
 		}
-		app.Settle()
-		if app.WatchingPointer() != change.wake {
-			t.Fatalf("after %s=%v: global hook=%v, want %v", change.path, change.value, app.WatchingPointer(), change.wake)
+		for _, action := range []settings.MiddleClickAction{
+			settings.MiddleClickDisabled, settings.MiddleClickCopy, settings.MiddleClickPaste, settings.MiddleClickPastePlain,
+		} {
+			if err := model.Apply("content.middleClickAction", string(action)); err != nil {
+				t.Fatal(err)
+			}
+			app.Settle()
+			if app.WatchingPointer() != wake {
+				t.Fatalf("wake=%v action=%v: global hook=%v", wake, action, app.WatchingPointer())
+			}
+			behavior := history.PanelOptions().Behavior
+			if behavior.MiddleClickAction != action {
+				t.Fatalf("wake=%v: local middle-click action=%v, want %v", wake, behavior.MiddleClickAction, action)
+			}
+			if !behavior.SingleClick || behavior.DoubleClick || behavior.Paste {
+				t.Fatal("middle-click settings changed the left-click action")
+			}
+			app.PointerEvent(core.PointerEvent{Kind: core.PointerDown, Button: core.MouseButtonMiddle, Clicks: 1})
+			app.Settle()
+			var visible bool
+			app.Post(func() {
+				visible = host.window.Visible()
+				host.Hide()
+			})
+			app.Settle()
+			if visible != wake {
+				t.Fatalf("wake=%v action=%v: middle click opened window=%v", wake, action, visible)
+			}
 		}
-		if got := history.PanelOptions().Behavior.MiddleClickPastePlain; got != change.plain {
-			t.Fatalf("after %s=%v: plain paste=%v, want %v", change.path, change.value, got, change.plain)
-		}
-		app.PointerEvent(core.PointerEvent{Kind: core.PointerDown, Button: core.MouseButtonMiddle, Clicks: 1})
-		app.Settle()
-		var visible bool
-		app.Post(func() {
-			visible = host.window.Visible()
-			host.Hide()
-		})
-		app.Settle()
-		if visible != change.wake {
-			t.Fatalf("after %s=%v: middle click opened panel=%v, want %v", change.path, change.value, visible, change.wake)
-		}
+	}
+	if err := model.Apply("window.middleClick", false); err != nil {
+		t.Fatal(err)
+	}
+	app.Settle()
+	if app.WatchingPointer() {
+		t.Fatal("disabling window opening left the global hook installed")
 	}
 }

@@ -9,9 +9,9 @@ import (
 	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
-func TestWindowsMiddleClickPlainPasteIsIndependentFromGlobalOpen(t *testing.T) {
+func TestWindowsMiddleClickActionIsIndependentFromGlobalOpen(t *testing.T) {
 	for _, open := range []bool{false, true} {
-		for _, action := range []settings.MiddleClickAction{settings.MiddleClickDisabled, settings.MiddleClickPastePlain} {
+		for _, action := range []settings.MiddleClickAction{settings.MiddleClickDisabled, settings.MiddleClickCopy, settings.MiddleClickPaste, settings.MiddleClickPastePlain} {
 			t.Run(fmt.Sprintf("open=%v/action=%s", open, action), func(t *testing.T) {
 				history := newBehaviorHistory(t)
 				if _, err := history.store.Update(map[string]any{
@@ -22,8 +22,8 @@ func TestWindowsMiddleClickPlainPasteIsIndependentFromGlobalOpen(t *testing.T) {
 				}); err != nil {
 					t.Fatal(err)
 				}
-				if got, want := history.PanelOptions().Behavior.MiddleClickPastePlain, action == settings.MiddleClickPastePlain; got != want {
-					t.Fatalf("plain middle-click paste=%v, want %v", got, want)
+				if got := history.PanelOptions().Behavior.MiddleClickAction; got != action {
+					t.Fatalf("middle-click action=%s, want %s", got, action)
 				}
 			})
 		}

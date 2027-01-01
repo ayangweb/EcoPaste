@@ -37,12 +37,16 @@ func TestSettingsMouseActionsShareCardAndHaveRowHints(t *testing.T) {
 		if open.kind != "bool" || !send[bool](open.control, sel("isKindOfClass:"), class("NSSwitch")) {
 			t.Error("global middle-click open is not an independent native switch")
 		}
-		if !slices.Equal(middle.options, []string{"disabled", "pastePlain"}) {
+		if !slices.Equal(middle.options, []string{"disabled", "copy", "paste", "pastePlain"}) {
 			t.Errorf("middle-click action options = %v", middle.options)
 		}
-		if len(middle.choices) != 2 || middle.choices[0].Key != i18n.SettingsDisabled ||
-			middle.choices[1].Key != i18n.SettingsMiddleClickPastePlain {
-			t.Errorf("middle-click action labels = %+v", middle.choices)
+		if len(middle.choices) != 4 {
+			t.Fatalf("middle-click action labels = %+v", middle.choices)
+		}
+		for index, key := range []i18n.Key{i18n.SettingsDisabled, i18n.MenuCopy, i18n.MenuPaste, i18n.SettingsMiddleClickPastePlain} {
+			if middle.choices[index].Key != key {
+				t.Errorf("middle-click action label %d = %v, want %v", index, middle.choices[index].Key, key)
+			}
 		}
 		document := left.control.Send(sel("superview"))
 		subviews := document.Send(sel("subviews"))
@@ -145,42 +149,40 @@ func TestSettingsMiddleClickControlsShowIndependentValues(t *testing.T) {
 		if middle == nil || open == nil {
 			t.Fatal("middle-click controls are missing")
 		}
-		for _, values := range []presentation.SettingsValues{
-			{MiddleClickAction: "disabled"},
-			{MiddleClick: true, MiddleClickAction: "disabled"},
-			{MiddleClickAction: "pastePlain"},
-			{MiddleClick: true, MiddleClickAction: "pastePlain"},
-		} {
-			view.apply(values)
-			if objcState(open.control) != boolInt(values.MiddleClick) {
-				t.Errorf("global open state changed for open=%v, action=%q", values.MiddleClick, values.MiddleClickAction)
-			}
-			index := send[int64](middle.control, sel("indexOfSelectedItem"))
-			if index < 0 || index >= int64(len(middle.options)) || middle.options[index] != values.MiddleClickAction {
-				t.Errorf("middle action does not show %q for open=%v", values.MiddleClickAction, values.MiddleClick)
-			}
-			if !send[bool](middle.control, sel("isEnabled")) || !send[bool](open.control, sel("isEnabled")) {
-				t.Errorf("middle-click controls disabled each other for open=%v, action=%q", values.MiddleClick, values.MiddleClickAction)
-			}
-		}
+		actions := []string{"disabled", "copy", "paste", "pastePlain"}
+		for index, action := range actions {
+			for _, enabled := range []bool{false, true} {
+				view.apply(presentation.SettingsValues{MiddleClick: enabled, MiddleClickAction: action})
+				if objcState(open.control) != boolInt(enabled) {
+					t.Errorf("global open state changed for open=%v, action=%q", enabled, action)
+				}
+				if selected := send[int64](middle.control, sel("indexOfSelectedItem")); selected != int64(index) {
+					t.Errorf("middle action does not show %q for open=%v", action, enabled)
+				}
+				if !send[bool](middle.control, sel("isEnabled")) || !send[bool](open.control, sel("isEnabled")) {
+					t.Errorf("middle-click controls disabled each other for open=%v, action=%q", enabled, action)
+				}
 
-		*changes = nil
-		middle.control.Send(sel("selectItemAtIndex:"), int64(0))
-		settingsPopupChanged(0, 0, middle.control)
-		if len(*changes) != 1 || (*changes)[0].Path != "content.middleClickAction" || (*changes)[0].Value != "disabled" {
-			t.Errorf("middle-click action emitted %+v", *changes)
-		}
-		if objcState(open.control) != 1 {
-			t.Error("changing middle-click action modified global open switch")
-		}
-		*changes = nil
-		open.control.Send(sel("setState:"), int64(0))
-		settingsToggleChanged(0, 0, open.control)
-		if len(*changes) != 1 || (*changes)[0].Path != "window.middleClick" || (*changes)[0].Value != false {
-			t.Errorf("global middle-click open emitted %+v", *changes)
-		}
-		if send[int64](middle.control, sel("indexOfSelectedItem")) != 0 {
-			t.Error("changing global open switch modified middle-click action")
+				*changes = nil
+				next := (index + 1) % len(actions)
+				middle.control.Send(sel("selectItemAtIndex:"), int64(next))
+				settingsPopupChanged(0, 0, middle.control)
+				if len(*changes) != 1 || (*changes)[0].Path != "content.middleClickAction" || (*changes)[0].Value != actions[next] {
+					t.Errorf("middle-click action emitted %+v, want %q", *changes, actions[next])
+				}
+				if objcState(open.control) != boolInt(enabled) {
+					t.Error("changing middle-click action modified global open switch")
+				}
+				*changes = nil
+				open.control.Send(sel("setState:"), boolInt(!enabled))
+				settingsToggleChanged(0, 0, open.control)
+				if len(*changes) != 1 || (*changes)[0].Path != "window.middleClick" || (*changes)[0].Value != !enabled {
+					t.Errorf("global middle-click open emitted %+v", *changes)
+				}
+				if send[int64](middle.control, sel("indexOfSelectedItem")) != int64(next) {
+					t.Error("changing global open switch modified middle-click action")
+				}
+			}
 		}
 	})
 }
@@ -240,10 +242,10 @@ func TestSettingsMouseActionLabelsFitInBothLanguages(t *testing.T) {
 				}
 			}
 			middle := fields["content.middleClickAction"]
-			if count := send[uint](middle.control, sel("numberOfItems")); count != 2 {
+			if count := send[uint](middle.control, sel("numberOfItems")); count != 4 {
 				t.Errorf("%s middle-click menu has %d items", language, count)
 			}
-			for index, key := range []i18n.Key{i18n.SettingsDisabled, i18n.SettingsMiddleClickPastePlain} {
+			for index, key := range []i18n.Key{i18n.SettingsDisabled, i18n.MenuCopy, i18n.MenuPaste, i18n.SettingsMiddleClickPastePlain} {
 				if text := goString(middle.control.Send(sel("itemTitleAtIndex:"), int64(index))); text != i18n.T(key) {
 					t.Errorf("%s middle-click menu option %d = %q, want %q", language, index, text, i18n.T(key))
 				}

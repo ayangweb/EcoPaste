@@ -39,6 +39,8 @@ func (v *SettingsView) buildInteractionPage() {
 	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsMiddleClickAction, "content.middleClickAction",
 		[]settingsOption{
 			{Key: i18n.SettingsDisabled, Value: "disabled"},
+			{Key: i18n.MenuCopy, Value: "copy"},
+			{Key: i18n.MenuPaste, Value: "paste"},
 			{Key: i18n.SettingsMiddleClickPastePlain, Value: "pastePlain"},
 		}, func(s presentation.SettingsValues) string { return s.MiddleClickAction })
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,

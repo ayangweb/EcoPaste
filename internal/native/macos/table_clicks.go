@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 )
@@ -125,11 +126,21 @@ func historyTableMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 	}
 }
 
-// middleClickRow pastes the row as plain text when the panel action is enabled.
-// It reports whether the row was handled; multi-selection keeps its
+// middleClickRow runs the configured row action. Multi-selection keeps its
 // existing middle-click behaviour so checking rows is not interrupted.
 func (p *Panel) middleClickRow(row int) bool {
-	if p == nil || !p.behavior.MiddleClickPastePlain || p.multi.Active() || row < 0 || row >= len(p.rows) {
+	if p == nil || p.multi.Active() || row < 0 || row >= len(p.rows) {
+		return false
+	}
+	var event string
+	switch p.behavior.MiddleClickAction {
+	case settings.MiddleClickCopy:
+		event = "copy"
+	case settings.MiddleClickPaste:
+		event = "activate"
+	case settings.MiddleClickPastePlain:
+		event = "activatePlain"
+	default:
 		return false
 	}
 	if p.editPopoverActive() {
@@ -139,7 +150,7 @@ func (p *Panel) middleClickRow(row int) bool {
 	cancelPendingClick(p.table)
 	p.pendingClick = ""
 	p.selectRow(row)
-	p.cx.Emit("activatePlain", p.rows[row].ID)
+	p.cx.Emit(event, p.rows[row].ID)
 	return true
 }
 

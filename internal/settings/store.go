@@ -285,7 +285,7 @@ func validateContent(s Settings) error {
 		return err
 	}
 	if err := validateOneOf("clipboard.content.middleClickAction", s.Clipboard.Content.MiddleClickAction,
-		MiddleClickDisabled, MiddleClickPastePlain); err != nil {
+		MiddleClickDisabled, MiddleClickCopy, MiddleClickPaste, MiddleClickPastePlain); err != nil {
 		return err
 	}
 	return validateOneOf("clipboard.content.sort", s.Clipboard.Content.Sort,

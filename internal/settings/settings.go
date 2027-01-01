@@ -76,6 +76,8 @@ type MiddleClickAction string
 
 const (
 	MiddleClickDisabled   MiddleClickAction = "disabled"
+	MiddleClickCopy       MiddleClickAction = "copy"
+	MiddleClickPaste      MiddleClickAction = "paste"
 	MiddleClickPastePlain MiddleClickAction = "pastePlain"
 )
 

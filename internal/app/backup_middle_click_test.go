@@ -100,8 +100,8 @@ func TestBackupOverwriteRefreshesIndependentMiddleClickSettings(t *testing.T) {
 			if cfg.Window.MiddleClick != !initialWake || cfg.Content.MiddleClickAction != restoreAction {
 				t.Fatalf("restored middle-click settings: wake=%v action=%v", cfg.Window.MiddleClick, cfg.Content.MiddleClickAction)
 			}
-			if got := newHistoryModel(runtime, store).PanelOptions().Behavior.MiddleClickPastePlain; got != initialWake {
-				t.Fatalf("local paste behavior = %v, want %v", got, initialWake)
+			if got := newHistoryModel(runtime, store).PanelOptions().Behavior.MiddleClickAction; got != restoreAction {
+				t.Fatalf("local middle-click action = %v, want %v", got, restoreAction)
 			}
 		})
 	}

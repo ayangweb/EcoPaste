@@ -210,25 +210,6 @@ func (s *panelState) clickRow(id string, clicks int) {
 	}
 }
 
-// middleClickRow pastes a row as plain text when that action is enabled.
-// Multi-selection keeps its existing middle-click behaviour.
-func (s *panelState) middleClickRow(id string) {
-	if id == "" || s.model.ReadOnly || s.model.History == nil || s.multi.Active() ||
-		!s.model.History.PanelOptions().Behavior.MiddleClickPastePlain {
-		return
-	}
-	index, found := s.rowPosition(id)
-	s.cancelPendingClick()
-	s.selectRow(id)
-	if s.searchRef != nil {
-		s.searchRef.Blur()
-	}
-	if found {
-		s.revealIndex(index)
-	}
-	s.pastePlainID(id)
-}
-
 // pendingClickAction is the single-click action waiting to see whether a
 // second click replaces it. Arm it on the panel scope so its timer runs on the
 // app clock (virtual in tests) and is stopped automatically when the panel

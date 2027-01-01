@@ -122,45 +122,6 @@ func TestPanelSingleAndDoubleClickActions(t *testing.T) {
 	}
 }
 
-func TestPanelMiddleClickPastesPlainTextWhenEnabled(t *testing.T) {
-	for _, enabled := range []bool{false, true} {
-		t.Run(map[bool]string{false: "disabled", true: "enabled"}[enabled], func(t *testing.T) {
-			history := &fakeHistory{
-				items: panelHistoryItems(),
-				panelOptions: presentation.HistoryPanelOptions{Behavior: presentation.PanelBehavior{
-					MiddleClickPastePlain: enabled,
-				}},
-			}
-			app := startPanel(t, Model{History: history})
-			app.WaitFor("text:Second clip", 2*time.Second)
-
-			app.MouseDown("text:Second clip", core.MouseButtonMiddle)
-			app.MouseUp("text:Second clip", core.MouseButtonMiddle)
-			if enabled {
-				waitHistory(t, app, history, func(h *fakeHistory) bool { return h.pastePlainCalls == 1 })
-			} else {
-				app.Settle()
-			}
-			history.mu.Lock()
-			plainID, plainCalls := history.pastedPlainID, history.pastePlainCalls
-			normalID, pasteCalls := history.pastedID, history.pasteCalls
-			history.mu.Unlock()
-			if enabled {
-				if plainID != "two" || plainCalls != 1 || normalID != "" || pasteCalls != 0 {
-					t.Fatalf("plain paste = (%q, %d), normal paste = (%q, %d)", plainID, plainCalls, normalID, pasteCalls)
-				}
-				if app.Exists("id:history-preview") {
-					t.Fatal("middle click opened the preview overlay")
-				}
-				return
-			}
-			if plainCalls != 0 || pasteCalls != 0 {
-				t.Fatalf("disabled middle click still pasted: plain=%d normal=%d", plainCalls, pasteCalls)
-			}
-		})
-	}
-}
-
 func TestPanelOpenBehaviorPreservesAndResetsView(t *testing.T) {
 	history := &fakeHistory{items: panelHistoryItems()}
 	env := func(lifecycle core.Lifecycle) core.Environment {

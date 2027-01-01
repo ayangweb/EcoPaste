@@ -21,52 +21,50 @@ func assertNoPanelActions(t *testing.T, app *nsgotest.App, history *fakeHistory)
 	}
 }
 
-func TestPanelDialogsBlockMiddleClickPaste(t *testing.T) {
-	for _, tc := range []struct{ name, key, dialog, input, cancel string }{
-		{"edit", "mod+e", "edit-editor", "edit-editor-input", "edit-cancel"},
-		{"note", "mod+m", "note-editor", "note-editor-input", "note-cancel"},
-		{"delete confirmation", "backspace", "delete-confirm", "", "delete-cancel"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			history := &fakeHistory{
-				items: alignmentItems(),
-				panelOptions: presentation.HistoryPanelOptions{Behavior: presentation.PanelBehavior{
-					MiddleClickPastePlain: true,
-				}},
-			}
-			app := startPanel(t, Model{History: history})
-			app.WaitFor("id:history-row-one", time.Second)
-			app.Key(tc.key)
-			dialog := "id:" + tc.dialog
-			app.WaitFor(dialog, time.Second)
-			waitForEntered(t, app, dialog)
-			if tc.input != "" {
-				app.Clear("id:" + tc.input)
-				app.Type("id:"+tc.input, "Unsubmitted draft")
-			}
+func TestPanelDialogsBlockMiddleClickActions(t *testing.T) {
+	for _, action := range []settings.MiddleClickAction{settings.MiddleClickCopy, settings.MiddleClickPaste, settings.MiddleClickPastePlain} {
+		for _, tc := range []struct{ name, key, dialog, input, cancel string }{
+			{"edit", "mod+e", "edit-editor", "edit-editor-input", "edit-cancel"},
+			{"note", "mod+m", "note-editor", "note-editor-input", "note-cancel"},
+			{"delete confirmation", "backspace", "delete-confirm", "", "delete-cancel"},
+		} {
+			t.Run(string(action)+"/"+tc.name, func(t *testing.T) {
+				history := &fakeHistory{
+					items: alignmentItems(),
+					panelOptions: presentation.HistoryPanelOptions{Behavior: presentation.PanelBehavior{
+						MiddleClickAction: action,
+					}},
+				}
+				app := startPanel(t, Model{History: history})
+				app.WaitFor("id:history-row-one", time.Second)
+				app.Key(tc.key)
+				dialog := "id:" + tc.dialog
+				app.WaitFor(dialog, time.Second)
+				waitForEntered(t, app, dialog)
+				if tc.input != "" {
+					app.Clear("id:" + tc.input)
+					app.Type("id:"+tc.input, "Unsubmitted draft")
+				}
 
-			// MouseDown/MouseUp resolve the visible hit target at the row's
-			// coordinates, so the modal must intercept the actual pointer path.
-			app.MouseDown("id:history-row-one", core.MouseButtonMiddle)
-			app.MouseUp("id:history-row-one", core.MouseButtonMiddle)
-			assertNoPanelActions(t, app, history)
-			if !app.Exists(dialog) {
-				t.Fatal("middle click dismissed the dialog")
-			}
-			if tc.input != "" && app.Find("id:"+tc.input).Text != "Unsubmitted draft" {
-				t.Fatal("middle click changed the editor's unsaved draft")
-			}
+				// Resolve the actual visible pointer target so the modal must
+				// intercept the row's coordinates for every active action.
+				middleClick(app, "one")
+				assertNoPanelActions(t, app, history)
+				if !app.Exists(dialog) {
+					t.Fatal("middle click dismissed the dialog")
+				}
+				if tc.input != "" && app.Find("id:"+tc.input).Text != "Unsubmitted draft" {
+					t.Fatal("middle click changed the editor's unsaved draft")
+				}
 
-			app.Press("id:" + tc.cancel)
-			app.WaitForGone(dialog, time.Second)
-			// The same row must accept the enabled middle click after the modal
-			// closes; an inert listener would otherwise make this test pass.
-			app.MouseDown("id:history-row-one", core.MouseButtonMiddle)
-			app.MouseUp("id:history-row-one", core.MouseButtonMiddle)
-			waitHistory(t, app, history, func(h *fakeHistory) bool {
-				return h.pastePlainCalls == 1 && h.pastedPlainID == "one" && h.pasteCalls == 0
+				app.Press("id:" + tc.cancel)
+				app.WaitForGone(dialog, time.Second)
+				// Prove that the same row accepts the action after the modal
+				// closes; an inert listener must not make this test pass.
+				middleClick(app, "one")
+				waitForMiddleClick(t, app, history, action, "one")
 			})
-		})
+		}
 	}
 }
 

@@ -111,13 +111,13 @@ func TestMouseSettingsApplyIndependently(t *testing.T) {
 		value any
 	}
 	for _, open := range []bool{false, true} {
-		for _, action := range []settings.MiddleClickAction{settings.MiddleClickDisabled, settings.MiddleClickPastePlain} {
+		for _, action := range []settings.MiddleClickAction{settings.MiddleClickDisabled, settings.MiddleClickCopy, settings.MiddleClickPaste, settings.MiddleClickPastePlain} {
 			t.Run(fmt.Sprintf("open=%v/action=%s", open, action), func(t *testing.T) {
 				settingsModel := &fakeSettings{values: presentation.SettingsValues{
 					Language: "en-US", AutoPaste: "doubleClickPaste",
 					MiddleClick: open, MiddleClickAction: string(action),
 				}}
-				calls := make(chan settingCall, 4)
+				calls := make(chan settingCall, 6)
 				settingsModel.applyFn = func(path string, value any) {
 					switch path {
 					case "content.autoPaste":
@@ -146,10 +146,12 @@ func TestMouseSettingsApplyIndependently(t *testing.T) {
 					if got := app.Find(openSwitch()).Props.Checked; got != wantOpen {
 						t.Fatalf("global middle-click switch checked=%v, want %v", got, wantOpen)
 					}
-					label := i18n.SettingsDisabled
-					if wantAction == settings.MiddleClickPastePlain {
-						label = i18n.SettingsMiddleClickPastePlain
-					}
+					label := map[settings.MiddleClickAction]i18n.Key{
+						settings.MiddleClickDisabled:   i18n.SettingsDisabled,
+						settings.MiddleClickCopy:       i18n.MenuCopy,
+						settings.MiddleClickPaste:      i18n.MenuPaste,
+						settings.MiddleClickPastePlain: i18n.SettingsMiddleClickPastePlain,
+					}[wantAction]
 					app.WaitFor("id:settings-content-middleClickAction >> text:"+i18n.T(label), 2*time.Second)
 					if values := settingsModel.values; values.MiddleClick != wantOpen || values.MiddleClickAction != string(wantAction) {
 						t.Fatalf("applied mouse settings open=%v/action=%s, want %v/%s", values.MiddleClick, values.MiddleClickAction, wantOpen, wantAction)
@@ -168,21 +170,24 @@ func TestMouseSettingsApplyIndependently(t *testing.T) {
 					t.Fatalf("open switch applied %+v, want window.middleClick=%v", got, !open)
 				}
 				checkValues(!open, action)
-				nextActions := []settings.MiddleClickAction{settings.MiddleClickDisabled, settings.MiddleClickPastePlain}
-				if action == settings.MiddleClickDisabled {
-					nextActions[0], nextActions[1] = nextActions[1], nextActions[0]
+				// Start after the selected action so each option is changed before
+				// returning to the original value.
+				actions := []settings.MiddleClickAction{settings.MiddleClickDisabled, settings.MiddleClickCopy, settings.MiddleClickPaste, settings.MiddleClickPastePlain}
+				selected := 0
+				for index, candidate := range actions {
+					if candidate == action {
+						selected = index
+					}
 				}
-				for _, nextAction := range nextActions {
+				for offset := 1; offset <= len(actions); offset++ {
+					index := (selected + offset) % len(actions)
+					nextAction := actions[index]
 					app.Press("id:settings-content-middleClickAction")
-					for index, key := range []i18n.Key{i18n.SettingsDisabled, i18n.SettingsMiddleClickPastePlain} {
+					for index, key := range []i18n.Key{i18n.SettingsDisabled, i18n.MenuCopy, i18n.MenuPaste, i18n.SettingsMiddleClickPastePlain} {
 						app.WaitFor(fmt.Sprintf("id:settings-content-middleClickAction-%d >> text:%q", index, i18n.T(key)), 2*time.Second)
 					}
-					if app.Exists("id:settings-content-middleClickAction-2") {
-						t.Fatal("middle-click dropdown offers an unsupported third action")
-					}
-					index := 0
-					if nextAction == settings.MiddleClickPastePlain {
-						index = 1
+					if app.Exists("id:settings-content-middleClickAction-4") {
+						t.Fatal("middle-click dropdown offers an unsupported fifth action")
 					}
 					app.Press(fmt.Sprintf("id:settings-content-middleClickAction-%d", index))
 					if got := waitEvent(t, app, calls); got.path != "content.middleClickAction" || got.value != string(nextAction) {

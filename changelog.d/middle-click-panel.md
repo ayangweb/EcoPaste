@@ -2,5 +2,5 @@
 type: feature
 ---
 
-EN: Add independently configurable middle-click actions to open the clipboard window from outside it or paste an item as plain text inside it.
-ZH: 新增可独立配置的鼠标中键操作：在剪贴板窗口外打开窗口，或在窗口内将条目以纯文本粘贴。
+EN: Configure middle-clicking to copy, paste, or paste an item as plain text, independently of opening the clipboard window with the middle mouse button.
+ZH: 支持将中键点击条目设为复制、粘贴或纯文本粘贴，并可独立开启中键打开剪贴板窗口。

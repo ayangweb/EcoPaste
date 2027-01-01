@@ -14,30 +14,27 @@ func TestMiddleClickSettingsPersistIndependently(t *testing.T) {
 	if cfg := store.Snapshot().Clipboard; cfg.Window.MiddleClick || cfg.Content.MiddleClickAction != MiddleClickDisabled {
 		t.Fatal("middle-click actions should be disabled by default")
 	}
-	for _, change := range []struct {
-		group, field string
-		value        any
-		wake         bool
-		action       MiddleClickAction
-	}{
-		{"content", "middleClickAction", string(MiddleClickPastePlain), false, MiddleClickPastePlain},
-		{"window", "middleClick", true, true, MiddleClickPastePlain},
-		{"content", "middleClickAction", string(MiddleClickDisabled), true, MiddleClickDisabled},
-		{"window", "middleClick", false, false, MiddleClickDisabled},
-	} {
+	for _, wake := range []bool{false, true} {
 		if _, err := store.Update(map[string]any{
-			"clipboard": map[string]any{change.group: map[string]any{change.field: change.value}},
+			"clipboard": map[string]any{"window": map[string]any{"middleClick": wake}},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		reopened, err := Open(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		cfg := reopened.Snapshot().Clipboard
-		if cfg.Window.MiddleClick != change.wake || cfg.Content.MiddleClickAction != change.action {
-			t.Fatalf("after %s.%s=%v: wake=%v, action=%v; want %v, %v",
-				change.group, change.field, change.value, cfg.Window.MiddleClick, cfg.Content.MiddleClickAction, change.wake, change.action)
+		for _, action := range []MiddleClickAction{MiddleClickDisabled, MiddleClickCopy, MiddleClickPaste, MiddleClickPastePlain} {
+			if _, err := store.Update(map[string]any{
+				"clipboard": map[string]any{"content": map[string]any{"middleClickAction": string(action)}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			reopened, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := reopened.Snapshot().Clipboard
+			if cfg.Window.MiddleClick != wake || cfg.Content.MiddleClickAction != action {
+				t.Fatalf("after reopen: wake=%v, action=%v; want %v, %v",
+					cfg.Window.MiddleClick, cfg.Content.MiddleClickAction, wake, action)
+			}
 		}
 	}
 }

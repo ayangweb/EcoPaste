@@ -270,6 +270,8 @@ func interactionSettings(cx *core.Scope, values presentation.SettingsValues, out
 				func() string { return values.MiddleClickAction },
 				[]ui.Option[string]{
 					{Value: string(settings.MiddleClickDisabled), LabelFunc: func() string { return i18n.T(i18n.SettingsDisabled) }},
+					{Value: string(settings.MiddleClickCopy), LabelFunc: func() string { return i18n.T(i18n.MenuCopy) }},
+					{Value: string(settings.MiddleClickPaste), LabelFunc: func() string { return i18n.T(i18n.MenuPaste) }},
 					{Value: string(settings.MiddleClickPastePlain), LabelFunc: func() string { return i18n.T(i18n.SettingsMiddleClickPastePlain) }},
 				}, disabled, apply).Control),
 			infoSwitchRow(cx, output, i18n.T(i18n.SettingsMiddleClickOpen), settingsHelp{
