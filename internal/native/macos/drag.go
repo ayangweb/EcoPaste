@@ -64,8 +64,9 @@ func (p *Panel) writeDragItems(pasteboard, rowIndexes objc.ID) bool {
 //   - files become one item each, so a drop target receives every path;
 //   - images become one item carrying PNG, TIFF and the staged file URL, which
 //     covers rich editors and file-only targets alike;
-//   - text becomes one item with its plain, rich and link representations, so
-//     the receiver picks the one it reads.
+//   - text becomes one item with its plain, rich, link and staged file
+//     representations, so rich editors keep the text while file-only targets
+//     such as Finder and chat apps receive a .txt file.
 func dragPasteboardItems(payload presentation.DragPayload) (objc.ID, bool) {
 	items := objc.ID(class("NSMutableArray")).Send(sel("array"))
 	switch {
@@ -97,6 +98,9 @@ func dragPasteboardItems(payload presentation.DragPayload) (objc.ID, bool) {
 		}
 		if payload.RTF != "" {
 			item.Send(sel("setString:forType:"), nsString(payload.RTF), nsString(TypeRTF))
+		}
+		if payload.TextFile != "" {
+			item.Send(sel("setString:forType:"), fileURLString(payload.TextFile), nsString(TypeFileURL))
 		}
 		items.Send(sel("addObject:"), item)
 		item.Send(sel("release"))

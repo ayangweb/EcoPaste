@@ -91,6 +91,40 @@ func TestDragTextCarriesPlainRichAndLink(t *testing.T) {
 	if got := itemString(items[0], TypeURL); got != payload.URL {
 		t.Errorf("url = %q, want %q", got, payload.URL)
 	}
+	if got := itemString(items[0], TypeFileURL); got != "" {
+		t.Errorf("unstaged text file url = %q, want none", got)
+	}
+}
+
+func TestDragTextCarriesStagedFile(t *testing.T) {
+	pasteboard := dragTestPasteboard(t, "EcoPasteDragTextFile")
+	staged := filepath.Join(t.TempDir(), "text.txt")
+	if err := os.WriteFile(staged, []byte("hello txt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	payload := presentation.DragPayload{Text: "hello txt", TextFile: staged}
+	if !writeDragRow(t, pasteboard, payload) {
+		t.Fatal("text payload produced no drag")
+	}
+	items := pasteboardItems(t, pasteboard)
+	if len(items) != 1 {
+		t.Fatalf("drag items = %d, want 1", len(items))
+	}
+	item := items[0]
+	if got := itemString(item, TypeString); got != payload.Text {
+		t.Errorf("plain text = %q, want %q", got, payload.Text)
+	}
+	if got := itemString(item, TypeFileURL); got != "file://"+staged {
+		t.Errorf("file url = %q, want file://%s", got, staged)
+	}
+	// Finder and chat apps read the legacy filename list rather than the URL
+	// string, so the staged text path has to appear there too.
+	if names := filenameList(t, pasteboard); len(names) != 1 || names[0] != staged {
+		t.Errorf("filename list = %v, want [%s]", names, staged)
+	}
+	if reading := readBoard(pasteboard); reading.Text != payload.Text {
+		t.Errorf("text round trip = %q, want %q", reading.Text, payload.Text)
+	}
 }
 
 func TestDragImageCarriesDataAndFileURL(t *testing.T) {

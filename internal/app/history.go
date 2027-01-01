@@ -255,6 +255,9 @@ func (m *historyModel) Drag(ctx context.Context, id string) (presentation.DragPa
 	}
 	if item.Kind == database.KindText {
 		payload.URL = linkURL(write.Text)
+		if write.Text != "" {
+			payload.TextFile = m.stageDragText(write.Text)
+		}
 	}
 	if len(write.PNG) > 0 {
 		payload.ImageFile = m.stageDragImage(write.PNG)
@@ -262,10 +265,23 @@ func (m *historyModel) Drag(ctx context.Context, id string) (presentation.DragPa
 	return payload, nil
 }
 
+// stageDragText writes the text to a staged file so the drag also carries a
+// file URL. Targets that resolve drops as files get a real .txt; failure only
+// costs that representation, so the inline text representations stay available.
+func (m *historyModel) stageDragText(text string) string {
+	name := fmt.Sprintf("%s %s.txt", i18n.T(i18n.KindText), time.Now().Format("2006-01-02 15.04.05"))
+	return m.stageDragFile(name, []byte(text), "text")
+}
+
 // stageDragImage writes the image to a staged file so the drag also carries a
 // file URL. Targets that resolve drops as files see a real .png; failure only
 // costs that representation, so the image bytes stay available.
 func (m *historyModel) stageDragImage(png []byte) string {
+	name := fmt.Sprintf("%s %s.png", i18n.T(i18n.KindImage), time.Now().Format("2006-01-02 15.04.05"))
+	return m.stageDragFile(name, png, "image")
+}
+
+func (m *historyModel) stageDragFile(name string, data []byte, kind string) string {
 	if m.runtime == nil || m.runtime.drag == nil {
 		return ""
 	}
@@ -273,10 +289,9 @@ func (m *historyModel) stageDragImage(png []byte) string {
 	if _, err := m.runtime.drag.RemoveStale(now, dragFileLifetime); err != nil {
 		slog.Warn("clean staged drag files", "module", "app.history", "error", err)
 	}
-	name := fmt.Sprintf("%s %s.png", i18n.T(i18n.KindImage), now.Format("2006-01-02 15.04.05"))
-	path, err := m.runtime.drag.Write(name, png)
+	path, err := m.runtime.drag.Write(name, data)
 	if err != nil {
-		slog.Warn("stage drag image", "module", "app.history", "error", err)
+		slog.Warn("stage drag "+kind, "module", "app.history", "error", err)
 		return ""
 	}
 	return path

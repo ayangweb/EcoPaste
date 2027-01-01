@@ -55,6 +55,19 @@ func TestDragOffersRichText(t *testing.T) {
 	if payload.URL != "" {
 		t.Errorf("rich text drag offered a link %q", payload.URL)
 	}
+	if payload.TextFile == "" {
+		t.Fatal("text drag staged no file, so file-only targets receive nothing")
+	}
+	if filepath.Ext(payload.TextFile) != ".txt" {
+		t.Errorf("staged text file = %q, want a .txt file", payload.TextFile)
+	}
+	staged, err := os.ReadFile(payload.TextFile)
+	if err != nil {
+		t.Fatalf("read staged text file: %v", err)
+	}
+	if string(staged) != plain {
+		t.Errorf("staged text = %q, want %q", staged, plain)
+	}
 }
 
 func TestDragOffersLinkForBareAddress(t *testing.T) {
@@ -99,6 +112,9 @@ func TestDragKeepsOnlyReadableFiles(t *testing.T) {
 	}
 	if payload.Text != "" {
 		t.Errorf("file drag offered text %q", payload.Text)
+	}
+	if payload.TextFile != "" {
+		t.Errorf("file drag staged text file %q", payload.TextFile)
 	}
 }
 
