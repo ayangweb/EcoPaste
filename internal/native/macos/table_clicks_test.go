@@ -112,6 +112,55 @@ func TestHistoryTableMiddleClickEventActivatesPlainText(t *testing.T) {
 	})
 }
 
+func TestHistoryTableMiddleClickRespectsOpenEditor(t *testing.T) {
+	for _, text := range []string{"original", "unsaved synthetic draft"} {
+		t.Run(text, func(t *testing.T) {
+			withInteractionPanel(t, func(f *interactionFixture) {
+				p := f.panel
+				p.behavior.MiddleClick = true
+				clickSecondRow := func() {
+					rect := send[CGRect](p.table, sel("rectOfRow:"), int64(1))
+					center := CGPoint{X: rect.Origin.X + rect.Size.Width/2, Y: rect.Origin.Y + rect.Size.Height/2}
+					point := send[CGPoint](p.table, sel("convertPoint:toView:"), center, objc.ID(0))
+					event := objc.ID(class("NSEvent")).Send(
+						sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+						uint64(eventOtherMouseDown), point, uint64(0), 1.0, send[int64](f.window, sel("windowNumber")),
+						objc.ID(0), int64(0), int64(1), float32(1))
+					// AppKit's mouse-event factory assigns button 0 to otherMouseDown.
+					// Correct only that getter; the real event still passes through
+					// NSApplication, the popover and the window's native hit testing.
+					withNativeGetter(t, objc.Class(event.Send(sel("class"))), "buttonNumber", false,
+						func(objc.ID, objc.SEL) int64 { return 2 }, func() {
+							app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
+							app.Send(sel("sendEvent:"), event)
+						})
+				}
+
+				clickSecondRow()
+				assertInteractionEvents(t, f, "select", "activatePlain")
+				p.selectRow(0)
+				p.showEditPopover(presentation.EditContent{ID: "one", Text: "original"})
+				p.editArea.setString(text)
+				f.focus(t, p.editArea.text)
+				f.events = nil
+
+				clickSecondRow()
+				assertInteractionEvents(t, f)
+				if p.selection != "one" || !p.editPopoverActive() || p.editTargetID != "one" || p.editArea.stringValue() != text {
+					t.Errorf("middle click changed the open editor: selection=%q active=%v target=%q text=%q",
+						p.selection, p.editPopoverActive(), p.editTargetID, p.editArea.stringValue())
+				}
+
+				p.cancelEdit()
+				f.focus(t, p.table)
+				f.events = nil
+				clickSecondRow()
+				assertInteractionEvents(t, f, "select", "activatePlain")
+			})
+		})
+	}
+}
+
 func TestPanelSingleClickTimingByBehavior(t *testing.T) {
 	cases := []struct {
 		name      string

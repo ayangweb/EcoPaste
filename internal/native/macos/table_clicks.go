@@ -132,6 +132,10 @@ func (p *Panel) middleClickRow(row int) bool {
 	if p == nil || !p.behavior.MiddleClick || p.multi.Active() || row < 0 || row >= len(p.rows) {
 		return false
 	}
+	if p.editPopoverActive() {
+		p.focusEditArea()
+		return false
+	}
 	cancelPendingClick(p.table)
 	p.pendingClick = ""
 	p.selectRow(row)

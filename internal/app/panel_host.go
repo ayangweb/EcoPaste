@@ -16,13 +16,14 @@ import (
 
 // panelHost owns the clipboard panel window and its persisted frame.
 type panelHost struct {
-	app         *core.Scope
-	store       *settings.Store
-	sourceApps  *sourceapp.Policy
-	windowState *storage.WindowState
-	content     func(*core.Scope) core.Node
-	window      *desktop.Window
-	middleClick *middleclick.Watcher
+	app                *core.Scope
+	store              *settings.Store
+	sourceApps         *sourceapp.Policy
+	windowState        *storage.WindowState
+	content            func(*core.Scope) core.Node
+	window             *desktop.Window
+	middleClick        *middleclick.Watcher
+	shortcutsSuspended func() bool
 }
 
 func newPanelHost(app *core.Scope, store *settings.Store, sourceApps *sourceapp.Policy,
@@ -86,8 +87,11 @@ func (h *panelHost) Toggle() {
 }
 
 // OpenFromMiddleClick opens the panel for a global middle-button click. It
-// leaves an already visible panel alone and honours source-app wake rules.
+// leaves an already visible panel alone and honours recording and wake rules.
 func (h *panelHost) OpenFromMiddleClick() {
+	if h.shortcutsSuspended != nil && h.shortcutsSuspended() {
+		return
+	}
 	if h.window.Visible() || h.wakeBlocked() {
 		return
 	}

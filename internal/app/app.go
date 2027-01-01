@@ -91,6 +91,7 @@ func (application *Application) Run(app *core.Scope) {
 		sourceApps = runtime.sourceApps
 	}
 	panelHost := newPanelHost(app, store, sourceApps, windowState, history)
+	panelHost.shortcutsSuspended = func() bool { return hotKeys.suspended }
 	hotKeys.togglePanel = panelHost.Toggle
 
 	showPanel := panelHost.Show
