@@ -152,18 +152,37 @@ func TestPanelMoveGroupCompletionKeepsNewSelection(t *testing.T) {
 	h := moveGroupFixture()
 	gate := make(chan struct{})
 	h.batchGate = gate
-	app := startPanel(t, Model{History: h})
+	var state *panelState
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		preparePanelScope(cx)
+		state = newPanelState(cx, Model{History: h})
+		return panelMainRoot(cx, state, state.model)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 560))
 	app.WaitFor("text:Card 0", time.Second)
-	openGroupPicker(t, app)
+	app.WaitUntil(2*time.Second, func() bool { return app.Animated("id:panel-root").Opacity == 1 })
+	app.Focus("id:history-list")
+	app.Key("mod+shift+m")
+	app.WaitFor("id:move-group-commands >> text:Work", time.Second)
 	app.Key("down")
 	app.Key("enter")
-	h.next(t)
+	if request := h.next(t); request.Action != presentation.BatchMove || request.GroupID != "work" || !slices.Equal(request.IDs, []string{"0"}) {
+		t.Fatalf("move = %+v", request)
+	}
 	app.WaitForGone("id:move-group-commands", time.Second)
 	app.Press("id:history-multi")
 	app.Press("text:Card 1")
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
 	close(gate)
+	// The selection toolbar is already visible while the earlier move is busy.
+	app.WaitUntil(2*time.Second, func() bool {
+		completed := make(chan bool, 1)
+		app.Post(func() { completed <- !state.batchBusy && !state.loading.Get() })
+		app.Settle()
+		return <-completed
+	})
 	app.WaitFor("id:history-exit-multi", time.Second)
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
+	app.Focus("id:history-list")
 	app.Key("ctrl+c")
 	if request := h.next(t); request.Action != presentation.BatchCopy || !slices.Equal(request.IDs, []string{"1"}) {
 		t.Fatalf("move completion replaced new selection: %+v", request)
