@@ -16,9 +16,9 @@ func TestDensityPresetsMapToListMetrics(t *testing.T) {
 		density settings.Density
 		display presentation.PanelDisplay
 	}{
-		{settings.DensityCompact, presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, ShowOriginal: true}},
-		{settings.DensityStandard, presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true}},
-		{settings.DensityComfortable, presentation.PanelDisplay{TextMaxLines: 5, ImageMaxHeight: 100, FileMaxCount: 4, ShowOriginal: true}},
+		{settings.DensityCompact, presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, NoteDisplay: settings.NoteDisplayHover}},
+		{settings.DensityStandard, presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayHover}},
+		{settings.DensityComfortable, presentation.PanelDisplay{TextMaxLines: 5, ImageMaxHeight: 100, FileMaxCount: 4, NoteDisplay: settings.NoteDisplayHover}},
 	} {
 		store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 		if err != nil {
@@ -44,8 +44,8 @@ func TestPanelOptionsReadSettings(t *testing.T) {
 	if _, err := store.Update(map[string]any{
 		"clipboard": map[string]any{
 			"content": map[string]any{
-				"autoPaste":           string(settings.AutoPasteSingleClickCopy),
-				"showOriginalPreview": false,
+				"autoPaste":   string(settings.AutoPasteSingleClickCopy),
+				"noteDisplay": string(settings.NoteDisplayBoth),
 			},
 			"display": map[string]any{"density": string(settings.DensityCompact)},
 		},
@@ -64,7 +64,7 @@ func TestPanelOptionsReadSettings(t *testing.T) {
 		t.Errorf("panel click options = %+v", options.Behavior)
 	}
 	if options.Display != (presentation.PanelDisplay{
-		TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, ShowOriginal: false,
+		TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, NoteDisplay: settings.NoteDisplayBoth,
 	}) {
 		t.Errorf("panel display options = %+v", options.Display)
 	}

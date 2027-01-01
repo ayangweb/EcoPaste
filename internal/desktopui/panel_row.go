@@ -6,6 +6,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -40,15 +41,12 @@ func panelDisplay(model Model) presentation.PanelDisplay {
 		TextMaxLines:   defaultTextMaxLines,
 		ImageMaxHeight: defaultImageMaxHeight,
 		FileMaxCount:   defaultFileMaxCount,
-		ShowOriginal:   true,
+		NoteDisplay:    settings.NoteDisplayHover,
 	}
 	if model.History == nil {
 		return display
 	}
 	got := model.History.PanelOptions().Display
-	if got == (presentation.PanelDisplay{}) {
-		return display
-	}
 	if got.TextMaxLines > 0 {
 		display.TextMaxLines = got.TextMaxLines
 	}
@@ -58,7 +56,7 @@ func panelDisplay(model Model) presentation.PanelDisplay {
 	if got.FileMaxCount > 0 {
 		display.FileMaxCount = got.FileMaxCount
 	}
-	display.ShowOriginal = got.ShowOriginal
+	display.NoteDisplay = got.NoteDisplay
 	return display
 }
 
@@ -315,7 +313,22 @@ func historyRowLeading(cx *core.Scope, state *panelState, item presentation.Hist
 }
 
 func historyRowColumn(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, dark bool) []core.Node {
-	children := []core.Node{historyRowContentBlock(cx, state, item, display, dark)}
+	content := historyRowContentBlock(cx, state, item, display, dark)
+	if display.NoteDisplay == settings.NoteDisplayBoth && strings.TrimSpace(item.Note) != "" {
+		content = core.View{
+			Style: core.Style{MinWidth: core.Pt(0), Gap: 4},
+			Children: []core.Node{content, core.View{
+				TestID: "history-row-note-" + item.ID,
+				Style:  core.Style{MinWidth: core.Pt(0)},
+				Children: []core.Node{highlightRowText(
+					state, presentation.HistoryNotePreview(item.Note), dark, 1,
+					core.Style{FontSize: 12, LineHeight: 15, WhiteSpace: core.WhiteSpaceNoWrap, TextOverflow: core.EllipsizeTail},
+					historyRowInkStyle(cx, state, item.ID, historyRowInkPreview),
+				)},
+			}},
+		}
+	}
+	children := []core.Node{content}
 	if detail := strings.TrimSpace(item.Detail); detail != "" {
 		children = append(children, highlightRowText(
 			state, detail, dark, 1,
@@ -329,7 +342,7 @@ func historyRowColumn(cx *core.Scope, state *panelState, item presentation.Histo
 // historyRowContentBlock reveals the original content while a note row is
 // hovered, mirroring the macOS hover reveal, without remounting the row card.
 func historyRowContentBlock(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, dark bool) core.Node {
-	if strings.TrimSpace(item.Note) == "" || !display.ShowOriginal {
+	if display.NoteDisplay != settings.NoteDisplayHover || strings.TrimSpace(item.Note) == "" {
 		return historyRowContent(cx, state, item, display, false, dark)
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
@@ -338,9 +351,7 @@ func historyRowContentBlock(cx *core.Scope, state *panelState, item presentation
 }
 
 func historyRowContent(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, reveal bool, dark bool) core.Node {
-	note := strings.TrimSpace(item.Note)
-	noteMode := note != "" && display.ShowOriginal && !reveal
-	if noteMode {
+	if presentation.HistoryNoteReplacesContent(item.Note, display.NoteDisplay, reveal) {
 		return historyRowNote(cx, state, item, display, dark)
 	}
 	if item.ImagePath != "" && (item.Kind == "image" || item.Kind == "files") {
@@ -356,9 +367,6 @@ func historyRowContent(cx *core.Scope, state *panelState, item presentation.Hist
 			files = files[:limit]
 		}
 		return historyFileRows(cx, state, item.ID, files, dark)
-	}
-	if note != "" && !(display.ShowOriginal && reveal) {
-		return historyRowNote(cx, state, item, display, dark)
 	}
 	return historyRowText(cx, state, item, display, dark)
 }

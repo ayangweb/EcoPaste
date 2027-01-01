@@ -12,6 +12,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -23,7 +24,7 @@ func TestHistoryRowReleasesHiddenImage(t *testing.T) {
 	}
 	noteRow := imageRow
 	noteRow.Note = "note"
-	display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64}
+	display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 3, ImageMaxHeight: 64}
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 		defer pool.Send(sel("drain"))
@@ -89,7 +90,7 @@ func TestHistoryRowReleasesHiddenFileIcons(t *testing.T) {
 		setFrame(cell, 0, 0, 420, 100)
 		for _, count := range []int{2, 1, 0, 2} {
 			row := presentation.HistoryRow{Kind: "files", Title: "files", Files: files[:count]}
-			fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
+			fillHistoryRow(cell, row, presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover}, false, false, "")
 			layout := rowLayoutFor(cell)
 			if layout == nil {
 				t.Errorf("%d files: missing row layout", count)

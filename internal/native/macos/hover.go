@@ -5,6 +5,7 @@ package macos
 import (
 	"strings"
 
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -78,7 +79,7 @@ func (p *Panel) hideHover() {
 }
 
 func (p *Panel) setOriginalRow(row int) {
-	if row < 0 || row >= len(p.rows) || strings.TrimSpace(p.rows[row].Note) == "" || !p.display.ShowOriginal {
+	if row < 0 || row >= len(p.rows) || strings.TrimSpace(p.rows[row].Note) == "" || p.display.NoteDisplay != settings.NoteDisplayHover {
 		row = -1
 	}
 	if p.originalRow == row {

@@ -223,13 +223,20 @@ func setPanelDrag(p *Panel, value any) {
 
 func setPanelDisplay(p *Panel, value any) {
 	if display, ok := value.(presentation.PanelDisplay); ok {
+		previousID, previousIndex := p.selection, p.selectedIndex()
+		// A full reload briefly clears AppKit's selection. Let it stay empty
+		// until the current row is restored instead of selecting the first row.
+		if !p.multi.Active() && !send[bool](p.table, sel("allowsEmptySelection")) {
+			p.table.Send(sel("setAllowsEmptySelection:"), true)
+			defer p.table.Send(sel("setAllowsEmptySelection:"), false)
+		}
 		p.display = display
 		p.recomputeRowHeights()
 		p.hideHover()
 		clearRowHoverStates()
 		p.table.Send(sel("reloadData"))
 		p.syncTableFrame()
-		p.ensureSelection()
+		p.syncSelection(previousID, previousIndex, selectionKeep)
 	}
 }
 

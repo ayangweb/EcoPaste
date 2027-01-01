@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestHistoryRowSwatchParsing(t *testing.T) {
@@ -59,7 +60,7 @@ func TestHistoryRowColorSwatchLayout(t *testing.T) {
 		{ID: "plain", Kind: "text", Title: "plain text", CreatedAt: time.Now()},
 	}}
 	app := startPanelWithDisplay(t, history, presentation.PanelDisplay{
-		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true,
+		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayHover,
 	})
 	swatch := app.WaitFor("id:history-color-swatch-color", 2*time.Second)
 	if swatch.Frame.Size.Width != historyRowColorSwatchSize || swatch.Frame.Size.Height != historyRowColorSwatchSize {

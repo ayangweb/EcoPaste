@@ -279,6 +279,10 @@ func validateCapture(s Settings) error {
 }
 
 func validateContent(s Settings) error {
+	if err := validateOneOf("clipboard.content.noteDisplay", s.Clipboard.Content.NoteDisplay,
+		NoteDisplayBoth, NoteDisplayHover, NoteDisplayOnly); err != nil {
+		return err
+	}
 	if err := validateOneOf("clipboard.content.autoPaste", s.Clipboard.Content.AutoPaste,
 		AutoPasteDisabled, AutoPasteSingleClickPaste, AutoPasteDoubleClickPaste,
 		AutoPasteSingleClickCopy, AutoPasteDoubleClickCopy); err != nil {

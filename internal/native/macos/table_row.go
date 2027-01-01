@@ -10,6 +10,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -26,6 +27,7 @@ const (
 	detailLineHeight   = 14.0
 	contentDetailGap   = 6.0
 	previewTitleGap    = 2.0
+	noteContentGap     = 4.0
 	fileRowHeight      = 20.0
 	fileRowGap         = 2.0
 	fileRowIconSize    = 16.0
@@ -51,6 +53,7 @@ type rowLayout struct {
 	hasPreview  bool
 	titleText   string
 	previewText string
+	noteText    string
 	detailText  string
 	tokens      []string
 	titleMax    int
@@ -164,6 +167,11 @@ func newHistoryRow() objc.ID {
 		objc.ID(classNSColor).Send(sel("labelColor")), true)
 	cell.Send(sel("addSubview:"), preview)
 
+	note := newRowLabel(rowNoteTag, historyRowFont(historyRowPreviewSize),
+		objc.ID(classNSColor).Send(sel("secondaryLabelColor")), false)
+	note.Send(sel("setHidden:"), true)
+	cell.Send(sel("addSubview:"), note)
+
 	detail := newRowLabel(rowDetailTag, historyRowFont(historyRowDetailSize),
 		objc.ID(classNSColor).Send(sel("tertiaryLabelColor")), false)
 	cell.Send(sel("addSubview:"), detail)
@@ -225,9 +233,13 @@ func fillHistoryRow(cell objc.ID, row presentation.HistoryRow, display presentat
 	imageView := viewWithTag(cell, rowImageTag)
 
 	titleText, previewText, detailText := historyRowText(row, display, revealOriginal)
-	noteMode := strings.TrimSpace(row.Note) != "" && display.ShowOriginal && !revealOriginal
+	noteMode := presentation.HistoryNoteReplacesContent(row.Note, display.NoteDisplay, revealOriginal)
 
 	layout := &rowLayout{maxImageH: float64(display.ImageMaxHeight)}
+	if display.NoteDisplay == settings.NoteDisplayBoth {
+		layout.noteText = presentation.HistoryNotePreview(row.Note)
+	}
+	viewWithTag(cell, rowNoteTag).Send(sel("setHidden:"), layout.noteText == "")
 	// The panel measured this row's labels while sizing the list; reuse that
 	// block unless hover revealed another variant or the cell width differs.
 	heights := metrics.normal
@@ -350,6 +362,7 @@ func applyHistoryRowText(cell objc.ID, selected bool) {
 	normalizeHistoryRowBackground(cell)
 	title := viewWithTag(cell, rowTitleTag)
 	preview := viewWithTag(cell, rowPreviewTag)
+	note := viewWithTag(cell, rowNoteTag)
 	detail := viewWithTag(cell, rowDetailTag)
 	titleColor, previewColor, detailColor := historyRowTextColors(selected)
 
@@ -357,11 +370,13 @@ func applyHistoryRowText(cell objc.ID, selected bool) {
 	if layout == nil {
 		title.Send(sel("setTextColor:"), titleColor)
 		preview.Send(sel("setTextColor:"), previewColor)
+		note.Send(sel("setTextColor:"), previewColor)
 		detail.Send(sel("setTextColor:"), detailColor)
 		return
 	}
 	setRowLabelText(title, layout.titleText, layout.tokens, title.Send(sel("font")), titleColor)
 	setRowLabelText(preview, layout.previewText, layout.tokens, preview.Send(sel("font")), previewColor)
+	setRowLabelText(note, layout.noteText, layout.tokens, note.Send(sel("font")), previewColor)
 	setRowLabelText(detail, layout.detailText, layout.tokens, detail.Send(sel("font")), detailColor)
 	for index := 0; index < len(layout.files) && index < maxRowFiles; index++ {
 		setFileRowLabelText(viewWithTag(cell, fileRowLabelTag(index)), layout.files[index], layout.tokens, selected)
@@ -384,15 +399,11 @@ func historyRowTextColors(selected bool) (title, preview, detail objc.ID) {
 	return title, preview, detail
 }
 
-// historyRowText keeps a note as the card's default content while hovering
-// temporarily reveals the copied content. The note lives in the content
-// area only; the metadata line stays limited to type and time.
+// historyRowText keeps the metadata limited to type and time. In the default
+// mode a note replaces content until hover; both mode uses a separate label.
 func historyRowText(row presentation.HistoryRow, display presentation.PanelDisplay, revealOriginal bool) (string, string, string) {
 	note := strings.TrimSpace(row.Note)
-	if note == "" {
-		return row.Title, row.Preview, row.Detail
-	}
-	if display.ShowOriginal && revealOriginal {
+	if !presentation.HistoryNoteReplacesContent(note, display.NoteDisplay, revealOriginal) {
 		return row.Title, row.Preview, row.Detail
 	}
 	return i18n.T(i18n.NoteDetailPrefix) + note, "", row.Detail

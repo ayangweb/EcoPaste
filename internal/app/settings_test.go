@@ -24,6 +24,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"content.confirmDelete":     false,
 		"content.autoPaste":         "singleClickCopy",
 		"content.updateOnReuse":     true,
+		"content.noteDisplay":       "both",
 		"capture.keepAllFormats":    true,
 		"display.density":           "compact",
 		"display.timeFormat":        "absolute",
@@ -37,6 +38,9 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	}
 
 	values := model.Load()
+	if values.NoteDisplay != "both" {
+		t.Error("note display did not persist")
+	}
 	if values.Retention != "7d" || values.SecretHandling != "show" ||
 		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen || !values.MiddleClick || values.MiddleClickAction != "pastePlain" ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
@@ -125,7 +129,7 @@ func TestSettingsModelSignalsListRefresh(t *testing.T) {
 		{"sensitive.handling", "skip"},
 		{"content.confirmDelete", false},
 		{"content.autoFavorite", true},
-		{"content.showOriginalPreview", false},
+		{"content.noteDisplay", string(settings.NoteDisplayOnly)},
 		{"display.density", "comfortable"},
 		{"display.timeFormat", "absolute"},
 		{"window.clearFiltersOnOpen", true},
@@ -380,7 +384,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"content.autoPaste", "singleClickPaste"},
 		{"content.confirmDelete", false},
 		{"content.autoFavorite", true},
-		{"content.showOriginalPreview", false},
+		{"content.noteDisplay", string(settings.NoteDisplayOnly)},
 		{"history.retention", "3d"},
 		{"history.maxCount", "10000"},
 		{"history.maxStorageMb", "4096"},
@@ -403,7 +407,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		!snapshot.Clipboard.Content.AutoFavorite ||
 		!snapshot.Clipboard.Content.UpdateOnReuse ||
 		snapshot.Clipboard.Content.MiddleClickAction != settings.MiddleClickPastePlain ||
-		snapshot.Clipboard.Content.ShowOriginalPreview ||
+		snapshot.Clipboard.Content.NoteDisplay != settings.NoteDisplayOnly ||
 		!snapshot.Clipboard.Window.ClearFiltersOnOpen ||
 		snapshot.Clipboard.Display.Density != settings.DensityComfortable ||
 		snapshot.Clipboard.History.Retention.Value != 3 ||

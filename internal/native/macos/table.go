@@ -15,6 +15,7 @@ const (
 	rowDetailTag     = 102
 	rowPreviewTag    = 104
 	rowImageTag      = 105
+	rowNoteTag       = 106
 	rowFileIconBase  = 200
 	rowFileLabelBase = 210
 	rowIdentifier    = "ecopaste.history-row"

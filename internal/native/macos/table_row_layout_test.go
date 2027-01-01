@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -18,7 +19,7 @@ func historyRowHeight(row presentation.HistoryRow, display presentation.PanelDis
 }
 
 func TestHistoryRowHeightReservesNoteAndOriginalContent(t *testing.T) {
-	display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64}
+	display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 3, ImageMaxHeight: 64}
 	for _, test := range []struct {
 		name    string
 		row     presentation.HistoryRow
@@ -32,7 +33,7 @@ func TestHistoryRowHeightReservesNoteAndOriginalContent(t *testing.T) {
 		{"note is taller than image", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 16, ImageHeight: 16, Note: strings.Repeat("备注内容", 100)}, display, 84},
 		{"files original is taller", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}, {Name: "b"}}, Note: "short"}, display, 78},
 		{"note is taller than files", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}}, Note: strings.Repeat("备注内容", 100)}, display, 84},
-		{"zero line limit still shows title", presentation.HistoryRow{Title: "标题😀"}, presentation.PanelDisplay{ShowOriginal: true}, 52},
+		{"zero line limit still shows title", presentation.HistoryRow{Title: "标题😀"}, presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover}, 52},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			onMain(func() {
