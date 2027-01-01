@@ -31,16 +31,29 @@ func TestRelativeTimeBuckets(t *testing.T) {
 
 func TestHistoryRowUsesAbsoluteTimeFormat(t *testing.T) {
 	created := time.Date(2026, 3, 4, 5, 6, 7, 0, time.Local)
-	row := HistoryRowAt(HistoryItem{
-		ID:         "1",
-		Kind:       "text",
-		Title:      "hello",
-		CreatedAt:  created,
-		TimeFormat: settings.TimeFormatAbsolute,
-	}, created.Add(time.Minute))
-	want := TypeName("text", "") + " · 2026-03-04 05:06:07"
-	if row.Detail != want {
-		t.Errorf("detail = %q, want %q", row.Detail, want)
+	_, offset := created.Zone()
+	label := TypeName("text", "")
+	for _, tc := range []struct {
+		name    string
+		created time.Time
+		want    string
+	}{
+		{"local time", created, label + " · 2026-03-04 05:06:07"},
+		{"different time zone", created.In(time.FixedZone("other", offset+3600)), label + " · 2026-03-04 05:06:07"},
+		{"zero timestamp", time.Time{}, label},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := HistoryRowAt(HistoryItem{
+				ID:         "1",
+				Kind:       "text",
+				Title:      "hello",
+				CreatedAt:  tc.created,
+				TimeFormat: settings.TimeFormatAbsolute,
+			}, created.Add(time.Minute))
+			if row.Detail != tc.want {
+				t.Errorf("detail = %q, want %q", row.Detail, tc.want)
+			}
+		})
 	}
 }
 

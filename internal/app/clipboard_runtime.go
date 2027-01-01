@@ -38,6 +38,8 @@ type clipboardRuntime struct {
 	sounds        *soundPlayer
 	changed       chan struct{}
 
+	syncMiddleClick func()
+
 	dataMu sync.Mutex
 
 	backupOverwritePending atomic.Bool

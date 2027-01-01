@@ -48,6 +48,7 @@ type panelState struct {
 	searchRef        *core.Ref
 	rootRef          *core.Ref
 	listAreaRef      *core.Ref
+	listCommandsRef  *core.Ref
 	previewRef       *core.Ref
 	previewImage     *core.Signal[previewImageDimensions]
 	previewViewport  *core.Signal[core.Size]
@@ -64,9 +65,10 @@ type panelState struct {
 	shortcuts          *core.Signal[presentation.PanelShortcuts]
 	hoveredID          *core.Signal[string]
 	keyScope           *core.Scope
-	shortcutRemovers   []func()
-	searchDeleteScope  *core.Scope
-	searchDelete       []func()
+	shortcutOwner      *core.Scope
+	keyInteractions    []*panelKeyInteraction
+	searchSelection    core.TextRange
+	searchComposing    bool
 	pendingClick       *pendingClickAction
 	groupPromptAnchor  core.Ref
 	panelFade          *core.AnimatedValue
@@ -103,6 +105,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		searchRef:         new(core.Ref),
 		rootRef:           new(core.Ref),
 		listAreaRef:       new(core.Ref),
+		listCommandsRef:   new(core.Ref),
 		previewRef:        new(core.Ref),
 		previewImage:      core.NewSignal(cx, previewImageDimensions{}),
 		previewViewport:   core.NewSignal(cx, core.Size{}),
@@ -115,7 +118,7 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 	}
 	history.restoreFocus = state.restoreSearchFocus
 	history.closePreview = state.closePreview
-	history.queryChanged = state.syncSearchDeleteShortcuts
+	history.queryChanged = state.rebindShortcuts
 	history.refreshDisplay = state.refreshDisplay
 	return state
 }
@@ -132,40 +135,13 @@ func panelShortcuts(model Model) presentation.PanelShortcuts {
 }
 
 func (s *panelState) deleteSelectedItem() {
-	if s.shortcutBlocked() || s.model.ReadOnly {
+	if s.model.ReadOnly {
 		return
 	}
 	if row, ok := s.selectedRow(); !s.multi.Active() && (!ok || !row.CanDelete) {
 		return
 	}
 	s.requestDelete()
-}
-
-// restoreSearchFocus returns keyboard ownership to the search field after a
-// focused overlay unmounts, matching the macOS panel returning first responder
-// to its search field. Hidden panels never take focus from the foreground app.
-func (s *panelState) restoreSearchFocus() {
-	if s.scope == nil || !s.engaged() || s.searchRef == nil {
-		return
-	}
-	s.searchRef.Focus()
-}
-
-// engaged reports whether the panel owns keyboard interaction through either
-// its active OS window or the platform's non-activating activation signal.
-func (s *panelState) engaged() bool {
-	if s.model.PanelActive != nil {
-		return s.model.PanelActive.Get()
-	}
-	return s.scope != nil && s.scope.Env().Lifecycle() == core.LifecycleActive
-}
-
-func (s *panelState) setFilterMenuOpen(open bool) {
-	wasOpen := s.filterMenuOpen.Get()
-	s.filterMenuOpen.Set(open)
-	if wasOpen && !open {
-		s.restoreSearchFocus()
-	}
 }
 
 // refreshDisplay keeps row density, note reveal and shortcuts in step with
@@ -311,31 +287,6 @@ func (s *panelState) togglePreview() {
 			s.previewRef.Focus()
 		}
 	})
-}
-
-// closeTransient dismisses overlays and dialogs when the panel hides so the
-// next open starts with the same clean surface as the macOS panel.
-func (s *panelState) closeTransient() {
-	s.endSelection()
-	s.pendingDelete = presentation.BatchRequest{}
-	s.cancelPendingClick()
-	s.cancelRequests()
-	s.hoveredID.Set("")
-	s.previewAnchorOff.Set(false)
-	s.previewOpen.Set(false)
-	s.clearPreviewSelection()
-	s.filterMenuOpen.Set(false)
-	s.shortcutHelpOpen.Set(false)
-	s.groupPromptOpen.Set(false)
-	s.groupPromptName.Set("")
-	s.groupPromptRenameID.Set("")
-	s.groupDeleteOpen.Set(false)
-	s.groupDeleteID.Set("")
-	s.deleteOpen.Set(false)
-	s.pendingID.Set("")
-	s.clearOpen.Set(false)
-	s.closeNoteEditor()
-	s.notices.dismiss(panelNoticeID)
 }
 
 // ClipboardPanel returns the capsule rail and main card stacked in one view,

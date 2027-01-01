@@ -17,10 +17,13 @@ type HistoryModel interface {
 	CopyText(context.Context, string) error
 	DragFiles(context.Context, string) ([]string, error)
 	Paste(context.Context, string) error
+	PastePlain(context.Context, string) error
 	Open(context.Context, string) error
 	Reveal(context.Context, string) error
 	SaveImage(context.Context, string) error
 	SaveNote(context.Context, string, string) error
+	EditContent(context.Context, string) (presentation.EditContent, error)
+	SaveEdit(context.Context, string, string) error
 	ToggleFavorite(context.Context, string) (bool, error)
 	TogglePinned(context.Context, string) (bool, error)
 	Delete(context.Context, string) error

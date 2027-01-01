@@ -319,6 +319,7 @@ func newPlatformRunner() (*runner, error) {
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
+		config.onMiddleClick = desktopShell.syncMiddleClick
 		config.onShortcuts = desktopShell.applyShortcuts
 		config.onShortcutRecording = desktopShell.setShortcutsSuspended
 		desktopShell.onCheckUpdates = func() { checkLinuxUpdates(app) }
@@ -346,6 +347,7 @@ func newPlatformRunner() (*runner, error) {
 			applyRuntime: func(next settings.Settings) {
 				config.onAppearance(string(next.Appearance.Theme), string(next.Appearance.Language))
 				config.onTrayIcon(next.General.TrayIcon)
+				config.onMiddleClick(next.Clipboard.Window.MiddleClick)
 				if err := config.onShortcuts(next.Shortcuts, ""); err != nil {
 					slog.Error("apply restored shortcuts", "module", "desktopapp.backup", "error", err)
 				}

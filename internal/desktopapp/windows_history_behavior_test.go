@@ -24,11 +24,11 @@ func TestWindowsPanelOptionsFollowAutoPasteMode(t *testing.T) {
 		mode     settings.AutoPaste
 		behavior presentation.PanelBehavior
 	}{
-		{settings.AutoPasteDisabled, presentation.PanelBehavior{}},
-		{settings.AutoPasteSingleClickPaste, presentation.PanelBehavior{SingleClick: true, Paste: true}},
-		{settings.AutoPasteSingleClickCopy, presentation.PanelBehavior{SingleClick: true}},
-		{settings.AutoPasteDoubleClickPaste, presentation.PanelBehavior{DoubleClick: true, Paste: true}},
-		{settings.AutoPasteDoubleClickCopy, presentation.PanelBehavior{DoubleClick: true}},
+		{settings.AutoPasteDisabled, presentation.PanelBehavior{MiddleClickAction: settings.MiddleClickDisabled}},
+		{settings.AutoPasteSingleClickPaste, presentation.PanelBehavior{SingleClick: true, Paste: true, MiddleClickAction: settings.MiddleClickDisabled}},
+		{settings.AutoPasteSingleClickCopy, presentation.PanelBehavior{SingleClick: true, MiddleClickAction: settings.MiddleClickDisabled}},
+		{settings.AutoPasteDoubleClickPaste, presentation.PanelBehavior{DoubleClick: true, Paste: true, MiddleClickAction: settings.MiddleClickDisabled}},
+		{settings.AutoPasteDoubleClickCopy, presentation.PanelBehavior{DoubleClick: true, MiddleClickAction: settings.MiddleClickDisabled}},
 	}
 	for _, tc := range cases {
 		history := newBehaviorHistory(t)

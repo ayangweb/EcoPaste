@@ -51,15 +51,14 @@ func registerPreviewTargets() {
 			{Cmd: sel("acceptsFirstResponder"), Fn: func(_ objc.ID, _ objc.SEL) bool { return true }},
 			{Cmd: sel("keyDown:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 				p := panelsByPreviewView[self]
-				if p != nil && send[uint16](event, sel("keyCode")) == keyEscape {
-					p.cx.Emit("hidePreview", nil)
+				if p != nil && p.handlePanelKeyEvent(event) {
 					return
 				}
 				sendSuper[objc.ID](self, previewViewClass, sel("keyDown:"), event)
 			}},
 			{Cmd: sel("cancelOperation:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 				if p := panelsByPreviewView[self]; p != nil {
-					p.cx.Emit("hidePreview", nil)
+					p.cancelPanelFromResponder(self)
 				}
 			}},
 		})

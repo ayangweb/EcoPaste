@@ -19,14 +19,14 @@
       "title": "备份已合并"
     },
     "mergedNoSettings": "备份已合并，设置未应用",
-    "overwritten": {
-      "body": "已导入 %d 条记录。",
-      "title": "备份已导入"
-    },
     "overwrite": {
       "body": "剪贴板历史、设置和资源将被备份覆盖。",
       "confirm": "覆盖",
       "title": "用备份覆盖当前数据？"
+    },
+    "overwritten": {
+      "body": "已导入 %d 条记录。",
+      "title": "备份已导入"
     },
     "password": {
       "body": "输入备份密码。",
@@ -73,15 +73,19 @@
       "title": "清除剪贴板历史？"
     }
   },
+  "edit": {
+    "richHint": "该条目包含富文本格式，保存后仅保留纯文本。",
+    "title": "编辑文本"
+  },
   "error": {
-    "appIdentifier": "无法读取应用标识",
-    "appMissing": "无法访问应用：%w",
-    "appPackage": "所选文件不是有效的应用程序包",
     "adminAutoStartNeedsAdmin": "需要先以管理员权限运行 EcoPaste，才能修改登录时启动。",
     "adminElevationFailed": "无法以管理员权限重启 EcoPaste。用户账户控制可能已取消，或系统拒绝了请求。",
     "adminStandardRestartFailed": "无法以标准权限重新启动 EcoPaste：%w",
     "adminSyncRequiresAdmin": "管理员权限启动任务尚未就绪。请重新开启管理员权限启动，并在用户账户控制窗口中确认。",
     "adminTaskSyncFailed": "无法更新管理员权限启动任务：%w",
+    "appIdentifier": "无法读取应用标识",
+    "appMissing": "无法访问应用：%w",
+    "appPackage": "所选文件不是有效的应用程序包",
     "autostartNotDisabled": "登录时启动仍处于开启状态。请在系统设置中检查 EcoPaste 的登录项，然后重试。",
     "autostartNotEnabled": "登录时启动尚未开启。请将 EcoPaste 移动到“应用程序”文件夹，在系统设置中允许其登录项，然后重试。",
     "backup": {
@@ -177,6 +181,9 @@
     "deleteFavorite": "请先取消收藏再删除",
     "deleteImage": "无法删除图片文件：%w",
     "deletePinned": "请先取消置顶再删除",
+    "editEmpty": "内容不能为空",
+    "editTooLarge": "内容超过文本大小上限",
+    "editUnsupported": "该记录不支持编辑",
     "fileMissing": "无法访问文件：%w",
     "filesMissing": "找不到可访问的文件",
     "fullDiskAccessPermission": "请在系统设置中为 EcoPaste 开启“完全磁盘访问”，才能预览图片。",
@@ -185,6 +192,9 @@
     "groupNameEmpty": "分组名称不能为空",
     "groupNameLong": "分组名称最多 %d 个字符",
     "historyItemMissing": "找不到该记录",
+    "invalidCaptureSize": "采集大小上限必须在 0 MB（不限）到 1 GB 之间",
+    "invalidHistoryCount": "无法识别记录数量 %q",
+    "invalidHistoryStorage": "无法识别历史存储空间上限 %q",
     "invalidRetention": "无法识别保留时长 %q",
     "invalidRetentionUnit": "无法识别保留时长单位 %q",
     "invalidSourceApp": "来源应用的设置无效",
@@ -232,10 +242,7 @@
     "soundSize": "请选择不超过 2 MB 的音频文件。",
     "trayNotReady": "菜单栏图标尚未就绪",
     "unknownSetting": "未知设置项 %q",
-    "writeDataFile": "无法写入数据文件 %s：%w",
-    "invalidHistoryCount": "无法识别记录数量 %q",
-    "invalidHistoryStorage": "无法识别历史存储空间上限 %q",
-    "invalidCaptureSize": "采集大小上限必须在 0 MB（不限）到 1 GB 之间"
+    "writeDataFile": "无法写入数据文件 %s：%w"
   },
   "file": {
     "folder": "文件夹",
@@ -270,6 +277,7 @@
     "copy": "复制",
     "copyPlain": "复制为纯文本",
     "editNote": "编辑备注…",
+    "editText": "编辑文本…",
     "favorite": "收藏",
     "moveToGroup": "移动到分组",
     "openLink": "打开链接",
@@ -303,6 +311,9 @@
     "dataDirRestoring": "正在恢复默认数据目录…",
     "deleteFailed": "删除记录失败",
     "dragFailed": "拖拽失败",
+    "editOpenFailed": "打开编辑器失败",
+    "editSaveFailed": "保存修改失败",
+    "editSaved": "修改已保存",
     "error": "错误",
     "favoriteFailed": "更改收藏状态失败",
     "groupCreateFailed": "创建分组失败",
@@ -345,25 +356,20 @@
     "failed": "打开日志目录失败"
   },
   "panel": {
-    "multiSelect": "多选",
-    "multiSelectTooltip": "多选：选择多条记录进行批量操作",
-    "exitSelection": "退出多选",
-    "exitSelectionTooltip": "退出多选：结束批量选择并返回单条浏览",
-    "selectedCount": "已选 %d 条",
-    "batchDeleteTitle": "删除选中的 %d 条记录？",
-    "batchProtected": "保留 %d 条收藏或置顶记录。删除后无法恢复。",
-    "batchCopyText": "合并复制",
-    "batchPasteText": "合并粘贴",
+    "all": "全部",
+    "batchAllProtected": "收藏和置顶记录受保护，无法删除。",
+    "batchChanged": "记录已变化，请重新选择。",
     "batchCopyFiles": "复制为文件",
-    "batchPasteFiles": "粘贴为文件",
     "batchCopyReverse": "反序复制",
-    "batchPasteReverse": "反序粘贴",
+    "batchCopyText": "合并复制",
+    "batchDeleteTitle": "删除选中的 %d 条记录？",
     "batchDeleteTooltip": "删除所选：删除选中的记录（收藏和置顶记录受保护）",
     "batchMixed": "请单独选择文本，或只选择图片和文件。",
-    "batchChanged": "记录已变化，请重新选择。",
+    "batchPasteFiles": "粘贴为文件",
+    "batchPasteReverse": "反序粘贴",
+    "batchPasteText": "合并粘贴",
+    "batchProtected": "保留 %d 条收藏或置顶记录。删除后无法恢复。",
     "batchTooLarge": "所选内容过大，请减少选择数量。",
-    "batchAllProtected": "收藏和置顶记录受保护，无法删除。",
-    "all": "全部",
     "clearHistory": "清除历史",
     "count": "%d 条记录",
     "deleteGroup": "删除分组…",
@@ -373,17 +379,10 @@
     "emptyDetail": "复制的内容会显示在这里。",
     "emptyEmail": "暂无邮箱记录",
     "emptyEmailDetail": "复制的邮箱地址会显示在这里。",
-    "emptyFavorites": "暂无收藏记录",
-    "emptyFavoritesDetail": "收藏的记录会显示在这里。",
     "emptyFavoriteFilter": "收藏中没有%s记录",
     "emptyFavoriteFilterDetail": "收藏中匹配当前筛选的记录会显示在这里。",
-    "emptyTypeText": "文本",
-    "emptyTypeImage": "图片",
-    "emptyTypeFiles": "文件",
-    "emptyTypeLink": "链接",
-    "emptyTypeEmail": "邮箱地址",
-    "emptyTypeColor": "颜色",
-    "emptyTypePath": "路径",
+    "emptyFavorites": "暂无收藏记录",
+    "emptyFavoritesDetail": "收藏的记录会显示在这里。",
     "emptyFiles": "暂无文件记录",
     "emptyFilesDetail": "复制的文件会显示在这里。",
     "emptyGroup": "此分组暂无记录",
@@ -398,6 +397,15 @@
     "emptyPathDetail": "复制的路径会显示在这里。",
     "emptyText": "暂无文本记录",
     "emptyTextDetail": "复制的文本会显示在这里。",
+    "emptyTypeColor": "颜色",
+    "emptyTypeEmail": "邮箱地址",
+    "emptyTypeFiles": "文件",
+    "emptyTypeImage": "图片",
+    "emptyTypeLink": "链接",
+    "emptyTypePath": "路径",
+    "emptyTypeText": "文本",
+    "exitSelection": "退出多选",
+    "exitSelectionTooltip": "退出多选：结束批量选择并返回单条浏览",
     "favorites": "收藏",
     "files": "文件",
     "filter": "筛选",
@@ -405,15 +413,19 @@
     "image": "图片",
     "loading": "正在加载…",
     "moreGroups": "更多分组",
+    "multiSelect": "多选",
+    "multiSelectTooltip": "多选：选择多条记录进行批量操作",
     "newGroup": "新建分组",
     "noMatches": "没有匹配结果",
     "noMatchesDetail": "尝试其他关键词或调整筛选条件。",
     "pinWindow": "固定窗口",
     "renameGroup": "重命名分组…",
     "searchPlaceholder": "搜索剪贴板",
+    "selectedCount": "已选 %d 条",
     "shortcuts": {
       "action": "快捷键（⌘K）",
-      "close": "关闭面板或预览",
+      "close": "关闭剪贴板窗口或预览",
+      "edit": "编辑文本",
       "favorite": "切换收藏",
       "note": "编辑备注",
       "open": "打开链接、邮件或文件位置",
@@ -428,11 +440,11 @@
   },
   "permission": {
     "granted": "已授权",
-    "notGranted": "未授权",
-    "openSettings": "打开系统设置",
     "limited": "部分授权",
     "notAsked": "未请求",
     "notGated": "无需授权",
+    "notGranted": "未授权",
+    "openSettings": "打开系统设置",
     "unavailable": "不可用",
     "unknown": "无法确认"
   },
@@ -462,32 +474,32 @@
       "mode": {
         "allowed": "不限制",
         "blockCapture": "不记录",
-        "blockWake": "禁用面板快捷键",
+        "blockWake": "禁用剪贴板窗口快捷键",
         "copyPlain": "复制为纯文本",
         "pastePlain": "粘贴为纯文本",
         "skipSensitive": "跳过敏感内容"
       },
       "modeA11y": "%s 的剪贴板规则",
-      "ruleCount": "%d 项规则",
-      "rulePopoverHelp": "复制规则决定如何保存记录；粘贴规则决定从面板粘贴到此应用时的行为。",
-      "ruleGlobalSkip": "全局已跳过敏感内容；勾选此规则后，即使更改全局设置也会继续生效。",
       "ruleCaptureConflict": "关闭“不记录”后，可设置复制格式和敏感内容规则。",
+      "ruleCount": "%d 项规则",
+      "ruleGlobalSkip": "全局已跳过敏感内容；勾选此规则后，即使更改全局设置也会继续生效。",
       "ruleHelp": {
         "blockCapture": "不保存此应用复制的任何内容。",
-        "blockWake": "此应用处于前台时，面板快捷键不生效。",
+        "blockWake": "此应用处于前台时，剪贴板窗口快捷键不生效。",
         "copyPlain": "此应用复制的富文本以纯文本保存。",
-        "pastePlain": "从面板向此应用粘贴富文本时，移除格式。",
+        "pastePlain": "从剪贴板窗口向此应用粘贴富文本时，移除格式。",
         "skipSensitive": "即使全局允许记录，也跳过此应用复制的敏感内容。"
       },
+      "rulePopoverHelp": "复制规则决定如何保存记录；粘贴规则决定从剪贴板窗口粘贴到此应用时的行为。",
       "section": "来源应用"
     },
     "capture": {
-      "title": "采集",
       "hint": "控制保存的剪贴板格式和大小上限。",
       "keepAllFormats": "保留多种格式",
       "keepAllFormatsHint": "开启后，剪贴板同时包含多种格式时，会分别保存文件和文件夹、图片、HTML 内容、RTF 内容和纯文本，而不是只保存最具体的一种。",
+      "maxImage": "图片上限",
       "maxText": "文本上限",
-      "maxImage": "图片上限"
+      "title": "采集"
     },
     "data": {
       "backupIntro": "备份与恢复",
@@ -523,24 +535,24 @@
       "devBuild": "开发版"
     },
     "display": {
-      "density": "列表显示",
-      "level": "密度",
-      "hint": "控制文字行数、图片高度、显示的文件名数量与时间格式。",
-      "compact": "紧凑",
-      "standard": "标准",
       "comfortable": "宽松",
+      "compact": "紧凑",
+      "density": "列表显示",
+      "hint": "控制文字行数、图片高度、显示的文件名数量与时间格式。",
+      "level": "密度",
+      "standard": "标准",
+      "timeAbsolute": "具体时间",
       "timeFormat": "时间显示",
-      "timeRelative": "相对时间",
-      "timeAbsolute": "具体时间"
+      "timeRelative": "相对时间"
     },
     "general": {
       "appearanceGroup": "外观",
       "autoStart": "登录时启动",
-      "copyThenHide": "复制后隐藏面板",
+      "copyThenHide": "复制后隐藏剪贴板窗口",
       "dataDir": "数据目录",
       "language": "语言",
       "menuBar": "菜单栏",
-      "position": "面板位置",
+      "position": "剪贴板窗口位置",
       "sort": "排序方式",
       "startup": "启动",
       "theme": "主题",
@@ -548,44 +560,51 @@
       "trayIcon": "显示菜单栏图标"
     },
     "history": {
-      "title": "历史记录",
-      "retention": "保留时长",
       "maxCount": "最大记录数",
-      "maxCount500": "500 条",
       "maxCount1000": "1,000 条",
-      "maxCount2000": "2,000 条",
-      "maxCount5000": "5,000 条",
       "maxCount10000": "10,000 条",
+      "maxCount2000": "2,000 条",
+      "maxCount500": "500 条",
+      "maxCount5000": "5,000 条",
       "maxStorage": "存储空间上限",
-      "sensitive": "敏感内容",
+      "retention": "保留时长",
       "secretHandling": "处理方式",
-      "secretSkip": "不记录",
       "secretMask": "记录并遮盖",
       "secretShow": "记录并显示",
-      "sensitiveHint": "选择“不记录”后，检测到的密码和密钥不会存入历史；“记录并遮盖”只改变列表和预览中的显示，不影响实际内容。"
+      "secretSkip": "不记录",
+      "sensitive": "敏感内容",
+      "sensitiveHint": "选择“不记录”后，检测到的密码和密钥不会存入历史；“记录并遮盖”只改变列表和预览中的显示，不影响实际内容。",
+      "title": "历史记录"
     },
     "info": {
       "a11y": "显示说明"
     },
     "interaction": {
-      "intro": "鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。",
-      "introWindows": "鼠标左键操作只在剪贴板面板内生效。",
       "autoFavorite": "保存备注后自动收藏",
-      "updateOnReuse": "复用时更新记录",
-      "updateOnReuseHint": "开启后，从面板复制或粘贴历史记录会更新它的使用时间和使用次数；按“最近使用”或“使用次数”排序时，列表会立即重新排序。",
-      "showOriginal": "悬停显示原内容",
-      "clickAction": "鼠标左键操作",
+      "clickAction": "左键操作",
+      "content": "内容处理",
       "disabled": "无操作",
-      "singleClickPaste": "单击粘贴",
-      "doubleClickPaste": "双击粘贴",
-      "singleClickCopy": "单击复制",
       "doubleClickCopy": "双击复制",
-      "content": "内容处理"
+      "doubleClickPaste": "双击粘贴",
+      "intro": "选择在剪贴板窗口内左键点击条目时执行的操作。",
+      "mouseActions": "鼠标操作",
+      "showOriginal": "悬停显示原内容",
+      "singleClickCopy": "单击复制",
+      "singleClickPaste": "单击粘贴",
+      "updateOnReuse": "复用时更新记录",
+      "updateOnReuseHint": "开启后，从剪贴板窗口复制或粘贴历史记录会更新它的使用时间和使用次数；按“最近使用”或“使用次数”排序时，列表会立即重新排序。"
     },
     "language": {
       "auto": "跟随系统",
       "en": "English",
       "zh": "简体中文"
+    },
+    "middleClick": {
+      "action": "中键操作",
+      "actionHint": "选择在剪贴板窗口内中键点击条目时执行的操作。",
+      "open": "中键打开剪贴板窗口",
+      "openHint": "剪贴板窗口隐藏时，可按鼠标中键重新打开。",
+      "pastePlain": "纯文本粘贴"
     },
     "permissions": {
       "accessibility": "辅助功能",
@@ -615,10 +634,11 @@
       "forever": "永久"
     },
     "shortcuts": {
-      "close": "关闭面板",
+      "close": "关闭剪贴板窗口",
       "copy": "复制",
       "copyPlain": "复制为纯文本",
       "delete": "删除条目",
+      "edit": "编辑文本",
       "favorite": "收藏 / 取消收藏",
       "fieldA11y": "%s快捷键",
       "global": "全局快捷键",
@@ -639,7 +659,7 @@
       "paste": "粘贴",
       "pasteNth": "按序号粘贴",
       "pin": "置顶条目",
-      "pinWindow": "固定面板",
+      "pinWindow": "固定剪贴板窗口",
       "preview": "预览",
       "recording": "请按下快捷键",
       "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。",
@@ -658,29 +678,29 @@
       "useCount": "使用次数"
     },
     "sounds": {
-      "title": "音效",
-      "hint": "记录剪贴板内容或从面板复制时播放复制音效。从面板粘贴时播放粘贴音效。\n\n每项可导入一个 WAV、AIFF、M4A、MP3 或 FLAC 文件，时长不超过 3 秒，大小不超过 2 MB。",
-      "copy": "复制音效",
-      "paste": "粘贴音效",
-      "tap": "轻触",
-      "drop": "水滴",
       "chime": "轻铃",
+      "choose": "选择音频文件",
+      "copy": "复制音效",
+      "drop": "水滴",
+      "hint": "记录剪贴板内容或从剪贴板窗口复制时播放复制音效。从剪贴板窗口粘贴时播放粘贴音效。\n\n每项可导入一个 WAV、AIFF、M4A、MP3 或 FLAC 文件，时长不超过 3 秒，大小不超过 2 MB。",
+      "import": "导入音效…",
+      "paste": "粘贴音效",
       "preview": "试听",
       "previewCopy": "试听复制音效",
       "previewPaste": "试听粘贴音效",
-      "import": "导入音效…",
-      "replace": "替换自定义音效…",
       "remove": "移除自定义音效",
-      "choose": "选择音频文件"
+      "replace": "替换自定义音效…",
+      "tap": "轻触",
+      "title": "音效"
     },
     "tab": {
       "about": "关于",
-      "general": "通用",
       "appearance": "外观",
       "clipboard": "剪贴板",
+      "data": "数据",
+      "general": "通用",
       "interaction": "交互",
-      "shortcuts": "快捷键",
-      "data": "数据"
+      "shortcuts": "快捷键"
     },
     "theme": {
       "auto": "跟随系统",
@@ -693,12 +713,22 @@
       "intro": "检查并安装更新，安装前验证签名。"
     },
     "window": {
-      "openBehavior": "打开面板时",
       "clearFilters": "清空上次筛选",
-      "hint": "重新打开面板时保留上次的筛选、分组和搜索词；开启“清空上次筛选”后从“全部”和列表顶部开始。",
+      "hint": "重新打开剪贴板窗口时保留上次的筛选、分组和搜索词；开启“清空上次筛选”后从“全部”和列表顶部开始。",
+      "openBehavior": "打开剪贴板窗口时",
       "scrollTop": "滚动到顶部"
     },
     "windowTitle": "设置"
+  },
+  "shell": {
+    "intro": "Windows 与 Linux 共用这套 NSGo 界面。",
+    "openDataFolder": "打开数据目录",
+    "placeholder": "当前仅为界面壳子，功能正在适配中。",
+    "readOnly": "只读预览",
+    "readOnlyNote": "当前为只读预览，暂不支持修改设置。",
+    "selectHint": "选择一条记录查看内容。",
+    "showTrayIcon": "显示托盘图标",
+    "unavailable": "该功能暂未可用。"
   },
   "subKind": {
     "color": "颜色",
@@ -728,15 +758,5 @@
       "body": "请稍后重试。",
       "title": "检查更新失败"
     }
-  },
-  "shell": {
-    "readOnly": "只读预览",
-    "intro": "Windows 与 Linux 共用这套 NSGo 界面。",
-    "placeholder": "当前仅为界面壳子，功能正在适配中。",
-    "selectHint": "选择一条记录查看内容。",
-    "unavailable": "该功能暂未可用。",
-    "readOnlyNote": "当前为只读预览，暂不支持修改设置。",
-    "showTrayIcon": "显示托盘图标",
-    "openDataFolder": "打开数据目录"
   }
 }

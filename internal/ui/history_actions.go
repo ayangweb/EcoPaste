@@ -24,6 +24,9 @@ type itemActions struct {
 	preview       *core.Signal[presentation.PreviewContent]
 	previewSeq    atomic.Int64
 	previewCancel context.CancelFunc
+	edit          *core.Signal[presentation.EditContent]
+	editSeq       atomic.Int64
+	editCancel    context.CancelFunc
 	pinned        *bool
 	hide          func()
 	reload        func()
@@ -63,6 +66,13 @@ func (a *itemActions) activate(id string) {
 		return
 	}
 	a.activateWith(id, i18n.NoticePasteFailed, a.model.Activate)
+}
+
+func (a *itemActions) activatePlain(id string) {
+	if a.model == nil {
+		return
+	}
+	a.activateWith(id, i18n.NoticePasteFailed, a.model.ActivatePlain)
 }
 
 func (a *itemActions) activateSingleClick(id string) {
@@ -205,6 +215,55 @@ func (a *itemActions) showPreview(id string) {
 			})
 		})
 	}()
+}
+
+// showEdit loads the editor's starting text for one text row. Like preview,
+// it closes the other surface and guards against late responses.
+func (a *itemActions) showEdit(id string) {
+	if id == "" || a.model == nil {
+		return
+	}
+	a.cancelEditRequest()
+	seq := a.editSeq.Load()
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.editCancel = cancel
+	go func() {
+		defer cancel()
+		content, err := a.model.EditContent(ctx, id)
+		a.cx.Post(func() {
+			if a.ctx.Err() != nil || a.editSeq.Load() != seq {
+				return
+			}
+			a.editCancel = nil
+			if err != nil {
+				a.reportError(i18n.NoticeEditOpenFailed, err)
+				return
+			}
+			a.cancelPreviewRequest()
+			a.preview.Set(presentation.PreviewContent{})
+			a.edit.Set(presentation.EditContent{
+				Active: true,
+				ID:     content.ID,
+				Text:   content.Text,
+				Rich:   content.Rich,
+			})
+		})
+	}()
+}
+
+// clearEdit closes the editor and invalidates any in-flight open request so a
+// late response cannot reopen a dismissed popover.
+func (a *itemActions) clearEdit() {
+	a.cancelEditRequest()
+	a.edit.Set(presentation.EditContent{})
+}
+
+func (a *itemActions) cancelEditRequest() {
+	a.editSeq.Add(1)
+	if a.editCancel != nil {
+		a.editCancel()
+		a.editCancel = nil
+	}
 }
 
 // clearPreview closes the preview and invalidates any in-flight preview

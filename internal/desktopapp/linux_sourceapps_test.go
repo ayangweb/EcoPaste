@@ -207,4 +207,10 @@ func TestLinuxHistoryPastePlainFollowsTargetApp(t *testing.T) {
 	if len(writer.payloads) != 2 || writer.payloads[1].Text != "formatted" || writer.payloads[1].HTML == "" {
 		t.Fatalf("unrestricted paste payloads = %+v, want HTML preserved", writer.payloads)
 	}
+	if err := history.PastePlain(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if len(writer.payloads) != 3 || writer.payloads[2].Text != "formatted" || writer.payloads[2].HTML != "" {
+		t.Fatalf("forced plain paste payloads = %+v, want text only", writer.payloads)
+	}
 }

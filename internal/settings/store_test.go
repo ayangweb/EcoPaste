@@ -116,7 +116,8 @@ func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 		t.Errorf("time format default lost: %q", got.Clipboard.Display.TimeFormat)
 	}
 	if got.Clipboard.Window.Position != PositionFollowCursor ||
-		got.Clipboard.Window.ClearFiltersOnOpen || got.Clipboard.Window.ScrollToTopOnOpen {
+		got.Clipboard.Window.ClearFiltersOnOpen || got.Clipboard.Window.ScrollToTopOnOpen ||
+		got.Clipboard.Window.MiddleClick || got.Clipboard.Content.MiddleClickAction != MiddleClickDisabled {
 		t.Errorf("window defaults lost: %+v", got.Clipboard.Window)
 	}
 }
@@ -163,6 +164,7 @@ func TestSettingsJSONRoundTripsPublishedCamelCase(t *testing.T) {
 		`"runAsAdmin"`,
 		`"confirmDelete"`,
 		`"density"`,
+		`"timeFormat"`,
 		`"clearFiltersOnOpen"`,
 		`"handling"`,
 		`"maxStorageMb"`,
@@ -202,6 +204,18 @@ func TestUpdateDeepMergesObjects(t *testing.T) {
 		next.Clipboard.Display.TimeFormat != TimeFormatAbsolute ||
 		next.Clipboard.Sensitive.Handling != SecretHandlingShow {
 		t.Errorf("updated settings = %+v", next)
+	}
+	if _, err := store.Update(map[string]any{
+		"clipboard": map[string]any{"display": map[string]any{"density": "comfortable"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(store.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := reopened.Snapshot().Clipboard.Display, (Display{Density: DensityComfortable, TimeFormat: TimeFormatAbsolute}); got != want {
+		t.Errorf("reopened display after density patch = %+v, want %+v", got, want)
 	}
 }
 

@@ -33,6 +33,9 @@ func (r *clipboardRuntime) reloadDataStateLocked(ctx context.Context, paths *sto
 		if err := r.store.Rebase(filepath.Join(paths.Config, settings.FileName)); err != nil {
 			return err
 		}
+		if r.syncMiddleClick != nil {
+			r.syncMiddleClick()
+		}
 		r.sounds.configure(r.store.Snapshot().Clipboard.Sounds, paths.Resources, true)
 	}
 	if r.apps != nil {

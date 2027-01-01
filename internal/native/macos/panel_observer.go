@@ -62,6 +62,10 @@ func panelWindowBecameKey(self objc.ID, _ objc.SEL, note objc.ID) {
 	// moving first responder back to the list would steal the caret from the
 	// popover. Keep the popover focused instead: the guarded focus helper re-keys
 	// the popover window and focuses its input if that is still pending.
+	if p.editPopoverActive() {
+		p.focusEditArea()
+		return
+	}
 	if p.notePopoverActive() {
 		p.focusNoteArea()
 		return
@@ -80,7 +84,7 @@ func panelWindowBecameKey(self objc.ID, _ objc.SEL, note objc.ID) {
 
 func (p *Panel) canBlurHide() bool {
 	return !suppressPanelBlur.Load() && !p.pinned && !p.dragging && !p.previewing &&
-		!p.groupPopoverActive() && !p.notePopoverActive()
+		!p.groupPopoverActive() && !p.notePopoverActive() && !p.editPopoverActive()
 }
 
 func (p *Panel) emitBlurHide() {
@@ -167,6 +171,10 @@ func panelWindowDidOrderOffScreen(self objc.ID, _ objc.SEL, note objc.ID) {
 	if p.notePopoverActive() {
 		p.noteClosing = true
 		p.notePopover.Send(sel("close"))
+	}
+	if p.editPopoverActive() {
+		p.editClosing = true
+		p.editPopover.Send(sel("close"))
 	}
 }
 

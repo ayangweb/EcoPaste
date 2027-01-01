@@ -317,3 +317,76 @@ Issue #1413 希望在剪贴板同时包含多种格式时，可以保留全部�
 - **界面与诊断**：macOS、Windows、Linux 设置“剪贴板”页的采集卡片标题由“大小限制”改为“采集”，首行新增“保留多种格式”开关与问号说明，后接文本/图片大小上限；中英文文案同步，诊断报告的 `settings` 字段新增 `keepAllFormats`。
 - **平台读取**：macOS 与 Windows 原生剪贴板读取原本一次读取全部可用格式，共享 `clipboard.Service` 决定是否拆分；Linux X11 开启后用 `ReadRichClipboardAll` 同时读取 HTML/RTF，Wayland 与 Xwayland 开启后收集同一选区内的本地文件、PNG、纯文本、HTML/RTF 全部可用格式，单个可选格式失败跳过，选区变化仍中止，自写抑制指纹保持按基础表示计算。
 - **验证**：`internal/clipboard/multiformat_test.go` 覆盖默认关闭、五格式拆分、全量/部分重复、同内容去重、来源应用复制为纯文本、敏感跳过/脱敏、超限、坏图跳过与文件图标缓存时机；三端设置读写与布局测试覆盖默认值、持久化、非法类型和控件路径；Linux payload 与 `RichClipboard` 测试覆盖多格式读取与失败跳过；Windows 原生测试覆盖文本/HTML/RTF 一次往返。macOS `CGO_ENABLED=0 task verify`、Linux 全包 `go vet`/`go test`、Windows 全包 `go vet`/`go test` 均通过，详见 `04-feature-parity-checklist.md` 的 Issue #1413 记录。
+
+
+## 18. 2027-01-01 将左键与中键统一归入“鼠标操作”
+
+> 本节记录初版分组及当时验证；中键最终采用窗口内动作下拉与窗口外打开开关，配置与最新快照见第 19 节。
+
+PR #1606 增加默认关闭的中键操作后，将“交互”页统一为“打开面板时 → 鼠标操作 → 内容处理 → 音效”。左键和中键都属于鼠标输入，放入同一个两行卡片，避免中键独立成组、左键散落在内容处理中的分类差异。
+
+- “左键操作”放在第一行，保留无操作、单击粘贴、双击粘贴、单击复制和双击复制五个选项；“中键操作”放在第二行，保留默认关闭的开关。中键开关仍同时控制面板外呼出和面板内纯文本粘贴，不增加动作枚举，也不改变设置路径 `content.autoPaste` / `window.middleClick`。
+- 原“内容处理”分组说明只解释左键的面板内作用范围，改为左键行的问号说明；中键说明放在中键行的问号，单独解释面板外和面板内两种用途，避免共用说明造成作用范围混淆。两条说明都只展示用途，不增加状态或权限行。
+- “内容处理”保留复制后隐藏面板、复用时更新记录、保存备注后自动收藏、悬停显示原内容四行，原有顺序保持一致。macOS AppKit 与 Windows/Linux 共享设置页采用相同分组和行序；中英文标题同步精简为“鼠标操作 / Mouse Actions”“左键操作 / Left-Click Action”“中键操作 / Middle-Click Actions”。
+- 删除不再使用的独立中键分组标题和平台分支说明文案。此次只调整分组、文案和说明入口，不另加 Changelog 片段，沿用 `middle-click-panel.md` 的功能记录。
+
+验证方式：原生测试核对四张卡片的行数和控件位置、两个问号与对应行对齐、说明默认隐藏且悬停可见、帮助卡没有额外详情行；共享界面通过 headless 测试核对相同分组和行序、悬停/聚焦说明及设置值读写。真实中键硬件端到端行为及 Windows/Linux 真机设置页验收仍待补，不以布局测试代替这些验收。
+
+中键操作同时遵守输入占用：macOS 录制快捷键期间暂停中键呼出，结束录制后恢复，保留设置与监听状态；面板内容编辑器打开时阻止中键激活底层条目，避免粘贴关闭面板后丢失未保存草稿。共享桌面的编辑、备注与删除确认 Dialog 通过模态命中测试阻断底层中键。回归测试同时覆盖关闭编辑器或 Dialog 后恢复中键粘贴，避免把监听失效误判为成功拦截。
+
+本次验证（macOS 27.3 / arm64、Go 1.27.5、NSGo v0.8.0）：
+
+- `CGO_ENABLED=0 task verify`、`CGO_ENABLED=0 task check` 和 `CGO_ENABLED=0 task build-dev` 通过；NSGo 检查与开发构建覆盖 macos_arm64 / macos_x64。共享界面全包测试另以 `CGO_ENABLED=0 go test ./internal/desktopui -count=1` 运行通过。
+- Windows / Linux 的 amd64 / arm64 四个 `CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build ./cmd/ecopaste` 入口交叉构建通过，产物输出到仓库外。
+- 使用新的隔离 `ECOPASTE_HOME` 启动开发包，实际通过设置控件选择“单击复制”和开启中键操作，随后切换英文与深色主题，核对两行分组、选项与回显；退出后确认仅测试目录中的 `content.autoPaste=singleClickCopy`、`window.middleClick=true` 及语言/主题已持久化。
+- 初版两行鼠标卡片曾通过 AppKit 离屏快照核对布局；原快照现已更新为第 19 节最终三行版本。
+
+## 19. 2027-01-01 中键动作配置与剪贴板窗口命名
+
+鼠标卡片按“左键操作 → 中键操作 → 中键打开剪贴板窗口”排列。窗口内点击条目后的动作统一用下拉菜单：左键保留已有五个选项，中键提供“无操作 / 复制 / 粘贴 / 纯文本粘贴”，默认无操作。隐藏时重新打开剪贴板窗口是独立的触发入口，用一个默认关闭的开关控制。这样既能只启用其中一种用途，也能同时启用；不增加组合菜单、额外动作开关或中键双击。
+
+这两条事件路径的作用范围不同，不应合成互斥选项；但窗口内的左右键都在选择点击动作，使用同类下拉控件比“左键选动作、中键开关某个动作”更一致。参考 [Maccy 的行为设置](https://github.com/p0deje/Maccy/blob/master/Maccy/Settings/GeneralSettingsPane.swift)与 [CopyQ 的历史设置](https://github.com/hluk/CopyQ/blob/master/src/ui/configtabhistory.ui) 时，只采纳相关行为可分别配置的原则，不照搬其控件组合。这些项目并未提供与本次相同的中键功能。
+
+| 配置路径 | 默认值 | 作用范围 |
+| --- | --- | --- |
+| `window.middleClick` | `false` | 剪贴板窗口隐藏时，中键重新打开窗口；开启且平台支持时安装全局指针监听，关闭时卸载 |
+| `content.middleClickAction` | `disabled` | 剪贴板窗口内中键点击条目的动作；`copy` / `paste` / `pastePlain` 分别表示复制、粘贴、纯文本粘贴，只走窗口内事件 |
+
+- 保留现有全局打开路径，只新增当前格式的内容动作枚举；缺少新字段时保持禁用，1.x 一次性导入使用当前默认值，不新增旧字段映射、别名、迁移或依赖。设置深合并和原子落盘沿用 `settings.Store`，分别修改任一项不会改变另一项或左键行为。
+- macOS AppKit 与 Windows/Linux 共享设置页使用相同的三行顺序；两条中键说明分别收进行标题旁问号，只解释自己的用途，补齐中英文文案。左键、内容处理及音效设置的行为保持一致。
+- 打开开关默认关闭，未主动开启时不改变现有鼠标行为；名称保留“中键打开剪贴板窗口”，帮助说明为“剪贴板窗口隐藏时，可按鼠标中键重新打开。”英文同步强调隐藏后的重新打开，不暗示点击窗口外会切换或隐藏已打开的窗口。
+- 全局监听仍只由打开项控制，不增加轮询；窗口内动作只读取内容动作枚举，分别调用既有复制、粘贴或纯文本粘贴入口，保留格式、复制后隐藏、来源应用和平台粘贴策略；三个动作都遵守多选和编辑保护。保留第 18 节的录制暂停与编辑草稿保护。
+- macOS 覆盖恢复备份时，成功重新绑定设置后通知窗口宿主同步全局监听，修复恢复开关后监听状态未更新的问题；复用安全投递到 app scope 的 `Watcher.Update`，不另建订阅线程。
+- 用户文案采用“剪贴板窗口 / clipboard window”：该界面是用户查看、搜索和复用历史记录的独立窗口，“面板”容易与设置卡片、系统界面混淆。“中键打开剪贴板窗口”在脱离帮助说明时仍明确。同步核对窗口位置、复制后隐藏、关闭/固定快捷键、来源应用规则、复用统计与音效说明等实际指代；Windows 系统剪贴板历史面板保留其独立名称。内部 `Panel` 类型、JSON 路径、AppKit `NSPanel` 和带日期的历史记录不做文字替换。
+
+自动化覆盖：窗口内四种动作与打开开关的八种组合、逐项 patch 与重开持久化、非法类型及枚举值拒绝、默认值；macOS 与共享设置控件独立回显/操作/行序，以及问号说明的默认隐藏、悬停/聚焦显示和无多余详情；窗口内行为与全局监听独立，备份覆盖恢复双向装卸监听，快捷键录制与编辑器保护。Windows/Linux 的壳层测试另覆盖仅选择窗口内复制、粘贴或纯文本粘贴时不安装全局监听。文案测试区分剪贴板窗口与 Windows 系统面板。
+
+以下最终布局由真实 AppKit 设置视图离屏渲染（480×714pt，2×），用于检查布局与文案；不含窗口标题栏、外部导航，中键示例选中“复制”，开关为非激活窗口外观，不作为完整真机截图验收。临时渲染测试已删除。
+
+| 语言 | 浅色 | 深色 |
+| --- | --- | --- |
+| 简体中文 | [原生视图快照](../assets/nsgo-migration/mouse-actions-zh-CN-light.png) | [原生视图快照](../assets/nsgo-migration/mouse-actions-zh-CN-dark.png) |
+| English | [Native view snapshot](../assets/nsgo-migration/mouse-actions-en-US-light.png) | [Native view snapshot](../assets/nsgo-migration/mouse-actions-en-US-dark.png) |
+
+本轮最终验证（macOS 27.3 / Build 26C62 / arm64，Go 1.27.5，NSGo v0.8.0）：
+
+- `CGO_ENABLED=0 task verify`、`CGO_ENABLED=1 task race`、`CGO_ENABLED=0 task check` 与 `CGO_ENABLED=0 task build-dev` 全部通过；检查与开发构建覆盖 macos_arm64 / macos_x64。完整竞态检查覆盖设置、监听、恢复备份、共享 UI 与原生 AppKit 测试；四项菜单定稿后的原生包耗时 70.673 秒。`CGO_ENABLED=0 nsgo test cmd/ecopaste` 成功但无独立 NSGo 用例（0 passed/failed/skipped），不作为交互覆盖。
+- `CGO_ENABLED=0 go test ./internal/desktopui ./internal/desktopapp -count=1` 与这两个包的 `go vet` 通过；Windows / Linux × amd64 / arm64 的入口 `go build` 及这两个包的 `go test -c` 全部通过。交叉编译不等于在目标系统运行测试或手工验收。
+- 在隔离的 `ECOPASTE_HOME` 下启动开发包，实际逐项选择中键下拉的四个选项，并操作打开开关，核对全关、仅窗口内动作、仅打开窗口、两者同时启用四类组合；修改左键为单击复制后中键设置不变。切换英文与深色主题，检查完整标题、位置行和三行鼠标布局；退出后只检查测试目录中的设置，再次启动确认左键单击复制、中键普通粘贴、打开开关启用及英文/深色回显保持。测试数据目录已清理。
+- 默认值与文案复核：再次使用未提供中键配置的隔离开发数据启动，中文和英文设置页均显示打开开关关闭、条目动作为无操作，帮助的可访问性文案与当前语言一致；退出后确认落盘值为 `false` / `disabled`，清理测试目录。文案与测试调整后重跑 `task verify`、`task check`、`task build-dev` 及 `nsgo test` 通过；Windows 两个架构的测试交叉编译与 vet 通过，并修正左键行为测试对中键默认枚举的预期。
+- 真实中键硬件从全局打开到目标应用纯文本粘贴的完整链路、Windows/Linux 真机界面与硬件操作尚未手工验收，也未测量 CPU/功耗，不把钩子生命周期测试或编译结果作为这些项目已通过的证据。
+
+
+## 20. 2027-01-01 历史列表时间显示
+
+Issue #1064 需要在历史列表直接核对完整年月日时分秒。“外观 → 列表显示”在密度下方增加“时间显示”，提供相对时间和具体时间，默认保持相对时间。macOS 原生设置页与 Windows/Linux 共享设置页使用相同的两行卡片，分组问号只展示一句用途说明，中英文同步。
+
+- 当前设置路径为 `clipboard.display.timeFormat`，控件路径为 `display.timeFormat`，合法值为 `relative` / `absolute`。加载使用现有默认值合并，写入沿用深合并、校验和原子落盘；没有新增历史格式识别或迁移分支。修改密度不会重置时间格式，保存后重开设置仍保留选择。
+- 历史行继续展示创建时间，只改变显示格式；具体时间先转换为当前本地时区，再按 `YYYY-MM-DD HH:mm:ss` 输出。零时间戳不显示时间详情，预览原有完整时间展示沿用原路径。
+- 设置变更经已有列表通知重新加载条目，macOS 和共享桌面转换条目时均读取最新设置。共享设置本地状态更新位于 `settings_values.go`，与主分支的中键设置保持同一条更新路径。
+- 回归覆盖具体时间的本地及异地时区输入、零时间戳、持久化与密度独立更新、每条设置路径的刷新通知、Windows/Linux 已打开列表双向切换，以及两端设置卡片的顺序、中英文选项与问号帮助。
+
+本轮自动验证环境为 macOS 27.3 / Build 26C62 / arm64、Go 1.27.5、NSGo v0.8.0。`CGO_ENABLED=0 task verify`、`CGO_ENABLED=0 task check`、`CGO_ENABLED=0 task build-dev` 已通过；检查与开发构建覆盖 macos_arm64 / macos_x64。Windows/Linux × amd64/arm64 的入口构建及 `desktopui` / `desktopapp` 测试交叉编译均通过。交叉编译和 headless 测试不替代目标系统桌面验收，Windows/Linux 真机仍待补。
+
+
+补充验证：`CGO_ENABLED=1 task race` 全量通过，`CGO_ENABLED=0 nsgo test` 成功但没有独立用例（0 passed / 0 failed / 0 skipped），不作为交互覆盖。隔离 `ECOPASTE_HOME` 的开发包实际操作确认中英文时间选项、相对与具体时间的双向切换、主题选项回显及退出后重启保留 `absolute`；只使用临时测试数据，验证后已退出并清理。原生历史窗口保持可见时的格式切换、深浅色截图视觉复核和 Windows/Linux 真机交互本轮未完成；本轮界面读取接口没有提供可用截图，未以控件树验证代替视觉验收。

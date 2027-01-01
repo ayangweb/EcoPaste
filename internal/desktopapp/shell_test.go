@@ -441,6 +441,72 @@ func TestOpenDataFolderUsesNSGoOpenFile(t *testing.T) {
 	}
 }
 
+func TestShellMiddleClickRespectsVisibilityAndWakeRules(t *testing.T) {
+	pages := make(chan string, 4)
+	var desktopShell *shell
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		i18n.Bind(app)
+		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
+			return desktopui.SettingsWindow(desktopui.Model{
+				History:  &fakeShellHistory{},
+				ReadOnly: true,
+			})(cx)
+		})
+		desktopShell = newShell(app, settings.Default(), func(page string) { pages <- page }, func() {})
+	}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, CanWatchPointer: true}), nsgotest.Size(480, 620))
+
+	visible := false
+	blocked := false
+	desktopShell.panelVisible = func() bool { return visible }
+	desktopShell.wakeBlocked = func() bool { return blocked }
+	desktopShell.syncMiddleClick(true)
+	app.Settle()
+
+	expectPage := func(t *testing.T) {
+		t.Helper()
+		select {
+		case page := <-pages:
+			if page != desktopui.PageHistory {
+				t.Fatalf("page = %q, want %q", page, desktopui.PageHistory)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("middle click did not navigate to the clipboard panel")
+		}
+	}
+	expectNoPage := func(t *testing.T) {
+		t.Helper()
+		app.Settle()
+		select {
+		case page := <-pages:
+			t.Fatalf("middle click opened %q unexpectedly", page)
+		default:
+		}
+	}
+
+	desktopShell.OpenFromMiddleClick()
+	expectPage(t)
+
+	visible = true
+	desktopShell.OpenFromMiddleClick()
+	expectNoPage(t)
+	visible = false
+
+	blocked = true
+	desktopShell.OpenFromMiddleClick()
+	expectNoPage(t)
+	blocked = false
+
+	desktopShell.hotkeysSuspended = true
+	desktopShell.OpenFromMiddleClick()
+	expectNoPage(t)
+	desktopShell.hotkeysSuspended = false
+
+	desktopShell.syncMiddleClick(false)
+	app.Settle()
+	desktopShell.OpenFromMiddleClick()
+	expectNoPage(t)
+}
+
 func TestShellApplicationMenuNavigatesAndFollowsLanguage(t *testing.T) {
 	i18n.SetLanguage("en-US")
 	t.Cleanup(func() { i18n.SetLanguage("en-US") })
@@ -556,7 +622,19 @@ func (*fakeShellHistory) Paste(context.Context, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 
+func (*fakeShellHistory) PastePlain(context.Context, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
 func (*fakeShellHistory) SaveNote(context.Context, string, string) error {
+	return i18n.Error(i18n.ShellUnavailable)
+}
+
+func (*fakeShellHistory) EditContent(context.Context, string) (presentation.EditContent, error) {
+	return presentation.EditContent{}, i18n.Error(i18n.ShellUnavailable)
+}
+
+func (*fakeShellHistory) SaveEdit(context.Context, string, string) error {
 	return i18n.Error(i18n.ShellUnavailable)
 }
 

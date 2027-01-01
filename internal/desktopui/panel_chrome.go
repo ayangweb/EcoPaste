@@ -85,21 +85,6 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 	}
 }
 
-// searchChange keeps Space as the preview toggle while an empty search field
-// has focus and preview is enabled, as the macOS search field does, and never
-// swallows a space typed inside a query.
-func searchChange(state *panelState) func(string) {
-	return func(value string) {
-		if value == " " && state.query.Get() == "" && state.shortcuts.Get().PreviewEnabled {
-			if !state.shortcutBlocked() {
-				state.togglePreview()
-			}
-			return
-		}
-		state.setQuery(value)
-	}
-}
-
 // panelHeaderIconSize matches the macOS panel toolbar's 26pt icon frames.
 const panelHeaderIconSize = 26
 
@@ -116,11 +101,13 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(26), Margin: core.Edges{Right: 8}},
 		Children: []core.Node{
 			ui.Input{
-				Value:       func() string { return state.query.Get() },
-				OnChange:    searchChange(state),
-				Placeholder: i18n.T(i18n.PanelSearchPlaceholder),
-				TestID:      "history-search",
-				AutoFocus:   true,
+				Value:               func() string { return state.query.Get() },
+				OnChange:            state.setQuery,
+				OnSelectionChange:   state.searchSelectionChanged,
+				OnCompositionChange: state.searchCompositionChanged,
+				Placeholder:         i18n.T(i18n.PanelSearchPlaceholder),
+				TestID:              "history-search",
+				AutoFocus:           true,
 				// Submitting keeps the field focused like the macOS search
 				// field, so Return with paste disabled or customized leaves the
 				// query ready to keep editing instead of dropping focus.
@@ -166,7 +153,7 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	}
 	filterMenu := ui.Menu{
 		Open:         func() bool { return state.filterMenuOpen.Get() },
-		OnOpenChange: func(open bool, _ base.Reason) { state.setFilterMenuOpen(open) },
+		OnOpenChange: state.popupKeys(cx, "", func(open bool, _ base.Reason) { state.setFilterMenuOpen(open) }, state.filterMenuOpen.Get),
 		Face: panelMenuFace(cx, iconButtonSpec{
 			icon:     iconFilter,
 			size:     panelHeaderIconSize,

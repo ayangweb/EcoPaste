@@ -64,6 +64,11 @@ func TestPanelDeleteShortcutCanBeDisabledAndCustomized(t *testing.T) {
 		t.Fatal("old Backspace alias kept firing after Delete was customized")
 	}
 	app.Key("alt+d")
+	if app.Exists("id:delete-confirm") {
+		t.Fatal("Alt+D overrode search editing")
+	}
+	app.Focus("id:history-list")
+	app.Key("alt+d")
 	app.WaitFor("id:delete-confirm", 2*time.Second)
 	app.Press("id:delete-cancel")
 	app.WaitForGone("id:delete-confirm", 2*time.Second)
@@ -98,11 +103,11 @@ func TestPanelShortcutSwitchesGatePreviewPasteAndClose(t *testing.T) {
 	}
 
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) {
-		s.Window.Paste = settings.ShortcutBinding{Enabled: true, Keys: "Alt+J"}
+		s.Window.Paste = settings.ShortcutBinding{Enabled: true, Keys: "Control+Shift+J"}
 		s.Window.Close.Enabled = true
 		s.Window.Delete = settings.ShortcutBinding{Enabled: false, Keys: "Backspace"}
 	})
-	app.Key("alt+j")
+	app.Key("mod+shift+j")
 	waitForPaste(t, app, history, "one")
 	app.Key("escape")
 	app.WaitUntil(2*time.Second, func() bool { return hidden == 1 })
@@ -175,6 +180,7 @@ func TestPanelShortcutHelpTracksLiveConfiguration(t *testing.T) {
 		s.Window.Copy = settings.ShortcutBinding{Enabled: true, Keys: "Alt+Shift+C"}
 		s.Window.ShortcutHelp = settings.ShortcutBinding{Enabled: true, Keys: "Alt+H"}
 	})
+	app.Focus("id:history-list")
 	app.Key("alt+h")
 	app.WaitFor("text:"+i18n.T(i18n.PanelShortcutPasteNth)+" >> nth=0", 2*time.Second)
 	app.WaitFor("text:Alt+Shift+C", 2*time.Second)

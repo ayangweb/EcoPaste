@@ -383,3 +383,69 @@ func TestPageCombinesCollectionAndContentCategory(t *testing.T) {
 		t.Fatalf("group image total = %d, want 2", page.Total)
 	}
 }
+
+func TestUpdateTextPreservesIdentityAndRequiresTextKind(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	created := time.Now().UTC().Add(-3 * time.Hour).Truncate(time.Second)
+	item := testItem(KindText, "before", "before")
+	item.CreatedAt = created
+	item.UpdatedAt = created
+	item.UseCount = 4
+	id, _, err := db.Upsert(ctx, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	note := "kept"
+	if err := db.SetNote(ctx, id, &note); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ToggleFavorite(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	summary := "after"
+	size := int64(len("after"))
+	sub := SubURL
+	if err := db.UpdateText(ctx, id, TextUpdate{
+		Content:     "after",
+		ContentHash: Hash(KindText, "after"),
+		SearchText:  "after",
+		Summary:     &summary,
+		Size:        size,
+		SubKind:     &sub,
+		IsSensitive: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.FindByID(ctx, id)
+	if err != nil || got == nil {
+		t.Fatalf("item = %v, err = %v", got, err)
+	}
+	if got.Content != "after" || got.ContentHash != Hash(KindText, "after") || got.SearchText == nil ||
+		*got.SearchText != "after" || got.Summary == nil || *got.Summary != "after" ||
+		got.Size == nil || *got.Size != size || got.SubKind == nil || *got.SubKind != SubURL || !got.IsSensitive {
+		t.Fatalf("updated text fields = %+v", got)
+	}
+	if !got.UpdatedAt.Equal(created) || !got.CreatedAt.Equal(created) || got.UseCount != 4 {
+		t.Errorf("update changed identity fields: %+v", got)
+	}
+	if got.Note == nil || *got.Note != note || !got.IsFavorite {
+		t.Errorf("update changed note/favorite: %+v", got)
+	}
+
+	image := testItem(KindImage, "clipboard-images/a.png", "")
+	imageID, _, err := db.Upsert(ctx, image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.UpdateText(ctx, imageID, TextUpdate{Content: "text", SearchText: "text"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = db.FindByID(ctx, imageID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Content != "clipboard-images/a.png" {
+		t.Errorf("image row was rewritten: %+v", got)
+	}
+}

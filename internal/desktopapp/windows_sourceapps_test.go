@@ -208,4 +208,14 @@ func TestWindowsClipboardSourceAppRulesAffectCaptureAndPaste(t *testing.T) {
 	if richWrite.Text != "formatted" || richWrite.HTML == "" {
 		t.Fatalf("unrestricted paste payload = %+v, want HTML preserved", richWrite)
 	}
+	setPasteTarget(history, `C:\Apps\Another.exe`)
+	if err := history.PastePlain(ctx, formattedID); err != nil {
+		t.Fatal(err)
+	}
+	writer.mu.Lock()
+	forcedWrite := writer.writes[len(writer.writes)-1]
+	writer.mu.Unlock()
+	if forcedWrite.Text != "formatted" || forcedWrite.HTML != "" {
+		t.Fatalf("forced plain paste payload = %+v, want text only", forcedWrite)
+	}
 }

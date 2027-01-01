@@ -67,9 +67,10 @@ func (h *linuxHistory) PanelOptions() presentation.HistoryPanelOptions {
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
-			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
-			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			SingleClick:       mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick:       mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:             mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			MiddleClickAction: cfg.Content.MiddleClickAction,
 		},
 		Display:   historyDisplay(cfg),
 		Shortcuts: presentation.PanelShortcutsFromSettings(snapshot.Shortcuts),
@@ -158,6 +159,14 @@ func (h *linuxHistory) CopyText(_ context.Context, text string) error {
 }
 
 func (h *linuxHistory) Paste(ctx context.Context, id string) error {
+	return h.paste(ctx, id, false)
+}
+
+func (h *linuxHistory) PastePlain(ctx context.Context, id string) error {
+	return h.paste(ctx, id, true)
+}
+
+func (h *linuxHistory) paste(ctx context.Context, id string, forcePlain bool) error {
 	if h.onPaste == nil {
 		return i18n.Error(i18n.ShellUnavailable)
 	}
@@ -168,7 +177,8 @@ func (h *linuxHistory) Paste(ctx context.Context, id string) error {
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
-	plain := entry.Kind == database.KindText && h.policy != nil && h.policy.PastePlain(h.pasteTargetApp())
+	plain := entry.Kind == database.KindText &&
+		(forcePlain || h.policy != nil && h.policy.PastePlain(h.pasteTargetApp()))
 	updated, err := h.runtime.service.WriteItem(ctx, entry, plain)
 	if err != nil {
 		return err
@@ -278,6 +288,18 @@ func (h *linuxHistory) SaveImage(ctx context.Context, id string) error {
 		return fmt.Errorf(i18n.T(i18n.ErrorSaveImage), err)
 	}
 	return nil
+}
+
+func (h *linuxHistory) EditContent(ctx context.Context, id string) (presentation.EditContent, error) {
+	return editHistoryContent(h.findEntry(ctx, id))
+}
+
+func (h *linuxHistory) SaveEdit(ctx context.Context, id, text string) error {
+	var service *clipboard.Service
+	if h.runtime != nil {
+		service = h.runtime.service
+	}
+	return editHistoryText(ctx, service, id, text)
 }
 
 func (h *linuxHistory) SaveNote(ctx context.Context, id, value string) error {

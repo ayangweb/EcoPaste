@@ -24,9 +24,10 @@ func (h *windowsHistory) PanelOptions() presentation.HistoryPanelOptions {
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
-			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
-			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			SingleClick:       mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick:       mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:             mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			MiddleClickAction: cfg.Content.MiddleClickAction,
 		},
 		Display:   historyDisplay(cfg),
 		Shortcuts: presentation.PanelShortcutsFromSettings(snapshot.Shortcuts),
@@ -91,6 +92,14 @@ func (h *windowsHistory) copyText(text string) error {
 }
 
 func (h *windowsHistory) Paste(ctx context.Context, id string) error {
+	return h.paste(ctx, id, false)
+}
+
+func (h *windowsHistory) PastePlain(ctx context.Context, id string) error {
+	return h.paste(ctx, id, true)
+}
+
+func (h *windowsHistory) paste(ctx context.Context, id string, forcePlain bool) error {
 	if h.onPaste == nil {
 		return i18n.Error(i18n.ShellUnavailable)
 	}
@@ -101,7 +110,8 @@ func (h *windowsHistory) Paste(ctx context.Context, id string) error {
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
-	plain := entry.Kind == database.KindText && h.policy != nil && h.policy.PastePlain(h.pasteTargetApp())
+	plain := entry.Kind == database.KindText &&
+		(forcePlain || h.policy != nil && h.policy.PastePlain(h.pasteTargetApp()))
 	updated, err := h.runtime.service.WriteItem(ctx, entry, plain)
 	if err != nil {
 		return err
@@ -130,6 +140,20 @@ func (h *windowsHistory) pasteTargetApp() string {
 	h.pasteMu.Lock()
 	defer h.pasteMu.Unlock()
 	return h.pasteTarget
+}
+
+// EditContent opens the text editor for one history entry.
+func (h *windowsHistory) EditContent(ctx context.Context, id string) (presentation.EditContent, error) {
+	return editHistoryContent(h.findEntry(ctx, id))
+}
+
+// SaveEdit applies edited text to one text history entry.
+func (h *windowsHistory) SaveEdit(ctx context.Context, id, text string) error {
+	var service *clipboard.Service
+	if h.runtime != nil {
+		service = h.runtime.service
+	}
+	return editHistoryText(ctx, service, id, text)
 }
 
 // SaveNote persists a trimmed note, truncates it to the shared 256-rune

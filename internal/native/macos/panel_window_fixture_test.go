@@ -32,7 +32,7 @@ func newPanelFixtureWindow(t *testing.T, panel *Panel, frame CGRect) objc.ID {
 // visual fixtures whose content is not a full Panel, such as feedback cards.
 func newPanelCardFixtureWindow(t *testing.T, content objc.ID, frame CGRect) objc.ID {
 	t.Helper()
-	window := objc.ID(class("NSPanel")).Send(sel("alloc")).Send(
+	window := objc.ID(keyablePanelFixtureClass()).Send(sel("alloc")).Send(
 		sel("initWithContentRect:styleMask:backing:defer:"),
 		frame, uint64(windowStyleNonactivating), uint64(2), false)
 	window.Send(sel("setReleasedWhenClosed:"), false)

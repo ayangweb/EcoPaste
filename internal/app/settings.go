@@ -65,6 +65,8 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		WindowPosition:      string(cfg.Window.Position),
 		ClearFiltersOnOpen:  cfg.Window.ClearFiltersOnOpen,
 		ScrollToTopOnOpen:   cfg.Window.ScrollToTopOnOpen,
+		MiddleClick:         cfg.Window.MiddleClick,
+		MiddleClickAction:   string(cfg.Content.MiddleClickAction),
 		Density:             string(cfg.Display.Density),
 		TimeFormat:          string(cfg.Display.TimeFormat),
 		SecretHandling:      string(cfg.Sensitive.Handling),
@@ -152,6 +154,7 @@ var settingsPaths = map[string][]string{
 	"content.updateOnReuse":       {"clipboard", "content", "updateOnReuse"},
 	"content.confirmDelete":       {"clipboard", "content", "confirmDelete"},
 	"content.autoPaste":           {"clipboard", "content", "autoPaste"},
+	"content.middleClickAction":   {"clipboard", "content", "middleClickAction"},
 	"content.autoFavorite":        {"clipboard", "content", "autoFavorite"},
 	"content.showOriginalPreview": {"clipboard", "content", "showOriginalPreview"},
 	"content.sort":                {"clipboard", "content", "sort"},
@@ -160,6 +163,7 @@ var settingsPaths = map[string][]string{
 	"window.position":             {"clipboard", "window", "position"},
 	"window.clearFiltersOnOpen":   {"clipboard", "window", "clearFiltersOnOpen"},
 	"window.scrollToTopOnOpen":    {"clipboard", "window", "scrollToTopOnOpen"},
+	"window.middleClick":          {"clipboard", "window", "middleClick"},
 	"sensitive.handling":          {"clipboard", "sensitive", "handling"},
 }
 
