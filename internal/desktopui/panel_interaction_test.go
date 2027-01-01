@@ -13,11 +13,58 @@ import (
 
 func assertNoPanelActions(t *testing.T, app *nsgotest.App, history *fakeHistory) {
 	t.Helper()
-	requireNoHistoryCalls(t, app, history, "component keyboard")
+	requireNoHistoryCalls(t, app, history, "component input")
 	history.mu.Lock()
 	defer history.mu.Unlock()
-	if history.copyCalls != 0 || history.copyTextCall != 0 || history.pasteCalls != 0 || history.favoriteTog != 0 || history.pinnedTog != 0 || history.deletedID != "" || history.clearCalls != 0 || history.editedID != "" || history.savedNoteID != "" || history.createdGroup.ID != "" {
-		t.Fatalf("component keyboard reached history: copy=%d textCopy=%d paste=%d favorite=%d pin=%d delete=%q clear=%d edit=%q note=%q group=%q", history.copyCalls, history.copyTextCall, history.pasteCalls, history.favoriteTog, history.pinnedTog, history.deletedID, history.clearCalls, history.editedID, history.savedNoteID, history.createdGroup.ID)
+	if history.copyCalls != 0 || history.copyTextCall != 0 || history.pasteCalls != 0 || history.pastePlainCalls != 0 || history.favoriteTog != 0 || history.pinnedTog != 0 || history.deletedID != "" || history.clearCalls != 0 || history.editedID != "" || history.savedNoteID != "" || history.createdGroup.ID != "" {
+		t.Fatalf("component input reached history: copy=%d textCopy=%d paste=%d plainPaste=%d favorite=%d pin=%d delete=%q clear=%d edit=%q note=%q group=%q", history.copyCalls, history.copyTextCall, history.pasteCalls, history.pastePlainCalls, history.favoriteTog, history.pinnedTog, history.deletedID, history.clearCalls, history.editedID, history.savedNoteID, history.createdGroup.ID)
+	}
+}
+
+func TestPanelDialogsBlockMiddleClickActions(t *testing.T) {
+	for _, action := range []settings.MiddleClickAction{settings.MiddleClickCopy, settings.MiddleClickPaste, settings.MiddleClickPastePlain} {
+		for _, tc := range []struct{ name, key, dialog, input, cancel string }{
+			{"edit", "mod+e", "edit-editor", "edit-editor-input", "edit-cancel"},
+			{"note", "mod+m", "note-editor", "note-editor-input", "note-cancel"},
+			{"delete confirmation", "backspace", "delete-confirm", "", "delete-cancel"},
+		} {
+			t.Run(string(action)+"/"+tc.name, func(t *testing.T) {
+				history := &fakeHistory{
+					items: alignmentItems(),
+					panelOptions: presentation.HistoryPanelOptions{Behavior: presentation.PanelBehavior{
+						MiddleClickAction: action,
+					}},
+				}
+				app := startPanel(t, Model{History: history})
+				app.WaitFor("id:history-row-one", time.Second)
+				app.Key(tc.key)
+				dialog := "id:" + tc.dialog
+				app.WaitFor(dialog, time.Second)
+				waitForEntered(t, app, dialog)
+				if tc.input != "" {
+					app.Clear("id:" + tc.input)
+					app.Type("id:"+tc.input, "Unsubmitted draft")
+				}
+
+				// Resolve the actual visible pointer target so the modal must
+				// intercept the row's coordinates for every active action.
+				middleClick(app, "one")
+				assertNoPanelActions(t, app, history)
+				if !app.Exists(dialog) {
+					t.Fatal("middle click dismissed the dialog")
+				}
+				if tc.input != "" && app.Find("id:"+tc.input).Text != "Unsubmitted draft" {
+					t.Fatal("middle click changed the editor's unsaved draft")
+				}
+
+				app.Press("id:" + tc.cancel)
+				app.WaitForGone(dialog, time.Second)
+				// Prove that the same row accepts the action after the modal
+				// closes; an inert listener must not make this test pass.
+				middleClick(app, "one")
+				waitForMiddleClick(t, app, history, action, "one")
+			})
+		}
 	}
 }
 

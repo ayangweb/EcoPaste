@@ -24,7 +24,7 @@ func (v *SettingsView) buildInteractionPage() {
 		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
 	top = cardTop + 3*settingsRowHeight + settingsGroupGap
 
-	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 5)
+	_, cardTop = v.addSectionCard(document, top, i18n.SettingsMouseActions, 3)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsClickAction, "content.autoPaste",
 		[]settingsOption{
 			{Key: i18n.SettingsDisabled, Value: "disabled"},
@@ -33,18 +33,39 @@ func (v *SettingsView) buildInteractionPage() {
 			{Key: i18n.SettingsSingleClickCopy, Value: "singleClickCopy"},
 			{Key: i18n.SettingsDoubleClickCopy, Value: "doubleClickCopy"},
 		}, func(s presentation.SettingsValues) string { return s.AutoPaste })
-	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsCopyThenHide, "content.copyThenHideWindow",
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 0)+settingsRowHeight/2, i18n.SettingsClickAction,
+		systemFont(13), i18n.SettingsInteractionIntro)
+	v.addPopup(document, settingsRowTop(cardTop, 1), i18n.SettingsMiddleClickAction, "content.middleClickAction",
+		[]settingsOption{
+			{Key: i18n.SettingsDisabled, Value: "disabled"},
+			{Key: i18n.MenuCopy, Value: "copy"},
+			{Key: i18n.MenuPaste, Value: "paste"},
+			{Key: i18n.SettingsMiddleClickPastePlain, Value: "pastePlain"},
+		}, func(s presentation.SettingsValues) string { return s.MiddleClickAction })
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 1)+settingsRowHeight/2, i18n.SettingsMiddleClickAction,
+		systemFont(13), i18n.SettingsMiddleClickActionHint)
+	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsMiddleClickOpen, "window.middleClick",
+		func(s presentation.SettingsValues) bool { return s.MiddleClick })
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 2)+settingsRowHeight/2, i18n.SettingsMiddleClickOpen,
+		systemFont(13), i18n.SettingsMiddleClickOpenHint)
+	top = cardTop + 3*settingsRowHeight + settingsGroupGap
+
+	_, cardTop = v.addSectionCard(document, top, i18n.SettingsInteractionContent, 4)
+	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsCopyThenHide, "content.copyThenHideWindow",
 		func(s presentation.SettingsValues) bool { return s.CopyThenHideWindow })
-	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsUpdateOnReuse, "content.updateOnReuse",
+	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsUpdateOnReuse, "content.updateOnReuse",
 		func(s presentation.SettingsValues) bool { return s.UpdateOnReuse })
 	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
-		settingsRowTop(cardTop, 2)+settingsRowHeight/2, i18n.SettingsUpdateOnReuse,
+		settingsRowTop(cardTop, 1)+settingsRowHeight/2, i18n.SettingsUpdateOnReuse,
 		systemFont(13), i18n.SettingsUpdateOnReuseHint)
-	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsAutoFavorite, "content.autoFavorite",
+	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsAutoFavorite, "content.autoFavorite",
 		func(s presentation.SettingsValues) bool { return s.AutoFavorite })
-	v.addSwitch(document, settingsRowTop(cardTop, 4), i18n.SettingsShowOriginal, "content.showOriginalPreview",
+	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsShowOriginal, "content.showOriginalPreview",
 		func(s presentation.SettingsValues) bool { return s.ShowOriginalPreview })
-	top = cardTop + 5*settingsRowHeight + settingsGroupGap
+	top = cardTop + 4*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsSounds, i18n.SettingsSoundsHint, 2)
 	v.addSoundRow(document, settingsRowTop(cardTop, 0), i18n.SettingsCopySound, i18n.SettingsPreviewCopySound,

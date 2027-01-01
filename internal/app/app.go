@@ -91,14 +91,24 @@ func (application *Application) Run(app *core.Scope) {
 		sourceApps = runtime.sourceApps
 	}
 	panelHost := newPanelHost(app, store, sourceApps, windowState, history)
+	panelHost.shortcutsSuspended = func() bool { return hotKeys.suspended }
+	if runtime != nil {
+		runtime.syncMiddleClick = panelHost.SyncMiddleClick
+	}
 	hotKeys.togglePanel = panelHost.Toggle
 
 	showPanel := panelHost.Show
 
 	tray = newAppTray(app, panelHost.Window(), runtime, store, showPanel, openSettings, hotKeys)
 
+	reloadHotkeys := func() error {
+		err := hotKeys.reload()
+		panelHost.SyncMiddleClick()
+		return err
+	}
 	if wiring != nil {
-		wiring.reloadHotkeys = hotKeys.reload
+		wiring.reloadHotkeys = reloadHotkeys
+		wiring.syncMiddleClick = panelHost.SyncMiddleClick
 	}
 	hotKeys.reloadAsync()
 	if os.Getenv("ECOPASTE_SHOW_SETTINGS") == "1" && openSettings != nil {
@@ -116,7 +126,7 @@ func (application *Application) Run(app *core.Scope) {
 	})
 	desktop.OnOpenFiles(app, func(paths []string) {
 		if path, ok := firstBackupPath(paths); ok {
-			runBackupImport(app, runtime, path, store, hotKeys.reload, autostart)
+			runBackupImport(app, runtime, path, store, reloadHotkeys, autostart)
 		}
 	})
 	ctx := app.Context()

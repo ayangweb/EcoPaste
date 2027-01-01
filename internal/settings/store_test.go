@@ -110,7 +110,8 @@ func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 		t.Errorf("density default lost: %q", got.Clipboard.Display.Density)
 	}
 	if got.Clipboard.Window.Position != PositionFollowCursor ||
-		got.Clipboard.Window.ClearFiltersOnOpen || got.Clipboard.Window.ScrollToTopOnOpen {
+		got.Clipboard.Window.ClearFiltersOnOpen || got.Clipboard.Window.ScrollToTopOnOpen ||
+		got.Clipboard.Window.MiddleClick || got.Clipboard.Content.MiddleClickAction != MiddleClickDisabled {
 		t.Errorf("window defaults lost: %+v", got.Clipboard.Window)
 	}
 }

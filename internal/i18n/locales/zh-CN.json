@@ -424,7 +424,7 @@
     "selectedCount": "已选 %d 条",
     "shortcuts": {
       "action": "快捷键（⌘K）",
-      "close": "关闭面板或预览",
+      "close": "关闭剪贴板窗口或预览",
       "edit": "编辑文本",
       "favorite": "切换收藏",
       "note": "编辑备注",
@@ -474,7 +474,7 @@
       "mode": {
         "allowed": "不限制",
         "blockCapture": "不记录",
-        "blockWake": "禁用面板快捷键",
+        "blockWake": "禁用剪贴板窗口快捷键",
         "copyPlain": "复制为纯文本",
         "pastePlain": "粘贴为纯文本",
         "skipSensitive": "跳过敏感内容"
@@ -485,12 +485,12 @@
       "ruleGlobalSkip": "全局已跳过敏感内容；勾选此规则后，即使更改全局设置也会继续生效。",
       "ruleHelp": {
         "blockCapture": "不保存此应用复制的任何内容。",
-        "blockWake": "此应用处于前台时，面板快捷键不生效。",
+        "blockWake": "此应用处于前台时，剪贴板窗口快捷键不生效。",
         "copyPlain": "此应用复制的富文本以纯文本保存。",
-        "pastePlain": "从面板向此应用粘贴富文本时，移除格式。",
+        "pastePlain": "从剪贴板窗口向此应用粘贴富文本时，移除格式。",
         "skipSensitive": "即使全局允许记录，也跳过此应用复制的敏感内容。"
       },
-      "rulePopoverHelp": "复制规则决定如何保存记录；粘贴规则决定从面板粘贴到此应用时的行为。",
+      "rulePopoverHelp": "复制规则决定如何保存记录；粘贴规则决定从剪贴板窗口粘贴到此应用时的行为。",
       "section": "来源应用"
     },
     "capture": {
@@ -545,11 +545,11 @@
     "general": {
       "appearanceGroup": "外观",
       "autoStart": "登录时启动",
-      "copyThenHide": "复制后隐藏面板",
+      "copyThenHide": "复制后隐藏剪贴板窗口",
       "dataDir": "数据目录",
       "language": "语言",
       "menuBar": "菜单栏",
-      "position": "面板位置",
+      "position": "剪贴板窗口位置",
       "sort": "排序方式",
       "startup": "启动",
       "theme": "主题",
@@ -578,23 +578,30 @@
     },
     "interaction": {
       "autoFavorite": "保存备注后自动收藏",
-      "clickAction": "鼠标左键操作",
+      "clickAction": "左键操作",
       "content": "内容处理",
       "disabled": "无操作",
       "doubleClickCopy": "双击复制",
       "doubleClickPaste": "双击粘贴",
-      "intro": "鼠标左键操作只在剪贴板面板内生效；自动粘贴需要辅助功能权限。",
-      "introWindows": "鼠标左键操作只在剪贴板面板内生效。",
+      "intro": "选择在剪贴板窗口内左键点击条目时执行的操作。",
+      "mouseActions": "鼠标操作",
       "showOriginal": "悬停显示原内容",
       "singleClickCopy": "单击复制",
       "singleClickPaste": "单击粘贴",
       "updateOnReuse": "复用时更新记录",
-      "updateOnReuseHint": "开启后，从面板复制或粘贴历史记录会更新它的使用时间和使用次数；按“最近使用”或“使用次数”排序时，列表会立即重新排序。"
+      "updateOnReuseHint": "开启后，从剪贴板窗口复制或粘贴历史记录会更新它的使用时间和使用次数；按“最近使用”或“使用次数”排序时，列表会立即重新排序。"
     },
     "language": {
       "auto": "跟随系统",
       "en": "English",
       "zh": "简体中文"
+    },
+    "middleClick": {
+      "action": "中键操作",
+      "actionHint": "选择在剪贴板窗口内中键点击条目时执行的操作。",
+      "open": "中键打开剪贴板窗口",
+      "openHint": "剪贴板窗口隐藏时，可按鼠标中键重新打开。",
+      "pastePlain": "纯文本粘贴"
     },
     "permissions": {
       "accessibility": "辅助功能",
@@ -624,7 +631,7 @@
       "forever": "永久"
     },
     "shortcuts": {
-      "close": "关闭面板",
+      "close": "关闭剪贴板窗口",
       "copy": "复制",
       "copyPlain": "复制为纯文本",
       "delete": "删除条目",
@@ -649,7 +656,7 @@
       "paste": "粘贴",
       "pasteNth": "按序号粘贴",
       "pin": "置顶条目",
-      "pinWindow": "固定面板",
+      "pinWindow": "固定剪贴板窗口",
       "preview": "预览",
       "recording": "请按下快捷键",
       "rule": "快捷键需包含 Command、Option 或 Control；F1–F12 可单独使用。",
@@ -672,7 +679,7 @@
       "choose": "选择音频文件",
       "copy": "复制音效",
       "drop": "水滴",
-      "hint": "记录剪贴板内容或从面板复制时播放复制音效。从面板粘贴时播放粘贴音效。\n\n每项可导入一个 WAV、AIFF、M4A、MP3 或 FLAC 文件，时长不超过 3 秒，大小不超过 2 MB。",
+      "hint": "记录剪贴板内容或从剪贴板窗口复制时播放复制音效。从剪贴板窗口粘贴时播放粘贴音效。\n\n每项可导入一个 WAV、AIFF、M4A、MP3 或 FLAC 文件，时长不超过 3 秒，大小不超过 2 MB。",
       "import": "导入音效…",
       "paste": "粘贴音效",
       "preview": "试听",
@@ -704,8 +711,8 @@
     },
     "window": {
       "clearFilters": "清空上次筛选",
-      "hint": "重新打开面板时保留上次的筛选、分组和搜索词；开启“清空上次筛选”后从“全部”和列表顶部开始。",
-      "openBehavior": "打开面板时",
+      "hint": "重新打开剪贴板窗口时保留上次的筛选、分组和搜索词；开启“清空上次筛选”后从“全部”和列表顶部开始。",
+      "openBehavior": "打开剪贴板窗口时",
       "scrollTop": "滚动到顶部"
     },
     "windowTitle": "设置"

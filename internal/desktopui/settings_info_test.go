@@ -93,7 +93,9 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			detail string
 		}{
 			{"settings-info-window", i18n.SettingsWindowHint, ""},
-			{"settings-info-interaction", i18n.SettingsInteractionIntroWindows, ""},
+			{"settings-info-left-click", i18n.SettingsInteractionIntro, ""},
+			{"settings-info-middle-click-open", i18n.SettingsMiddleClickOpenHint, ""},
+			{"settings-info-middle-click-action", i18n.SettingsMiddleClickActionHint, ""},
 			{"settings-info-update-on-reuse", i18n.SettingsUpdateOnReuseHint, ""},
 			{"settings-info-sounds", i18n.SettingsSoundsHint, ""},
 		}},
@@ -122,6 +124,8 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			openSettingsInfo(t, app, item.id, hint)
 			if item.detail != "" {
 				app.WaitUntil(2*time.Second, func() bool { return app.Exists("text:" + item.detail) })
+			} else if text := app.Find("text:" + hint); text.Parent == nil || len(text.Parent.Children) != 1 {
+				t.Fatalf("%s: purpose-only help card contains extra detail rows", item.id)
 			}
 			closeSettingsInfo(t, app, hint)
 		}
@@ -135,20 +139,33 @@ func TestSettingsInfoButtonFocusEscapeAndAccessibility(t *testing.T) {
 		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}),
 		nsgotest.Size(480, 900))
 
-	app.Press("id:settings-tab-appearance")
-	button := app.WaitFor("id:settings-info-density", 2*time.Second)
-	if button.Props.Role != core.RoleButton || button.Props.Label != i18n.T(i18n.SettingsInfoA11y) {
-		t.Fatalf("info button role/label = %v/%q, want button with %q", button.Props.Role, button.Props.Label, i18n.T(i18n.SettingsInfoA11y))
+	for _, item := range []struct {
+		tab  string
+		id   string
+		hint i18n.Key
+	}{
+		{"appearance", "settings-info-density", i18n.SettingsDensityHint},
+		{"interaction", "settings-info-left-click", i18n.SettingsInteractionIntro},
+		{"interaction", "settings-info-middle-click-open", i18n.SettingsMiddleClickOpenHint},
+		{"interaction", "settings-info-middle-click-action", i18n.SettingsMiddleClickActionHint},
+	} {
+		app.Press("id:settings-tab-" + item.tab)
+		button := app.WaitFor("id:"+item.id, 2*time.Second)
+		if button.Props.Role != core.RoleButton || button.Props.Label != i18n.T(i18n.SettingsInfoA11y) {
+			t.Fatalf("%s: info button role/label = %v/%q, want button with %q", item.id, button.Props.Role, button.Props.Label, i18n.T(i18n.SettingsInfoA11y))
+		}
+		if len(button.Children) != 1 || button.Children[0].Kind != nsgotest.KindCanvas {
+			t.Fatalf("%s: info button should render its static question-mark glyph on the first frame", item.id)
+		}
+		hint := i18n.T(item.hint)
+		if app.Exists("text:" + hint) {
+			t.Fatalf("%s: hint is visible before the question mark receives focus", item.id)
+		}
+		app.Focus("id:" + item.id)
+		app.WaitFor("text:"+hint, 2*time.Second)
+		app.Key("escape")
+		app.WaitForGone("text:"+hint, 2*time.Second)
 	}
-	if len(button.Children) != 1 || button.Children[0].Kind != nsgotest.KindCanvas {
-		t.Fatal("info button should render its static question-mark glyph on the first frame")
-	}
-	hint := i18n.T(i18n.SettingsDensityHint)
-
-	app.Focus("id:settings-info-density")
-	app.WaitFor("text:"+hint, 2*time.Second)
-	app.Key("escape")
-	app.WaitForGone("text:"+hint, 2*time.Second)
 }
 
 func TestSettingsInfoCardsWrapLongHintsWithinMacOSWidth(t *testing.T) {
@@ -157,8 +174,8 @@ func TestSettingsInfoCardsWrapLongHintsWithinMacOSWidth(t *testing.T) {
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(480, 900))
 
 	app.Press("id:settings-tab-interaction")
-	hint := i18n.T(i18n.SettingsInteractionIntroWindows)
-	openSettingsInfo(t, app, "settings-info-interaction", hint)
+	hint := i18n.T(i18n.SettingsUpdateOnReuseHint)
+	openSettingsInfo(t, app, "settings-info-update-on-reuse", hint)
 	text := app.Find("text:" + hint)
 	if width := float64(text.Frame.Size.Width); width > float64(settingsInfoMaxWidth)-24 {
 		t.Fatalf("hint text width = %v, want wrapped within %v", width, float64(settingsInfoMaxWidth)-24)

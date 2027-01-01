@@ -17,6 +17,7 @@ type HistoryModel interface {
 	CopyText(context.Context, string) error
 	DragFiles(context.Context, string) ([]string, error)
 	Paste(context.Context, string) error
+	PastePlain(context.Context, string) error
 	Open(context.Context, string) error
 	Reveal(context.Context, string) error
 	SaveImage(context.Context, string) error

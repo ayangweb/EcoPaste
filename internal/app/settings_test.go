@@ -19,6 +19,8 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"sensitive.handling":        "show",
 		"window.position":           "remember",
 		"window.clearFiltersOnOpen": true,
+		"window.middleClick":        true,
+		"content.middleClickAction": "pastePlain",
 		"content.confirmDelete":     false,
 		"content.autoPaste":         "singleClickCopy",
 		"content.updateOnReuse":     true,
@@ -35,7 +37,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 
 	values := model.Load()
 	if values.Retention != "7d" || values.SecretHandling != "show" ||
-		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen ||
+		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen || !values.MiddleClick || values.MiddleClickAction != "pastePlain" ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
 		!values.UpdateOnReuse || !values.KeepAllFormats || values.Density != "compact" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
@@ -44,8 +46,8 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	if cfg.History.Retention.Value != 7 || cfg.History.Retention.Unit != settings.RetentionDays {
 		t.Errorf("retention = %+v", cfg.History.Retention)
 	}
-	if cfg.Window.Position != settings.PositionRemember {
-		t.Errorf("window position = %q", cfg.Window.Position)
+	if cfg.Window.Position != settings.PositionRemember || !cfg.Window.MiddleClick {
+		t.Errorf("window = %+v", cfg.Window)
 	}
 	if !cfg.Capture.KeepAllFormats {
 		t.Error("keepAllFormats was not stored")
@@ -122,13 +124,15 @@ func TestSettingsModelSignalsListRefresh(t *testing.T) {
 		{"content.showOriginalPreview", false},
 		{"display.density", "comfortable"},
 		{"window.clearFiltersOnOpen", true},
+		{"window.middleClick", true},
+		{"content.middleClickAction", "pastePlain"},
 	} {
 		if err := model.Apply(change.path, change.value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if changed != 7 {
-		t.Errorf("refresh signals = %d, want 7", changed)
+	if changed != 9 {
+		t.Errorf("refresh signals = %d, want 9", changed)
 	}
 }
 
@@ -365,6 +369,8 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"content.sort", "createdAtDesc"},
 		{"window.position", "center"},
 		{"window.clearFiltersOnOpen", true},
+		{"window.middleClick", true},
+		{"content.middleClickAction", "pastePlain"},
 		{"display.density", "comfortable"},
 		{"content.autoPaste", "singleClickPaste"},
 		{"content.confirmDelete", false},
@@ -391,6 +397,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		!snapshot.Clipboard.Capture.KeepAllFormats ||
 		!snapshot.Clipboard.Content.AutoFavorite ||
 		!snapshot.Clipboard.Content.UpdateOnReuse ||
+		snapshot.Clipboard.Content.MiddleClickAction != settings.MiddleClickPastePlain ||
 		snapshot.Clipboard.Content.ShowOriginalPreview ||
 		!snapshot.Clipboard.Window.ClearFiltersOnOpen ||
 		snapshot.Clipboard.Display.Density != settings.DensityComfortable ||

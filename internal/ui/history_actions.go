@@ -68,6 +68,13 @@ func (a *itemActions) activate(id string) {
 	a.activateWith(id, i18n.NoticePasteFailed, a.model.Activate)
 }
 
+func (a *itemActions) activatePlain(id string) {
+	if a.model == nil {
+		return
+	}
+	a.activateWith(id, i18n.NoticePasteFailed, a.model.ActivatePlain)
+}
+
 func (a *itemActions) activateSingleClick(id string) {
 	if a.model == nil {
 		return

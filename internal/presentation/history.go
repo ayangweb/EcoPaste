@@ -1,7 +1,11 @@
 // Package presentation defines data shared by app models and native views.
 package presentation
 
-import "time"
+import (
+	"time"
+
+	"github.com/ayangweb/EcoPaste/internal/settings"
+)
 
 // HistoryFile is one file entry a files card lists on its own line.
 type HistoryFile struct {
@@ -94,9 +98,10 @@ type EditSave struct {
 // whether a single or double click pastes instead of copying; native
 // renderers that only handle activation may ignore it.
 type PanelBehavior struct {
-	SingleClick bool
-	DoubleClick bool
-	Paste       bool
+	SingleClick       bool
+	DoubleClick       bool
+	Paste             bool
+	MiddleClickAction settings.MiddleClickAction
 }
 
 // GroupOption is one custom group in the panel toolbar and item menu.

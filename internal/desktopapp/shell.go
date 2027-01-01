@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/ayangweb/EcoPaste/internal/desktopui"
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/menu"
+	"github.com/ayangweb/EcoPaste/internal/middleclick"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/nsgo-dev/nsgo/core"
@@ -43,6 +45,8 @@ type shell struct {
 	hotkeyPlatformRelease func()
 	registerNumpadHotKey  func(key string, onPress func()) (shellHotKeyHandle, bool)
 	hotkeysSuspended      bool
+	middleClick           *middleclick.Watcher
+	middleClickEnabled    atomic.Bool
 }
 
 func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string), togglePanel func()) *shell {
@@ -53,6 +57,12 @@ func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string)
 		togglePanel: togglePanel,
 	}
 	s.registerNumpadHotKey = newNumpadHotKeyRegistrar(s)
+	s.middleClickEnabled.Store(cfg.Clipboard.Window.MiddleClick)
+	s.middleClick = middleclick.New(
+		func() bool { return s.middleClickEnabled.Load() },
+		s.OpenFromMiddleClick,
+	)
+	s.middleClick.Attach(app)
 	s.setTray(cfg.General.TrayIcon)
 	s.registerHotKeys(cfg.Shortcuts, "", false, nil)
 	return s
@@ -212,6 +222,33 @@ func (s *shell) trayMenu() []desktop.MenuItem {
 		desktop.MenuItem{Separator: true},
 		desktop.MenuItem{Label: i18n.T(i18n.TrayQuit), Shortcut: "mod+q", OnSelect: s.app.Quit},
 	)
+}
+
+func (s *shell) syncMiddleClick(enabled bool) {
+	if s == nil {
+		return
+	}
+	if s.middleClickEnabled.Swap(enabled) == enabled {
+		return
+	}
+	if s.middleClick != nil {
+		s.middleClick.Update()
+	}
+}
+
+// OpenFromMiddleClick opens the panel from a global middle-button click. An
+// already visible panel is left alone, and source-app wake rules still apply.
+func (s *shell) OpenFromMiddleClick() {
+	if s == nil || !s.middleClickEnabled.Load() || s.hotkeysSuspended {
+		return
+	}
+	if s.panelVisible != nil && s.panelVisible() {
+		return
+	}
+	if s.wakeBlocked != nil && s.wakeBlocked() {
+		return
+	}
+	s.openClipboardFromMenu()
 }
 
 func (s *shell) togglePanelShortcut() {

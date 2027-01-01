@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	"github.com/ebitengine/purego/objc"
 )
@@ -12,6 +13,7 @@ func historyTableMethods() []objc.MethodDef {
 		{Cmd: sel("copy:"), Fn: historyTableCopy},
 		{Cmd: sel("paste:"), Fn: historyTablePaste},
 		{Cmd: sel("rightMouseDown:"), Fn: historyTableRightMouseDown},
+		{Cmd: sel("otherMouseDown:"), Fn: historyTableOtherMouseDown},
 		{Cmd: sel("mouseDown:"), Fn: historyTableMouseDown},
 		{Cmd: sel("activatePendingClick:"), Fn: historyTableActivatePendingClick},
 		{Cmd: sel("keyDown:"), Fn: historyTableKeyDown},
@@ -54,6 +56,18 @@ func historyTableRightMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 		}
 	}
 	sendSuper[objc.ID](self, historyTableClass, sel("rightMouseDown:"), event)
+}
+
+func historyTableOtherMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
+	if button := send[int64](event, sel("buttonNumber")); button != 2 {
+		sendSuper[objc.ID](self, historyTableClass, sel("otherMouseDown:"), event)
+		return
+	}
+	p := panelsByTable[self]
+	if p == nil {
+		return
+	}
+	p.middleClickRow(historyRowAtEvent(self, event))
 }
 
 func historyTableMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
@@ -110,6 +124,34 @@ func historyTableMouseDown(self objc.ID, _ objc.SEL, event objc.ID) {
 		p.selectRow(row)
 		p.handleSingleClick(self, row)
 	}
+}
+
+// middleClickRow runs the configured row action. Multi-selection keeps its
+// existing middle-click behaviour so checking rows is not interrupted.
+func (p *Panel) middleClickRow(row int) bool {
+	if p == nil || p.multi.Active() || row < 0 || row >= len(p.rows) {
+		return false
+	}
+	var event string
+	switch p.behavior.MiddleClickAction {
+	case settings.MiddleClickCopy:
+		event = "copy"
+	case settings.MiddleClickPaste:
+		event = "activate"
+	case settings.MiddleClickPastePlain:
+		event = "activatePlain"
+	default:
+		return false
+	}
+	if p.editPopoverActive() {
+		p.focusEditArea()
+		return false
+	}
+	cancelPendingClick(p.table)
+	p.pendingClick = ""
+	p.selectRow(row)
+	p.cx.Emit(event, p.rows[row].ID)
+	return true
 }
 
 // handleSingleClick runs or queues the single-click action for a row. The

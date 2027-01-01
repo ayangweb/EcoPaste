@@ -29,6 +29,7 @@ type stubHistoryModel struct {
 	editedText  string
 	pasteErr    error
 	pastes      int
+	plainCalls  int
 	accessError bool
 	clickPaste  bool
 }
@@ -42,6 +43,11 @@ func (s *stubHistoryModel) CopyPlain(context.Context, string) (bool, error) {
 }
 
 func (s *stubHistoryModel) Activate(context.Context, string) (bool, bool, error) {
+	return true, s.hideAfter, s.err
+}
+
+func (s *stubHistoryModel) ActivatePlain(context.Context, string) (bool, bool, error) {
+	s.plainCalls++
 	return true, s.hideAfter, s.err
 }
 
@@ -272,6 +278,23 @@ func TestItemActionsActivatePastesWithoutReloading(t *testing.T) {
 	}
 	if !h.loading.GetUntracked() {
 		t.Error("activate cleared the loading state")
+	}
+}
+
+func TestItemActionsActivatePlainPastesWithoutReloading(t *testing.T) {
+	model := &stubHistoryModel{hideAfter: true}
+	h := newActionsHarness(t, model)
+	h.actions.activatePlain("1")
+	h.waitSettled(t)
+	h.expectNoReload(t)
+	if model.plainCalls != 1 || model.pastes != 1 {
+		t.Errorf("plain activate calls = %d, paste calls = %d", model.plainCalls, model.pastes)
+	}
+	if h.hides != 1 {
+		t.Errorf("hide calls = %d, want 1", h.hides)
+	}
+	if !h.loading.GetUntracked() {
+		t.Error("plain activate cleared the loading state")
 	}
 }
 

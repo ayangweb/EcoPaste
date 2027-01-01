@@ -252,6 +252,7 @@ func newPlatformRunner() (*runner, error) {
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}
+		config.onMiddleClick = desktopShell.syncMiddleClick
 		desktopShell.bindWinV(windows.SetWinV)
 		config.onShortcuts = func(bindings settings.Shortcuts, changed string) error {
 			err := desktopShell.applyShortcuts(bindings, changed)
@@ -273,6 +274,7 @@ func newPlatformRunner() (*runner, error) {
 			applyRuntime: func(next settings.Settings) {
 				config.onAppearance(string(next.Appearance.Theme), string(next.Appearance.Language))
 				config.onTrayIcon(next.General.TrayIcon)
+				config.onMiddleClick(next.Clipboard.Window.MiddleClick)
 			},
 			applyShortcuts: config.restoreShortcuts,
 		}

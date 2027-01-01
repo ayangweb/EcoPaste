@@ -465,12 +465,24 @@ func (s *historyState) pasteItem() {
 }
 
 func (s *historyState) pasteID(id string) {
+	s.pasteIDAs(id, false)
+}
+
+func (s *historyState) pastePlainID(id string) {
+	s.pasteIDAs(id, true)
+}
+
+func (s *historyState) pasteIDAs(id string, plain bool) {
 	if s.model == nil || id == "" {
 		return
 	}
 	ctx := s.ctx
+	paste := s.model.Paste
+	if plain {
+		paste = s.model.PastePlain
+	}
 	go func() {
-		err := s.model.Paste(ctx, id)
+		err := paste(ctx, id)
 		s.scope.Post(func() {
 			if ctx.Err() != nil || err == nil {
 				return

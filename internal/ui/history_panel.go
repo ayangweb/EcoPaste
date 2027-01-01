@@ -515,6 +515,8 @@ func (p *historyPanel) handleActivationEvent(name string, data any) bool {
 	switch name {
 	case "activate":
 		p.actions.activate(p.actionID(data))
+	case "activatePlain":
+		p.actions.activatePlain(p.actionID(data))
 	case "activateSingleClick":
 		p.actions.activateSingleClick(p.actionID(data))
 	case "activateDoubleClick":

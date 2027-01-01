@@ -30,6 +30,7 @@ type settingsWiring struct {
 	tray                 func() *desktop.Tray
 	applyApplicationMenu func()
 	reloadHotkeys        func() error
+	syncMiddleClick      func()
 	sourceAppsChanged    <-chan struct{}
 	settingsWindow       *desktop.Window
 	settingsContent      func(*core.Scope) core.Node
@@ -208,6 +209,9 @@ func (w *settingsWiring) onShortcutsSuspended(suspend bool) {
 }
 
 func (w *settingsWiring) signalHistory() {
+	if w.syncMiddleClick != nil {
+		w.syncMiddleClick()
+	}
 	if runtime := w.runtime(); runtime != nil {
 		runtime.Signal()
 	}

@@ -78,6 +78,30 @@ func TestDesktopSettingsAppliesUpdateOnReuse(t *testing.T) {
 	}
 }
 
+func TestDesktopSettingsAppliesMiddleClick(t *testing.T) {
+	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := &desktopSettings{store: store}
+	var notified []bool
+	config.onMiddleClick = func(enabled bool) { notified = append(notified, enabled) }
+	for _, enabled := range []bool{true, false} {
+		if err := config.Apply("window.middleClick", enabled); err != nil {
+			t.Fatalf("apply middle click %v: %v", enabled, err)
+		}
+		if got := store.Snapshot().Clipboard.Window.MiddleClick; got != enabled {
+			t.Fatalf("stored middleClick = %v, want %v", got, enabled)
+		}
+		if got := config.Load().MiddleClick; got != enabled {
+			t.Fatalf("loaded middleClick = %v, want %v", got, enabled)
+		}
+	}
+	if len(notified) != 2 || !notified[0] || notified[1] {
+		t.Fatalf("middle-click notifications = %v, want [true false]", notified)
+	}
+}
+
 func TestDesktopSettingsAppliesShortcutsAndNotifies(t *testing.T) {
 	store, err := settings.Open(filepath.Join(t.TempDir(), settings.FileName))
 	if err != nil {

@@ -24,9 +24,10 @@ func (h *windowsHistory) PanelOptions() presentation.HistoryPanelOptions {
 	mode := cfg.Content.AutoPaste
 	return presentation.HistoryPanelOptions{
 		Behavior: presentation.PanelBehavior{
-			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
-			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
-			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			SingleClick:       mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
+			DoubleClick:       mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
+			Paste:             mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			MiddleClickAction: cfg.Content.MiddleClickAction,
 		},
 		Display:   historyDisplay(cfg),
 		Shortcuts: presentation.PanelShortcutsFromSettings(snapshot.Shortcuts),
@@ -91,6 +92,14 @@ func (h *windowsHistory) copyText(text string) error {
 }
 
 func (h *windowsHistory) Paste(ctx context.Context, id string) error {
+	return h.paste(ctx, id, false)
+}
+
+func (h *windowsHistory) PastePlain(ctx context.Context, id string) error {
+	return h.paste(ctx, id, true)
+}
+
+func (h *windowsHistory) paste(ctx context.Context, id string, forcePlain bool) error {
 	if h.onPaste == nil {
 		return i18n.Error(i18n.ShellUnavailable)
 	}
@@ -101,7 +110,8 @@ func (h *windowsHistory) Paste(ctx context.Context, id string) error {
 	if h.runtime == nil || h.runtime.service == nil {
 		return i18n.Error(i18n.ClipboardServiceDown)
 	}
-	plain := entry.Kind == database.KindText && h.policy != nil && h.policy.PastePlain(h.pasteTargetApp())
+	plain := entry.Kind == database.KindText &&
+		(forcePlain || h.policy != nil && h.policy.PastePlain(h.pasteTargetApp()))
 	updated, err := h.runtime.service.WriteItem(ctx, entry, plain)
 	if err != nil {
 		return err
