@@ -59,6 +59,7 @@ func (b *ShortcutBinding) UnmarshalJSON(data []byte) error {
 type Shortcuts struct {
 	OpenClipboard  ShortcutBinding `json:"openClipboard"`
 	OpenPreference ShortcutBinding `json:"openPreference"`
+	PastePlain     ShortcutBinding `json:"pastePlain"`
 	// WinV overrides the Windows clipboard history shortcut on Windows.
 	WinV   bool            `json:"winV"`
 	Window WindowShortcuts `json:"window"`
@@ -91,13 +92,15 @@ type WindowShortcuts struct {
 }
 
 func defaultBinding(action shortcut.Action) ShortcutBinding {
-	return ShortcutBinding{Enabled: true, Keys: shortcut.DefaultKeys(action)}
+	definition, _ := shortcut.DefinitionFor(action)
+	return ShortcutBinding{Enabled: !definition.DefaultDisabled, Keys: shortcut.DefaultKeys(action)}
 }
 
 func defaultShortcuts() Shortcuts {
 	return Shortcuts{
 		OpenClipboard:  defaultBinding(shortcut.OpenClipboard),
 		OpenPreference: defaultBinding(shortcut.OpenPreference),
+		PastePlain:     defaultBinding(shortcut.PastePlain),
 		WinV:           true,
 		Window: WindowShortcuts{
 			Paste:        defaultBinding(shortcut.Paste),
@@ -132,6 +135,8 @@ func (s Shortcuts) Binding(action shortcut.Action) ShortcutBinding {
 		return s.OpenClipboard
 	case shortcut.OpenPreference:
 		return s.OpenPreference
+	case shortcut.PastePlain:
+		return s.PastePlain
 	default:
 		return s.Window.Binding(action)
 	}
@@ -144,6 +149,8 @@ func (s *Shortcuts) SetBinding(action shortcut.Action, binding ShortcutBinding) 
 		s.OpenClipboard = binding
 	case shortcut.OpenPreference:
 		s.OpenPreference = binding
+	case shortcut.PastePlain:
+		s.PastePlain = binding
 	default:
 		s.Window.SetBinding(action, binding)
 	}

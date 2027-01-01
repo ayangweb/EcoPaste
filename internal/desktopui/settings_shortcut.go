@@ -26,6 +26,8 @@ func desktopShortcutTitleKey(action string) i18n.Key {
 		return i18n.SettingsOpenClipboard
 	case shortcut.OpenPreference:
 		return i18n.SettingsOpenPreference
+	case shortcut.PastePlain:
+		return i18n.SettingsShortcutPastePlain
 	case shortcut.Paste:
 		return i18n.SettingsShortcutPaste
 	case shortcut.PasteNth:

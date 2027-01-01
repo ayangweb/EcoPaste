@@ -162,7 +162,7 @@ type windowsPanelFocusHost struct {
 }
 
 func panelPassThroughHotKeys(bindings settings.Shortcuts) []nativewindows.PanelHotKey {
-	keys := []string{bindings.OpenClipboard.ActiveKey(), bindings.OpenPreference.ActiveKey()}
+	keys := []string{bindings.OpenClipboard.ActiveKey(), bindings.OpenPreference.ActiveKey(), bindings.PastePlain.ActiveKey()}
 	hotKeys := make([]nativewindows.PanelHotKey, 0, len(keys))
 	for _, key := range keys {
 		if key == "" {

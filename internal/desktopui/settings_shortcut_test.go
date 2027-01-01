@@ -107,6 +107,21 @@ func waitWinVChecked(t *testing.T, app *nsgotest.App, want bool) {
 	})
 }
 
+func TestSettingsPastePlainShortcutDefaultsDisabledWithKey(t *testing.T) {
+	settingsModel := newShortcutTestSettings()
+	app := startShortcutSettings(t, settingsModel)
+	app.WaitFor("id:settings-shortcut-pastePlain >> text:Alt+Shift+V", 2*time.Second)
+	view := app.Find("id:settings-shortcut-enabled-pastePlain")
+	if view == nil || view.Props.Checked {
+		t.Fatalf("paste plain toggle = %+v, want disabled by default", view)
+	}
+
+	app.Press("id:settings-shortcut-enabled-pastePlain")
+	if call := waitShortcutApply(t, app, settingsModel); call.path != "shortcuts.pastePlain.enabled" || call.value != true {
+		t.Fatalf("paste plain switch applied %+v, want enabled", call)
+	}
+}
+
 func TestSettingsWinVHiddenWhenUnavailable(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)

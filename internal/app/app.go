@@ -92,6 +92,27 @@ func (application *Application) Run(app *core.Scope) {
 	}
 	panelHost := newPanelHost(app, store, sourceApps, windowState, history)
 	hotKeys.togglePanel = panelHost.Toggle
+	if model, ok := history.(*historyModel); ok {
+		panelWindow := panelHost.Window()
+		hotKeys.pastePlainAction = func() {
+			if panelWindow != nil && panelWindow.Visible() {
+				return
+			}
+			ctx := app.Context()
+			go func() {
+				if err := model.PastePlainText(ctx); err != nil && ctx.Err() == nil {
+					slog.Error("paste as plain text", "module", "app.hotkey", "error", err)
+					app.Post(func() {
+						showNotice(macos.Notice{
+							Kind:    macos.NoticeError,
+							Title:   i18n.T(i18n.NoticePasteFailed),
+							Message: err.Error(),
+						})
+					})
+				}
+			}()
+		}
+	}
 
 	showPanel := panelHost.Show
 

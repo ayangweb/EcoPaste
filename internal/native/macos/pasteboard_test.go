@@ -34,6 +34,9 @@ func TestPasteboardRoundTrip(t *testing.T) {
 	if got.Text != "plain fallback" {
 		t.Errorf("text = %q", got.Text)
 	}
+	if gotText := ReadPasteboardText(); gotText != got.Text {
+		t.Errorf("plain text = %q, want %q", gotText, got.Text)
+	}
 	if got.HTML != "<b>plain fallback</b>" {
 		t.Errorf("html = %q", got.HTML)
 	}

@@ -24,6 +24,7 @@ type Action string
 const (
 	OpenClipboard  Action = "openClipboard"
 	OpenPreference Action = "openPreference"
+	PastePlain     Action = "pastePlain"
 
 	Paste        Action = "paste"
 	PasteNth     Action = "pasteNth"
@@ -50,10 +51,11 @@ const (
 
 // Definition describes one shortcut exposed in settings.
 type Definition struct {
-	Action       Action
-	Scope        Scope
-	Customizable bool
-	DefaultKeys  string
+	Action          Action
+	Scope           Scope
+	Customizable    bool
+	DefaultDisabled bool
+	DefaultKeys     string
 }
 
 // PrimaryModifier returns the platform's main shortcut modifier in stored form.
@@ -80,6 +82,7 @@ func Definitions() []Definition {
 	return []Definition{
 		{Action: OpenClipboard, Scope: ScopeGlobal, Customizable: true, DefaultKeys: "Alt+C"},
 		{Action: OpenPreference, Scope: ScopeGlobal, Customizable: true, DefaultKeys: "Alt+X"},
+		{Action: PastePlain, Scope: ScopeGlobal, Customizable: true, DefaultDisabled: true, DefaultKeys: "Alt+Shift+V"},
 
 		{Action: Paste, Scope: ScopeWindow, Customizable: true, DefaultKeys: "Enter"},
 		{Action: PasteNth, Scope: ScopeWindow, Customizable: false, DefaultKeys: Primary("1..0")},

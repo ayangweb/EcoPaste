@@ -74,6 +74,15 @@ func TestPanelPassThroughHotKeys(t *testing.T) {
 			want: []nativewindows.PanelHotKey{},
 		},
 		{
+			name: "paste plain shortcut",
+			bindings: settings.Shortcuts{
+				PastePlain: settings.ShortcutBinding{Enabled: true, Keys: "Alt+Shift+V"},
+			},
+			want: []nativewindows.PanelHotKey{
+				{Modifiers: 0x2 | 0x4, VirtualKey: 'V'},
+			},
+		},
+		{
 			name: "unsupported key is ignored",
 			bindings: settings.Shortcuts{
 				OpenClipboard: settings.ShortcutBinding{Enabled: true, Keys: "Control+Alt+Unknown"},

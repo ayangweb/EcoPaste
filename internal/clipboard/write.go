@@ -76,6 +76,12 @@ func (s *Service) WriteItem(ctx context.Context, item *database.Item, plainText 
 	return s.recordReuse(ctx, item), nil
 }
 
+// WriteText replaces the pasteboard with plain text and suppresses the
+// watcher's own capture of that write, without touching history usage.
+func (s *Service) WriteText(ctx context.Context, text string) error {
+	return s.writePayload(ctx, WritePayload{Text: text})
+}
+
 func (s *Service) recordReuse(ctx context.Context, item *database.Item) bool {
 	if item == nil || item.ID == "" || s.DB == nil || s.Settings == nil || !s.Settings().Content.UpdateOnReuse {
 		return false

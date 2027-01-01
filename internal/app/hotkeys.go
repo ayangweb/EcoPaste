@@ -16,13 +16,15 @@ const hotKeyRegistrationTimeout = 5 * time.Second
 
 // hotKeySet owns the configurable global shortcuts on the NSGo graph.
 type hotKeySet struct {
-	app            *core.Scope
-	ctx            context.Context
-	store          *settings.Store
-	openClipboard  string
-	openPreference string
-	togglePanel    func()
-	openSettings   func()
+	app              *core.Scope
+	ctx              context.Context
+	store            *settings.Store
+	openClipboard    string
+	openPreference   string
+	pastePlain       string
+	togglePanel      func()
+	openSettings     func()
+	pastePlainAction func()
 
 	owner     *core.Scope
 	pending   *hotKeyRequest
@@ -51,12 +53,13 @@ func newHotKeySet(app *core.Scope, store *settings.Store) *hotKeySet {
 }
 
 func (k *hotKeySet) applyStored() {
-	k.openClipboard, k.openPreference = panelHotKey, "alt+x"
+	k.openClipboard, k.openPreference, k.pastePlain = panelHotKey, "alt+x", ""
 	if k.store != nil {
 		snapshot := k.store.Snapshot().Shortcuts
 		// A disabled or empty binding disables the hotkey rather than restoring a default.
 		k.openClipboard = strings.ToLower(snapshot.OpenClipboard.ActiveKey())
 		k.openPreference = strings.ToLower(snapshot.OpenPreference.ActiveKey())
+		k.pastePlain = strings.ToLower(snapshot.PastePlain.ActiveKey())
 	}
 	if custom := os.Getenv("ECOPASTE_HOTKEY"); custom != "" {
 		k.openClipboard = strings.ToLower(custom)

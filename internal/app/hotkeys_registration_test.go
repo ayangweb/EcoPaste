@@ -158,6 +158,34 @@ func TestHotKeyRegistrationAcceptsPausedEditAndClearsBindings(t *testing.T) {
 	}
 }
 
+func TestHotKeyRegistrationEnablesDisabledPastePlain(t *testing.T) {
+	app, keys, model := newHotKeyTestApp(t)
+	triggered := make(chan struct{}, 1)
+	app.Post(func() { keys.pastePlainAction = func() { triggered <- struct{}{} } })
+	app.Settle()
+	if got := probeHotKey(t, app, keys, "alt+shift+v"); got != desktop.HotKeyRegistered {
+		t.Fatalf("disabled paste plain shortcut was registered: %v", got)
+	}
+
+	if err := runSettingsWorker(t, app, func() error {
+		return model.Apply("shortcuts.pastePlain.enabled", true)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := probeHotKey(t, app, keys, "alt+shift+v"); got != desktop.HotKeyTaken {
+		t.Fatalf("enabled paste plain shortcut was not registered: %v", got)
+	}
+	app.HotKey("alt+shift+v")
+	app.WaitUntil(2*time.Second, func() bool {
+		select {
+		case <-triggered:
+			return true
+		default:
+			return false
+		}
+	})
+}
+
 func TestHotKeyRegistrationMapsStoredDirectionKeys(t *testing.T) {
 	for _, pair := range [][2]string{
 		{"Alt+ArrowUp", "alt+up"}, {"Alt+ArrowDown", "alt+down"},

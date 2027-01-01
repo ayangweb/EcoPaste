@@ -27,7 +27,7 @@ func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed str
 	if !linuxWaylandSession(s.app.Env().DisplayServer(), os.Getenv) {
 		return false
 	}
-	shortcuts := make([]portalHotKeyBinding, 0, 2)
+	shortcuts := make([]portalHotKeyBinding, 0, 3)
 	add := func(action, key, description string) {
 		if key == "" {
 			return
@@ -41,6 +41,7 @@ func (s *shell) registerPlatformHotKeys(bindings settings.Shortcuts, changed str
 	}
 	add("openClipboard", bindings.OpenClipboard.ActiveKey(), i18n.T(i18n.SettingsOpenClipboard))
 	add("openPreference", bindings.OpenPreference.ActiveKey(), i18n.T(i18n.SettingsOpenPreference))
+	add("pastePlain", bindings.PastePlain.ActiveKey(), i18n.T(i18n.SettingsShortcutPastePlain))
 	if len(shortcuts) == 0 {
 		if done != nil {
 			done(nil)

@@ -249,6 +249,30 @@ func newPlatformRunner() (*runner, error) {
 		desktopShell.panelVisible = func() bool {
 			return current.model.PanelVisible != nil && current.model.PanelVisible.Get()
 		}
+		desktopShell.pastePlain = func(ctx context.Context) error {
+			if _, err := runtime.watcher.Poll(ctx); err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				slog.Warn("poll clipboard before plain-text paste", "module", "desktopapp.clipboard", "error", err)
+			}
+			text, err := windows.ReadPasteboardText()
+			if err != nil {
+				return err
+			}
+			if text == "" {
+				return i18n.Error(i18n.NoticeNoText)
+			}
+			if err := runtime.service.WriteText(ctx, text); err != nil {
+				return err
+			}
+			if err := windows.WaitForModifiersReleased(ctx); err != nil {
+				return err
+			}
+			return pasteIntoForeground(ctx, app, nil, func() {
+				runtime.triggerSound(sound.Paste)
+			})
+		}
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}

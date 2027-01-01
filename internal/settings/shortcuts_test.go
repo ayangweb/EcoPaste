@@ -37,9 +37,14 @@ func TestShortcutDefaultsCoverDefinitions(t *testing.T) {
 	defaults := defaultShortcuts()
 	for _, definition := range shortcut.Definitions() {
 		binding := defaults.Binding(definition.Action)
-		if !binding.Enabled || binding.Keys != definition.DefaultKeys {
-			t.Errorf("%s default = %+v, want enabled %q", definition.Action, binding, definition.DefaultKeys)
+		wantEnabled := !definition.DefaultDisabled
+		if binding.Enabled != wantEnabled || binding.Keys != definition.DefaultKeys {
+			t.Errorf("%s default = %+v, want enabled=%v %q", definition.Action, binding, wantEnabled, definition.DefaultKeys)
 		}
+	}
+	pastePlain := defaults.PastePlain
+	if pastePlain.Enabled || pastePlain.Keys != "Alt+Shift+V" {
+		t.Fatalf("pastePlain default = %+v, want disabled Alt+Shift+V", pastePlain)
 	}
 }
 
@@ -50,6 +55,7 @@ func TestParseShortcutPath(t *testing.T) {
 	}{
 		{path: "shortcuts.openClipboard", want: ShortcutTarget{Scope: shortcut.ScopeGlobal, Action: shortcut.OpenClipboard}},
 		{path: "shortcuts.openPreference.enabled", want: ShortcutTarget{Scope: shortcut.ScopeGlobal, Action: shortcut.OpenPreference, Enabled: true}},
+		{path: "shortcuts.pastePlain.enabled", want: ShortcutTarget{Scope: shortcut.ScopeGlobal, Action: shortcut.PastePlain, Enabled: true}},
 		{path: "shortcuts.window.delete", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.Delete}},
 		{path: "shortcuts.window.preview.enabled", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.Preview, Enabled: true}},
 		{path: "shortcuts.window.moveUp", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.MoveUp}},

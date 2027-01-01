@@ -13,8 +13,27 @@ func TestHotKeySetHonorsClearedShortcuts(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := newHotKeySet(nil, store)
-	if keys.openClipboard != "alt+c" || keys.openPreference != "alt+x" {
-		t.Fatalf("defaults = %q, %q", keys.openClipboard, keys.openPreference)
+	if keys.openClipboard != "alt+c" || keys.openPreference != "alt+x" || keys.pastePlain != "" {
+		t.Fatalf("defaults = %q, %q, %q", keys.openClipboard, keys.openPreference, keys.pastePlain)
+	}
+
+	if _, err := store.Update(map[string]any{
+		"shortcuts": map[string]any{"pastePlain": map[string]any{"enabled": true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	keys.applyStored()
+	if keys.pastePlain != "alt+shift+v" {
+		t.Fatalf("enabled paste plain = %q, want alt+shift+v", keys.pastePlain)
+	}
+	if _, err := store.Update(map[string]any{
+		"shortcuts": map[string]any{"pastePlain": map[string]any{"enabled": false}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	keys.applyStored()
+	if keys.pastePlain != "" {
+		t.Fatalf("disabled paste plain still bound = %q", keys.pastePlain)
 	}
 
 	if _, err := store.Update(map[string]any{

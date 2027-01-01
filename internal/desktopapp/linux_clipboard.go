@@ -84,6 +84,9 @@ type linuxClipboardRuntime struct {
 	rich      *linux.RichClipboard
 	selfMu    sync.Mutex
 	pending   string
+	pollMu    sync.Mutex
+	lastCount int
+	lastReady bool
 	cacheNow  func() time.Time
 }
 
@@ -121,6 +124,8 @@ func newLinuxClipboardRuntime(
 		service.CacheFileIcons = fileIconCache.Files
 	}
 	runtime.service = service
+	runtime.lastCount = runtime.changeCount()
+	runtime.lastReady = true
 	runtime.cleanup = clipboard.StartCleanupLoop(childCtx, service, store, historyCleanupInterval, time.Now, notify, func(run func()) {
 		runtime.dataMu.Lock()
 		defer runtime.dataMu.Unlock()
@@ -189,44 +194,104 @@ func (r *linuxClipboardRuntime) run() {
 	}
 	ticker := time.NewTicker(linuxClipboardPollInterval)
 	defer ticker.Stop()
-	last := r.changeCount()
 	for {
 		select {
 		case <-r.ctx.Done():
 			return
 		case <-ticker.C:
 		}
-		count := r.changeCount()
-		if count == last {
-			continue
+		r.pollOnce()
+	}
+}
+
+func (r *linuxClipboardRuntime) pollOnce() {
+	r.pollMu.Lock()
+	defer r.pollMu.Unlock()
+	r.pollLocked()
+}
+
+// pollLocked consumes the latest clipboard change exactly like one watcher
+// tick. The caller must hold pollMu.
+func (r *linuxClipboardRuntime) pollLocked() {
+	if !r.lastReady {
+		r.lastCount = r.changeCount()
+		r.lastReady = true
+		return
+	}
+	count := r.changeCount()
+	if count == r.lastCount {
+		return
+	}
+	if r.paused.Load() {
+		r.lastCount = count
+		return
+	}
+	payload, source, err := r.readSnapshot()
+	if err != nil {
+		if r.ctx.Err() != nil {
+			return
 		}
-		if r.paused.Load() {
-			last = count
-			continue
+		if errors.Is(err, linux.ErrWaylandSelectionChanged) {
+			r.lastCount = count
+			return
 		}
-		payload, source, err := r.readSnapshot()
-		if err != nil {
-			if r.ctx.Err() != nil {
-				return
-			}
-			if errors.Is(err, linux.ErrWaylandSelectionChanged) {
-				last = count
-				continue
-			}
-			slog.Error("read Linux clipboard", "module", "desktopapp.clipboard", "error", err)
-			last = count
-			continue
+		slog.Error("read Linux clipboard", "module", "desktopapp.clipboard", "error", err)
+		r.lastCount = count
+		return
+	}
+	if r.selection != nil {
+		if after := r.selection.ChangeCount(); after != count {
+			return
 		}
-		if r.selection != nil {
-			if after := r.selection.ChangeCount(); after != count {
-				continue
-			}
-		}
-		last = count
-		if payloadEmpty(payload) || r.consumeSelf(payload) {
-			continue
-		}
-		r.capture(payload, source)
+	}
+	r.lastCount = count
+	if payloadEmpty(payload) || r.consumeSelf(payload) {
+		return
+	}
+	r.capture(payload, source)
+}
+
+// readCurrentClipboardText captures any pending clipboard change before
+// returning the current plain text, so a just-copied rich item is stored in
+// history before a plain-text write replaces it.
+func (r *linuxClipboardRuntime) readCurrentClipboardText(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	r.pollMu.Lock()
+	defer r.pollMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	r.pollLocked()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	payload, _, err := r.readSnapshot()
+	if err != nil {
+		return "", err
+	}
+	return payload.Text, nil
+}
+
+// writeText runs the clipboard write on the GTK main loop where NSGo's
+// clipboard commands are queued.
+func (r *linuxClipboardRuntime) writeText(ctx context.Context, text string) error {
+	if r == nil || r.app == nil || r.service == nil {
+		return fmt.Errorf("clipboard runtime is not ready")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	done := make(chan error, 1)
+	r.app.Post(func() {
+		done <- r.service.WriteText(ctx, text)
+	})
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 

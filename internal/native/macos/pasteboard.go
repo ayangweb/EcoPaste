@@ -67,6 +67,20 @@ func ReadPasteboard() (Reading, error) {
 	return r, nil
 }
 
+// ReadPasteboardText returns the plain text currently on the pasteboard, if
+// any, without materializing images, files or rich representations.
+func ReadPasteboardText() string {
+	var text string
+	apple.WithAutoreleasePool(func() {
+		p := generalPasteboard()
+		text = boardString(p, TypeString)
+		if text == "" {
+			text = boardURLText(p)
+		}
+	})
+	return text
+}
+
 // readBoard snapshots one pasteboard, so capture and drag round-trip tests read
 // the exact same representations.
 func readBoard(p objc.ID) Reading {

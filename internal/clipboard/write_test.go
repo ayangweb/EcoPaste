@@ -58,6 +58,30 @@ func TestWriteItemUpdatesUsageWhenReuseSettingEnabled(t *testing.T) {
 	}
 }
 
+func TestWriteTextWritesPlainTextThroughGuard(t *testing.T) {
+	svc, _, _ := testService(t, settings.Default().Clipboard)
+	writer := &fakeWriter{}
+	svc.Writer = writer
+	svc.Guard = NewGuard()
+
+	if err := svc.WriteText(context.Background(), "plain text"); err != nil {
+		t.Fatal(err)
+	}
+	if writer.calls != 1 || writer.payload.Text != "plain text" || writer.payload.HTML != "" || writer.payload.RTF != "" || len(writer.payload.PNG) != 0 || len(writer.payload.Files) != 0 {
+		t.Fatalf("write calls=%d payload=%+v, want plain text only", writer.calls, writer.payload)
+	}
+	selfWrite := false
+	if err := svc.Guard.Synchronize(func(isSelfWrite func(int) bool) error {
+		selfWrite = isSelfWrite(writer.changeCount)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !selfWrite {
+		t.Fatal("WriteText did not register its pasteboard change with the guard")
+	}
+}
+
 func TestWriteItemPreservesUsageByDefault(t *testing.T) {
 	svc, db, _ := testService(t, settings.Default().Clipboard)
 	svc.Writer = &fakeWriter{}

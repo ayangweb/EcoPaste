@@ -16,6 +16,8 @@ func shortcutTitleKey(action shortcut.Action) i18n.Key {
 		return i18n.SettingsOpenClipboard
 	case shortcut.OpenPreference:
 		return i18n.SettingsOpenPreference
+	case shortcut.PastePlain:
+		return i18n.SettingsShortcutPastePlain
 	case shortcut.Paste:
 		return i18n.SettingsShortcutPaste
 	case shortcut.PasteNth:
@@ -69,7 +71,7 @@ func settingsShortcutLabelWidth() float64 {
 func (v *SettingsView) buildShortcutsPage() {
 	document := v.newPage("shortcuts")
 	top := 18.0
-	global := make([]shortcut.Definition, 0, 2)
+	global := make([]shortcut.Definition, 0, 3)
 	window := make([]shortcut.Definition, 0, 21)
 	for _, definition := range shortcut.Definitions() {
 		if definition.Scope == shortcut.ScopeGlobal {

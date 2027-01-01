@@ -316,6 +316,33 @@ func newPlatformRunner() (*runner, error) {
 		desktopShell.panelVisible = func() bool {
 			return current.model.PanelVisible != nil && current.model.PanelVisible.Get()
 		}
+		desktopShell.pastePlain = func(ctx context.Context) error {
+			if runtime == nil {
+				return i18n.Error(i18n.ClipboardServiceDown)
+			}
+			text, err := runtime.readCurrentClipboardText(ctx)
+			if err != nil {
+				return err
+			}
+			if text == "" {
+				return i18n.Error(i18n.NoticeNoText)
+			}
+			if err := runtime.writeText(ctx, text); err != nil {
+				return err
+			}
+			if !display.nativeX11() {
+				// Wayland has no desktop-wide key injection; the plain text is
+				// already on the clipboard, so signal the copy like a copy action.
+				runtime.triggerSound(sound.Copy)
+				return nil
+			}
+			if err := linux.WaitForModifiersReleased(ctx); err != nil {
+				return err
+			}
+			return pasteIntoForeground(ctx, app, nil, func() {
+				runtime.triggerSound(sound.Paste)
+			})
+		}
 		config.onTrayIcon = func(visible bool) {
 			app.Post(func() { desktopShell.setTray(visible) })
 		}

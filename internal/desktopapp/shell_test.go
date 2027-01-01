@@ -4,6 +4,7 @@ package desktopapp
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -243,6 +244,41 @@ func applyDesktopSetting(t *testing.T, app *nsgotest.App, config *desktopSetting
 	})
 	app.Settle()
 	return result
+}
+
+func TestShellPastePlainShortcutRunsHiddenAndIgnoresVisiblePanel(t *testing.T) {
+	app, _, config, desktopShell, _ := newShortcutSettingsApp(t)
+	calls := make(chan struct{}, 2)
+	visible := false
+	desktopShell.panelVisible = func() bool { return visible }
+	desktopShell.pastePlain = func(ctx context.Context) error {
+		calls <- struct{}{}
+		return nil
+	}
+	if err := applyDesktopSetting(t, app, config, "shortcuts.pastePlain.enabled", true); err != nil {
+		t.Fatal(err)
+	}
+
+	app.HotKey("alt+shift+v")
+	waitSignal(t, app, calls)
+
+	visible = true
+	desktopShell.pastePlainShortcut()
+	select {
+	case <-calls:
+		t.Fatal("visible panel still ran the plain-text paste shortcut")
+	default:
+	}
+
+	visible = false
+	failures := make(chan error, 1)
+	desktopShell.notifyError = func(err error) { failures <- err }
+	wantErr := errors.New("no text")
+	desktopShell.pastePlain = func(ctx context.Context) error { return wantErr }
+	app.HotKey("alt+shift+v")
+	if got := waitSignal(t, app, failures); !errors.Is(got, wantErr) {
+		t.Fatalf("notified error = %v, want %v", got, wantErr)
+	}
 }
 
 func TestShellHotKeyClosesVisiblePanelWhenWakeBlocked(t *testing.T) {

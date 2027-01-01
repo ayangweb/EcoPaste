@@ -179,6 +179,32 @@ func ReadPasteboard() (Reading, error) {
 	return out, nil
 }
 
+// ReadPasteboardText reads only plain text without materializing rich text,
+// image or file representations.
+func ReadPasteboardText() (string, error) {
+	var (
+		textRaw, ansiRaw []byte
+		hasText, hasANSI bool
+	)
+	err := withClipboardOpen(func() error {
+		textRaw, hasText = clipboardBytes(cfUnicodeText)
+		if !hasText {
+			ansiRaw, hasANSI = clipboardBytes(cfText)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if hasText {
+		return decodeUTF16Z(textRaw), nil
+	}
+	if hasANSI {
+		return decodeANSI(ansiRaw), nil
+	}
+	return "", nil
+}
+
 // validatedPNG accepts apps that publish only the registered "PNG" format
 // without CF_DIB, while rejecting truncated or unrelated bytes. Apps that
 // publish both formats get the exact PNG bytes instead of a DIB re-encode.

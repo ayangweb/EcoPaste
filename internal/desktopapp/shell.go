@@ -43,6 +43,8 @@ type shell struct {
 	hotkeyPlatformRelease func()
 	registerNumpadHotKey  func(key string, onPress func()) (shellHotKeyHandle, bool)
 	hotkeysSuspended      bool
+	pastePlain            func(context.Context) error
+	notifyError           func(error)
 }
 
 func newShell(app *core.Scope, cfg settings.Settings, navigate func(page string), togglePanel func()) *shell {
@@ -221,6 +223,33 @@ func (s *shell) togglePanelShortcut() {
 	s.panelAction("")
 }
 
+func (s *shell) pastePlainShortcut() {
+	if s.hotkeysSuspended || s.pastePlain == nil || (s.panelVisible != nil && s.panelVisible()) {
+		return
+	}
+	ctx := s.app.Context()
+	go func() {
+		err := s.pastePlain(ctx)
+		if err == nil || ctx.Err() != nil {
+			return
+		}
+		slog.Error("paste as plain text", "module", "desktopapp.hotkey", "error", err)
+		s.app.Post(func() {
+			if s.notifyError != nil {
+				s.notifyError(err)
+				return
+			}
+			if notifyErr := s.app.ShowNotification(core.Notification{
+				ID:    "shortcut-paste-plain",
+				Title: i18n.T(i18n.NoticePasteFailed),
+				Body:  err.Error(),
+			}, nil); notifyErr != nil {
+				slog.Warn("show shortcut warning", "module", "desktopapp.hotkey", "error", notifyErr)
+			}
+		})
+	}()
+}
+
 func (s *shell) panelAction(activationToken string) {
 	// BlockWake only refuses opening a hidden panel; a visible panel
 	// must still close through the same shortcut.
@@ -288,6 +317,10 @@ func shellHotKeyLabel(bindings settings.Shortcuts, changed string) string {
 		if key := bindings.OpenPreference.ActiveKey(); key != "" {
 			return key
 		}
+	case "pastePlain":
+		if key := bindings.PastePlain.ActiveKey(); key != "" {
+			return key
+		}
 	}
 	if key := bindings.OpenClipboard.ActiveKey(); key != "" {
 		return key
@@ -326,10 +359,12 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 	actions := map[string]func(){
 		"openClipboard":  func() { s.panelAction("") },
 		"openPreference": preferenceAction,
+		"pastePlain":     s.pastePlainShortcut,
 	}
 	activationActions := map[string]func(string){
 		"openClipboard":  s.panelAction,
 		"openPreference": func(string) { preferenceAction() },
+		"pastePlain":     func(string) { s.pastePlainShortcut() },
 	}
 	if s.registerPlatformHotKeys(bindings, changed, temporary, done, activationActions) {
 		return
@@ -365,6 +400,7 @@ func (s *shell) registerHotKeys(bindings settings.Shortcuts, changed string, tem
 		}
 		add("openClipboard", bindings.OpenClipboard.ActiveKey())
 		add("openPreference", bindings.OpenPreference.ActiveKey())
+		add("pastePlain", bindings.PastePlain.ActiveKey())
 		finished := false
 		var stopEffect func()
 		var stopTimer func() bool

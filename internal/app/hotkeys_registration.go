@@ -33,13 +33,14 @@ func (k *hotKeySet) register(request *hotKeyRequest) {
 	k.app.Run(func() { owner = k.app.Child() })
 	k.owner = owner
 	owner.Run(func() {
-		bindings := make([]hotKeyBinding, 0, 2)
+		bindings := make([]hotKeyBinding, 0, 3)
 		for _, binding := range []struct {
 			id, key string
 			action  func()
 		}{
 			{"openClipboard", k.openClipboard, k.togglePanel},
 			{"openPreference", k.openPreference, k.openSettings},
+			{"pastePlain", k.pastePlain, k.pastePlainAction},
 		} {
 			if binding.key == "" || binding.action == nil {
 				continue
