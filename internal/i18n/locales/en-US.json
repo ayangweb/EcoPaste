@@ -565,13 +565,13 @@
       "a11y": "Show help"
     },
     "interaction": {
-      "intro": "Mouse left-click actions apply inside the clipboard panel. Automatic pasting requires Accessibility permission.",
-      "introWindows": "Mouse left-click actions apply inside the clipboard panel.",
+      "intro": "Choose what happens when you left-click an item in the clipboard panel.",
+      "mouseActions": "Mouse Actions",
       "autoFavorite": "Favorite After Saving a Note",
       "updateOnReuse": "Update Record on Reuse",
       "updateOnReuseHint": "When enabled, copying or pasting a history record from the panel updates its usage time and usage count. With Last Used or Most Used sorting, the list reorders immediately.",
       "showOriginal": "Show Original Content on Hover",
-      "clickAction": "Mouse Left-Click Action",
+      "clickAction": "Left-Click Action",
       "disabled": "No Action",
       "singleClickPaste": "Single-click to Paste",
       "doubleClickPaste": "Double-click to Paste",
@@ -585,8 +585,7 @@
       "zh": "简体中文"
     },
     "middleClick": {
-      "title": "Middle Click",
-      "enable": "Enable Middle Click",
+      "enable": "Middle-Click Actions",
       "hint": "When enabled, middle-click outside the panel to open it. Middle-clicking an item inside the panel pastes it as plain text."
     },
     "permissions": {

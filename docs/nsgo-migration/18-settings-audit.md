@@ -317,3 +317,27 @@ Issue #1413 希望在剪贴板同时包含多种格式时，可以保留全部�
 - **界面与诊断**：macOS、Windows、Linux 设置“剪贴板”页的采集卡片标题由“大小限制”改为“采集”，首行新增“保留多种格式”开关与问号说明，后接文本/图片大小上限；中英文文案同步，诊断报告的 `settings` 字段新增 `keepAllFormats`。
 - **平台读取**：macOS 与 Windows 原生剪贴板读取原本一次读取全部可用格式，共享 `clipboard.Service` 决定是否拆分；Linux X11 开启后用 `ReadRichClipboardAll` 同时读取 HTML/RTF，Wayland 与 Xwayland 开启后收集同一选区内的本地文件、PNG、纯文本、HTML/RTF 全部可用格式，单个可选格式失败跳过，选区变化仍中止，自写抑制指纹保持按基础表示计算。
 - **验证**：`internal/clipboard/multiformat_test.go` 覆盖默认关闭、五格式拆分、全量/部分重复、同内容去重、来源应用复制为纯文本、敏感跳过/脱敏、超限、坏图跳过与文件图标缓存时机；三端设置读写与布局测试覆盖默认值、持久化、非法类型和控件路径；Linux payload 与 `RichClipboard` 测试覆盖多格式读取与失败跳过；Windows 原生测试覆盖文本/HTML/RTF 一次往返。macOS `CGO_ENABLED=0 task verify`、Linux 全包 `go vet`/`go test`、Windows 全包 `go vet`/`go test` 均通过，详见 `04-feature-parity-checklist.md` 的 Issue #1413 记录。
+
+
+## 18. 2027-01-01 将左键与中键统一归入“鼠标操作”
+
+PR #1606 增加默认关闭的中键操作后，将“交互”页统一为“打开面板时 → 鼠标操作 → 内容处理 → 音效”。左键和中键都属于鼠标输入，放入同一个两行卡片，避免中键独立成组、左键散落在内容处理中的分类差异。
+
+- “左键操作”放在第一行，保留无操作、单击粘贴、双击粘贴、单击复制和双击复制五个选项；“中键操作”放在第二行，保留默认关闭的开关。中键开关仍同时控制面板外呼出和面板内纯文本粘贴，不增加动作枚举，也不改变设置路径 `content.autoPaste` / `window.middleClick`。
+- 原“内容处理”分组说明只解释左键的面板内作用范围，改为左键行的问号说明；中键说明放在中键行的问号，单独解释面板外和面板内两种用途，避免共用说明造成作用范围混淆。两条说明都只展示用途，不增加状态或权限行。
+- “内容处理”保留复制后隐藏面板、复用时更新记录、保存备注后自动收藏、悬停显示原内容四行，原有顺序保持一致。macOS AppKit 与 Windows/Linux 共享设置页采用相同分组和行序；中英文标题同步精简为“鼠标操作 / Mouse Actions”“左键操作 / Left-Click Action”“中键操作 / Middle-Click Actions”。
+- 删除不再使用的独立中键分组标题和平台分支说明文案。此次只调整分组、文案和说明入口，不另加 Changelog 片段，沿用 `middle-click-panel.md` 的功能记录。
+
+验证方式：原生测试核对四张卡片的行数和控件位置、两个问号与对应行对齐、说明默认隐藏且悬停可见、帮助卡没有额外详情行；共享界面通过 headless 测试核对相同分组和行序、悬停/聚焦说明及设置值读写。真实中键硬件端到端行为及 Windows/Linux 真机设置页验收仍待补，不以布局测试代替这些验收。
+
+本次验证（macOS 27.3 / arm64、Go 1.27.5、NSGo v0.8.0）：
+
+- `CGO_ENABLED=0 task verify`、`CGO_ENABLED=0 task check` 和 `CGO_ENABLED=0 task build-dev` 通过；NSGo 检查与开发构建覆盖 macos_arm64 / macos_x64。共享界面全包测试另以 `CGO_ENABLED=0 go test ./internal/desktopui -count=1` 运行通过。
+- Windows / Linux 的 amd64 / arm64 四个 `CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build ./cmd/ecopaste` 入口交叉构建通过，产物输出到仓库外。
+- 使用新的隔离 `ECOPASTE_HOME` 启动开发包，实际通过设置控件选择“单击复制”和开启中键操作，随后切换英文与深色主题，核对两行分组、选项与回显；退出后确认仅测试目录中的 `content.autoPaste=singleClickCopy`、`window.middleClick=true` 及语言/主题已持久化。
+- 下列图片由真实 AppKit 设置视图离屏渲染（480×672pt，2×），用于检查布局与文案；不含窗口标题栏、外部导航，开关为非激活窗口外观，不作为完整真机截图验收。临时渲染测试已删除。
+
+| 语言 | 浅色 | 深色 |
+| --- | --- | --- |
+| 简体中文 | [原生视图快照](../assets/nsgo-migration/mouse-actions-zh-CN-light.png) | [原生视图快照](../assets/nsgo-migration/mouse-actions-zh-CN-dark.png) |
+| English | [Native view snapshot](../assets/nsgo-migration/mouse-actions-en-US-light.png) | [Native view snapshot](../assets/nsgo-migration/mouse-actions-en-US-dark.png) |
