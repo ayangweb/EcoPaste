@@ -53,6 +53,8 @@ func TestInteractionGroupsMouseActionsTogether(t *testing.T) {
 				}
 				if switches := app.Query(fmt.Sprintf("view:%d >> role:switch", leftRow.Parent.ID)); len(switches) != 1 {
 					t.Fatalf("mouse actions card has %d switches, want only the global open switch", len(switches))
+				} else if switches[0].Props.Checked {
+					t.Fatal("global middle-click open should be unchecked by default")
 				}
 				if selects := app.Query(fmt.Sprintf("view:%d >> role:combobox", leftRow.Parent.ID)); len(selects) != 2 {
 					t.Fatalf("mouse actions card has %d dropdowns, want left and middle actions", len(selects))
@@ -69,6 +71,15 @@ func TestInteractionGroupsMouseActionsTogether(t *testing.T) {
 						t.Fatalf("%s should sit next to its own row title", item.id)
 					}
 				}
+				hint := i18n.T(i18n.SettingsMiddleClickOpenHint)
+				if app.Exists("text:" + hint) {
+					t.Fatal("global middle-click open hint is visible before hover")
+				}
+				openSettingsInfo(t, app, "settings-info-middle-click-open", hint)
+				if text := app.Find("text:" + hint); text.Parent == nil || len(text.Parent.Children) != 1 {
+					t.Fatal("global middle-click open help should contain only its purpose")
+				}
+				closeSettingsInfo(t, app, hint)
 				for _, dark := range []bool{false, true} {
 					app.SetEnvironment(core.Environment{OS: os, Idiom: core.IdiomDesktop, Dark: dark})
 					app.Settle()

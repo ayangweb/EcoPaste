@@ -600,7 +600,7 @@
       "action": "Middle-Click Action",
       "actionHint": "Choose what happens when you middle-click an item in the clipboard window.",
       "open": "Middle-Click to Open Clipboard Window",
-      "openHint": "Middle-click outside the clipboard window to open it.",
+      "openHint": "When the clipboard window is hidden, middle-click to reopen it.",
       "pastePlain": "Paste as Plain Text"
     },
     "permissions": {

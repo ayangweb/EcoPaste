@@ -191,7 +191,7 @@ type Window struct {
 	// search when the panel opens instead of restoring the previous ones.
 	ClearFiltersOnOpen bool `json:"clearFiltersOnOpen"`
 	ScrollToTopOnOpen  bool `json:"scrollToTopOnOpen"`
-	// MiddleClick opens the panel from a middle-button click outside the app.
+	// MiddleClick allows a middle-button click to reopen the hidden panel.
 	MiddleClick bool `json:"middleClick"`
 }
 

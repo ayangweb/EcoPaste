@@ -234,6 +234,9 @@ func TestSettingsMouseActionLabelsFitInBothLanguages(t *testing.T) {
 				}
 				for _, button := range view.infoButtons {
 					if info := settingsInfos[button]; info.key == row.hint {
+						if text := goString(info.label.Send(sel("stringValue"))); text != i18n.T(row.hint) {
+							t.Errorf("%s %s help = %q, want %q", language, row.path, text, i18n.T(row.hint))
+						}
 						frame := send[CGRect](button, sel("frame"))
 						if frame.Origin.X+frame.Size.Width+settingsInfoButtonGap > control.Origin.X {
 							t.Errorf("%s %s help overlaps its control", language, row.path)
