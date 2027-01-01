@@ -32,6 +32,7 @@ func historyTargetMethods() []objc.MethodDef {
 		{Cmd: sel("menuSaveImage:"), Fn: menuAction("saveImage")},
 		{Cmd: sel("menuNote:"), Fn: historyTargetMenuNote},
 		{Cmd: sel("menuMoveGroup:"), Fn: historyTargetMoveGroup},
+		{Cmd: sel("menuChooseMoveGroup:"), Fn: historyTargetChooseMoveGroup},
 		{Cmd: sel("menuDelete:"), Fn: historyTargetDelete},
 	}
 }

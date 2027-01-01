@@ -63,7 +63,11 @@ func TestPanelShortcutsFromSettingsReflectsSwitches(t *testing.T) {
 	custom.Window.Close = settings.ShortcutBinding{Enabled: false, Keys: "Esc"}
 	custom.Window.MoveUp.Enabled = false
 	custom.Window.JumpLast.Enabled = false
+	custom.Window.MoveToGroup = settings.ShortcutBinding{Keys: "Alt+G"}
 	got := PanelShortcutsFromSettings(custom)
+	if got.MoveToGroupEnabled || got.MoveToGroup != "Alt+G" {
+		t.Errorf("move group = enabled %v keys %q, want disabled Alt+G", got.MoveToGroupEnabled, got.MoveToGroup)
+	}
 	if got.PasteEnabled || got.Paste != "Enter" {
 		t.Errorf("paste = enabled %v keys %q, want disabled Enter", got.PasteEnabled, got.Paste)
 	}

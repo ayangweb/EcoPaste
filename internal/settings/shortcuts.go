@@ -77,6 +77,7 @@ type WindowShortcuts struct {
 	Favorite     ShortcutBinding `json:"favorite"`
 	Pin          ShortcutBinding `json:"pin"`
 	Note         ShortcutBinding `json:"note"`
+	MoveToGroup  ShortcutBinding `json:"moveToGroup"`
 	Delete       ShortcutBinding `json:"delete"`
 	MoveUp       ShortcutBinding `json:"moveUp"`
 	MoveDown     ShortcutBinding `json:"moveDown"`
@@ -92,7 +93,8 @@ type WindowShortcuts struct {
 }
 
 func defaultBinding(action shortcut.Action) ShortcutBinding {
-	return ShortcutBinding{Enabled: true, Keys: shortcut.DefaultKeys(action)}
+	keys := shortcut.DefaultKeys(action)
+	return ShortcutBinding{Enabled: keys != "", Keys: keys}
 }
 
 func defaultShortcuts() Shortcuts {
@@ -111,6 +113,7 @@ func defaultShortcuts() Shortcuts {
 			Favorite:     defaultBinding(shortcut.Favorite),
 			Pin:          defaultBinding(shortcut.Pin),
 			Note:         defaultBinding(shortcut.Note),
+			MoveToGroup:  defaultBinding(shortcut.MoveToGroup),
 			Delete:       defaultBinding(shortcut.Delete),
 			MoveUp:       defaultBinding(shortcut.MoveUp),
 			MoveDown:     defaultBinding(shortcut.MoveDown),
@@ -174,6 +177,8 @@ func (w WindowShortcuts) Binding(action shortcut.Action) ShortcutBinding {
 		return w.Pin
 	case shortcut.Note:
 		return w.Note
+	case shortcut.MoveToGroup:
+		return w.MoveToGroup
 	case shortcut.Delete:
 		return w.Delete
 	case shortcut.MoveUp:
@@ -226,6 +231,8 @@ func (w *WindowShortcuts) SetBinding(action shortcut.Action, binding ShortcutBin
 		w.Pin = binding
 	case shortcut.Note:
 		w.Note = binding
+	case shortcut.MoveToGroup:
+		w.MoveToGroup = binding
 	case shortcut.Delete:
 		w.Delete = binding
 	case shortcut.MoveUp:

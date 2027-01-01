@@ -43,6 +43,7 @@ func (s *panelState) bindWindowShortcuts() {
 		s.dismissPreview()
 		s.openNoteEditor()
 	})
+	bind(shortcut.MoveToGroup, cfg.MoveToGroupEnabled && !s.model.ReadOnly && s.model.History != nil, cfg.MoveToGroup, s.openMoveGroupPicker)
 	bind(shortcut.Edit, cfg.EditEnabled && !s.model.ReadOnly && s.model.History != nil, cfg.Edit, func() {
 		row, ok := s.selectedRow()
 		if !ok || row.Kind != "text" || s.multi.Active() {

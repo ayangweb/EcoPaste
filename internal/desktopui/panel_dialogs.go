@@ -185,6 +185,6 @@ func panelDialogs(cx *core.Scope, state *panelState) core.Node {
 	}
 	return core.View{
 		Style:    core.Style{Position: core.Absolute, Width: core.Pt(0), Height: core.Pt(0)},
-		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup, noteEditor, editEditor},
+		Children: []core.Node{confirmClear, confirmDelete, confirmDeleteGroup, noteEditor, editEditor, panelMoveGroupPicker(cx, state)},
 	}
 }

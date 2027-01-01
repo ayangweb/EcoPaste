@@ -93,6 +93,8 @@ func panelShortcutMatchesAction(shortcuts presentation.PanelShortcuts, action sh
 		return panelShortcutMatches(panelShortcutMatch{shortcuts.PinEnabled, shortcuts.Pin, action}, event)
 	case shortcut.Note:
 		return panelShortcutMatches(panelShortcutMatch{shortcuts.NoteEnabled, shortcuts.Note, action}, event)
+	case shortcut.MoveToGroup:
+		return panelShortcutMatches(panelShortcutMatch{shortcuts.MoveToGroupEnabled, shortcuts.MoveToGroup, action}, event)
 	case shortcut.Delete:
 		return panelShortcutMatches(panelShortcutMatch{shortcuts.DeleteEnabled, shortcuts.Delete, action}, event)
 	case shortcut.Search:
@@ -165,6 +167,8 @@ func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 		return "togglePinned", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.Note, key, flags):
 		return "editNote", true
+	case panelShortcutMatchesAction(shortcuts, shortcut.MoveToGroup, key, flags):
+		return "moveToGroup", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.PinWindow, key, flags):
 		return "toggleWindowPinned", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.NewGroup, key, flags):

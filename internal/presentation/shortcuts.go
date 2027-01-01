@@ -87,6 +87,8 @@ type PanelShortcuts struct {
 	Pin                 string
 	NoteEnabled         bool
 	Note                string
+	MoveToGroupEnabled  bool
+	MoveToGroup         string
 	DeleteEnabled       bool
 	Delete              string
 	MoveUpEnabled       bool
@@ -129,6 +131,7 @@ func PanelShortcutsFromSettings(s settings.Shortcuts) PanelShortcuts {
 	favorite := s.Binding(shortcut.Favorite)
 	pin := s.Binding(shortcut.Pin)
 	note := s.Binding(shortcut.Note)
+	moveToGroup := s.Binding(shortcut.MoveToGroup)
 	deleteBinding := s.Binding(shortcut.Delete)
 	moveUp := s.Binding(shortcut.MoveUp)
 	moveDown := s.Binding(shortcut.MoveDown)
@@ -160,6 +163,8 @@ func PanelShortcutsFromSettings(s settings.Shortcuts) PanelShortcuts {
 		Pin:                 pin.Keys,
 		NoteEnabled:         note.Enabled,
 		Note:                note.Keys,
+		MoveToGroupEnabled:  moveToGroup.Enabled,
+		MoveToGroup:         moveToGroup.Keys,
 		DeleteEnabled:       deleteBinding.Enabled,
 		Delete:              deleteBinding.Keys,
 		MoveUpEnabled:       moveUp.Enabled,

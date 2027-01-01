@@ -72,6 +72,7 @@ func (s *panelState) closeTransient() {
 	s.clearOpen.Set(false)
 	s.closeNoteEditor()
 	s.closeEditEditor()
+	s.closeMoveGroupPicker()
 	s.notices.dismiss(panelNoticeID)
 	s.resetKeyInteractions()
 }

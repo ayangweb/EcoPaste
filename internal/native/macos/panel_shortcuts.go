@@ -48,6 +48,7 @@ func shortcutHelpItemsFor(shortcuts presentation.PanelShortcuts) []shortcutHelpI
 	add(shortcuts.FavoriteEnabled, i18n.PanelShortcutFavorite, shortcuts.Favorite)
 	add(shortcuts.PinEnabled, i18n.MenuPin, shortcuts.Pin)
 	add(shortcuts.NoteEnabled, i18n.PanelShortcutNote, shortcuts.Note)
+	add(shortcuts.MoveToGroupEnabled, i18n.SettingsShortcutMoveToGroup, shortcuts.MoveToGroup)
 	add(shortcuts.DeleteEnabled, i18n.CommonDelete, shortcuts.Delete)
 	addFixed(shortcuts.MoveUpEnabled, i18n.SettingsShortcutMoveUp, shortcut.MoveUp)
 	addFixed(shortcuts.MoveDownEnabled, i18n.SettingsShortcutMoveDown, shortcut.MoveDown)
@@ -77,7 +78,7 @@ func shortcutHelpHeight() float64 {
 
 // buildShortcutHelp creates the keyboard cheat sheet shown by Command-K
 // and the footer keyboard button. Labels are allocated for the largest
-// default list; refresh hides rows for disabled shortcuts.
+// window action list; refresh hides rows for disabled shortcuts.
 func (p *Panel) buildShortcutHelp() {
 	// NSPopover owns the content view frame and insets it inside its own
 	// window, so the view is only ever resized through setPopoverContentSize;
@@ -92,7 +93,10 @@ func (p *Panel) buildShortcutHelp() {
 	view.Send(sel("addSubview:"), title)
 	p.shortcutTitle = title
 
-	for range shortcutHelpItems() {
+	for _, definition := range shortcut.Definitions() {
+		if definition.Scope != shortcut.ScopeWindow {
+			continue
+		}
 		label := objc.ID(classNSTextField).Send(sel("labelWithString:"), nsString(""))
 		label.Send(sel("setFont:"), systemFont(12))
 		label.Send(sel("setLineBreakMode:"), int64(4))

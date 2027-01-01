@@ -29,7 +29,7 @@ func panelTestSettingsShortcuts() settings.Shortcuts {
 	window := &shortcuts.Window
 	for _, binding := range []*settings.ShortcutBinding{
 		&window.Paste, &window.PasteNth, &window.Preview, &window.Copy, &window.CopyPlain,
-		&window.Edit, &window.Open, &window.Favorite, &window.Pin, &window.Note, &window.Delete,
+		&window.Edit, &window.Open, &window.Favorite, &window.Pin, &window.Note, &window.MoveToGroup, &window.Delete,
 		&window.Search, &window.PinWindow, &window.NewGroup, &window.ShortcutHelp, &window.Close,
 	} {
 		binding.Keys = strings.Replace(binding.Keys, "Command+", "Control+", 1)

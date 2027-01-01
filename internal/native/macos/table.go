@@ -319,6 +319,11 @@ func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repea
 		}
 		p.showNewGroupPopover(p.newGroupAnchor())
 		return true
+	case "moveToGroup":
+		if !repeat {
+			p.showMoveToGroupMenu()
+		}
+		return true
 	case "editNote":
 		if repeat {
 			return true
