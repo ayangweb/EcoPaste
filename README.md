@@ -46,6 +46,8 @@ EcoPaste lives in the menu bar on macOS and the system tray on Windows and Linux
 - **Settings** — theme, language, list density, copy and paste sound effects, custom data folder, launch at login, global shortcuts and built-in signed updates.
 - **Backup** — `.ecopastebak` backups as plain ZIP or password-protected archives, restored by merge or overwrite.
 
+For install requirements, settings defaults, backup encryption and troubleshooting, see the [user manual](./docs/user-manual.zh-CN.md) (Simplified Chinese).
+
 ## Install
 
 EcoPaste supports macOS 13 Ventura or later (Apple Silicon and Intel), Windows 10/11 (x64 and ARM64), and Linux (x64 and ARM64; GTK 4.14 or later; see the Linux notes below).

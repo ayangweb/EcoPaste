@@ -46,6 +46,8 @@ EcoPaste 常驻 macOS 菜单栏以及 Windows、Linux 系统托盘，记住你�
 - **设置** — 主题、语言、列表密度、复制与粘贴音效、自定义数据目录、登录启动、全局快捷键以及内置签名更新。
 - **备份** — 通过 `.ecopastebak` 导出明文 ZIP 或密码加密备份，可按合并或覆盖方式恢复。
 
+更多安装要求、设置项默认值、备份加密与常见问题，见[使用手册](./docs/user-manual.zh-CN.md)。
+
 ## 安装
 
 EcoPaste 支持 macOS 13 Ventura 或更高版本（Apple Silicon 和 Intel 芯片）、Windows 10/11（x64 与 ARM64）以及 Linux（x64 与 ARM64，需 GTK 4.14 或更高版本，详见下方 Linux 说明）。
