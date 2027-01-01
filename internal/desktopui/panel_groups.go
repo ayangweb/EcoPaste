@@ -152,11 +152,11 @@ func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.
 		})
 	}
 	return ui.Menu{
-		OnOpenChange: func(open bool, _ base.Reason) {
+		OnOpenChange: state.popupKeys(cx, "", func(open bool, _ base.Reason) {
 			if open {
 				state.dismissGroupPrompt()
 			}
-		},
+		}),
 		Face: panelMenuFace(cx, iconButtonSpec{
 			icon: iconDots,
 			size: panelCapsuleActionSize,
@@ -180,11 +180,11 @@ func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOpt
 		onPress:  func() { state.setCollection(group.ID, false) },
 	})
 	return ui.ContextMenu{
-		OnOpenChange: func(open bool, _ base.Reason) {
+		OnOpenChange: state.popupKeys(cx, "", func(open bool, _ base.Reason) {
 			if open {
 				state.dismissGroupPrompt()
 			}
-		},
+		}),
 		Trigger: button,
 		TestID:  "group-menu-" + group.ID,
 		Children: []core.Node{
@@ -279,6 +279,7 @@ func panelGroupPrompt(cx *core.Scope, state *panelState) core.Node {
 	return core.Show{
 		When: state.groupPromptOpen.Get,
 		Then: func(cx *core.Scope) core.Node {
+			state.holdComponentKeys(cx)
 			promptStyle := ui.Themed(cx, func() core.Style {
 				return ui.FinOf(cx).Menu().Over(core.Style{
 					CornerRadius: 12,

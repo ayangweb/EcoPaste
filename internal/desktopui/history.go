@@ -53,6 +53,14 @@ type historyState struct {
 	noteOpen            *core.Signal[bool]
 	noteTargetID        *core.Signal[string]
 	noteText            *core.Signal[string]
+	editOpen            *core.Signal[bool]
+	editTargetID        *core.Signal[string]
+	editText            *core.Signal[string]
+	editRich            *core.Signal[bool]
+	editOriginal        string
+	editSaving          bool
+	editSeq             atomic.Int64
+	editCancel          context.CancelFunc
 	notices             *noticeCenter
 	selected            *ui.Selection
 	listRef             *core.Ref
@@ -150,6 +158,10 @@ func newHistoryState(cx *core.Scope, model HistoryModel, visible *core.Signal[bo
 		noteOpen:            core.NewSignal(cx, false),
 		noteTargetID:        core.NewSignal(cx, ""),
 		noteText:            core.NewSignal(cx, ""),
+		editOpen:            core.NewSignal(cx, false),
+		editTargetID:        core.NewSignal(cx, ""),
+		editText:            core.NewSignal(cx, ""),
+		editRich:            core.NewSignal(cx, false),
 		notices:             newNoticeCenter(cx),
 		selected:            ui.NewSelection(cx, false),
 		listRef:             new(core.Ref),
@@ -233,6 +245,7 @@ func (s *historyState) cancelPreviewRequest() bool {
 func (s *historyState) cancelRequests() {
 	s.cancelPendingSearch()
 	s.cancelListRequest()
+	s.cancelEditRequest()
 	if s.cancelPreviewRequest() {
 		s.preview.Set(presentation.HistoryPreview{})
 		s.previewDirty = true

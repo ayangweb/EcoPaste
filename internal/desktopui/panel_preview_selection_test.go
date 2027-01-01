@@ -102,6 +102,7 @@ func TestPanelCopyShortcutIgnoresSelectionAfterNavigatingPreview(t *testing.T) {
 	app.Key("space")
 	app.WaitFor("id:history-preview-text", 2*time.Second)
 	app.SelectTextRange("id:history-preview-text-area", "id:history-preview-text", 0, "id:history-preview-text", 5)
+	app.Focus("id:history-list")
 	app.Key("down")
 	app.Key("mod+c")
 	waitForCopyResult(t, app, history, func() bool {

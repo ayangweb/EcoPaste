@@ -77,6 +77,8 @@ type PanelShortcuts struct {
 	Copy                string
 	CopyPlainEnabled    bool
 	CopyPlain           string
+	EditEnabled         bool
+	Edit                string
 	OpenEnabled         bool
 	Open                string
 	FavoriteEnabled     bool
@@ -122,6 +124,7 @@ func PanelShortcutsFromSettings(s settings.Shortcuts) PanelShortcuts {
 	preview := s.Binding(shortcut.Preview)
 	copyBinding := s.Binding(shortcut.Copy)
 	copyPlain := s.Binding(shortcut.CopyPlain)
+	edit := s.Binding(shortcut.Edit)
 	open := s.Binding(shortcut.Open)
 	favorite := s.Binding(shortcut.Favorite)
 	pin := s.Binding(shortcut.Pin)
@@ -147,6 +150,8 @@ func PanelShortcutsFromSettings(s settings.Shortcuts) PanelShortcuts {
 		Copy:                copyBinding.Keys,
 		CopyPlainEnabled:    copyPlain.Enabled,
 		CopyPlain:           copyPlain.Keys,
+		EditEnabled:         edit.Enabled,
+		Edit:                edit.Keys,
 		OpenEnabled:         open.Enabled,
 		Open:                open.Keys,
 		FavoriteEnabled:     favorite.Enabled,

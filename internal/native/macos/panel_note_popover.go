@@ -141,6 +141,12 @@ func (p *Panel) buildNotePopover() {
 }
 
 func noteButton(title, action string, primary bool) objc.ID {
+	return popoverButton(notePopoverTarget, title, action, primary)
+}
+
+// popoverButton builds one footer button for a popover editor; primary draws
+// it in the accent color.
+func popoverButton(target objc.ID, title, action string, primary bool) objc.ID {
 	button := objc.ID(class("NSButton")).Send(sel("alloc")).Send(sel("initWithFrame:"), CGRect{})
 	button.Send(sel("setTitle:"), nsString(title))
 	button.Send(sel("setBezelStyle:"), int64(1))
@@ -149,7 +155,7 @@ func noteButton(title, action string, primary bool) objc.ID {
 	if primary {
 		button.Send(sel("setBezelColor:"), objc.ID(classNSColor).Send(sel("controlAccentColor")))
 	}
-	button.Send(sel("setTarget:"), notePopoverTarget)
+	button.Send(sel("setTarget:"), target)
 	button.Send(sel("setAction:"), sel(action))
 	return button
 }
@@ -217,38 +223,8 @@ func (p *Panel) showNotePopover(rowID string) {
 	p.noteArea.setString(note)
 	p.refreshNotePopoverText()
 	p.noteClosing = false
-	rect, edge := p.notePopoverAnchor(rowID)
+	rect, edge := p.sidePopoverAnchor(rowID, notePopoverWidth)
 	showPopover(p.notePopover, p.view, rect, edge)
-}
-
-// notePopoverAnchor points at the card's vertical center on the panel's left
-// or right edge, whichever has more room, so the popover opens beside the
-// panel with its arrow on the card.
-func (p *Panel) notePopoverAnchor(rowID string) (CGRect, uint64) {
-	frame := bounds(p.view)
-	centerY := frame.Size.Height / 2
-	if index := p.rowIndex(rowID); index >= 0 {
-		rowRect := send[CGRect](p.table, sel("rectOfRow:"), int64(index))
-		inView := send[CGRect](p.table, sel("convertRect:toView:"), rowRect, p.view)
-		centerY = inView.Origin.Y + inView.Size.Height/2
-	}
-	centerY = min(max(centerY, 0), frame.Size.Height)
-
-	rect := CGRect{Origin: CGPoint{X: frame.Size.Width - 1, Y: centerY - 1}, Size: CGSize{Width: 1, Height: 2}}
-	edge := uint64(2) // NSMaxXEdge
-	if window := p.view.Send(sel("window")); window != 0 {
-		win := send[CGRect](window, sel("frame"))
-		rightRoom, leftRoom := 0.0, 0.0
-		if screen, ok := presentation.ScreenForRect(panelRect(win), screensBounds()); ok {
-			rightRoom = screen.Frame.Right() - (win.Origin.X + win.Size.Width)
-			leftRoom = win.Origin.X - screen.Frame.X
-		}
-		if rightRoom < notePopoverWidth+presentation.PanelScreenMargin && rightRoom < leftRoom {
-			rect.Origin.X = 0
-			edge = 0 // NSMinXEdge
-		}
-	}
-	return rect, edge
 }
 
 func (p *Panel) rowIndex(id string) int {

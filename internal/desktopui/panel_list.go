@@ -6,6 +6,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/shortcut"
 	kubai "github.com/nsgo-dev/nsgo-icons-kubai"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -40,7 +41,11 @@ func panelListArea(cx *core.Scope, state *panelState) core.Node {
 		Ref:   state.listAreaRef,
 		Style: core.Style{FlexGrow: 1, MinHeight: core.Pt(0), Position: core.Relative},
 		Children: []core.Node{
-			panelList(cx, state),
+			core.View{
+				Ref:      state.listCommandsRef,
+				Style:    core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
+				Children: []core.Node{panelList(cx, state)},
+			},
 			panelEmptyOverlay(cx, state),
 			panelPreviewOverlay(cx, state),
 		},
@@ -178,7 +183,8 @@ func panelList(cx *core.Scope, state *panelState) core.Node {
 		OnLoadMore: state.loadMore,
 		OnActivate: func(i int) {
 			rows := state.rows.Get()
-			if i < 0 || i >= len(rows) || state.model.ReadOnly {
+			keys := state.shortcuts.Get()
+			if !state.panelKeysActive() || i < 0 || i >= len(rows) || state.model.ReadOnly || !keys.PasteEnabled || !shortcut.Same(keys.Paste, shortcut.DefaultKeys(shortcut.Paste)) {
 				return
 			}
 			state.selectRow(rows[i].ID)

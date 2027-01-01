@@ -19,14 +19,14 @@
       "title": "Backup merged"
     },
     "mergedNoSettings": "Backup merged, settings not applied",
-    "overwritten": {
-      "body": "%d items imported.",
-      "title": "Backup imported"
-    },
     "overwrite": {
       "body": "Clipboard history, settings, and resources will be replaced by the backup.",
       "confirm": "Replace",
       "title": "Replace current data with this backup?"
+    },
+    "overwritten": {
+      "body": "%d items imported.",
+      "title": "Backup imported"
     },
     "password": {
       "body": "Enter the backup password.",
@@ -73,15 +73,19 @@
       "title": "Clear clipboard history?"
     }
   },
+  "edit": {
+    "richHint": "This entry contains rich text. Saving keeps plain text only.",
+    "title": "Edit Text"
+  },
   "error": {
-    "appIdentifier": "Couldn’t read the app’s bundle identifier",
-    "appMissing": "Couldn’t access the app: %w",
-    "appPackage": "The selected file isn’t a valid app bundle",
     "adminAutoStartNeedsAdmin": "Run EcoPaste as administrator before changing Open at Login.",
     "adminElevationFailed": "Couldn’t restart EcoPaste as administrator. User Account Control may have been cancelled or the request was denied.",
     "adminStandardRestartFailed": "Couldn’t restart EcoPaste with standard permissions: %w",
     "adminSyncRequiresAdmin": "Administrator launch task isn’t ready. Turn Run as Administrator off and on again, and confirm the User Account Control prompt.",
     "adminTaskSyncFailed": "Couldn’t update the administrator launch task: %w",
+    "appIdentifier": "Couldn’t read the app’s bundle identifier",
+    "appMissing": "Couldn’t access the app: %w",
+    "appPackage": "The selected file isn’t a valid app bundle",
     "autostartNotDisabled": "Open at Login is still enabled. Check EcoPaste’s login item in System Settings, then try again.",
     "autostartNotEnabled": "Open at Login isn’t enabled. Move EcoPaste to Applications, allow its login item in System Settings, then try again.",
     "backup": {
@@ -177,6 +181,9 @@
     "deleteFavorite": "Unfavorite this item before deleting it",
     "deleteImage": "Couldn’t delete the image file: %w",
     "deletePinned": "Unpin this item before deleting it",
+    "editEmpty": "Content can’t be empty",
+    "editTooLarge": "Content exceeds the maximum text size",
+    "editUnsupported": "This item can’t be edited",
     "fileMissing": "Couldn’t access the file: %w",
     "filesMissing": "No accessible files found",
     "fullDiskAccessPermission": "Enable Full Disk Access for EcoPaste in System Settings to preview image files.",
@@ -185,6 +192,9 @@
     "groupNameEmpty": "Enter a group name",
     "groupNameLong": "Group name must be %d characters or fewer",
     "historyItemMissing": "Clipboard item not found",
+    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB",
+    "invalidHistoryCount": "Unrecognized history item count %q",
+    "invalidHistoryStorage": "Unrecognized history storage limit %q",
     "invalidRetention": "Unrecognized retention period %q",
     "invalidRetentionUnit": "Unrecognized retention unit %q",
     "invalidSourceApp": "The source app setting is invalid",
@@ -232,10 +242,7 @@
     "soundSize": "Choose an audio file of 2 MB or less.",
     "trayNotReady": "The menu bar icon isn’t ready",
     "unknownSetting": "Unknown setting %q",
-    "writeDataFile": "Couldn’t write the data file %s: %w",
-    "invalidHistoryCount": "Unrecognized history item count %q",
-    "invalidHistoryStorage": "Unrecognized history storage limit %q",
-    "invalidCaptureSize": "Capture size limits must be between 0 MB (unlimited) and 1 GB"
+    "writeDataFile": "Couldn’t write the data file %s: %w"
   },
   "file": {
     "folder": "Folder",
@@ -270,6 +277,7 @@
     "copy": "Copy",
     "copyPlain": "Copy as Plain Text",
     "editNote": "Edit Note…",
+    "editText": "Edit Text…",
     "favorite": "Add to Favorites",
     "moveToGroup": "Move to Group",
     "openLink": "Open Link",
@@ -303,6 +311,9 @@
     "dataDirRestoring": "Restoring default data folder…",
     "deleteFailed": "Couldn’t delete item",
     "dragFailed": "Couldn’t drag item",
+    "editOpenFailed": "Couldn’t open editor",
+    "editSaveFailed": "Couldn’t save changes",
+    "editSaved": "Changes saved",
     "error": "Error",
     "favoriteFailed": "Couldn’t update favorite status",
     "groupCreateFailed": "Couldn’t create group",
@@ -345,25 +356,20 @@
     "failed": "Couldn’t open log folder"
   },
   "panel": {
-    "multiSelect": "Select items",
-    "multiSelectTooltip": "Select items: choose multiple items for batch actions",
-    "exitSelection": "Exit selection",
-    "exitSelectionTooltip": "Exit selection: leave multi-select and return to single-item browsing",
-    "selectedCount": "%d selected",
-    "batchDeleteTitle": "Delete %d selected item(s)?",
-    "batchProtected": "%d starred or pinned item(s) will be kept. This cannot be undone.",
-    "batchCopyText": "Merge & Copy",
-    "batchPasteText": "Merge & Paste",
+    "all": "All",
+    "batchAllProtected": "Starred and pinned items are protected.",
+    "batchChanged": "Selection changed. Select the items again.",
     "batchCopyFiles": "Copy as files",
-    "batchPasteFiles": "Paste as files",
     "batchCopyReverse": "Copy in Reverse",
-    "batchPasteReverse": "Paste in Reverse",
+    "batchCopyText": "Merge & Copy",
+    "batchDeleteTitle": "Delete %d selected item(s)?",
     "batchDeleteTooltip": "Delete selected: remove the selected items (starred and pinned items are protected)",
     "batchMixed": "Select only text, or only images and files.",
-    "batchChanged": "Selection changed. Select the items again.",
+    "batchPasteFiles": "Paste as files",
+    "batchPasteReverse": "Paste in Reverse",
+    "batchPasteText": "Merge & Paste",
+    "batchProtected": "%d starred or pinned item(s) will be kept. This cannot be undone.",
     "batchTooLarge": "Selection too large. Select fewer items.",
-    "batchAllProtected": "Starred and pinned items are protected.",
-    "all": "All",
     "clearHistory": "Clear History",
     "count": "Items: %d",
     "deleteGroup": "Delete Group…",
@@ -373,17 +379,10 @@
     "emptyDetail": "Copied items appear here.",
     "emptyEmail": "No email addresses yet",
     "emptyEmailDetail": "Copied email addresses appear here.",
-    "emptyFavorites": "No favorites yet",
-    "emptyFavoritesDetail": "Favorite items appear here.",
     "emptyFavoriteFilter": "No %s in favorites yet",
     "emptyFavoriteFilterDetail": "Favorites matching this filter appear here.",
-    "emptyTypeText": "text",
-    "emptyTypeImage": "images",
-    "emptyTypeFiles": "files",
-    "emptyTypeLink": "links",
-    "emptyTypeEmail": "email addresses",
-    "emptyTypeColor": "colors",
-    "emptyTypePath": "paths",
+    "emptyFavorites": "No favorites yet",
+    "emptyFavoritesDetail": "Favorite items appear here.",
     "emptyFiles": "No files yet",
     "emptyFilesDetail": "Copied files appear here.",
     "emptyGroup": "This group is empty",
@@ -398,6 +397,15 @@
     "emptyPathDetail": "Copied paths appear here.",
     "emptyText": "No text yet",
     "emptyTextDetail": "Copied text appears here.",
+    "emptyTypeColor": "colors",
+    "emptyTypeEmail": "email addresses",
+    "emptyTypeFiles": "files",
+    "emptyTypeImage": "images",
+    "emptyTypeLink": "links",
+    "emptyTypePath": "paths",
+    "emptyTypeText": "text",
+    "exitSelection": "Exit selection",
+    "exitSelectionTooltip": "Exit selection: leave multi-select and return to single-item browsing",
     "favorites": "Favorites",
     "files": "Files",
     "filter": "Filter",
@@ -405,15 +413,19 @@
     "image": "Images",
     "loading": "Loading…",
     "moreGroups": "More Groups",
+    "multiSelect": "Select items",
+    "multiSelectTooltip": "Select items: choose multiple items for batch actions",
     "newGroup": "New Group",
     "noMatches": "No matching items",
     "noMatchesDetail": "Try a different search or filter.",
     "pinWindow": "Pin Window",
     "renameGroup": "Rename Group…",
     "searchPlaceholder": "Search clipboard",
+    "selectedCount": "%d selected",
     "shortcuts": {
       "action": "Keyboard shortcuts (⌘K)",
       "close": "Close panel or preview",
+      "edit": "Edit text",
       "favorite": "Toggle favorite",
       "note": "Edit note",
       "open": "Open link, email, or file location",
@@ -428,11 +440,11 @@
   },
   "permission": {
     "granted": "Granted",
-    "notGranted": "Not Granted",
-    "openSettings": "Open System Settings",
     "limited": "Limited",
     "notAsked": "Not Requested",
     "notGated": "Not Required",
+    "notGranted": "Not Granted",
+    "openSettings": "Open System Settings",
     "unavailable": "Unavailable",
     "unknown": "Unknown"
   },
@@ -468,10 +480,9 @@
         "skipSensitive": "Skip Sensitive Content"
       },
       "modeA11y": "Clipboard rules for %s",
-      "ruleCount": "%d rules",
-      "rulePopoverHelp": "Copy rules control how items are saved. Paste rules control how items are pasted into this app from the panel.",
-      "ruleGlobalSkip": "Global settings already skip sensitive content. Check this rule to keep doing so if those settings change.",
       "ruleCaptureConflict": "Turn off “Don’t Capture” to set the copy format and sensitive content rules.",
+      "ruleCount": "%d rules",
+      "ruleGlobalSkip": "Global settings already skip sensitive content. Check this rule to keep doing so if those settings change.",
       "ruleHelp": {
         "blockCapture": "Don’t save anything copied from this app.",
         "blockWake": "The panel shortcut is disabled while this app is in front.",
@@ -479,15 +490,16 @@
         "pastePlain": "Remove formatting when pasting rich text into this app from the panel.",
         "skipSensitive": "Skip sensitive content from this app even if global settings allow it."
       },
+      "rulePopoverHelp": "Copy rules control how items are saved. Paste rules control how items are pasted into this app from the panel.",
       "section": "Source Apps"
     },
     "capture": {
-      "title": "Capture",
       "hint": "Control which clipboard formats are saved and their size limits.",
       "keepAllFormats": "Keep Multiple Formats",
       "keepAllFormatsHint": "When enabled, files, images, HTML, RTF, and plain text are each saved as a separate history item when the clipboard contains multiple formats, instead of keeping only the most specific one.",
+      "maxImage": "Image Limit",
       "maxText": "Text Limit",
-      "maxImage": "Image Limit"
+      "title": "Capture"
     },
     "data": {
       "backupIntro": "Backup & Restore",
@@ -523,12 +535,12 @@
       "devBuild": "Development Build"
     },
     "display": {
-      "density": "List Layout",
-      "level": "Density",
-      "hint": "Controls text lines, image height, and the number of file names shown.",
+      "comfortable": "Comfortable",
       "compact": "Compact",
-      "standard": "Standard",
-      "comfortable": "Comfortable"
+      "density": "List Layout",
+      "hint": "Controls text lines, image height, and the number of file names shown.",
+      "level": "Density",
+      "standard": "Standard"
     },
     "general": {
       "appearanceGroup": "Appearance",
@@ -545,39 +557,39 @@
       "trayIcon": "Show Menu Bar Icon"
     },
     "history": {
-      "title": "History",
-      "retention": "Keep History For",
       "maxCount": "Maximum Items",
-      "maxCount500": "500 items",
       "maxCount1000": "1,000 items",
-      "maxCount2000": "2,000 items",
-      "maxCount5000": "5,000 items",
       "maxCount10000": "10,000 items",
+      "maxCount2000": "2,000 items",
+      "maxCount500": "500 items",
+      "maxCount5000": "5,000 items",
       "maxStorage": "Storage Limit",
-      "sensitive": "Sensitive Content",
+      "retention": "Keep History For",
       "secretHandling": "Handling",
-      "secretSkip": "Don’t Capture",
       "secretMask": "Capture and Mask",
       "secretShow": "Capture and Show",
-      "sensitiveHint": "“Don’t Capture” keeps detected passwords and keys out of history. “Capture and Mask” only changes how they appear in the list and preview, not the saved content."
+      "secretSkip": "Don’t Capture",
+      "sensitive": "Sensitive Content",
+      "sensitiveHint": "“Don’t Capture” keeps detected passwords and keys out of history. “Capture and Mask” only changes how they appear in the list and preview, not the saved content.",
+      "title": "History"
     },
     "info": {
       "a11y": "Show help"
     },
     "interaction": {
+      "autoFavorite": "Favorite After Saving a Note",
+      "clickAction": "Left-Click Action",
+      "content": "Content Handling",
+      "disabled": "No Action",
+      "doubleClickCopy": "Double-click to Copy",
+      "doubleClickPaste": "Double-click to Paste",
       "intro": "Choose what happens when you left-click an item in the clipboard panel.",
       "mouseActions": "Mouse Actions",
-      "autoFavorite": "Favorite After Saving a Note",
-      "updateOnReuse": "Update Record on Reuse",
-      "updateOnReuseHint": "When enabled, copying or pasting a history record from the panel updates its usage time and usage count. With Last Used or Most Used sorting, the list reorders immediately.",
       "showOriginal": "Show Original Content on Hover",
-      "clickAction": "Left-Click Action",
-      "disabled": "No Action",
-      "singleClickPaste": "Single-click to Paste",
-      "doubleClickPaste": "Double-click to Paste",
       "singleClickCopy": "Single-click to Copy",
-      "doubleClickCopy": "Double-click to Copy",
-      "content": "Content Handling"
+      "singleClickPaste": "Single-click to Paste",
+      "updateOnReuse": "Update Record on Reuse",
+      "updateOnReuseHint": "When enabled, copying or pasting a history record from the panel updates its usage time and usage count. With Last Used or Most Used sorting, the list reorders immediately."
     },
     "language": {
       "auto": "System",
@@ -620,6 +632,7 @@
       "copy": "Copy",
       "copyPlain": "Copy as Plain Text",
       "delete": "Delete Item",
+      "edit": "Edit Text",
       "favorite": "Favorite / Unfavorite",
       "fieldA11y": "%s shortcut",
       "global": "Global Shortcuts",
@@ -659,29 +672,29 @@
       "useCount": "Most Used"
     },
     "sounds": {
-      "title": "Sound Effects",
-      "hint": "The copy sound plays when EcoPaste records clipboard content or you copy from the panel. The paste sound plays when you paste from the panel.\n\nImport one WAV, AIFF, M4A, MP3, or FLAC file per action, up to 3 seconds and 2 MB each.",
-      "copy": "Copy Sound",
-      "paste": "Paste Sound",
-      "tap": "Tap",
-      "drop": "Water Drop",
       "chime": "Chime",
+      "choose": "Choose an Audio File",
+      "copy": "Copy Sound",
+      "drop": "Water Drop",
+      "hint": "The copy sound plays when EcoPaste records clipboard content or you copy from the panel. The paste sound plays when you paste from the panel.\n\nImport one WAV, AIFF, M4A, MP3, or FLAC file per action, up to 3 seconds and 2 MB each.",
+      "import": "Import Sound…",
+      "paste": "Paste Sound",
       "preview": "Preview",
       "previewCopy": "Preview Copy Sound",
       "previewPaste": "Preview Paste Sound",
-      "import": "Import Sound…",
-      "replace": "Replace Custom Sound…",
       "remove": "Remove Custom Sound",
-      "choose": "Choose an Audio File"
+      "replace": "Replace Custom Sound…",
+      "tap": "Tap",
+      "title": "Sound Effects"
     },
     "tab": {
       "about": "About",
-      "general": "General",
       "appearance": "Appearance",
       "clipboard": "Clipboard",
+      "data": "Data",
+      "general": "General",
       "interaction": "Interaction",
-      "shortcuts": "Shortcuts",
-      "data": "Data"
+      "shortcuts": "Shortcuts"
     },
     "theme": {
       "auto": "System",
@@ -694,12 +707,22 @@
       "intro": "Checks for updates and verifies signatures before installing."
     },
     "window": {
-      "openBehavior": "When Opening the Panel",
       "clearFilters": "Clear Previous Filters",
       "hint": "The panel keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top.",
+      "openBehavior": "When Opening the Panel",
       "scrollTop": "Scroll to Top"
     },
     "windowTitle": "Settings"
+  },
+  "shell": {
+    "intro": "Windows and Linux share this NSGo interface.",
+    "openDataFolder": "Open Data Folder",
+    "placeholder": "Interface shell only — features are coming soon.",
+    "readOnly": "Read-only preview",
+    "readOnlyNote": "Preview mode. Editing is not available in this build.",
+    "selectHint": "Select an item to preview its contents.",
+    "showTrayIcon": "Show Tray Icon",
+    "unavailable": "This feature isn't available yet."
   },
   "subKind": {
     "color": "Color",
@@ -729,15 +752,5 @@
       "body": "Try again later.",
       "title": "Couldn’t check for updates"
     }
-  },
-  "shell": {
-    "readOnly": "Read-only preview",
-    "intro": "Windows and Linux share this NSGo interface.",
-    "placeholder": "Interface shell only — features are coming soon.",
-    "selectHint": "Select an item to preview its contents.",
-    "unavailable": "This feature isn't available yet.",
-    "readOnlyNote": "Preview mode. Editing is not available in this build.",
-    "showTrayIcon": "Show Tray Icon",
-    "openDataFolder": "Open Data Folder"
   }
 }

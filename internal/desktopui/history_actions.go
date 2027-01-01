@@ -94,6 +94,131 @@ func (s *historyState) saveNote() {
 	}()
 }
 
+// openEditEditor opens the text editor for the selected text row.
+func (s *historyState) openEditEditor() {
+	if s.multi.Active() || s.model == nil {
+		return
+	}
+	item, ok := s.selectedItem()
+	if !ok || item.Kind != "text" {
+		return
+	}
+	s.loadEditContent(item.ID)
+}
+
+func (s *historyState) openEditEditorFor(id string) {
+	if id == "" {
+		return
+	}
+	s.selectRow(id)
+	s.openEditEditor()
+}
+
+// loadEditContent fetches the editor's starting text for one text row. A
+// newer request or a hidden panel cancels the previous one, and a late
+// response never opens the dialog over a dismissed session.
+func (s *historyState) loadEditContent(id string) {
+	s.cancelEditRequest()
+	seq := s.editSeq.Load()
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.editCancel = cancel
+	go func() {
+		defer cancel()
+		content, err := s.model.EditContent(ctx, id)
+		s.scope.Post(func() {
+			if s.ctx.Err() != nil || s.editSeq.Load() != seq {
+				return
+			}
+			s.editCancel = nil
+			if err != nil {
+				slog.Error("open desktop history editor", "module", "desktopui.history", "error", err)
+				s.failNotice(i18n.NoticeEditOpenFailed, err)
+				return
+			}
+			if content.ID == "" {
+				return
+			}
+			if s.previewOpen.Get() {
+				if s.closePreview != nil {
+					s.closePreview()
+				} else {
+					s.previewOpen.Set(false)
+				}
+			}
+			s.editOriginal = content.Text
+			s.editTargetID.Set(content.ID)
+			s.editText.Set(content.Text)
+			s.editRich.Set(content.Rich)
+			s.editOpen.Set(true)
+		})
+	}()
+}
+
+func (s *historyState) cancelEditRequest() {
+	s.editSeq.Add(1)
+	if s.editCancel != nil {
+		s.editCancel()
+		s.editCancel = nil
+	}
+}
+
+// editDirty reports whether the editor holds text different from the stored
+// value; an untouched editor may be dismissed by a backdrop press.
+func (s *historyState) editDirty() bool {
+	return s.editOpen.Get() && s.editText.Get() != s.editOriginal
+}
+
+func (s *historyState) closeEditEditor() {
+	wasOpen := s.editOpen.Get()
+	s.cancelEditRequest()
+	s.editOpen.Set(false)
+	s.editTargetID.Set("")
+	s.editText.Set("")
+	s.editRich.Set(false)
+	s.editOriginal = ""
+	s.editSaving = false
+	if wasOpen {
+		s.returnFocus()
+	}
+}
+
+// saveEdit stores the edited text and keeps the dialog open on failure so the
+// typed text is not lost.
+func (s *historyState) saveEdit() {
+	id := s.editTargetID.Get()
+	if id == "" || s.model == nil {
+		s.closeEditEditor()
+		return
+	}
+	if s.editSaving {
+		return
+	}
+	text := s.editText.Get()
+	if text == s.editOriginal {
+		s.closeEditEditor()
+		return
+	}
+	s.editSaving = true
+	ctx := s.ctx
+	go func() {
+		err := s.model.SaveEdit(ctx, id, text)
+		s.scope.Post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			s.editSaving = false
+			if err != nil {
+				slog.Error("save desktop history edit", "module", "desktopui.history", "error", err)
+				s.failNotice(i18n.NoticeEditSaveFailed, err)
+				return
+			}
+			s.notices.success(panelNoticeID, i18n.T(i18n.NoticeEditSaved))
+			s.closeEditEditor()
+			s.reload()
+		})
+	}()
+}
+
 // selectRow moves the selection and loads its preview without changing
 // whether the preview overlay is open, matching keyboard navigation in a
 // list whose preview follows the selection when it is already visible.

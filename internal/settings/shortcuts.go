@@ -72,6 +72,7 @@ type WindowShortcuts struct {
 	Preview      ShortcutBinding `json:"preview"`
 	Copy         ShortcutBinding `json:"copy"`
 	CopyPlain    ShortcutBinding `json:"copyPlain"`
+	Edit         ShortcutBinding `json:"edit"`
 	Open         ShortcutBinding `json:"open"`
 	Favorite     ShortcutBinding `json:"favorite"`
 	Pin          ShortcutBinding `json:"pin"`
@@ -105,6 +106,7 @@ func defaultShortcuts() Shortcuts {
 			Preview:      defaultBinding(shortcut.Preview),
 			Copy:         defaultBinding(shortcut.Copy),
 			CopyPlain:    defaultBinding(shortcut.CopyPlain),
+			Edit:         defaultBinding(shortcut.Edit),
 			Open:         defaultBinding(shortcut.Open),
 			Favorite:     defaultBinding(shortcut.Favorite),
 			Pin:          defaultBinding(shortcut.Pin),
@@ -162,6 +164,8 @@ func (w WindowShortcuts) Binding(action shortcut.Action) ShortcutBinding {
 		return w.Copy
 	case shortcut.CopyPlain:
 		return w.CopyPlain
+	case shortcut.Edit:
+		return w.Edit
 	case shortcut.Open:
 		return w.Open
 	case shortcut.Favorite:
@@ -212,6 +216,8 @@ func (w *WindowShortcuts) SetBinding(action shortcut.Action, binding ShortcutBin
 		w.Copy = binding
 	case shortcut.CopyPlain:
 		w.CopyPlain = binding
+	case shortcut.Edit:
+		w.Edit = binding
 	case shortcut.Open:
 		w.Open = binding
 	case shortcut.Favorite:

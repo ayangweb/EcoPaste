@@ -28,6 +28,7 @@ type historyPanel struct {
 	loading  *core.Signal[bool]
 	hasMore  *core.Signal[bool]
 	preview  *core.Signal[presentation.PreviewContent]
+	edit     *core.Signal[presentation.EditContent]
 	groups   *core.Signal[[]presentation.GroupOption]
 	filter   *core.Signal[string]
 	group    *core.Signal[string]
@@ -61,6 +62,7 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 		loading:  core.NewSignal(cx, true),
 		hasMore:  core.NewSignal(cx, false),
 		preview:  core.NewSignal(cx, presentation.PreviewContent{}),
+		edit:     core.NewSignal(cx, presentation.EditContent{}),
 		groups:   core.NewSignalFunc(cx, []presentation.GroupOption(nil), nil),
 		filter:   core.NewSignal(cx, ""),
 		group:    core.NewSignal(cx, ""),
@@ -81,7 +83,7 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 	p.filterValue, p.groupID = presentation.OpenSelection(opening, "", "")
 	p.actions = &itemActions{
 		cx: cx, ctx: p.ctx, model: model, ref: p.ref,
-		notices: p.notices, loading: p.loading, preview: p.preview,
+		notices: p.notices, loading: p.loading, preview: p.preview, edit: p.edit,
 		pinned: &p.pinned, hide: hide, reload: p.reload,
 	}
 	if model != nil {
@@ -98,6 +100,7 @@ func newHistoryPanel(cx *core.Scope, model HistoryModel, hide func()) *historyPa
 	cx.Cleanup(p.cancelPendingSearch)
 	cx.Cleanup(p.cancelLoad)
 	cx.Cleanup(p.actions.cancelPreviewRequest)
+	cx.Cleanup(p.actions.cancelEditRequest)
 	return p
 }
 
@@ -163,6 +166,7 @@ func (p *historyPanel) node() core.Node {
 				"total":     p.total.Get(),
 				"loading":   p.loading.Get(),
 				"preview":   p.preview.Get(),
+				"edit":      p.edit.Get(),
 				"groups":    p.groups.Get(),
 				"group":     p.group.Get(),
 				"favorite":  p.favorite.Get(),
@@ -434,6 +438,7 @@ func (p *historyPanel) setVisible(visible bool) {
 		p.cancelPendingSearch()
 		p.cancelLoad()
 		p.actions.clearPreview()
+		p.actions.clearEdit()
 		p.loading.Set(false)
 		p.ref.Command("cancelInteractions", nil)
 		return

@@ -247,6 +247,7 @@ type textArea struct {
 	chrome  *inputChrome
 
 	onCancel func()
+	onSave   func()
 }
 
 var (
@@ -343,6 +344,8 @@ func (a *textArea) setAccessibilityLabel(label string) {
 
 func (a *textArea) setCancelHandler(fn func()) { a.onCancel = fn }
 
+func (a *textArea) setSaveHandler(fn func()) { a.onSave = fn }
+
 func (a *textArea) focus() {
 	window := send[objc.ID](a.control, sel("window"))
 	if window == 0 {
@@ -433,6 +436,18 @@ func registerTextAreaTargets() {
 				if a := textAreaViews[self]; a != nil && a.onCancel != nil {
 					a.onCancel()
 				}
+			}},
+			// Command-S confirms the editor while the text view has key focus;
+			// without an override AppKit would only beep for the unhandled key.
+			{Cmd: sel("keyDown:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
+				if key := send[uint16](event, sel("keyCode")); key == keyS &&
+					commandShortcut(uint64(send[uint](event, sel("modifierFlags")))) {
+					if a := textAreaViews[self]; a != nil && a.onSave != nil {
+						a.onSave()
+						return
+					}
+				}
+				sendSuper[objc.ID](self, textAreaViewClass, sel("keyDown:"), event)
 			}},
 		})
 	if err != nil {

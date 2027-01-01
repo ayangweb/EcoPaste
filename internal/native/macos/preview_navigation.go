@@ -19,23 +19,9 @@ func (p *Panel) selectedRow() presentation.HistoryRow {
 	return presentation.HistoryRow{}
 }
 
-// handlePreviewKey keeps the list's keyboard contract while the popover
-// holds focus. A text selection owns Command-C so copying a fragment never
-// collapses into copying its whole entry. Navigation moves the selection and
-// refreshes the preview in place instead of dismissing it; only Space, Escape,
-// Return and the item actions close the popover.
-func (p *Panel) handlePreviewKey(key uint16, flags uint64, repeat bool) bool {
-	if !p.previewing {
-		return false
-	}
-	if p.copyPreviewSelection(key, flags) {
-		return true
-	}
-	row := p.selectedRow()
-	action, handled := previewKeyActionWith(p.shortcuts, key, flags, row)
-	if !handled {
-		return false
-	}
+// runPreviewAction applies an action after the shared ownership policy gave
+// the key to the preview. Text editing never reaches this path.
+func (p *Panel) runPreviewAction(action string, key uint16, repeat bool, row presentation.HistoryRow) bool {
 	switch action {
 	case "suppress":
 		return true
@@ -55,12 +41,6 @@ func (p *Panel) handlePreviewKey(key uint16, flags uint64, repeat bool) bool {
 		if p.selection != before {
 			p.cx.Emit("previewSelection", p.selection)
 		}
-	case "activate":
-		if repeat {
-			return true
-		}
-		p.cx.Emit("hidePreview", nil)
-		p.cx.Emit("activate", p.selection)
 	case "delete":
 		if repeat {
 			return true
@@ -69,8 +49,11 @@ func (p *Panel) handlePreviewKey(key uint16, flags uint64, repeat bool) bool {
 			p.cx.Emit("hidePreview", nil)
 		}
 	default:
+		if repeat {
+			return true
+		}
 		p.cx.Emit("hidePreview", nil)
-		p.cx.Emit(action, p.selection)
+		return p.runPanelAction(action, row, false)
 	}
 	return true
 }

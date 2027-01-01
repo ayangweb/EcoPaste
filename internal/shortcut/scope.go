@@ -30,6 +30,7 @@ const (
 	Preview      Action = "preview"
 	Copy         Action = "copy"
 	CopyPlain    Action = "copyPlain"
+	Edit         Action = "edit"
 	Open         Action = "open"
 	Favorite     Action = "favorite"
 	Pin          Action = "pin"
@@ -86,6 +87,7 @@ func Definitions() []Definition {
 		{Action: Preview, Scope: ScopeWindow, Customizable: false, DefaultKeys: "Space"},
 		{Action: Copy, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("C")},
 		{Action: CopyPlain, Scope: ScopeWindow, Customizable: true, DefaultKeys: Composite("Alt+C")},
+		{Action: Edit, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("E")},
 		{Action: Open, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("O")},
 		{Action: Favorite, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("D")},
 		{Action: Pin, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("T")},

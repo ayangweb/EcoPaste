@@ -42,10 +42,22 @@ func postPermissionApplicationNotification(center objc.ID, name string, applicat
 	center.Send(sel("postNotificationName:object:userInfo:"), nsString(name), workspace, info)
 }
 
+func postPermissionFocusNotification(center objc.ID, name string, window objc.ID) {
+	sender := window
+	if name == "NSApplicationDidBecomeActiveNotification" {
+		sender = objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
+	}
+	// AppKit observers also receive these broadcasts and require the real sender.
+	center.Send(sel("postNotificationName:object:"), nsString(name), sender)
+}
+
 func TestPermissionObserverRefreshesAfterSettingsVisits(t *testing.T) {
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 		defer pool.Send(sel("drain"))
+		window := newTestDialogWindow(t, CGRect{Size: CGSize{Width: 100, Height: 100}})
+		defer window.Send(sel("release"))
+		defer window.Send(sel("close"))
 		settings, other := permissionTestApplications()
 		defer settings.Send(sel("release"))
 		defer other.Send(sel("release"))
@@ -57,7 +69,7 @@ func TestPermissionObserverRefreshesAfterSettingsVisits(t *testing.T) {
 		center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
 		workspaceCenter := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")).Send(sel("notificationCenter"))
 		postWindow := func(name string) {
-			center.Send(sel("postNotificationName:object:"), nsString(name), objc.ID(0))
+			postPermissionFocusNotification(center, name, window)
 		}
 		assertRefreshes := func(stage string, want int) {
 			t.Helper()
@@ -148,6 +160,9 @@ func TestPermissionObserverCloseRemovesNotificationHandlers(t *testing.T) {
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 		defer pool.Send(sel("drain"))
+		window := newTestDialogWindow(t, CGRect{Size: CGSize{Width: 100, Height: 100}})
+		defer window.Send(sel("release"))
+		defer window.Send(sel("close"))
 		settings, other := permissionTestApplications()
 		defer settings.Send(sel("release"))
 		defer other.Send(sel("release"))
@@ -162,7 +177,7 @@ func TestPermissionObserverCloseRemovesNotificationHandlers(t *testing.T) {
 		}
 		center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
 		for _, name := range []string{"NSApplicationDidBecomeActiveNotification", windowDidBecomeKey, windowDidResignKey} {
-			center.Send(sel("postNotificationName:object:"), nsString(name), objc.ID(0))
+			postPermissionFocusNotification(center, name, window)
 		}
 		workspaceCenter := objc.ID(class("NSWorkspace")).Send(sel("sharedWorkspace")).Send(sel("notificationCenter"))
 		postPermissionApplicationNotification(workspaceCenter, "NSWorkspaceDidActivateApplicationNotification", settings)

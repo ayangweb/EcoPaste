@@ -26,6 +26,8 @@ func shortcutTitleKey(action shortcut.Action) i18n.Key {
 		return i18n.SettingsShortcutCopy
 	case shortcut.CopyPlain:
 		return i18n.SettingsShortcutCopyPlain
+	case shortcut.Edit:
+		return i18n.SettingsShortcutEdit
 	case shortcut.Open:
 		return i18n.SettingsShortcutOpen
 	case shortcut.Favorite:
@@ -70,7 +72,7 @@ func (v *SettingsView) buildShortcutsPage() {
 	document := v.newPage("shortcuts")
 	top := 18.0
 	global := make([]shortcut.Definition, 0, 2)
-	window := make([]shortcut.Definition, 0, 21)
+	window := make([]shortcut.Definition, 0, 22)
 	for _, definition := range shortcut.Definitions() {
 		if definition.Scope == shortcut.ScopeGlobal {
 			global = append(global, definition)

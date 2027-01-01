@@ -63,6 +63,19 @@ type Panel struct {
 	noteClosing        bool
 	noteTargetID       string
 	noteFocusDone      bool
+	editPopover        objc.ID
+	editPopoverView    objc.ID
+	editController     objc.ID
+	editTitle          objc.ID
+	editHint           objc.ID
+	editArea           *textArea
+	editSave           objc.ID
+	editCancel         objc.ID
+	editClosing        bool
+	editTargetID       string
+	editOriginalText   string
+	editRich           bool
+	editFocusDone      bool
 	scroll             objc.ID
 	table              objc.ID
 	empty              objc.ID
@@ -138,6 +151,7 @@ var (
 // NewPanel makes the panel's AppKit view.
 func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	registerPanelOnce.Do(registerPanelTargets)
+	observeNativeInteractions()
 
 	p := &Panel{
 		cx:          cx,
@@ -213,6 +227,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	p.buildShortcutHelp()
 	p.buildGroupPopover()
 	p.buildNotePopover()
+	p.buildEditPopover()
 
 	panelsBySearch[p.search] = p
 	panelsByControl[p.pin] = p
@@ -241,19 +256,7 @@ func NewPanel(cx *core.NativeContext) core.NativeComponent {
 	center.Send(sel("addObserver:selector:name:object:"), p.observer, sel("scrollBoundsChanged:"),
 		nsString("NSViewBoundsDidChangeNotification"), clip)
 	monitorBlock := apple.NewBlock(func(_ objc.Block, event objc.ID) objc.ID {
-		key := send[uint16](event, sel("keyCode"))
-		flags := uint64(send[uint](event, sel("modifierFlags")))
-		repeat := send[bool](event, sel("isARepeat"))
-		if p.handlePreviewKey(key, flags, repeat) {
-			return 0
-		}
-		if p.selectionKey(key, flags, repeat) {
-			return 0
-		}
-		if p.handleSearchKey(key, flags, repeat) {
-			return 0
-		}
-		if p.handleWindowKey(key, flags, repeat) {
+		if p.handlePanelKeyEvent(event) {
 			return 0
 		}
 		return event
@@ -427,6 +430,26 @@ func (p *Panel) Close() {
 	if p.notePopoverView != 0 {
 		p.notePopoverView.Send(sel("release"))
 	}
+	if p.editPopover != 0 {
+		delete(panelsByEditPopover, p.editPopover)
+		if editActivePanel == p {
+			editActivePanel = nil
+		}
+		p.editClosing = true
+		p.editPopover.Send(sel("close"))
+		p.editPopover.Send(sel("release"))
+	}
+	if p.editController != 0 {
+		delete(panelsByEditController, p.editController)
+		p.editController.Send(sel("release"))
+	}
+	if p.editArea != nil {
+		p.editArea.close()
+		p.editArea = nil
+	}
+	if p.editPopoverView != 0 {
+		p.editPopoverView.Send(sel("release"))
+	}
 	if p.previewPopover != 0 {
 		p.previewPopover.Send(sel("release"))
 	}
@@ -452,6 +475,7 @@ func (p *Panel) Close() {
 		p.nav = nil
 	}
 	p.background.Send(sel("release"))
+	forgetInteractionPopoversForWindow(send[objc.ID](p.view, sel("window")))
 	p.view.Send(sel("release"))
 }
 

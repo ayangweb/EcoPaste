@@ -142,6 +142,20 @@ func (h *windowsHistory) pasteTargetApp() string {
 	return h.pasteTarget
 }
 
+// EditContent opens the text editor for one history entry.
+func (h *windowsHistory) EditContent(ctx context.Context, id string) (presentation.EditContent, error) {
+	return editHistoryContent(h.findEntry(ctx, id))
+}
+
+// SaveEdit applies edited text to one text history entry.
+func (h *windowsHistory) SaveEdit(ctx context.Context, id, text string) error {
+	var service *clipboard.Service
+	if h.runtime != nil {
+		service = h.runtime.service
+	}
+	return editHistoryText(ctx, service, id, text)
+}
+
 // SaveNote persists a trimmed note, truncates it to the shared 256-rune
 // limit and applies auto-favorite when a non-empty note is saved.
 func (h *windowsHistory) SaveNote(ctx context.Context, id, value string) error {

@@ -203,6 +203,17 @@ func TestPanelOutsideClickRespectsBlurGuards(t *testing.T) {
 				p.dismissNotePopover(true)
 			},
 		},
+		{
+			name: "editPopover",
+			arm: func(p *Panel) {
+				p.editPopover.Send(sel("setAnimates:"), false)
+				p.SetProp("rows", []presentation.HistoryRow{{ID: "row-1", Title: "hello", Kind: "text"}})
+				p.SetProp("edit", presentation.EditContent{Active: true, ID: "row-1", Text: "hello"})
+			},
+			clear: func(p *Panel) {
+				p.dismissEditPopover(true)
+			},
+		},
 	}
 
 	for _, guard := range guards {
