@@ -217,6 +217,77 @@ func TestPastePlainSourceAppForcesPlainText(t *testing.T) {
 	}
 }
 
+func TestActivatePlainPastesTextAsPlainText(t *testing.T) {
+	root := t.TempDir()
+	db, err := database.Open(filepath.Join(root, "clipboard.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	store, err := settings.Open(filepath.Join(root, settings.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previousTrusted := inputTrusted
+	inputTrusted = func() bool { return true }
+	t.Cleanup(func() { inputTrusted = previousTrusted })
+	var target macos.AppInfo
+	previousFrontmost := frontmostApp
+	frontmostApp = func() macos.AppInfo { return target }
+	t.Cleanup(func() { frontmostApp = previousFrontmost })
+
+	policy := sourceapp.NewPolicy()
+	writer := &recordingWriter{}
+	model := &historyModel{
+		store: store,
+		runtime: &clipboardRuntime{
+			db:         db,
+			images:     storage.NewImageStore(filepath.Join(root, "resources")),
+			service:    &clipboard.Service{DB: db, Writer: writer, SourceApps: policy},
+			sourceApps: policy,
+		},
+	}
+	ctx := context.Background()
+	source := clipboard.SourceApp{ID: "com.example.editor", Name: "Editor"}
+	id, captured, err := model.runtime.service.Capture(ctx, clipboard.Payload{
+		Text: "rich text",
+		HTML: "<b>rich text</b>",
+	}, source)
+	if err != nil || !captured {
+		t.Fatalf("capture = (%q, %v, %v)", id, captured, err)
+	}
+	target = macos.AppInfo{BundleID: "com.example.other", Name: "Other"}
+
+	writer.payload = clipboard.WritePayload{}
+	if _, _, err := model.Activate(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if writer.payload.HTML != "<b>rich text</b>" {
+		t.Fatalf("normal paste lost rich representation: %+v", writer.payload)
+	}
+
+	writer.payload = clipboard.WritePayload{}
+	if _, _, err := model.ActivatePlain(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if writer.payload.Text != "rich text" || writer.payload.HTML != "" || writer.payload.RTF != "" {
+		t.Fatalf("plain activate payload = %+v", writer.payload)
+	}
+
+	files := "/tmp/a\n/tmp/b"
+	fileID, _, err := db.Upsert(ctx, &database.Item{Kind: database.KindFiles, Content: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer.payload = clipboard.WritePayload{}
+	if _, _, err := model.ActivatePlain(ctx, fileID); err != nil {
+		t.Fatal(err)
+	}
+	if writer.payload.Text != "" || len(writer.payload.Files) != 2 || writer.payload.Files[0] != "/tmp/a" || writer.payload.Files[1] != "/tmp/b" {
+		t.Fatalf("plain activate files payload = %+v", writer.payload)
+	}
+}
+
 func TestClickActionModes(t *testing.T) {
 	root := t.TempDir()
 	db, err := database.Open(filepath.Join(root, "clipboard.db"))

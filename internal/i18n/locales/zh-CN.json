@@ -584,6 +584,11 @@
       "en": "English",
       "zh": "简体中文"
     },
+    "middleClick": {
+      "title": "鼠标中键",
+      "enable": "启用鼠标中键",
+      "hint": "开启后，在面板外按鼠标中键可呼出面板；在面板内中键点击条目会以纯文本粘贴。"
+    },
     "permissions": {
       "accessibility": "辅助功能",
       "accessibilityDetail": "允许 EcoPaste 模拟 Command-V，将内容粘贴到其他应用。",

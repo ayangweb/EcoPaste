@@ -3,6 +3,7 @@ package app
 import (
 	"log/slog"
 
+	"github.com/ayangweb/EcoPaste/internal/middleclick"
 	"github.com/ayangweb/EcoPaste/internal/native/macos"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
@@ -21,6 +22,7 @@ type panelHost struct {
 	windowState *storage.WindowState
 	content     func(*core.Scope) core.Node
 	window      *desktop.Window
+	middleClick *middleclick.Watcher
 }
 
 func newPanelHost(app *core.Scope, store *settings.Store, sourceApps *sourceapp.Policy,
@@ -37,6 +39,13 @@ func newPanelHost(app *core.Scope, store *settings.Store, sourceApps *sourceapp.
 	// whichever path opens it, including a tray click that does not call
 	// Show itself.
 	host.place()
+	if store != nil {
+		host.middleClick = middleclick.New(
+			func() bool { return store.Snapshot().Clipboard.Window.MiddleClick },
+			host.OpenFromMiddleClick,
+		)
+		host.middleClick.Attach(app)
+	}
 	return host
 }
 
@@ -74,6 +83,22 @@ func (h *panelHost) Toggle() {
 		return
 	}
 	h.Show()
+}
+
+// OpenFromMiddleClick opens the panel for a global middle-button click. It
+// leaves an already visible panel alone and honours source-app wake rules.
+func (h *panelHost) OpenFromMiddleClick() {
+	if h.window.Visible() || h.wakeBlocked() {
+		return
+	}
+	h.Show()
+}
+
+// SyncMiddleClick reconciles the global pointer hook after settings change.
+func (h *panelHost) SyncMiddleClick() {
+	if h.middleClick != nil {
+		h.middleClick.Update()
+	}
 }
 
 // wakeBlocked reports whether the app that is frontmost now has been

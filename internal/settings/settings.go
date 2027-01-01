@@ -181,6 +181,9 @@ type Window struct {
 	// search when the panel opens instead of restoring the previous ones.
 	ClearFiltersOnOpen bool `json:"clearFiltersOnOpen"`
 	ScrollToTopOnOpen  bool `json:"scrollToTopOnOpen"`
+	// MiddleClick opens the panel from a middle-button click outside the app
+	// and pastes items as plain text when clicked inside the panel.
+	MiddleClick bool `json:"middleClick"`
 }
 
 type WindowPosition string

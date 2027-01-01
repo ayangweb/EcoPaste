@@ -65,6 +65,7 @@ func (m *settingsModel) Load() presentation.SettingsValues {
 		WindowPosition:      string(cfg.Window.Position),
 		ClearFiltersOnOpen:  cfg.Window.ClearFiltersOnOpen,
 		ScrollToTopOnOpen:   cfg.Window.ScrollToTopOnOpen,
+		MiddleClick:         cfg.Window.MiddleClick,
 		Density:             string(cfg.Display.Density),
 		SecretHandling:      string(cfg.Sensitive.Handling),
 		Retention:           encodeRetention(cfg.History.Retention),
@@ -158,6 +159,7 @@ var settingsPaths = map[string][]string{
 	"window.position":             {"clipboard", "window", "position"},
 	"window.clearFiltersOnOpen":   {"clipboard", "window", "clearFiltersOnOpen"},
 	"window.scrollToTopOnOpen":    {"clipboard", "window", "scrollToTopOnOpen"},
+	"window.middleClick":          {"clipboard", "window", "middleClick"},
 	"sensitive.handling":          {"clipboard", "sensitive", "handling"},
 }
 

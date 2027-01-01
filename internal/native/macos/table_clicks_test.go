@@ -9,6 +9,109 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
+func TestPanelMiddleClickActivatesPlainText(t *testing.T) {
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		panel := NewPanel(nil).(*Panel)
+		defer panel.Close()
+		panel.setRows([]presentation.HistoryRow{{ID: "one"}, {ID: "two"}})
+		var events []string
+		panel.cx = previewTestEmitter(func(name string, data any) {
+			if name == "activatePlain" {
+				events = append(events, data.(string))
+			}
+		})
+
+		panel.behavior = presentation.PanelBehavior{MiddleClick: false}
+		if panel.middleClickRow(1) || len(events) != 0 {
+			t.Fatalf("disabled middle click handled events: %v", events)
+		}
+
+		panel.behavior = presentation.PanelBehavior{MiddleClick: true}
+		if !panel.middleClickRow(1) {
+			t.Fatal("enabled middle click did not handle row 1")
+		}
+		if len(events) != 1 || events[0] != "two" {
+			t.Fatalf("middle-click events = %v, want [two]", events)
+		}
+		if panel.selection != "two" {
+			t.Fatalf("selection = %q, want two", panel.selection)
+		}
+		if panel.middleClickRow(-1) || panel.middleClickRow(len(panel.rows)) {
+			t.Fatal("out-of-range middle click was handled")
+		}
+		if len(events) != 1 {
+			t.Fatalf("out-of-range middle click emitted more events: %v", events)
+		}
+	})
+}
+
+var (
+	testMiddleClickButton   int64
+	testMiddleClickLocation CGPoint
+)
+
+func testMiddleClickButtonNumber(objc.ID, objc.SEL) int64 {
+	return testMiddleClickButton
+}
+
+func testMiddleClickLocationInWindow(objc.ID, objc.SEL) CGPoint {
+	return testMiddleClickLocation
+}
+
+func TestHistoryTableMiddleClickEventActivatesPlainText(t *testing.T) {
+	onMain(func() {
+		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		panel := NewPanel(nil).(*Panel)
+		window := newPanelFixtureWindow(t, panel, CGRect{Origin: CGPoint{X: 80, Y: 100}, Size: CGSize{Width: 420, Height: 440}})
+		defer func() {
+			panel.Close()
+			window.Send(sel("close"))
+			window.Send(sel("release"))
+		}()
+		var events []string
+		panel.cx = previewTestEmitter(func(name string, data any) {
+			if name == "activatePlain" {
+				events = append(events, data.(string))
+			}
+		})
+		panel.behavior = presentation.PanelBehavior{MiddleClick: false}
+		panel.SetProp("rows", []presentation.HistoryRow{{ID: "one"}, {ID: "two"}})
+		panel.SetProp("total", int64(2))
+		showPanelFixtureWindow(window)
+		panel.view.Send(sel("layoutSubtreeIfNeeded"))
+
+		rect := objc.Send[CGRect](panel.table, sel("rectOfRow:"), int64(1))
+		center := CGPoint{X: rect.Origin.X + rect.Size.Width/2, Y: rect.Origin.Y + rect.Size.Height/2}
+		testMiddleClickLocation = objc.Send[CGPoint](panel.table, sel("convertPoint:toView:"), center, objc.ID(0))
+		testMiddleClickButton = 2
+		eventClass, err := objc.RegisterClass("EcoPasteTestMiddleClickEvent", class("NSObject"), nil, nil, []objc.MethodDef{
+			{Cmd: sel("buttonNumber"), Fn: testMiddleClickButtonNumber},
+			{Cmd: sel("locationInWindow"), Fn: testMiddleClickLocationInWindow},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		event := objc.ID(eventClass).Send(sel("new"))
+		defer event.Send(sel("release"))
+
+		panel.table.Send(sel("otherMouseDown:"), event)
+		if len(events) != 0 {
+			t.Fatalf("disabled middle-click fired events: %v", events)
+		}
+		panel.behavior = presentation.PanelBehavior{MiddleClick: true}
+		panel.table.Send(sel("otherMouseDown:"), event)
+		if len(events) != 1 || events[0] != "two" {
+			t.Fatalf("middle-click events = %v, want [two]", events)
+		}
+		if panel.selection != "two" {
+			t.Fatalf("selection = %q, want two", panel.selection)
+		}
+	})
+}
+
 func TestPanelSingleClickTimingByBehavior(t *testing.T) {
 	cases := []struct {
 		name      string

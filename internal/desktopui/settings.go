@@ -355,6 +355,8 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		v.ClearFiltersOnOpen = value == true
 	case "window.scrollToTopOnOpen":
 		v.ScrollToTopOnOpen = value == true
+	case "window.middleClick":
+		v.MiddleClick = value == true
 	case presentation.WinVPath:
 		if enabled, ok := value.(bool); ok {
 			v.WinV = enabled

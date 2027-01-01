@@ -24,6 +24,11 @@ func (v *SettingsView) buildInteractionPage() {
 		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
 	top = cardTop + 3*settingsRowHeight + settingsGroupGap
 
+	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsMiddleClickTitle, i18n.SettingsMiddleClickHint, 1)
+	v.addSwitch(document, settingsRowTop(cardTop, 0), i18n.SettingsMiddleClickEnable, "window.middleClick",
+		func(s presentation.SettingsValues) bool { return s.MiddleClick })
+	top = cardTop + settingsRowHeight + settingsGroupGap
+
 	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsInteractionContent, i18n.SettingsInteractionIntro, 5)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsClickAction, "content.autoPaste",
 		[]settingsOption{

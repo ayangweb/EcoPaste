@@ -250,6 +250,12 @@ func interactionSettings(cx *core.Scope, values presentation.SettingsValues, out
 			boolRow(i18n.T(i18n.SettingsClearFilters), "window.clearFiltersOnOpen", func() bool { return values.ClearFiltersOnOpen }, disabled, apply),
 			boolRow(i18n.T(i18n.SettingsScrollTop), "window.scrollToTopOnOpen", func() bool { return values.ScrollToTopOnOpen }, disabled, apply),
 		),
+		settingsSection(cx, output, i18n.T(i18n.SettingsMiddleClickTitle), &settingsHelp{
+			key: i18n.SettingsMiddleClickHint,
+			id:  "settings-info-middle-click",
+		},
+			boolRow(i18n.T(i18n.SettingsMiddleClickEnable), "window.middleClick", func() bool { return values.MiddleClick }, disabled, apply),
+		),
 		settingsSection(cx, output, i18n.T(i18n.SettingsInteractionContent), &settingsHelp{
 			key: i18n.SettingsInteractionIntroWindows,
 			id:  "settings-info-interaction",

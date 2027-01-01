@@ -128,6 +128,13 @@ func historyRowPressable(cx *core.Scope, state *panelState, item presentation.Hi
 			}
 			state.clickRow(item.ID, event.Clicks)
 		},
+		OnAuxClick: func(event core.AuxClickEvent) {
+			if event.Button != core.MouseButtonMiddle {
+				return
+			}
+			event.StopPropagation()
+			state.middleClickRow(item.ID)
+		},
 		OnMouseEnter: func(core.MouseEvent) {
 			state.setHoveredRow(item.ID)
 		},

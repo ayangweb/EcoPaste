@@ -584,6 +584,11 @@
       "en": "English",
       "zh": "简体中文"
     },
+    "middleClick": {
+      "title": "Middle Click",
+      "enable": "Enable Middle Click",
+      "hint": "When enabled, middle-click outside the panel to open it. Middle-clicking an item inside the panel pastes it as plain text."
+    },
     "permissions": {
       "accessibility": "Accessibility",
       "accessibilityDetail": "Allows EcoPaste to paste into other apps by simulating Command-V.",

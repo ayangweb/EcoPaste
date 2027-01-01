@@ -93,6 +93,7 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			detail string
 		}{
 			{"settings-info-window", i18n.SettingsWindowHint, ""},
+			{"settings-info-middle-click", i18n.SettingsMiddleClickHint, ""},
 			{"settings-info-interaction", i18n.SettingsInteractionIntroWindows, ""},
 			{"settings-info-update-on-reuse", i18n.SettingsUpdateOnReuseHint, ""},
 			{"settings-info-sounds", i18n.SettingsSoundsHint, ""},

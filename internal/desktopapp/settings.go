@@ -41,6 +41,7 @@ var settingPaths = map[string][]string{
 	"window.position":             {"clipboard", "window", "position"},
 	"window.clearFiltersOnOpen":   {"clipboard", "window", "clearFiltersOnOpen"},
 	"window.scrollToTopOnOpen":    {"clipboard", "window", "scrollToTopOnOpen"},
+	"window.middleClick":          {"clipboard", "window", "middleClick"},
 	"sensitive.handling":          {"clipboard", "sensitive", "handling"},
 }
 
@@ -66,6 +67,7 @@ type desktopSettings struct {
 	openLink              func(string) error
 	onAppearance          func(theme, language string)
 	onTrayIcon            func(visible bool)
+	onMiddleClick         func(enabled bool)
 	onChanged             func()
 	onAutoStart           func(enabled bool, persist func() error) error
 	onRunAsAdmin          func(enabled bool, persist func() error) error
@@ -261,6 +263,9 @@ func (s *desktopSettings) Apply(path string, value any) error {
 	if path == "general.trayIcon" && s.onTrayIcon != nil {
 		s.onTrayIcon(s.store.Snapshot().General.TrayIcon)
 	}
+	if path == "window.middleClick" && s.onMiddleClick != nil {
+		s.onMiddleClick(s.store.Snapshot().Clipboard.Window.MiddleClick)
+	}
 	s.notifyChanged()
 	return nil
 }
@@ -432,6 +437,7 @@ func settingsValues(snapshot settings.Settings, dataDir string) presentation.Set
 		WindowPosition:      string(cfg.Window.Position),
 		ClearFiltersOnOpen:  cfg.Window.ClearFiltersOnOpen,
 		ScrollToTopOnOpen:   cfg.Window.ScrollToTopOnOpen,
+		MiddleClick:         cfg.Window.MiddleClick,
 		Density:             string(cfg.Display.Density),
 		SecretHandling:      string(cfg.Sensitive.Handling),
 		Retention:           settings.FormatRetention(cfg.History.Retention),

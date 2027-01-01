@@ -129,6 +129,7 @@ func (m *historyModel) PanelOptions() presentation.HistoryPanelOptions {
 			SingleClick: mode == settings.AutoPasteSingleClickCopy || mode == settings.AutoPasteSingleClickPaste,
 			DoubleClick: mode == settings.AutoPasteDoubleClickCopy || mode == settings.AutoPasteDoubleClickPaste,
 			Paste:       mode == settings.AutoPasteSingleClickPaste || mode == settings.AutoPasteDoubleClickPaste,
+			MiddleClick: cfg.Window.MiddleClick,
 		},
 		Display:   displayOf(cfg),
 		Shortcuts: presentation.PanelShortcutsFromSettings(snapshot.Shortcuts),
@@ -168,7 +169,13 @@ func (m *historyModel) OpenSettings(tab string) {
 }
 
 func (m *historyModel) Activate(ctx context.Context, id string) (bool, bool, error) {
-	return m.activateItem(ctx, id, true)
+	return m.activateItem(ctx, id, true, false)
+}
+
+// ActivatePlain pastes text items as plain text regardless of the receiving
+// app's paste rule; images and files keep their normal paste representation.
+func (m *historyModel) ActivatePlain(ctx context.Context, id string) (bool, bool, error) {
+	return m.activateItem(ctx, id, true, true)
 }
 
 func (m *historyModel) ActivateSingleClick(ctx context.Context, id string) (bool, bool, error) {
@@ -183,14 +190,14 @@ func (m *historyModel) activateByMode(ctx context.Context, id string, pasteMode,
 	mode := m.clipboardConfig().Content.AutoPaste
 	switch mode {
 	case pasteMode:
-		return m.activateItem(ctx, id, true)
+		return m.activateItem(ctx, id, true, false)
 	case copyMode:
-		return m.activateItem(ctx, id, false)
+		return m.activateItem(ctx, id, false, false)
 	}
 	return false, false, nil
 }
 
-func (m *historyModel) activateItem(ctx context.Context, id string, paste bool) (bool, bool, error) {
+func (m *historyModel) activateItem(ctx context.Context, id string, paste, forcePlain bool) (bool, bool, error) {
 	item, err := m.item(ctx, id)
 	if err != nil {
 		return false, false, err
@@ -201,7 +208,7 @@ func (m *historyModel) activateItem(ctx context.Context, id string, paste bool) 
 	}
 	plain := false
 	if item.Kind == database.KindText && paste {
-		plain = m.pastePlainText()
+		plain = forcePlain || m.pastePlainText()
 	}
 	if err := m.write(ctx, item, plain); err != nil {
 		return false, false, err

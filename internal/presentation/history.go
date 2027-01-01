@@ -81,6 +81,7 @@ type PanelBehavior struct {
 	SingleClick bool
 	DoubleClick bool
 	Paste       bool
+	MiddleClick bool
 }
 
 // GroupOption is one custom group in the panel toolbar and item menu.

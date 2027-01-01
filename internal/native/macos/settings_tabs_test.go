@@ -60,6 +60,7 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"window.position":             "interaction",
 		"window.clearFiltersOnOpen":   "interaction",
 		"window.scrollToTopOnOpen":    "interaction",
+		"window.middleClick":          "interaction",
 		"content.autoPaste":           "interaction",
 		"content.autoFavorite":        "interaction",
 		"content.showOriginalPreview": "interaction",

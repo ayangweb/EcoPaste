@@ -306,6 +306,10 @@ const (
 	SettingsWindowHint   = Key("settings.window.hint")
 	SettingsScrollTop    = Key("settings.window.scrollTop")
 
+	SettingsMiddleClickTitle  = Key("settings.middleClick.title")
+	SettingsMiddleClickEnable = Key("settings.middleClick.enable")
+	SettingsMiddleClickHint   = Key("settings.middleClick.hint")
+
 	SettingsRetention        = Key("settings.history.retention")
 	SettingsHistoryTitle     = Key("settings.history.title")
 	SettingsHistorySensitive = Key("settings.history.sensitive")
