@@ -177,6 +177,12 @@ func TestPanelBothNoteDisplayHighlightsAndRecolorsNotes(t *testing.T) {
 	}}
 	app := startPanelWithDisplay(t, history, presentation.PanelDisplay{TextMaxLines: 3, NoteDisplay: settings.NoteDisplayBoth})
 	app.Type("id:history-search", "shared")
+	// Highlights update before the debounced list result, which selects the
+	// first row. Finish that reload before checking keyboard selection ink.
+	waitHistory(t, app, history, func(h *fakeHistory) bool {
+		return len(h.queries) > 0 && h.queries[len(h.queries)-1].Keyword == "shared"
+	})
+	app.WaitFor("id:history-footer >> text:"+labelCount(2), time.Second)
 	for _, dark := range []bool{false, true} {
 		env := panelTestEnv(core.LifecycleActive)
 		env.Dark = dark
