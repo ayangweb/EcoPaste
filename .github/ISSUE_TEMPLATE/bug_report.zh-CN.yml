@@ -1,4 +1,4 @@
-name: Bug 报告
+name: 问题反馈
 description: 反馈 EcoPaste 中可复现的问题。
 title: "[Bug]: "
 labels: ["type: bug", "status: needs triage"]
