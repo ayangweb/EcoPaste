@@ -13,6 +13,7 @@ func TestClipboardWindowReferencesUseConsistentTerminology(t *testing.T) {
 		SettingsAppRulePastePlainHelp,
 		SettingsAppRulePopoverHelp,
 		SettingsCopyThenHide,
+		SettingsDefaultPinnedHint,
 		SettingsInteractionIntro,
 		SettingsUpdateOnReuseHint,
 		SettingsMiddleClickOpen,

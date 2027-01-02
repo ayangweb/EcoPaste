@@ -298,6 +298,11 @@ func (p *Panel) SetProp(name string, value any) {
 // Command implements core.NativeComponent.
 func (p *Panel) Command(name string, args any) {
 	switch name {
+	case "setWindowPinned":
+		if pinned, ok := args.(bool); ok {
+			p.setPinned(pinned)
+		}
+		return
 	case "selectionResult":
 		if result, ok := args.(presentation.SelectionResult); ok && p.multi.Active() && p.selectionToken == result.Token {
 			p.multi.All(result.Items, p.selection)
@@ -483,24 +488,6 @@ func (p *Panel) Close() {
 	p.background.Send(sel("release"))
 	forgetInteractionPopoversForWindow(send[objc.ID](p.view, sel("window")))
 	p.view.Send(sel("release"))
-}
-
-func (p *Panel) togglePinned() {
-	p.pinned = !p.pinned
-	icon := clipboardIconPin
-	label := i18n.T(i18n.PanelPinWindow)
-	tint := objc.ID(0)
-	if p.pinned {
-		icon = clipboardIconPinFilled
-		label = i18n.T(i18n.PanelUnpinWindow)
-		tint = objc.ID(classNSColor).Send(sel("controlAccentColor"))
-	}
-	p.pin.Send(sel("setImage:"), clipboardIconImage(icon, panelToolbarIconSize))
-	p.pin.Send(sel("setContentTintColor:"), tint)
-	text := nsString(label)
-	p.pin.Send(sel("setAccessibilityLabel:"), text)
-	p.pin.Send(sel("setToolTip:"), text)
-	p.cx.Emit("pinChanged", p.pinned)
 }
 
 func (p *Panel) setGroupSelection(id string) {

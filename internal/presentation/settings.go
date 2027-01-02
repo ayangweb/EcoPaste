@@ -28,6 +28,7 @@ type SettingsValues struct {
 	ConfirmDelete        bool
 	Sort                 string
 	WindowPosition       string
+	DefaultPinned        bool
 	ClearFiltersOnOpen   bool
 	ScrollToTopOnOpen    bool
 	MiddleClick          bool

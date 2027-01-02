@@ -59,6 +59,7 @@ func TestEveryScalarSettingBelongsToOneCategory(t *testing.T) {
 		"sensitive.handling":         "data",
 		"content.confirmDelete":      "data",
 		"window.position":            "interaction",
+		"window.defaultPinned":       "interaction",
 		"window.clearFiltersOnOpen":  "interaction",
 		"window.scrollToTopOnOpen":   "interaction",
 		"window.middleClick":         "interaction",
