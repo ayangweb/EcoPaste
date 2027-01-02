@@ -27,7 +27,7 @@
 
 - macOS：`panelNavigationBindings` 按 `PanelShortcuts` 解析配置键（空值回退默认键），`historyKeyActionWith` / `previewKeyActionWith` 按配置匹配并在禁用时返回 `suppress`；`navigationKeyAction` 只保留 Home/End/PageUp/PageDown/主修饰键别名等固定动作；快捷键帮助弹层与设置页显示配置后的键位。
 - Windows/Linux：共享 `internal/desktopui` 的 `bindNavigationShortcut` 绑定四个可配置动作并在禁用时消费配置键；预览只对左右箭头跳过集合快捷键绑定；快捷键帮助使用配置键位。
-- 文案：中英文 `settings.shortcuts.ruleWindow` / `ruleWindowWindows` 说明方向键默认用于选择条目与切换分组、可分别启用/自定义、支持 WASD 与 J/K 单字母，并说明搜索框聚焦时字母仍用于输入；设置标题保持原有本地化文案，快捷键帮助随当前配置实时显示。
+- 文案：中英文 `settings.shortcuts.ruleWindow` / `ruleWindowWindows` 说明方向键默认用于选择条目与切换分组、可分别启用/自定义、支持单个字母，并说明搜索框聚焦时字母仍用于输入；设置标题保持原有本地化文案，快捷键帮助随当前配置实时显示。
 
 ## 实现位置
 
