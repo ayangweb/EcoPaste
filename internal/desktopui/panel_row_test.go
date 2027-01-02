@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
@@ -22,7 +22,7 @@ func TestPanelRowTextDensityAndFileLimit(t *testing.T) {
 			ID: "one", Kind: "text", Title: "Headline\nPreview body", CreatedAt: time.Now(),
 		}}}
 		app := startPanelWithDisplay(t, history, presentation.PanelDisplay{
-			TextMaxLines: 1, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true,
+			TextMaxLines: 1, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayHover,
 		})
 		app.WaitFor("text:Headline", 2*time.Second)
 		if app.Exists("text:Preview body") {
@@ -35,7 +35,7 @@ func TestPanelRowTextDensityAndFileLimit(t *testing.T) {
 			ID: "one", Kind: "text", Title: "Headline\nPreview body", CreatedAt: time.Now(),
 		}}}
 		app := startPanelWithDisplay(t, history, presentation.PanelDisplay{
-			TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true,
+			TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayHover,
 		})
 		title := app.WaitFor("text:Headline", 2*time.Second)
 		preview := app.WaitFor("text:Preview body", 2*time.Second)
@@ -52,7 +52,7 @@ func TestPanelRowTextDensityAndFileLimit(t *testing.T) {
 			},
 		}}}
 		app := startPanelWithDisplay(t, history, presentation.PanelDisplay{
-			TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 2, ShowOriginal: true,
+			TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 2, NoteDisplay: settings.NoteDisplayHover,
 		})
 		app.WaitFor("text:a.txt", 2*time.Second)
 		app.WaitFor("text:b.txt", 2*time.Second)
@@ -70,7 +70,7 @@ func TestPanelRowDensityRefreshesWhileOpen(t *testing.T) {
 		updates: make(chan struct{}, 1),
 	}
 	history.panelOptions = presentation.HistoryPanelOptions{Display: presentation.PanelDisplay{
-		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true,
+		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayHover,
 	}}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
@@ -79,7 +79,7 @@ func TestPanelRowDensityRefreshesWhileOpen(t *testing.T) {
 
 	history.mu.Lock()
 	history.panelOptions = presentation.HistoryPanelOptions{Display: presentation.PanelDisplay{
-		TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, ShowOriginal: true,
+		TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, NoteDisplay: settings.NoteDisplayHover,
 	}}
 	history.mu.Unlock()
 	history.updates <- struct{}{}
@@ -93,12 +93,12 @@ func TestPanelRowDensityRefreshesWhileOpen(t *testing.T) {
 }
 
 func TestPanelRowNoteHoverRevealsOriginal(t *testing.T) {
-	noteLabel := i18n.T(i18n.NoteDetailPrefix) + "my note"
+	noteLabel := "my note"
 	history := &fakeHistory{items: []presentation.HistoryItem{{
 		ID: "one", Kind: "text", Title: "Headline\nPreview body", Note: "my note", CreatedAt: time.Now(),
 	}}}
 	app := startPanelWithDisplay(t, history, presentation.PanelDisplay{
-		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true,
+		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayHover,
 	})
 	app.WaitFor("text:"+noteLabel, 2*time.Second)
 	if app.Exists("text:Headline") || app.Exists("text:Preview body") {
@@ -117,22 +117,22 @@ func TestPanelRowNoteHoverRevealsOriginal(t *testing.T) {
 	}
 }
 
-func TestPanelRowNoteStaysWhenShowOriginalDisabled(t *testing.T) {
-	noteLabel := i18n.T(i18n.NoteDetailPrefix) + "my note"
+func TestPanelRowNoteOnlyStaysOnHover(t *testing.T) {
+	noteLabel := "my note"
 	history := &fakeHistory{items: []presentation.HistoryItem{{
 		ID: "one", Kind: "text", Title: "Original headline", Note: "my note", CreatedAt: time.Now(),
 	}}}
 	app := startPanelWithDisplay(t, history, presentation.PanelDisplay{
-		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: false,
+		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayOnly,
 	})
 	app.WaitFor("text:"+noteLabel, 2*time.Second)
 	app.Hover("text:" + noteLabel)
 	app.Settle()
 	if app.Exists("text:Original headline") {
-		t.Fatal("original content rendered while ShowOriginal is disabled")
+		t.Fatal("original content rendered in note-only mode")
 	}
 	if !app.Exists("text:" + noteLabel) {
-		t.Fatal("note disappeared while ShowOriginal is disabled")
+		t.Fatal("note disappeared in note-only mode")
 	}
 }
 
@@ -143,7 +143,7 @@ func TestPanelRowImageFitsDensityHeight(t *testing.T) {
 		ImageWidth: 1200, ImageHeight: 1200,
 	}}}
 	app := startPanelWithDisplay(t, history, presentation.PanelDisplay{
-		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true,
+		TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayHover,
 	})
 	image := app.WaitFor("id:history-row-image-pic", 2*time.Second)
 	if image.Frame.Size.Height > 64.5 || image.Frame.Size.Width > 64.5 {

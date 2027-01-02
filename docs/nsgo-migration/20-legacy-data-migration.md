@@ -35,7 +35,8 @@
 | --- | --- |
 | `capture.text/html/rtf/image/files` 布尔 | 2.0 固定采集全部类型，不再映射；曾关闭任一类型时记一条 warning |
 | `capture.maxTextMb` / `maxImageMb` | 同名映射；`0` 保持不限，超过 `1024` 夹到上限 |
-| `content.autoPaste`、`copyThenHideWindow`、`showOriginalPreview`、`autoFavorite`、`deleteConfirm`、`sort` | 同名语义映射；`deleteConfirm` 对应 2.0 `confirmDelete` |
+| `content.autoPaste`、`copyThenHideWindow`、`autoFavorite`、`deleteConfirm`、`sort` | 同名语义映射；`deleteConfirm` 对应 2.0 `confirmDelete` |
+| `content.showOriginalPreview` | 一次性转换为当前 `noteDisplay`：关闭为 `only`，开启或缺省为 `hover`；日常设置只维护三模式枚举，见 [31-note-content-display.md](./31-note-content-display.md) |
 | `content.copyPlain` | 2.0 已移除全局开关；启用时记一条 warning，改用「复制为纯文本」动作或来源应用规则 |
 | `sensitive.collectSecrets` / `redactSecrets` | `collectSecrets=false` → `skip`；`collectSecrets=true` 且 `redactSecrets=true` → `mask`；`collectSecrets=true` 且 `redactSecrets=false` → `show` |
 | `history.retention` / `maxCount` | 同名映射；`history.maxStorageMb` 为 2.0 新增，1.x 无对应字段，保持默认 `0`（不限） |

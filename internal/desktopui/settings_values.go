@@ -34,8 +34,10 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		v.ConfirmDelete = value == true
 	case "content.autoFavorite":
 		v.AutoFavorite = value == true
-	case "content.showOriginalPreview":
-		v.ShowOriginalPreview = value == true
+	case "content.noteDisplay":
+		if s, ok := value.(string); ok {
+			v.NoteDisplay = s
+		}
 	case "content.sort":
 		if s, ok := value.(string); ok {
 			v.Sort = s

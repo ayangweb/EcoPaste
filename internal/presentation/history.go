@@ -121,7 +121,7 @@ type PanelDisplay struct {
 	TextMaxLines   int
 	ImageMaxHeight int
 	FileMaxCount   int
-	ShowOriginal   bool
+	NoteDisplay    settings.NoteDisplay
 }
 
 // HistoryItem is one row the history list can show without knowing how

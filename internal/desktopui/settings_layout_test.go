@@ -31,7 +31,7 @@ func TestSettingsRowsAndButtonsOmitDecorativeIcons(t *testing.T) {
 		{"general", []i18n.Key{i18n.SettingsAutoStart, i18n.ShellShowTrayIcon}},
 		{"appearance", []i18n.Key{i18n.SettingsTheme, i18n.SettingsLanguage, i18n.SettingsDensityLevel, i18n.SettingsTimeFormat}},
 		{"clipboard", []i18n.Key{i18n.SettingsKeepAllFormats, i18n.SettingsMaxText, i18n.SettingsMaxImage, i18n.SettingsSort, i18n.SettingsRetention, i18n.SettingsMaxCount, i18n.SettingsMaxStorage}},
-		{"interaction", []i18n.Key{i18n.SettingsPosition, i18n.SettingsClearFilters, i18n.SettingsScrollTop, i18n.SettingsClickAction, i18n.SettingsMiddleClickAction, i18n.SettingsMiddleClickOpen, i18n.SettingsCopyThenHide, i18n.SettingsUpdateOnReuse, i18n.SettingsAutoFavorite, i18n.SettingsShowOriginal, i18n.SettingsCopySound, i18n.SettingsPasteSound}},
+		{"interaction", []i18n.Key{i18n.SettingsPosition, i18n.SettingsClearFilters, i18n.SettingsScrollTop, i18n.SettingsClickAction, i18n.SettingsMiddleClickAction, i18n.SettingsMiddleClickOpen, i18n.SettingsCopyThenHide, i18n.SettingsUpdateOnReuse, i18n.SettingsAutoFavorite, i18n.SettingsNoteDisplay, i18n.SettingsCopySound, i18n.SettingsPasteSound}},
 		{"shortcuts", []i18n.Key{i18n.SettingsOpenClipboard, i18n.SettingsOpenPreference, i18n.SettingsShortcutPaste, i18n.SettingsShortcutPreview, i18n.SettingsShortcutDelete}},
 		{"data", []i18n.Key{i18n.SettingsSecretHandling, i18n.SettingsDeleteConfirm, i18n.SettingsDataDir, i18n.SettingsExportBackup, i18n.SettingsImportBackup}},
 	}
@@ -113,7 +113,7 @@ func TestSettingsPagesFollowMacOSLayout(t *testing.T) {
 	for _, key := range []i18n.Key{
 		i18n.SettingsPosition, i18n.SettingsClearFilters, i18n.SettingsScrollTop,
 		i18n.SettingsClickAction, i18n.SettingsMiddleClickAction, i18n.SettingsMiddleClickOpen,
-		i18n.SettingsCopyThenHide, i18n.SettingsUpdateOnReuse, i18n.SettingsAutoFavorite, i18n.SettingsShowOriginal,
+		i18n.SettingsCopyThenHide, i18n.SettingsUpdateOnReuse, i18n.SettingsAutoFavorite, i18n.SettingsNoteDisplay,
 	} {
 		app.WaitFor("text:"+i18n.T(key)+" >> nth=0", 2*time.Second)
 	}

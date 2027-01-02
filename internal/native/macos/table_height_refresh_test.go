@@ -8,12 +8,13 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
 func TestHistoryRowReplacementRemeasuresNote(t *testing.T) {
 	longNote := strings.Repeat("long note 备注 😀 ", 100)
-	for _, showOriginal := range []bool{false, true} {
+	for _, mode := range []settings.NoteDisplay{settings.NoteDisplayHover, settings.NoteDisplayOnly} {
 		for _, test := range []struct {
 			name    string
 			before  string
@@ -25,14 +26,14 @@ func TestHistoryRowReplacementRemeasuresNote(t *testing.T) {
 			{"shorter list grows note", "short", longNote, true},
 			{"shorter list shrinks note", longNote, "short", true},
 		} {
-			t.Run(fmt.Sprintf("%s/original=%v", test.name, showOriginal), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%s/mode=%s", test.name, mode), func(t *testing.T) {
 				onMain(func() {
 					pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 					defer pool.Send(sel("drain"))
 					panel := NewPanel(nil).(*Panel)
 					defer panel.Close()
 					panel.cx = selectionTestEmitter(func(string, any) {})
-					display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 32, FileMaxCount: 3}
+					display := presentation.PanelDisplay{NoteDisplay: mode, TextMaxLines: 3, ImageMaxHeight: 32, FileMaxCount: 3}
 					panel.SetProp("display", display)
 					previous := []presentation.HistoryRow{{ID: "same", Kind: "text", Title: "headline", Note: test.before}}
 					if test.shorter {

@@ -30,7 +30,7 @@ func TestInteractionGroupsMouseActionsTogether(t *testing.T) {
 					i18n.SettingsWindowOpen, i18n.SettingsPosition, i18n.SettingsClearFilters, i18n.SettingsScrollTop,
 					i18n.SettingsMouseActions, i18n.SettingsClickAction, i18n.SettingsMiddleClickAction, i18n.SettingsMiddleClickOpen,
 					i18n.SettingsInteractionContent, i18n.SettingsCopyThenHide, i18n.SettingsUpdateOnReuse,
-					i18n.SettingsAutoFavorite, i18n.SettingsShowOriginal, i18n.SettingsSounds,
+					i18n.SettingsAutoFavorite, i18n.SettingsNoteDisplay, i18n.SettingsSounds,
 				} {
 					node := app.WaitFor(fmt.Sprintf("text:%q", i18n.T(key)), 2*time.Second)
 					y := absoluteOriginY(node)

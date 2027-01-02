@@ -5,6 +5,7 @@ package macos
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 // rowHeightKey captures every input to historyRowHeight that changes its
@@ -12,18 +13,19 @@ import (
 // keys let the panel reuse AppKit's text measurements instead of laying out
 // every visible row again on the main thread.
 type rowHeightKey struct {
-	width        float64
-	title        string
-	preview      string
-	note         string
-	imagePath    string
-	imageWidth   int
-	imageHeight  int
-	files        int
-	textLines    int
-	imageMax     int
-	showOriginal bool
-	language     i18n.Language
+	width       float64
+	kind        string
+	title       string
+	preview     string
+	note        string
+	imagePath   string
+	imageWidth  int
+	imageHeight int
+	files       int
+	textLines   int
+	imageMax    int
+	noteDisplay settings.NoteDisplay
+	language    i18n.Language
 }
 
 func historyRowHeightKey(row presentation.HistoryRow, display presentation.PanelDisplay, width float64) rowHeightKey {
@@ -32,18 +34,19 @@ func historyRowHeightKey(row presentation.HistoryRow, display presentation.Panel
 		files = maxRowFiles
 	}
 	return rowHeightKey{
-		width:        width,
-		title:        row.Title,
-		preview:      row.Preview,
-		note:         row.Note,
-		imagePath:    row.ImagePath,
-		imageWidth:   row.ImageWidth,
-		imageHeight:  row.ImageHeight,
-		files:        files,
-		textLines:    display.TextMaxLines,
-		imageMax:     display.ImageMaxHeight,
-		showOriginal: display.ShowOriginal,
-		language:     i18n.Current(),
+		width:       width,
+		kind:        row.Kind,
+		title:       row.Title,
+		preview:     row.Preview,
+		note:        row.Note,
+		imagePath:   row.ImagePath,
+		imageWidth:  row.ImageWidth,
+		imageHeight: row.ImageHeight,
+		files:       files,
+		textLines:   display.TextMaxLines,
+		imageMax:    display.ImageMaxHeight,
+		noteDisplay: display.NoteDisplay,
+		language:    i18n.Current(),
 	}
 }
 
@@ -62,7 +65,7 @@ func (p *Panel) measureRowHeights(rows []presentation.HistoryRow) []float64 {
 		if !ok {
 			measurement.height, measurement = historyRowMeasurement(row, p.display, width)
 		}
-		heights[index] = measurement.height
+		heights[index] = measurement.heightAt(p.rowRevealProgress(row.ID))
 		measurements[index] = measurement
 		cache[key] = measurement
 	}

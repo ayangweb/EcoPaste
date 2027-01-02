@@ -9,8 +9,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -25,7 +25,7 @@ func withHistorySelectionPanel(t *testing.T, run func(*Panel, *[]string)) {
 		defer pool.Send(sel("drain"))
 		panel := NewPanel(nil).(*Panel)
 		panel.pinned = true
-		panel.display.ShowOriginal = true
+		panel.display.NoteDisplay = settings.NoteDisplayHover
 		var selections []string
 		panel.cx = selectionTestEmitter(func(name string, data any) {
 			if name == "select" {
@@ -119,36 +119,42 @@ func TestHistorySelectionOnlyUpdatesChangedCells(t *testing.T) {
 }
 
 func TestHistoryRowRefillRefreshesUnchangedSelection(t *testing.T) {
-	withHistorySelectionPanel(t, func(panel *Panel, _ *[]string) {
-		panel.SetProp("query", "row")
-		cell := selectionTestCell(panel, 0)
-		if rowTextAttribute(cell, "NSBackgroundColor", 0) != 0 || rowTextAttribute(cell, "NSBackgroundColor", 6) == 0 {
-			t.Error("query reload did not replace the highlighted range")
-		}
-		panel.rows[0].Title = "replacement row"
-		panel.rows[0].Note = "row note"
-		panel.refreshHistoryRow(0)
-		assertTitle := func(want string) {
+	withNoticeMotionPreference(t, true, func() {
+		withHistorySelectionPanel(t, func(panel *Panel, _ *[]string) {
+			panel.SetProp("query", "row")
 			cell := selectionTestCell(panel, 0)
-			if got := goString(viewWithTag(cell, rowTitleTag).Send(sel("stringValue"))); got != want {
-				t.Errorf("refilled title = %q, want %q", got, want)
+			if rowTextAttribute(cell, "NSBackgroundColor", 0) != 0 || rowTextAttribute(cell, "NSBackgroundColor", 6) == 0 {
+				t.Error("query reload did not replace the highlighted range")
 			}
-			if !historyRowSelected(cell) {
-				t.Error("refilling the cell cleared its selection")
+			panel.rows[0].Title = "replacement row"
+			panel.rows[0].Note = "row note"
+			panel.refreshHistoryRow(0)
+			assertTitle := func(want string) {
+				cell := selectionTestCell(panel, 0)
+				tag := rowTitleTag
+				if layout := rowLayoutFor(cell); layout.hoverNote != "" && layout.reveal == 0 {
+					tag = rowHoverNoteTag
+				}
+				if got := goString(viewWithTag(cell, int64(tag)).Send(sel("stringValue"))); got != want {
+					t.Errorf("refilled title = %q, want %q", got, want)
+				}
+				if !historyRowSelected(cell) {
+					t.Error("refilling the cell cleared its selection")
+				}
 			}
-		}
-		assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
-		panel.setOriginalRow(0)
-		assertTitle("replacement row")
-		panel.setOriginalRow(-1)
-		assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
+			assertTitle("row note")
+			panel.setOriginalRow(0)
+			assertTitle("replacement row")
+			panel.setOriginalRow(-1)
+			assertTitle("row note")
 
-		cell = selectionTestCell(panel, 0)
-		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused")
-		if got := goString(viewWithTag(cell, rowTitleTag).Send(sel("stringValue"))); got != "reused row" ||
-			rowTextAttribute(cell, "NSBackgroundColor", 0) == 0 || !historyRowSelected(cell) {
-			t.Errorf("reused selected cell did not refresh its content and highlight: %q", got)
-		}
+			cell = selectionTestCell(panel, 0)
+			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused")
+			if got := goString(viewWithTag(cell, rowTitleTag).Send(sel("stringValue"))); got != "reused row" ||
+				rowTextAttribute(cell, "NSBackgroundColor", 0) == 0 || !historyRowSelected(cell) {
+				t.Errorf("reused selected cell did not refresh its content and highlight: %q", got)
+			}
+		})
 	})
 }
 
@@ -320,7 +326,7 @@ func TestHistoryRowAppearanceRefreshesHighlight(t *testing.T) {
 		for _, selected := range []bool{false, true} {
 			cell := newHistoryRow()
 			cell.Send(sel("setAppearance:"), namedAppearance("NSAppearanceNameAqua"))
-			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "match row"}, presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 1},
+			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "match row"}, presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 1},
 				false, selected, "match")
 			for _, appearance := range []string{"NSAppearanceNameDarkAqua", "NSAppearanceNameAqua"} {
 				cell.Send(sel("setAppearance:"), namedAppearance(appearance))

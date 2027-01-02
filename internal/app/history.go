@@ -142,7 +142,7 @@ func displayOf(cfg settings.Clipboard) presentation.PanelDisplay {
 		TextMaxLines:   int(textLines),
 		ImageMaxHeight: int(imageHeight),
 		FileMaxCount:   int(fileCount),
-		ShowOriginal:   cfg.Content.ShowOriginalPreview,
+		NoteDisplay:    cfg.Content.NoteDisplay,
 	}
 }
 

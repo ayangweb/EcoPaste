@@ -5,6 +5,7 @@ package macos
 import (
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func (v *SettingsView) buildInteractionPage() {
@@ -63,8 +64,15 @@ func (v *SettingsView) buildInteractionPage() {
 		systemFont(13), i18n.SettingsUpdateOnReuseHint)
 	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsAutoFavorite, "content.autoFavorite",
 		func(s presentation.SettingsValues) bool { return s.AutoFavorite })
-	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsShowOriginal, "content.showOriginalPreview",
-		func(s presentation.SettingsValues) bool { return s.ShowOriginalPreview })
+	v.addPopup(document, settingsRowTop(cardTop, 3), i18n.SettingsNoteDisplay, "content.noteDisplay",
+		[]settingsOption{
+			{Key: i18n.SettingsNoteDisplayBoth, Value: string(settings.NoteDisplayBoth)},
+			{Key: i18n.SettingsNoteDisplayHover, Value: string(settings.NoteDisplayHover)},
+			{Key: i18n.SettingsNoteDisplayOnly, Value: string(settings.NoteDisplayOnly)},
+		}, func(s presentation.SettingsValues) string { return s.NoteDisplay })
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 3)+settingsRowHeight/2, i18n.SettingsNoteDisplay,
+		systemFont(13), i18n.SettingsNoteDisplayHint)
 	top = cardTop + 4*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCardInfo(document, top, i18n.SettingsSounds, i18n.SettingsSoundsHint, 2)

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -49,7 +50,7 @@ func TestHistoryRowUsesKubaiSourceIconFallback(t *testing.T) {
 			{"files", "files", "folder"},
 		} {
 			fillHistoryRow(cell, presentation.HistoryRow{Kind: test.kind, Title: "content"},
-				presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
+				presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover}, false, false, "")
 			fallback, ok := rowKindIcons[icon]
 			if !ok || fallback.symbol.Name() != test.symbol {
 				t.Errorf("%s: fallback = %+v, want Kubai %s", test.name, fallback, test.symbol)
@@ -85,7 +86,7 @@ func TestHistoryRowReusesAndReleasesKubaiSourceIcons(t *testing.T) {
 		setFrame(cell, 0, 0, 420, 100)
 		icon := viewWithTag(cell, rowIconTag)
 		fill := func(row presentation.HistoryRow) {
-			fillHistoryRow(cell, row, presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
+			fillHistoryRow(cell, row, presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover}, false, false, "")
 		}
 		fill(presentation.HistoryRow{Kind: "text", Title: "content"})
 		first, ok := rowKindIcons[icon]
@@ -138,7 +139,7 @@ func TestHistoryRowClosesKubaiSourceIconWhenCellDeallocates(t *testing.T) {
 		setFrame(cell, 0, 0, 420, 100)
 		icon := viewWithTag(cell, rowIconTag)
 		fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "content"},
-			presentation.PanelDisplay{ShowOriginal: true}, false, false, "")
+			presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover}, false, false, "")
 		fallback, ok := rowKindIcons[icon]
 		pool.Send(sel("drain"))
 		if !ok {

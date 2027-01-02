@@ -324,8 +324,8 @@ func (old legacySettings) toSettings() (Settings, []string) {
 	if old.Clipboard.Content.UpdateOnReuse != nil {
 		next.Clipboard.Content.UpdateOnReuse = *old.Clipboard.Content.UpdateOnReuse
 	}
-	if old.Clipboard.Content.ShowOriginalPreview != nil {
-		next.Clipboard.Content.ShowOriginalPreview = *old.Clipboard.Content.ShowOriginalPreview
+	if old.Clipboard.Content.ShowOriginalPreview != nil && !*old.Clipboard.Content.ShowOriginalPreview {
+		next.Clipboard.Content.NoteDisplay = NoteDisplayOnly
 	}
 	if old.Clipboard.Content.AutoFavorite != nil {
 		next.Clipboard.Content.AutoFavorite = *old.Clipboard.Content.AutoFavorite

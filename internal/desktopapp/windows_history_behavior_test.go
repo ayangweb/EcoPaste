@@ -48,9 +48,9 @@ func TestWindowsPanelOptionsFollowDisplayDensity(t *testing.T) {
 		density settings.Density
 		display presentation.PanelDisplay
 	}{
-		{settings.DensityCompact, presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, ShowOriginal: true}},
-		{settings.DensityStandard, presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, ShowOriginal: true}},
-		{settings.DensityComfortable, presentation.PanelDisplay{TextMaxLines: 5, ImageMaxHeight: 100, FileMaxCount: 4, ShowOriginal: true}},
+		{settings.DensityCompact, presentation.PanelDisplay{TextMaxLines: 1, ImageMaxHeight: 40, FileMaxCount: 2, NoteDisplay: settings.NoteDisplayHover}},
+		{settings.DensityStandard, presentation.PanelDisplay{TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3, NoteDisplay: settings.NoteDisplayHover}},
+		{settings.DensityComfortable, presentation.PanelDisplay{TextMaxLines: 5, ImageMaxHeight: 100, FileMaxCount: 4, NoteDisplay: settings.NoteDisplayHover}},
 	}
 	for _, tc := range cases {
 		history := newBehaviorHistory(t)

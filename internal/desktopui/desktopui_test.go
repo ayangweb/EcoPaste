@@ -368,6 +368,9 @@ func (f *fakeHistory) PanelOptions() presentation.HistoryPanelOptions {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	options := f.panelOptions
+	if options.Display.NoteDisplay == "" {
+		options.Display.NoteDisplay = settings.NoteDisplayHover
+	}
 	if options.Shortcuts.IsZero() {
 		options.Shortcuts = panelTestShortcuts()
 	}
@@ -434,6 +437,9 @@ type backupImportCall struct {
 func (f *fakeSettings) Load() presentation.SettingsValues {
 	f.loadCalls.Add(1)
 	values := f.values
+	if values.NoteDisplay == "" {
+		values.NoteDisplay = string(settings.NoteDisplayHover)
+	}
 	values.Apps = append([]presentation.SettingsApp(nil), f.values.Apps...)
 	values.Shortcuts = append([]presentation.SettingsShortcut(nil), f.values.Shortcuts...)
 	return values
@@ -881,6 +887,7 @@ func TestSettingsSelectsRenderStoredValues(t *testing.T) {
 		WindowPosition: string(defaults.Clipboard.Window.Position),
 		Sort:           string(defaults.Clipboard.Content.Sort),
 		AutoPaste:      string(defaults.Clipboard.Content.AutoPaste),
+		NoteDisplay:    string(defaults.Clipboard.Content.NoteDisplay),
 		SecretHandling: string(defaults.Clipboard.Sensitive.Handling),
 	}}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
@@ -895,7 +902,7 @@ func TestSettingsSelectsRenderStoredValues(t *testing.T) {
 		}
 	}
 	app.Press("id:settings-tab-interaction")
-	for _, key := range []i18n.Key{i18n.SettingsPositionFollow, i18n.SettingsDoubleClickPaste} {
+	for _, key := range []i18n.Key{i18n.SettingsPositionFollow, i18n.SettingsDoubleClickPaste, i18n.SettingsNoteDisplayHover} {
 		label := i18n.T(key)
 		app.WaitFor("text:"+label+" >> nth=0", 2*time.Second)
 		if !app.Exists("text:" + label) {

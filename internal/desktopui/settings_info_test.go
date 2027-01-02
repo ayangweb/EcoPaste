@@ -97,6 +97,7 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			{"settings-info-middle-click-open", i18n.SettingsMiddleClickOpenHint, ""},
 			{"settings-info-middle-click-action", i18n.SettingsMiddleClickActionHint, ""},
 			{"settings-info-update-on-reuse", i18n.SettingsUpdateOnReuseHint, ""},
+			{"settings-info-note-display", i18n.SettingsNoteDisplayHint, ""},
 			{"settings-info-sounds", i18n.SettingsSoundsHint, ""},
 		}},
 		{"data", []struct {
@@ -148,6 +149,7 @@ func TestSettingsInfoButtonFocusEscapeAndAccessibility(t *testing.T) {
 		{"interaction", "settings-info-left-click", i18n.SettingsInteractionIntro},
 		{"interaction", "settings-info-middle-click-open", i18n.SettingsMiddleClickOpenHint},
 		{"interaction", "settings-info-middle-click-action", i18n.SettingsMiddleClickActionHint},
+		{"interaction", "settings-info-note-display", i18n.SettingsNoteDisplayHint},
 	} {
 		app.Press("id:settings-tab-" + item.tab)
 		button := app.WaitFor("id:"+item.id, 2*time.Second)

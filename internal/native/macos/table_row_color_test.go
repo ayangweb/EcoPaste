@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -240,7 +241,7 @@ func TestHistoryRowColorSwatchFollowsNoteReveal(t *testing.T) {
 		cell := newHistoryRow()
 		setFrame(cell, 0, 0, 420, 100)
 		row := presentation.HistoryRow{Kind: "text", SubKind: "color", Title: "#f7788f", Note: "a note"}
-		display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 1}
+		display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 1}
 		swatch := rowColorSwatchView(cell)
 
 		fillHistoryRow(cell, row, display, false, false, "")
@@ -253,7 +254,7 @@ func TestHistoryRowColorSwatchFollowsNoteReveal(t *testing.T) {
 			t.Error("swatch stays hidden while hovering reveals the color")
 		}
 
-		display.ShowOriginal = false
+		display.NoteDisplay = settings.NoteDisplayOnly
 		fillHistoryRow(cell, row, display, false, false, "")
 		if hidden := send[bool](swatch, sel("isHidden")); !hidden {
 			t.Error("swatch shows beside a note when original reveal is disabled")

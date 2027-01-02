@@ -22,7 +22,7 @@ type SettingsValues struct {
 	UpdateOnReuse        bool
 	CopySound            SoundSettings
 	PasteSound           SoundSettings
-	ShowOriginalPreview  bool
+	NoteDisplay          string
 	AutoFavorite         bool
 	AutoPaste            string
 	ConfirmDelete        bool
