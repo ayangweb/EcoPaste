@@ -1,7 +1,7 @@
 name: EcoPaste
 id: com.ayangweb.eco-paste
-version: 2.4.2
-build_number: 20402
+version: 2.5.0
+build_number: 20500
 
 dev:
   target: native

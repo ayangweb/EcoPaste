@@ -1,5 +1,41 @@
 # 更新日志
 
+## [2.5.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.5.0) (2027-01-02)
+
+### ✨ 新功能
+
+* 新增剪贴板历史多选模式，支持从搜索框旁开启多选，通过右键菜单批量复制与粘贴（含反序复制、反序粘贴）、收藏、置顶、移动分组和删除，工具栏删除按钮同样只删除选中记录（未选择时禁用），并提供按点击顺序编号、键盘操作、跨页全选、收藏和置顶记录保护，以及多选入口的用途提示。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1592 ([1dcae88](https://github.com/ayangweb/EcoPaste/commit/1dcae887a1af218d1eec836f2a16bf28fa8434f3))
+
+* 新增剪贴板历史文本编辑功能，可通过右键菜单或可自定义快捷键（⌘E / Ctrl+E）打开编辑框，支持显式保存与取消、防止误丢未保存内容，修改后搜索、预览与粘贴同步使用新文本，富文本条目保存时提示仅保留纯文本。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1603 ([54b91a8](https://github.com/ayangweb/EcoPaste/commit/54b91a831b555620857d6bffe38534c2405c4879))
+
+* 支持将中键点击条目设为复制、粘贴或纯文本粘贴，并可独立开启中键打开剪贴板窗口。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1606 ([7114db2](https://github.com/ayangweb/EcoPaste/commit/7114db2e4efbc2acfdec8223eac5fd1a332995f3))
+
+* 在“列表显示”中新增“时间显示”选项，可将剪贴板历史的时间在相对时间与完整日期时间（`YYYY-MM-DD HH:mm:ss`）之间切换。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1605 ([1edef22](https://github.com/ayangweb/EcoPaste/commit/1edef22cc7863ba80a0fda49e68bdecaed0e40c9))
+
+* 为剪贴板分组按创建顺序分配不同的标识点颜色，方便区分相邻分组。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1619 ([cb32898](https://github.com/ayangweb/EcoPaste/commit/cb328980656b9752a5f020bf05cc294258f81e8d))
+
+* 新增三种备注显示模式，以独立备注区、多行摘要和全文提示清晰展示备注；可同时显示原内容与备注、悬停显示原内容或仅显示备注，悬停切换时保持条目宽度并平滑过渡。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1610 ([23ce617](https://github.com/ayangweb/EcoPaste/commit/23ce61790a97f5dfd74eaf360034d70d9d83db2f))
+
+* 支持通过自定义快捷键将选中的剪贴板记录移动到分组。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1608 ([8180ac4](https://github.com/ayangweb/EcoPaste/commit/8180ac4c21b4c6546bccea833c5e0d6bbda10b9a))
+
+* 分组标签栏支持横向滚动，切换时保留相邻分组的可见空间，并可在历史列表或空搜索框中使用左右方向键切换集合。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1622 ([f58c052](https://github.com/ayangweb/EcoPaste/commit/f58c0528b00281a2ca590569d743af3048769a85))
+
+* 支持默认固定剪贴板窗口，切换应用时仍置顶并保持显示。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1627 ([7456725](https://github.com/ayangweb/EcoPaste/commit/7456725a3d410a9f333041b60121f23cd9f89660))
+
+* 全局与窗口快捷键支持仅搭配 Shift，面板内仍优先保留文本输入与范围多选。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1628 ([0a22a4c](https://github.com/ayangweb/EcoPaste/commit/0a22a4c1101232e4208c0f06ff8bb088481f95c4))
+
+* 支持分别自定义选择上一项、下一项以及上一个、下一个集合的快捷键，可使用 WASD、J/K 等单字母窗口快捷键，并提供冲突校验、同步更新的快捷键设置与面板快捷键帮助，搜索框聚焦时字母键仍优先用于输入。 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1629 ([975ef5a](https://github.com/ayangweb/EcoPaste/commit/975ef5a8ab1d6fff232235a95fb70aa95fc3c0fe))
+
+### 🐛 问题修复
+
+* 修复 macOS 上部分应用复制链接时仅写入 URL 剪贴板表示、未附带纯文本导致无法记录的问题 - by @dyyxs-2007 in https://github.com/ayangweb/EcoPaste/pull/1594 ([76a25e6](https://github.com/ayangweb/EcoPaste/commit/76a25e6672cb5e481c58734314eb3758f9476cf0))
+
+* 修复未固定的 macOS 剪贴板面板在点击或右键其他应用时不会自动隐藏的问题 - by @dyyxs-2007 in https://github.com/ayangweb/EcoPaste/pull/1593 ([faab9ec](https://github.com/ayangweb/EcoPaste/commit/faab9ec7b8e4d5361aec13aaaa5aaf458665bc36))
+
+* 修复将回车键绑定为窗口快捷键后，剪贴板搜索框聚焦时快捷键不生效的问题 - by @jay23606 in https://github.com/ayangweb/EcoPaste/pull/1602 ([ebcc2f0](https://github.com/ayangweb/EcoPaste/commit/ebcc2f03530c9a0ad9cb5c1aed73834e5773f5b9))
+
+* 移除 macOS 输入框的系统蓝色焦点边框，统一使用应用内焦点样式 - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1611 ([d057f81](https://github.com/ayangweb/EcoPaste/commit/d057f81f0d9f2f73847b618b81b57ff859815671))
+
 ## [2.4.2](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.2) (2026-12-31)
 
 ### ✨ 新功能

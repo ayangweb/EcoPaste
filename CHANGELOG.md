@@ -1,5 +1,41 @@
 # Changelog
 
+## [2.5.0](https://github.com/ayangweb/EcoPaste/releases/tag/v2.5.0) (2027-01-02)
+
+### ✨ Features
+
+* Add a multi-select mode to clipboard history with a header toggle beside the search field, batch copy and paste (including reverse-order copy and paste), favorite, pin, move to a group, and delete from the right-click menu, with the toolbar trash button also deleting only the selected items (disabled when nothing is selected), plus click-order numbering, keyboard navigation, cross-page selection, protection for favorites and pinned items, and a descriptive tooltip for the multi-select toggle. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1592 ([1dcae88](https://github.com/ayangweb/EcoPaste/commit/1dcae887a1af218d1eec836f2a16bf28fa8434f3))
+
+* Add text editing for clipboard history entries from the right-click menu or a customizable shortcut (⌘E / Ctrl+E), with a dedicated editor that saves or cancels explicitly, warns before discarding unsaved edits, keeps search, preview and paste in sync with the edited text, and tells rich-text entries that saving keeps plain text only. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1603 ([54b91a8](https://github.com/ayangweb/EcoPaste/commit/54b91a831b555620857d6bffe38534c2405c4879))
+
+* Configure middle-clicking to copy, paste, or paste an item as plain text, independently of opening the clipboard window with the middle mouse button. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1606 ([7114db2](https://github.com/ayangweb/EcoPaste/commit/7114db2e4efbc2acfdec8223eac5fd1a332995f3))
+
+* Add a Time Display option under List Layout to switch clipboard history timestamps between relative time and the full date and time (`YYYY-MM-DD HH:mm:ss`). - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1605 ([1edef22](https://github.com/ayangweb/EcoPaste/commit/1edef22cc7863ba80a0fda49e68bdecaed0e40c9))
+
+* Give clipboard groups distinct indicator colors in creation order so neighboring groups are easier to tell apart. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1619 ([cb32898](https://github.com/ayangweb/EcoPaste/commit/cb328980656b9752a5f020bf05cc294258f81e8d))
+
+* Add three note display modes with distinct note areas, readable multiline previews and full-note tooltips; show content and notes together, reveal original content on hover, or display notes alone, with stable widths and smooth hover transitions. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1610 ([23ce617](https://github.com/ayangweb/EcoPaste/commit/23ce61790a97f5dfd74eaf360034d70d9d83db2f))
+
+* Move selected clipboard items to a group with a customizable keyboard shortcut. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1608 ([8180ac4](https://github.com/ayangweb/EcoPaste/commit/8180ac4c21b4c6546bccea833c5e0d6bbda10b9a))
+
+* Browse every collection in a horizontally scrolling tab bar that keeps neighboring collections in view, and switch collections with the Left and Right arrow keys from the history list or an empty search field. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1622 ([f58c052](https://github.com/ayangweb/EcoPaste/commit/f58c0528b00281a2ca590569d743af3048769a85))
+
+* Choose to pin the clipboard window by default so it stays on top and remains visible when switching apps. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1627 ([7456725](https://github.com/ayangweb/EcoPaste/commit/7456725a3d410a9f333041b60121f23cd9f89660))
+
+* Use Shift as the only modifier for global and window shortcuts, with text input and range selection retaining priority inside the panel. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1628 ([0a22a4c](https://github.com/ayangweb/EcoPaste/commit/0a22a4c1101232e4208c0f06ff8bb088481f95c4))
+
+* Allow customizing the shortcuts for selecting the previous or next item and the previous or next collection independently, including single-letter window keys such as WASD or J/K, with conflict checks, updated shortcut settings and in-panel shortcut help, and continued text input priority while the search field is focused. - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1629 ([975ef5a](https://github.com/ayangweb/EcoPaste/commit/975ef5a8ab1d6fff232235a95fb70aa95fc3c0fe))
+
+### 🐛 Bug Fixes
+
+* Capture copied links on macOS when the source app writes only URL pasteboard representations without plain text - by @dyyxs-2007 in https://github.com/ayangweb/EcoPaste/pull/1594 ([76a25e6](https://github.com/ayangweb/EcoPaste/commit/76a25e6672cb5e481c58734314eb3758f9476cf0))
+
+* Fix the unpinned macOS clipboard panel not hiding when clicking or right-clicking other apps - by @dyyxs-2007 in https://github.com/ayangweb/EcoPaste/pull/1593 ([faab9ec](https://github.com/ayangweb/EcoPaste/commit/faab9ec7b8e4d5361aec13aaaa5aaf458665bc36))
+
+* Fix window shortcuts bound to Enter not running while the clipboard search field has focus - by @jay23606 in https://github.com/ayangweb/EcoPaste/pull/1602 ([ebcc2f0](https://github.com/ayangweb/EcoPaste/commit/ebcc2f03530c9a0ad9cb5c1aed73834e5773f5b9))
+
+* Remove the system blue focus border from macOS input fields so every input uses the unified focus style - by @ayangweb in https://github.com/ayangweb/EcoPaste/pull/1611 ([d057f81](https://github.com/ayangweb/EcoPaste/commit/d057f81f0d9f2f73847b618b81b57ff859815671))
+
 ## [2.4.2](https://github.com/ayangweb/EcoPaste/releases/tag/v2.4.2) (2026-12-31)
 
 ### ✨ Features
