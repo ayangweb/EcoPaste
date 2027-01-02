@@ -4,7 +4,10 @@ package windows
 
 import "unsafe"
 
-const wmMouseWheel = 0x020A
+const (
+	wmMouseWheel  = 0x020A
+	wmMouseHWheel = 0x020E
+)
 
 // Win32 virtual-key codes mapped to WM_MOUSEWHEEL MK_* modifier flags.
 var wheelKeyStates = [...]struct {
@@ -21,14 +24,11 @@ var wheelKeyStates = [...]struct {
 }
 
 // routeInactiveWheel forwards mouse wheel input when the cursor is directly
-// over the non-activating clipboard panel, so scrolling works even when
+// over either non-activating clipboard surface, so scrolling works even when
 // Windows' inactive-window scrolling setting is disabled.
-func (p *PanelFocus) routeInactiveWheel(mouse *mouseLLHookStruct) bool {
-	if p.realActive.Load() {
-		return false
-	}
-	hit := windowAtPoint(mouse.pt.x, mouse.pt.y)
-	if hit == 0 || hit != p.hwnd {
+func (p *PanelFocus) routeInactiveWheel(mouse *mouseLLHookStruct, message uintptr) bool {
+	target := p.wheelTarget(windowAtPoint(mouse.pt.x, mouse.pt.y))
+	if target == 0 {
 		return false
 	}
 	var keys uintptr
@@ -38,8 +38,18 @@ func (p *PanelFocus) routeInactiveWheel(mouse *mouseLLHookStruct) bool {
 		}
 	}
 	wp, lp := panelWheelParams(mouse.pt.x, mouse.pt.y, mouse.mouseData, keys)
-	sent, _, _ := postMessagePanel.Call(hit, wmMouseWheel, wp, lp)
+	sent, _, _ := postMessagePanel.Call(target, message, wp, lp)
 	return sent != 0
+}
+
+func (p *PanelFocus) wheelTarget(hit uintptr) uintptr {
+	var capsule uintptr
+	panelSubclassesMu.RLock()
+	if sub := panelSubclasses[p.hwnd]; sub != nil && sub.binding != nil && sub.binding.owner == p.hwnd {
+		capsule = sub.binding.capsule
+	}
+	panelSubclassesMu.RUnlock()
+	return panelWheelTarget(p.hwnd, capsule, hit, p.realActive.Load())
 }
 
 func windowAtPoint(x, y int32) uintptr {

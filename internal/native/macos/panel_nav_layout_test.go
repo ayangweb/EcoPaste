@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -31,10 +32,15 @@ func newPanelNavFixture(groups []presentation.GroupOption) (*panelNav, func()) {
 		plus:    objc.ID(class("NSButton")).Send(sel("new")),
 		width:   420,
 	}
+	nav.buildScrollView()
+	nav.surface.Send(sel("addSubview:"), nav.plus)
+	nav.panel.nav = nav
 	nav.syncItems()
 	nav.applySelection("", false)
 	return nav, func() {
 		nav.releaseCapsules()
+		delete(navsByScroll, nav.scroll)
+		delete(navsByBackground, nav.document)
 		nav.plus.Send(sel("release"))
 		nav.tint.Send(sel("release"))
 		nav.effect.Send(sel("release"))
@@ -56,21 +62,6 @@ func referencePanelNavLabels() []string {
 		labels = append(labels, group.Name)
 	}
 	return labels
-}
-
-// hiddenCapsules splits the capsules into the ones the bar shows and the ones
-// it drops past its width.
-func hiddenCapsules(nav *panelNav, pad, gap float64) int {
-	limit := nav.width - panelNavPaddingEnd - panelNavActionSize
-	x := panelNavPadding
-	for index := range nav.capsules {
-		width := capsuleWidth(nav.items[index].label, pad)
-		if index >= panelNavFixedCapsules && x+width > limit {
-			return index
-		}
-		x += width + gap
-	}
-	return len(nav.capsules)
 }
 
 func TestPanelNavGroupDotsUseDistinctPaletteColors(t *testing.T) {
@@ -111,20 +102,19 @@ func TestPanelNavLayoutMatchesReference(t *testing.T) {
 			if want := referencePanelNavLabels(); !slices.Equal(labels, want) {
 				t.Errorf("%s: labels = %v, want %v", language, labels, want)
 			}
-			threshold := nav.usedWidth(panelNavCapsulePad, panelNavCapsuleGap)
+			threshold := panelNavPadding + panelNavPaddingEnd + panelNavActionSize
+			for _, label := range labels {
+				threshold += capsuleWidth(label, panelNavCapsulePad) + panelNavCapsuleGap
+			}
 			for _, width := range []float64{200, 320, 420, 600, threshold - 0.01, threshold, threshold + 0.01} {
 				nav.width = width
 				nav.layout()
 				pad, gap := panelNavCapsulePad, panelNavCapsuleGap
-				if threshold > width {
-					pad, gap = panelNavCompactPad, panelNavCompactGap
-				}
 				if nav.pad != pad {
 					t.Errorf("%s width %.2f: pad = %.2f, want %.2f", language, width, nav.pad, pad)
 				}
-				visible := hiddenCapsules(nav, pad, gap)
-				x := panelNavPadding
-				for index, capsule := range nav.capsules[:visible] {
+				x := 0.0
+				for index, capsule := range nav.capsules {
 					want := CGRect{
 						Origin: CGPoint{X: x, Y: (panelNavHeight - panelNavCapsuleH) / 2},
 						Size:   CGSize{Width: capsuleWidth(labels[index], pad), Height: panelNavCapsuleH},
@@ -137,10 +127,9 @@ func TestPanelNavLayoutMatchesReference(t *testing.T) {
 					}
 					x += want.Size.Width + gap
 				}
-				for _, capsule := range nav.capsules[visible:] {
-					if hidden := objc.Send[bool](capsule, sel("isHidden")); !hidden {
-						t.Errorf("%s width %.2f: overflowing capsule stays visible", language, width)
-					}
+				clipWidth := bounds(nav.scroll.Send(sel("contentView"))).Size.Width
+				if got, want := bounds(nav.document).Size.Width, max(clipWidth, x-gap); math.Abs(got-want) > 0.02 {
+					t.Errorf("%s width %.2f: document width = %.2f, want %.2f", language, width, got, want)
 				}
 				want := CGRect{
 					Origin: CGPoint{X: width - panelNavPaddingEnd - panelNavActionSize, Y: (panelNavHeight - panelNavActionSize) / 2},

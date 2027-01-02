@@ -110,6 +110,9 @@ func panelKeyOptions(key string) core.KeyOptions {
 }
 
 func (s *panelState) bindPanelKey(action shortcut.Action, key string, repeat bool, run func()) {
+	if s.previewOpen.Get() && (action == shortcut.PreviousCollection || action == shortcut.NextCollection) {
+		return
+	}
 	target := shortcut.TargetList
 	if s.previewOpen.Get() && s.previewRef.HoldsFocus() {
 		target = shortcut.TargetPreview

@@ -69,6 +69,8 @@ func shortcutHelpItems(cx *core.Scope, shortcuts presentation.PanelShortcuts) []
 	add(shortcuts.DeleteEnabled, i18n.T(i18n.CommonDelete), shortcut.Delete, shortcuts.Delete)
 	addFixed(shortcuts.MoveUpEnabled, i18n.SettingsShortcutMoveUp, shortcut.MoveUp)
 	addFixed(shortcuts.MoveDownEnabled, i18n.SettingsShortcutMoveDown, shortcut.MoveDown)
+	addFixed(shortcuts.PreviousCollectionEnabled, i18n.SettingsShortcutPreviousCollection, shortcut.PreviousCollection)
+	addFixed(shortcuts.NextCollectionEnabled, i18n.SettingsShortcutNextCollection, shortcut.NextCollection)
 	addFixed(shortcuts.JumpFirstEnabled, i18n.SettingsShortcutJumpFirst, shortcut.JumpFirst)
 	addFixed(shortcuts.JumpLastEnabled, i18n.SettingsShortcutJumpLast, shortcut.JumpLast)
 	addFixed(shortcuts.PageUpEnabled, i18n.SettingsShortcutPageUp, shortcut.PageUp)

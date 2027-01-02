@@ -40,51 +40,6 @@ func panelLightGlassSurface(p ui.Palette, lift float32) core.Color {
 	return ui.Mix(p.Surface, core.RGB(panelLightGlassTintHex), lift)
 }
 
-func panelCapsules(cx *core.Scope, state *panelState) core.Node {
-	colors := ui.ColorsOf(cx)
-	allLabel := func() string { return i18n.T(i18n.PanelAll) }
-	favLabel := func() string { return i18n.T(i18n.PanelFavorites) }
-	groupAvailable := float64(panelCardWidth-panelCapsuleRailPaddingLeft-panelCapsuleRailPaddingRight) -
-		float64(panelCapsuleRailChildren*panelCapsuleGap) -
-		segmentCapsuleWidth(cx, allLabel(), panelCapsuleLeadingDot) -
-		segmentCapsuleWidth(cx, favLabel(), panelCapsuleLeadingDot) -
-		panelCapsuleActionSize
-	return core.View{
-		Style: core.Style{
-			Direction:  core.Row,
-			AlignItems: core.AlignCenter,
-			Height:     core.Pct(100),
-			Padding:    core.Edges{Left: panelCapsuleRailPaddingLeft, Right: panelCapsuleRailPaddingRight, Top: 4, Bottom: 4},
-			Gap:        panelCapsuleGap,
-			FlexShrink: core.NoShrink,
-		},
-		Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn},
-		Children: []core.Node{
-			segmentedButton(cx, segmentButtonSpec{
-				dot:      func() core.Color { return panelTertiaryInk(colors.Now(), cx.Dark()) },
-				text:     allLabel,
-				testID:   "capsule-all",
-				selected: func() bool { return !state.favoriteOnly.Get() && state.groupID.Get() == "" },
-				onPress:  func() { state.setCollection("", false) },
-			}),
-			segmentedButton(cx, segmentButtonSpec{
-				dot:      func() core.Color { return capsuleFavoriteDotColor(cx.Dark()) },
-				text:     favLabel,
-				testID:   "capsule-favorite",
-				selected: func() bool { return state.favoriteOnly.Get() },
-				onPress:  func() { state.setCollection("", true) },
-			}),
-			panelGroupCapsules(cx, state, groupAvailable),
-			core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}},
-			core.View{
-				TestID:   "panel-new-group-slot",
-				Style:    core.Style{FlexShrink: core.NoShrink},
-				Children: []core.Node{panelGroupAddButton(cx, state)},
-			},
-		},
-	}
-}
-
 // panelHeaderIconSize matches the macOS panel toolbar's 26pt icon frames.
 const panelHeaderIconSize = 26
 

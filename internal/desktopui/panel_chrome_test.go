@@ -213,22 +213,22 @@ func TestPanelCapsuleRailMatchesMacOSGeometry(t *testing.T) {
 			t.Fatalf("%s height = %v, want 30", capsule.id, capsule.frame.Size.Height)
 		}
 	}
-	if gap := float64(favorite.Frame.Origin.X) - float64(all.Frame.Origin.X+all.Frame.Size.Width); math.Abs(gap-panelCapsuleGap) > 0.5 {
+	if gap := float64(favorite.Bounds().Origin.X) - float64(all.Bounds().Origin.X+all.Frame.Size.Width); math.Abs(gap-panelCapsuleGap) > 0.5 {
 		t.Fatalf("capsule gap after all = %v, want %d", gap, panelCapsuleGap)
 	}
-	if gap := float64(rail.Frame.Origin.X) - float64(favorite.Frame.Origin.X+favorite.Frame.Size.Width); math.Abs(gap-panelCapsuleGap) > 0.5 {
+	if gap := float64(rail.Bounds().Origin.X) - float64(favorite.Bounds().Origin.X+favorite.Frame.Size.Width); math.Abs(gap-panelCapsuleGap) > 0.5 {
 		t.Fatalf("capsule gap after favorites = %v, want %d", gap, panelCapsuleGap)
 	}
-	if gap := float64(home.Frame.Origin.X) - float64(work.Frame.Origin.X+work.Frame.Size.Width); math.Abs(gap-panelCapsuleGap) > 0.5 {
+	if gap := float64(home.Bounds().Origin.X) - float64(work.Bounds().Origin.X+work.Frame.Size.Width); math.Abs(gap-panelCapsuleGap) > 0.5 {
 		t.Fatalf("group capsule gap = %v, want %d", gap, panelCapsuleGap)
 	}
 	if math.Abs(float64(add.Frame.Size.Width)-panelCapsuleActionSize) > 0.5 || math.Abs(float64(add.Frame.Size.Height)-panelCapsuleActionSize) > 0.5 {
 		t.Fatalf("new group button size = %v x %v, want %d square", add.Frame.Size.Width, add.Frame.Size.Height, panelCapsuleActionSize)
 	}
 	// The NSGo card border insets its content box by 1pt on each side.
-	cardLeft := float64(all.Frame.Origin.X) - panelCapsuleRailPaddingLeft
+	cardLeft := float64(all.Bounds().Origin.X) - panelCapsuleRailPaddingLeft
 	cardRight := cardLeft + panelCardWidth - 2
-	rightInset := cardRight - float64(addSlot.Frame.Origin.X+addSlot.Frame.Size.Width)
+	rightInset := cardRight - float64(addSlot.Bounds().Origin.X+addSlot.Frame.Size.Width)
 	if math.Abs(rightInset-panelCapsuleRailPaddingRight) > 0.5 {
 		t.Fatalf("new group button right inset = %v, want %d", rightInset, panelCapsuleRailPaddingRight)
 	}

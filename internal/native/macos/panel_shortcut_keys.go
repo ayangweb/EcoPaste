@@ -125,6 +125,10 @@ func navigationActionEnabled(shortcuts presentation.PanelShortcuts, action strin
 		return shortcuts.PageDownEnabled
 	case "previousRow":
 		return shortcuts.MoveUpEnabled
+	case "previousCollection":
+		return shortcuts.PreviousCollectionEnabled
+	case "nextCollection":
+		return shortcuts.NextCollectionEnabled
 	case "nextRow":
 		return shortcuts.MoveDownEnabled
 	}

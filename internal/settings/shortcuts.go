@@ -67,29 +67,31 @@ type Shortcuts struct {
 // WindowShortcuts holds shortcuts that only apply while the clipboard panel is
 // focused. Explicit fields keep Settings comparable for Store.Update.
 type WindowShortcuts struct {
-	Paste        ShortcutBinding `json:"paste"`
-	PasteNth     ShortcutBinding `json:"pasteNth"`
-	Preview      ShortcutBinding `json:"preview"`
-	Copy         ShortcutBinding `json:"copy"`
-	CopyPlain    ShortcutBinding `json:"copyPlain"`
-	Edit         ShortcutBinding `json:"edit"`
-	Open         ShortcutBinding `json:"open"`
-	Favorite     ShortcutBinding `json:"favorite"`
-	Pin          ShortcutBinding `json:"pin"`
-	Note         ShortcutBinding `json:"note"`
-	MoveToGroup  ShortcutBinding `json:"moveToGroup"`
-	Delete       ShortcutBinding `json:"delete"`
-	MoveUp       ShortcutBinding `json:"moveUp"`
-	MoveDown     ShortcutBinding `json:"moveDown"`
-	JumpFirst    ShortcutBinding `json:"jumpFirst"`
-	JumpLast     ShortcutBinding `json:"jumpLast"`
-	PageUp       ShortcutBinding `json:"pageUp"`
-	PageDown     ShortcutBinding `json:"pageDown"`
-	Search       ShortcutBinding `json:"search"`
-	PinWindow    ShortcutBinding `json:"pinWindow"`
-	NewGroup     ShortcutBinding `json:"newGroup"`
-	ShortcutHelp ShortcutBinding `json:"shortcutHelp"`
-	Close        ShortcutBinding `json:"close"`
+	Paste              ShortcutBinding `json:"paste"`
+	PasteNth           ShortcutBinding `json:"pasteNth"`
+	Preview            ShortcutBinding `json:"preview"`
+	Copy               ShortcutBinding `json:"copy"`
+	CopyPlain          ShortcutBinding `json:"copyPlain"`
+	Edit               ShortcutBinding `json:"edit"`
+	Open               ShortcutBinding `json:"open"`
+	Favorite           ShortcutBinding `json:"favorite"`
+	Pin                ShortcutBinding `json:"pin"`
+	Note               ShortcutBinding `json:"note"`
+	MoveToGroup        ShortcutBinding `json:"moveToGroup"`
+	Delete             ShortcutBinding `json:"delete"`
+	MoveUp             ShortcutBinding `json:"moveUp"`
+	MoveDown           ShortcutBinding `json:"moveDown"`
+	PreviousCollection ShortcutBinding `json:"previousCollection"`
+	NextCollection     ShortcutBinding `json:"nextCollection"`
+	JumpFirst          ShortcutBinding `json:"jumpFirst"`
+	JumpLast           ShortcutBinding `json:"jumpLast"`
+	PageUp             ShortcutBinding `json:"pageUp"`
+	PageDown           ShortcutBinding `json:"pageDown"`
+	Search             ShortcutBinding `json:"search"`
+	PinWindow          ShortcutBinding `json:"pinWindow"`
+	NewGroup           ShortcutBinding `json:"newGroup"`
+	ShortcutHelp       ShortcutBinding `json:"shortcutHelp"`
+	Close              ShortcutBinding `json:"close"`
 }
 
 func defaultBinding(action shortcut.Action) ShortcutBinding {
@@ -103,29 +105,31 @@ func defaultShortcuts() Shortcuts {
 		OpenPreference: defaultBinding(shortcut.OpenPreference),
 		WinV:           true,
 		Window: WindowShortcuts{
-			Paste:        defaultBinding(shortcut.Paste),
-			PasteNth:     defaultBinding(shortcut.PasteNth),
-			Preview:      defaultBinding(shortcut.Preview),
-			Copy:         defaultBinding(shortcut.Copy),
-			CopyPlain:    defaultBinding(shortcut.CopyPlain),
-			Edit:         defaultBinding(shortcut.Edit),
-			Open:         defaultBinding(shortcut.Open),
-			Favorite:     defaultBinding(shortcut.Favorite),
-			Pin:          defaultBinding(shortcut.Pin),
-			Note:         defaultBinding(shortcut.Note),
-			MoveToGroup:  defaultBinding(shortcut.MoveToGroup),
-			Delete:       defaultBinding(shortcut.Delete),
-			MoveUp:       defaultBinding(shortcut.MoveUp),
-			MoveDown:     defaultBinding(shortcut.MoveDown),
-			JumpFirst:    defaultBinding(shortcut.JumpFirst),
-			JumpLast:     defaultBinding(shortcut.JumpLast),
-			PageUp:       defaultBinding(shortcut.PageUp),
-			PageDown:     defaultBinding(shortcut.PageDown),
-			Search:       defaultBinding(shortcut.Search),
-			PinWindow:    defaultBinding(shortcut.PinWindow),
-			NewGroup:     defaultBinding(shortcut.NewGroup),
-			ShortcutHelp: defaultBinding(shortcut.ShortcutHelp),
-			Close:        defaultBinding(shortcut.Close),
+			Paste:              defaultBinding(shortcut.Paste),
+			PasteNth:           defaultBinding(shortcut.PasteNth),
+			Preview:            defaultBinding(shortcut.Preview),
+			Copy:               defaultBinding(shortcut.Copy),
+			CopyPlain:          defaultBinding(shortcut.CopyPlain),
+			Edit:               defaultBinding(shortcut.Edit),
+			Open:               defaultBinding(shortcut.Open),
+			Favorite:           defaultBinding(shortcut.Favorite),
+			Pin:                defaultBinding(shortcut.Pin),
+			Note:               defaultBinding(shortcut.Note),
+			MoveToGroup:        defaultBinding(shortcut.MoveToGroup),
+			Delete:             defaultBinding(shortcut.Delete),
+			MoveUp:             defaultBinding(shortcut.MoveUp),
+			MoveDown:           defaultBinding(shortcut.MoveDown),
+			PreviousCollection: defaultBinding(shortcut.PreviousCollection),
+			NextCollection:     defaultBinding(shortcut.NextCollection),
+			JumpFirst:          defaultBinding(shortcut.JumpFirst),
+			JumpLast:           defaultBinding(shortcut.JumpLast),
+			PageUp:             defaultBinding(shortcut.PageUp),
+			PageDown:           defaultBinding(shortcut.PageDown),
+			Search:             defaultBinding(shortcut.Search),
+			PinWindow:          defaultBinding(shortcut.PinWindow),
+			NewGroup:           defaultBinding(shortcut.NewGroup),
+			ShortcutHelp:       defaultBinding(shortcut.ShortcutHelp),
+			Close:              defaultBinding(shortcut.Close),
 		},
 	}
 }
@@ -185,6 +189,10 @@ func (w WindowShortcuts) Binding(action shortcut.Action) ShortcutBinding {
 		return w.MoveUp
 	case shortcut.MoveDown:
 		return w.MoveDown
+	case shortcut.PreviousCollection:
+		return w.PreviousCollection
+	case shortcut.NextCollection:
+		return w.NextCollection
 	case shortcut.JumpFirst:
 		return w.JumpFirst
 	case shortcut.JumpLast:
@@ -239,6 +247,10 @@ func (w *WindowShortcuts) SetBinding(action shortcut.Action, binding ShortcutBin
 		w.MoveUp = binding
 	case shortcut.MoveDown:
 		w.MoveDown = binding
+	case shortcut.PreviousCollection:
+		w.PreviousCollection = binding
+	case shortcut.NextCollection:
+		w.NextCollection = binding
 	case shortcut.JumpFirst:
 		w.JumpFirst = binding
 	case shortcut.JumpLast:

@@ -30,7 +30,6 @@ func TestFunctionalIconsResolve(t *testing.T) {
 		"arrow-right":   iconArrowRight,
 		"list-check":    iconListCheck,
 		"x":             iconX,
-		"dots":          iconDots,
 	}
 	for name, source := range icons {
 		if source == nil {

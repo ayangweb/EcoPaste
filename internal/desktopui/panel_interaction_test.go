@@ -142,10 +142,6 @@ func TestPanelNonModalPopupsOwnKeyboard(t *testing.T) {
 			a.WaitFor("id:capsule-group-g0", time.Second)
 			a.RightClick("id:capsule-group-g0")
 		}, "id:group-rename-g0"},
-		{"overflow", func(a *nsgotest.App) {
-			a.WaitFor("id:group-overflow", time.Second)
-			a.Press("id:group-overflow")
-		}, "role:menu"},
 		{"help", func(a *nsgotest.App) { a.Key("mod+k") }, "text:Paste by number >> nth=0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

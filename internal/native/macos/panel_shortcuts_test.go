@@ -11,7 +11,7 @@ import (
 
 func TestShortcutHelpItemsAreComplete(t *testing.T) {
 	items := shortcutHelpItems()
-	if len(items) != 22 {
+	if len(items) != 24 {
 		t.Fatalf("shortcut help lists %d items, want the full panel reference", len(items))
 	}
 	seen := map[string]bool{}
@@ -37,7 +37,7 @@ func TestShortcutHelpShowsAnActionEnabledAfterConstruction(t *testing.T) {
 		p.shortcuts.MoveToGroup = "Alt+G"
 		p.refreshShortcutHelp()
 		items := shortcutHelpItemsFor(p.shortcuts)
-		if len(items) != 23 || len(p.shortcutLabels) < len(items) {
+		if len(items) != 25 || len(p.shortcutLabels) < len(items) {
 			t.Fatalf("help allocated %d labels for %d enabled actions", len(p.shortcutLabels), len(items))
 		}
 		found := false
@@ -62,11 +62,14 @@ func TestShortcutHelpHidesDisabledNavigation(t *testing.T) {
 	shortcuts.MoveUpEnabled = false
 	shortcuts.PageDownEnabled = false
 	items := shortcutHelpItemsFor(shortcuts)
+	shortcuts.PreviousCollectionEnabled = false
+	shortcuts.NextCollectionEnabled = false
+	items = shortcutHelpItemsFor(shortcuts)
 	if len(items) != 20 {
 		t.Fatalf("filtered shortcut help lists %d items, want 20", len(items))
 	}
 	for _, item := range items {
-		if item.Keys == "↑" || item.Keys == "⇟" {
+		if item.Keys == "↑" || item.Keys == "⇟" || item.Keys == "←" || item.Keys == "→" {
 			t.Errorf("disabled navigation row %+v is still listed", item)
 		}
 	}

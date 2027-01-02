@@ -2,6 +2,24 @@ package shortcut
 
 import "testing"
 
+func TestCollectionNavigationLeavesEditorsAndPreviewsLocal(t *testing.T) {
+	for _, action := range []Action{PreviousCollection, NextCollection, "suppress"} {
+		for _, target := range []InteractionTarget{TargetComponent, TargetSearch, TargetPreview} {
+			for _, empty := range []bool{false, true} {
+				for _, selected := range []bool{false, true} {
+					ctx := Interaction{Target: target, SearchEmpty: empty, TextSelected: selected, EditingKey: true}
+					if got := ResolveInteraction(ctx, action, "left", "ctrl"); got != RouteComponent {
+						t.Fatalf("%s target %d empty=%v selection=%v route=%d", action, target, empty, selected, got)
+					}
+				}
+			}
+		}
+		if got := ResolveInteraction(Interaction{Target: TargetList, Composing: true}, action, "right", "meta"); got != RouteComponent {
+			t.Fatalf("composition route = %d", got)
+		}
+	}
+}
+
 func TestResolveInteractionKeepsIndependentComponentsAndCompositionLocal(t *testing.T) {
 	keys := []string{"enter", "escape", "space", "backspace", "ctrl+c", "meta+c", "alt+j"}
 	for _, target := range []InteractionTarget{TargetComponent, InteractionTarget(255)} {
@@ -177,8 +195,12 @@ func TestResolveInteractionPreviewKeepsSelectionCommandsLocal(t *testing.T) {
 					t.Errorf("selected key %q = %d, want component", key, got)
 				}
 				ctx.TextSelected = false
-				if got := ResolveInteraction(ctx, Paste, key, primary); got != RoutePanel {
-					t.Errorf("unselected key %q = %d, want panel", key, got)
+				want := RoutePanel
+				if key == "left" || key == "right" {
+					want = RouteComponent
+				}
+				if got := ResolveInteraction(ctx, Paste, key, primary); got != want {
+					t.Errorf("unselected key %q = %d, want %d", key, got, want)
 				}
 			}
 			for _, key := range []string{"enter", "escape", "space"} {

@@ -140,6 +140,7 @@ var interactionConflictKeys = []struct {
 	{keyT, commandModifier}, {keyO, commandModifier}, {key1, commandModifier},
 	{0, commandModifier}, {keyUpArrow, 0}, {keyDownArrow, shiftModifier},
 	{keyK, commandModifier}, {keyEscape, 0}, {keySpace, 0},
+	{keyLeftArrow, 0}, {keyRightArrow, 0},
 }
 
 func TestPanelPopoversOwnConflictingKeysAndRestoreList(t *testing.T) {

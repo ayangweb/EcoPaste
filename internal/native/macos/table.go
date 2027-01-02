@@ -332,6 +332,13 @@ func (p *Panel) runPanelAction(action string, row presentation.HistoryRow, repea
 	case "focusSearch":
 		p.focusSearch()
 		return true
+	case "previousCollection", "nextCollection":
+		direction := 1
+		if action == "previousCollection" {
+			direction = -1
+		}
+		p.stepCollection(direction)
+		return true
 	case "toggleWindowPinned":
 		// Window pin is not tied to a row, so it works even on an empty list.
 		p.cx.Emit("toggleWindowPinned", nil)

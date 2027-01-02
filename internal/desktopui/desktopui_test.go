@@ -750,7 +750,7 @@ func TestPanelMoveToGroupKeepsActiveGroup(t *testing.T) {
 	}
 }
 
-func TestPanelGroupCapsulesOverflowMenu(t *testing.T) {
+func TestPanelGroupCapsulesScrollToEveryGroup(t *testing.T) {
 	history := &fakeHistory{
 		groups: []presentation.GroupOption{
 			{ID: "g-work", Name: "Work"},
@@ -766,15 +766,16 @@ func TestPanelGroupCapsulesOverflowMenu(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ClipboardPanel(Model{History: history})(cx)
 	}, nsgotest.Idiom(core.IdiomDesktop), nsgotest.Size(420, 612))
-	app.WaitFor("id:capsule-group-g-work", 2*time.Second)
-	app.WaitFor("id:group-overflow", 2*time.Second)
-	if app.Exists("id:capsule-group-g-learning") {
-		t.Fatal("an overflowing group stayed in the capsule rail")
+	app.WaitFor("id:capsule-group-g-learning", 2*time.Second)
+	scroll := app.WaitFor("id:collection-scroll", 2*time.Second)
+	if !scroll.Scroll.Horizontal || scroll.Content.Width <= scroll.Frame.Size.Width {
+		t.Fatalf("collection rail is not horizontally scrollable: %+v", scroll)
 	}
-
-	app.Press("id:group-overflow")
-	app.WaitFor("id:group-overflow-g-learning", 2*time.Second)
-	app.Press("id:group-overflow-g-learning")
+	if app.Exists("id:group-overflow") {
+		t.Fatal("group rail kept an overflow menu")
+	}
+	app.Scroll("id:collection-scroll", 5000)
+	app.Press("id:capsule-group-g-learning")
 	app.WaitUntil(2*time.Second, func() bool {
 		history.mu.Lock()
 		defer history.mu.Unlock()

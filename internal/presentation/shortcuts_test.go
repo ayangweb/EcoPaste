@@ -20,6 +20,8 @@ func TestShortcutInUseScopesFixedKeysAndAliases(t *testing.T) {
 		{path: "shortcuts.window.copy", value: "Backspace", want: true},
 		{path: "shortcuts.window.copy", value: "Delete", want: true},
 		{path: "shortcuts.window.copy", value: "ArrowDown", want: true},
+		{path: "shortcuts.window.copy", value: "ArrowLeft", want: true},
+		{path: "shortcuts.window.copy", value: "ArrowRight", want: true},
 		{path: "shortcuts.window.copy", value: shortcut.Primary("ArrowDown"), want: true},
 		{path: "shortcuts.window.copy", value: "Home", want: true},
 		{path: "shortcuts.window.copy", value: shortcut.Primary("ArrowUp"), want: true},
@@ -52,7 +54,8 @@ func TestPanelShortcutsFromSettingsReflectsSwitches(t *testing.T) {
 	defaults := DefaultPanelShortcuts()
 	if defaults.IsZero() || !defaults.PasteEnabled || defaults.Paste != "Enter" || !defaults.DeleteEnabled || defaults.Delete != "Backspace" ||
 		!defaults.CloseEnabled || !defaults.PreviewEnabled || !defaults.MoveUpEnabled || !defaults.MoveDownEnabled ||
-		!defaults.JumpFirstEnabled || !defaults.JumpLastEnabled || !defaults.PageUpEnabled || !defaults.PageDownEnabled {
+		!defaults.JumpFirstEnabled || !defaults.JumpLastEnabled || !defaults.PageUpEnabled || !defaults.PageDownEnabled ||
+		!defaults.PreviousCollectionEnabled || !defaults.NextCollectionEnabled {
 		t.Fatalf("defaults = %+v", defaults)
 	}
 
@@ -62,9 +65,14 @@ func TestPanelShortcutsFromSettingsReflectsSwitches(t *testing.T) {
 	custom.Window.Copy = settings.ShortcutBinding{Enabled: false, Keys: shortcut.Primary("C")}
 	custom.Window.Close = settings.ShortcutBinding{Enabled: false, Keys: "Esc"}
 	custom.Window.MoveUp.Enabled = false
+	custom.Window.PreviousCollection.Enabled = false
+	custom.Window.NextCollection.Enabled = false
 	custom.Window.JumpLast.Enabled = false
 	custom.Window.MoveToGroup = settings.ShortcutBinding{Keys: "Alt+G"}
 	got := PanelShortcutsFromSettings(custom)
+	if got.PreviousCollectionEnabled || got.NextCollectionEnabled {
+		t.Error("disabled collection navigation switches did not follow settings")
+	}
 	if got.MoveToGroupEnabled || got.MoveToGroup != "Alt+G" {
 		t.Errorf("move group = enabled %v keys %q, want disabled Alt+G", got.MoveToGroupEnabled, got.MoveToGroup)
 	}

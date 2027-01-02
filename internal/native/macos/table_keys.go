@@ -32,6 +32,10 @@ func navigationKeyAction(key uint16, flags uint64) (string, bool) {
 		return "previousRow", true
 	case key == keyDownArrow && unmodified:
 		return "nextRow", true
+	case key == keyLeftArrow && unmodified:
+		return "previousCollection", true
+	case key == keyRightArrow && unmodified:
+		return "nextCollection", true
 	}
 	return "", false
 }
