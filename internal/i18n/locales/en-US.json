@@ -720,6 +720,8 @@
     },
     "window": {
       "clearFilters": "Clear Previous Filters",
+      "defaultPinned": "Pin Window by Default",
+      "defaultPinnedHint": "Pin the clipboard window on each open so it stays on top when focus moves elsewhere.",
       "hint": "The clipboard window keeps your previous filters, group, and search when reopened. Turn on “Clear Previous Filters” to start from All at the top.",
       "openBehavior": "When Opening the Clipboard Window",
       "scrollTop": "Scroll to Top"

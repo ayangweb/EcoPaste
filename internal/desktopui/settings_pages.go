@@ -253,6 +253,10 @@ func interactionSettings(cx *core.Scope, values presentation.SettingsValues, out
 					{Value: string(settings.PositionCenter), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionCenter) }},
 					{Value: string(settings.PositionRemember), LabelFunc: func() string { return i18n.T(i18n.SettingsPositionKeep) }},
 				}, disabled, apply),
+			infoSwitchRow(cx, output, i18n.T(i18n.SettingsDefaultPinned), settingsHelp{
+				key: i18n.SettingsDefaultPinnedHint,
+				id:  "settings-info-default-pinned",
+			}, "window.defaultPinned", func() bool { return values.DefaultPinned }, disabled, apply),
 			boolRow(i18n.T(i18n.SettingsClearFilters), "window.clearFiltersOnOpen", func() bool { return values.ClearFiltersOnOpen }, disabled, apply),
 			boolRow(i18n.T(i18n.SettingsScrollTop), "window.scrollToTopOnOpen", func() bool { return values.ScrollToTopOnOpen }, disabled, apply),
 		),

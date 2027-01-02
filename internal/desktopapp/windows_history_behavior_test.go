@@ -88,4 +88,14 @@ func TestWindowsOpenBehaviorFollowsWindowSettings(t *testing.T) {
 	if got := history.OpenBehavior(); got != (presentation.HistoryOpenBehavior{ScrollTop: true}) {
 		t.Fatalf("clear-filters open behavior = %+v", got)
 	}
+	for _, pinned := range []bool{true, false} {
+		if _, err := history.store.Update(map[string]any{
+			"clipboard": map[string]any{"window": map[string]any{"defaultPinned": pinned}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := history.OpenBehavior(); got != (presentation.HistoryOpenBehavior{DefaultPinned: pinned, ScrollTop: true}) {
+			t.Fatalf("default-pinned open behavior = %+v", got)
+		}
+	}
 }

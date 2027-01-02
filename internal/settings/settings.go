@@ -204,6 +204,8 @@ const (
 // Window controls where the panel opens and which browsing state it keeps.
 type Window struct {
 	Position WindowPosition `json:"position"`
+	// DefaultPinned pins the panel when it opens from a hidden state.
+	DefaultPinned bool `json:"defaultPinned"`
 	// ClearFiltersOnOpen resets the collection, content category, group and
 	// search when the panel opens instead of restoring the previous ones.
 	ClearFiltersOnOpen bool `json:"clearFiltersOnOpen"`

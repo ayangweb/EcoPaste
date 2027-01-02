@@ -720,6 +720,8 @@
     },
     "window": {
       "clearFilters": "清空上次筛选",
+      "defaultPinned": "默认固定窗口",
+      "defaultPinnedHint": "每次打开剪贴板窗口时自动固定并保持置顶，失焦时不隐藏。",
       "hint": "重新打开剪贴板窗口时保留上次的筛选、分组和搜索词；开启“清空上次筛选”后从“全部”和列表顶部开始。",
       "openBehavior": "打开剪贴板窗口时",
       "scrollTop": "滚动到顶部"

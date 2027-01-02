@@ -18,6 +18,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		"history.retention":         "7d",
 		"sensitive.handling":        "show",
 		"window.position":           "remember",
+		"window.defaultPinned":      true,
 		"window.clearFiltersOnOpen": true,
 		"window.middleClick":        true,
 		"content.middleClickAction": "pastePlain",
@@ -42,7 +43,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 		t.Error("note display did not persist")
 	}
 	if values.Retention != "7d" || values.SecretHandling != "show" ||
-		values.WindowPosition != "remember" || !values.ClearFiltersOnOpen || !values.MiddleClick || values.MiddleClickAction != "pastePlain" ||
+		values.WindowPosition != "remember" || !values.DefaultPinned || !values.ClearFiltersOnOpen || !values.MiddleClick || values.MiddleClickAction != "pastePlain" ||
 		values.ConfirmDelete || values.AutoPaste != "singleClickCopy" ||
 		!values.UpdateOnReuse || !values.KeepAllFormats || values.Density != "compact" || values.TimeFormat != "absolute" || values.MaxCount != 500 || values.MaxStorageMB != 2048 || values.Sort != "createdAtDesc" {
 		t.Errorf("values = %+v", values)
@@ -51,7 +52,7 @@ func TestSettingsModelAppliesPaths(t *testing.T) {
 	if cfg.History.Retention.Value != 7 || cfg.History.Retention.Unit != settings.RetentionDays {
 		t.Errorf("retention = %+v", cfg.History.Retention)
 	}
-	if cfg.Window.Position != settings.PositionRemember || !cfg.Window.MiddleClick {
+	if cfg.Window.Position != settings.PositionRemember || !cfg.Window.DefaultPinned || !cfg.Window.MiddleClick {
 		t.Errorf("window = %+v", cfg.Window)
 	}
 	if !cfg.Capture.KeepAllFormats {
@@ -133,6 +134,7 @@ func TestSettingsModelSignalsListRefresh(t *testing.T) {
 		{"display.density", "comfortable"},
 		{"display.timeFormat", "absolute"},
 		{"window.clearFiltersOnOpen", true},
+		{"window.defaultPinned", true},
 		{"window.middleClick", true},
 		{"content.middleClickAction", "pastePlain"},
 	} {
@@ -377,6 +379,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		{"capture.keepAllFormats", true},
 		{"content.sort", "createdAtDesc"},
 		{"window.position", "center"},
+		{"window.defaultPinned", true},
 		{"window.clearFiltersOnOpen", true},
 		{"window.middleClick", true},
 		{"content.middleClickAction", "pastePlain"},
@@ -408,6 +411,7 @@ func TestSettingsModelAcceptsEveryVisiblePath(t *testing.T) {
 		!snapshot.Clipboard.Content.UpdateOnReuse ||
 		snapshot.Clipboard.Content.MiddleClickAction != settings.MiddleClickPastePlain ||
 		snapshot.Clipboard.Content.NoteDisplay != settings.NoteDisplayOnly ||
+		!snapshot.Clipboard.Window.DefaultPinned ||
 		!snapshot.Clipboard.Window.ClearFiltersOnOpen ||
 		snapshot.Clipboard.Display.Density != settings.DensityComfortable ||
 		snapshot.Clipboard.History.Retention.Value != 3 ||

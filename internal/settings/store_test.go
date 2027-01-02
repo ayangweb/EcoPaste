@@ -116,6 +116,7 @@ func TestLoadKeepsDefaultsForMissingFields(t *testing.T) {
 		t.Errorf("time format default lost: %q", got.Clipboard.Display.TimeFormat)
 	}
 	if got.Clipboard.Window.Position != PositionFollowCursor ||
+		got.Clipboard.Window.DefaultPinned ||
 		got.Clipboard.Window.ClearFiltersOnOpen || got.Clipboard.Window.ScrollToTopOnOpen ||
 		got.Clipboard.Window.MiddleClick || got.Clipboard.Content.MiddleClickAction != MiddleClickDisabled {
 		t.Errorf("window defaults lost: %+v", got.Clipboard.Window)

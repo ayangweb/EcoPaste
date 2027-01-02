@@ -9,7 +9,8 @@ import (
 
 type behaviorModel struct {
 	HistoryModel
-	behavior presentation.PanelBehavior
+	behavior      presentation.PanelBehavior
+	defaultPinned bool
 }
 
 func (m *behaviorModel) PanelOptions() presentation.HistoryPanelOptions {
@@ -19,7 +20,7 @@ func (m *behaviorModel) PanelOptions() presentation.HistoryPanelOptions {
 	}
 }
 func (m *behaviorModel) OpenBehavior() presentation.HistoryOpenBehavior {
-	return presentation.HistoryOpenBehavior{Filter: "preserve", GroupID: "preserve"}
+	return presentation.HistoryOpenBehavior{DefaultPinned: m.defaultPinned, Filter: "preserve", GroupID: "preserve"}
 }
 
 func TestPanelBehaviorFollowsSettingsOnEveryPropsPass(t *testing.T) {

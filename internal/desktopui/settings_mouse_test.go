@@ -27,7 +27,7 @@ func TestInteractionGroupsMouseActionsTogether(t *testing.T) {
 				app.Press("id:settings-tab-interaction")
 				var previousY float64 = -1
 				for _, key := range []i18n.Key{
-					i18n.SettingsWindowOpen, i18n.SettingsPosition, i18n.SettingsClearFilters, i18n.SettingsScrollTop,
+					i18n.SettingsWindowOpen, i18n.SettingsPosition, i18n.SettingsDefaultPinned, i18n.SettingsClearFilters, i18n.SettingsScrollTop,
 					i18n.SettingsMouseActions, i18n.SettingsClickAction, i18n.SettingsMiddleClickAction, i18n.SettingsMiddleClickOpen,
 					i18n.SettingsInteractionContent, i18n.SettingsCopyThenHide, i18n.SettingsUpdateOnReuse,
 					i18n.SettingsAutoFavorite, i18n.SettingsNoteDisplay, i18n.SettingsSounds,

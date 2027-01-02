@@ -311,10 +311,12 @@ const (
 	SettingsTimeRelative       = Key("settings.display.timeRelative")
 	SettingsTimeAbsolute       = Key("settings.display.timeAbsolute")
 
-	SettingsClearFilters = Key("settings.window.clearFilters")
-	SettingsWindowOpen   = Key("settings.window.openBehavior")
-	SettingsWindowHint   = Key("settings.window.hint")
-	SettingsScrollTop    = Key("settings.window.scrollTop")
+	SettingsClearFilters      = Key("settings.window.clearFilters")
+	SettingsWindowOpen        = Key("settings.window.openBehavior")
+	SettingsWindowHint        = Key("settings.window.hint")
+	SettingsScrollTop         = Key("settings.window.scrollTop")
+	SettingsDefaultPinned     = Key("settings.window.defaultPinned")
+	SettingsDefaultPinnedHint = Key("settings.window.defaultPinnedHint")
 
 	SettingsMiddleClickOpen       = Key("settings.middleClick.open")
 	SettingsMiddleClickOpenHint   = Key("settings.middleClick.openHint")
