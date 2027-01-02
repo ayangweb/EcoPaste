@@ -65,6 +65,13 @@
 
 编辑键分类沿用 NSGo `core.EditsText`。包含 Alt/Option 的字母键可能用于字符输入或当前控件交互，搜索时按输入优先处理；同一自定义绑定在列表中仍正常工作。避免再维护一份随键盘布局变化的平台键表。
 
+### 2027-01-02 导航快捷键自定义后的调整
+
+选择上一项/下一项与上一个/下一个集合可自定义后，共享路由增加两点约束，详见 [33-navigation-shortcuts.md](./33-navigation-shortcuts.md)：
+
+- 搜索框聚焦时，单字母（如 WASD/J/K）、Alt+字母与方向键仍归文本编辑器；带 Ctrl/Alt/Command 且不是文本编辑约定的命名导航键（如 Ctrl+PageUp、Ctrl+PageDown、Alt+PageDown）通过 `navigationBridgesSearch` 交还面板。Shift+方向键扩选、Home/End/PageUp/PageDown 与固定别名保持原路由。
+- 左右方向键的集合切换只在其动作仍为 PreviousCollection/NextCollection 时于空搜索框或预览无选区路径生效；改录为非箭头键的集合快捷键在预览无选区时按面板动作执行。被替换掉的默认方向键不再由平台匹配，列表侧显式消费未绑定的裸方向键，避免 NSTableView 内置选中或 NSGo 列表控件成为隐藏兜底；若释放后的方向键被其他动作接管，则仍由该动作执行。
+
 ## 平台适配与生命周期
 
 - macOS 在唯一事件入口采集事件窗口、可见性、key window、first responder、输入法、原生菜单跟踪、模态窗口与 sheet 状态。公共 `showPopover` 统一登记和释放弹出层；只有当前面板与明确允许的预览范围可继续分发。搜索焦点先于预览会话判定，预览仍显示时点回搜索不会继续使用预览的快捷键归属。
@@ -116,9 +123,9 @@ CGO_ENABLED=1 go test -race ./internal/shortcut ./internal/desktopui \
 
 ## Shift 单修饰键（Issue #1623，2027-01-02）
 
-全局和窗口快捷键共用 `Canonical` 校验和录制状态机，允许 `Shift+<键>`，例如 `Shift+Space`、`Shift+Enter`、`Shift+A`。无修饰普通键仍被拒绝，F1–F12 和窗口功能键的独立使用范围不变；废弃的“必须包含主修饰键”错误分支与文案已删除，缺少修饰键时的提示明确列出 Shift。
+全局和窗口快捷键共用 `Canonical` 校验和录制状态机，允许 `Shift+<键>`，例如 `Shift+Space`、`Shift+Enter`、`Shift+A`。全局无修饰普通键仍被拒绝，F1–F12 和窗口功能键的独立使用范围不变；窗口作用域额外允许单个字母（见 [33-navigation-shortcuts.md](./33-navigation-shortcuts.md)）；废弃的“必须包含主修饰键”错误分支与文案已删除，缺少修饰键时的提示明确列出 Shift。
 
-全局 Shift+字符键按用户选择原样注册，不再限定为非文本按键。现有设置分组的问号帮助同步说明它会占用其他应用的对应输入；没有增加确认框、内联说明或新的设置项。窗口快捷键继续按当前组件归属处理：搜索与编辑器保留大写、标点、空格、选区和 IME 输入，`Shift+Enter` 不再经单行搜索框的提交回调误触普通 Enter 粘贴；`Shift+↑/↓` 作为固定范围选择键保留，冲突检测与录制预检均禁止把它们分配给其他窗口动作，Shift+点击保持原有范围选择行为。
+全局 Shift+字符键按用户选择原样注册，不再限定为非文本按键。现有设置分组的问号帮助同步说明它会占用其他应用的对应输入；没有增加确认框、内联说明或新的设置项。窗口快捷键继续按当前组件归属处理：搜索与编辑器保留大写、标点、空格、选区和 IME 输入，`Shift+Enter` 不再经单行搜索框的提交回调误触普通 Enter 粘贴；`Shift+↑/↓` 作为固定范围选择键保留，不随选择上一项/下一项改录变化，冲突检测与录制预检均禁止把它们分配给任何窗口动作（包括导航动作自身，即使导航已禁用或改录），Shift+点击保持原有范围选择行为。
 
 macOS 显式自定义动作先于默认粘贴的宽泛修饰 Enter 别名，预览关闭和多选退出只认普通 Escape/Space，带 Shift 的组合交由自定义绑定匹配；录制时普通 Escape 取消，带修饰键 Escape 可以保存。AppKit 把 Shift+Escape 翻译为 `cancelOperation:` 时也保留原组合的归属，避免搜索输入让行后关闭面板。
 

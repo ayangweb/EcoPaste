@@ -92,9 +92,13 @@ type PanelShortcuts struct {
 	DeleteEnabled             bool
 	Delete                    string
 	MoveUpEnabled             bool
+	MoveUp                    string
 	MoveDownEnabled           bool
+	MoveDown                  string
 	PreviousCollectionEnabled bool
+	PreviousCollection        string
 	NextCollectionEnabled     bool
+	NextCollection            string
 	JumpFirstEnabled          bool
 	JumpLastEnabled           bool
 	PageUpEnabled             bool
@@ -172,9 +176,13 @@ func PanelShortcutsFromSettings(s settings.Shortcuts) PanelShortcuts {
 		DeleteEnabled:             deleteBinding.Enabled,
 		Delete:                    deleteBinding.Keys,
 		MoveUpEnabled:             moveUp.Enabled,
+		MoveUp:                    moveUp.Keys,
 		MoveDownEnabled:           moveDown.Enabled,
+		MoveDown:                  moveDown.Keys,
 		PreviousCollectionEnabled: previousCollection.Enabled,
+		PreviousCollection:        previousCollection.Keys,
 		NextCollectionEnabled:     nextCollection.Enabled,
+		NextCollection:            nextCollection.Keys,
 		JumpFirstEnabled:          jumpFirst.Enabled,
 		JumpLastEnabled:           jumpLast.Enabled,
 		PageUpEnabled:             pageUp.Enabled,

@@ -173,6 +173,22 @@ func panelShortcutForAction(action string) shortcut.Action {
 		return shortcut.Pin
 	case "hide":
 		return shortcut.Close
+	case "previousRow":
+		return shortcut.MoveUp
+	case "nextRow":
+		return shortcut.MoveDown
+	case "firstRow":
+		return shortcut.JumpFirst
+	case "lastRow":
+		return shortcut.JumpLast
+	case "pageUp":
+		return shortcut.PageUp
+	case "pageDown":
+		return shortcut.PageDown
+	case "previousCollection":
+		return shortcut.PreviousCollection
+	case "nextCollection":
+		return shortcut.NextCollection
 	}
 	return shortcut.Action(action)
 }

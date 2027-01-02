@@ -55,6 +55,13 @@ func shortcutEventName(key uint16, flags uint64) string {
 	return strings.Join(parts, "+")
 }
 
+// panelNavigationKeyMatches compares only the configured navigation key:
+// ReservedKeys also includes Shift+ArrowUp/Down for default range selection,
+// which must continue to fall through to selectionKey instead of navigation.
+func panelNavigationKeyMatches(binding panelNavigationBinding, event string) bool {
+	return binding.keys != "" && event != "" && shortcut.Same(binding.keys, event)
+}
+
 func panelShortcutMatchesAction(shortcuts presentation.PanelShortcuts, action shortcut.Action, key uint16, flags uint64) bool {
 	event := shortcutEventName(key, flags)
 	switch action {
@@ -135,7 +142,39 @@ func navigationActionEnabled(shortcuts presentation.PanelShortcuts, action strin
 	return false
 }
 
+type panelNavigationBinding struct {
+	action  shortcut.Action
+	result  string
+	enabled bool
+	keys    string
+}
+
+func panelNavigationBindings(shortcuts presentation.PanelShortcuts) []panelNavigationBinding {
+	keys := func(action shortcut.Action, value string) string {
+		if value == "" {
+			return shortcut.DefaultKeys(action)
+		}
+		return value
+	}
+	return []panelNavigationBinding{
+		{shortcut.MoveUp, "previousRow", shortcuts.MoveUpEnabled, keys(shortcut.MoveUp, shortcuts.MoveUp)},
+		{shortcut.MoveDown, "nextRow", shortcuts.MoveDownEnabled, keys(shortcut.MoveDown, shortcuts.MoveDown)},
+		{shortcut.PreviousCollection, "previousCollection", shortcuts.PreviousCollectionEnabled, keys(shortcut.PreviousCollection, shortcuts.PreviousCollection)},
+		{shortcut.NextCollection, "nextCollection", shortcuts.NextCollectionEnabled, keys(shortcut.NextCollection, shortcuts.NextCollection)},
+	}
+}
+
 func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
+	event := shortcutEventName(key, flags)
+	for _, binding := range panelNavigationBindings(shortcuts) {
+		if !panelNavigationKeyMatches(binding, event) {
+			continue
+		}
+		if !binding.enabled {
+			return "suppress", true
+		}
+		return binding.result, true
+	}
 	if action, handled := navigationKeyAction(key, flags); handled {
 		if !navigationActionEnabled(shortcuts, action) {
 			return "suppress", true
@@ -196,7 +235,8 @@ func previewKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 		return "hide", true
 	}
 	action, handled := historyKeyActionWith(shortcuts, key, flags, row)
-	if action == "previousCollection" || action == "nextCollection" {
+	if (action == "previousCollection" || action == "nextCollection") &&
+		(key == keyLeftArrow || key == keyRightArrow) {
 		return "", false
 	}
 	return action, handled

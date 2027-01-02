@@ -127,7 +127,7 @@ func TestResolveInteractionSearchBridgesExplicitListKeys(t *testing.T) {
 	for _, primary := range []string{"ctrl", "meta"} {
 		t.Run(primary, func(t *testing.T) {
 			for _, selected := range []bool{false, true} {
-				for _, key := range []string{"enter", "escape", "up", "down", "pageup", "pagedown", primary + "+up", primary + "+down"} {
+				for _, key := range []string{"enter", "escape", "pageup", "pagedown", primary + "+up", primary + "+down"} {
 					ctx := Interaction{Target: TargetSearch, TextSelected: selected, EditingKey: true}
 					// Custom Enter still bridges to an item action, except when
 					// copying would take the key from a local search selection.
@@ -139,6 +139,23 @@ func TestResolveInteractionSearchBridgesExplicitListKeys(t *testing.T) {
 						if got := ResolveInteraction(ctx, action, key, primary); got != want {
 							t.Errorf("selected %v action %q key %q = %d, want %d", selected, action, key, got, want)
 						}
+					}
+				}
+				for _, tc := range []struct {
+					action Action
+					key    string
+				}{{MoveUp, "up"}, {MoveDown, "down"}, {"", "up"}, {"", "down"}, {"suppress", "up"}, {"suppress", "down"}} {
+					ctx := Interaction{Target: TargetSearch, TextSelected: selected, EditingKey: true}
+					if got := ResolveInteraction(ctx, tc.action, tc.key, primary); got != RoutePanel {
+						t.Errorf("selected %v action %q key %q = %d, want panel", selected, tc.action, tc.key, got)
+					}
+				}
+				// Arrow keys only bridge when they are still the navigation bindings;
+				// another action assigned to an arrow stays local to the search field.
+				for _, action := range []Action{Paste, Copy, CopyPlain} {
+					ctx := Interaction{Target: TargetSearch, TextSelected: selected, EditingKey: true}
+					if got := ResolveInteraction(ctx, action, "up", primary); got != RouteComponent {
+						t.Errorf("selected %v action %q up = %d, want component", selected, action, got)
 					}
 				}
 			}
@@ -262,6 +279,54 @@ func TestResolveInteractionYieldsOnlyKeysUsedByFocusedControl(t *testing.T) {
 			ctx.ControlUsesKey = false
 			if got := ResolveInteraction(ctx, definition.Action, key, "ctrl"); got != RoutePanel {
 				t.Errorf("unused control key %q action %q = %d, want panel", key, definition.Action, got)
+			}
+		}
+	}
+}
+
+func TestCustomNavigationShortcutsBridgeModifiedKeysButKeepTypingAndArrowsLocal(t *testing.T) {
+	for _, primary := range []string{"ctrl", "meta"} {
+		for _, action := range []Action{MoveUp, MoveDown, PreviousCollection, NextCollection} {
+			ctx := Interaction{Target: TargetSearch, EditingKey: true}
+			for _, key := range []string{"ctrl+pagedown", "ctrl+pageup", "meta+pagedown", primary + "+tab", "alt+pagedown"} {
+				if got := ResolveInteraction(ctx, action, key, primary); got != RoutePanel {
+					t.Errorf("%s custom key %q = %d, want panel", action, key, got)
+				}
+				ctx.TextSelected = true
+				if got := ResolveInteraction(ctx, action, key, primary); got != RoutePanel {
+					t.Errorf("%s selected custom key %q = %d, want panel", action, key, got)
+				}
+				ctx.TextSelected = false
+			}
+			for _, key := range []string{"j", "w", "alt+j", primary + "+left", primary + "+right", "alt+left", "ctrl+backspace", "ctrl+delete", "shift+pagedown"} {
+				if got := ResolveInteraction(ctx, action, key, primary); got != RouteComponent {
+					t.Errorf("%s text-owned key %q = %d, want component", action, key, got)
+				}
+			}
+		}
+	}
+	// A primary-letter or F-key custom binding is already non-editing and still
+	// reaches the panel through the normal EditingKey fallback.
+	for _, action := range []Action{MoveUp, MoveDown, PreviousCollection, NextCollection} {
+		for _, key := range []string{"ctrl+j", "meta+pagedown", "f5"} {
+			if got := ResolveInteraction(Interaction{Target: TargetSearch}, action, key, "ctrl"); got != RoutePanel {
+				t.Errorf("%s non-editing key %q = %d, want panel", action, key, got)
+			}
+		}
+	}
+}
+
+func TestCustomCollectionShortcutWorksInPreviewOnlyWithoutTextSelection(t *testing.T) {
+	for _, action := range []Action{PreviousCollection, NextCollection} {
+		if got := ResolveInteraction(Interaction{Target: TargetPreview, EditingKey: true}, action, "ctrl+pagedown", "ctrl"); got != RoutePanel {
+			t.Errorf("%s preview without selection = %d, want panel", action, got)
+		}
+		if got := ResolveInteraction(Interaction{Target: TargetPreview, EditingKey: true, TextSelected: true}, action, "ctrl+pagedown", "ctrl"); got != RouteComponent {
+			t.Errorf("%s preview with selection = %d, want component", action, got)
+		}
+		for _, key := range []string{"left", "right", "shift+left", "meta+shift+left"} {
+			if got := ResolveInteraction(Interaction{Target: TargetPreview}, action, key, "meta"); got != RouteComponent {
+				t.Errorf("%s preview arrow %q = %d, want component", action, key, got)
 			}
 		}
 	}

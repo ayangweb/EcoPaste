@@ -74,3 +74,30 @@ func TestShortcutHelpHidesDisabledNavigation(t *testing.T) {
 		}
 	}
 }
+
+func TestShortcutHelpUsesConfiguredNavigationKeys(t *testing.T) {
+	shortcuts := presentation.DefaultPanelShortcuts()
+	shortcuts.MoveUp = "J"
+	shortcuts.MoveDown = "K"
+	shortcuts.PreviousCollection = "Control+PageUp"
+	shortcuts.NextCollection = "Control+PageDown"
+	items := shortcutHelpItemsFor(shortcuts)
+	want := map[string]string{
+		i18n.T(i18n.SettingsShortcutMoveUp):             formatShortcutGlyphs("J"),
+		i18n.T(i18n.SettingsShortcutMoveDown):           formatShortcutGlyphs("K"),
+		i18n.T(i18n.SettingsShortcutPreviousCollection): formatShortcutGlyphs("Control+PageUp"),
+		i18n.T(i18n.SettingsShortcutNextCollection):     formatShortcutGlyphs("Control+PageDown"),
+	}
+	found := 0
+	for _, item := range items {
+		if expected, ok := want[item.Label]; ok {
+			found++
+			if item.Keys != expected {
+				t.Errorf("help row %q keys = %q, want %q", item.Label, item.Keys, expected)
+			}
+		}
+	}
+	if found != len(want) {
+		t.Fatalf("help listed %d configured navigation rows, want %d", found, len(want))
+	}
+}

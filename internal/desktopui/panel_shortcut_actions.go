@@ -7,6 +7,13 @@ import (
 
 func (s *panelState) bindWindowShortcuts() {
 	cfg := s.shortcuts.Get()
+	// The arrow keys are the default navigation bindings but can be moved to
+	// other actions. Consume them while the list is focused so the widget's
+	// built-in arrow selection does not leak through after a rebind; later
+	// action bindings on the same key take precedence.
+	for _, key := range []string{"up", "down", "left", "right"} {
+		s.registerPanelKey(key, core.KeyOptions{When: core.KeyNotEditing, FocusWithin: s.listCommandsRef}, func() {})
+	}
 	bind := s.bindPanelAction
 	bind(shortcut.ShortcutHelp, cfg.ShortcutHelpEnabled, cfg.ShortcutHelp, s.toggleShortcutHelp)
 	bind(shortcut.Search, cfg.SearchEnabled, cfg.Search, func() {
@@ -85,16 +92,16 @@ func (s *panelState) bindWindowShortcuts() {
 		s.bindPanelKey(shortcut.Close, "escape", false, s.escapePanel)
 	}
 	s.bindPanelKey("", "mod+a", false, s.selectResults)
+	s.bindNavigationShortcut(shortcut.MoveUp, cfg.MoveUpEnabled, cfg.MoveUp, func() { s.moveSelection(-1) })
+	s.bindNavigationShortcut(shortcut.MoveDown, cfg.MoveDownEnabled, cfg.MoveDown, func() { s.moveSelection(1) })
+	s.bindNavigationShortcut(shortcut.PreviousCollection, cfg.PreviousCollectionEnabled, cfg.PreviousCollection, func() { s.moveCollection(-1) })
+	s.bindNavigationShortcut(shortcut.NextCollection, cfg.NextCollectionEnabled, cfg.NextCollection, func() { s.moveCollection(1) })
 	for _, item := range []struct {
 		action  shortcut.Action
 		enabled bool
 		keys    []string
 		run     func()
 	}{
-		{shortcut.MoveUp, cfg.MoveUpEnabled, []string{"up"}, func() { s.moveSelection(-1) }},
-		{shortcut.MoveDown, cfg.MoveDownEnabled, []string{"down"}, func() { s.moveSelection(1) }},
-		{shortcut.PreviousCollection, cfg.PreviousCollectionEnabled, []string{"left"}, func() { s.moveCollection(-1) }},
-		{shortcut.NextCollection, cfg.NextCollectionEnabled, []string{"right"}, func() { s.moveCollection(1) }},
 		{shortcut.MoveUp, cfg.MoveUpEnabled, []string{"shift+up"}, func() { s.extendSelection(-1) }},
 		{shortcut.MoveDown, cfg.MoveDownEnabled, []string{"shift+down"}, func() { s.extendSelection(1) }},
 		{shortcut.JumpFirst, cfg.JumpFirstEnabled, []string{"home", "mod+up"}, func() { s.jumpSelection(false) }},
@@ -123,4 +130,25 @@ func (s *panelState) bindWindowShortcuts() {
 	if s.livePreviewSelection() && s.previewRef.HoldsFocus() {
 		s.bindPanelKey("", "mod+c", false, func() {})
 	}
+}
+
+// bindNavigationShortcut binds one customizable navigation action. Its stored
+// key is independent of the fixed multi-select Shift+Up/Down extension; when
+// disabled, the configured key is consumed instead of leaking to the list.
+func (s *panelState) bindNavigationShortcut(action shortcut.Action, enabled bool, value string, run func()) {
+	key := ""
+	if value != "" || enabled {
+		if value == "" {
+			value = shortcut.DefaultKeys(action)
+		}
+		key = shortcut.NSGoKey(value)
+	}
+	if key == "" {
+		return
+	}
+	if !enabled {
+		s.registerPanelKey(key, core.KeyOptions{When: core.KeyNotEditing, FocusWithin: s.listCommandsRef}, func() {})
+		return
+	}
+	s.bindPanelKey(action, key, true, run)
 }

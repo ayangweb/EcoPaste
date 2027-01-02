@@ -413,6 +413,9 @@ func validateShortcuts(s Settings) error {
 		} else if err := shortcut.Validate(keys, definition.Scope); err != nil {
 			return fmt.Errorf("shortcut %s: %w", definition.Action, err)
 		}
+		if definition.Scope == shortcut.ScopeWindow && shortcut.IsRangeSelectionKey(keys) {
+			return fmt.Errorf("shortcut %s: %w: conflicts with range selection", definition.Action, shortcut.ErrConflict)
+		}
 		if seen[definition.Scope] == nil {
 			seen[definition.Scope] = map[string]shortcut.Action{}
 		}

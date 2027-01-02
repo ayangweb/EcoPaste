@@ -177,7 +177,7 @@ func TestKeyVocabulary(t *testing.T) {
 }
 
 func TestWindowStandaloneKeysAndRecording(t *testing.T) {
-	for _, key := range []string{"Space", "Enter", "Tab", "Backspace", "Delete", "Esc", "ArrowUp"} {
+	for _, key := range []string{"Space", "Enter", "Tab", "Backspace", "Delete", "Esc", "ArrowUp", "J", "K", "W", "A", "S", "D"} {
 		var recording Recording
 		recording.Press(key)
 		if got := recording.CompleteFor(ScopeWindow); got != key {
@@ -188,9 +188,9 @@ func TestWindowStandaloneKeysAndRecording(t *testing.T) {
 		}
 	}
 	var letter Recording
-	letter.Press("C")
-	if got := letter.CompleteFor(ScopeWindow); got != "" {
-		t.Fatalf("window recording accepted bare letter: %q", got)
+	letter.Press("c")
+	if got := letter.CompleteFor(ScopeWindow); got != "C" {
+		t.Fatalf("window recording rejected bare letter: %q", got)
 	}
 }
 
@@ -203,6 +203,9 @@ func TestCanonicalAndValidationErrors(t *testing.T) {
 	}
 	if got, err := Canonical("Space", ScopeWindow); err != nil || got != "Space" {
 		t.Fatalf("window standalone Canonical = %q, %v", got, err)
+	}
+	if got, err := Canonical("w", ScopeWindow); err != nil || got != "W" {
+		t.Fatalf("window letter Canonical = %q, %v", got, err)
 	}
 	for input, want := range map[string]string{
 		"alt+numpad0":           "Alt+Numpad0",
@@ -227,7 +230,6 @@ func TestCanonicalAndValidationErrors(t *testing.T) {
 		{value: "Hyper+C", scope: ScopeGlobal, want: ErrUnsupportedMod},
 		{value: "Alt+Nope", scope: ScopeGlobal, want: ErrUnsupportedKey},
 		{value: "Space", scope: ScopeGlobal, want: ErrMissingModifier},
-		{value: "C", scope: ScopeWindow, want: ErrMissingModifier},
 	}
 	for _, tc := range cases {
 		if _, err := Canonical(tc.value, tc.scope); !errors.Is(err, tc.want) {
@@ -279,13 +281,13 @@ func TestReservedKeysForUsesGivenPrimaryModifier(t *testing.T) {
 }
 
 func TestDefinitionsMarkFixedActions(t *testing.T) {
-	for _, action := range []Action{PasteNth, Preview, Close, MoveUp, MoveDown, JumpFirst, JumpLast, PageUp, PageDown} {
+	for _, action := range []Action{PasteNth, Preview, Close, JumpFirst, JumpLast, PageUp, PageDown} {
 		definition, ok := DefinitionFor(action)
 		if !ok || definition.Customizable || definition.Scope != ScopeWindow {
 			t.Errorf("%s should be a fixed window action, got %+v, %v", action, definition, ok)
 		}
 	}
-	for _, action := range []Action{Paste, Delete, Copy, CopyPlain, Open, Favorite, Pin, Note, Search, PinWindow, NewGroup, ShortcutHelp} {
+	for _, action := range []Action{Paste, Delete, Copy, CopyPlain, Open, Favorite, Pin, Note, MoveUp, MoveDown, PreviousCollection, NextCollection, Search, PinWindow, NewGroup, ShortcutHelp} {
 		definition, ok := DefinitionFor(action)
 		if !ok || !definition.Customizable || definition.Scope != ScopeWindow {
 			t.Errorf("%s definition = %+v, %v; want customizable window action", action, definition, ok)

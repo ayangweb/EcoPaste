@@ -188,9 +188,27 @@ func historyTableKeyDown(self objc.ID, _ objc.SEL, event objc.ID) {
 		sendSuper[objc.ID](self, historyTableClass, sel("keyDown:"), event)
 		return
 	}
-	if !p.handlePanelKeyEvent(event) {
-		sendSuper[objc.ID](self, historyTableClass, sel("keyDown:"), event)
+	if p.handlePanelKeyEvent(event) || unboundHistoryArrowKey(event) {
+		return
 	}
+	sendSuper[objc.ID](self, historyTableClass, sel("keyDown:"), event)
+}
+
+// unboundHistoryArrowKey reports a plain arrow the panel no longer maps to any
+// enabled action. Consuming it keeps NSTableView's native row selection from
+// becoming a hidden fallback after item/collection shortcuts are rebound.
+func unboundHistoryArrowKey(event objc.ID) bool {
+	if event == 0 {
+		return false
+	}
+	if userModifiers(uint64(send[uint](event, sel("modifierFlags")))) != 0 {
+		return false
+	}
+	switch send[uint16](event, sel("keyCode")) {
+	case keyLeftArrow, keyRightArrow, keyUpArrow, keyDownArrow:
+		return true
+	}
+	return false
 }
 
 func historyTableMenuNeedsUpdate(self objc.ID, _ objc.SEL, menu objc.ID) {

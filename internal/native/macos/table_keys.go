@@ -10,10 +10,10 @@ func historyKeyAction(key uint16, flags uint64, row presentation.HistoryRow) (st
 	return historyKeyActionWith(presentation.DefaultPanelShortcuts(), key, flags, row)
 }
 
-// navigationKeyAction maps the navigation keys while ignoring the Function
-// and NumericPad flags AppKit attaches to every arrow and navigation key.
-// Treating those synthetic flags as real modifiers made plain Up/Down look
-// like page keys and plain Left/Right jump to the ends of the list.
+// navigationKeyAction maps the fixed navigation keys while ignoring the
+// Function and NumericPad flags AppKit attaches to every arrow and navigation
+// key. Item and collection arrows are customizable and matched from the
+// configured bindings in historyKeyActionWith.
 func navigationKeyAction(key uint16, flags uint64) (string, bool) {
 	commandOnly := commandShortcut(flags)
 	unmodified := userModifiers(flags) == 0
@@ -28,14 +28,6 @@ func navigationKeyAction(key uint16, flags uint64) (string, bool) {
 		return "pageUp", true
 	case key == keyPageDown && unmodified:
 		return "pageDown", true
-	case key == keyUpArrow && unmodified:
-		return "previousRow", true
-	case key == keyDownArrow && unmodified:
-		return "nextRow", true
-	case key == keyLeftArrow && unmodified:
-		return "previousCollection", true
-	case key == keyRightArrow && unmodified:
-		return "nextCollection", true
 	}
 	return "", false
 }

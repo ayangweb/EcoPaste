@@ -97,10 +97,10 @@ func Definitions() []Definition {
 		{Action: Note, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("M")},
 		{Action: MoveToGroup, Scope: ScopeWindow, Customizable: true},
 		{Action: Delete, Scope: ScopeWindow, Customizable: true, DefaultKeys: "Backspace"},
-		{Action: MoveUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowUp"},
-		{Action: MoveDown, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowDown"},
-		{Action: PreviousCollection, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowLeft"},
-		{Action: NextCollection, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowRight"},
+		{Action: MoveUp, Scope: ScopeWindow, Customizable: true, DefaultKeys: "ArrowUp"},
+		{Action: MoveDown, Scope: ScopeWindow, Customizable: true, DefaultKeys: "ArrowDown"},
+		{Action: PreviousCollection, Scope: ScopeWindow, Customizable: true, DefaultKeys: "ArrowLeft"},
+		{Action: NextCollection, Scope: ScopeWindow, Customizable: true, DefaultKeys: "ArrowRight"},
 		{Action: JumpFirst, Scope: ScopeWindow, Customizable: false, DefaultKeys: "Home"},
 		{Action: JumpLast, Scope: ScopeWindow, Customizable: false, DefaultKeys: "End"},
 		{Action: PageUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "PageUp"},
@@ -131,8 +131,9 @@ func DefaultKeys(action Action) string {
 
 // ReservedKeys expands a stored value into every key combination reserved by
 // that binding. Default paste, delete, numbered paste and first/last item
-// navigation keep a second built-in key as a familiar alias. List navigation
-// also reserves its Shift combination for range selection.
+// navigation keep a second built-in key as a familiar alias. MoveUp/MoveDown
+// always reserve the fixed Shift+ArrowUp/Down range-selection gestures, even
+// when their navigation keys are customized.
 func ReservedKeys(action Action, keys string) []string {
 	return ReservedKeysFor(action, keys, PrimaryModifier())
 }
@@ -168,10 +169,19 @@ func ReservedKeysFor(action Action, keys, primary string) []string {
 	if action == JumpLast && Same(keys, DefaultKeys(JumpLast)) {
 		reserved = append(reserved, primary+"+ArrowDown")
 	}
-	if (action == MoveUp || action == MoveDown) && Same(keys, DefaultKeys(action)) {
-		reserved = append(reserved, "Shift+"+keys)
+	switch action {
+	case MoveUp:
+		reserved = append(reserved, "Shift+ArrowUp")
+	case MoveDown:
+		reserved = append(reserved, "Shift+ArrowDown")
 	}
 	return reserved
+}
+
+// IsRangeSelectionKey reports whether value is one of the fixed panel range
+// selection gestures that cannot be assigned to a window shortcut.
+func IsRangeSelectionKey(value string) bool {
+	return Same(value, "Shift+ArrowUp") || Same(value, "Shift+ArrowDown")
 }
 
 var (
@@ -240,9 +250,15 @@ func LocalizeError(err error) error {
 }
 
 // IsWindowStandaloneKey reports whether key can be bound without a modifier
-// inside the clipboard panel.
+// inside the clipboard panel. Single letters stay available there so Vim-style
+// or WASD navigation can be configured, while the search field keeps text
+// input priority whenever it is focused.
 func IsWindowStandaloneKey(key string) bool {
-	switch strings.ToLower(key) {
+	key = strings.ToLower(key)
+	if len(key) == 1 && key[0] >= 'a' && key[0] <= 'z' {
+		return true
+	}
+	switch key {
 	case "space", "tab", "enter", "backspace", "delete", "esc", "escape",
 		"home", "end", "pageup", "pagedown", "arrowup", "arrowdown", "arrowleft", "arrowright":
 		return true
