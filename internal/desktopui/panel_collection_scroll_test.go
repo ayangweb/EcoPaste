@@ -149,6 +149,216 @@ func TestCollectionRailHorizontalWheelKeepsAddAndSelection(t *testing.T) {
 func TestCollectionRailReachesGroupsBeyondEachEagerRows(t *testing.T) {
 	app, state := collectionScrollFixture(t, 64)
 	app.WaitFor("id:capsule-group-g63", time.Second)
+	app.Post(func() { state.setCollection("g61", false) })
+	assertCollectionVisible(t, app, "capsule-group-g61")
+	assertCollectionVisible(t, app, "capsule-group-g60")
+	assertCollectionVisible(t, app, "capsule-group-g62")
 	app.Post(func() { state.setCollection("g63", false) })
 	assertCollectionVisible(t, app, "capsule-group-g63")
+}
+
+func assertCollectionOffset(t *testing.T, app *nsgotest.App, want float64) {
+	t.Helper()
+	app.WaitUntil(time.Second, func() bool {
+		return math.Abs(float64(app.Find("id:collection-scroll").Offset.X)-want) <= 0.5
+	})
+}
+
+func TestCollectionRailRevealsNeighborsInBothDirectionsWithMinimumMovement(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	rail := app.Find("id:collection-scroll").Bounds()
+	last := app.Find("id:capsule-group-g5").Bounds()
+	want := float64(last.Origin.X + last.Size.Width - rail.Origin.X - rail.Size.Width)
+	app.Post(func() { state.setCollection("g4", false) })
+	for _, id := range []string{"g3", "g4", "g5"} {
+		assertCollectionVisible(t, app, "capsule-group-"+id)
+	}
+	assertCollectionOffset(t, app, want)
+
+	// Moving backward also reveals the preceding neighbor and only scrolls
+	// as far as needed to reach that neighbor's left edge.
+	previous := app.Find("id:capsule-group-g2").Bounds()
+	want += math.Min(0, float64(previous.Origin.X-rail.Origin.X))
+	app.Post(func() { state.setCollection("g3", false) })
+	assertCollectionVisible(t, app, "capsule-group-g3")
+	assertCollectionVisible(t, app, "capsule-group-g2")
+	assertCollectionVisible(t, app, "capsule-group-g4")
+	assertCollectionOffset(t, app, want)
+
+	// When the whole target already fits, changing collection keeps the offset.
+	app.Resize(900, 42)
+	app.Scroll("id:collection-scroll", -10000)
+	app.Post(func() { state.setCollection("g1", false) })
+	assertCollectionVisible(t, app, "capsule-group-g0")
+	assertCollectionVisible(t, app, "capsule-group-g2")
+	assertCollectionOffset(t, app, 0)
+}
+
+func TestCollectionRailTrimsContextBeforeClippingSelection(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	app.Post(func() {
+		groups := append([]presentation.GroupOption(nil), state.groups.Get()...)
+		groups[5].Name = "A very long following collection name"
+		state.groups.Set(groups)
+	})
+	app.Resize(260, 42)
+	app.Post(func() { state.setCollection("g4", false) })
+	assertCollectionVisible(t, app, "capsule-group-g4")
+	app.WaitUntil(time.Second, func() bool {
+		rail := app.Find("id:collection-scroll").Bounds()
+		selected := app.Find("id:capsule-group-g4").Bounds()
+		next := app.Find("id:capsule-group-g5").Bounds()
+		right := rail.Origin.X + rail.Size.Width
+		previous := app.Find("id:capsule-group-g3").Bounds()
+		return selected.Origin.X > rail.Origin.X && previous.Origin.X < rail.Origin.X &&
+			previous.Origin.X+previous.Size.Width > rail.Origin.X &&
+			next.Origin.X < right && next.Origin.X+next.Size.Width > right
+	})
+
+	// A capsule wider than the viewport has no room for extra context.
+	app.Resize(140, 42)
+	app.Post(func() { state.setCollection("g5", false) })
+	app.WaitUntil(time.Second, func() bool {
+		rail := app.Find("id:collection-scroll").Bounds()
+		selected := app.Find("id:capsule-group-g5").Bounds()
+		return selected.Size.Width > rail.Size.Width && math.Abs(float64(selected.Origin.X-rail.Origin.X)) <= 0.5
+	})
+}
+
+func TestCollectionRailContextUsesFreshNeighborLayout(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	app.Post(func() {
+		state.setCollection("g4", false)
+		groups := append([]presentation.GroupOption(nil), state.groups.Get()...)
+		groups[3].Name = "A much longer preceding collection"
+		groups[5].Name = "A much longer following collection"
+		state.groups.Set(groups)
+	})
+	assertCollectionVisible(t, app, "capsule-group-g4")
+	app.WaitUntil(time.Second, func() bool {
+		rail := app.Find("id:collection-scroll").Bounds()
+		previous := app.Find("id:capsule-group-g3").Bounds()
+		next := app.Find("id:capsule-group-g5").Bounds()
+		right := rail.Origin.X + rail.Size.Width
+		return previous.Origin.X < rail.Origin.X && previous.Origin.X+previous.Size.Width > rail.Origin.X &&
+			next.Origin.X < right && next.Origin.X+next.Size.Width > right
+	})
+}
+
+func TestCollectionRailNeighborContextClampsAtLastGroup(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	app.Post(func() { state.setCollection("g10", false) })
+	assertCollectionVisible(t, app, "capsule-group-g10")
+	assertCollectionVisible(t, app, "capsule-group-g11")
+	rail := app.Find("id:collection-scroll")
+	want := float64(rail.Content.Width - rail.Frame.Size.Width)
+	assertCollectionOffset(t, app, want)
+	app.Post(func() { state.setCollection("g11", false) })
+	assertCollectionVisible(t, app, "capsule-group-g11")
+	assertCollectionOffset(t, app, want)
+}
+
+func TestCollectionRailNeighborContextClampsAtFirstCollection(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	app.Post(func() { state.setCollection("g11", false) })
+	assertCollectionVisible(t, app, "capsule-group-g11")
+	app.Post(func() { state.setCollection("", false) })
+	assertCollectionVisible(t, app, "capsule-all")
+	assertCollectionVisible(t, app, "capsule-favorite")
+	assertCollectionOffset(t, app, 0)
+}
+
+func TestCollectionRailLayoutDoesNotRestoreManuallyHiddenContext(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	app.Post(func() { state.setCollection("g4", false) })
+	assertCollectionVisible(t, app, "capsule-group-g5")
+	app.Scroll("id:collection-scroll", -25)
+	assertCollectionVisible(t, app, "capsule-group-g4")
+	rail := app.Find("id:collection-scroll")
+	want := float64(rail.Offset.X)
+	last := app.Find("id:capsule-group-g5").Bounds()
+	viewport := rail.Bounds()
+	if last.Origin.X+last.Size.Width <= viewport.Origin.X+viewport.Size.Width {
+		t.Fatal("fixture did not manually hide the following context")
+	}
+	app.Resize(400, 42)
+	assertCollectionOffset(t, app, want)
+	app.Post(func() {
+		groups := append([]presentation.GroupOption(nil), state.groups.Get()...)
+		groups[5].Name = "Long renamed following collection"
+		state.groups.Set(groups)
+	})
+	app.WaitUntil(time.Second, func() bool {
+		return app.Find("id:capsule-group-g5").Props.Label == "Long renamed following collection"
+	})
+	assertCollectionVisible(t, app, "capsule-group-g4")
+	assertCollectionOffset(t, app, want)
+	app.Post(func() { state.setCollection("g4", false) })
+	app.Settle()
+	assertCollectionOffset(t, app, want)
+}
+
+func TestCollectionRailLayoutDoesNotRestoreManuallyHiddenPrecedingContext(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	app.Post(func() { state.setCollection("g4", false) })
+	assertCollectionVisible(t, app, "capsule-group-g3")
+	rail := app.Find("id:collection-scroll").Bounds()
+	previous := app.Find("id:capsule-group-g3").Bounds()
+	app.Scroll("id:collection-scroll", previous.Origin.X-rail.Origin.X+10)
+	assertCollectionVisible(t, app, "capsule-group-g4")
+	want := float64(app.Find("id:collection-scroll").Offset.X)
+	if app.Find("id:capsule-group-g3").Bounds().Origin.X >= rail.Origin.X {
+		t.Fatal("fixture did not manually hide the preceding context")
+	}
+	app.Resize(400, 42)
+	assertCollectionOffset(t, app, want)
+	app.Post(func() {
+		groups := append([]presentation.GroupOption(nil), state.groups.Get()...)
+		groups[5].Name = "Long renamed following collection"
+		state.groups.Set(groups)
+	})
+	app.WaitUntil(time.Second, func() bool {
+		return app.Find("id:capsule-group-g5").Props.Label == "Long renamed following collection"
+	})
+	assertCollectionVisible(t, app, "capsule-group-g4")
+	assertCollectionOffset(t, app, want)
+}
+
+func TestCollectionRailRevealsContextWhenSelectedGroupArrives(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	app.Post(func() { state.setCollection("later", false) })
+	app.Settle()
+	if app.Exists("id:capsule-group-later") {
+		t.Fatal("fixture already mounted the pending selected collection")
+	}
+	app.Post(func() {
+		groups := append([]presentation.GroupOption(nil), state.groups.Get()...)
+		state.groups.Set(append(groups,
+			presentation.GroupOption{ID: "later", Name: "Later"},
+			presentation.GroupOption{ID: "next", Name: "Next"},
+			presentation.GroupOption{ID: "last", Name: "Last"},
+		))
+	})
+	for _, id := range []string{"g11", "later", "next"} {
+		app.WaitFor("id:capsule-group-"+id, time.Second)
+		assertCollectionVisible(t, app, "capsule-group-"+id)
+	}
+}
+
+func TestCollectionRailManualScrollCancelsPendingGroupContext(t *testing.T) {
+	app, state := collectionScrollFixture(t, 12)
+	app.Post(func() { state.setCollection("later", false) })
+	app.Settle()
+	app.Wheel("id:collection-scroll", core.Point{X: -100}, core.Modifiers{})
+	assertCollectionOffset(t, app, 100)
+	app.Post(func() {
+		groups := append([]presentation.GroupOption(nil), state.groups.Get()...)
+		state.groups.Set(append(groups, presentation.GroupOption{ID: "later", Name: "Later"}))
+	})
+	app.WaitFor("id:capsule-group-later", time.Second)
+	app.Settle()
+	assertCollectionOffset(t, app, 100)
+	if !app.Find("id:capsule-group-later").Props.Selected {
+		t.Fatal("manual scrolling changed the pending collection")
+	}
 }

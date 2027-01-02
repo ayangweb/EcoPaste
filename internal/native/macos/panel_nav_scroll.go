@@ -2,7 +2,10 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ebitengine/purego/objc"
+)
 
 var (
 	navScrollClass objc.Class
@@ -17,6 +20,11 @@ func registerNavScrollClass() error {
 			// A conventional wheel reports lines on the vertical axis, so map
 			// those lines to horizontal movement in this single-row control.
 			nav := navsByScroll[self]
+			if nav != nil {
+				// A later user gesture wins over a collection whose label has
+				// not arrived yet; mounting it must not undo manual scrolling.
+				nav.revealPending = false
+			}
 			if nav != nil && !send[bool](event, sel("hasPreciseScrollingDeltas")) &&
 				send[float64](event, sel("scrollingDeltaX")) == 0 {
 				clip := self.Send(sel("contentView"))
@@ -80,7 +88,7 @@ func (n *panelNav) layout() {
 	setFrame(n.plus, n.width-panelNavPaddingEnd-panelNavActionSize,
 		(panelNavHeight-panelNavActionSize)/2, panelNavActionSize, panelNavActionSize)
 	if reveal {
-		n.revealSelection()
+		n.revealSelection(false)
 	}
 }
 
@@ -91,11 +99,28 @@ func (n *panelNav) scrollTo(x float64) {
 	n.scroll.Send(sel("reflectScrolledClipView:"), clip)
 }
 
-func (n *panelNav) revealSelection() {
+func (n *panelNav) revealSelection(context bool) {
+	spans := make([]presentation.CollectionSpan, len(n.capsules))
+	for index, capsule := range n.capsules {
+		frame := send[CGRect](capsule, sel("frame"))
+		spans[index] = presentation.CollectionSpan{Start: frame.Origin.X, End: frame.Origin.X + frame.Size.Width}
+	}
+	visible := bounds(n.scroll.Send(sel("contentView")))
 	for index, item := range n.items {
-		if n.isSelected(item) {
-			capsule := n.capsules[index]
-			capsule.Send(sel("scrollRectToVisible:"), bounds(capsule))
+		if n.isSelected(item) && index < len(spans) {
+			span := spans[index]
+			if context {
+				var ok bool
+				span, ok = presentation.CollectionRevealSpan(spans, index, visible.Size.Width)
+				if !ok {
+					return
+				}
+			}
+			// Move only as far as needed for the requested interval. For an
+			// oversized selected capsule, keep its leading edge reachable.
+			x := max(visible.Origin.X, span.End-visible.Size.Width)
+			x = min(x, span.Start)
+			n.scrollTo(x)
 			n.revealPending = false
 			return
 		}

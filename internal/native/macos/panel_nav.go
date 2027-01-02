@@ -334,7 +334,8 @@ func (n *panelNav) syncItems() {
 	if slices.Equal(items, n.items) {
 		return
 	}
-	reveal := n.revealPending || n.selectionVisible()
+	pending := n.revealPending
+	reveal := pending || n.selectionVisible()
 	n.releaseCapsules()
 	n.items = items
 	for index, item := range n.items {
@@ -352,7 +353,7 @@ func (n *panelNav) syncItems() {
 	}
 	n.layout()
 	if reveal {
-		n.revealSelection()
+		n.revealSelection(pending)
 	}
 }
 
@@ -431,7 +432,7 @@ func (n *panelNav) applySelection(group string, favorite bool) {
 	}
 	if changed {
 		n.revealPending = true
-		n.revealSelection()
+		n.revealSelection(true)
 	}
 }
 

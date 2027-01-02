@@ -12,6 +12,7 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 	refs := make(map[string]*core.Ref)
 	scrollRef := new(core.Ref)
 	keepSelectionVisible := true
+	pendingContext := false
 	selectedID := func() string {
 		if state.favoriteOnly.Get() {
 			return "favorite"
@@ -23,8 +24,57 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 			ref.Reveal(core.RevealOptions{Horizontal: core.ScrollAlignNearest})
 		}
 	}
+	revealContext := func() {
+		id := selectedID()
+		ref := refs[id]
+		if !pendingContext || ref == nil {
+			return
+		}
+		// Measure after layout so newly mounted or renamed neighbors contribute
+		// their current widths rather than the previous commit's frames.
+		ref.Measure(func(_ core.Bounds, selected core.Bounds, ok bool) {
+			if !ok || !pendingContext || selectedID() != id {
+				return
+			}
+			viewport, ok := scrollRef.Bounds()
+			if !ok {
+				return
+			}
+			ids := []string{"group:", "favorite"}
+			for _, group := range state.groups.Get() {
+				ids = append(ids, "group:"+group.ID)
+			}
+			spans := make([]presentation.CollectionSpan, len(ids))
+			index := -1
+			for i, itemID := range ids {
+				itemRef := refs[itemID]
+				if itemRef == nil {
+					return
+				}
+				box, mounted := itemRef.Bounds()
+				if !mounted {
+					return
+				}
+				spans[i] = presentation.CollectionSpan{Start: float64(box.Origin.X), End: float64(box.Origin.X + box.Size.Width)}
+				if itemID == id {
+					index = i
+				}
+			}
+			target, ok := presentation.CollectionRevealSpan(spans, index, float64(viewport.Size.Width))
+			if !ok {
+				return
+			}
+			pendingContext = false
+			ref.RevealBox(core.Bounds{
+				Origin: core.Point{X: core.Points(target.Start) - selected.Origin.X},
+				Size:   core.Size{Width: core.Points(target.End - target.Start), Height: selected.Size.Height},
+			}, core.RevealOptions{Horizontal: core.ScrollAlignNearest})
+		})
+	}
 	keepVisible := func(core.Bounds) {
-		if keepSelectionVisible {
+		if pendingContext {
+			revealContext()
+		} else if keepSelectionVisible {
 			reveal()
 		}
 	}
@@ -32,8 +82,12 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 		if event.Stale {
 			return
 		}
+		// A real scroll takes priority over a selection still awaiting its
+		// capsule, which can arrive later with an asynchronous group refresh.
+		pendingContext = false
 		ref := refs[selectedID()]
 		if ref == nil {
+			keepSelectionVisible = false
 			return
 		}
 		selected, selectedOK := ref.Bounds()
@@ -53,20 +107,21 @@ func panelCapsules(cx *core.Scope, state *panelState) core.Node {
 		})
 		return core.View{
 			Ref: ref, Style: core.Style{FlexShrink: core.NoShrink},
-			OnLayout: func(core.Bounds) {
-				if selectedID() == id && keepSelectionVisible {
-					reveal()
+			OnLayout: func(bounds core.Bounds) {
+				if selectedID() == id {
+					keepVisible(bounds)
 				}
 			},
 			Children: []core.Node{node},
 		}
 	}
-	// Selection changes reveal only the new collection. Wheel scrolling and
-	// identical group refreshes leave the reader's manual offset alone.
+	// Only a changed collection requests neighboring context. Layout maintenance
+	// keeps the selection visible without restoring context after manual scrolls.
 	cx.Effect(func() {
 		_ = selectedID()
 		keepSelectionVisible = true
-		cx.Post(reveal)
+		pendingContext = true
+		cx.Post(revealContext)
 	})
 	groups := core.Show{
 		When: func() bool { return len(state.groups.Get()) != 0 },
