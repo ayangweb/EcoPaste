@@ -125,6 +125,10 @@ func navigationActionEnabled(shortcuts presentation.PanelShortcuts, action strin
 		return shortcuts.PageDownEnabled
 	case "previousRow":
 		return shortcuts.MoveUpEnabled
+	case "previousCollection":
+		return shortcuts.PreviousCollectionEnabled
+	case "nextCollection":
+		return shortcuts.NextCollectionEnabled
 	case "nextRow":
 		return shortcuts.MoveDownEnabled
 	}
@@ -198,5 +202,9 @@ func previewKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 		}
 		return "", false
 	}
-	return historyKeyActionWith(shortcuts, key, flags, row)
+	action, handled := historyKeyActionWith(shortcuts, key, flags, row)
+	if action == "previousCollection" || action == "nextCollection" {
+		return "", false
+	}
+	return action, handled
 }

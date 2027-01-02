@@ -394,6 +394,8 @@ func TestSettingsShortcutNavigationRowsAreFixed(t *testing.T) {
 	}{
 		{id: "settings-shortcut-window-moveUp", label: "↑"},
 		{id: "settings-shortcut-window-moveDown", label: "↓"},
+		{id: "settings-shortcut-window-previousCollection", label: "←"},
+		{id: "settings-shortcut-window-nextCollection", label: "→"},
 		{id: "settings-shortcut-window-jumpFirst", label: "Home"},
 		{id: "settings-shortcut-window-jumpLast", label: "End"},
 		{id: "settings-shortcut-window-pageUp", label: "PgUp"},

@@ -78,7 +78,8 @@ func panelWindowBecameKey(self objc.ID, _ objc.SEL, note objc.ID) {
 		return
 	}
 	// The search field always takes focus when the panel opens, so typing
-	// filters immediately; arrow keys then move into the list.
+	// filters immediately; with an empty query, arrows navigate the list and
+	// collections without taking AppKit's field editor away from the search.
 	window.Send(sel("makeFirstResponder:"), p.search)
 }
 

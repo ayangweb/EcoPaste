@@ -3,6 +3,7 @@
 package macos
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
@@ -29,14 +30,7 @@ const (
 	panelNavTitleSize   = 13.0
 	panelNavLabelAlpha  = 0.66
 
-	// panelNavCompactPad and panelNavCompactGap tighten the capsules when
-	// the bar is too narrow for the default spacing.
-	panelNavCompactPad = 6.0
-	panelNavCompactGap = 2.0
-
-	// panelNavFixedCapsules is how many category capsules always stay in the
-	// bar; only trailing group capsules can be dropped when it runs out of
-	// width.
+	// The built-in collections precede the custom groups.
 	panelNavFixedCapsules = 2
 
 	// panelNavCapsuleTextMax bounds the label width of one capsule. Group
@@ -142,13 +136,16 @@ var (
 
 // panelNav is the top child window of the clipboard panel.
 type panelNav struct {
-	panel    *Panel
-	window   objc.ID
-	surface  objc.ID
-	effect   objc.ID
-	tint     objc.ID
-	favorite bool
-	groupID  string
+	panel         *Panel
+	window        objc.ID
+	surface       objc.ID
+	effect        objc.ID
+	tint          objc.ID
+	scroll        objc.ID
+	document      objc.ID
+	revealPending bool
+	favorite      bool
+	groupID       string
 	// menuGroupID is the group whose capsule menu is open. Right-clicking a
 	// capsule must not select it, so menu actions read this target instead of
 	// the bar's current collection.
@@ -246,6 +243,9 @@ func registerNavClasses() error {
 	if err != nil {
 		return err
 	}
+	if err := registerNavScrollClass(); err != nil {
+		return err
+	}
 	navObserverClass, err = objc.RegisterClass("EcoPasteNavObserver", class("NSObject"), nil, nil,
 		[]objc.MethodDef{
 			{Cmd: sel("parentChanged:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
@@ -304,6 +304,7 @@ func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 	nav.effect.Send(sel("release"))
 	surface.Send(sel("release"))
 
+	nav.buildScrollView()
 	nav.syncItems()
 
 	nav.plus = newCircularIconButton()
@@ -329,8 +330,14 @@ func newPanelNav(p *Panel, parent objc.ID) *panelNav {
 // runs whenever the group list or the language changes, which is rare enough
 // that recreating the views is cheaper than diffing them.
 func (n *panelNav) syncItems() {
+	items := n.panel.navItems()
+	if slices.Equal(items, n.items) {
+		return
+	}
+	pending := n.revealPending
+	reveal := pending || n.selectionVisible()
 	n.releaseCapsules()
-	n.items = n.panel.navItems()
+	n.items = items
 	for index, item := range n.items {
 		capsule := objc.ID(navCapsuleClass).Send(sel("new"))
 		capsule.Send(sel("setBordered:"), false)
@@ -342,9 +349,12 @@ func (n *panelNav) syncItems() {
 		navsByCapsule[capsule] = n
 		navCapsuleHovers[capsule] = newViewTransition(capsule)
 		n.capsules = append(n.capsules, capsule)
-		n.surface.Send(sel("addSubview:"), capsule)
+		n.document.Send(sel("addSubview:"), capsule)
 	}
 	n.layout()
+	if reveal {
+		n.revealSelection(pending)
+	}
 }
 
 func (n *panelNav) releaseCapsules() {
@@ -389,57 +399,6 @@ func (n *panelNav) position() {
 		}, true)
 }
 
-func (n *panelNav) layout() {
-	setFrame(n.effect, 0, 0, n.width, panelNavHeight)
-	setFrame(n.tint, 0, 0, n.width, panelNavHeight)
-	pad, gap := panelNavCapsulePad, panelNavCapsuleGap
-	if n.usedWidth(pad, gap) > n.width {
-		pad, gap = panelNavCompactPad, panelNavCompactGap
-	}
-	n.pad = pad
-	widths := make([]float64, len(n.items))
-	for index, item := range n.items {
-		widths[index] = capsuleWidth(item.label, pad)
-	}
-	y := (panelNavHeight - panelNavCapsuleH) / 2
-	limit := n.width - panelNavPaddingEnd - panelNavActionSize
-	x := panelNavPadding
-	visible := len(n.capsules)
-	for index, capsule := range n.capsules {
-		// Groups past the bar's width stay in the filter menu, so the two
-		// categories always keep their place.
-		if index >= panelNavFixedCapsules && index < len(widths) && x+widths[index] > limit {
-			visible = index
-			break
-		}
-		if index < len(widths) {
-			capsule.Send(sel("setHidden:"), false)
-			setFrame(capsule, x, y, widths[index], panelNavCapsuleH)
-			x += widths[index] + gap
-		}
-	}
-	if visible < len(n.capsules) {
-		for _, capsule := range n.capsules[visible:] {
-			capsule.Send(sel("setHidden:"), true)
-		}
-	}
-	// syncItems lays out before the + button exists, when the bar is first
-	// built.
-	if n.plus != 0 {
-		setFrame(n.plus, n.width-panelNavPaddingEnd-panelNavActionSize,
-			(panelNavHeight-panelNavActionSize)/2, panelNavActionSize, panelNavActionSize)
-	}
-}
-
-// usedWidth reports how much of the bar the capsules need with one spacing.
-func (n *panelNav) usedWidth(pad, gap float64) float64 {
-	used := panelNavPadding + panelNavPaddingEnd + panelNavActionSize
-	for _, item := range n.items {
-		used += capsuleWidth(item.label, pad) + gap
-	}
-	return used
-}
-
 // capsuleWidth is the width one capsule needs for its dot and label.
 func capsuleWidth(label string, pad float64) float64 {
 	return pad*2 + panelNavDotSize + panelNavDotLabelGap + textWidth(capsuleLabel(label), panelNavTitleSize) + 1
@@ -465,10 +424,15 @@ func capsuleLabel(label string) string {
 // bar selects the collection (all, favorites or a group), while filter is the
 // independent content category chosen in the toolbar menu.
 func (n *panelNav) applySelection(group string, favorite bool) {
+	changed := n.groupID != group || (group == "" && n.favorite != favorite)
 	n.groupID = group
 	n.favorite = favorite
 	for _, capsule := range n.capsules {
 		capsule.Send(sel("setNeedsDisplay:"), true)
+	}
+	if changed {
+		n.revealPending = true
+		n.revealSelection(true)
 	}
 }
 
@@ -555,6 +519,8 @@ func (n *panelNav) close() {
 		parent.Send(sel("removeChildWindow:"), n.window)
 	}
 	delete(navsByBackground, n.surface)
+	delete(navsByBackground, n.document)
+	delete(navsByScroll, n.scroll)
 	n.window.Send(sel("orderOut:"), objc.ID(0))
 	n.window.Send(sel("close"))
 	n.releaseCapsules()

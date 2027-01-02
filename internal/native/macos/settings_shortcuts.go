@@ -42,6 +42,10 @@ func shortcutTitleKey(action shortcut.Action) i18n.Key {
 		return i18n.SettingsShortcutDelete
 	case shortcut.MoveUp:
 		return i18n.SettingsShortcutMoveUp
+	case shortcut.PreviousCollection:
+		return i18n.SettingsShortcutPreviousCollection
+	case shortcut.NextCollection:
+		return i18n.SettingsShortcutNextCollection
 	case shortcut.MoveDown:
 		return i18n.SettingsShortcutMoveDown
 	case shortcut.JumpFirst:

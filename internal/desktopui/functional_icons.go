@@ -44,7 +44,6 @@ var (
 
 	// The group overflow menu is an NSGo control without an AppKit equivalent,
 	// so it uses a matching Tabler glyph.
-	iconDots functionalIcon = tabler.Dots
 )
 
 const (

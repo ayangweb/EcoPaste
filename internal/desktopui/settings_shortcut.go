@@ -54,6 +54,10 @@ func desktopShortcutTitleKey(action string) i18n.Key {
 		return i18n.SettingsShortcutMoveUp
 	case shortcut.MoveDown:
 		return i18n.SettingsShortcutMoveDown
+	case shortcut.PreviousCollection:
+		return i18n.SettingsShortcutPreviousCollection
+	case shortcut.NextCollection:
+		return i18n.SettingsShortcutNextCollection
 	case shortcut.JumpFirst:
 		return i18n.SettingsShortcutJumpFirst
 	case shortcut.JumpLast:

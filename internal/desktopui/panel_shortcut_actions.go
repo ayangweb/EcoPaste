@@ -93,6 +93,8 @@ func (s *panelState) bindWindowShortcuts() {
 	}{
 		{shortcut.MoveUp, cfg.MoveUpEnabled, []string{"up"}, func() { s.moveSelection(-1) }},
 		{shortcut.MoveDown, cfg.MoveDownEnabled, []string{"down"}, func() { s.moveSelection(1) }},
+		{shortcut.PreviousCollection, cfg.PreviousCollectionEnabled, []string{"left"}, func() { s.moveCollection(-1) }},
+		{shortcut.NextCollection, cfg.NextCollectionEnabled, []string{"right"}, func() { s.moveCollection(1) }},
 		{shortcut.MoveUp, cfg.MoveUpEnabled, []string{"shift+up"}, func() { s.extendSelection(-1) }},
 		{shortcut.MoveDown, cfg.MoveDownEnabled, []string{"shift+down"}, func() { s.extendSelection(1) }},
 		{shortcut.JumpFirst, cfg.JumpFirstEnabled, []string{"home", "mod+up"}, func() { s.jumpSelection(false) }},

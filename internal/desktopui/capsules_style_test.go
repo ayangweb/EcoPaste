@@ -125,7 +125,7 @@ func TestPanelCapsuleAccentsAdaptToAppearance(t *testing.T) {
 	}
 }
 
-func TestPanelGroupOverflowDotAdaptsToAppearance(t *testing.T) {
+func TestPanelScrolledGroupDotAdaptsToAppearance(t *testing.T) {
 	history := &fakeHistory{
 		groups: []presentation.GroupOption{
 			{ID: "g-work", Name: "Work"},
@@ -135,20 +135,20 @@ func TestPanelGroupOverflowDotAdaptsToAppearance(t *testing.T) {
 		},
 	}
 	app := startPanel(t, Model{History: history})
-	app.WaitFor("id:group-overflow", 2*time.Second)
-	app.Press("id:group-overflow")
-	dot := app.WaitFor("id:group-overflow-dot-g-learning", 2*time.Second)
-	overflowColors := groupDotPalette[presentation.GroupDotPaletteIndex(3)]
-	if dot.Style.Background != core.RGB(overflowColors.lightHex) {
-		t.Fatalf("light overflow group dot = %v, want #%06X", dot.Style.Background, overflowColors.lightHex)
+	app.WaitFor("id:capsule-group-g-learning", 2*time.Second)
+	app.Scroll("id:collection-scroll", 5000)
+	dot := app.WaitFor("id:capsule-group-g-learning-dot", 2*time.Second)
+	scrolledColors := groupDotPalette[presentation.GroupDotPaletteIndex(3)]
+	if dot.Style.Background != core.RGB(scrolledColors.lightHex) {
+		t.Fatalf("light scrolled group dot = %v, want #%06X", dot.Style.Background, scrolledColors.lightHex)
 	}
 
 	app.SetEnvironment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive, Dark: true})
 	app.WaitUntil(2*time.Second, func() bool {
-		return app.Find("id:group-overflow-dot-g-learning").Style.Background == core.RGB(overflowColors.darkHex)
+		return app.Find("id:capsule-group-g-learning-dot").Style.Background == core.RGB(scrolledColors.darkHex)
 	})
-	if got := app.Find("id:group-overflow-dot-g-learning").Style.Background; got != core.RGB(overflowColors.darkHex) {
-		t.Fatalf("dark overflow group dot = %v, want #%06X", got, overflowColors.darkHex)
+	if got := app.Find("id:capsule-group-g-learning-dot").Style.Background; got != core.RGB(scrolledColors.darkHex) {
+		t.Fatalf("dark scrolled group dot = %v, want #%06X", got, scrolledColors.darkHex)
 	}
 }
 

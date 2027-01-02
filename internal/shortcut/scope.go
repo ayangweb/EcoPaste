@@ -25,29 +25,31 @@ const (
 	OpenClipboard  Action = "openClipboard"
 	OpenPreference Action = "openPreference"
 
-	Paste        Action = "paste"
-	PasteNth     Action = "pasteNth"
-	Preview      Action = "preview"
-	Copy         Action = "copy"
-	CopyPlain    Action = "copyPlain"
-	Edit         Action = "edit"
-	Open         Action = "open"
-	Favorite     Action = "favorite"
-	Pin          Action = "pin"
-	Note         Action = "note"
-	MoveToGroup  Action = "moveToGroup"
-	Delete       Action = "delete"
-	MoveUp       Action = "moveUp"
-	MoveDown     Action = "moveDown"
-	JumpFirst    Action = "jumpFirst"
-	JumpLast     Action = "jumpLast"
-	PageUp       Action = "pageUp"
-	PageDown     Action = "pageDown"
-	Search       Action = "search"
-	PinWindow    Action = "pinWindow"
-	NewGroup     Action = "newGroup"
-	ShortcutHelp Action = "shortcutHelp"
-	Close        Action = "close"
+	Paste              Action = "paste"
+	PasteNth           Action = "pasteNth"
+	Preview            Action = "preview"
+	Copy               Action = "copy"
+	CopyPlain          Action = "copyPlain"
+	Edit               Action = "edit"
+	Open               Action = "open"
+	Favorite           Action = "favorite"
+	Pin                Action = "pin"
+	Note               Action = "note"
+	MoveToGroup        Action = "moveToGroup"
+	Delete             Action = "delete"
+	MoveUp             Action = "moveUp"
+	MoveDown           Action = "moveDown"
+	PreviousCollection Action = "previousCollection"
+	NextCollection     Action = "nextCollection"
+	JumpFirst          Action = "jumpFirst"
+	JumpLast           Action = "jumpLast"
+	PageUp             Action = "pageUp"
+	PageDown           Action = "pageDown"
+	Search             Action = "search"
+	PinWindow          Action = "pinWindow"
+	NewGroup           Action = "newGroup"
+	ShortcutHelp       Action = "shortcutHelp"
+	Close              Action = "close"
 )
 
 // Definition describes one shortcut exposed in settings.
@@ -97,6 +99,8 @@ func Definitions() []Definition {
 		{Action: Delete, Scope: ScopeWindow, Customizable: true, DefaultKeys: "Backspace"},
 		{Action: MoveUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowUp"},
 		{Action: MoveDown, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowDown"},
+		{Action: PreviousCollection, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowLeft"},
+		{Action: NextCollection, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowRight"},
 		{Action: JumpFirst, Scope: ScopeWindow, Customizable: false, DefaultKeys: "Home"},
 		{Action: JumpLast, Scope: ScopeWindow, Customizable: false, DefaultKeys: "End"},
 		{Action: PageUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "PageUp"},

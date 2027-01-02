@@ -49,8 +49,8 @@ func TestHistoryKeyAction(t *testing.T) {
 		// so these cases use the real modifier flags a keyDown carries.
 		{name: "plain up moves one row", key: keyUpArrow, flags: functionModifier | numericPadModifier, row: text, action: "previousRow", handled: true},
 		{name: "plain down moves one row", key: keyDownArrow, flags: functionModifier | numericPadModifier, row: text, action: "nextRow", handled: true},
-		{name: "plain left falls through", key: keyLeftArrow, flags: functionModifier | numericPadModifier, row: text, handled: false},
-		{name: "plain right falls through", key: keyRightArrow, flags: functionModifier | numericPadModifier, row: text, handled: false},
+		{name: "plain left selects previous collection", key: keyLeftArrow, flags: functionModifier | numericPadModifier, row: text, action: "previousCollection", handled: true},
+		{name: "plain right selects next collection", key: keyRightArrow, flags: functionModifier | numericPadModifier, row: text, action: "nextCollection", handled: true},
 		{name: "plain up without nav flags moves one row", key: keyUpArrow, row: text, action: "previousRow", handled: true},
 		{name: "shift up falls through", key: keyUpArrow, flags: shiftModifier | functionModifier | numericPadModifier, row: text, handled: false},
 		{name: "command up selects first", key: keyUpArrow, flags: commandModifier | functionModifier | numericPadModifier, row: text, action: "firstRow", handled: true},
@@ -88,8 +88,8 @@ func TestNavigationIgnoresSyntheticFlags(t *testing.T) {
 	}{
 		{"plain up steps back one row", keyUpArrow, nav, "previousRow"},
 		{"plain down steps forward one row", keyDownArrow, nav, "nextRow"},
-		{"plain left is left to AppKit", keyLeftArrow, nav, ""},
-		{"plain right is left to AppKit", keyRightArrow, nav, ""},
+		{"plain left selects previous collection", keyLeftArrow, nav, "previousCollection"},
+		{"plain right selects next collection", keyRightArrow, nav, "nextCollection"},
 		{"command up selects first row", keyUpArrow, commandModifier | nav, "firstRow"},
 		{"command down selects last row", keyDownArrow, commandModifier | nav, "lastRow"},
 	}
@@ -156,6 +156,8 @@ func TestNavigationKeyActionsHonorSwitches(t *testing.T) {
 	shortcuts.JumpLastEnabled = false
 	shortcuts.PageUpEnabled = false
 	shortcuts.PageDownEnabled = false
+	shortcuts.PreviousCollectionEnabled = false
+	shortcuts.NextCollectionEnabled = false
 	nav := functionModifier | numericPadModifier
 	cases := []struct {
 		name  string
@@ -164,6 +166,8 @@ func TestNavigationKeyActionsHonorSwitches(t *testing.T) {
 	}{
 		{name: "up", key: keyUpArrow, flags: nav},
 		{name: "down", key: keyDownArrow, flags: nav},
+		{name: "left", key: keyLeftArrow, flags: nav},
+		{name: "right", key: keyRightArrow, flags: nav},
 		{name: "home", key: keyHome, flags: nav},
 		{name: "end", key: keyEnd, flags: nav},
 		{name: "page up", key: keyPageUp, flags: nav},

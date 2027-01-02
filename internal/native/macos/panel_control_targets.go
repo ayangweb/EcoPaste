@@ -102,14 +102,7 @@ func panelCapsulePressed(_ objc.ID, _ objc.SEL, sender objc.ID) {
 	// The capsule bar selects the collection; the content category from the
 	// toolbar filter stays untouched. Favorites and groups are the same
 	// dimension, so picking one clears the other.
-	if item.groupID != "" {
-		nav.applySelection(item.groupID, false)
-		nav.panel.cx.Emit("group", item.groupID)
-		return
-	}
-	favorite := item.filter == "favorite"
-	nav.applySelection("", favorite)
-	nav.panel.cx.Emit("favorite", favorite)
+	nav.panel.selectCollection(item.groupID, item.filter == "favorite")
 }
 
 func panelNavPlusPressed(_ objc.ID, _ objc.SEL, sender objc.ID) {

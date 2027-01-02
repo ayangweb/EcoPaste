@@ -42,6 +42,9 @@ func TestPanelNavLabelContrastFollowsAppearance(t *testing.T) {
 		}()
 
 		nav := &panelNav{panel: &Panel{}, width: 420, surface: background}
+		nav.buildScrollView()
+		defer delete(navsByScroll, nav.scroll)
+		defer delete(navsByBackground, nav.document)
 		defer nav.releaseCapsules()
 		nav.syncItems()
 		nav.layout()
@@ -74,7 +77,7 @@ func TestPanelNavLabelContrastFollowsAppearance(t *testing.T) {
 				bitmap := background.Send(sel("bitmapImageRepForCachingDisplayInRect:"), bounds(background))
 				background.Send(sel("cacheDisplayInRect:toBitmapImageRep:"), bounds(background), bitmap)
 				for index, capsule := range nav.capsules[:2] {
-					minInk, maxInk := navCapsuleInkRange(bitmap, capsule, nav.pad)
+					minInk, maxInk := navCapsuleInkRange(bitmap, capsule, background, nav.pad)
 					check := theme.plainInk
 					if index == selected {
 						check = theme.selectedInk
@@ -105,10 +108,10 @@ func registerNavColorBackground() error {
 
 // navCapsuleInkRange returns the darkest and lightest pixel in the label
 // column of a cached nav bar, skipping the dot and the rounded corners.
-func navCapsuleInkRange(bitmap, capsule objc.ID, pad float64) (float64, float64) {
+func navCapsuleInkRange(bitmap, capsule, surface objc.ID, pad float64) (float64, float64) {
 	width := float64(objc.Send[int64](bitmap, sel("pixelsWide")))
 	height := float64(objc.Send[int64](bitmap, sel("pixelsHigh")))
-	frame := send[CGRect](capsule, sel("frame"))
+	frame := send[CGRect](capsule, sel("convertRect:toView:"), bounds(capsule), surface)
 	scale := width / 420
 	x0 := int((frame.Origin.X + pad + panelNavDotSize + panelNavDotLabelGap + 2) * scale)
 	x1 := int((frame.Origin.X + frame.Size.Width - pad - 2) * scale)

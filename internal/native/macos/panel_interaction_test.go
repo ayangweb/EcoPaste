@@ -100,6 +100,14 @@ func interactionKeyEvent(window objc.ID, key uint16, flags uint64, repeat bool) 
 		characters = "\b"
 	case keyEscape:
 		characters = "\x1b"
+	case keyUpArrow:
+		characters = "\uf700"
+	case keyDownArrow:
+		characters = "\uf701"
+	case keyLeftArrow:
+		characters = "\uf702"
+	case keyRightArrow:
+		characters = "\uf703"
 	}
 	args := []any{uint64(10), CGPoint{}, flags, 0.0, send[int64](window, sel("windowNumber")),
 		objc.ID(0), nsString(characters), nsString(characters)}
@@ -140,6 +148,7 @@ var interactionConflictKeys = []struct {
 	{keyT, commandModifier}, {keyO, commandModifier}, {key1, commandModifier},
 	{0, commandModifier}, {keyUpArrow, 0}, {keyDownArrow, shiftModifier},
 	{keyK, commandModifier}, {keyEscape, 0}, {keySpace, 0},
+	{keyLeftArrow, 0}, {keyRightArrow, 0},
 }
 
 func TestPanelPopoversOwnConflictingKeysAndRestoreList(t *testing.T) {

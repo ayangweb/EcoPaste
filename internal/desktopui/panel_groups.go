@@ -22,17 +22,11 @@ const (
 	capsuleFavoriteDotLightHex = 0xFF2D55
 	capsuleFavoriteDotDarkHex  = 0xFF375F
 
-	// The capsule widths below mirror segmentedButton so the rail can decide
-	// which groups fit before layout.
-	panelCapsulePadX             = 11
-	panelCapsuleLabelGap         = 6
 	panelCapsuleGap              = 5
-	panelCapsuleLeadingIcon      = 14
 	panelCapsuleLeadingDot       = 10
 	panelCapsuleActionSize       = 24
 	panelCapsuleRailPaddingLeft  = 12
 	panelCapsuleRailPaddingRight = 8
-	panelCapsuleRailChildren     = 4
 )
 
 // groupDotPalette mirrors the macOS system color table in panelNavGroupDots;
@@ -57,140 +51,6 @@ func groupDotColor(dark bool, position int) core.Color {
 
 func capsuleFavoriteDotColor(dark bool) core.Color {
 	return pick(dark, capsuleFavoriteDotDarkHex, capsuleFavoriteDotLightHex)
-}
-
-func panelGroupCapsules(cx *core.Scope, state *panelState, available float64) core.Node {
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		groups := state.groups.Get()
-		if len(groups) == 0 {
-			return core.View{}
-		}
-		visible, hidden, overflow := fitGroupCapsules(cx, groups, state.groupID.Get(), available)
-		children := make([]core.Node, 0, len(visible)+1)
-		for _, position := range visible {
-			children = append(children, groupCapsule(cx, state, groups[position], position))
-		}
-		if overflow {
-			children = append(children, groupOverflowMenu(cx, state, groups, hidden))
-		}
-		return core.View{
-			TestID: "group-capsules",
-			Style: core.Style{
-				Direction: core.Row, AlignItems: core.AlignCenter, Gap: panelCapsuleGap,
-				FlexShrink: core.NoShrink,
-			},
-			Children: children,
-		}
-	})
-}
-
-func segmentCapsuleWidth(cx *core.Scope, label string, leading float64) float64 {
-	text := float64(cx.MeasureText(label, core.Font{Size: 13, Weight: core.FontWeightNormal}).Width)
-	return 2*panelCapsulePadX + leading + panelCapsuleLabelGap + text + 1
-}
-
-// fitGroupCapsules picks the group capsules that fit beside the fixed
-// collection capsules. The selected group always stays visible; groups that
-// do not fit move into the overflow menu so the add button is never pushed
-// out of the rail. Returned slices hold positions in groups so callers keep
-// the palette slot assigned by creation order.
-func fitGroupCapsules(cx *core.Scope, groups []presentation.GroupOption, selectedID string, available float64) (visible, hidden []int, overflow bool) {
-	widths := make([]float64, len(groups))
-	total := 0.0
-	for i, group := range groups {
-		widths[i] = segmentCapsuleWidth(cx, groupCapsuleLabel(cx, group.Name), panelCapsuleLeadingDot)
-		total += widths[i]
-		if i > 0 {
-			total += panelCapsuleGap
-		}
-	}
-	if total <= available {
-		visible = make([]int, len(groups))
-		for i := range groups {
-			visible[i] = i
-		}
-		return visible, nil, false
-	}
-
-	budget := available - panelCapsuleActionSize
-	shown := make([]bool, len(groups))
-	used := 0.0
-	for i, group := range groups {
-		if group.ID != selectedID || widths[i]+panelCapsuleGap > budget {
-			continue
-		}
-		shown[i] = true
-		used += widths[i] + panelCapsuleGap
-	}
-	for i := range groups {
-		if shown[i] || groups[i].ID == selectedID {
-			continue
-		}
-		if used+widths[i]+panelCapsuleGap > budget {
-			continue
-		}
-		shown[i] = true
-		used += widths[i] + panelCapsuleGap
-	}
-	for i := range groups {
-		if shown[i] {
-			visible = append(visible, i)
-		} else {
-			hidden = append(hidden, i)
-		}
-	}
-	if len(hidden) == 0 {
-		return visible, nil, false
-	}
-	return visible, hidden, true
-}
-
-func groupOverflowMenu(cx *core.Scope, state *panelState, groups []presentation.GroupOption, hidden []int) core.Node {
-	items := make([]core.Node, 0, len(hidden))
-	for _, position := range hidden {
-		group := groups[position]
-		position := position
-		items = append(items, ui.MenuItem{
-			TextFunc: func() string { return group.Name },
-			Leading: core.View{
-				Style: core.Style{
-					Width: core.Pt(panelCapsuleLeadingIcon), Height: core.Pt(panelCapsuleLeadingIcon),
-					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-				},
-				Children: []core.Node{core.View{
-					TestID: "group-overflow-dot-" + group.ID,
-					Style: core.Style{
-						Width: core.Pt(panelCapsuleLeadingDot), Height: core.Pt(panelCapsuleLeadingDot),
-						CornerRadius: core.Points(panelCapsuleLeadingDot) / 2,
-					},
-					StyleFunc: func() core.Style {
-						return core.Style{Background: groupDotColor(cx.Dark(), position)}
-					},
-				}},
-			},
-			Checked: func() bool { return state.groupID.Get() == group.ID },
-			TestID:  "group-overflow-" + group.ID,
-			OnSelect: func() {
-				state.setCollection(group.ID, false)
-			},
-		})
-	}
-	return ui.Menu{
-		OnOpenChange: state.popupKeys(cx, "", func(open bool, _ base.Reason) {
-			if open {
-				state.dismissGroupPrompt()
-			}
-		}),
-		Face: panelMenuFace(cx, iconButtonSpec{
-			icon: iconDots,
-			size: panelCapsuleActionSize,
-		}),
-		Placement: core.PlaceBottom,
-		Align:     core.AlignEnd,
-		LabelFunc: func() string { return i18n.T(i18n.PanelMoreGroups) },
-		TestID:    "group-overflow",
-		Children:  items,
-	}
 }
 
 func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOption, position int) core.Node {
