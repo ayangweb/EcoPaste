@@ -51,6 +51,16 @@ func openGroupPicker(t *testing.T, app *nsgotest.App) {
 	app.WaitFor("id:move-group-commands", time.Second)
 }
 
+func waitForMoveGroupIdle(t *testing.T, app *nsgotest.App, state *panelState) {
+	t.Helper()
+	app.WaitUntil(2*time.Second, func() bool {
+		completed := make(chan bool, 1)
+		app.Post(func() { completed <- !state.batchBusy && !state.loading.Get() })
+		app.Settle()
+		return <-completed
+	})
+}
+
 func TestPanelMoveGroupShortcutUsesKeyboardPicker(t *testing.T) {
 	h := moveGroupFixture()
 	app := startPanel(t, Model{History: h})
@@ -75,16 +85,29 @@ func TestPanelMoveGroupShortcutUsesKeyboardPicker(t *testing.T) {
 func TestPanelMoveGroupPickerSearchAndCancelOwnTheKeyboard(t *testing.T) {
 	h := moveGroupFixture()
 	var hidden atomic.Int32
-	app := startPanel(t, Model{History: h, OnHide: func() { hidden.Add(1) }})
+	var state *panelState
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		preparePanelScope(cx)
+		state = newPanelState(cx, Model{History: h, OnHide: func() { hidden.Add(1) }})
+		return panelMainRoot(cx, state, state.model)
+	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 560))
 	app.WaitFor("text:Card 0", time.Second)
-	openGroupPicker(t, app)
+	app.WaitUntil(2*time.Second, func() bool { return app.Animated("id:panel-root").Opacity == 1 })
+	open := func() {
+		app.Focus("id:history-list")
+		app.Key("mod+shift+m")
+		app.WaitFor("id:move-group-commands >> text:Work", time.Second)
+	}
+	open()
 	app.Type("id:move-group-commands >> role:textbox", "Personal")
 	app.Key("enter")
 	if request := h.next(t); request.GroupID != "personal" {
 		t.Fatalf("search selected %q", request.GroupID)
 	}
 	app.WaitForGone("id:move-group-commands", time.Second)
-	openGroupPicker(t, app)
+	// Closing the picker precedes batch completion and the resulting reload.
+	waitForMoveGroupIdle(t, app, state)
+	open()
 	app.Key("mod+shift+m")
 	app.Key("mod+c")
 	app.Key("backspace")
@@ -174,12 +197,7 @@ func TestPanelMoveGroupCompletionKeepsNewSelection(t *testing.T) {
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
 	close(gate)
 	// The selection toolbar is already visible while the earlier move is busy.
-	app.WaitUntil(2*time.Second, func() bool {
-		completed := make(chan bool, 1)
-		app.Post(func() { completed <- !state.batchBusy && !state.loading.Get() })
-		app.Settle()
-		return <-completed
-	})
+	waitForMoveGroupIdle(t, app, state)
 	app.WaitFor("id:history-exit-multi", time.Second)
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 1), time.Second)
 	app.Focus("id:history-list")
