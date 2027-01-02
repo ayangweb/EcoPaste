@@ -136,24 +136,19 @@ func (s *panelState) bindWindowShortcuts() {
 // key is independent of the fixed multi-select Shift+Up/Down extension; when
 // disabled, the configured key is consumed instead of leaking to the list.
 func (s *panelState) bindNavigationShortcut(action shortcut.Action, enabled bool, value string, run func()) {
-	var keys []string
+	key := ""
 	if value != "" || enabled {
 		if value == "" {
 			value = shortcut.DefaultKeys(action)
 		}
-		for _, key := range shortcut.ReservedKeysFor(action, value, shortcutPrimaryModifier(s.keyScope)) {
-			if normalized := shortcut.NSGoKey(key); normalized != "" {
-				keys = append(keys, normalized)
-			}
-		}
+		key = shortcut.NSGoKey(value)
 	}
-	if !enabled {
-		for _, key := range keys {
-			s.registerPanelKey(key, core.KeyOptions{When: core.KeyNotEditing, FocusWithin: s.listCommandsRef}, func() {})
-		}
+	if key == "" {
 		return
 	}
-	for _, key := range keys {
-		s.bindPanelKey(action, key, true, run)
+	if !enabled {
+		s.registerPanelKey(key, core.KeyOptions{When: core.KeyNotEditing, FocusWithin: s.listCommandsRef}, func() {})
+		return
 	}
+	s.bindPanelKey(action, key, true, run)
 }

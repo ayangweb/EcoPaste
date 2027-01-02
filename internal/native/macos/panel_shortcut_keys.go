@@ -55,6 +55,13 @@ func shortcutEventName(key uint16, flags uint64) string {
 	return strings.Join(parts, "+")
 }
 
+// panelNavigationKeyMatches compares only the configured navigation key:
+// ReservedKeys also includes Shift+ArrowUp/Down for default range selection,
+// which must continue to fall through to selectionKey instead of navigation.
+func panelNavigationKeyMatches(binding panelNavigationBinding, event string) bool {
+	return binding.keys != "" && event != "" && shortcut.Same(binding.keys, event)
+}
+
 func panelShortcutMatchesAction(shortcuts presentation.PanelShortcuts, action shortcut.Action, key uint16, flags uint64) bool {
 	event := shortcutEventName(key, flags)
 	switch action {
@@ -160,7 +167,7 @@ func panelNavigationBindings(shortcuts presentation.PanelShortcuts) []panelNavig
 func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
 	event := shortcutEventName(key, flags)
 	for _, binding := range panelNavigationBindings(shortcuts) {
-		if !panelShortcutMatches(panelShortcutMatch{true, binding.keys, binding.action}, event) {
+		if !panelNavigationKeyMatches(binding, event) {
 			continue
 		}
 		if !binding.enabled {
