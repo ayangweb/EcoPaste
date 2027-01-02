@@ -135,11 +135,7 @@ Changelog 面向最终用户，只记录对用户有实际意义的重要功能�
 - 校验命令 `task changelog` 覆盖两份 Changelog 的版本顺序、标题与日期、章节/条目数量与类型、禁止 Conventional 前缀、署名格式与链接一致性，以及 `changelog.d/` 全部片段；只允许中英文翻译不同，版本、提交链接和条目结构必须一致。`task changelog-release` 写入前会再校验生成结果；CI 运行校验与 `go test ./scripts/changelog`。
 - 发布说明由 [`scripts/release-notes.sh`](./scripts/release-notes.sh) 从两份 Changelog 的对应版本段落生成，不手写、不另建 `docs/releases/*.md`，不得增删、改写或总结条目，Release Notes 必须与对应版本 Changelog 完全一致；生成前必须先折叠片段，脚本会拒绝缺少目标版本段落的 Changelog。GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`（英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区），appcast 使用 `--mode appcast`（只输出双语 Changelog，不含下载区）。发布工作流在打 tag 后调用脚本；下载区标题、本地化表头、macOS `macOS 13+` + Homebrew 徽标、Windows `Windows 10+` + Scoop 徽标、Linux 三行（`Linux` / `Ubuntu 24.04+` / `GTK 4.14+`）、实际构建架构和 badge 链接规则以脚本及 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 发布流程为准；不得虚构安装包、架构或下载链接。完整发布步骤与 PR 检查清单见 [`CONTRIBUTING.md`](./CONTRIBUTING.md) / [`CONTRIBUTING.zh-CN.md`](./CONTRIBUTING.zh-CN.md)。
 
-**Windows 发版后提交 Microsoft Defender 误报：**
-
-- Windows 安装包与便携版尚未代码签名，Defender 的机器学习启发式检测（如 `Trojan:Win32/Wacatac.B!ml`）可能误报新版本。每次 Windows 版本发布完成后，AI 主动提醒并协助维护者向 Microsoft Security Intelligence 提交误报：入口 `https://www.microsoft.com/en-us/wdsi/filesubmission`，提交身份选 Software developer。
-- 准备材料：4 个文件（`ecopaste-<version>-windows-{x64,arm64}-setup.exe` 与 `ecopaste-<version>-windows-{x64,arm64}.exe`，便携版与安装后的主程序为同一二进制）、各自 SHA-256（取 Release 附带的 `.sha256`）、对应 GitHub Release 链接，以及简短说明（未签名的开源安装包被 `!ml` 启发式误报）。AI 负责整理、核对并代填表单；Microsoft 账号登录与验证码由维护者本人完成。
-- 提交只解除当前版本，下个版本可能复发，每个 Windows 版本都要做；若结论仍为恶意，通过提交结果中的开发者联系表单申诉。后续引入可信代码签名后重新评估该步骤。
+**Windows 发版后提交 Microsoft Defender 误报：** 每次 Windows 版本发布后，提醒维护者向 Microsoft Security Intelligence 提交误报：`https://www.microsoft.com/en-us/wdsi/filesubmission`。
 
 ## 10. 通用协作
 
