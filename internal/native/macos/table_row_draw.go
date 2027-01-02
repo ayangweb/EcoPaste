@@ -38,7 +38,7 @@ func drawHistoryRowCard(self objc.ID, _ objc.SEL, _ CGRect) {
 // dynamic colors such as labelColor to white after a checked row is unchecked.
 func normalizeHistoryRowBackground(cell objc.ID) {
 	clearBackgroundStyle(cell)
-	for _, tag := range []int64{rowTitleTag, rowPreviewTag, rowDetailTag} {
+	for _, tag := range []int64{rowTitleTag, rowPreviewTag, rowNoteTag, rowHoverNoteTag, rowDetailTag} {
 		clearLabelBackgroundStyle(cell, tag)
 	}
 	for index := range maxRowFiles {

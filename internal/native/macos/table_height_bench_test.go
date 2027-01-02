@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -18,7 +19,7 @@ func BenchmarkPanelSetRowsNewItem(b *testing.B) {
 	onMain(func() {
 		pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 		defer pool.Send(sel("drain"))
-		panel := &Panel{display: presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 32, FileMaxCount: 3}}
+		panel := &Panel{display: presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 3, ImageMaxHeight: 32, FileMaxCount: 3}}
 		rows := make([]presentation.HistoryRow, 80)
 		for index := range rows {
 			rows[index] = presentation.HistoryRow{

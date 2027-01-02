@@ -52,15 +52,23 @@ type Capture struct {
 }
 
 type Content struct {
-	AutoPaste           AutoPaste         `json:"autoPaste"`
-	MiddleClickAction   MiddleClickAction `json:"middleClickAction"`
-	CopyThenHideWindow  bool              `json:"copyThenHideWindow"`
-	UpdateOnReuse       bool              `json:"updateOnReuse"`
-	ShowOriginalPreview bool              `json:"showOriginalPreview"`
-	AutoFavorite        bool              `json:"autoFavorite"`
-	ConfirmDelete       bool              `json:"confirmDelete"`
-	Sort                Sort              `json:"sort"`
+	AutoPaste          AutoPaste         `json:"autoPaste"`
+	MiddleClickAction  MiddleClickAction `json:"middleClickAction"`
+	CopyThenHideWindow bool              `json:"copyThenHideWindow"`
+	UpdateOnReuse      bool              `json:"updateOnReuse"`
+	NoteDisplay        NoteDisplay       `json:"noteDisplay"`
+	AutoFavorite       bool              `json:"autoFavorite"`
+	ConfirmDelete      bool              `json:"confirmDelete"`
+	Sort               Sort              `json:"sort"`
 }
+
+type NoteDisplay string
+
+const (
+	NoteDisplayBoth  NoteDisplay = "both"
+	NoteDisplayHover NoteDisplay = "hover"
+	NoteDisplayOnly  NoteDisplay = "only"
+)
 
 type AutoPaste string
 
@@ -221,11 +229,11 @@ func Default() Settings {
 		Clipboard: Clipboard{
 			Capture: Capture{},
 			Content: Content{
-				AutoPaste:           AutoPasteDoubleClickPaste,
-				MiddleClickAction:   MiddleClickDisabled,
-				ShowOriginalPreview: true,
-				ConfirmDelete:       true,
-				Sort:                SortUpdatedAt,
+				AutoPaste:         AutoPasteDoubleClickPaste,
+				MiddleClickAction: MiddleClickDisabled,
+				NoteDisplay:       NoteDisplayHover,
+				ConfirmDelete:     true,
+				Sort:              SortUpdatedAt,
 			},
 			Sounds:    Sounds{Copy: Sound{Effect: SoundTap}, Paste: Sound{Effect: SoundDrop}},
 			Display:   Display{Density: DensityStandard, TimeFormat: TimeFormatRelative},

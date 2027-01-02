@@ -65,6 +65,8 @@ func historyTargetViewForRow(_ objc.ID, _ objc.SEL, table, _ objc.ID, row int64)
 	}
 	fillHistoryRow(cell, p.rows[row], p.display, p.originalRow == int(row),
 		selected, p.query, p.rowMetricsAt(int(row)))
+	applyHistoryRowReveal(cell, p.rowRevealProgress(p.rows[row].ID))
+	layoutHistoryRow(cell, bounds(cell).Size)
 	p.updateOrderLabel(cell, int(row))
 	return cell
 }

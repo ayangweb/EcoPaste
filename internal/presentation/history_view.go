@@ -92,6 +92,19 @@ func HistoryRows(items []HistoryItem) []HistoryRow {
 	return rows
 }
 
+// HistoryNoteReplacesContent applies the same note visibility rule to every
+// content kind and platform.
+func HistoryNoteReplacesContent(note string, mode settings.NoteDisplay, reveal bool) bool {
+	return strings.TrimSpace(note) != "" && mode != settings.NoteDisplayBoth &&
+		!(mode == settings.NoteDisplayHover && reveal)
+}
+
+// HistoryNotePreview keeps a separate note preview compact without changing the
+// saved note or the original clipboard content.
+func HistoryNotePreview(note string) string {
+	return strings.Join(strings.Fields(note), " ")
+}
+
 // HistoryRowTitlePreview splits a text summary into a headline and the
 // remaining body, so cards show a clear hierarchy instead of one dense
 // block of copied text.

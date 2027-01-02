@@ -73,6 +73,29 @@ func hiddenCapsules(nav *panelNav, pad, gap float64) int {
 	return len(nav.capsules)
 }
 
+func TestPanelNavGroupDotsUseDistinctPaletteColors(t *testing.T) {
+	if got := panelNavGroupDotColor(0); got != "systemIndigoColor" {
+		t.Fatalf("first group dot = %q, want systemIndigoColor", got)
+	}
+	if got := panelNavGroupDotColor(1); got != "systemOrangeColor" {
+		t.Fatalf("second group dot = %q, want systemOrangeColor", got)
+	}
+	if panelNavGroupDotColor(0) == panelNavGroupDotColor(1) {
+		t.Fatal("neighboring group dots must use different system colors")
+	}
+	if got, want := panelNavGroupDotColor(presentation.GroupDotPaletteSize), panelNavGroupDotColor(0); got != want {
+		t.Fatalf("palette wrap dot = %q, want %q", got, want)
+	}
+	items := (&Panel{groups: panelNavTestGroups}).navItems()
+	groupItems := items[panelNavFixedCapsules:]
+	if len(groupItems) != len(panelNavTestGroups) {
+		t.Fatalf("group items = %d, want %d", len(groupItems), len(panelNavTestGroups))
+	}
+	if groupItems[0].dot == groupItems[1].dot {
+		t.Fatalf("group dots = %q and %q, want distinct colors", groupItems[0].dot, groupItems[1].dot)
+	}
+}
+
 func TestPanelNavLayoutMatchesReference(t *testing.T) {
 	previous := i18n.Current()
 	defer i18n.SetLanguage(string(previous))

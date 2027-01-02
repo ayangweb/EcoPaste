@@ -185,6 +185,7 @@ func (p *Panel) cancelInteractions() {
 	p.pendingClick = ""
 	endPanelDrag(p)
 	p.hideHover()
+	p.settleRowReveals()
 }
 
 func panelWindowDidOrderOnScreen(self objc.ID, _ objc.SEL, note objc.ID) {
@@ -207,7 +208,7 @@ func panelSearchTextChanged(_ objc.ID, _ objc.SEL, note objc.ID) {
 // when the bottom nears the loaded rows.
 func panelScrollBoundsChanged(self objc.ID, _ objc.SEL, _ objc.ID) {
 	p := panelsByObserver[self]
-	if p == nil {
+	if p == nil || p.rowRevealLayout {
 		return
 	}
 	p.refreshHoverFromMouse()

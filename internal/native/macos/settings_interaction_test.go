@@ -60,7 +60,7 @@ func TestSettingsMouseActionsShareCardAndHaveRowHints(t *testing.T) {
 		groups := [][]string{
 			{"window.position", "window.clearFiltersOnOpen", "window.scrollToTopOnOpen"},
 			{"content.autoPaste", "content.middleClickAction", "window.middleClick"},
-			{"content.copyThenHideWindow", "content.updateOnReuse", "content.autoFavorite", "content.showOriginalPreview"},
+			{"content.copyThenHideWindow", "content.updateOnReuse", "content.autoFavorite", "content.noteDisplay"},
 			{"sounds.copy.effect", "sounds.paste.effect"},
 		}
 		if len(cards) != len(groups) {

@@ -286,6 +286,7 @@ func newTextArea(height float64) *textArea {
 	scroll.Send(sel("setHasVerticalScroller:"), true)
 	scroll.Send(sel("setAutohidesScrollers:"), true)
 	scroll.Send(sel("setBorderType:"), int64(0))
+	suppressNativeFocusRing(scroll)
 	scroll.Send(sel("setDrawsBackground:"), true)
 	scroll.Send(sel("setBackgroundColor:"), objc.ID(classNSColor).Send(sel("textBackgroundColor")))
 	scroll.Send(sel("setDocumentView:"), text)

@@ -138,12 +138,46 @@ func TestPanelGroupOverflowDotAdaptsToAppearance(t *testing.T) {
 	app.WaitFor("id:group-overflow", 2*time.Second)
 	app.Press("id:group-overflow")
 	dot := app.WaitFor("id:group-overflow-dot-g-learning", 2*time.Second)
-	if dot.Style.Background != core.RGB(groupDotLightHex) {
-		t.Fatalf("light overflow group dot = %v, want #%06X", dot.Style.Background, groupDotLightHex)
+	overflowColors := groupDotPalette[presentation.GroupDotPaletteIndex(3)]
+	if dot.Style.Background != core.RGB(overflowColors.lightHex) {
+		t.Fatalf("light overflow group dot = %v, want #%06X", dot.Style.Background, overflowColors.lightHex)
 	}
 
 	app.SetEnvironment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive, Dark: true})
 	app.WaitUntil(2*time.Second, func() bool {
-		return app.Find("id:group-overflow-dot-g-learning").Style.Background == core.RGB(groupDotDarkHex)
+		return app.Find("id:group-overflow-dot-g-learning").Style.Background == core.RGB(overflowColors.darkHex)
+	})
+	if got := app.Find("id:group-overflow-dot-g-learning").Style.Background; got != core.RGB(overflowColors.darkHex) {
+		t.Fatalf("dark overflow group dot = %v, want #%06X", got, overflowColors.darkHex)
+	}
+}
+
+func TestPanelGroupDotsUseDistinctPaletteColors(t *testing.T) {
+	history := &fakeHistory{
+		groups: []presentation.GroupOption{
+			{ID: "g-menyuan", Name: "门源"},
+			{ID: "g-tips", Name: "攻略"},
+		},
+	}
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("id:capsule-group-g-menyuan-dot", 2*time.Second)
+	app.WaitFor("id:capsule-group-g-tips-dot", 2*time.Second)
+
+	first := groupDotPalette[presentation.GroupDotPaletteIndex(0)]
+	second := groupDotPalette[presentation.GroupDotPaletteIndex(1)]
+	if first == second {
+		t.Fatal("neighboring group palette slots must differ")
+	}
+	if got := app.Find("id:capsule-group-g-menyuan-dot").Style.Background; got != core.RGB(first.lightHex) {
+		t.Fatalf("first group dot = %v, want #%06X", got, first.lightHex)
+	}
+	if got := app.Find("id:capsule-group-g-tips-dot").Style.Background; got != core.RGB(second.lightHex) {
+		t.Fatalf("second group dot = %v, want #%06X", got, second.lightHex)
+	}
+
+	app.SetEnvironment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive, Dark: true})
+	app.WaitUntil(2*time.Second, func() bool {
+		return app.Find("id:capsule-group-g-menyuan-dot").Style.Background == core.RGB(first.darkHex) &&
+			app.Find("id:capsule-group-g-tips-dot").Style.Background == core.RGB(second.darkHex)
 	})
 }

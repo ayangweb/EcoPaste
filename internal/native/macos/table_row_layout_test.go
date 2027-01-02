@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -17,29 +18,34 @@ func historyRowHeight(row presentation.HistoryRow, display presentation.PanelDis
 	return height
 }
 
-func TestHistoryRowHeightReservesNoteAndOriginalContent(t *testing.T) {
-	display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64}
+func TestHistoryRowHeightMeasuresNoteAndOriginalIndependently(t *testing.T) {
+	display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 3, ImageMaxHeight: 64}
 	for _, test := range []struct {
-		name    string
-		row     presentation.HistoryRow
-		display presentation.PanelDisplay
-		want    float64
+		name     string
+		row      presentation.HistoryRow
+		display  presentation.PanelDisplay
+		want     float64
+		original float64
 	}{
-		{"short note and long original", presentation.HistoryRow{Title: strings.Repeat("word ", 100), Note: "short"}, display, 84},
-		{"long note and short original", presentation.HistoryRow{Title: "short", Note: strings.Repeat("备注内容", 100)}, display, 84},
-		{"whitespace note uses original", presentation.HistoryRow{Title: "标题😀", Preview: "第二行", Note: " \n\t"}, display, 69},
-		{"image original is taller", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 480, ImageHeight: 310, Note: "short"}, display, 100},
-		{"note is taller than image", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 16, ImageHeight: 16, Note: strings.Repeat("备注内容", 100)}, display, 84},
-		{"files original is taller", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}, {Name: "b"}}, Note: "short"}, display, 78},
-		{"note is taller than files", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}}, Note: strings.Repeat("备注内容", 100)}, display, 84},
-		{"zero line limit still shows title", presentation.HistoryRow{Title: "标题😀"}, presentation.PanelDisplay{ShowOriginal: true}, 52},
+		{"short note and long original", presentation.HistoryRow{Title: strings.Repeat("word ", 100), Note: "short"}, display, 59, 84},
+		{"long note and short original", presentation.HistoryRow{Title: "short", Note: strings.Repeat("备注内容", 100)}, display, 89, 52},
+		{"whitespace note uses original", presentation.HistoryRow{Title: "标题😀", Preview: "第二行", Note: " \n\t"}, display, 69, 69},
+		{"image original is taller", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 480, ImageHeight: 310, Note: "short"}, display, 59, 100},
+		{"note is taller than image", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 16, ImageHeight: 16, Note: strings.Repeat("备注内容", 100)}, display, 89, 52},
+		{"files original is taller", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}, {Name: "b"}}, Note: "short"}, display, 59, 78},
+		{"note is taller than files", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}}, Note: strings.Repeat("备注内容", 100)}, display, 89, 56},
+		{"zero line limit still shows title", presentation.HistoryRow{Title: "标题😀"}, presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover}, 52, 52},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			onMain(func() {
 				pool := objc.ID(class("NSAutoreleasePool")).Send(sel("new"))
 				defer pool.Send(sel("drain"))
-				if got := historyRowHeight(test.row, test.display, 420); got != test.want {
+				got, metrics := historyRowMeasurement(test.row, test.display, 420)
+				if got != test.want {
 					t.Errorf("height = %.1f, want %.1f", got, test.want)
+				}
+				if metrics.revealedHeight != test.original {
+					t.Errorf("original height = %.1f, want %.1f", metrics.revealedHeight, test.original)
 				}
 			})
 		})

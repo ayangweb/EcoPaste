@@ -6,8 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -123,14 +123,51 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 		titleWidth = max(width-rowColorTextInset(), 40)
 	}
 	blockHeight, titleHeight, previewHeight := measureRowContent(layout, titleWidth)
-	y := (size.Height - blockHeight) / 2
+	displayedHeight := blockHeight
+	noteHeight := 0.0
+	if layout.hoverNote != "" {
+		if layout.hoverWidth != width || layout.hoverHeight <= 0 {
+			layout.hoverHeight = rowNoteBodyHeight(layout.hoverNote, width, layout.hoverLines)
+			layout.hoverWidth = width
+		}
+		noteHeight = layout.hoverHeight
+		noteBlock := noteHeight + contentDetailGap + detailLineHeight
+		displayedHeight = noteBlock + (blockHeight-noteBlock)*layout.reveal
+	}
+	y := (size.Height - displayedHeight) / 2
 	if y < rowPadY {
 		y = rowPadY
 	}
 	setFrame(detail, contentLeft, y, width, detailLineHeight)
 	contentBottom := y + detailLineHeight + contentDetailGap
+	contentTop := y + displayedHeight
+	// Both bodies share a fixed top edge and a clipped content viewport. A
+	// shrinking image or file list must never paint over the metadata.
+	host := title.Send(sel("superview"))
+	clipBottom, clipTop := 0.0, size.Height
+	if layout.hoverNote != "" {
+		clipBottom, clipTop = contentBottom, contentTop
+		if layout.showColor {
+			// The 20pt marker extends 2pt beyond its 16pt title line.
+			clipBottom -= (historyRowColorSwatchSize - titleLineHeight) / 2
+			clipTop += (historyRowColorSwatchSize - titleLineHeight) / 2
+		}
+	}
+	setFrame(host, 0, clipBottom, size.Width, max(clipTop-clipBottom, 0))
+	host.Send(sel("setBoundsOrigin:"), CGPoint{Y: clipBottom})
+	if layout.hoverNote != "" {
+		layoutRowNote(cell, rowHoverNoteTag, contentLeft, contentTop-noteHeight, width, noteHeight)
+		contentBottom = contentTop - (blockHeight - contentDetailGap - detailLineHeight)
+	}
+	if layout.noteText != "" {
+		noteHeight := layout.measureNote(width) - noteContentGap
+		layoutRowNote(cell, rowNoteTag, contentLeft, contentBottom, width, noteHeight)
+		contentBottom += noteHeight + noteContentGap
+	}
 
 	switch {
+	case layout.noteOnly:
+		layoutRowNote(cell, rowTitleTag, contentLeft, contentBottom, width, titleHeight)
 	case layout.showImage:
 		imageSize := fitImageSize(layout.imageSize, width, layout.maxImageH)
 		setFrame(imageView, contentLeft, contentBottom, imageSize.Width, imageSize.Height)
@@ -167,12 +204,25 @@ func layoutHistoryRow(cell objc.ID, size CGSize) {
 // measureRowContent shares text measurements between block centering and
 // label frames, avoiding a second AppKit wrapping pass during layout.
 func measureRowContent(layout *rowLayout, width float64) (height, titleHeight, previewHeight float64) {
+	// The color marker narrows only the original title, never the note surface.
+	noteWidth := width
+	if layout.showColor {
+		noteWidth += rowColorTextInset()
+	}
+	noteHeight := layout.measureNote(noteWidth)
 	switch {
+	case layout.noteOnly:
+		if layout.textHeights.valid && layout.measuredWidth == width {
+			titleHeight = layout.textHeights.titleHeight
+		} else {
+			titleHeight = rowNoteBodyHeight(layout.titleText, width, layout.titleMax)
+		}
+		return titleHeight + contentDetailGap + detailLineHeight, titleHeight, 0
 	case layout.showImage:
-		return fitImageSize(layout.imageSize, width, layout.maxImageH).Height + contentDetailGap + detailLineHeight, 0, 0
+		return fitImageSize(layout.imageSize, width, layout.maxImageH).Height + noteHeight + contentDetailGap + detailLineHeight, 0, 0
 	case len(layout.files) > 0:
 		rows := float64(len(layout.files))
-		return rows*fileRowHeight + (rows-1)*fileRowGap + contentDetailGap + detailLineHeight, 0, 0
+		return rows*fileRowHeight + (rows-1)*fileRowGap + noteHeight + contentDetailGap + detailLineHeight, 0, 0
 	case layout.textHeights.valid && layout.measuredWidth == width:
 		// historyRowHeight already wrapped these labels at this width; laying
 		// the cell out again must not ask AppKit to measure the same text.
@@ -182,9 +232,9 @@ func measureRowContent(layout *rowLayout, width float64) (height, titleHeight, p
 		if layout.hasPreview && previewHeight > 0 {
 			block += previewTitleGap + previewHeight
 		}
-		return block + contentDetailGap + detailLineHeight, titleHeight, previewHeight
+		return block + noteHeight + contentDetailGap + detailLineHeight, titleHeight, previewHeight
 	default:
-		titleLines := wrappedLines(layout.titleText, rowTextStyleFor(historyRowTitleSize, 0), width, layout.titleMax)
+		titleLines := wrappedLines(layout.titleText, rowTextStyleFor(historyRowTitleSize, layout.titleWeight), width, layout.titleMax)
 		titleHeight = float64(max(titleLines, 1)) * titleLineHeight
 		block := titleHeight
 		if layout.hasPreview {
@@ -193,7 +243,7 @@ func measureRowContent(layout *rowLayout, width float64) (height, titleHeight, p
 				block += previewTitleGap + previewHeight
 			}
 		}
-		return block + contentDetailGap + detailLineHeight, titleHeight, previewHeight
+		return block + noteHeight + contentDetailGap + detailLineHeight, titleHeight, previewHeight
 	}
 }
 
@@ -202,6 +252,7 @@ func measureRowContent(layout *rowLayout, width float64) (height, titleHeight, p
 type rowTextHeights struct {
 	titleHeight   float64
 	previewHeight float64
+	noteHeight    float64
 	valid         bool
 }
 
@@ -209,19 +260,24 @@ type rowTextHeights struct {
 // measured. The panel keeps one beside each row height so filling a cell
 // reuses those measurements instead of wrapping the same text again.
 type rowMeasurement struct {
-	width    float64
-	height   float64
-	normal   rowTextHeights
-	revealed rowTextHeights
+	width          float64
+	height         float64
+	revealedHeight float64
+	normal         rowTextHeights
+	revealed       rowTextHeights
+}
+
+func (m rowMeasurement) heightAt(reveal float64) float64 {
+	return m.height + (m.revealedHeight-m.height)*reveal
 }
 
 func historyRowMeasurement(row presentation.HistoryRow, display presentation.PanelDisplay, width float64) (float64, rowMeasurement) {
 	contentWidth := rowContentWidth(width)
 	height, normal := measureRowDisplay(row, display, contentWidth, false)
-	measurement := rowMeasurement{width: contentWidth, normal: normal}
-	if display.ShowOriginal && strings.TrimSpace(row.Note) != "" {
+	measurement := rowMeasurement{width: contentWidth, normal: normal, revealedHeight: height + 2*rowPadY}
+	if display.NoteDisplay == settings.NoteDisplayHover && strings.TrimSpace(row.Note) != "" {
 		revealedHeight, revealed := measureRowDisplay(row, display, contentWidth, true)
-		height = math.Max(height, revealedHeight)
+		measurement.revealedHeight = revealedHeight + 2*rowPadY
 		measurement.revealed = revealed
 	}
 	measurement.height = height + 2*rowPadY
@@ -229,25 +285,27 @@ func historyRowMeasurement(row presentation.HistoryRow, display presentation.Pan
 }
 
 func measureRowDisplay(row presentation.HistoryRow, display presentation.PanelDisplay, contentWidth float64, reveal bool) (float64, rowTextHeights) {
-	noteMode := strings.TrimSpace(row.Note) != "" && display.ShowOriginal && !reveal
+	noteMode := presentation.HistoryNoteReplacesContent(row.Note, display.NoteDisplay, reveal)
+	noteHeight := 0.0
+	if display.NoteDisplay == settings.NoteDisplayBoth {
+		noteHeight = rowNoteHeight(presentation.HistoryNotePreview(row.Note), contentWidth, min(max(display.TextMaxLines, 1), 2))
+	}
 	layout := &rowLayout{maxImageH: float64(display.ImageMaxHeight)}
 	if noteMode {
-		text := i18n.T(i18n.NoteDetailPrefix) + strings.TrimSpace(row.Note)
-		lines := wrappedLines(text, rowTextStyleFor(historyRowTitleSize, 0), contentWidth, max(display.TextMaxLines, 1))
-		titleHeight := float64(max(lines, 1)) * titleLineHeight
+		titleHeight := rowNoteBodyHeight(strings.TrimSpace(row.Note), contentWidth, display.TextMaxLines)
 		return titleHeight + contentDetailGap + detailLineHeight, rowTextHeights{titleHeight: titleHeight, valid: true}
 	}
 	contentWidth = rowTextContentWidth(row, contentWidth)
 	if row.ImagePath != "" {
 		natural := CGSize{Width: float64(row.ImageWidth), Height: float64(row.ImageHeight)}
-		return fitImageSize(natural, contentWidth, layout.maxImageH).Height + contentDetailGap + detailLineHeight, rowTextHeights{}
+		return fitImageSize(natural, contentWidth, layout.maxImageH).Height + noteHeight + contentDetailGap + detailLineHeight, rowTextHeights{noteHeight: noteHeight}
 	}
 	if len(row.Files) > 0 {
 		rows := len(row.Files)
 		if rows > maxRowFiles {
 			rows = maxRowFiles
 		}
-		return float64(rows)*fileRowHeight + float64(rows-1)*fileRowGap + contentDetailGap + detailLineHeight, rowTextHeights{}
+		return float64(rows)*fileRowHeight + float64(rows-1)*fileRowGap + noteHeight + contentDetailGap + detailLineHeight, rowTextHeights{noteHeight: noteHeight}
 	}
 	title, preview, _ := historyRowText(row, display, reveal)
 	titleMax := max(display.TextMaxLines, 1)
@@ -258,8 +316,8 @@ func measureRowDisplay(row presentation.HistoryRow, display presentation.PanelDi
 	} else {
 		preview = ""
 	}
-	titleLines := wrappedLines(title, rowTextStyleFor(historyRowTitleSize, 0), contentWidth, titleMax)
-	heights := rowTextHeights{titleHeight: float64(max(titleLines, 1)) * titleLineHeight, valid: true}
+	titleLines := wrappedLines(title, rowTextStyleFor(historyRowTitleSize, historyRowTitleWeight(row.Kind)), contentWidth, titleMax)
+	heights := rowTextHeights{titleHeight: float64(max(titleLines, 1)) * titleLineHeight, noteHeight: noteHeight, valid: true}
 	block := heights.titleHeight
 	if preview != "" {
 		if lines := wrappedLines(preview, rowTextStyleFor(historyRowPreviewSize, 0), contentWidth, previewMax); lines > 0 {
@@ -267,7 +325,7 @@ func measureRowDisplay(row presentation.HistoryRow, display presentation.PanelDi
 			block += previewTitleGap + heights.previewHeight
 		}
 	}
-	return block + contentDetailGap + detailLineHeight, heights
+	return block + noteHeight + contentDetailGap + detailLineHeight, heights
 }
 
 const historyRowTextInset = 16.0

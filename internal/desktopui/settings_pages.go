@@ -292,7 +292,22 @@ func interactionSettings(cx *core.Scope, values presentation.SettingsValues, out
 				id:  "settings-info-update-on-reuse",
 			}, "content.updateOnReuse", func() bool { return values.UpdateOnReuse }, disabled, apply),
 			boolRow(i18n.T(i18n.SettingsAutoFavorite), "content.autoFavorite", func() bool { return values.AutoFavorite }, disabled, apply),
-			boolRow(i18n.T(i18n.SettingsShowOriginal), "content.showOriginalPreview", func() bool { return values.ShowOriginalPreview }, disabled, apply),
+			settingsInfoRow(cx, output, i18n.T(i18n.SettingsNoteDisplay), settingsHelp{
+				key: i18n.SettingsNoteDisplayHint,
+				id:  "settings-info-note-display",
+			}, ui.Select[string]{
+				Value:     func() string { return values.NoteDisplay },
+				LabelFunc: func() string { return i18n.T(i18n.SettingsNoteDisplay) },
+				Options: []ui.Option[string]{
+					{Value: string(settings.NoteDisplayBoth), LabelFunc: func() string { return i18n.T(i18n.SettingsNoteDisplayBoth) }},
+					{Value: string(settings.NoteDisplayHover), LabelFunc: func() string { return i18n.T(i18n.SettingsNoteDisplayHover) }},
+					{Value: string(settings.NoteDisplayOnly), LabelFunc: func() string { return i18n.T(i18n.SettingsNoteDisplayOnly) }},
+				},
+				Disabled: disabled,
+				OnChange: func(value string) { apply("content.noteDisplay", value) },
+				Style:    core.Style{Width: core.Pt(210)},
+				TestID:   "settings-content-noteDisplay",
+			}),
 		),
 	}
 }

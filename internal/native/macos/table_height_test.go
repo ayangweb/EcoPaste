@@ -8,6 +8,7 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
@@ -16,7 +17,7 @@ func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
 		t.Cleanup(func() { i18n.SetLanguage(string(previous)) })
 		i18n.SetLanguage(string(i18n.LanguageZhCN))
 
-		display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 2, ImageMaxHeight: 40, FileMaxCount: 3}
+		display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 2, ImageMaxHeight: 40, FileMaxCount: 3}
 		panel := &Panel{display: display}
 		files := func(count int) []presentation.HistoryFile {
 			result := make([]presentation.HistoryFile, count)
@@ -47,7 +48,7 @@ func TestRowHeightCacheMatchesDirectMeasurement(t *testing.T) {
 		assertRowHeights(t, panel, reversed, display)
 
 		// Density changes must remeasure instead of returning cached values.
-		panel.display = presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 1, ImageMaxHeight: 20}
+		panel.display = presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 1, ImageMaxHeight: 20}
 		panel.setRows(rows)
 		assertRowHeights(t, panel, rows, panel.display)
 

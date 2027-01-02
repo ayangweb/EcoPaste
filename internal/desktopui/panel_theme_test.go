@@ -57,8 +57,8 @@ func TestPanelNoteEditorActionsAdaptColorsAfterThemeSwitch(t *testing.T) {
 	switchPanelToDark(t, app)
 	theme := core.DefaultTheme()
 
-	app.WaitFor("text:"+i18n.T(i18n.NoteDetailPrefix)+"old note", 2*time.Second)
-	app.Press("text:" + i18n.T(i18n.NoteDetailPrefix) + "old note")
+	app.WaitFor("text:old note", 2*time.Second)
+	app.Press("text:old note")
 	app.Key("space")
 	app.WaitFor("id:history-preview", 2*time.Second)
 	app.Key("mod+m")

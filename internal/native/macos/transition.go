@@ -156,10 +156,24 @@ func stopTransitionTimer() {
 // advanceTransitionFrames steps every active transition once, repaints its
 // view and retires the ones that have settled.
 func advanceTransitionFrames() {
+	type frame struct {
+		state   *transition
+		settled bool
+	}
+	frames := make([]frame, 0, len(transitionFrames))
 	for t := range transitionFrames {
-		settled := t.advance()
+		frames = append(frames, frame{t, t.advance()})
+	}
+	// Advance every scalar before layout. A list can shrink one card while
+	// growing another; exposing a half-updated frame would clamp its scroll
+	// position even when the total height has not changed.
+	for _, current := range frames {
+		t := current.state
+		if _, active := transitionFrames[t]; !active {
+			continue
+		}
 		t.redrawView()
-		if settled {
+		if current.settled && math.Abs(t.value-t.target) <= transitionSettle {
 			releaseTransitionFrame(t)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -19,7 +20,7 @@ func TestFillHistoryRowReusesPanelMeasurements(t *testing.T) {
 		if err := registerHistoryRowViews(); err != nil {
 			t.Fatal(err)
 		}
-		display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64}
+		display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 3, ImageMaxHeight: 64}
 		for _, test := range []struct {
 			name string
 			row  presentation.HistoryRow

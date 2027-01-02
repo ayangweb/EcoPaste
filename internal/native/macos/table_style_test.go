@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ayangweb/EcoPaste/internal/presentation"
+	"github.com/ayangweb/EcoPaste/internal/settings"
 )
 
 func TestHistoryRowSelectionRectInsetsRow(t *testing.T) {
@@ -62,7 +63,7 @@ func TestHistoryTableContentHeightCoversLastCard(t *testing.T) {
 }
 
 func TestHistoryRowHeightAdaptsToTextLines(t *testing.T) {
-	display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3}
+	display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3}
 	single := historyRowHeight(presentation.HistoryRow{Kind: "text", Title: "one short line"}, display, 420)
 	two := historyRowHeight(presentation.HistoryRow{Kind: "text", Title: "headline", Preview: "body line"}, display, 420)
 	capped := historyRowHeight(presentation.HistoryRow{Kind: "text", Title: strings.Repeat("word ", 400)}, display, 420)
@@ -82,7 +83,7 @@ func TestHistoryRowHeightAdaptsToTextLines(t *testing.T) {
 }
 
 func TestHistoryRowHeightFollowsImageAndFiles(t *testing.T) {
-	display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3}
+	display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3}
 	image := historyRowHeight(presentation.HistoryRow{Kind: "image", ImagePath: "/tmp/a.png", ImageWidth: 480, ImageHeight: 310}, display, 420)
 	if image != 100 {
 		t.Errorf("image height = %.0f, want 100", image)
@@ -101,7 +102,7 @@ func TestHistoryRowHeightFollowsImageAndFiles(t *testing.T) {
 // fallback: an inaccessible single image file must take the compact file
 // row height instead of reserving an image block.
 func TestHistoryRowHeightUsesFileLayoutForUnreadableImage(t *testing.T) {
-	display := presentation.PanelDisplay{ShowOriginal: true, TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3}
+	display := presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover, TextMaxLines: 3, ImageMaxHeight: 64, FileMaxCount: 3}
 	fallback := presentation.HistoryRow{
 		Kind:  "files",
 		Title: "photo.png",

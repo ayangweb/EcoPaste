@@ -13,9 +13,10 @@ import (
 const (
 	// groupCapsuleLabelMaxWidth matches macOS panelNavCapsuleTextMax.
 	groupCapsuleLabelMaxWidth = 132.0
-	// The group and favorites dots follow macOS systemIndigoColor and
-	// systemPinkColor, which each resolve to a lighter or deeper shade for the
-	// current appearance.
+	// The group and favorites dots follow macOS system colors, which each
+	// resolve to a lighter or deeper shade for the current appearance. Custom
+	// groups rotate through the system palette in creation order so neighboring
+	// groups stay visually distinguishable.
 	groupDotLightHex           = 0x5856D6
 	groupDotDarkHex            = 0x5E5CE6
 	capsuleFavoriteDotLightHex = 0xFF2D55
@@ -34,8 +35,24 @@ const (
 	panelCapsuleRailChildren     = 4
 )
 
-func groupDotColor(dark bool) core.Color {
-	return pick(dark, groupDotDarkHex, groupDotLightHex)
+// groupDotPalette mirrors the macOS system color table in panelNavGroupDots;
+// the first slot stays indigo for the first custom group.
+var groupDotPalette = [presentation.GroupDotPaletteSize]struct {
+	lightHex uint32
+	darkHex  uint32
+}{
+	{groupDotLightHex, groupDotDarkHex}, // systemIndigoColor
+	{0xFF9500, 0xFF9F0A},                // systemOrangeColor
+	{0x30B0C7, 0x40C8E0},                // systemTealColor
+	{0x34C759, 0x30D158},                // systemGreenColor
+	{0x007AFF, 0x0A84FF},                // systemBlueColor
+	{0xAF52DE, 0xBF5AF2},                // systemPurpleColor
+	{0xA2845E, 0xAC8E68},                // systemBrownColor
+}
+
+func groupDotColor(dark bool, position int) core.Color {
+	slot := groupDotPalette[presentation.GroupDotPaletteIndex(position)]
+	return pick(dark, slot.darkHex, slot.lightHex)
 }
 
 func capsuleFavoriteDotColor(dark bool) core.Color {
@@ -50,11 +67,11 @@ func panelGroupCapsules(cx *core.Scope, state *panelState, available float64) co
 		}
 		visible, hidden, overflow := fitGroupCapsules(cx, groups, state.groupID.Get(), available)
 		children := make([]core.Node, 0, len(visible)+1)
-		for _, group := range visible {
-			children = append(children, groupCapsule(cx, state, group))
+		for _, position := range visible {
+			children = append(children, groupCapsule(cx, state, groups[position], position))
 		}
 		if overflow {
-			children = append(children, groupOverflowMenu(cx, state, hidden))
+			children = append(children, groupOverflowMenu(cx, state, groups, hidden))
 		}
 		return core.View{
 			TestID: "group-capsules",
@@ -75,8 +92,9 @@ func segmentCapsuleWidth(cx *core.Scope, label string, leading float64) float64 
 // fitGroupCapsules picks the group capsules that fit beside the fixed
 // collection capsules. The selected group always stays visible; groups that
 // do not fit move into the overflow menu so the add button is never pushed
-// out of the rail.
-func fitGroupCapsules(cx *core.Scope, groups []presentation.GroupOption, selectedID string, available float64) (visible, hidden []presentation.GroupOption, overflow bool) {
+// out of the rail. Returned slices hold positions in groups so callers keep
+// the palette slot assigned by creation order.
+func fitGroupCapsules(cx *core.Scope, groups []presentation.GroupOption, selectedID string, available float64) (visible, hidden []int, overflow bool) {
 	widths := make([]float64, len(groups))
 	total := 0.0
 	for i, group := range groups {
@@ -87,7 +105,11 @@ func fitGroupCapsules(cx *core.Scope, groups []presentation.GroupOption, selecte
 		}
 	}
 	if total <= available {
-		return groups, nil, false
+		visible = make([]int, len(groups))
+		for i := range groups {
+			visible[i] = i
+		}
+		return visible, nil, false
 	}
 
 	budget := available - panelCapsuleActionSize
@@ -110,22 +132,24 @@ func fitGroupCapsules(cx *core.Scope, groups []presentation.GroupOption, selecte
 		shown[i] = true
 		used += widths[i] + panelCapsuleGap
 	}
-	for i, group := range groups {
+	for i := range groups {
 		if shown[i] {
-			visible = append(visible, group)
+			visible = append(visible, i)
 		} else {
-			hidden = append(hidden, group)
+			hidden = append(hidden, i)
 		}
 	}
 	if len(hidden) == 0 {
-		return groups, nil, false
+		return visible, nil, false
 	}
 	return visible, hidden, true
 }
 
-func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.GroupOption) core.Node {
+func groupOverflowMenu(cx *core.Scope, state *panelState, groups []presentation.GroupOption, hidden []int) core.Node {
 	items := make([]core.Node, 0, len(hidden))
-	for _, group := range hidden {
+	for _, position := range hidden {
+		group := groups[position]
+		position := position
 		items = append(items, ui.MenuItem{
 			TextFunc: func() string { return group.Name },
 			Leading: core.View{
@@ -140,7 +164,7 @@ func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.
 						CornerRadius: core.Points(panelCapsuleLeadingDot) / 2,
 					},
 					StyleFunc: func() core.Style {
-						return core.Style{Background: groupDotColor(cx.Dark())}
+						return core.Style{Background: groupDotColor(cx.Dark(), position)}
 					},
 				}},
 			},
@@ -169,10 +193,10 @@ func groupOverflowMenu(cx *core.Scope, state *panelState, hidden []presentation.
 	}
 }
 
-func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOption) core.Node {
+func groupCapsule(cx *core.Scope, state *panelState, group presentation.GroupOption, position int) core.Node {
 	selected := func() bool { return state.groupID.Get() == group.ID }
 	button := segmentedButton(cx, segmentButtonSpec{
-		dot:      func() core.Color { return groupDotColor(cx.Dark()) },
+		dot:      func() core.Color { return groupDotColor(cx.Dark(), position) },
 		text:     func() string { return groupCapsuleLabel(cx, group.Name) },
 		label:    func() string { return group.Name },
 		testID:   "capsule-group-" + group.ID,
