@@ -510,6 +510,8 @@ macOS 通过公共 Popover/菜单生命周期与原生 responder 事实保护所
 
 验证范围、成熟项目依据、实现文件与真实命令结果见 [快捷键与组件交互的统一路由](./29-shortcut-interaction-routing.md)。macOS 原生测试使用真实 AppKit 控件与事件、私有 pasteboard；共享界面使用 headless 组件交互，Windows/Linux amd64/arm64 通过交叉静态检查。这些检查不等同于目标系统人工验收，真实应用 Edit 菜单鼠标操作与通知时序仍需手工验证。
 
+2027-01-02，Issue #1623：全局与窗口快捷键支持 Shift 作为唯一修饰键，录制、保存、独立开关、动态改绑、帮助展示、冲突与注册失败回滚共用现有链路；无修饰普通键规则不变。窗口搜索和编辑器保留文本输入，Shift+上下与 Shift+点击保留范围多选。macOS 的默认 Enter/Space/Escape 旁路和 Windows 非激活面板字符转发已同步处理，设计与验证边界见 [29 号文档的 Shift 单修饰键小节](./29-shortcut-interaction-routing.md#shift-单修饰键issue-16232027-01-02)。macOS Carbon 实际注册/释放已验证，Windows/Linux 真实桌面、不同输入布局与 IME 仍需验收；不据此提升其他平台人工验收状态。
+
 ## 22. Issue #1618：默认固定剪贴板窗口（2027-01-02）
 
 设置新增 `clipboard.window.defaultPinned` 布尔值（默认 `false`，设置路径 `window.defaultPinned`）。macOS、Windows 与 Linux 均放在既有“交互 → 打开剪贴板窗口时”分组，位于“窗口位置”之后；使用原生开关及标题旁问号，说明收在问号帮助中，中英文层级与顺序保持一致。

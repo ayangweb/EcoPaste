@@ -91,6 +91,9 @@ func (f *interactionFixture) focus(t *testing.T, view objc.ID) {
 
 func interactionKeyEvent(window objc.ID, key uint16, flags uint64, repeat bool) objc.ID {
 	characters := strings.ToLower(shortcutKeyName(key))
+	if flags&shiftModifier != 0 && len(characters) == 1 {
+		characters = strings.ToUpper(characters)
+	}
 	switch key {
 	case keyReturn, keyEnter:
 		characters = "\r"

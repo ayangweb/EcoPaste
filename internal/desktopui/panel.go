@@ -58,23 +58,25 @@ type panelState struct {
 	// previewSelection and previewSelectionID remember the live preview text
 	// selection and the entry it belongs to, so a stale selection from a
 	// closed or switched preview never overrides the list copy shortcut.
-	previewSelection   string
-	previewSelectionID string
-	previewReported    core.Size
-	display            *core.Signal[presentation.PanelDisplay]
-	shortcuts          *core.Signal[presentation.PanelShortcuts]
-	hoveredID          *core.Signal[string]
-	keyScope           *core.Scope
-	shortcutOwner      *core.Scope
-	keyInteractions    []*panelKeyInteraction
-	moveGroupPicker    moveGroupPickerState
-	searchSelection    core.TextRange
-	searchComposing    bool
-	pendingClick       *pendingClickAction
-	groupPromptAnchor  core.Ref
-	panelFade          *core.AnimatedValue
-	panelFadeStyle     *core.AnimatedStyle
-	fadePending        bool
+	previewSelection     string
+	previewSelectionID   string
+	previewReported      core.Size
+	display              *core.Signal[presentation.PanelDisplay]
+	shortcuts            *core.Signal[presentation.PanelShortcuts]
+	hoveredID            *core.Signal[string]
+	keyScope             *core.Scope
+	shortcutOwner        *core.Scope
+	commandKeys          []string
+	publishedCommandKeys []string
+	keyInteractions      []*panelKeyInteraction
+	moveGroupPicker      moveGroupPickerState
+	searchSelection      core.TextRange
+	searchComposing      bool
+	pendingClick         *pendingClickAction
+	groupPromptAnchor    core.Ref
+	panelFade            *core.AnimatedValue
+	panelFadeStyle       *core.AnimatedStyle
+	fadePending          bool
 	// The capsule lives in its own native window on Windows, so its fade is a
 	// second AnimatedValue owned by the capsule scope's tree and created once
 	// when that window first renders.
@@ -539,8 +541,10 @@ func panelMainRoot(cx *core.Scope, state *panelState, model Model) core.Node {
 		Ref:           &state.groupPromptAnchor,
 	}
 	return core.View{
-		TestID: "panel-root",
-		Ref:    state.rootRef,
+		TestID:     "panel-root",
+		Ref:        state.rootRef,
+		OnFocusIn:  state.rebindShortcuts,
+		OnFocusOut: state.rebindShortcuts,
 		Style: core.Style{
 			Width:     core.Pct(100),
 			Height:    core.Pct(100),

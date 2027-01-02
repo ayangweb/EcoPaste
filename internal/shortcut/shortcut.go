@@ -82,7 +82,7 @@ func IsSupportedKey(key string) bool {
 	return functionKey(key)
 }
 
-// IsStandaloneKey reports whether key can be used without a primary modifier.
+// IsStandaloneKey reports whether key can be used without a modifier.
 func IsStandaloneKey(key string) bool {
 	switch strings.ToLower(key) {
 	case "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12":
@@ -221,30 +221,14 @@ func (r *Recording) CompleteFor(scope Scope) string {
 	if r.key == "" {
 		return ""
 	}
-	hasPrimary := false
-	for _, name := range r.modifiers {
-		if name != "shift" {
-			hasPrimary = true
-			break
-		}
-	}
-	key := strings.ToLower(strings.TrimSpace(r.key))
-	standalone := len(r.modifiers) == 0 && (IsStandaloneKey(key) || (scope == ScopeWindow && IsWindowStandaloneKey(key)))
-	if standalone {
-		// A single function or functional key keeps its own name without a modifier.
-	} else if len(r.modifiers) > 0 {
-		if !hasPrimary && !IsStandaloneKey(key) {
-			return ""
-		}
-	} else {
+	parts := make([]string, 0, len(r.modifiers)+1)
+	parts = append(parts, r.modifiers...)
+	parts = append(parts, r.key)
+	value, err := Canonical(strings.Join(parts, "+"), scope)
+	if err != nil {
 		return ""
 	}
-	parts := make([]string, 0, len(r.modifiers)+1)
-	for _, name := range r.modifiers {
-		parts = append(parts, strings.ToUpper(name[:1])+name[1:])
-	}
-	parts = append(parts, storageKey(key))
-	return strings.Join(parts, "+")
+	return value
 }
 
 // ModifiersReduced reports whether before contained modifiers that are no

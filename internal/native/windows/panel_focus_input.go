@@ -189,12 +189,15 @@ func (p *PanelFocus) updateModifiers(vk uint32, down bool) bool {
 }
 
 func (p *PanelFocus) passesThroughHotKey(vk uint32) bool {
-	hotkeys := p.passThrough.Load()
+	return matchesPanelHotKey(p.passThrough.Load(), vk, p.mods)
+}
+
+func matchesPanelHotKey(hotkeys *[]PanelHotKey, vk, mods uint32) bool {
 	if hotkeys == nil {
 		return false
 	}
 	for _, hotkey := range *hotkeys {
-		if hotkey.VirtualKey == vk && hotkey.Modifiers == p.mods {
+		if hotkey.VirtualKey == vk && hotkey.Modifiers == mods {
 			return true
 		}
 	}
@@ -212,13 +215,11 @@ func nextHook(nCode, wParam, lParam uintptr) uintptr {
 	return result
 }
 
-// forwardsKeyAsChar reports whether a key is translated here into WM_CHAR
-// for the panel's focused text field. Space stays a key so NSGo's keymap sees
-// it as the preview toggle whenever no text field owns the focus (after a row
-// click, or while the preview is focused), while its own loop still turns a
-// space typed into the search field into WM_CHAR.
-func forwardsKeyAsChar(vk uint32) bool {
-	return vk != 0x20
+// forwardsKeyAsChar preserves the foreground layout for text input. Only
+// Space and a currently eligible Shift command need the key channel; decoding
+// them twice would use the panel thread's potentially different input layout.
+func (p *PanelFocus) forwardsKeyAsChar(vk uint32) bool {
+	return vk != 0x20 && !(p.mods == panelModShift && matchesPanelHotKey(p.commandKeys.Load(), vk, p.mods))
 }
 
 func keyboardHookProc(nCode, wParam, lParam uintptr) uintptr {
@@ -287,7 +288,7 @@ func keyboardHookProc(nCode, wParam, lParam uintptr) uintptr {
 	if isSystemPassthroughKey(keyboard.vkCode) {
 		return nextHook(nCode, wParam, lParam)
 	}
-	if !ctrlDown && !altDown && forwardsKeyAsChar(keyboard.vkCode) {
+	if !ctrlDown && !altDown && p.forwardsKeyAsChar(keyboard.vkCode) {
 		layout, cjk, target := p.foregroundLayout()
 		if isTextCandidateKey(keyboard.vkCode) && p.needsRealTextInput(cjk, target) {
 			if p.activateForText(keyboard) {

@@ -113,3 +113,19 @@ CGO_ENABLED=1 go test -race ./internal/shortcut ./internal/desktopui \
 - 首次将完整测试、构建与 race 并行运行时，两项预览动画时序断言失败；随后原生完整包、全量门禁及上述动画用例连续三轮串行运行通过。不将这次结果表述为高负载并行压力验收通过。
 - 未执行 Windows/Linux 真机交互、macOS Intel 真机运行，也未完成面板全部组件的人工逐项交互验收。AppKit 事件测试包含真实 Edit 菜单键盘分发；真实应用菜单鼠标点击、菜单结束跟踪通知与 AX 直接调用时序尚需手工核对。
 - 本次没有布局或文案调整；既有内容编辑界面的最终深浅色截图仍随原功能的人工验收补齐。
+
+## Shift 单修饰键（Issue #1623，2027-01-02）
+
+全局和窗口快捷键共用 `Canonical` 校验和录制状态机，允许 `Shift+<键>`，例如 `Shift+Space`、`Shift+Enter`、`Shift+A`。无修饰普通键仍被拒绝，F1–F12 和窗口功能键的独立使用范围不变；废弃的“必须包含主修饰键”错误分支与文案已删除，缺少修饰键时的提示明确列出 Shift。
+
+全局 Shift+字符键按用户选择原样注册，不再限定为非文本按键。现有设置分组的问号帮助同步说明它会占用其他应用的对应输入；没有增加确认框、内联说明或新的设置项。窗口快捷键继续按当前组件归属处理：搜索与编辑器保留大写、标点、空格、选区和 IME 输入，`Shift+Enter` 不再经单行搜索框的提交回调误触普通 Enter 粘贴；`Shift+↑/↓` 作为固定范围选择键保留，冲突检测与录制预检均禁止把它们分配给其他窗口动作，Shift+点击保持原有范围选择行为。
+
+macOS 显式自定义动作先于默认粘贴的宽泛修饰 Enter 别名，预览关闭和多选退出只认普通 Escape/Space，带 Shift 的组合交由自定义绑定匹配；录制时普通 Escape 取消，带修饰键 Escape 可以保存。AppKit 把 Shift+Escape 翻译为 `cancelOperation:` 时也保留原组合的归属，避免搜索输入让行后关闭面板。
+
+Windows 非激活面板由共享界面发布当前有资格执行的 Shift 字符组合，桌面装配转换为原生键码后更新不可变的原子快照。仅精确命中的窗口命令绕过字符解码进入 NSGo 按键路由；搜索、编辑器、菜单、弹层、失活与隐藏时撤回快照。其余输入保持原前台应用的键盘布局、IME 和 dead key 路径，避免把所有 Shift 字符交给面板线程再次解码。原生叶子层不读取设置或访问 UI。Windows 全局 `RegisterHotKey`、macOS Carbon、Linux X11 和 GlobalShortcuts portal 的既有 Shift 修饰位映射可复用，注册失败继续按原机制回滚。
+
+本节验证结果与尚未验收的目标平台范围在对应 PR 的“测试与验证”中记录；设置页截图来自只加载合成数据的原生 AppKit fixture，不能替代 Windows/Linux 真实桌面验收。
+
+| macOS 中文浅色：Shift 组合与独立开关 | macOS 英文深色：全局快捷键帮助 |
+| --- | --- |
+| ![Shift 快捷键设置](../assets/nsgo-migration/shift-shortcuts-zh-CN-light.png) | ![全局 Shift 字符快捷键帮助](../assets/nsgo-migration/shift-shortcuts-help-en-US-dark.png) |

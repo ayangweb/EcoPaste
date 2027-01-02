@@ -34,7 +34,11 @@ func reservedShortcutKeys(cx *core.Scope, action shortcut.Action, values ...stri
 
 func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 	state.keyScope = cx
-	cx.Cleanup(func() { state.keyScope = nil })
+	cx.Cleanup(func() {
+		state.keyScope = nil
+		state.commandKeys = nil
+		state.publishPanelCommandKeys()
+	})
 	cx.Effect(func() {
 		state.shortcuts.Get()
 		state.query.Get()
@@ -48,6 +52,8 @@ func bindPanelShortcuts(cx *core.Scope, state *panelState) {
 // Replacing eligible bindings leaves component-owned keys to the native editor
 // or control. Returning from an already matched shortcut would swallow them.
 func (s *panelState) rebindShortcuts() {
+	s.commandKeys = nil
+	defer s.publishPanelCommandKeys()
 	if s.keyScope == nil || s.keyScope.Disposed() {
 		return
 	}
@@ -79,6 +85,7 @@ func (s *panelState) registerPanelKey(key string, options core.KeyOptions, run f
 	s.shortcutOwner.Run(func() {
 		s.shortcutOwner.OnKeyWith(key, options, run)
 	})
+	s.trackPanelCommandKey(key, options)
 }
 
 func (s *panelState) keyRoute(target shortcut.InteractionTarget, action shortcut.Action, key string) shortcut.Route {

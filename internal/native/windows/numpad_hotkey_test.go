@@ -12,6 +12,8 @@ func TestParseNumpadHotKey(t *testing.T) {
 	}{
 		{key: "control+alt+numpad0", mods: modControl | modAlt, vk: 0x60, supported: true},
 		{key: "alt+numpad9", mods: modAlt, vk: 0x69, supported: true},
+		{key: "shift+numpad0", mods: modShift, vk: 0x60, supported: true},
+		{key: "shift+numpadadd", mods: modShift, vk: 0x6B, supported: true},
 		{key: "shift+control+numpadmultiply", mods: modShift | modControl, vk: 0x6A, supported: true},
 		{key: "alt+numpadadd", mods: modAlt, vk: 0x6B, supported: true},
 		{key: "alt+numpadsubtract", mods: modAlt, vk: 0x6D, supported: true},
