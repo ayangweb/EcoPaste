@@ -67,6 +67,9 @@ type Model struct {
 	OnFocusLost  func()
 	OnHide       func()
 	OpenSettings func()
+	// OnPanelCommandKeys reports eligible printable Shift shortcuts so a
+	// non-activating host can route commands before translating text.
+	OnPanelCommandKeys func([]string)
 	// Post schedules UI work on the host's app scope so it survives window rerenders.
 	Post func(func())
 	// BackupRequests delivers backup archives the system asked the app to open.

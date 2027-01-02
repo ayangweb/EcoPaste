@@ -50,7 +50,9 @@ func panelHeader(cx *core.Scope, state *panelState) core.Node {
 	// panel surface, with no rim or glyph, and places the toolbar icons to
 	// its right with a 10pt gap before the first icon.
 	search := core.View{
-		TestID: "history-search-slot",
+		TestID:     "history-search-slot",
+		OnFocusIn:  state.rebindShortcuts,
+		OnFocusOut: state.rebindShortcuts,
 		// 2pt header gap + 8pt margin gives the macOS 10pt gap between the
 		// search field and the first toolbar icon.
 		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(26), Margin: core.Edges{Right: 8}},

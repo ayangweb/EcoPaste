@@ -77,6 +77,9 @@ type PanelFocusCallbacks struct {
 	// PassThroughHotKeys are active global shortcuts that must reach the
 	// system RegisterHotKey handler instead of being forwarded to the panel.
 	PassThroughHotKeys []PanelHotKey
+	// CommandKeys are eligible window shortcuts whose printable keys must
+	// reach the keymap instead of being decoded as text for the active editor.
+	CommandKeys []PanelHotKey
 }
 
 // PanelFocus gives a visible NSGo panel keyboard ownership without making it
@@ -90,6 +93,7 @@ type PanelFocus struct {
 	callbacks   PanelFocusCallbacks
 	oldWndProc  atomic.Uintptr
 	passThrough atomic.Pointer[[]PanelHotKey]
+	commandKeys atomic.Pointer[[]PanelHotKey]
 
 	engaged       atomic.Bool
 	realActive    atomic.Bool
@@ -137,6 +141,7 @@ func BeginPanelFocus(hwnd, target uintptr, callbacks PanelFocusCallbacks) (*Pane
 	}
 	p.target.Store(target)
 	p.SetPassThroughHotKeys(callbacks.PassThroughHotKeys)
+	p.SetCommandKeys(callbacks.CommandKeys)
 	p.captureTargetFocus()
 	if err := p.installWindowProc(); err != nil {
 		return nil, err
@@ -163,6 +168,16 @@ func (p *PanelFocus) SetPassThroughHotKeys(hotkeys []PanelHotKey) {
 	}
 	copied := append([]PanelHotKey(nil), hotkeys...)
 	p.passThrough.Store(&copied)
+}
+
+// SetCommandKeys replaces the currently eligible printable panel shortcuts.
+// The UI withdraws these while a text editor or another component owns the key.
+func (p *PanelFocus) SetCommandKeys(keys []PanelHotKey) {
+	if p == nil {
+		return
+	}
+	copied := append([]PanelHotKey(nil), keys...)
+	p.commandKeys.Store(&copied)
 }
 
 // Engage re-enters non-activating keyboard ownership after a pinned panel

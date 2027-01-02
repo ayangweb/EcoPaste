@@ -183,7 +183,7 @@ func (p *Panel) selectionKey(key uint16, flags uint64, repeat bool) bool {
 		}
 		return true
 	}
-	if p.multi.Active() && key == keyEscape {
+	if p.multi.Active() && key == keyEscape && userModifiers(flags) == 0 {
 		p.endSelection()
 		return true
 	}

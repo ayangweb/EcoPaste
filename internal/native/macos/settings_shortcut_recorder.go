@@ -209,7 +209,7 @@ func (r *shortcutRecorder) capture(event objc.ID) {
 	keyCode := send[uint16](event, sel("keyCode"))
 	flags := uint64(send[uint](event, sel("modifierFlags")))
 	r.draft.updateModifiers(shortcutModifiersFromFlags(flags))
-	if keyCode == keyEscape {
+	if keyCode == keyEscape && userModifiers(flags) == 0 {
 		r.cancelRecording()
 		if window := send[objc.ID](r.control, sel("window")); window != 0 {
 			window.Send(sel("makeFirstResponder:"), objc.ID(0))

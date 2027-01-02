@@ -360,7 +360,7 @@ func (s *settingsState) shortcutKeyDown(cx *core.Scope, path string, event core.
 	}
 	scope := s.shortcutScope(path)
 	key := strings.ToLower(event.Key)
-	if key == "esc" || key == "escape" {
+	if (key == "esc" || key == "escape") && event.Modifiers == (core.Modifiers{}) {
 		s.cancelShortcut(path)
 		return true
 	}

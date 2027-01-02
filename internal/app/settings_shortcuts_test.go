@@ -11,13 +11,13 @@ import (
 )
 
 func TestShortcutCanonicalValidation(t *testing.T) {
-	valid := []string{"Alt+C", "Command+Shift+K", "Control+Alt+Delete", "F5", "Alt+ArrowUp"}
+	valid := []string{"Alt+C", "Command+Shift+K", "Control+Alt+Delete", "F5", "Alt+ArrowUp", "Shift+C", "Shift+Space", "Shift+Enter"}
 	for _, value := range valid {
 		if got, err := shortcut.Canonical(value, shortcut.ScopeGlobal); err != nil || got != value {
 			t.Errorf("Canonical(%q) = %q, %v", value, got, err)
 		}
 	}
-	invalid := []string{"C", "Shift+C", "Hyper+C", "Alt+Nope", "Command+Shift+", ""}
+	invalid := []string{"C", "Space", "Hyper+C", "Alt+Nope", "Command+Shift+", ""}
 	for _, value := range invalid {
 		if _, err := shortcut.Canonical(value, shortcut.ScopeGlobal); err == nil {
 			t.Errorf("Canonical(%q) accepted an invalid shortcut", value)
@@ -115,19 +115,19 @@ func TestSettingsModelRollsBackShortcutWhenRebindFails(t *testing.T) {
 		}
 		current := store.Snapshot().Shortcuts.OpenClipboard
 		attempts = append(attempts, current.Keys)
-		if current.Keys == "Command+Shift+K" {
+		if current.Keys == "Shift+Space" {
 			return errors.New("快捷键已被占用")
 		}
 		return nil
 	}
 	before := store.Snapshot().Shortcuts.OpenClipboard
-	if err := model.Apply("shortcuts.openClipboard", "Command+Shift+K"); err == nil {
+	if err := model.Apply("shortcuts.openClipboard", "Shift+Space"); err == nil {
 		t.Fatal("rebind failure was ignored")
 	}
 	if got := store.Snapshot().Shortcuts.OpenClipboard; got != before {
 		t.Errorf("shortcut = %+v, want rollback to %+v", got, before)
 	}
-	if len(attempts) != 2 || attempts[0] != "Command+Shift+K" || attempts[1] != before.Keys {
+	if len(attempts) != 2 || attempts[0] != "Shift+Space" || attempts[1] != before.Keys {
 		t.Errorf("rebind attempts = %v", attempts)
 	}
 }

@@ -181,6 +181,7 @@ func newPlatformRunner() (*runner, error) {
 		},
 	}
 	focusHost := newWindowsPanelFocusHost()
+	current.model.OnPanelCommandKeys = focusHost.setPanelCommandKeys
 	current.panelNoActivate = true
 	current.beforePanelReveal = focusHost.beforeReveal
 	current.onPanelShown = focusHost.shown

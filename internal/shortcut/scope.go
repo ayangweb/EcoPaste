@@ -131,7 +131,8 @@ func DefaultKeys(action Action) string {
 
 // ReservedKeys expands a stored value into every key combination reserved by
 // that binding. Default paste, delete, numbered paste and first/last item
-// navigation keep a second built-in key as a familiar alias.
+// navigation keep a second built-in key as a familiar alias. List navigation
+// also reserves its Shift combination for range selection.
 func ReservedKeys(action Action, keys string) []string {
 	return ReservedKeysFor(action, keys, PrimaryModifier())
 }
@@ -167,6 +168,9 @@ func ReservedKeysFor(action Action, keys, primary string) []string {
 	if action == JumpLast && Same(keys, DefaultKeys(JumpLast)) {
 		reserved = append(reserved, primary+"+ArrowDown")
 	}
+	if (action == MoveUp || action == MoveDown) && Same(keys, DefaultKeys(action)) {
+		reserved = append(reserved, "Shift+"+keys)
+	}
 	return reserved
 }
 
@@ -175,7 +179,6 @@ var (
 	ErrUnsupportedKey  = errors.New("unsupported shortcut key")
 	ErrUnsupportedMod  = errors.New("unsupported shortcut modifier")
 	ErrMissingModifier = errors.New("shortcut requires a modifier")
-	ErrNeedsPrimaryMod = errors.New("shortcut requires a primary modifier")
 	ErrConflict        = errors.New("shortcut is already in use")
 	ErrNotCustomizable = errors.New("shortcut cannot be customized")
 )
@@ -228,8 +231,6 @@ func LocalizeError(err error) error {
 		return fmt.Errorf(i18n.T(i18n.ShortcutUnsupportedMod), "")
 	case errors.Is(err, ErrMissingModifier):
 		return errors.New(i18n.T(i18n.ShortcutMissingModifier))
-	case errors.Is(err, ErrNeedsPrimaryMod):
-		return errors.New(i18n.T(i18n.ShortcutNeedsPrimaryMod))
 	case errors.Is(err, ErrConflict):
 		return errors.New(i18n.T(i18n.ShortcutInUse))
 	case errors.Is(err, ErrNotCustomizable):
@@ -274,12 +275,9 @@ func Canonical(value string, scope Scope) (string, error) {
 		if IsStandaloneKey(key) || (scope == ScopeWindow && IsWindowStandaloneKey(key)) {
 			return storageKey(key), nil
 		}
-		if IsSupportedKey(key) {
-			return "", valueError(rawKey, ErrMissingModifier, ErrMissingModifier)
-		}
-		return "", valueError(rawKey, ErrUnsupportedKey, ErrUnsupportedKey)
+		return "", valueError(rawKey, ErrMissingModifier, ErrMissingModifier)
 	}
-	var command, control, alt, shift, hasPrimary bool
+	var command, control, alt, shift bool
 	for _, part := range parts[:len(parts)-1] {
 		modifier := strings.ToLower(strings.TrimSpace(part))
 		if !IsModifier(modifier) {
@@ -288,19 +286,13 @@ func Canonical(value string, scope Scope) (string, error) {
 		switch modifier {
 		case "command":
 			command = true
-			hasPrimary = true
 		case "control":
 			control = true
-			hasPrimary = true
 		case "alt":
 			alt = true
-			hasPrimary = true
 		case "shift":
 			shift = true
 		}
-	}
-	if !hasPrimary && !IsStandaloneKey(key) {
-		return "", valueError("", ErrNeedsPrimaryMod, ErrNeedsPrimaryMod)
 	}
 	modifiers := make([]string, 0, 5)
 	if command {

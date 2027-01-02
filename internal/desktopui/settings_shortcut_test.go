@@ -321,6 +321,8 @@ func TestSettingsShortcutRecorderRejectsDuplicateAndCancels(t *testing.T) {
 	app.KeyDown("c")
 	app.WaitFor("text:"+i18n.T(i18n.ShortcutInUse)+" >> nth=0", 2*time.Second)
 	requireNoEvent(t, app, settingsModel.applied, "duplicate shortcut was applied")
+	app.KeyUp("c")
+	app.KeyUp("alt")
 	app.Key("escape")
 	waitSuspend(t, app, settingsModel, false)
 	app.WaitFor("id:settings-shortcut-preference >> text:Alt+X", 2*time.Second)

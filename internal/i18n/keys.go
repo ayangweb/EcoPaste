@@ -580,7 +580,6 @@ const (
 	ShortcutMissingModifier = Key("error.shortcutMissingModifier")
 	ShortcutUnsupportedKey  = Key("error.shortcutUnsupportedKey")
 	ShortcutUnsupportedMod  = Key("error.shortcutUnsupportedModifier")
-	ShortcutNeedsPrimaryMod = Key("error.shortcutNeedsPrimaryModifier")
 	ShortcutInUse           = Key("error.shortcutInUse")
 	ShortcutFixed           = Key("error.shortcutFixed")
 	ShortcutSave            = Key("error.shortcutSave")
