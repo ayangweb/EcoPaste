@@ -51,9 +51,7 @@ tasks:
   fmt:
     desc: 格式化检查
     cmds:
-      - |
-        files="$(git ls-files --cached --others --exclude-standard '*.go')"
-        test -z "$(gofmt -l $files)" || { gofmt -l $files; exit 1; }
+      - go run ./scripts/fmt
 
   vet:
     desc: 静态分析
