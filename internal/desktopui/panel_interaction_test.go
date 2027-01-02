@@ -138,8 +138,14 @@ func TestPanelNonModalPopupsOwnKeyboard(t *testing.T) {
 	}{
 		{"filter", func(a *nsgotest.App) { a.Press("id:history-filter") }, "id:filter-text"},
 		{"row menu", func(a *nsgotest.App) { a.RightClick("id:history-row-one") }, "id:row-menu-copy"},
-		{"group menu", func(a *nsgotest.App) { a.RightClick("id:capsule-group-g0") }, "id:group-rename-g0"},
-		{"overflow", func(a *nsgotest.App) { a.Press("id:group-overflow") }, "role:menu"},
+		{"group menu", func(a *nsgotest.App) {
+			a.WaitFor("id:capsule-group-g0", time.Second)
+			a.RightClick("id:capsule-group-g0")
+		}, "id:group-rename-g0"},
+		{"overflow", func(a *nsgotest.App) {
+			a.WaitFor("id:group-overflow", time.Second)
+			a.Press("id:group-overflow")
+		}, "role:menu"},
 		{"help", func(a *nsgotest.App) { a.Key("mod+k") }, "text:Paste by number >> nth=0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -149,6 +155,7 @@ func TestPanelNonModalPopupsOwnKeyboard(t *testing.T) {
 			}
 			history := &fakeHistory{items: alignmentItems(), groups: groups}
 			app := startPanel(t, Model{History: history})
+			app.WaitFor("id:history-row-one", time.Second)
 			tc.open(app)
 			app.WaitFor(tc.popup, time.Second)
 			for _, key := range []string{"mod+c", "mod+v", "mod+1", "backspace", "mod+d", "mod+t", "mod+f"} {
