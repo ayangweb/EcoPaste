@@ -101,6 +101,15 @@ func TestNavigationShortcutCustomizationFreesReplacedDefaults(t *testing.T) {
 	if _, err := BuildShortcutChange(current, "shortcuts.window.copy", "K"); !errors.Is(err, shortcut.ErrConflict) {
 		t.Fatalf("new letter conflict error = %v, want ErrConflict", err)
 	}
+	// Fixed Shift+Arrow range-selection gestures stay reserved even after the
+	// navigation actions move to other keys, and cannot bind to themselves.
+	for _, path := range []string{"shortcuts.window.copy", "shortcuts.window.moveUp", "shortcuts.window.moveDown"} {
+		for _, value := range []string{"Shift+ArrowUp", "Shift+ArrowDown"} {
+			if _, err := BuildShortcutChange(current, path, value); !errors.Is(err, shortcut.ErrConflict) {
+				t.Errorf("%s = %s error = %v, want ErrConflict", path, value, err)
+			}
+		}
+	}
 	for _, value := range []string{"Home", "End", "PageUp", "PageDown", shortcut.Primary("ArrowDown")} {
 		if _, err := BuildShortcutChange(current, "shortcuts.window.copy", value); !errors.Is(err, shortcut.ErrConflict) {
 			t.Errorf("fixed navigation key %q error = %v, want ErrConflict", value, err)

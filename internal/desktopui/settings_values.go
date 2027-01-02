@@ -80,6 +80,8 @@ func applySettingValue(v presentation.SettingsValues, path string, value any) pr
 		if s, ok := value.(string); ok {
 			v.WindowPosition = s
 		}
+	case "window.defaultPinned":
+		v.DefaultPinned = value == true
 	case "window.clearFiltersOnOpen":
 		v.ClearFiltersOnOpen = value == true
 	case "window.scrollToTopOnOpen":

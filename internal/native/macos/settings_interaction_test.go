@@ -58,7 +58,7 @@ func TestSettingsMouseActionsShareCardAndHaveRowHints(t *testing.T) {
 			}
 		}
 		groups := [][]string{
-			{"window.position", "window.clearFiltersOnOpen", "window.scrollToTopOnOpen"},
+			{"window.position", "window.defaultPinned", "window.clearFiltersOnOpen", "window.scrollToTopOnOpen"},
 			{"content.autoPaste", "content.middleClickAction", "window.middleClick"},
 			{"content.copyThenHideWindow", "content.updateOnReuse", "content.autoFavorite", "content.noteDisplay"},
 			{"sounds.copy.effect", "sounds.paste.effect"},
@@ -97,6 +97,7 @@ func TestSettingsMouseActionsShareCardAndHaveRowHints(t *testing.T) {
 			field *settingsField
 			hint  i18n.Key
 		}{
+			{fields["window.defaultPinned"], i18n.SettingsDefaultPinnedHint},
 			{left, i18n.SettingsInteractionIntro},
 			{middle, i18n.SettingsMiddleClickActionHint},
 			{open, i18n.SettingsMiddleClickOpenHint},
@@ -206,6 +207,7 @@ func TestSettingsMouseActionLabelsFitInBothLanguages(t *testing.T) {
 				title, hint i18n.Key
 			}{
 				{"window.position", i18n.SettingsPosition, ""},
+				{"window.defaultPinned", i18n.SettingsDefaultPinned, i18n.SettingsDefaultPinnedHint},
 				{"content.autoPaste", i18n.SettingsClickAction, i18n.SettingsInteractionIntro},
 				{"content.middleClickAction", i18n.SettingsMiddleClickAction, i18n.SettingsMiddleClickActionHint},
 				{"window.middleClick", i18n.SettingsMiddleClickOpen, i18n.SettingsMiddleClickOpenHint},

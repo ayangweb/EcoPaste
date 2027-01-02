@@ -133,3 +133,16 @@ func TestPanelReleasedDefaultArrowCanDriveAnotherAction(t *testing.T) {
 	app.Key("w")
 	waitForCopy(t, app, history, "one", nil)
 }
+
+func TestPanelCustomNavigationKeepsShiftRangeSelection(t *testing.T) {
+	history := selectionHistoryFixture(5)
+	history.updates = make(chan struct{}, 1)
+	app := startPanel(t, Model{History: history})
+	app.WaitFor("text:Card 0", 2*time.Second)
+	updatePanelShortcuts(t, app, history.fakeHistory, customNavigationShortcuts)
+	app.Focus("id:history-list")
+	app.Key("shift+down")
+	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), 2*time.Second)
+	app.Key("shift+up")
+	app.WaitForGone("text:"+i18n.Tf(i18n.SelectedCount, 2), 2*time.Second)
+}

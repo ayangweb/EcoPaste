@@ -15,6 +15,12 @@ func TestParsePanelHotKey(t *testing.T) {
 		{name: "high function key", input: "F12", want: PanelHotKey{VirtualKey: 0x7B}, ok: true},
 		{name: "ctrl alt letter", input: "control+alt+k", want: PanelHotKey{Modifiers: panelModCtrl | panelModAlt, VirtualKey: 'K'}, ok: true},
 		{name: "shift digit", input: "control+shift+0", want: PanelHotKey{Modifiers: panelModCtrl | panelModShift, VirtualKey: '0'}, ok: true},
+		{name: "shift only letter", input: "shift+a", want: PanelHotKey{Modifiers: panelModShift, VirtualKey: 'A'}, ok: true},
+		{name: "shift only digit", input: "shift+1", want: PanelHotKey{Modifiers: panelModShift, VirtualKey: '1'}, ok: true},
+		{name: "shift only space", input: "shift+space", want: PanelHotKey{Modifiers: panelModShift, VirtualKey: 0x20}, ok: true},
+		{name: "shift only enter", input: "shift+enter", want: PanelHotKey{Modifiers: panelModShift, VirtualKey: 0x0D}, ok: true},
+		{name: "shift only punctuation", input: "shift+;", want: PanelHotKey{Modifiers: panelModShift, VirtualKey: 0xBA}, ok: true},
+		{name: "shift only numpad", input: "shift+numpadadd", want: PanelHotKey{Modifiers: panelModShift, VirtualKey: 0x6B}, ok: true},
 		{name: "space", input: "alt+space", want: PanelHotKey{Modifiers: panelModAlt, VirtualKey: 0x20}, ok: true},
 		{name: "arrow", input: "control+up", want: PanelHotKey{Modifiers: panelModCtrl, VirtualKey: 0x26}, ok: true},
 		{name: "arrow alias", input: "control+arrowup", want: PanelHotKey{Modifiers: panelModCtrl, VirtualKey: 0x26}, ok: true},
@@ -45,7 +51,9 @@ func TestPanelFocusPassesThroughActiveHotKeysOnly(t *testing.T) {
 	panel := &PanelFocus{}
 	f1, _ := ParsePanelHotKey("f1")
 	combo, _ := ParsePanelHotKey("ctrl+alt+k")
-	hotKeys := []PanelHotKey{f1, combo}
+	shiftLetter, _ := ParsePanelHotKey("shift+a")
+	shiftSpace, _ := ParsePanelHotKey("shift+space")
+	hotKeys := []PanelHotKey{f1, combo, shiftLetter, shiftSpace}
 	panel.SetPassThroughHotKeys(hotKeys)
 	hotKeys[0] = PanelHotKey{VirtualKey: 0x71}
 
@@ -61,6 +69,11 @@ func TestPanelFocusPassesThroughActiveHotKeysOnly(t *testing.T) {
 		{name: "missing alt", mods: panelModCtrl, vk: 'K', want: false},
 		{name: "extra shift", mods: panelModCtrl | panelModAlt | panelModShift, vk: 'K', want: false},
 		{name: "different key", mods: panelModCtrl | panelModAlt, vk: 'J', want: false},
+		{name: "shift only letter", mods: panelModShift, vk: 'A', want: true},
+		{name: "shift only space", mods: panelModShift, vk: 0x20, want: true},
+		{name: "unshifted letter", vk: 'A', want: false},
+		{name: "shift letter extra ctrl", mods: panelModCtrl | panelModShift, vk: 'A', want: false},
+		{name: "unbound shift letter", mods: panelModShift, vk: 'B', want: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

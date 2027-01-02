@@ -66,6 +66,17 @@ func TestPanelPassThroughHotKeys(t *testing.T) {
 			},
 		},
 		{
+			name: "shift only shortcuts",
+			bindings: settings.Shortcuts{
+				OpenClipboard:  settings.ShortcutBinding{Enabled: true, Keys: "Shift+A"},
+				OpenPreference: settings.ShortcutBinding{Enabled: true, Keys: "Shift+Space"},
+			},
+			want: []nativewindows.PanelHotKey{
+				{Modifiers: 0x2, VirtualKey: 'A'},
+				{Modifiers: 0x2, VirtualKey: 0x20},
+			},
+		},
+		{
 			name: "disabled or blank shortcuts are ignored",
 			bindings: settings.Shortcuts{
 				OpenClipboard:  settings.ShortcutBinding{Enabled: false, Keys: "F1"},
@@ -109,5 +120,26 @@ func TestWindowsPanelFocusHostTracksGlobalShortcuts(t *testing.T) {
 	})
 	if len(host.hotKeys) != 0 {
 		t.Fatalf("host hotkeys after disabling = %+v, want empty", host.hotKeys)
+	}
+}
+
+func TestWindowsPanelFocusHostTracksEligibleCommandKeys(t *testing.T) {
+	host := newWindowsPanelFocusHost()
+	host.setPanelCommandKeys([]string{"Shift+A", "Shift+;"})
+	want := []nativewindows.PanelHotKey{
+		{Modifiers: 0x2, VirtualKey: 'A'},
+		{Modifiers: 0x2, VirtualKey: 0xBA},
+	}
+	if len(host.commandKeys) != len(want) {
+		t.Fatalf("command keys = %+v, want %+v", host.commandKeys, want)
+	}
+	for index := range want {
+		if host.commandKeys[index] != want[index] {
+			t.Fatalf("command key %d = %+v, want %+v", index, host.commandKeys[index], want[index])
+		}
+	}
+	host.setPanelCommandKeys(nil)
+	if len(host.commandKeys) != 0 {
+		t.Fatalf("command keys still forwarded after the editor claimed them: %+v", host.commandKeys)
 	}
 }

@@ -116,7 +116,7 @@
 | W-01 | P0 | 剪贴板面板 | `window/macos.rs` | 双无边框 `NSPanel`：顶部分类栏子窗口 + 主面板，均非激活、`NSStatusWindowLevel`（25，高于菜单栏 24）、透明磨砂 | 迁移中 | 顶部分类栏为独立 `NSPanel`，通过 `addChildWindow:ordered:` 挂在主面板上方，保持 10pt 间距、同宽并随主窗口移动/显示/隐藏；两个窗口各自使用 `NSVisualEffectView` 磨砂与独立圆角，深色外观下面板为通透中灰而非发黑；分类胶囊、筛选菜单、设置、清除历史与固定按钮、卡片式历史列表和失焦隐藏已真机验证；多屏定位、负坐标屏幕、显示器间隙回退到最近屏幕、记忆位置部分越界钳制和“屏幕小于面板”边界由 `TestPanelOrigin*` 覆盖；定位只受屏幕 frame 约束，不再限制在可见工作区（可覆盖菜单栏/Dock 区域），由 `TestPanelOriginAllowsWorkAreaOverlap` 覆盖；当前环境仅单屏，多屏切换仍未真机复核；主面板与顶部分类栏的空白区域支持按住拖动整组窗口，移动在超过 3pt 阈值后开始，阈值内仍按点击处理；两个窗口改为无边框（主面板使用 `PanelOptions.Transparent`，分类栏使用无边框 `NSPanel`，均自绘圆角/窗口阴影），修复拖动到菜单栏附近时 AppKit 将标题栏窗口夹回 `visibleFrame`、分类栏被压到主面板上的问题，`TestClampDragOrigin*` 覆盖跨屏/菜单栏拖动的最小可见范围，真机单屏验证面板可越过菜单栏且两窗保持 10pt 间距，多显示器上下/左右拖动仍需有外接屏时复核 |
 | W-02 | P0 | 窗口定位 | `window/position.rs` | 跟随鼠标/居中/记住位置 | 已通过 | 设置“面板打开位置”三档；真机 `osascript` 读取窗口 frame：居中 `654,217`、跟随光标 `300,393`（光标 `300,400`）、记住位置恢复 `654,217`；产品调整：定位仅受屏幕边界限制，取消工作区（`visibleFrame`）约束，面板可贴近或覆盖菜单栏/Dock 区域；拖动过程中可自由越过菜单栏和显示器边界，松手时由 `clampDragOrigin` 保留至少 24pt 可见范围，避免窗口拖丢 |
 | W-03 | P0 | 失焦隐藏 | `window/macos.rs` | 自定义 resign-key 隐藏 + modal/固定窗口期间暂停 | 已通过 | 真机切换 Finder 后隐藏；系统另存/备注 Popover 期间保持；固定窗口保持可见；拖拽期间暂停失焦隐藏，拖放被接受后隐藏，取消拖拽保持；`TestShouldHideAfterDrag` 覆盖接受、取消、失 key、失活、固定和抑制分支 |
-| W-04 | P0 | 固定窗口 | `set_clipboard_window_pinned` | 固定不隐藏；粘贴时 resign/restore key | 已通过 | 原生按钮与 `⌘P` 切换已接，`⌘T` 置顶选中条目；真机固定后失焦、切换 TextEdit 和回车粘贴均保持可见，粘贴时让出 key 并在完成后恢复表格焦点；`TestHistoryKeyAction` 覆盖两档快捷键 |
+| W-04 | P0 | 固定窗口 | `set_clipboard_window_pinned`；`clipboard.window.defaultPinned`（Issue #1618） | 固定不隐藏；粘贴时 resign/restore key；可配置每次打开时默认固定 | 原有固定已通过；默认固定实现与验收见 §22 | 原生按钮与 `⌘P` 切换已接，`⌘T` 置顶选中条目；既有真机验证固定后失焦、切换 TextEdit 和回车粘贴均保持可见，粘贴时让出 key 并在完成后恢复表格焦点；`TestHistoryKeyAction` 覆盖两档快捷键；2027-01-02 新增默认关闭的“默认固定窗口”，开启时每次从隐藏状态打开均自动固定，手动切换不改默认设置，关闭时保留既有运行时固定行为，验证范围见 §22 |
 | W-05 | P1 | 窗口生命周期 | `window/lifecycle/*` | 原生窗口状态机，无 WebView 重建 | 已通过 | 冷启动不显示面板、全局快捷键显示/隐藏、隐藏后写 窗口状态（见 W-06）；快捷键切换改为显式 `Show()`/`Hide()`，避免 Carbon 回调中的窗口命令未刷新；热键动作统一经 `Scope.Post` 投递到响应式图 goroutine，修复 Carbon 回调直接调用 `Show()` 触发的跨 goroutine panic（`TestHotKeyActionRunsOnGraphGoroutine`）；Esc 隐藏已复测；修复退出阶段热键清理阻塞主队列导致进程残留后，应用菜单退出、托盘“重新启动”与托盘“退出 EcoPaste”均真机通过：重启产生新进程，退出在 0.78 秒内结束且无残留 |
 | W-06 | P1 | 窗口几何持久化 | `window/state.rs` | `state/panel-frame.json` 存单个 AppKit 面板 frame | 已通过（自动化） | `TestWindowStateRoundTrip`、`TestWindowStateDropsBrokenFile` |
 | W-07 | P1 | 偏好窗口 | `window/mod.rs` | 原生侧栏 + `NSTabView` 设置窗口 | 已通过 | 左侧原生源码列表分类栏、右侧内容区；已打开窗口切换分类时同步选中侧栏行；已移除顶部设置项搜索入口，分类内的配置项保持不变 |
@@ -178,7 +178,7 @@
 | S-07 | clipboard.sensitive | `collectSecrets`、`redactSecrets` | 两种策略互斥语义一致 | 已通过 | 设置 UI 可切换；敏感样本与预览脱敏测试 |
 | S-08 | clipboard.history | `retention{value,unit}`、`maxCount`、`maxStorageMb` | 三项可配置限制 + 内置条件调度 | 已通过（自动化） | 删除自定义清理间隔；启用限制时启动清理并在规则变化后立即执行，之后每 15 分钟执行；三项均停用时不调用清理服务、不创建定时器；`TestRetentionSettingCleansHistoryImmediately`、`TestMaxCountSettingCleansHistoryImmediately`、`TestMaxStorageSettingCleansHistoryImmediately`、`TestCleanupWithNoLimitsDoesNotAccessDatabase`、`TestCleanupLoopFollowsEnabledLimits`、`TestUnrelatedSettingsDoNotTriggerCleanup` |
 | S-09 | clipboard.search | `clearOnHide` | 面板打开始终聚焦搜索；默认保留上次搜索词 | 已通过（产品调整） | 移除“打开时聚焦搜索”配置项，面板每次打开都聚焦搜索框；`clearOnHide` 与“恢复上次筛选”合并为 `window.clearFiltersOnOpen`（默认关闭）：关闭时重新打开保留搜索词，开启时打开面板清空搜索并恢复完整列表；`TestOpenBehaviorClearsFiltersWhenEnabled`、`TestOpenBehaviorResetsView` 覆盖 |
-| S-10 | clipboard.window | `position`、`clearFiltersOnOpen`（由 `scrollToTopOnOpen`、`selectRangeOnOpen`、`selectCategoryOnOpen`、`selectGroupOnOpen` 与 `search.clearOnHide` 收敛） | 原生窗口等价行为；无运行时消费的 `lightweightMode`/`idleDestroySeconds` 已移除（§8.1） | 已通过（产品调整） | `position` 三档已真机验证；默认保留上次筛选与搜索，开启“清空上次筛选”后打开面板统一回到“全部”并回到列表顶部；`TestOpenBehavior*`、`TestOpenSelectionAppliesCategoryAndGroup` 覆盖滚动/范围/分类/分组及集合与内容类型的组合；真机设置“分类=图片 + 分组=全部”冷启动后图片分类选中且仅显示 1 条图片，设置“分组=测试打开”冷启动后分组下拉选中该组且仅显示组内 1 条，分类与分组选择不再互相清空；收藏胶囊与内容分类同样保留彼此选择，`TestCollectionAndCategoryCombine` 覆盖「收藏 + 图片」「分组 + 图片」及清空类型后仍留在分组 |
+| S-10 | clipboard.window | `position`、`defaultPinned`（默认关闭）、`clearFiltersOnOpen`（由 `scrollToTopOnOpen`、`selectRangeOnOpen`、`selectCategoryOnOpen`、`selectGroupOnOpen` 与 `search.clearOnHide` 收敛） | 原生窗口等价行为；无运行时消费的 `lightweightMode`/`idleDestroySeconds` 已移除（§8.1） | 既有设置已通过；默认固定实现与验收见 §22 | `position` 三档已真机验证；默认保留上次筛选与搜索，开启“清空上次筛选”后打开面板统一回到“全部”并回到列表顶部；`TestOpenBehavior*`、`TestOpenSelectionAppliesCategoryAndGroup` 覆盖滚动/范围/分类/分组及集合与内容类型的组合；真机设置“分类=图片 + 分组=全部”冷启动后图片分类选中且仅显示 1 条图片，设置“分组=测试打开”冷启动后分组下拉选中该组且仅显示组内 1 条，分类与分组选择不再互相清空；收藏胶囊与内容分类同样保留彼此选择，`TestCollectionAndCategoryCombine` 覆盖「收藏 + 图片」「分组 + 图片」及清空类型后仍留在分组 |
 | S-11 | clipboard.preview | `spaceEnabled` | Space 按开关生效；不实现的 hover 预览字段及校验已移除（§8.1），不影响备注悬停显示原文 | 已通过（产品调整） | `TestSpacePreviewHonorsSetting`；设置“预览”页关闭后 Space 不打开预览，开启后立即写入 `clipboard.preview.spaceEnabled`，面板下一次 props 即重读并恢复 Space 预览；`TestPanelBehaviorFollowsSettingsOnEveryPropsPass` 覆盖；设置页改用原生浮层的操作说明，不再暴露迁移计划文案；真机确认 `NSPopover` 按空间出现在面板左侧或右侧，Esc/Space 返回并保持当前行选中；短 HTML 预览按内容收缩至 406×158，长内容滚动到底完整可见，切换条目后回到顶部；默认字体为系统无衬线字体，保留粗体、显式颜色与列表，深色模式下默认深色墨水自动切换语义正文色；`TestAttributedPreviewKeepsNativeDefaultFont`、`TestAttributedPreviewPreservesExplicitColor`、`TestPreviewInkNeedsLabelForDefaultContrast`、`TestPreviewSizeFollowsTextHeight` 覆盖；悬停预览不实现的原因见 `03-migration-plan.md` Phase 4 |
 | S-12 | clipboard.sounds | `copy`、`paste` | 独立开关、选择、导入与试听 | 已通过 | `TestSoundSettingsPersistIndependently`、`TestSoundImportValidationAndSharedFiles`、`TestBackupMergeRestoresCustomSound`。Apple Silicon 开发包已验证“交互”页控件显隐、导入与失败保留、试听操作和重启回显 |
 | S-13 | clipboard_app_permissions | `app_id` + `mode` + `origin` | 每个应用一条规则组合。启动时为「密码」和「钥匙串访问」写入 `system` 默认「不记录」。清空规则保留 `user` 的 `allowed` 选择。1.x `filters.excludedAppIds` 一次性导入为 `blockCapture`/`user`。 | 已通过 | `TestSourceAppPermissionsKeepUserChoiceOverSeededDefault`、`TestSourceAppPermissionsExpandModeConstraint`、`TestSourceAppPermissionsRollBackModeCheckOnMergeFailure` 覆盖用户选择、已有配置与历史保留、事务回滚。`TestSettingsSourceAppEditsStayOrderedAcrossRefreshAndClose`、`TestBackupMergeRefreshesSourceAppRulesInOpenSettings` 覆盖连续勾选、失败恢复和合并后刷新。 |
@@ -509,3 +509,28 @@ Issue 希望剪贴板同时包含多种格式时，不再只按固定优先级�
 macOS 通过公共 Popover/菜单生命周期与原生 responder 事实保护所有窗口分发入口；Windows/Linux 复用 NSGo 模态隔离，非模态弹层使用可嵌套的统一交互范围，可变快捷键由可销毁的绑定代持有。面板隐藏、失活、组件卸载及搜索/列表原生 Enter 回调也验证所有权，避免旁路和陈旧绑定。没有新增依赖或改变快捷键存储格式。
 
 验证范围、成熟项目依据、实现文件与真实命令结果见 [快捷键与组件交互的统一路由](./29-shortcut-interaction-routing.md)。macOS 原生测试使用真实 AppKit 控件与事件、私有 pasteboard；共享界面使用 headless 组件交互，Windows/Linux amd64/arm64 通过交叉静态检查。这些检查不等同于目标系统人工验收，真实应用 Edit 菜单鼠标操作与通知时序仍需手工验证。
+
+2027-01-02，Issue #1623：全局与窗口快捷键支持 Shift 作为唯一修饰键，录制、保存、独立开关、动态改绑、帮助展示、冲突与注册失败回滚共用现有链路；全局无修饰普通键仍被拒绝，窗口作用域按 33 号文档允许单字母。窗口搜索和编辑器保留文本输入，Shift+上下与 Shift+点击保留范围多选。macOS 的默认 Enter/Space/Escape 旁路和 Windows 非激活面板字符转发已同步处理，设计与验证边界见 [29 号文档的 Shift 单修饰键小节](./29-shortcut-interaction-routing.md#shift-单修饰键issue-16232027-01-02)。macOS Carbon 实际注册/释放已验证，Windows/Linux 真实桌面、不同输入布局与 IME 仍需验收；不据此提升其他平台人工验收状态。
+
+## 22. Issue #1618：默认固定剪贴板窗口（2027-01-02）
+
+设置新增 `clipboard.window.defaultPinned` 布尔值（默认 `false`，设置路径 `window.defaultPinned`）。macOS、Windows 与 Linux 均放在既有“交互 → 打开剪贴板窗口时”分组，位于“窗口位置”之后；使用原生开关及标题旁问号，说明收在问号帮助中，中英文层级与顺序保持一致。
+
+行为与范围：
+
+- 开启配置后，每次从逻辑隐藏状态打开窗口时自动固定，覆盖快捷键、托盘、中键和显式显示等入口；使用既有固定行为，保持置顶且失焦不隐藏。主动关闭、隐藏快捷键与取消固定继续可用。
+- 工具栏按钮或窗口快捷键手动切换固定状态不写入默认设置；配置开启时，下次从隐藏状态打开会重新固定。配置关闭时沿用原有运行时状态，手动固定可跨隐藏/打开保留，新进程初始为未固定。
+- 窗口仍可见时的重新聚焦、设置刷新及固定窗口粘贴后的焦点恢复保留当前手动状态，不再次固定或取消固定。默认固定与筛选清空、滚动到顶部相互独立。
+- 本项实现 Issue 的默认固定开关；Issue 提及可进一步考虑的普通窗口模式属于另一项行为设计，本次没有增加第三种模式。
+
+验证与边界：
+
+- 已通过 `go test ./internal/settings ./internal/presentation ./internal/i18n ./internal/app`。`TestWindowDefaultPinnedDefaultsAndPersists` 覆盖默认关闭、开启/关闭后重新读取、JSON 字段名称及其他窗口设置保留；`TestWindowDefaultPinnedRejectsInvalidTypes` 覆盖无效输入不改变内存或文件；`TestSettingsModelAppliesPaths`、`TestSettingsModelAcceptsEveryVisiblePath` 覆盖设置模型写入、投影及重新读取，中英文目录完整性与窗口指代检查同时通过。
+- macOS 27.3 arm64、Go 1.27.5、NSGo v0.8.0：`CGO_ENABLED=0 task verify`、`task race`、`task check`、`task build-dev` 通过；开发包使用独立身份并完成 macOS arm64/x64 构建。`nsgo check -target windows_arm64,windows_x64,linux_x64,linux_arm64 cmd/ecopaste` 交叉静态检查通过。`nsgo test cmd/ecopaste` 返回 0 个用例，不计作交互验收。
+- `TestHistoryDefaultPinFollowsWindowOpening`、`TestHistoryDefaultPinCommandReachesNativeOnColdOpen` 覆盖冷启动命令、打开/重新聚焦、临时取消固定、下次打开、默认关闭时保留手动状态与显式隐藏；`TestPanelDefaultPinCommandAndManualToggleStayInSync` 使用真实 AppKit 面板校验 pin 命令、工具栏标签和失焦策略；共享桌面打开策略和中英文设置布局、帮助悬停/聚焦亦有自动回归。
+- 真实 AppKit 设置截图已在中文浅色及英文深色下复核，无标题/问号重叠或裁切；使用合成设置值，未读取剪贴板或用户配置。截图夹具不包含 NSGo 外层导航栏，使用系统非活动窗口开关样式。
+- Windows/Linux 桌面、Intel 硬件和真实跨应用粘贴仍未人工验收。无头交互、原生夹具或交叉构建均不等同于目标桌面人工验收。
+
+| macOS 中文浅色 | macOS 英文深色 |
+| --- | --- |
+| ![默认固定窗口设置，中文浅色](../assets/nsgo-migration/default-pin-zh-light.png) | ![默认固定窗口设置，英文深色](../assets/nsgo-migration/default-pin-en-dark.png) |

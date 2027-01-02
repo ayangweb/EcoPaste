@@ -212,6 +212,7 @@ func Run() error {
 							return
 						}
 						hiding = false
+						applyPanelOpenDefaults(current.model, wasVisible)
 						if current.preparePanelActivation != nil {
 							current.preparePanelActivation()
 						}

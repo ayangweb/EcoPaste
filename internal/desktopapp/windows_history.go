@@ -39,7 +39,8 @@ func (h *windowsHistory) PanelOptions() presentation.HistoryPanelOptions {
 func (h *windowsHistory) OpenBehavior() presentation.HistoryOpenBehavior {
 	window := h.store.Snapshot().Clipboard.Window
 	behavior := presentation.HistoryOpenBehavior{
-		ScrollTop: window.ScrollToTopOnOpen || window.ClearFiltersOnOpen,
+		DefaultPinned: window.DefaultPinned,
+		ScrollTop:     window.ScrollToTopOnOpen || window.ClearFiltersOnOpen,
 	}
 	if window.ClearFiltersOnOpen {
 		return behavior

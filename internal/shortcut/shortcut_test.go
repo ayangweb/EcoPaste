@@ -57,8 +57,8 @@ func TestRecordingKeepsKeyWhileAddingModifiers(t *testing.T) {
 	var recording Recording
 	recording.UpdateModifiers([]string{"shift"})
 	recording.Press("C")
-	if value := recording.Complete(); value != "" {
-		t.Fatalf("shift+C should be invalid: %q", value)
+	if value := recording.Complete(); value != "Shift+C" {
+		t.Fatalf("complete = %q, want Shift+C", value)
 	}
 	recording.UpdateModifiers([]string{"command", "shift"})
 	if value := recording.Complete(); value != "Command+Shift+C" {
@@ -227,7 +227,6 @@ func TestCanonicalAndValidationErrors(t *testing.T) {
 	}{
 		{value: "", scope: ScopeGlobal, want: ErrMissingKey},
 		{value: "C", scope: ScopeGlobal, want: ErrMissingModifier},
-		{value: "Shift+C", scope: ScopeGlobal, want: ErrNeedsPrimaryMod},
 		{value: "Hyper+C", scope: ScopeGlobal, want: ErrUnsupportedMod},
 		{value: "Alt+Nope", scope: ScopeGlobal, want: ErrUnsupportedKey},
 		{value: "Space", scope: ScopeGlobal, want: ErrMissingModifier},

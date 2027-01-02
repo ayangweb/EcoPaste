@@ -93,6 +93,7 @@ func TestSettingsInfoButtonsRevealHintsOnHover(t *testing.T) {
 			detail string
 		}{
 			{"settings-info-window", i18n.SettingsWindowHint, ""},
+			{"settings-info-default-pinned", i18n.SettingsDefaultPinnedHint, ""},
 			{"settings-info-left-click", i18n.SettingsInteractionIntro, ""},
 			{"settings-info-middle-click-open", i18n.SettingsMiddleClickOpenHint, ""},
 			{"settings-info-middle-click-action", i18n.SettingsMiddleClickActionHint, ""},
@@ -146,6 +147,7 @@ func TestSettingsInfoButtonFocusEscapeAndAccessibility(t *testing.T) {
 		hint i18n.Key
 	}{
 		{"appearance", "settings-info-density", i18n.SettingsDensityHint},
+		{"interaction", "settings-info-default-pinned", i18n.SettingsDefaultPinnedHint},
 		{"interaction", "settings-info-left-click", i18n.SettingsInteractionIntro},
 		{"interaction", "settings-info-middle-click-open", i18n.SettingsMiddleClickOpenHint},
 		{"interaction", "settings-info-middle-click-action", i18n.SettingsMiddleClickActionHint},

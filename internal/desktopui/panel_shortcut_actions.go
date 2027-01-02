@@ -119,6 +119,12 @@ func (s *panelState) bindWindowShortcuts() {
 			s.bindPanelKey(item.action, key, true, item.run)
 		}
 	}
+	// A single-line input submits Shift+Enter as well as Enter. Search owns
+	// Shift+Enter, so do not let its submit callback invoke the plain Enter
+	// paste binding after a custom Shift shortcut has yielded to the editor.
+	if !s.searchComposing {
+		s.registerPanelKey("shift+enter", core.KeyOptions{When: core.KeyAlways, FocusWithin: s.searchRef}, func() {})
+	}
 	// Native selection copying stays available even when the whole-entry Copy
 	// action is disabled or rebound in settings.
 	if s.livePreviewSelection() && s.previewRef.HoldsFocus() {

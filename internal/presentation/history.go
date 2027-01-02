@@ -191,13 +191,15 @@ type HistoryPanelOptions struct {
 	Shortcuts          PanelShortcuts
 }
 
-// HistoryOpenBehavior selects the initial list state when the panel opens.
+// HistoryOpenBehavior selects the pin and list state when the panel opens.
 // Filter is "preserve", "" (all) or a content category; GroupID is
 // "preserve", "" (all groups) or a group id. The two dimensions combine.
 type HistoryOpenBehavior struct {
-	ScrollTop bool
-	Filter    string
-	GroupID   string
+	// DefaultPinned only pins on open; false preserves the runtime pin state.
+	DefaultPinned bool
+	ScrollTop     bool
+	Filter        string
+	GroupID       string
 }
 
 // ResetsView reports whether opening drops the previous browsing state: the

@@ -448,6 +448,10 @@ func (p *historyPanel) setVisible(visible bool) {
 		return
 	}
 	opening := p.model.OpenBehavior()
+	if opening.DefaultPinned {
+		p.pinned = true
+		p.ref.Command("setWindowPinned", true)
+	}
 	nextFilter, nextGroup := presentation.OpenSelection(opening, p.filterValue, p.groupID)
 	if opening.ResetsView() {
 		// A reset drops the whole browsing state, including the favorites

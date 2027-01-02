@@ -152,7 +152,8 @@ func displayOf(cfg settings.Clipboard) presentation.PanelDisplay {
 func (m *historyModel) OpenBehavior() presentation.HistoryOpenBehavior {
 	window := m.clipboardConfig().Window
 	behavior := presentation.HistoryOpenBehavior{
-		ScrollTop: window.ScrollToTopOnOpen || window.ClearFiltersOnOpen,
+		DefaultPinned: window.DefaultPinned,
+		ScrollTop:     window.ScrollToTopOnOpen || window.ClearFiltersOnOpen,
 	}
 	if window.ClearFiltersOnOpen {
 		return behavior

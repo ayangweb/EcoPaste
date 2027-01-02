@@ -175,8 +175,6 @@ func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 		return action, true
 	}
 	switch {
-	case panelShortcutMatchesAction(shortcuts, shortcut.Paste, key, flags):
-		return "activate", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.CopyPlain, key, flags):
 		if row.Kind == "text" {
 			return "copyPlain", true
@@ -213,6 +211,10 @@ func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 		return "focusSearch", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.Delete, key, flags):
 		return "delete", true
+	// Explicit bindings win over the default paste action's modified-Enter
+	// aliases, including a custom Shift+Enter action.
+	case panelShortcutMatchesAction(shortcuts, shortcut.Paste, key, flags):
+		return "activate", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.Preview, key, flags):
 		return "preview", true
 	case panelShortcutMatchesAction(shortcuts, shortcut.Close, key, flags):
@@ -222,17 +224,8 @@ func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 }
 
 func previewKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
-	switch key {
-	case keyEscape:
+	if userModifiers(flags) == 0 && (key == keyEscape || (key == keySpace && shortcuts.PreviewEnabled)) {
 		return "hide", true
-	case keySpace:
-		if shortcuts.PreviewEnabled {
-			return "hide", true
-		}
-		if action, handled := historyKeyActionWith(shortcuts, key, flags, row); handled {
-			return action, true
-		}
-		return "", false
 	}
 	action, handled := historyKeyActionWith(shortcuts, key, flags, row)
 	if (action == "previousCollection" || action == "nextCollection") &&

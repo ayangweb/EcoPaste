@@ -13,11 +13,12 @@
 - 复用现有 `shortcut.Definitions()`、`settings.ShortcutBinding`、`settings.BuildShortcutChange` / `shortcut.Validate` / `shortcut.ReservedKeys`、`presentation.PanelShortcuts`、设置页录制器与面板快捷键帮助，不新增存储字段、配置格式或独立快捷键体系。
 - 四个动作在 `shortcut.Definitions()` 中标记为可自定义；`pasteNth`、`preview`、`close`、`jumpFirst`、`jumpLast`、`pageUp`、`pageDown` 继续保持固定键位与禁用录制控件。Home/End、PageUp/PageDown 及主修饰键+↑/↓ 的固定别名继续保留，仍不可被其他动作占用。
 - `shortcut.IsWindowStandaloneKey` 扩展为允许窗口作用域的单个 `a–z` 字母键；全局快捷键仍要求修饰键。这样 WASD、J/K 等单字母习惯可直接用于任意窗口动作，同时搜索框聚焦时字母仍由文本编辑器优先接收。
-- 复用原有冲突校验：仍固定或已被其他动作保留的键位（包括已禁用但未改录的绑定）不可重复绑定；把导航动作从默认箭头改录到其他键后，原箭头被释放，可再绑定给其他动作。设置页继续显示本地化的冲突提示，录制失败不提交。
+- 复用原有冲突校验：仍固定或已被其他动作保留的键位（包括已禁用但未改录的绑定）不可重复绑定；把导航动作从默认箭头改录到其他键后，原箭头被释放，可再绑定给其他动作。固定多选手势 `Shift+↑/↓` 始终保留，不随导航键改录或禁用释放，也不能绑定给任何窗口动作（包括导航动作自身）。设置页继续显示本地化的冲突提示，录制失败不提交。
+- 与 #1623 Shift 单修饰键的衔接：窗口作用域因此也允许 `Shift+<键>`；搜索框聚焦时仅 Shift 的组合仍由文本编辑器或范围选择接管，列表等非文本区域按自定义绑定执行。
 
 ## 交互路由
 
-- `internal/shortcut/interaction.go` 保留水平方向键判定并导出 `IsHorizontalArrowKey`；新增 `navigationBridgesSearch`：搜索框聚焦且无 IME 时，单字母（如 WASD/J/K）、Alt+字母以及方向键仍交给输入框；带 Ctrl/Alt/Command 且不属于文本编辑约定的命名键（如 Ctrl+PageUp、Ctrl+PageDown、Alt+PageDown）可以桥接到导航动作。Shift+方向键扩选、Home/End/PageUp/PageDown 与固定别名保持原路由。
+- `internal/shortcut/interaction.go` 保留水平方向键判定并导出 `IsHorizontalArrowKey`；新增 `navigationBridgesSearch`：搜索框聚焦且无 IME 时，单字母（如 WASD/J/K）、Alt+字母、仅 Shift 的组合以及方向键仍交给输入框；带 Ctrl/Alt/Command 且不属于文本编辑约定的命名键（如 Ctrl+PageUp、Ctrl+PageDown、Alt+PageDown）可以桥接到导航动作。Shift+方向键扩选、Home/End/PageUp/PageDown 与固定别名保持原路由。
 - 默认左右方向键只在集合动作仍绑定左右箭头时，于空搜索框或预览无文本选区路径切换集合；改录到非箭头键的集合快捷键（如 Ctrl+PageUp / Ctrl+PageDown）在搜索框聚焦或预览无选区时可切换集合并关闭预览；预览中的左右箭头始终留给文本/滚动，不触发集合切换。
 - 多选扩展选择继续使用固定手势 Shift+↑/↓，由选择上一项/下一项的启用开关门控，不随自定义键变为 Shift+自定义键。
 - 被替换掉的默认方向键不再由平台匹配。macOS `historyTableKeyDown` 对未绑定的裸方向键显式吞掉，避免 NSTableView 内置行选中成为隐藏兜底；Windows/Linux 在 `bindWindowShortcuts` 开头注册低优先级消费绑定，避免 NSGo 列表控件的内置方向键选中泄漏，同时允许后续绑定到同一方向键的其他动作优先命中。
@@ -43,16 +44,15 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| `gofmt -l $(git ls-files --cached --others --exclude-standard '*.go')` | 无输出 |
-| `go vet ./...` | 通过 |
-| `go test ./... -count=1 -timeout=600s` | 通过（`internal/desktopui` 28.5s、`internal/native/macos` 72.7s） |
+| `task verify`（changelog + fmt + vet + 全量 `go test`，合并 `origin/master` 后） | 通过（`internal/desktopui` 30.2s、`internal/native/macos` 71.4s） |
+| `task check`（`nsgo check -target macos_arm64,macos_x64`） | 通过 |
+| `task build-dev`（macOS arm64/x64） | 通过 |
 | `CGO_ENABLED=0 GOOS=windows/linux GOARCH=amd64/arm64 go vet ./internal/desktopapp ./internal/desktopui ./internal/native/<os>` | 四组通过 |
 | `CGO_ENABLED=1 go test -race ./internal/shortcut ./internal/settings ./internal/presentation` | 通过 |
-| `CGO_ENABLED=1 go test -race ./internal/desktopui -run 'TestSettingsShortcutNavigationRowsAreCustomizable\|TestPanelNavigationShortcuts\|TestPanelCustomCollectionShortcut\|TestPanelReleasedDefaultArrow\|TestPanelShortcutHelpShowsCustomNavigationKeys\|TestPanelSearchDefaultFocusNavigatesCollectionsThroughNativeEvents\|TestPanelCollectionArrowsCycle\|TestResolveInteraction'` | 通过 |
-| `task changelog` | 通过 |
+| `CGO_ENABLED=1 go test -race ./internal/desktopui -run 'TestSettingsShortcutNavigationRowsAreCustomizable\|TestPanelNavigationShortcuts\|TestPanelCustomCollectionShortcut\|TestPanelReleasedDefaultArrow\|TestPanelCustomNavigationKeepsShiftRangeSelection\|TestPanelShortcutHelpShowsCustomNavigationKeys\|TestPanelSearchDefaultFocusNavigatesCollectionsThroughNativeEvents\|TestPanelCollectionArrowsCycle\|TestResolveInteraction'` | 通过 |
 | `git diff --check` | 通过 |
 
-新增/调整测试覆盖：窗口单字母录制与校验、设置页录制 W/S/A/D 与冲突提示、默认箭头释放后绑定其他动作、配置键位同步到帮助弹层、搜索框字母输入与 Ctrl+PageUp/Down 切集合、预览无选区切集合、禁用时消费配置键、macOS 配置匹配/固定别名/旧箭头释放、macOS 原生 NSEvent 分发与未绑定箭头消费。
+新增/调整测试覆盖：窗口单字母录制与校验、设置页录制 W/S/A/D 与冲突提示、默认箭头释放后绑定其他动作、配置键位同步到帮助弹层、搜索框字母输入与 Ctrl+PageUp/Down 切集合、预览无选区切集合、禁用时消费配置键、macOS 配置匹配/固定别名/旧箭头释放、macOS 原生 NSEvent 分发与未绑定箭头消费；合并 Shift 单修饰键后补充导航改录仍保留固定 `Shift+↑/↓` 扩选与冲突校验、精确匹配自定义导航键避免误吞 Shift 扩选的回归覆盖。
 
 未验证与限制：
 

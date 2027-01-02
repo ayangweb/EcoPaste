@@ -12,18 +12,23 @@ func (v *SettingsView) buildInteractionPage() {
 	document := v.newPage("interaction")
 	top := 18.0
 
-	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsWindowOpen, i18n.SettingsWindowHint, 3)
+	_, cardTop := v.addSectionCardInfo(document, top, i18n.SettingsWindowOpen, i18n.SettingsWindowHint, 4)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsPosition, "window.position",
 		[]settingsOption{
 			{Key: i18n.SettingsPositionFollow, Value: "followCursor"},
 			{Key: i18n.SettingsPositionCenter, Value: "center"},
 			{Key: i18n.SettingsPositionKeep, Value: "remember"},
 		}, func(s presentation.SettingsValues) string { return s.WindowPosition })
-	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsClearFilters, "window.clearFiltersOnOpen",
+	v.addSwitch(document, settingsRowTop(cardTop, 1), i18n.SettingsDefaultPinned, "window.defaultPinned",
+		func(s presentation.SettingsValues) bool { return s.DefaultPinned })
+	v.addInfoAfterText(document, settingsContentX+settingsRowInset,
+		settingsRowTop(cardTop, 1)+settingsRowHeight/2, i18n.SettingsDefaultPinned,
+		systemFont(13), i18n.SettingsDefaultPinnedHint)
+	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsClearFilters, "window.clearFiltersOnOpen",
 		func(s presentation.SettingsValues) bool { return s.ClearFiltersOnOpen })
-	v.addSwitch(document, settingsRowTop(cardTop, 2), i18n.SettingsScrollTop, "window.scrollToTopOnOpen",
+	v.addSwitch(document, settingsRowTop(cardTop, 3), i18n.SettingsScrollTop, "window.scrollToTopOnOpen",
 		func(s presentation.SettingsValues) bool { return s.ScrollToTopOnOpen })
-	top = cardTop + 3*settingsRowHeight + settingsGroupGap
+	top = cardTop + 4*settingsRowHeight + settingsGroupGap
 
 	_, cardTop = v.addSectionCard(document, top, i18n.SettingsMouseActions, 3)
 	v.addPopup(document, settingsRowTop(cardTop, 0), i18n.SettingsClickAction, "content.autoPaste",

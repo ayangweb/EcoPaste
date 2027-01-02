@@ -153,6 +153,7 @@ type windowsPanelFocusHost struct {
 	active         *nativewindows.PanelFocus
 	stopping       *nativewindows.PanelFocus
 	hotKeys        []nativewindows.PanelHotKey
+	commandKeys    []nativewindows.PanelHotKey
 	fallback       bool
 	fallbackTarget uintptr
 	// hideEpoch advances on every hide; a focus start that was scheduled
@@ -187,6 +188,23 @@ func (h *windowsPanelFocusHost) setGlobalShortcuts(bindings settings.Shortcuts) 
 	if focus != nil {
 		focus.SetPassThroughHotKeys(hotKeys)
 	}
+}
+
+// setPanelCommandKeys receives only window shortcuts that currently own their
+// printable key, preserving foreground-layout text forwarding everywhere else.
+func (h *windowsPanelFocusHost) setPanelCommandKeys(keys []string) {
+	commands := make([]nativewindows.PanelHotKey, 0, len(keys))
+	for _, key := range keys {
+		if command, ok := nativewindows.ParsePanelHotKey(shortcut.NSGoKey(key)); ok {
+			commands = append(commands, command)
+		}
+	}
+	h.mu.Lock()
+	h.commandKeys = commands
+	if h.active != nil {
+		h.active.SetCommandKeys(commands)
+	}
+	h.mu.Unlock()
 }
 
 func newWindowsPanelFocusHost() *windowsPanelFocusHost {
@@ -251,6 +269,7 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 	h.mu.Lock()
 	target := h.target
 	hotKeys := append([]nativewindows.PanelHotKey(nil), h.hotKeys...)
+	commandKeys := append([]nativewindows.PanelHotKey(nil), h.commandKeys...)
 	stale := h.hideEpoch != epoch
 	h.mu.Unlock()
 	if stale {
@@ -264,6 +283,7 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 			app.Post(func() { active.Set(true) })
 		},
 		PassThroughHotKeys: hotKeys,
+		CommandKeys:        commandKeys,
 	})
 	if err != nil {
 		slog.Error("start non-activating panel focus", "module", "desktopapp.panel", "error", err)
@@ -291,6 +311,7 @@ func (h *windowsPanelFocusHost) start(app *core.Scope, panel *desktop.Window, ac
 	}
 	h.active = focus
 	hotKeys = append([]nativewindows.PanelHotKey(nil), h.hotKeys...)
+	focus.SetCommandKeys(h.commandKeys)
 	h.mu.Unlock()
 	focus.SetPassThroughHotKeys(hotKeys)
 	app.Post(func() {

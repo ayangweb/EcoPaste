@@ -216,6 +216,14 @@ func (p *Panel) panelNativeCommandAllowed(action shortcut.Action) bool {
 }
 
 func (p *Panel) cancelPanelFromResponder(view objc.ID) {
+	app := objc.ID(class("NSApplication")).Send(sel("sharedApplication"))
+	event := send[objc.ID](app, sel("currentEvent"))
+	if event != 0 && send[uint64](event, sel("type")) == 10 &&
+		userModifiers(uint64(send[uint](event, sel("modifierFlags")))) != 0 {
+		// AppKit can translate Shift+Escape into cancelOperation: after the
+		// shortcut router yields to an editor. Preserve the original chord.
+		return
+	}
 	ctx, _ := p.panelInteraction(send[objc.ID](view, sel("window")), "escape")
 	if shortcut.ResolveInteraction(ctx, shortcut.Close, "escape", "meta") != shortcut.RoutePanel {
 		return

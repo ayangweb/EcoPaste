@@ -244,6 +244,14 @@ func TestHistoryKeyActionCustomizesNavigationBindings(t *testing.T) {
 	if action, handled := historyKeyActionWith(freed, keyUpArrow, nav, row); action != "copy" || !handled {
 		t.Errorf("released ArrowUp bound to Copy = %q, %v; want copy, true", action, handled)
 	}
+	// The fixed Shift+Arrow range-selection gesture still falls through after
+	// navigation keys are customized instead of matching a custom binding.
+	if action, handled := historyKeyActionWith(shortcuts, keyUpArrow, shiftModifier|nav, row); action != "" || handled {
+		t.Errorf("shift+up after custom navigation = %q, %v; want unhandled range gesture", action, handled)
+	}
+	if action, handled := historyKeyActionWith(shortcuts, keyJ, shiftModifier, row); action != "" || handled {
+		t.Errorf("shift+J custom letter suffix = %q, %v; want unhandled", action, handled)
+	}
 }
 
 func TestUnboundHistoryArrowKeyIgnoresNilEvent(t *testing.T) {
