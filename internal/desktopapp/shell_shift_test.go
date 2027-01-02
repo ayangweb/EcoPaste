@@ -7,6 +7,8 @@ import (
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/settings"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
@@ -20,8 +22,28 @@ func TestDesktopShiftOnlyShortcutLifecycle(t *testing.T) {
 	}
 	assertInactive := func(key string) {
 		t.Helper()
-		app.HotKey(key)
+		var owner *core.Scope
+		var probe *desktop.HotKey
+		probeFired := false
+		app.Post(func() {
+			owner = desktopShell.app.Child()
+			owner.Run(func() {
+				probe = desktop.RegisterHotKey(owner, key, func() { probeFired = true })
+			})
+		})
 		app.Settle()
+		defer func() {
+			app.Post(owner.Dispose)
+			app.Settle()
+		}()
+		// A lingering registration would make this temporary owner report Taken.
+		if got := probe.State(); got != desktop.HotKeyRegistered {
+			t.Fatalf("inactive shortcut %s is still registered: probe state = %v", key, got)
+		}
+		app.HotKey(key)
+		if !probeFired {
+			t.Fatalf("inactive shortcut %s did not reach the temporary owner", key)
+		}
 		select {
 		case <-toggles:
 			t.Fatalf("inactive shortcut %s toggled the panel", key)
