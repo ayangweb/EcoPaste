@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ayangweb/EcoPaste/internal/i18n"
+	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -85,8 +86,21 @@ func menuFilters() []panelFilter {
 	return filters
 }
 
-// panelNavGroupDot is the capsule dot shared by custom groups.
-const panelNavGroupDot = "systemIndigoColor"
+// panelNavGroupDots mirrors the group dot palette in desktopui/panel_groups.go
+// so custom groups rotate through distinct system colors in creation order.
+var panelNavGroupDots = [presentation.GroupDotPaletteSize]string{
+	"systemIndigoColor",
+	"systemOrangeColor",
+	"systemTealColor",
+	"systemGreenColor",
+	"systemBlueColor",
+	"systemPurpleColor",
+	"systemBrownColor",
+}
+
+func panelNavGroupDotColor(position int) string {
+	return panelNavGroupDots[presentation.GroupDotPaletteIndex(position)]
+}
 
 // panelNavItem is one capsule of the bar: a category or a custom group.
 type panelNavItem struct {
@@ -105,8 +119,8 @@ func (p *Panel) navItems() []panelNavItem {
 			items = append(items, panelNavItem{filter: filter.value, label: i18n.T(filter.label), dot: filter.dot})
 		}
 	}
-	for _, group := range p.groups {
-		items = append(items, panelNavItem{groupID: group.ID, label: group.Name, dot: panelNavGroupDot})
+	for position, group := range p.groups {
+		items = append(items, panelNavItem{groupID: group.ID, label: group.Name, dot: panelNavGroupDotColor(position)})
 	}
 	return items
 }
