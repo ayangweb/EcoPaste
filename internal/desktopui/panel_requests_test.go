@@ -220,21 +220,14 @@ func TestHiddenPanelSkipsHistoryUpdates(t *testing.T) {
 		t.Fatalf("hidden panel ran %d queries, want 0", hiddenQueries)
 	}
 
-	visible.Set(true)
-	app.WaitUntil(2*time.Second, func() bool {
-		history.mu.Lock()
-		defer history.mu.Unlock()
-		return len(history.queries) == 1
-	})
+	app.Post(func() { visible.Set(true) })
+	app.WaitFor("text:First clip", 2*time.Second)
 	history.mu.Lock()
-	openedQueries := len(history.queries)
+	history.items[0].Title = "Updated after opening"
 	history.mu.Unlock()
 	history.updates <- struct{}{}
-	app.WaitUntil(2*time.Second, func() bool {
-		history.mu.Lock()
-		defer history.mu.Unlock()
-		return len(history.queries) == openedQueries+1
-	})
+	// Notifications may coalesce; the rendered data proves the update landed.
+	app.WaitFor("text:Updated after opening", 2*time.Second)
 }
 
 func TestPanelUpdateDoesNotReloadGroups(t *testing.T) {
