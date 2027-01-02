@@ -102,9 +102,10 @@ func withNavWheelFixture(t *testing.T, run func(*panelNav)) {
 	})
 }
 
-// AppKit applies native wheel deltas on its display clock. Wait for both
-// controls to move and settle so a delayed frame cannot pass as a no-op.
-func settleNavWheelOffsets(clip, reference objc.ID, horizontal bool) (float64, float64, bool) {
+// AppKit applies native wheel deltas on its display clock. Pure horizontal
+// events must move both controls; a mixed event can stay still when AppKit
+// chooses the vertical axis under usesPredominantAxisScrolling.
+func settleNavWheelOffsets(clip, reference objc.ID, mustMove bool) (float64, float64, bool) {
 	deadline := time.Now().Add(time.Second)
 	var stableSince time.Time
 	got, want := bounds(clip).Origin.X, bounds(reference).Origin.X
@@ -113,7 +114,7 @@ func settleNavWheelOffsets(clip, reference objc.ID, horizontal bool) (float64, f
 		until := objc.ID(class("NSDate")).Send(sel("dateWithTimeIntervalSinceNow:"), 0.02)
 		objc.ID(class("NSRunLoop")).Send(sel("mainRunLoop")).Send(sel("runUntilDate:"), until)
 		got, want = bounds(clip).Origin.X, bounds(reference).Origin.X
-		moved := !horizontal || math.Abs(got-90) > 0.01 && math.Abs(want-90) > 0.01
+		moved := !mustMove || math.Abs(got-90) > 0.01 && math.Abs(want-90) > 0.01
 		stable := math.Abs(got-previous) <= 0.01 && math.Abs(want-previousReference) <= 0.01
 		if moved && stable && math.Abs(got-want) <= 0.01 {
 			if stableSince.IsZero() {
@@ -177,11 +178,13 @@ func TestPanelNavWheelPreservesNativeHorizontalAndPreciseScrolling(t *testing.T)
 	}{
 		{"horizontal wheel forward", -1, 0, false},
 		{"horizontal wheel backward", 1, 0, false},
-		{"mixed wheel axes", -1, -2, false},
+		{"vertical predominant wheel", -1, -2, false},
+		{"horizontal predominant wheel", -2, -1, false},
 		{"precise horizontal forward", -13, 0, true},
 		{"precise horizontal backward", 13, 0, true},
 		{"precise vertical only", 0, -13, true},
-		{"precise mixed axes", -13, -17, true},
+		{"precise vertical predominant", -13, -17, true},
+		{"precise horizontal predominant", -17, -13, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -217,17 +220,18 @@ func TestPanelNavWheelPreservesNativeHorizontalAndPreciseScrolling(t *testing.T)
 				}
 				native.Send(sel("scrollWheel:"), nativeEvent)
 				nav.scroll.Send(sel("scrollWheel:"), event)
-				got, want, settled := settleNavWheelOffsets(nav.scroll.Send(sel("contentView")), nativeClip, tc.dx != 0)
+				mustMove := tc.dx != 0 && tc.dy == 0
+				got, want, settled := settleNavWheelOffsets(nav.scroll.Send(sel("contentView")), nativeClip, mustMove)
 				if !settled {
 					t.Errorf("wheel offsets did not settle within one second: navigation %.2f, native %.2f", got, want)
 				}
 				if math.Abs(got-want) > 0.01 {
-					t.Errorf("offset = %.2f, plain NSScrollView = %.2f; wheel must be forwarded once", got, want)
+					t.Errorf("offset = %.2f, plain NSScrollView = %.2f; want native scrolling behavior", got, want)
 				}
-				if tc.dx != 0 && want == 90 {
+				if mustMove && want == 90 {
 					t.Error("native horizontal event did not move the control")
 				}
-				if tc.dx != 0 && got == 90 {
+				if mustMove && got == 90 {
 					t.Error("horizontal event did not move the navigation")
 				}
 				if tc.dx == 0 && (math.Abs(got-90) > 0.01 || math.Abs(want-90) > 0.01) {
