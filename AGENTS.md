@@ -18,6 +18,7 @@
 ### 2.1 分支与提交
 
 - `master` 是受保护基线，禁止直接提交或推送；功能与修复从 `master` 切 `feat/<scope>`、`fix/<scope>`、`refactor/<scope>`、`docs/<scope>` 或 `chore/<scope>`。专项分支只承载对应主题，不把无关改动混入同一提交。
+- 开始新的修改任务时，默认先 `git fetch origin`，再从最新 `master` 创建独立 worktree 和主题分支（如 `git worktree add ../EcoPaste-worktrees/<主题> -b <type>/<scope> origin/master`），在 worktree 内完成修改和验证，不直接改主工作目录，避免多个会话同时修改同一工作区导致冲突或互相覆盖；已在对应任务的 worktree 中则继续使用，不重复创建；用户明确指定目录或分支、或任务本身就是处理当前 worktree 已有改动时例外。任务合并或放弃后用 `git worktree remove <路径>` 清理。
 - 提交遵循 Conventional Commits，单行格式：`<type>(<scope>): <summary>`。`summary` 使用祈使语气并描述结果，不写 `update code`、`fix bug`、`wip`；一个独立功能、阶段或可验证修复一个提交，不把无关格式化、依赖升级或历史清理混进来。
 - 提交前通过对应检查；不提交明显不可构建的状态。提交信息不写内部阶段编号、临时 TODO 或未验证承诺。
 
