@@ -385,29 +385,59 @@ func TestSettingsShortcutTogglesAndFixedRecorderAreIndependent(t *testing.T) {
 	app.WaitFor("id:settings-shortcut-window-paste >> text:F5", 2*time.Second)
 }
 
-func TestSettingsShortcutNavigationRowsAreFixed(t *testing.T) {
+func TestSettingsShortcutNavigationRowsAreCustomizable(t *testing.T) {
 	settingsModel := newShortcutTestSettings()
 	app := startShortcutSettings(t, settingsModel)
-	rows := []struct {
+	editable := []struct {
 		id    string
 		label string
+		key   string
+		want  string
+		path  string
 	}{
-		{id: "settings-shortcut-window-moveUp", label: "↑"},
-		{id: "settings-shortcut-window-moveDown", label: "↓"},
-		{id: "settings-shortcut-window-previousCollection", label: "←"},
-		{id: "settings-shortcut-window-nextCollection", label: "→"},
+		{id: "settings-shortcut-window-moveUp", label: "↑", key: "w", want: "W", path: "shortcuts.window.moveUp"},
+		{id: "settings-shortcut-window-moveDown", label: "↓", key: "s", want: "S", path: "shortcuts.window.moveDown"},
+		{id: "settings-shortcut-window-previousCollection", label: "←", key: "a", want: "A", path: "shortcuts.window.previousCollection"},
+		{id: "settings-shortcut-window-nextCollection", label: "→", key: "d", want: "D", path: "shortcuts.window.nextCollection"},
+	}
+	for _, row := range editable {
+		app.WaitFor("id:"+row.id+" >> text:"+row.label, 2*time.Second)
+		if view := app.Find("id:" + row.id); view == nil || view.Props.Disabled {
+			t.Fatalf("customizable navigation shortcut %q exposes a disabled recorder", row.id)
+		}
+		app.Press("id:" + row.id)
+		waitSuspend(t, app, settingsModel, true)
+		app.KeyDown(row.key)
+		call := waitShortcutApply(t, app, settingsModel)
+		if call.path != row.path || call.value != row.want {
+			t.Fatalf("navigation recording applied %+v, want %s=%s", call, row.path, row.want)
+		}
+		app.KeyUp(row.key)
+		waitSuspend(t, app, settingsModel, false)
+		app.WaitFor("id:"+row.id+" >> text:"+row.want, 2*time.Second)
+	}
+	// The new single-letter binding now conflicts with another window action.
+	app.Press("id:settings-shortcut-window-copy")
+	waitSuspend(t, app, settingsModel, true)
+	app.KeyDown("w")
+	app.WaitFor("text:"+i18n.T(i18n.ShortcutInUse)+" >> nth=0", 2*time.Second)
+	requireNoEvent(t, app, settingsModel.applied, "conflicting navigation letter was applied")
+	app.Key("escape")
+	waitSuspend(t, app, settingsModel, false)
+
+	// Fixed navigation rows keep their disabled recorders.
+	for _, row := range []struct{ id, label string }{
 		{id: "settings-shortcut-window-jumpFirst", label: "Home"},
 		{id: "settings-shortcut-window-jumpLast", label: "End"},
 		{id: "settings-shortcut-window-pageUp", label: "PgUp"},
 		{id: "settings-shortcut-window-pageDown", label: "PgDn"},
-	}
-	for _, row := range rows {
+	} {
 		app.WaitFor("id:"+row.id+" >> text:"+row.label, 2*time.Second)
 		if view := app.Find("id:" + row.id); view == nil || view.Events != 0 || !view.Props.Disabled {
 			t.Errorf("fixed navigation shortcut %q does not expose a disabled recorder", row.id)
 		}
 	}
-	requireNoEvent(t, app, settingsModel.suspend, "navigation shortcut recorder started recording")
+	requireNoEvent(t, app, settingsModel.suspend, "fixed navigation shortcut recorder started recording")
 
 	app.Press("id:settings-shortcut-enabled-window-moveUp")
 	call := waitShortcutApply(t, app, settingsModel)

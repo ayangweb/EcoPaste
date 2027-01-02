@@ -142,8 +142,15 @@ func TestBuildShortcutChangeValidatesBindingsAndConflicts(t *testing.T) {
 	} else if change.Next.Window.MoveUp.Enabled {
 		t.Fatalf("disabled move up next = %+v", change.Next.Window.MoveUp)
 	}
-	if _, err := BuildShortcutChange(current, "shortcuts.window.moveUp", "Alt+P"); !errors.Is(err, shortcut.ErrNotCustomizable) {
-		t.Fatalf("fixed navigation edit error = %v, want ErrNotCustomizable", err)
+	if change, err := BuildShortcutChange(current, "shortcuts.window.moveUp", "Alt+P"); err != nil {
+		t.Fatalf("custom move up: %v", err)
+	} else if got := change.Next.Window.MoveUp; !got.Enabled || got.Keys != "Alt+P" {
+		t.Fatalf("custom move up next = %+v", got)
+	}
+	if change, err := BuildShortcutChange(current, "shortcuts.window.moveUp", "W"); err != nil {
+		t.Fatalf("standalone move up letter: %v", err)
+	} else if got := change.Next.Window.MoveUp; !got.Enabled || got.Keys != "W" {
+		t.Fatalf("standalone move up next = %+v", got)
 	}
 	if _, err := BuildShortcutChange(current, "shortcuts.openClipboard", "C"); !errors.Is(err, shortcut.ErrMissingModifier) {
 		t.Fatalf("global bare key error = %v, want ErrMissingModifier", err)

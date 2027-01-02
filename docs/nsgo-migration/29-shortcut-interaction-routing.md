@@ -65,6 +65,13 @@
 
 编辑键分类沿用 NSGo `core.EditsText`。包含 Alt/Option 的字母键可能用于字符输入或当前控件交互，搜索时按输入优先处理；同一自定义绑定在列表中仍正常工作。避免再维护一份随键盘布局变化的平台键表。
 
+### 2027-01-02 导航快捷键自定义后的调整
+
+选择上一项/下一项与上一个/下一个集合可自定义后，共享路由增加两点约束，详见 [33-navigation-shortcuts.md](./33-navigation-shortcuts.md)：
+
+- 搜索框聚焦时，单字母（如 WASD/J/K）、Alt+字母与方向键仍归文本编辑器；带 Ctrl/Alt/Command 且不是文本编辑约定的命名导航键（如 Ctrl+PageUp、Ctrl+PageDown、Alt+PageDown）通过 `navigationBridgesSearch` 交还面板。Shift+方向键扩选、Home/End/PageUp/PageDown 与固定别名保持原路由。
+- 左右方向键的集合切换只在其动作仍为 PreviousCollection/NextCollection 时于空搜索框或预览无选区路径生效；改录为非箭头键的集合快捷键在预览无选区时按面板动作执行。被替换掉的默认方向键不再由平台匹配，列表侧显式消费未绑定的裸方向键，避免 NSTableView 内置选中或 NSGo 列表控件成为隐藏兜底；若释放后的方向键被其他动作接管，则仍由该动作执行。
+
 ## 平台适配与生命周期
 
 - macOS 在唯一事件入口采集事件窗口、可见性、key window、first responder、输入法、原生菜单跟踪、模态窗口与 sheet 状态。公共 `showPopover` 统一登记和释放弹出层；只有当前面板与明确允许的预览范围可继续分发。搜索焦点先于预览会话判定，预览仍显示时点回搜索不会继续使用预览的快捷键归属。

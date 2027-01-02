@@ -58,6 +58,7 @@ const (
 	key7             uint16 = 26
 	key8             uint16 = 28
 	key0             uint16 = 29
+	keyJ             uint16 = 38
 	keyK             uint16 = 40
 	keyT             uint16 = 17
 	keyO             uint16 = 31

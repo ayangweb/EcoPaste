@@ -135,7 +135,39 @@ func navigationActionEnabled(shortcuts presentation.PanelShortcuts, action strin
 	return false
 }
 
+type panelNavigationBinding struct {
+	action  shortcut.Action
+	result  string
+	enabled bool
+	keys    string
+}
+
+func panelNavigationBindings(shortcuts presentation.PanelShortcuts) []panelNavigationBinding {
+	keys := func(action shortcut.Action, value string) string {
+		if value == "" {
+			return shortcut.DefaultKeys(action)
+		}
+		return value
+	}
+	return []panelNavigationBinding{
+		{shortcut.MoveUp, "previousRow", shortcuts.MoveUpEnabled, keys(shortcut.MoveUp, shortcuts.MoveUp)},
+		{shortcut.MoveDown, "nextRow", shortcuts.MoveDownEnabled, keys(shortcut.MoveDown, shortcuts.MoveDown)},
+		{shortcut.PreviousCollection, "previousCollection", shortcuts.PreviousCollectionEnabled, keys(shortcut.PreviousCollection, shortcuts.PreviousCollection)},
+		{shortcut.NextCollection, "nextCollection", shortcuts.NextCollectionEnabled, keys(shortcut.NextCollection, shortcuts.NextCollection)},
+	}
+}
+
 func historyKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, flags uint64, row presentation.HistoryRow) (string, bool) {
+	event := shortcutEventName(key, flags)
+	for _, binding := range panelNavigationBindings(shortcuts) {
+		if !panelShortcutMatches(panelShortcutMatch{true, binding.keys, binding.action}, event) {
+			continue
+		}
+		if !binding.enabled {
+			return "suppress", true
+		}
+		return binding.result, true
+	}
 	if action, handled := navigationKeyAction(key, flags); handled {
 		if !navigationActionEnabled(shortcuts, action) {
 			return "suppress", true
@@ -203,7 +235,8 @@ func previewKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 		return "", false
 	}
 	action, handled := historyKeyActionWith(shortcuts, key, flags, row)
-	if action == "previousCollection" || action == "nextCollection" {
+	if (action == "previousCollection" || action == "nextCollection") &&
+		(key == keyLeftArrow || key == keyRightArrow) {
 		return "", false
 	}
 	return action, handled

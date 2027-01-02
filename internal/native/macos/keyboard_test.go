@@ -186,6 +186,72 @@ func TestNavigationKeyActionsHonorSwitches(t *testing.T) {
 	}
 }
 
+func TestHistoryKeyActionCustomizesNavigationBindings(t *testing.T) {
+	shortcuts := presentation.DefaultPanelShortcuts()
+	shortcuts.MoveUp = "J"
+	shortcuts.MoveDown = "K"
+	shortcuts.PreviousCollection = "Control+PageUp"
+	shortcuts.NextCollection = "Control+PageDown"
+	nav := functionModifier | numericPadModifier
+	row := presentation.HistoryRow{Kind: "text"}
+	cases := []struct {
+		name   string
+		key    uint16
+		flags  uint64
+		action string
+	}{
+		{"J steps back one row", keyJ, 0, "previousRow"},
+		{"K steps forward one row", keyK, 0, "nextRow"},
+		{"control page up selects previous collection", keyPageUp, controlModifier | nav, "previousCollection"},
+		{"control page down selects next collection", keyPageDown, controlModifier | nav, "nextCollection"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			action, handled := historyKeyActionWith(shortcuts, tc.key, tc.flags, row)
+			if action != tc.action || !handled {
+				t.Errorf("historyKeyActionWith() = %q, %v; want %q, true", action, handled, tc.action)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name  string
+		key   uint16
+		flags uint64
+	}{
+		{"plain up is unbound", keyUpArrow, nav},
+		{"plain down is unbound", keyDownArrow, nav},
+		{"plain left is unbound", keyLeftArrow, nav},
+		{"plain right is unbound", keyRightArrow, nav},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if action, handled := historyKeyActionWith(shortcuts, tc.key, tc.flags, row); action != "" || handled {
+				t.Errorf("replaced default %s still mapped to %q, %v", tc.name, action, handled)
+			}
+		})
+	}
+	shortcuts.MoveDownEnabled = false
+	if action, handled := historyKeyActionWith(shortcuts, keyK, 0, row); action != "suppress" || !handled {
+		t.Errorf("disabled custom move-down = %q, %v; want suppress, true", action, handled)
+	}
+	if action, handled := historyKeyActionWith(shortcuts, keyJ, 0, row); action != "previousRow" || !handled {
+		t.Errorf("enabled custom move-up = %q, %v; want previousRow, true", action, handled)
+	}
+
+	// Moving item navigation off ArrowUp frees that key for another action.
+	freed := presentation.DefaultPanelShortcuts()
+	freed.MoveUp = "J"
+	freed.Copy = "ArrowUp"
+	if action, handled := historyKeyActionWith(freed, keyUpArrow, nav, row); action != "copy" || !handled {
+		t.Errorf("released ArrowUp bound to Copy = %q, %v; want copy, true", action, handled)
+	}
+}
+
+func TestUnboundHistoryArrowKeyIgnoresNilEvent(t *testing.T) {
+	if unboundHistoryArrowKey(0) {
+		t.Error("nil event must not be treated as an unbound arrow")
+	}
+}
+
 func TestCommandEnterActivates(t *testing.T) {
 	if action, handled := historyKeyAction(keyReturn, commandModifier, presentation.HistoryRow{Kind: "text"}); action != "activate" || !handled {
 		t.Errorf("command return = %q, %v", action, handled)

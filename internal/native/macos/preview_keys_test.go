@@ -81,3 +81,44 @@ func TestPreviewNavigationIsNotHide(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewUsesConfiguredNavigationBindings(t *testing.T) {
+	shortcuts := presentation.DefaultPanelShortcuts()
+	shortcuts.MoveUp = "J"
+	shortcuts.MoveDown = "K"
+	shortcuts.PreviousCollection = "Control+PageUp"
+	shortcuts.NextCollection = "Control+PageDown"
+	row := presentation.HistoryRow{ID: "a", Kind: "text"}
+	nav := functionModifier | numericPadModifier
+	cases := []struct {
+		name   string
+		key    uint16
+		flags  uint64
+		action string
+	}{
+		{"J steps back", keyJ, 0, "previousRow"},
+		{"K steps forward", keyK, 0, "nextRow"},
+		{"control page up selects previous collection", keyPageUp, controlModifier | nav, "previousCollection"},
+		{"control page down selects next collection", keyPageDown, controlModifier | nav, "nextCollection"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			action, handled := previewKeyActionWith(shortcuts, tc.key, tc.flags, row)
+			if action != tc.action || !handled {
+				t.Errorf("previewKeyActionWith() = %q, %v; want %q, true", action, handled, tc.action)
+			}
+		})
+	}
+	// The replaced left/right defaults are no longer collection actions, so the
+	// preview text keeps them for caret movement or horizontal scrolling.
+	for _, key := range []uint16{keyLeftArrow, keyRightArrow} {
+		if action, handled := previewKeyActionWith(shortcuts, key, nav, row); action != "" || handled {
+			t.Errorf("replaced preview arrow %d still mapped to %q, %v", key, action, handled)
+		}
+	}
+	// A configured horizontal-arrow collection key stays local to the preview.
+	shortcuts.PreviousCollection = "Control+ArrowLeft"
+	if action, handled := previewKeyActionWith(shortcuts, keyLeftArrow, controlModifier|nav, row); action != "" || handled {
+		t.Errorf("control-left collection key leaked to the preview: %q, %v", action, handled)
+	}
+}

@@ -97,10 +97,10 @@ func Definitions() []Definition {
 		{Action: Note, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("M")},
 		{Action: MoveToGroup, Scope: ScopeWindow, Customizable: true},
 		{Action: Delete, Scope: ScopeWindow, Customizable: true, DefaultKeys: "Backspace"},
-		{Action: MoveUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowUp"},
-		{Action: MoveDown, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowDown"},
-		{Action: PreviousCollection, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowLeft"},
-		{Action: NextCollection, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowRight"},
+		{Action: MoveUp, Scope: ScopeWindow, Customizable: true, DefaultKeys: "ArrowUp"},
+		{Action: MoveDown, Scope: ScopeWindow, Customizable: true, DefaultKeys: "ArrowDown"},
+		{Action: PreviousCollection, Scope: ScopeWindow, Customizable: true, DefaultKeys: "ArrowLeft"},
+		{Action: NextCollection, Scope: ScopeWindow, Customizable: true, DefaultKeys: "ArrowRight"},
 		{Action: JumpFirst, Scope: ScopeWindow, Customizable: false, DefaultKeys: "Home"},
 		{Action: JumpLast, Scope: ScopeWindow, Customizable: false, DefaultKeys: "End"},
 		{Action: PageUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "PageUp"},
@@ -239,9 +239,15 @@ func LocalizeError(err error) error {
 }
 
 // IsWindowStandaloneKey reports whether key can be bound without a modifier
-// inside the clipboard panel.
+// inside the clipboard panel. Single letters stay available there so Vim-style
+// or WASD navigation can be configured, while the search field keeps text
+// input priority whenever it is focused.
 func IsWindowStandaloneKey(key string) bool {
-	switch strings.ToLower(key) {
+	key = strings.ToLower(key)
+	if len(key) == 1 && key[0] >= 'a' && key[0] <= 'z' {
+		return true
+	}
+	switch key {
 	case "space", "tab", "enter", "backspace", "delete", "esc", "escape",
 		"home", "end", "pageup", "pagedown", "arrowup", "arrowdown", "arrowleft", "arrowright":
 		return true

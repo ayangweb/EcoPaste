@@ -110,7 +110,10 @@ func panelKeyOptions(key string) core.KeyOptions {
 }
 
 func (s *panelState) bindPanelKey(action shortcut.Action, key string, repeat bool, run func()) {
-	if s.previewOpen.Get() && (action == shortcut.PreviousCollection || action == shortcut.NextCollection) {
+	// Preview text keeps Left/Right for caret movement and selection, but
+	// customized non-arrow collection shortcuts stay regular panel commands.
+	if s.previewOpen.Get() && (action == shortcut.PreviousCollection || action == shortcut.NextCollection) &&
+		shortcut.IsHorizontalArrowKey(key) {
 		return
 	}
 	target := shortcut.TargetList
