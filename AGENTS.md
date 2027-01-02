@@ -135,6 +135,8 @@ Changelog 面向最终用户，只记录对用户有实际意义的重要功能�
 - 校验命令 `task changelog` 覆盖两份 Changelog 的版本顺序、标题与日期、章节/条目数量与类型、禁止 Conventional 前缀、署名格式与链接一致性，以及 `changelog.d/` 全部片段；只允许中英文翻译不同，版本、提交链接和条目结构必须一致。`task changelog-release` 写入前会再校验生成结果；CI 运行校验与 `go test ./scripts/changelog`。
 - 发布说明由 [`scripts/release-notes.sh`](./scripts/release-notes.sh) 从两份 Changelog 的对应版本段落生成，不手写、不另建 `docs/releases/*.md`，不得增删、改写或总结条目，Release Notes 必须与对应版本 Changelog 完全一致；生成前必须先折叠片段，脚本会拒绝缺少目标版本段落的 Changelog。GitHub Release 使用 `--mode github --assets-dir cmd/ecopaste/build/releases`（英文 Changelog → 英文下载区 → `<hr>` → 中文 Changelog → 中文下载区），appcast 使用 `--mode appcast`（只输出双语 Changelog，不含下载区）。发布工作流在打 tag 后调用脚本；下载区标题、本地化表头、macOS `macOS 13+` + Homebrew 徽标、Windows `Windows 10+` + Scoop 徽标、Linux 三行（`Linux` / `Ubuntu 24.04+` / `GTK 4.14+`）、实际构建架构和 badge 链接规则以脚本及 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 发布流程为准；不得虚构安装包、架构或下载链接。完整发布步骤与 PR 检查清单见 [`CONTRIBUTING.md`](./CONTRIBUTING.md) / [`CONTRIBUTING.zh-CN.md`](./CONTRIBUTING.zh-CN.md)。
 
+**Windows 发版后提交 Microsoft Defender 误报：** 每次 Windows 版本发布后，提醒维护者向 Microsoft Security Intelligence 提交误报：`https://www.microsoft.com/en-us/wdsi/filesubmission`。
+
 ## 10. 通用协作
 
 - 尊重 dirty worktree；不要回滚、覆盖或清理不是本轮产生的改动。需要动到已修改文件时先读清楚，再做最小改动。
