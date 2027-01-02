@@ -100,6 +100,14 @@ func interactionKeyEvent(window objc.ID, key uint16, flags uint64, repeat bool) 
 		characters = "\b"
 	case keyEscape:
 		characters = "\x1b"
+	case keyUpArrow:
+		characters = "\uf700"
+	case keyDownArrow:
+		characters = "\uf701"
+	case keyLeftArrow:
+		characters = "\uf702"
+	case keyRightArrow:
+		characters = "\uf703"
 	}
 	args := []any{uint64(10), CGPoint{}, flags, 0.0, send[int64](window, sel("windowNumber")),
 		objc.ID(0), nsString(characters), nsString(characters)}

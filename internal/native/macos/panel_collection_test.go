@@ -56,13 +56,11 @@ func TestPanelCollectionArrowsYieldToSearchCompositionAndPreview(t *testing.T) {
 	withInteractionPanel(t, func(f *interactionFixture) {
 		p := f.panel
 		p.SetProp("groups", overflowingNavGroups)
-		for _, query := range []string{"", "synthetic query"} {
-			p.SetProp("query", query)
-			p.focusSearch()
-			for _, key := range []uint16{keyLeftArrow, keyRightArrow} {
-				if f.key(key, 0) {
-					t.Errorf("search %q lost arrow %d", query, key)
-				}
+		p.SetProp("query", "synthetic query")
+		p.focusSearch()
+		for _, key := range []uint16{keyLeftArrow, keyRightArrow} {
+			if f.key(key, 0) {
+				t.Errorf("nonempty search lost arrow %d", key)
 			}
 		}
 		f.focus(t, p.table)

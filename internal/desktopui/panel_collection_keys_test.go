@@ -45,7 +45,7 @@ func TestPanelCollectionArrowKeysCycleAllCollections(t *testing.T) {
 			app := nsgotest.Start(t, func(cx *core.Scope) core.Node { return ClipboardPanel(Model{History: history})(cx) }, nsgotest.Environment(env), nsgotest.Size(420, 612))
 			app.WaitUntil(2*time.Second, func() bool { return app.Animated("id:panel-root").Opacity == 1 })
 			app.WaitFor("id:capsule-group-work", time.Second)
-			app.Focus("id:history-list")
+			waitForSearchFocus(t, app, "panel open")
 			app.Key("right")
 			waitCollection(t, app, history, "", true)
 			for _, tc := range []struct {
@@ -68,10 +68,11 @@ func TestPanelCollectionArrowsYieldToSearchAndComposition(t *testing.T) {
 	history := &fakeHistory{items: alignmentItems()}
 	app := startPanel(t, Model{History: history})
 	waitForSearchFocus(t, app, "panel open")
-	app.Key("left")
-	requireCollection(t, app, history, "", false)
 	app.Key("right")
-	requireCollection(t, app, history, "", false)
+	waitCollection(t, app, history, "", true)
+	app.Key("down")
+	app.Key("left")
+	waitCollection(t, app, history, "", false)
 	app.Type("id:history-search", "clip")
 	app.Select("id:history-search", 4, 4)
 	app.Key("left")
@@ -84,28 +85,69 @@ func TestPanelCollectionArrowsYieldToSearchAndComposition(t *testing.T) {
 	}
 	requireCollection(t, app, history, "", false)
 	app.Clear("id:history-search")
+	app.Key("right")
+	waitCollection(t, app, history, "", true)
+	app.Key("left")
+	waitCollection(t, app, history, "", false)
 	app.Compose("id:history-search", "中")
 	app.Key("left")
 	app.Key("right")
 	requireCollection(t, app, history, "", false)
 	app.Compose("id:history-search", "")
-	// The same keys must still work after leaving the text field.
-	app.Focus("id:history-list")
+	// An empty field resumes navigation after the input method finishes.
 	app.Key("right")
 	waitCollection(t, app, history, "", true)
+}
+
+func TestPanelCollectionArrowsNavigateAfterDefaultOpenAndDown(t *testing.T) {
+	for _, down := range []bool{false, true} {
+		name := "right"
+		if down {
+			name = "down-then-right"
+		}
+		t.Run(name, func(t *testing.T) {
+			history := &fakeHistory{items: alignmentItems()}
+			app := startPanel(t, Model{History: history})
+			waitForSearchFocus(t, app, "panel open")
+			if down {
+				app.Key("down")
+			}
+			app.Key("right")
+			waitCollection(t, app, history, "", true)
+			waitForSearchFocus(t, app, "collection changed")
+		})
+	}
+}
+
+func TestPanelCollectionArrowsNavigateWithExplicitEmptySearch(t *testing.T) {
+	for _, enter := range []string{"click", "shortcut"} {
+		t.Run(enter, func(t *testing.T) {
+			history := &fakeHistory{items: alignmentItems()}
+			app := startPanel(t, Model{History: history})
+			waitForSearchFocus(t, app, "panel open")
+			if enter == "click" {
+				app.MouseDown("id:history-search", core.MouseButtonLeft)
+				app.MouseUp("id:history-search", core.MouseButtonLeft)
+			} else {
+				app.Key("mod+f")
+			}
+			app.Key("right")
+			waitCollection(t, app, history, "", true)
+		})
+	}
 }
 
 func TestPanelCollectionArrowsRespectIndependentLiveSwitches(t *testing.T) {
 	history := &fakeHistory{items: alignmentItems(), updates: make(chan struct{}, 1)}
 	app := startPanel(t, Model{History: history})
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) { s.Window.NextCollection.Enabled = false })
-	app.Focus("id:history-list")
+	waitForSearchFocus(t, app, "panel open")
 	app.Key("right")
 	requireCollection(t, app, history, "", false)
 	app.Key("left")
 	waitCollection(t, app, history, "", true)
 	updatePanelShortcuts(t, app, history, func(s *settings.Shortcuts) { s.Window.PreviousCollection.Enabled = false })
-	app.Focus("id:history-list")
+	waitForSearchFocus(t, app, "settings changed")
 	app.Key("left")
 	requireCollection(t, app, history, "", true)
 	app.Key("right")
@@ -151,5 +193,29 @@ func TestPanelCollectionArrowsStayLocalToPreviewAndDialogs(t *testing.T) {
 			app.Press("id:" + tc.cancel)
 		}
 		app.WaitForGone("id:"+tc.input, time.Second)
+		waitForSearchFocus(t, app, "dialog closed")
+		app.Key("right")
+		waitCollection(t, app, history, "", true)
+		app.Key("left")
+		waitCollection(t, app, history, "", false)
 	}
+}
+
+func TestPanelCollectionArrowsProtectRetainedQueryAfterReopen(t *testing.T) {
+	history := &fakeHistory{items: alignmentItems()}
+	app := startPanel(t, Model{History: history})
+	waitForSearchFocus(t, app, "panel open")
+	app.Type("id:history-search", "clip")
+	app.SetEnvironment(panelTestEnv(core.LifecycleInactive))
+	app.SetEnvironment(panelTestEnv(core.LifecycleActive))
+	waitForSearchFocus(t, app, "panel reopened")
+	app.Key("left")
+	app.Key("right")
+	requireCollection(t, app, history, "", false)
+	if got := searchText(app); got != "clip" {
+		t.Fatalf("retained query = %q, want clip", got)
+	}
+	app.Clear("id:history-search")
+	app.Key("right")
+	waitCollection(t, app, history, "", true)
 }

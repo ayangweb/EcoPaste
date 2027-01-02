@@ -59,6 +59,11 @@ func ResolveInteraction(ctx Interaction, action Action, key, primary string) Rou
 		return RoutePanel
 	case TargetSearch:
 		if key == "left" || key == "right" || action == PreviousCollection || action == NextCollection {
+			if ctx.SearchEmpty && !ctx.TextSelected &&
+				(key == "left" || key == "right") &&
+				(action == PreviousCollection || action == NextCollection) {
+				return RoutePanel
+			}
 			return RouteComponent
 		}
 		if ctx.TextSelected && (action == Copy || action == CopyPlain) {

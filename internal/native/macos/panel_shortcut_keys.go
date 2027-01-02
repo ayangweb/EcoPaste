@@ -202,5 +202,9 @@ func previewKeyActionWith(shortcuts presentation.PanelShortcuts, key uint16, fla
 		}
 		return "", false
 	}
-	return historyKeyActionWith(shortcuts, key, flags, row)
+	action, handled := historyKeyActionWith(shortcuts, key, flags, row)
+	if action == "previousCollection" || action == "nextCollection" {
+		return "", false
+	}
+	return action, handled
 }

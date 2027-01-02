@@ -4,7 +4,7 @@ import "testing"
 
 func TestCollectionNavigationLeavesEditorsAndPreviewsLocal(t *testing.T) {
 	for _, action := range []Action{PreviousCollection, NextCollection, "suppress"} {
-		for _, target := range []InteractionTarget{TargetComponent, TargetSearch, TargetPreview} {
+		for _, target := range []InteractionTarget{TargetComponent, TargetPreview} {
 			for _, empty := range []bool{false, true} {
 				for _, selected := range []bool{false, true} {
 					ctx := Interaction{Target: target, SearchEmpty: empty, TextSelected: selected, EditingKey: true}
@@ -16,6 +16,41 @@ func TestCollectionNavigationLeavesEditorsAndPreviewsLocal(t *testing.T) {
 		}
 		if got := ResolveInteraction(Interaction{Target: TargetList, Composing: true}, action, "right", "meta"); got != RouteComponent {
 			t.Fatalf("composition route = %d", got)
+		}
+	}
+}
+
+func TestCollectionNavigationFromEmptySearch(t *testing.T) {
+	for _, primary := range []string{"ctrl", "meta"} {
+		for _, binding := range []struct {
+			key    string
+			action Action
+		}{{"left", PreviousCollection}, {"right", NextCollection}} {
+			for _, empty := range []bool{false, true} {
+				for _, selected := range []bool{false, true} {
+					for _, composing := range []bool{false, true} {
+						ctx := Interaction{Target: TargetSearch, SearchEmpty: empty, TextSelected: selected, Composing: composing, EditingKey: true}
+						want := RouteComponent
+						if empty && !selected && !composing {
+							want = RoutePanel
+						}
+						if got := ResolveInteraction(ctx, binding.action, binding.key, primary); got != want {
+							t.Fatalf("%s/%s ctx=%+v route=%d, want %d", primary, binding.key, ctx, got, want)
+						}
+					}
+				}
+			}
+			ctx := Interaction{Target: TargetSearch, SearchEmpty: true, EditingKey: true}
+			for _, action := range []Action{"", "suppress", Delete} {
+				if got := ResolveInteraction(ctx, action, binding.key, primary); got != RouteComponent {
+					t.Fatalf("unbound arrow action %q route=%d", action, got)
+				}
+			}
+			for _, key := range []string{"shift+" + binding.key, primary + "+" + binding.key, "alt+" + binding.key} {
+				if got := ResolveInteraction(ctx, binding.action, key, primary); got != RouteComponent {
+					t.Fatalf("modified arrow %s route=%d", key, got)
+				}
+			}
 		}
 	}
 }

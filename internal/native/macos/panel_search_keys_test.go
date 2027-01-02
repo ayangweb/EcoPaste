@@ -25,7 +25,7 @@ func TestPanelSearchKeepsNativeTextEditing(t *testing.T) {
 					{keyC, commandModifier}, {keyV, commandModifier}, {7, commandModifier},
 					{6, commandModifier}, {6, commandModifier | shiftModifier},
 					{keyDelete, alternateModifier}, {keyDelete, commandModifier},
-					{keyLeftArrow, 0}, {keyRightArrow, shiftModifier}, {keyHome, 0}, {keyEnd, 0},
+					{keyLeftArrow, shiftModifier}, {keyRightArrow, shiftModifier}, {keyHome, 0}, {keyEnd, 0},
 					{keyReturn, commandModifier}, {keyReturn, shiftModifier}, {keyTab, 0},
 				} {
 					if f.key(key.key, key.flags) {
@@ -33,6 +33,11 @@ func TestPanelSearchKeepsNativeTextEditing(t *testing.T) {
 					}
 				}
 				if query != "" {
+					for _, key := range []uint16{keyLeftArrow, keyRightArrow} {
+						if f.key(key, 0) {
+							t.Errorf("nonempty search lost cursor key %d", key)
+						}
+					}
 					for _, key := range []uint16{keyDelete, keyForwardDelete, keySpace} {
 						if f.key(key, 0) {
 							t.Errorf("nonempty search lost typing key %d", key)
