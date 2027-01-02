@@ -65,6 +65,7 @@ func shortcutHelpItems(cx *core.Scope, shortcuts presentation.PanelShortcuts) []
 	add(shortcuts.FavoriteEnabled, i18n.T(i18n.PanelShortcutFavorite), shortcut.Favorite, shortcuts.Favorite)
 	add(shortcuts.PinEnabled, i18n.T(i18n.MenuPin), shortcut.Pin, shortcuts.Pin)
 	add(shortcuts.NoteEnabled, i18n.T(i18n.PanelShortcutNote), shortcut.Note, shortcuts.Note)
+	add(shortcuts.MoveToGroupEnabled, i18n.T(i18n.SettingsShortcutMoveToGroup), shortcut.MoveToGroup, shortcuts.MoveToGroup)
 	add(shortcuts.DeleteEnabled, i18n.T(i18n.CommonDelete), shortcut.Delete, shortcuts.Delete)
 	addFixed(shortcuts.MoveUpEnabled, i18n.SettingsShortcutMoveUp, shortcut.MoveUp)
 	addFixed(shortcuts.MoveDownEnabled, i18n.SettingsShortcutMoveDown, shortcut.MoveDown)

@@ -52,6 +52,7 @@ type Panel struct {
 	groupClosing       bool
 	groupSubmitted     bool
 	groupFocusDone     bool
+	moveGroupMenu      *groupMoveMenu
 	notePopover        objc.ID
 	notePopoverView    objc.ID
 	noteController     objc.ID
@@ -351,6 +352,7 @@ func (p *Panel) clearSearch() {
 
 // Close implements core.NativeComponent.
 func (p *Panel) Close() {
+	p.cancelMoveGroupMenu()
 	p.notices.close(true)
 	center := objc.ID(class("NSNotificationCenter")).Send(sel("defaultCenter"))
 	center.Send(sel("removeObserver:"), p.observer)

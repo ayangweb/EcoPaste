@@ -46,6 +46,8 @@ func desktopShortcutTitleKey(action string) i18n.Key {
 		return i18n.SettingsShortcutPin
 	case shortcut.Note:
 		return i18n.SettingsShortcutNote
+	case shortcut.MoveToGroup:
+		return i18n.SettingsShortcutMoveToGroup
 	case shortcut.Delete:
 		return i18n.SettingsShortcutDelete
 	case shortcut.MoveUp:

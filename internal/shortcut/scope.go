@@ -35,6 +35,7 @@ const (
 	Favorite     Action = "favorite"
 	Pin          Action = "pin"
 	Note         Action = "note"
+	MoveToGroup  Action = "moveToGroup"
 	Delete       Action = "delete"
 	MoveUp       Action = "moveUp"
 	MoveDown     Action = "moveDown"
@@ -92,6 +93,7 @@ func Definitions() []Definition {
 		{Action: Favorite, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("D")},
 		{Action: Pin, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("T")},
 		{Action: Note, Scope: ScopeWindow, Customizable: true, DefaultKeys: Primary("M")},
+		{Action: MoveToGroup, Scope: ScopeWindow, Customizable: true},
 		{Action: Delete, Scope: ScopeWindow, Customizable: true, DefaultKeys: "Backspace"},
 		{Action: MoveUp, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowUp"},
 		{Action: MoveDown, Scope: ScopeWindow, Customizable: false, DefaultKeys: "ArrowDown"},

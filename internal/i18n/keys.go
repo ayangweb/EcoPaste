@@ -403,6 +403,7 @@ const (
 	SettingsShortcutSearch            = Key("settings.shortcuts.search")
 	SettingsShortcutPinWindow         = Key("settings.shortcuts.pinWindow")
 	SettingsShortcutNewGroup          = Key("settings.shortcuts.newGroup")
+	SettingsShortcutMoveToGroup       = Key("settings.shortcuts.moveToGroup")
 	SettingsShortcutHelpAction        = Key("settings.shortcuts.shortcutHelp")
 	SettingsShortcutClose             = Key("settings.shortcuts.close")
 	SettingsShortcutRule              = Key("settings.shortcuts.rule")

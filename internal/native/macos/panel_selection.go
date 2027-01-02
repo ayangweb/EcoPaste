@@ -26,6 +26,7 @@ func selectionIndex(rows []presentation.HistoryRow, currentID string, previousIn
 
 // markSelectionFirst asks the next list update to select the top row.
 func (p *Panel) markSelectionFirst() {
+	p.cancelMoveGroupMenu()
 	p.endSelection()
 	p.selectionIntent = selectionFirst
 }

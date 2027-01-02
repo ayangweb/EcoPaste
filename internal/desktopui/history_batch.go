@@ -141,11 +141,14 @@ func (s *historyState) requestBatchOrder(action presentation.BatchAction, groupI
 	s.runBatch(req)
 }
 func (s *historyState) runBatch(req presentation.BatchRequest) {
+	s.runBatchAtVersion(req, s.selectionVersion.Get())
+}
+
+func (s *historyState) runBatchAtVersion(req presentation.BatchRequest, version int) {
 	if s.batchBusy || s.model == nil {
 		return
 	}
 	s.batchBusy = true
-	version := s.selectionVersion.Get()
 	go func() {
 		changed, err := s.model.Batch(s.ctx, req)
 		s.scope.Post(func() {

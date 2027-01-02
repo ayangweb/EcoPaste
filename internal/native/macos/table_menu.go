@@ -161,6 +161,19 @@ func (p *Panel) addMoveMenu(menu objc.ID, groupID string) {
 	moveItem := objc.ID(class("NSMenuItem")).Send(sel("alloc")).
 		Send(sel("initWithTitle:action:keyEquivalent:"), nsString(i18n.T(i18n.MenuMoveToGroup)), objc.SEL(0), nsString(""))
 	moveItem.Send(sel("setImage:"), clipboardIconImage(clipboardIconFolder, panelMenuIconSize))
+	submenu := p.newMoveGroupMenu(groupID)
+	moveItem.Send(sel("setSubmenu:"), submenu)
+	if p.shortcuts.MoveToGroupEnabled {
+		key, modifiers := menuShortcut(p.shortcuts.MoveToGroup)
+		moveItem.Send(sel("setKeyEquivalent:"), nsString(key))
+		moveItem.Send(sel("setKeyEquivalentModifierMask:"), modifiers)
+	}
+	submenu.Send(sel("release"))
+	menu.Send(sel("addItem:"), moveItem)
+	moveItem.Send(sel("release"))
+}
+
+func (p *Panel) newMoveGroupMenu(groupID string) objc.ID {
 	submenu := objc.ID(class("NSMenu")).Send(sel("new"))
 	addMoveGroupItem(submenu, p, i18n.T(i18n.MenuUngrouped), "", groupID == "")
 	if len(p.groups) > 0 {
@@ -169,10 +182,7 @@ func (p *Panel) addMoveMenu(menu objc.ID, groupID string) {
 	for _, group := range p.groups {
 		addMoveGroupItem(submenu, p, group.Name, group.ID, groupID == group.ID)
 	}
-	moveItem.Send(sel("setSubmenu:"), submenu)
-	submenu.Send(sel("release"))
-	menu.Send(sel("addItem:"), moveItem)
-	moveItem.Send(sel("release"))
+	return submenu
 }
 
 func (p *Panel) populateBatchMenu(menu objc.ID) {

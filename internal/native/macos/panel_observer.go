@@ -179,6 +179,7 @@ func panelWindowDidOrderOffScreen(self objc.ID, _ objc.SEL, note objc.ID) {
 }
 
 func (p *Panel) cancelInteractions() {
+	p.cancelMoveGroupMenu()
 	p.endSelection()
 	cancelPendingClick(p.table)
 	p.pendingClick = ""

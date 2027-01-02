@@ -654,6 +654,7 @@
       "moveDown": "Select Next Item",
       "moveUp": "Select Previous Item",
       "newGroup": "New Group",
+      "moveToGroup": "Move to Group…",
       "note": "Edit Note",
       "open": "Open Link or File Location",
       "openClipboard": "Open Clipboard",

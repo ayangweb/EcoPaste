@@ -5,6 +5,7 @@ package macos
 import (
 	"testing"
 
+	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 )
 
@@ -26,6 +27,34 @@ func TestShortcutHelpItemsAreComplete(t *testing.T) {
 	if height := shortcutHelpHeight(); height < shortcutHelpHeader {
 		t.Errorf("shortcut help height %v is too small", height)
 	}
+}
+
+func TestShortcutHelpShowsAnActionEnabledAfterConstruction(t *testing.T) {
+	withHistorySelectionPanel(t, func(p *Panel, _ *[]string) {
+		p.shortcuts = presentation.DefaultPanelShortcuts()
+		p.refreshShortcutHelp()
+		p.shortcuts.MoveToGroupEnabled = true
+		p.shortcuts.MoveToGroup = "Alt+G"
+		p.refreshShortcutHelp()
+		items := shortcutHelpItemsFor(p.shortcuts)
+		if len(items) != 23 || len(p.shortcutLabels) < len(items) {
+			t.Fatalf("help allocated %d labels for %d enabled actions", len(p.shortcutLabels), len(items))
+		}
+		found := false
+		for index, item := range items {
+			if item.Label != i18n.T(i18n.SettingsShortcutMoveToGroup) {
+				continue
+			}
+			found = true
+			if send[bool](p.shortcutLabels[index], sel("isHidden")) ||
+				goString(p.shortcutKeys[index].Send(sel("stringValue"))) != formatShortcutGlyphs("Alt+G") {
+				t.Error("newly configured action is missing from native help")
+			}
+		}
+		if !found {
+			t.Fatal("move-to-group action has no help row")
+		}
+	})
 }
 
 func TestShortcutHelpHidesDisabledNavigation(t *testing.T) {

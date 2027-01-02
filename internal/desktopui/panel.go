@@ -67,6 +67,7 @@ type panelState struct {
 	keyScope           *core.Scope
 	shortcutOwner      *core.Scope
 	keyInteractions    []*panelKeyInteraction
+	moveGroupPicker    moveGroupPickerState
 	searchSelection    core.TextRange
 	searchComposing    bool
 	pendingClick       *pendingClickAction
@@ -115,11 +116,17 @@ func newPanelState(cx *core.Scope, model Model) *panelState {
 		display:           core.NewSignal(cx, panelDisplay(model)),
 		shortcuts:         core.NewSignal(cx, panelShortcuts(model)),
 		hoveredID:         core.NewSignal(cx, ""),
+		moveGroupPicker:   moveGroupPickerState{open: core.NewSignal(cx, false)},
 	}
 	history.restoreFocus = state.restoreSearchFocus
 	history.closePreview = state.closePreview
 	history.queryChanged = state.rebindShortcuts
 	history.refreshDisplay = state.refreshDisplay
+	cx.Effect(func() {
+		if state.moveGroupPicker.open.Get() && state.moveGroupPicker.scope != state.moveGroupScope() {
+			state.closeMoveGroupPicker()
+		}
+	})
 	return state
 }
 

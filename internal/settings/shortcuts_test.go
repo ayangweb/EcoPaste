@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -37,9 +38,37 @@ func TestShortcutDefaultsCoverDefinitions(t *testing.T) {
 	defaults := defaultShortcuts()
 	for _, definition := range shortcut.Definitions() {
 		binding := defaults.Binding(definition.Action)
-		if !binding.Enabled || binding.Keys != definition.DefaultKeys {
-			t.Errorf("%s default = %+v, want enabled %q", definition.Action, binding, definition.DefaultKeys)
+		if binding.Enabled != (definition.DefaultKeys != "") || binding.Keys != definition.DefaultKeys {
+			t.Errorf("%s default = %+v, want default keys %q", definition.Action, binding, definition.DefaultKeys)
 		}
+	}
+}
+
+func TestUnassignedMoveShortcutPreservesConfiguredBindings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	keys := shortcut.Primary("Shift+M")
+	data, err := json.Marshal(map[string]any{
+		"appearance": map[string]any{"theme": ThemeDark},
+		"shortcuts": map[string]any{"window": map[string]any{
+			"copy": ShortcutBinding{Enabled: true, Keys: keys},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := store.Snapshot()
+	if got.Appearance.Theme != ThemeDark || got.Shortcuts.Window.Copy != (ShortcutBinding{Enabled: true, Keys: keys}) {
+		t.Fatal("an omitted move shortcut reset configured settings")
+	}
+	if got.Shortcuts.Window.MoveToGroup != (ShortcutBinding{}) {
+		t.Fatalf("omitted move shortcut = %+v, want unassigned", got.Shortcuts.Window.MoveToGroup)
 	}
 }
 
@@ -54,6 +83,7 @@ func TestParseShortcutPath(t *testing.T) {
 		{path: "shortcuts.window.preview.enabled", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.Preview, Enabled: true}},
 		{path: "shortcuts.window.moveUp", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.MoveUp}},
 		{path: "shortcuts.window.jumpLast.enabled", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.JumpLast, Enabled: true}},
+		{path: "shortcuts.window.moveToGroup", want: ShortcutTarget{Scope: shortcut.ScopeWindow, Action: shortcut.MoveToGroup}},
 	}
 	for _, tc := range valid {
 		got, ok := ParseShortcutPath(tc.path)
@@ -140,6 +170,20 @@ func TestStorePersistsWindowShortcutChanges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+	moveChange, err := BuildShortcutChange(store.Snapshot(), "shortcuts.window.moveToGroup", "Alt+G")
+	if err != nil {
+		t.Fatalf("custom move group: %v", err)
+	}
+	if _, err := store.Update(moveChange.Patch); err != nil {
+		t.Fatalf("persist move group: %v", err)
+	}
+	moveEnable, err := BuildShortcutChange(store.Snapshot(), "shortcuts.window.moveToGroup.enabled", true)
+	if err != nil {
+		t.Fatalf("enable move group: %v", err)
+	}
+	if _, err := store.Update(moveEnable.Patch); err != nil {
+		t.Fatalf("persist move group switch: %v", err)
+	}
 	change, err := BuildShortcutChange(store.Snapshot(), "shortcuts.window.delete", "Alt+D")
 	if err != nil {
 		t.Fatalf("BuildShortcutChange: %v", err)
@@ -164,6 +208,9 @@ func TestStorePersistsWindowShortcutChanges(t *testing.T) {
 	reopened, err := Open(path)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
+	}
+	if got := reopened.Snapshot().Shortcuts.Window.MoveToGroup; got != (ShortcutBinding{Enabled: true, Keys: "Alt+G"}) {
+		t.Fatalf("persisted move group = %+v", got)
 	}
 	if got := reopened.Snapshot().Shortcuts.Window.Delete; got != (ShortcutBinding{Keys: "Alt+D"}) {
 		t.Fatalf("persisted delete = %+v, want disabled Alt+D", got)
