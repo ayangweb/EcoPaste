@@ -17,7 +17,7 @@ func TestPanelEditsHistoryNote(t *testing.T) {
 		},
 	}
 	app := startPanel(t, Model{History: history})
-	app.WaitFor("text:"+i18n.T(i18n.NoteDetailPrefix)+"old note", 2*time.Second)
+	app.WaitFor("text:old note", 2*time.Second)
 	app.RightClick("id:history-row-one")
 	app.WaitFor("id:row-menu-note", 2*time.Second)
 	app.Press("id:row-menu-note")
@@ -26,7 +26,7 @@ func TestPanelEditsHistoryNote(t *testing.T) {
 	app.Type("id:note-editor-input", "updated note")
 	app.Press("id:note-save")
 	app.WaitFor("text:"+i18n.T(i18n.NoticeNoteSaved)+" >> nth=0", 2*time.Second)
-	app.WaitFor("text:"+i18n.T(i18n.NoteDetailPrefix)+"updated note", 2*time.Second)
+	app.WaitFor("text:updated note", 2*time.Second)
 	history.mu.Lock()
 	savedID, savedText := history.savedNoteID, history.savedNote
 	history.mu.Unlock()

@@ -316,16 +316,8 @@ func historyRowColumn(cx *core.Scope, state *panelState, item presentation.Histo
 	content := historyRowContentBlock(cx, state, item, display, dark)
 	if display.NoteDisplay == settings.NoteDisplayBoth && strings.TrimSpace(item.Note) != "" {
 		content = core.View{
-			Style: core.Style{MinWidth: core.Pt(0), Gap: 4},
-			Children: []core.Node{content, core.View{
-				TestID: "history-row-note-" + item.ID,
-				Style:  core.Style{MinWidth: core.Pt(0)},
-				Children: []core.Node{highlightRowText(
-					state, presentation.HistoryNotePreview(item.Note), dark, 1,
-					core.Style{FontSize: 12, LineHeight: 15, WhiteSpace: core.WhiteSpaceNoWrap, TextOverflow: core.EllipsizeTail},
-					historyRowInkStyle(cx, state, item.ID, historyRowInkPreview),
-				)},
-			}},
+			Style:    core.Style{MinWidth: core.Pt(0), Gap: historyRowContentGap},
+			Children: []core.Node{content, historyRowNote(cx, state, item, display, dark)},
 		}
 	}
 	children := []core.Node{content}
@@ -376,18 +368,6 @@ func historyRowTitleStyle(kind string) core.Style {
 		weight = ui.Regular
 	}
 	return core.Style{FontSize: 13, LineHeight: 16, FontWeight: weight}
-}
-
-func historyRowNote(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, dark bool) core.Node {
-	title := i18n.T(i18n.NoteDetailPrefix) + strings.TrimSpace(item.Note)
-	return core.View{
-		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
-		Children: []core.Node{highlightRowText(
-			state, title, dark, max(display.TextMaxLines, 1),
-			historyRowTitleStyle(item.Kind),
-			historyRowInkStyle(cx, state, item.ID, historyRowInkTitle),
-		)},
-	}
 }
 
 func historyRowText(cx *core.Scope, state *panelState, item presentation.HistoryRow, display presentation.PanelDisplay, dark bool) core.Node {

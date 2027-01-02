@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
@@ -94,7 +93,7 @@ func TestPanelRowDensityRefreshesWhileOpen(t *testing.T) {
 }
 
 func TestPanelRowNoteHoverRevealsOriginal(t *testing.T) {
-	noteLabel := i18n.T(i18n.NoteDetailPrefix) + "my note"
+	noteLabel := "my note"
 	history := &fakeHistory{items: []presentation.HistoryItem{{
 		ID: "one", Kind: "text", Title: "Headline\nPreview body", Note: "my note", CreatedAt: time.Now(),
 	}}}
@@ -119,7 +118,7 @@ func TestPanelRowNoteHoverRevealsOriginal(t *testing.T) {
 }
 
 func TestPanelRowNoteOnlyStaysOnHover(t *testing.T) {
-	noteLabel := i18n.T(i18n.NoteDetailPrefix) + "my note"
+	noteLabel := "my note"
 	history := &fakeHistory{items: []presentation.HistoryItem{{
 		ID: "one", Kind: "text", Title: "Original headline", Note: "my note", CreatedAt: time.Now(),
 	}}}

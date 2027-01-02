@@ -27,13 +27,13 @@ func TestHistoryRowHeightMeasuresNoteAndOriginalIndependently(t *testing.T) {
 		want     float64
 		original float64
 	}{
-		{"short note and long original", presentation.HistoryRow{Title: strings.Repeat("word ", 100), Note: "short"}, display, 52, 84},
-		{"long note and short original", presentation.HistoryRow{Title: "short", Note: strings.Repeat("备注内容", 100)}, display, 84, 52},
+		{"short note and long original", presentation.HistoryRow{Title: strings.Repeat("word ", 100), Note: "short"}, display, 59, 84},
+		{"long note and short original", presentation.HistoryRow{Title: "short", Note: strings.Repeat("备注内容", 100)}, display, 89, 52},
 		{"whitespace note uses original", presentation.HistoryRow{Title: "标题😀", Preview: "第二行", Note: " \n\t"}, display, 69, 69},
-		{"image original is taller", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 480, ImageHeight: 310, Note: "short"}, display, 52, 100},
-		{"note is taller than image", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 16, ImageHeight: 16, Note: strings.Repeat("备注内容", 100)}, display, 84, 52},
-		{"files original is taller", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}, {Name: "b"}}, Note: "short"}, display, 52, 78},
-		{"note is taller than files", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}}, Note: strings.Repeat("备注内容", 100)}, display, 84, 56},
+		{"image original is taller", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 480, ImageHeight: 310, Note: "short"}, display, 59, 100},
+		{"note is taller than image", presentation.HistoryRow{ImagePath: "/unused.png", ImageWidth: 16, ImageHeight: 16, Note: strings.Repeat("备注内容", 100)}, display, 89, 52},
+		{"files original is taller", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}, {Name: "b"}}, Note: "short"}, display, 59, 78},
+		{"note is taller than files", presentation.HistoryRow{Files: []presentation.HistoryFile{{Name: "a"}}, Note: strings.Repeat("备注内容", 100)}, display, 89, 56},
 		{"zero line limit still shows title", presentation.HistoryRow{Title: "标题😀"}, presentation.PanelDisplay{NoteDisplay: settings.NoteDisplayHover}, 52, 52},
 	} {
 		t.Run(test.name, func(t *testing.T) {

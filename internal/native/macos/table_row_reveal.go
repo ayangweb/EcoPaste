@@ -25,6 +25,13 @@ func applyHistoryRowReveal(cell objc.ID, progress float64) {
 		setRowBodyVisibility(viewWithTag(cell, fileRowLabelTag(index)), index < len(layout.files), progress)
 	}
 	setRowBodyVisibility(viewWithTag(cell, rowHoverNoteTag), layout.hoverNote != "", 1-progress)
+	noteOpacity := 1.0
+	if layout.hoverNote != "" {
+		noteOpacity = 1 - progress
+	}
+	showNote := layout.noteText != "" || layout.noteOnly || layout.hoverNote != ""
+	setRowBodyVisibility(rowNoteSurfaceView(cell), showNote, noteOpacity)
+	setRowBodyVisibility(viewWithTag(cell, rowNoteIconTag), showNote, noteOpacity)
 }
 
 func setRowBodyVisibility(view objc.ID, visible bool, opacity float64) {

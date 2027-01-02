@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/nsgo-dev/nsgo/core"
@@ -129,7 +128,7 @@ func TestPanelHoverRevealReversesFromDisplayedState(t *testing.T) {
 		t.Fatalf("reverse height did not continue smoothly: %v -> %v -> %v", height, got, noteHeight)
 	}
 	app.Advance(historyRowRevealDuration / 2)
-	app.WaitFor("text:"+i18n.T(i18n.NoteDetailPrefix)+"Short note", time.Second)
+	app.WaitFor("text:Short note", time.Second)
 	if app.Exists("id:history-row-reveal-original-one") || app.Find("id:history-row-one").ShownFrame.Size.Height != noteHeight {
 		t.Fatal("cancelled forward fade changed the completed reverse state")
 	}

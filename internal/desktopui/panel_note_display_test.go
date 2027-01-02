@@ -52,20 +52,21 @@ func TestPanelNoteDisplayForEveryKind(t *testing.T) {
 						return ClipboardPanel(Model{History: history})(cx)
 					}, nsgotest.Environment(core.Environment{OS: os, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive}), nsgotest.Size(420, 612))
 					app.WaitUntil(time.Second, func() bool { return app.Animated("id:panel-root").Opacity == 1 })
-					noteSelector := "id:history-row-content-one >> text:" + i18n.T(i18n.NoteDetailPrefix) + "My note"
+					noteSelector := "id:history-row-content-one >> text:My note"
 					note := app.WaitFor(noteSelector, time.Second)
 					rowSize := app.Find("id:history-row-one").Frame.Size
 					if mode == settings.NoteDisplayBoth {
 						original := app.WaitFor(tc.original, time.Second)
-						if note.TextStyle.Font.Size != 12 || note.TextStyle.LineHeight != 15 || note.Frame.Size.Height > 15.5 {
-							t.Fatalf("secondary note should occupy one 12pt/15pt line: style=%+v frame=%+v", note.TextStyle, note.Frame)
+						if note.TextStyle.Font.Size != 12 || note.TextStyle.LineHeight != 15 || note.Frame.Size.Height > 30.5 {
+							t.Fatalf("secondary note should use at most two 12pt/15pt lines: style=%+v frame=%+v", note.TextStyle, note.Frame)
 						}
-						if note.MaxLines != 1 || int(note.Ellipsize) != int(core.EllipsizeTail) || strings.ContainsAny(note.Text, "\r\n\t") {
-							t.Fatalf("long note should stay one line and truncate at its tail: lines=%d, ellipsize=%v", note.MaxLines, note.Ellipsize)
+						if note.MaxLines != 2 || int(note.Ellipsize) != int(core.EllipsizeTail) || strings.ContainsAny(note.Text, "\r\n\t") {
+							t.Fatalf("long note should wrap within its line limit and truncate at its tail: lines=%d, ellipsize=%v", note.MaxLines, note.Ellipsize)
 						}
+						block := app.Find("id:history-row-note-one")
 						meta := app.WaitFor("id:history-row-content-one >> text:"+presentation.TypeName(item.Kind, item.SubKind), time.Second)
-						if absoluteOriginY(note) < absoluteOriginY(original)+float64(original.Frame.Size.Height)+3.5 || absoluteOriginY(meta) < absoluteOriginY(note)+float64(note.Frame.Size.Height)+5.5 {
-							t.Fatal("note should follow the original content with 4pt spacing and precede metadata with 6pt spacing")
+						if absoluteOriginY(block) < absoluteOriginY(original)+float64(original.Frame.Size.Height)+5.5 || absoluteOriginY(meta) < absoluteOriginY(block)+float64(block.Frame.Size.Height)+5.5 {
+							t.Fatal("note block should follow original content and precede metadata with 6pt spacing")
 						}
 						app.Hover(tc.original)
 						app.Settle()
@@ -113,7 +114,7 @@ func TestPanelNoteDisplayOmitsBlankNotes(t *testing.T) {
 				rowSize := app.Find("id:history-row-one").Frame.Size
 				app.Hover(tc.original)
 				app.Settle()
-				if got := app.Find(tc.original); got == nil || got.ID != original.ID || app.Exists("id:history-row-note-one") || app.Find("id:history-row-one").Frame.Size != rowSize {
+				if got := app.Find(tc.original); got == nil || got.ID != original.ID || app.Exists("id:history-row-note-one") || app.Exists("id:history-row-note-icon-one") || app.Find("id:history-row-one").Frame.Size != rowSize {
 					t.Fatal("whitespace-only note changed original content or row height")
 				}
 			})
@@ -134,10 +135,10 @@ func TestPanelNoteDisplayRefreshKeepsScopeAndSelection(t *testing.T) {
 		state = newPanelState(cx, Model{History: history, Pinned: core.NewSignal(cx, true)})
 		return panelMainRoot(cx, state, state.model)
 	}, nsgotest.Environment(panelTestEnv(core.LifecycleActive)), nsgotest.Size(420, 560))
-	app.WaitFor("text:"+i18n.T(i18n.NoteDetailPrefix)+"Note 0", time.Second)
+	app.WaitFor("text:Note 0", time.Second)
 	app.Type("id:history-search", "Card")
 	waitHistory(t, app, history.fakeHistory, func(h *fakeHistory) bool { return len(h.queries) > 1 && h.queries[len(h.queries)-1].Keyword == "Card" })
-	app.PressWith("text:"+i18n.T(i18n.NoteDetailPrefix)+"Note 2", core.Modifiers{Control: true})
+	app.PressWith("text:Note 2", core.Modifiers{Control: true})
 	app.WaitFor("text:"+i18n.Tf(i18n.SelectedCount, 2), time.Second)
 	app.Hover("id:history-search")
 	noteHeight := app.Find("id:history-row-0").Frame.Size.Height
@@ -193,19 +194,19 @@ func TestPanelBothNoteDisplayHighlightsAndRecolorsNotes(t *testing.T) {
 			})
 		}
 		note := app.Find("id:history-row-note-one >> text:" + presentation.HistoryNotePreview("shared annotation"))
-		if note.TextStyle.Color != ui.Alpha(accentInk, 0.9) {
-			t.Fatal("selected note did not use the existing secondary selection ink")
+		if note.TextStyle.Color != accentInk {
+			t.Fatal("selected note did not use the full selection ink")
 		}
 	}
 	app.Focus("id:history-list")
 	app.Key("down")
 	app.WaitUntil(time.Second, func() bool {
 		note := app.Find("id:history-row-note-two >> text:" + presentation.HistoryNotePreview("shared second note"))
-		return note.TextStyle.Color == ui.Alpha(core.DefaultTheme().Dark.AccentText, 0.9)
+		return note.TextStyle.Color == core.DefaultTheme().Dark.AccentText
 	})
 	first := app.Find("id:history-row-note-one >> text:" + presentation.HistoryNotePreview("shared annotation"))
 	darkPalette := ui.Palette{Text: core.DefaultTheme().Dark.Text}
-	if first.TextStyle.Color != panelSecondaryInk(darkPalette, true) {
-		t.Fatal("unselected note did not restore the existing secondary dark ink")
+	if first.TextStyle.Color != panelLabelInk(darkPalette, true) {
+		t.Fatal("unselected note did not restore the primary dark ink")
 	}
 }

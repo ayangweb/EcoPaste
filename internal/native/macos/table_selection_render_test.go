@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/ayangweb/EcoPaste/internal/i18n"
 	"github.com/ayangweb/EcoPaste/internal/presentation"
 	"github.com/ayangweb/EcoPaste/internal/settings"
 	"github.com/ebitengine/purego/objc"
@@ -143,11 +142,11 @@ func TestHistoryRowRefillRefreshesUnchangedSelection(t *testing.T) {
 					t.Error("refilling the cell cleared its selection")
 				}
 			}
-			assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
+			assertTitle("row note")
 			panel.setOriginalRow(0)
 			assertTitle("replacement row")
 			panel.setOriginalRow(-1)
-			assertTitle(i18n.T(i18n.NoteDetailPrefix) + "row note")
+			assertTitle("row note")
 
 			cell = selectionTestCell(panel, 0)
 			fillHistoryRow(cell, presentation.HistoryRow{Kind: "text", Title: "reused row"}, panel.display, false, true, "reused")

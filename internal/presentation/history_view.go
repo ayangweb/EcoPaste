@@ -99,14 +99,10 @@ func HistoryNoteReplacesContent(note string, mode settings.NoteDisplay, reveal b
 		!(mode == settings.NoteDisplayHover && reveal)
 }
 
-// HistoryNotePreview keeps a separate note line compact without changing the
+// HistoryNotePreview keeps a separate note preview compact without changing the
 // saved note or the original clipboard content.
 func HistoryNotePreview(note string) string {
-	text := strings.Join(strings.Fields(note), " ")
-	if text == "" {
-		return ""
-	}
-	return i18n.T(i18n.NoteDetailPrefix) + text
+	return strings.Join(strings.Fields(note), " ")
 }
 
 // HistoryRowTitlePreview splits a text summary into a headline and the

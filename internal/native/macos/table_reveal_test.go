@@ -85,7 +85,7 @@ func assertHoverFrame(t *testing.T, p *Panel, cell objc.ID, metrics rowMeasureme
 	for _, body := range []struct {
 		tag   int64
 		alpha float64
-	}{{rowTitleTag, progress}, {rowHoverNoteTag, 1 - progress}} {
+	}{{rowTitleTag, progress}, {rowHoverNoteTag, 1 - progress}, {rowNoteIconTag, 1 - progress}} {
 		view := viewWithTag(cell, body.tag)
 		if got := send[float64](view, sel("alphaValue")); math.Abs(got-body.alpha) > 0.001 {
 			t.Errorf("body %d opacity %.3f, want %.3f", body.tag, got, body.alpha)
@@ -95,10 +95,13 @@ func assertHoverFrame(t *testing.T, p *Panel, cell objc.ID, metrics rowMeasureme
 		}
 	}
 	title := viewWithTag(cell, rowTitleTag)
-	note := viewWithTag(cell, rowHoverNoteTag)
+	note := rowNoteSurfaceView(cell)
+	if got := send[float64](note, sel("alphaValue")); math.Abs(got-(1-progress)) > 0.001 {
+		t.Error("note surface does not fade with its text and icon")
+	}
 	titleFrame, noteFrame := send[CGRect](title, sel("frame")), send[CGRect](note, sel("frame"))
 	if math.Abs(titleFrame.Origin.Y+titleFrame.Size.Height-noteFrame.Origin.Y-noteFrame.Size.Height) > 0.01 {
-		t.Error("the note and original do not share a top edge")
+		t.Error("the note surface and original do not share a top edge")
 	}
 	host := title.Send(sel("superview"))
 	detail := send[CGRect](viewWithTag(cell, rowDetailTag), sel("frame"))
